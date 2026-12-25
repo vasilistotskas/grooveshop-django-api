@@ -6,9 +6,13 @@ from __future__ import annotations
 import pytest
 from django import forms
 from django.contrib import admin as django_admin
+from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.auth import get_user_model
+from django.db import models
 from django.test import RequestFactory
+from unfold.contrib.filters.admin.mixins import RangeNumericMixin
 
+from admin.filters import TypedRangeMixin
 from admin.platform_site import platform_admin_site
 from core.forms.numbers import (
     TypedDecimalField,
@@ -63,6 +67,24 @@ def test_every_decimal_takes_a_comma_and_a_point():
         for name, form in _forms()
         for field_name, field in form.base_fields.items()
         if not _is_typed(field)
+    }
+    assert untyped == set()
+
+
+def test_every_range_over_a_decimal_is_typed_as_prices_are():
+    """Unfold's number boxes and its slider lose a comma."""
+    untyped = {
+        f"{type(model_admin).__name__}: {entry[0]}"
+        for site in (django_admin.site, platform_admin_site)
+        for model_admin in site._registry.values()
+        for entry in model_admin.list_filter
+        if isinstance(entry, tuple)
+        and issubclass(entry[1], RangeNumericMixin)
+        and isinstance(
+            get_fields_from_path(model_admin.model, entry[0])[-1],
+            models.DecimalField | models.FloatField,
+        )
+        and not issubclass(entry[1], TypedRangeMixin)
     }
     assert untyped == set()
 

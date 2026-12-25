@@ -105,10 +105,12 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # Stock is deliberately untouched: the goods come back days later
         # and may be damaged, so restocking is a staff decision on the
         # physical parcel (docs/order/shipping-acs.md §5.1).
-        if question := bulk_question.ask_first(
+        answer = bulk_question.ask_first(
             self, request, queryset, bulk_question.RETURN
-        ):
-            return question
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
+        queryset = answer
         self._bulk_update_status(
             request,
             queryset,
@@ -128,10 +130,12 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # ``RefundService.refund_order``) or the provider's refund webhook,
         # neither of which changes ``status``
         # (docs/order/payments.md §4.2).
-        if question := bulk_question.ask_first(
+        answer = bulk_question.ask_first(
             self, request, queryset, bulk_question.REFUND
-        ):
-            return question
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
+        queryset = answer
         self._bulk_update_status(
             request,
             queryset,
@@ -208,10 +212,12 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # COMPLETED orders raised ``OrderCancellationError`` for the
         # COMPLETED row, bubbled up to a 500, and rolled back the
         # earlier successful cancel.
-        if question := bulk_question.ask_first(
+        answer = bulk_question.ask_first(
             self, request, queryset, bulk_question.CANCEL
-        ):
-            return question
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
+        queryset = answer
 
         for order in queryset:
             try:

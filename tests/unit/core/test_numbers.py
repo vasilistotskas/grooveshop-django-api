@@ -1,14 +1,17 @@
 """The table of ``core.utils.numbers``, row by row."""
 
+import re
 from decimal import Decimal
 
 import pytest
+from django.utils import translation
 
 from core.utils.numbers import (
     NOT_A_NUMBER,
     THOUSANDS_OR_DECIMALS,
     NumberError,
     read_number,
+    two_readings,
 )
 
 READ = {
@@ -56,9 +59,8 @@ NOT_NUMBERS = [
 
 
 @pytest.mark.parametrize(("typed", "value"), READ.items())
-@pytest.mark.parametrize("fine", [False, True])
-def test_a_clear_number_is_read(typed, value, fine):
-    assert read_number(typed, fine=fine) == Decimal(value)
+def test_a_clear_number_is_read(typed, value):
+    assert read_number(typed) == Decimal(value)
 
 
 @pytest.mark.parametrize("typed", AMBIGUOUS)
@@ -76,13 +78,16 @@ def test_what_nobody_writes_as_a_number_is_refused(typed):
 
 
 @pytest.mark.parametrize(
-    ("typed", "value"),
+    ("typed", "said"),
     [
-        ("1.234", "1.234"),
-        ("1,234", "1.234"),
-        ("0E-7", "0"),
-        ("1e-05", "0.00001"),
+        ("1.000", "1000 or 1. Write 1000 for the first, or 1 for"),
+        ("1,500", "1500 or 1,5. Write 1500 for the first, or 1,5 for"),
+        ("1.234", "1234 or 1,234. Write 1234 for the first, or 1,2340 for"),
     ],
 )
-def test_a_fine_field_reads_back_what_it_shows(typed, value):
-    assert read_number(typed, fine=True) == Decimal(value)
+def test_both_ways_to_write_it_are_read(typed, said):
+    """Each number the refusal offers is itself accepted."""
+    with translation.override("en"):
+        assert said in str(two_readings(typed))
+    for offered in re.findall(r"(?:Write|or) ([0-9,]+) for", said + " for"):
+        read_number(offered)

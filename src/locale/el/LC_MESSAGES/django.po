@@ -213,12 +213,6 @@ msgid "%(count)d new pictures have no text (image_alt). It is what a screen read
 msgstr "%(count)d νέες εικόνες δεν έχουν κείμενο (image_alt). Αυτό διαβάζουν τα προγράμματα ανάγνωσης οθόνης."
 
 #, python-format
-msgid "%(count)d order changed while you were being asked and was left as it is."
-msgid_plural "%(count)d orders changed while you were being asked and were left as they are."
-msgstr[0] "%(count)d παραγγελία άλλαξε όσο ήταν ανοιχτή η ερώτηση και έμεινε όπως είναι."
-msgstr[1] "%(count)d παραγγελίες άλλαξαν όσο ήταν ανοιχτή η ερώτηση και έμειναν όπως είναι."
-
-#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d παραγγελία έμεινε εκτός: δεν έχει αναγνωριστικό κλικ διαφήμισης."
@@ -6055,8 +6049,8 @@ msgstr "Κάθε κωδικός ισχύει μία φορά και δεν θα 
 msgid "Each customer gets an email that their order came back to the store. No money goes back and no product goes back in stock: do both from the order's own page. This cannot be undone."
 msgstr "Κάθε πελάτης παίρνει email ότι η παραγγελία του επέστρεψε στο κατάστημα. Δεν επιστρέφονται χρήματα και δεν μπαίνουν προϊόντα στο απόθεμα: κάντε τα από τη σελίδα της παραγγελίας. Η αλλαγή δεν αναιρείται."
 
-msgid "Each customer gets an email that their order was canceled. The products go back in stock. This cannot be undone."
-msgstr "Κάθε πελάτης παίρνει email ότι η παραγγελία του ακυρώθηκε. Τα προϊόντα επιστρέφουν στο απόθεμα. Η ακύρωση δεν αναιρείται."
+msgid "Each customer gets an email that their order was canceled, unless it says otherwise below. The products go back in stock. This cannot be undone."
+msgstr "Κάθε πελάτης παίρνει email ότι η παραγγελία του ακυρώθηκε, εκτός αν παρακάτω γράφει κάτι άλλο. Τα προϊόντα επιστρέφουν στο απόθεμα. Η ακύρωση δεν αναιρείται."
 
 msgid "Each customer gets an email that their order was refunded. This moves no money: it closes orders whose money has already gone back. This cannot be undone."
 msgstr "Κάθε πελάτης παίρνει email ότι του επιστράφηκαν τα χρήματα της παραγγελίας. Εδώ δεν μεταφέρονται χρήματα: κλείνουν παραγγελίες που τα χρήματά τους έχουν ήδη επιστραφεί. Η αλλαγή δεν αναιρείται."
@@ -10435,6 +10429,10 @@ msgid "Line %(line)d: %(why)s"
 msgstr "Γραμμή %(line)d: %(why)s"
 
 #, python-format
+msgid "Line %(line)d: a price has at most two decimals, got %(price)r."
+msgstr "Γραμμή %(line)d: μια τιμή έχει το πολύ δύο δεκαδικά, δόθηκε %(price)r."
+
+#, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
 msgstr "Γραμμή %(line)d: αναμενόταν 'sku;καθαρή_τιμή', βρέθηκε %(text)r."
 
@@ -11805,6 +11803,9 @@ msgstr "Καμία αμφισβήτηση"
 msgid "No email matches."
 msgstr "Κανένα email δεν ταιριάζει."
 
+msgid "No email: the order was never confirmed, so its customer was not told about it."
+msgstr "Χωρίς email: η παραγγελία δεν επιβεβαιώθηκε ποτέ, οπότε ο πελάτης δεν είχε ενημερωθεί για αυτή."
+
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "Δεν απέμεινε υπόλοιπο δωροκάρτας ή πόντοι Loyalty προς επιστροφή για αυτή την παραγγελία."
 
@@ -12938,6 +12939,12 @@ msgstr "Παραγγελία %(order_id)s: μη αναμενόμενο σφάλ�
 #, python-format
 msgid "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 msgstr "Και η παραγγελία %(orders)s έχει αποστολή για τον ίδιο παραλήπτη, οπότε το όνομα δεν δείχνει σε ποια παραγγελία ανήκει το voucher %(voucher)s. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, δοκιμάστε ξανά και γράψτε πώς το επιβεβαιώσατε."
+
+#, python-format
+msgid "Order %(orders)s changed while you were being asked and was left as it is. Look at it again."
+msgid_plural "Orders %(orders)s changed while you were being asked and were left as they are. Look at them again."
+msgstr[0] "Η παραγγελία %(orders)s άλλαξε όσο ήταν ανοιχτή η ερώτηση και έμεινε όπως είναι. Δείτε την ξανά."
+msgstr[1] "Οι παραγγελίες %(orders)s άλλαξαν όσο ήταν ανοιχτή η ερώτηση και έμειναν όπως είναι. Δείτε τις ξανά."
 
 msgid "Order & Locker"
 msgstr "Παραγγελία & Locker"
@@ -21030,6 +21037,10 @@ msgstr "Αυτό το συνημμένο παρακρατείται μέχρι �
 
 msgid "This campaign did not start"
 msgstr "Αυτή η καμπάνια δεν ξεκίνησε"
+
+#, python-format
+msgid "This can be %(large)s or %(small)s. Write %(large)s for the first, or %(clear)s for the second."
+msgstr "Μπορεί να είναι %(large)s ή %(small)s. Γράψτε %(large)s για το πρώτο ή %(clear)s για το δεύτερο."
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "Αυτό δεν μπορεί να αλλάξει μετά την υποβολή της παραγγελίας: τα μεταφορικά και ο ΦΠΑ έχουν υπολογιστεί γι' αυτό."

@@ -208,12 +208,6 @@ msgid "%(count)d new pictures have no text (image_alt). It is what a screen read
 msgstr "%(count)d new pictures have no text (image_alt). It is what a screen reader reads."
 
 #, python-format
-msgid "%(count)d order changed while you were being asked and was left as it is."
-msgid_plural "%(count)d orders changed while you were being asked and were left as they are."
-msgstr[0] "%(count)d order changed while you were being asked and was left as it is."
-msgstr[1] "%(count)d orders changed while you were being asked and were left as they are."
-
-#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d order was left out: it has no ad click ID."
@@ -6049,8 +6043,8 @@ msgstr "Each code works once, and they are not shown again. Keep them somewhere 
 msgid "Each customer gets an email that their order came back to the store. No money goes back and no product goes back in stock: do both from the order's own page. This cannot be undone."
 msgstr "Each customer gets an email that their order came back to the store. No money goes back and no product goes back in stock: do both from the order's own page. This cannot be undone."
 
-msgid "Each customer gets an email that their order was canceled. The products go back in stock. This cannot be undone."
-msgstr "Each customer gets an email that their order was canceled. The products go back in stock. This cannot be undone."
+msgid "Each customer gets an email that their order was canceled, unless it says otherwise below. The products go back in stock. This cannot be undone."
+msgstr "Each customer gets an email that their order was canceled, unless it says otherwise below. The products go back in stock. This cannot be undone."
 
 msgid "Each customer gets an email that their order was refunded. This moves no money: it closes orders whose money has already gone back. This cannot be undone."
 msgstr "Each customer gets an email that their order was refunded. This moves no money: it closes orders whose money has already gone back. This cannot be undone."
@@ -10425,6 +10419,10 @@ msgid "Line %(line)d: %(why)s"
 msgstr "Line %(line)d: %(why)s"
 
 #, python-format
+msgid "Line %(line)d: a price has at most two decimals, got %(price)r."
+msgstr "Line %(line)d: a price has at most two decimals, got %(price)r."
+
+#, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
 msgstr "Line %(line)d: expected 'sku;net_price', got %(text)r."
 
@@ -11796,6 +11794,9 @@ msgstr "No dispute"
 msgid "No email matches."
 msgstr "No email matches."
 
+msgid "No email: the order was never confirmed, so its customer was not told about it."
+msgstr "No email: the order was never confirmed, so its customer was not told about it."
+
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "No gift card credit or loyalty points were left to return for this order."
 
@@ -12929,6 +12930,12 @@ msgstr "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 #, python-format
 msgid "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 msgstr "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
+
+#, python-format
+msgid "Order %(orders)s changed while you were being asked and was left as it is. Look at it again."
+msgid_plural "Orders %(orders)s changed while you were being asked and were left as they are. Look at them again."
+msgstr[0] "Order %(orders)s changed while you were being asked and was left as it is. Look at it again."
+msgstr[1] "Orders %(orders)s changed while you were being asked and were left as they are. Look at them again."
 
 msgid "Order & Locker"
 msgstr "Order & Locker"
@@ -21026,6 +21033,10 @@ msgstr "This attachment is withheld pending its scan result."
 
 msgid "This campaign did not start"
 msgstr "This campaign did not start"
+
+#, python-format
+msgid "This can be %(large)s or %(small)s. Write %(large)s for the first, or %(clear)s for the second."
+msgstr "This can be %(large)s or %(small)s. Write %(large)s for the first, or %(clear)s for the second."
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "This can't change once the order is placed: the shipping cost and VAT were priced for it."

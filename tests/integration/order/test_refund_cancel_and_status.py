@@ -24,7 +24,7 @@ from django.urls import reverse
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
-from order.admin.bulk_question import CONFIRMED
+from order.admin.bulk_question import CONFIRMED, as_shown
 from order.admin.order import OrderAdmin
 from order.admin.order_inlines import OrderItemInline
 from order.admin.order_item import OrderItemAdmin
@@ -147,7 +147,7 @@ class TestADisputeHoldsTheRefundOfACancel:
         order = self._disputed()
         admin = OrderAdmin(Order, AdminSite())
         request = RequestFactory().post(
-            "/admin/order/order/", {CONFIRMED: "yes"}
+            "/admin/order/order/", {CONFIRMED: as_shown(order)}
         )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}

@@ -26,10 +26,11 @@ typed              read as         why
 ``1e3`` ``NaN``    refused         ``Decimal`` reads them, people do not
 =================  ==============  ====================================
 
-A field that keeps three decimals or more (a coordinate, a weight, a factor)
-is *fine*: there ``1.234`` and ``1,234`` are both 1.234, because it shows its
-own value that way and saving it untouched must not be refused. It also reads
-back the exponent a very small or zero value is shown with (``0E-7``).
+A box can itself show an unclear number (a weight of 1.234 kg), and saving it
+untouched must not be refused. So a form field accepts the very text its box
+showed and asks about any other (``core.forms.numbers``): how many decimals
+the column keeps says nothing, since the store settings keep a limit of 500
+euros in a column with ten.
 """
 
 from __future__ import annotations
@@ -47,12 +48,16 @@ _GROUPED = re.compile(
     r"[+-]?[1-9][0-9]{0,2}"
     r"(?:(?:\.[0-9]{3})+(?:,[0-9]+)?|(?:,[0-9]{3})+(?:\.[0-9]+)?)"
 )
-_EXPONENT = re.compile(r"[+-]?[0-9]+(?:\.[0-9]+)?E[+-]?[0-9]+", re.IGNORECASE)
 
 NOT_A_NUMBER = _("This is not a number.")
 THOUSANDS_OR_DECIMALS = _(
     "Write it without a mark for thousands and with two decimals: 1.250 can "
     "be 1250 or 1,25."
+)
+
+
+THOUSANDS_OR_WHOLE = _(
+    "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 )
 
 
@@ -71,11 +76,27 @@ def may_be_thousands(text: str) -> bool:
     return bool(_THOUSANDS_OR_DECIMALS.fullmatch(text.strip()))
 
 
-def read_number(text: str, *, fine: bool = False) -> Decimal:
-    """The number *text* says, by the table above; *fine* for a value with
-    three decimals or more. Raises :class:`NumberError`."""
+def two_readings(text: str) -> StrOrPromise:
+    """Why *text*, which :func:`may_be_thousands`, is refused where a value
+    may have any number of decimals, and how to write each of the two."""
+    text = text.strip().replace(".", ",")
+    small = text.rstrip("0").rstrip(",")
+    return _(
+        "This can be %(large)s or %(small)s. Write %(large)s for the first, "
+        "or %(clear)s for the second."
+    ) % {
+        "large": text.replace(",", ""),
+        "small": small,
+        # Four decimals are nobody's thousands.
+        "clear": small if len(small) < len(text) else f"{text}0",
+    }
+
+
+def read_number(text: str) -> Decimal:
+    """The number *text* says, by the table above. Raises
+    :class:`NumberError`."""
     text = text.strip()
-    if not fine and may_be_thousands(text):
+    if may_be_thousands(text):
         raise NumberError(THOUSANDS_OR_DECIMALS)
     if _ONE_MARK.fullmatch(text):
         return Decimal(text.replace(",", "."))
@@ -86,6 +107,4 @@ def read_number(text: str, *, fine: bool = False) -> Decimal:
             thousands = min(".,", key=text.index)
         whole = text.replace(thousands, "")
         return Decimal(whole.replace(",", "."))
-    if fine and _EXPONENT.fullmatch(text):
-        return Decimal(text)
     raise NumberError(NOT_A_NUMBER)

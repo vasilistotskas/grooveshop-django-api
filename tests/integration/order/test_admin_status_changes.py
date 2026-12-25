@@ -20,7 +20,7 @@ from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.admin.bulk_question import CONFIRMED
+from order.admin.bulk_question import CONFIRMED, as_shown
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -37,9 +37,11 @@ def _admin():
     return OrderAdmin(Order, AdminSite())
 
 
-def _request():
+def _request(*orders):
     # The page that asks first was answered (``order.admin.bulk_question``).
-    request = RequestFactory().post("/", {CONFIRMED: "yes"})
+    request = RequestFactory().post(
+        "/", {CONFIRMED: [as_shown(o) for o in orders]}
+    )
     request.user = get_user_model()(id=1, username="staff", is_superuser=True)
     return request
 
@@ -86,7 +88,9 @@ def test_cancel_action_restores_the_stock_the_order_took():
     assert product.stock == 8
 
     with patch.object(OrderAdmin, "message_user"):
-        _admin().mark_as_canceled(_request(), Order.objects.filter(pk=order.pk))
+        _admin().mark_as_canceled(
+            _request(order), Order.objects.filter(pk=order.pk)
+        )
 
     order.refresh_from_db()
     product.refresh_from_db()
@@ -107,7 +111,8 @@ def test_returned_action_uses_the_transition_table_and_keeps_stock():
 
     with patch.object(OrderAdmin, "message_user") as message:
         _admin().mark_as_returned(
-            _request(), Order.objects.filter(pk__in=[shipped.pk, pending.pk])
+            _request(shipped, pending),
+            Order.objects.filter(pk__in=[shipped.pk, pending.pk]),
         )
 
     shipped.refresh_from_db()
@@ -128,7 +133,7 @@ def test_refunded_action_only_follows_a_return():
 
     with patch.object(OrderAdmin, "message_user"):
         _admin().mark_as_refunded(
-            _request(),
+            _request(returned, completed),
             Order.objects.filter(pk__in=[returned.pk, completed.pk]),
         )
 
@@ -158,7 +163,9 @@ def test_cancel_action_says_so_when_the_refund_did_not_go_through():
         FakeVivaApi(cancel=(200, CANCEL_REFUSED)),
         patch.object(OrderAdmin, "message_user") as message,
     ):
-        _admin().mark_as_canceled(_request(), Order.objects.filter(pk=order.pk))
+        _admin().mark_as_canceled(
+            _request(order), Order.objects.filter(pk=order.pk)
+        )
 
     order.refresh_from_db()
     assert order.status == OrderStatus.CANCELED
@@ -171,7 +178,9 @@ def test_cancel_action_stays_quiet_when_the_refund_went_through():
     order = _paid_viva_order()
 
     with FakeVivaApi(), patch.object(OrderAdmin, "message_user") as message:
-        _admin().mark_as_canceled(_request(), Order.objects.filter(pk=order.pk))
+        _admin().mark_as_canceled(
+            _request(order), Order.objects.filter(pk=order.pk)
+        )
 
     order.refresh_from_db()
     assert order.payment_status == PaymentStatus.REFUNDED

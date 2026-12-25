@@ -408,6 +408,15 @@ class B2BService:
                     % {"line": line_no, "price": price_raw}
                 )
                 continue
+            if net != _quantize_cents(net):
+                errors.append(
+                    gettext(
+                        "Line %(line)d: a price has at most two decimals, "
+                        "got %(price)r."
+                    )
+                    % {"line": line_no, "price": price_raw}
+                )
+                continue
             if net < 0:
                 errors.append(
                     gettext("Line %(line)d: negative price %(price)r.")

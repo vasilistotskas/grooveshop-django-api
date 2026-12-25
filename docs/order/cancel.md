@@ -31,7 +31,9 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   selected orders and restore stock" action. The first press changes nothing:
   a page (`order.admin.bulk_question`) names each order, says what its
   customer gets (`OrderCancellation.refunds_on_cancel` is the refund's own
-  condition) and names apart the ones it leaves as they are. "Mark as
+  condition; an order never confirmed is canceled without an email) and names
+  apart the ones it leaves as they are. The answer carries each order as it was
+  shown: one whose status or payment moved meanwhile is named and left alone. "Mark as
   returned" and "mark as refunded" ask the same way. The change form's `status` field
   is **read-only**: a form save wrote the column straight to the row, bypassing
   both `cancel_order` (so no stock restore) and the transition table in `update_order_status`. Every other transition is

@@ -30,7 +30,7 @@ from django.db import OperationalError, connection, transaction
 from django.test import RequestFactory
 from django.utils import timezone, translation
 
-from order.admin.bulk_question import CONFIRMED
+from order.admin.bulk_question import CONFIRMED, as_shown
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.inventory.stock import StockManager
@@ -770,7 +770,7 @@ def test_the_admin_cancel_says_the_courier_is_asked_again(monkeypatch):
     is theirs to do yet; a refusal is an error message instead."""
     shipment = _shipment("acs")
     _courier(monkeypatch, shipment, error=CarrierUnavailableError("timed out"))
-    request = RequestFactory().post("/", {CONFIRMED: "yes"})
+    request = RequestFactory().post("/", {CONFIRMED: as_shown(shipment.order)})
     request.user = get_user_model()(id=1, username="staff", is_superuser=True)
 
     with (

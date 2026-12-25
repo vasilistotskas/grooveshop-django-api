@@ -19,7 +19,11 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from core.utils import numbers
-from core.utils.numbers import NOT_A_NUMBER, THOUSANDS_OR_DECIMALS
+from core.utils.numbers import (
+    NOT_A_NUMBER,
+    THOUSANDS_OR_DECIMALS,
+    THOUSANDS_OR_WHOLE,
+)
 
 type Cell = str | int | float | Decimal | None
 #: A cell as JSON keeps it.
@@ -63,9 +67,6 @@ NOT_WHOLE = _("Write a whole number.")
 NOT_A_FLAG = _("Write 1 for yes or 0 for no.")
 NOT_ATTRIBUTES = _("Write each attribute as Colour: Red | Blue.")
 TOO_LARGE = _("This number is too large.")
-THOUSANDS_OR_WHOLE = _(
-    "Write it without a mark for thousands: 2.000 can be 2000 or 2."
-)
 
 
 @dataclass(frozen=True, slots=True)

@@ -55,13 +55,17 @@ from core.forms.numbers import (
     NumberBox,
     TypedDecimalField,
     TypedFloatField,
+    TypedIntegerField,
     TypedMoneyField,
 )
 from core.json_schema import schema_validator
 
-#: How every decimal and money column is typed in, on a page and in a row of
-#: an inline: 24,90 and 24.90 are one price (``core.utils.numbers``).
+#: How every number column is typed in, on a page and in a row of an inline:
+#: 24,90 and 24.90 are one price, and 1.000 is asked about
+#: (``core.utils.numbers``).
 NUMBER_OVERRIDES = {
+    models.IntegerField: {"form_class": TypedIntegerField},
+    models.BigIntegerField: {"form_class": TypedIntegerField},
     models.DecimalField: {
         "form_class": TypedDecimalField,
         "widget": NumberBox,

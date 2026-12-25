@@ -4,7 +4,6 @@ from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
-    RangeNumericFilter,
 )
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
@@ -12,6 +11,7 @@ from unfold.enums import ActionVariant
 from admin.base import BaseTranslatableAdmin
 from admin.bulk import update_each
 from admin.displays import header_two_line
+from admin.filters import NumberRangeFilter
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay, PayWayShippingExclusion
 
@@ -102,8 +102,8 @@ class PayWayAdmin(BaseTranslatableAdmin):
     list_filter = [
         "active",
         PaymentTypeFilter,
-        ("cost", RangeNumericFilter),
-        ("free_threshold", RangeNumericFilter),
+        ("cost", NumberRangeFilter),
+        ("free_threshold", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
         ("updated_at", RangeDateTimeFilter),
     ]

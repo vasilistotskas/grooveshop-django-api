@@ -4,11 +4,11 @@ from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
-    RangeNumericFilter,
 )
 from unfold.decorators import display
 
 from admin.base import BaseModelAdmin
+from admin.filters import NumberRangeFilter
 from vat.models import Vat
 
 VAT_CATEGORY_VARIANT: dict[str, str] = {
@@ -79,7 +79,7 @@ class VatAdmin(BaseModelAdmin):
 
     list_filter = [
         VatUsageFilter,
-        ("value", RangeNumericFilter),
+        ("value", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
         ("updated_at", RangeDateTimeFilter),
     ]

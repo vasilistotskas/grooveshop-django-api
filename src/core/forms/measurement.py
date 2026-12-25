@@ -147,6 +147,16 @@ class MeasurementFormField(forms.MultiValueField):
 
         super().__init__(fields, **kwargs)
 
+    def get_bound_field(self, form, field_name):
+        # The number's own field is never on a form, so what its half of the
+        # box showed is told to it here.
+        bound = super().get_bound_field(form, field_name)
+        number, _unit = self.widget.decompress(bound.initial)
+        number_field = self.fields[0]
+        assert isinstance(number_field, TypedFloatField)
+        number_field.remember(number)
+        return bound
+
     def compress(self, data_list):
         if not data_list:
             return None

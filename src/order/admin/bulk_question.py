@@ -7,8 +7,12 @@ leaves as they are. The page posts the same action again with
 :data:`CONFIRMED` and only the orders it said would change.
 
 Nothing here decides what happens. The action's own service checks each order
-again under its lock, so an order that moved on in between is reported as
-skipped.
+again under its lock.
+
+An answer is about what the page said. It carries each order as the page
+showed it, and one whose status or payment has moved since is named and left
+as it is, also when the change could still apply to it: a customer who was to
+get nothing back may have paid meanwhile.
 """
 
 from __future__ import annotations
@@ -33,7 +37,13 @@ from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger, is_cash_collection
 from order.payments.stored_value import StoredValues
 
+#: Posted once per order the page said would change, as :func:`as_shown`.
 CONFIRMED = "_confirmed"
+
+
+def as_shown(order: Order) -> str:
+    """*order* by its number, its status and its payment's."""
+    return f"{order.pk}:{order.status}:{order.payment_status}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +51,7 @@ class Question:
     #: The action's name, which the page posts again.
     action: str
     title: StrOrPromise
-    #: What every one of the customers gets, whatever the order.
+    #: What the customers get; ``gets`` names the ones who get no email.
     everybody: StrOrPromise
     #: The button that does it: a plural of "%(count)d".
     button: StrOrPromise
@@ -77,8 +87,23 @@ def _stays_unrefunded(order: Order) -> str | None:
 
 
 def _a_cancel_gives(order: Order) -> list[str]:
-    """The money of the canceled order, by the rules of the refund that
-    follows the cancel (``OrderCancellation.refunds_on_cancel``)."""
+    """Whether the customer is written to, and the money, by the rules of the
+    refund that follows the cancel (``OrderCancellation.refunds_on_cancel``)."""
+    # The condition of ``OrderCancellation._cancel_order_locked``.
+    silent = (
+        [
+            _(
+                "No email: the order was never confirmed, so its customer "
+                "was not told about it."
+            )
+        ]
+        if order.confirmed_at is None
+        else []
+    )
+    return silent + _money_a_cancel_moves(order)
+
+
+def _money_a_cancel_moves(order: Order) -> list[str]:
     held = PaymentLedger.refundable(order)
     if not order.is_paid and not held:
         gets = [_("Nothing has been paid, so no money goes back.")]
@@ -132,8 +157,9 @@ CANCEL = Question(
     action="mark_as_canceled",
     title=gettext_lazy("Cancel these orders?"),
     everybody=gettext_lazy(
-        "Each customer gets an email that their order was canceled. The "
-        "products go back in stock. This cannot be undone."
+        "Each customer gets an email that their order was canceled, unless "
+        "it says otherwise below. The products go back in stock. This cannot "
+        "be undone."
     ),
     button=ngettext_lazy(
         "Yes, cancel %(count)d order", "Yes, cancel %(count)d orders", "count"
@@ -180,21 +206,20 @@ def ask_first(
     request: HttpRequest,
     queryset: QuerySet[Order],
     question: Question,
-) -> TemplateResponse | None:
-    """The page that asks, or None when the change may run: the page was
-    answered, or the change applies to none of the orders and the action has
-    only to say why."""
+) -> TemplateResponse | QuerySet[Order]:
+    """The page that asks, or the orders the change may run on: those the
+    answered page was right about, or all of them when the change applies to
+    none and the action has only to say why."""
     if CONFIRMED in request.POST:
-        _report_the_missing(model_admin, request, queryset)
-        return None
+        return _still_as_shown(model_admin, request, queryset)
     changes, stays = [], []
     for order in queryset:
         if why := question.stays(order):
             stays.append((order, why))
         else:
-            changes.append((order, question.gets(order)))
+            changes.append((order, as_shown(order), question.gets(order)))
     if not changes:
-        return None
+        return queryset
     return TemplateResponse(
         request,
         "admin/order/bulk_question.html",
@@ -214,26 +239,32 @@ def ask_first(
     )
 
 
-def _report_the_missing(
+def _still_as_shown(
     model_admin: admin.ModelAdmin,
     request: HttpRequest,
     queryset: QuerySet[Order],
-) -> None:
-    """The page posts back to the list as it was filtered. An order that no
-    longer matches the filter (its status moved while the page was open) is
-    not in *queryset* any more, and nothing else would say so."""
-    asked = set(request.POST.getlist(ACTION_CHECKBOX_NAME))
-    missing = len(asked) - queryset.count()
-    if missing > 0:
+) -> QuerySet[Order]:
+    """The orders that are as the page showed them; the others are named.
+
+    The page posts back to the list as it was filtered, so an order that no
+    longer matches the filter is not in *queryset* any more: it is found by
+    the answer that asks for it."""
+    answers = request.POST.getlist(CONFIRMED)
+    now = {as_shown(order): order.pk for order in queryset}
+    moved = [each.partition(":")[0] for each in answers if each not in now]
+    if moved:
         model_admin.message_user(
             request,
             ngettext(
-                "%(count)d order changed while you were being asked and was "
-                "left as it is.",
-                "%(count)d orders changed while you were being asked and "
-                "were left as they are.",
-                missing,
+                "Order %(orders)s changed while you were being asked and was "
+                "left as it is. Look at it again.",
+                "Orders %(orders)s changed while you were being asked and "
+                "were left as they are. Look at them again.",
+                len(moved),
             )
-            % {"count": missing},
+            % {"orders": ", ".join(f"#{pk}" for pk in moved if pk.isdecimal())},
             level="warning",
         )
+    return queryset.filter(
+        pk__in=[now[each] for each in answers if each in now]
+    )

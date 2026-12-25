@@ -19,7 +19,7 @@ from admin.displays import (
     money,
 )
 from core.forms.choices import BLANK_CHOICE_LABEL
-from core.forms.numbers import TypedDecimalField
+from core.forms.numbers import TypedDecimalField, TypedIntegerField
 from order import edit_rules
 from order.checkout.discounts import discounted_line_gross
 from order.enum.status import (
@@ -398,7 +398,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
             if offered <= 0:
                 continue
             self.items.append(item)
-            self.fields[self.field_name(item)] = forms.IntegerField(
+            self.fields[self.field_name(item)] = TypedIntegerField(
                 label=item.product_name or _("Unnamed Product"),
                 min_value=0,
                 max_value=offered,
@@ -804,7 +804,7 @@ class RestockReturnedForm(OfferedLines, StatementChoice, BaseDialogForm):
             .order_by("pk")
         )
         for item in self.items:
-            self.fields[self.field_name(item)] = forms.IntegerField(
+            self.fields[self.field_name(item)] = TypedIntegerField(
                 label=item.product_name or _("Unnamed Product"),
                 min_value=0,
                 max_value=item.net_quantity,

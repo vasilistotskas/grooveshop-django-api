@@ -10,10 +10,10 @@ import pytest
 from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
-from django.utils import translation
+from django.utils import timezone, translation
 from djmoney.money import Money
 
-from order.admin.bulk_question import CONFIRMED
+from order.admin.bulk_question import CONFIRMED, as_shown
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -56,6 +56,7 @@ def _order(
             "num_order_items": 0,
             "tracking_number": "",
             "shipping_carrier": "",
+            "confirmed_at": timezone.now(),
             **kwargs,
         }
     )
@@ -86,7 +87,7 @@ def _paid_by_card():
 def _run(client, action, *orders, confirmed=False, query=""):
     data = {"action": action, "_selected_action": [o.pk for o in orders]}
     if confirmed:
-        data[CONFIRMED] = "yes"
+        data[CONFIRMED] = [as_shown(o) for o in orders]
     else:
         data["index"] = "0"
     return client.post(reverse(LIST) + query, data)
@@ -115,7 +116,7 @@ def test_nothing_changes_before_the_answer(client, action, before, after):
     page = _run(client, action, order)
 
     assert page.status_code == 200
-    assert [o for o, _gets in page.context["changes"]] == [order]
+    assert [o for o, _shown, _gets in page.context["changes"]] == [order]
     assert _statuses(order) == [before]
 
     assert _run(client, action, order, confirmed=True).status_code == 302
@@ -151,21 +152,47 @@ def test_the_way_back_and_the_answer_keep_the_filter(client):
     assert _statuses(order) == [OrderStatus.CANCELED]
 
 
-def test_an_order_that_moved_on_meanwhile_is_reported(client):
-    order = _order(OrderStatus.PROCESSING)
+@pytest.mark.parametrize("query", ["", "?status__exact=PENDING"])
+def test_an_order_that_moved_on_meanwhile_is_named_and_left(client, query):
+    """Also one the change could still apply to: the page was about an
+    order nobody had paid."""
+    moved, still = _order(), _order()
+    data = {
+        "action": "mark_as_canceled",
+        "_selected_action": [moved.pk, still.pk],
+        CONFIRMED: [as_shown(moved), as_shown(still)],
+    }
+    Order.objects.filter(pk=moved.pk).update(status=OrderStatus.PROCESSING)
 
-    response = _run(
-        client,
-        "mark_as_canceled",
-        order,
-        query="?status__exact=PENDING",
-        confirmed=True,
+    response = client.post(reverse(LIST) + query, data)
+
+    assert _statuses(moved, still) == [
+        OrderStatus.PROCESSING,
+        OrderStatus.CANCELED,
+    ]
+    assert str(next(iter(get_messages(response.wsgi_request)))) == (
+        f"Order #{moved.pk} changed while you were being asked and was left "
+        "as it is. Look at it again."
     )
 
-    assert _statuses(order) == [OrderStatus.PROCESSING]
-    assert [str(m) for m in get_messages(response.wsgi_request)] == [
-        "1 order changed while you were being asked and was left as it is."
-    ]
+
+def test_an_order_paid_meanwhile_is_left(client):
+    order = _order()
+    shown = as_shown(order)
+    Order.objects.filter(pk=order.pk).update(
+        payment_status=PaymentStatus.COMPLETED
+    )
+
+    client.post(
+        reverse(LIST),
+        {
+            "action": "mark_as_canceled",
+            "_selected_action": [order.pk],
+            CONFIRMED: [shown],
+        },
+    )
+
+    assert _statuses(order) == [OrderStatus.PENDING]
 
 
 def test_with_nothing_to_change_the_action_says_why_at_once(client):
@@ -181,7 +208,7 @@ def test_with_nothing_to_change_the_action_says_why_at_once(client):
 class TestWhatACancelGives:
     def _gets(self, client, order):
         page = _run(client, "mark_as_canceled", order)
-        [(asked, gets)] = page.context["changes"]
+        [(asked, _shown, gets)] = page.context["changes"]
         assert asked == order
         return gets
 
@@ -189,6 +216,15 @@ class TestWhatACancelGives:
         assert self._gets(client, _order()) == [
             "Nothing has been paid, so no money goes back."
         ]
+
+    def test_a_customer_never_told_gets_no_email(self, client):
+        order = _order()
+        Order.objects.filter(pk=order.pk).update(confirmed_at=None)
+
+        assert self._gets(client, order)[0] == (
+            "No email: the order was never confirmed, so its customer was "
+            "not told about it."
+        )
 
     def test_paid_by_card_and_the_cancel_keeps_its_word(self, client):
         order = _paid_by_card()
@@ -240,7 +276,7 @@ def test_a_return_says_that_the_money_stays(client):
 
     page = _run(client, "mark_as_returned", order)
 
-    assert [gets for _order, gets in page.context["changes"]] == [
+    assert [gets for _order, _shown, gets in page.context["changes"]] == [
         ["€21.10 of theirs stays with you until you refund it."]
     ]
 
@@ -251,7 +287,9 @@ def test_an_order_whose_money_is_still_held_is_not_closed_as_refunded(client):
 
     page = _run(client, "mark_as_refunded", held, returned)
 
-    assert [order for order, _gets in page.context["changes"]] == [returned]
+    assert [order for order, _shown, _gets in page.context["changes"]] == [
+        returned
+    ]
     assert page.context["stays"] == [
         (held, "Its payment has not gone back yet: refund it first.")
     ]

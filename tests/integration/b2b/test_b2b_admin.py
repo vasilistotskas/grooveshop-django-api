@@ -183,12 +183,20 @@ class TestImportPrices:
         assert row.net_price.amount == Decimal("9.90")
 
     @pytest.mark.parametrize(
-        ("typed", "price"), [("1.234,50", "1234.50"), ("1.234", None)]
+        ("typed", "price"),
+        [
+            ("1.234,50", "1234.50"),
+            ("12,5000", "12.50"),
+            ("1.234", None),
+            ("0,125", None),
+            ("1234.567", None),
+            ("1.234,567", None),
+        ],
     )
     def test_a_price_is_read_as_everywhere_in_the_admin(
         self, group_admin, staff_user, typed, price
     ):
-        """1.234 was stored as 1.23 (``core.utils.numbers``)."""
+        """1.234 was stored as 1.23, and 0,125 as 0.13."""
         group = CustomerGroupFactory()
         ProductFactory(sku="SKU-001")
 

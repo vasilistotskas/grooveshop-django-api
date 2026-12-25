@@ -14,10 +14,16 @@ a serializer or a query fills. Gunicorn calls this before the worker accepts
 connections (``gunicorn.conf.py``): until then the socket's other workers, or
 its backlog, hold the requests, so no probe has to know about it.
 
-It only ever helps. A warm-up that fails is logged and the worker starts, and
-one that runs out of time stops at its next read while the worker starts. A
-deployment with no store (a new database) loads the URL configurations only,
-and a store with no products, posts or pages answers its empty lists.
+The worker starts whatever becomes of it. A warm-up that raises (no database)
+or runs out of time, which stops it at its next read, is a WARNING here. A
+read the store answers with a 500 is not: the warm-up goes on, and Django logs
+it as it does a visitor's, an ERROR of ``django.request``, which alerts and
+fails a deploy's smoke check. The last line counts the reads not answered 200.
+
+A deployment with no store (a new database) loads the URL configurations only,
+and a store with no products, posts or pages answers its empty lists. A feature
+the store has off is not read: its refusal in the log means that a client of
+ours calls what the store does not serve, and alerts.
 
 The reads carry the correlation id ``warm-up``, which tells their access
 lines from a visitor's. They send nothing that marks a visit: no consent, no
@@ -39,6 +45,7 @@ from django import db
 from django.conf import settings
 from django.urls import get_resolver
 
+from tenant.features import effective_features
 from tenant.models import Tenant, TenantDomain
 
 logger = logging.getLogger(__name__)
@@ -72,33 +79,47 @@ def warm_up(application: ASGI3Application, limit_seconds: float) -> None:
 
 def _run(application: ASGI3Application, out_of_time: threading.Event) -> None:
     started = time.monotonic()
+    reads = None
     try:
         for urlconf in (settings.ROOT_URLCONF, settings.PUBLIC_SCHEMA_URLCONF):
             # Reading it imports the URL configuration and all it includes.
             _ = get_resolver(urlconf).reverse_dict
-        host = _store_host()
-        if host is not None:
-            asyncio.run(_StoreReads(application, host, out_of_time).run())
+        store = _store()
+        if store is not None:
+            reads = _StoreReads(application, *store, out_of_time)
+            asyncio.run(reads.run())
     except Exception:
         logger.warning(
             "The warm-up failed; this worker starts without the rest of it.",
             exc_info=True,
         )
         return
-    logger.info("Warm-up done in %.1f s.", time.monotonic() - started)
+    if out_of_time.is_set():
+        # ``warm_up`` logged that the rest was left out.
+        return
+    logger.info(
+        "Warm-up done in %.1f s: %d reads, %d not answered 200.",
+        time.monotonic() - started,
+        reads.sent if reads else 0,
+        reads.not_ok if reads else 0,
+    )
 
 
-def _store_host() -> str | None:
-    """The primary domain of the oldest active store that has one."""
+def _store() -> tuple[str, dict[str, bool]] | None:
+    """The oldest active store with a primary domain: that domain, and which
+    of its features are on."""
     try:
-        return (
+        domain = (
             TenantDomain.objects.filter(
                 is_primary=True, tenant__in=Tenant.objects.active()
             )
+            .select_related("tenant")
             .order_by("tenant_id")
-            .values_list("domain", flat=True)
             .first()
         )
+        if domain is None:
+            return None
+        return domain.domain, effective_features(domain.tenant)
     finally:
         db.connection.close()
 
@@ -110,26 +131,34 @@ class _StoreReads:
         self,
         application: ASGI3Application,
         host: str,
+        features: dict[str, bool],
         out_of_time: threading.Event,
     ) -> None:
         self._application = application
         self._host = host
+        self._features = features
         self._out_of_time = out_of_time
+        self.sent = 0
+        self.not_ok = 0
 
     async def run(self) -> None:
         await self._get("/api/v1/settings/public")
-        await self._list_and_first("/api/v1/product", ("", "/reviews"))
-        await self._list_and_first(
-            "/api/v1/blog/post", ("", "/related_posts", "/comments")
-        )
+        if self._features["catalogue"]:
+            details = [""]
+            if self._features["product_reviews"]:
+                details.append("/reviews")
+            await self._list_and_first("/api/v1/product", details)
+        if self._features["blog"]:
+            details = ["", "/related_posts"]
+            if self._features["blog_comments"]:
+                details.append("/comments")
+            await self._list_and_first("/api/v1/blog/post", details)
         published = await self._get("/api/v1/builder/published")
         if published and published["pages"]:
             key = published["pages"][0]["key"]
             await self._get(f"/api/v1/builder/published/{key}")
 
-    async def _list_and_first(
-        self, path: str, details: tuple[str, ...]
-    ) -> None:
+    async def _list_and_first(self, path: str, details: list[str]) -> None:
         listing = await self._get(path)
         if listing and listing["results"]:
             first = listing["results"][0]["id"]
@@ -137,10 +166,11 @@ class _StoreReads:
                 await self._get(f"{path}/{first}{detail}")
 
     async def _get(self, path: str) -> Any:
-        """The JSON body, or ``None`` when the store does not answer 200 (a
-        feature it has off) or the time is up."""
+        """The JSON body, or ``None`` when the answer is not a 200 or the
+        time is up."""
         if self._out_of_time.is_set():
             return None
+        self.sent += 1
         status = None
         body = bytearray()
         request_sent = False
@@ -185,4 +215,7 @@ class _StoreReads:
             receive,
             send,
         )
-        return json.loads(body) if status == 200 else None
+        if status != 200:
+            self.not_ok += 1
+            return None
+        return json.loads(body)

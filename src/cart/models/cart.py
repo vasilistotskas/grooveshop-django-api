@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from typing import Any, cast
 
@@ -17,6 +17,7 @@ from cart.models.item import CartItem
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
+lazy from product.models.product import Product
 
 
 class Cart(TimeStampMixinModel, UUIDModel):
@@ -148,6 +149,25 @@ class Cart(TimeStampMixinModel, UUIDModel):
             .prefetch_related("product__translations")
             .all()
         )
+
+    def unit_price_of(self, product: Product) -> Money:
+        """What one unit of ``product`` costs in this cart, before
+        promotions: the group's price while wholesale pricing is bound
+        (``B2BPricingService.bind_cart``), else the shelf price. The price
+        of a line the cart holds and of one it does not hold yet.
+        """
+        context = getattr(self, "_b2b_pricing", None)
+        if context is not None:
+            return context.price_for(product).final
+        return Money(product.final_price.amount, settings.DEFAULT_CURRENCY)
+
+    def unit_prices_of(self, products: Collection[Product]) -> dict[int, Money]:
+        """:meth:`unit_price_of` of several products, by product id, their
+        group prices read in one query."""
+        context = getattr(self, "_b2b_pricing", None)
+        if context is not None:
+            context.resolve_all(products)
+        return {product.pk: self.unit_price_of(product) for product in products}
 
     @property
     def total_price(self) -> Money:

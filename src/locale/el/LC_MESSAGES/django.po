@@ -1178,6 +1178,9 @@ msgstr "Υπάρχει ήδη άρθρο με αυτό το slug."
 msgid "A preview can carry at most %(limit)s documents."
 msgstr "Μια προεπισκόπηση μπορεί να περιέχει το πολύ %(limit)s έγγραφα."
 
+msgid "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
+msgstr "Ένα προϊόν που ο αγοραστής μπορεί να προσθέσει σε καλύτερη τιμή, χάρη σε όσα έχει το καλάθι. Null όταν το κατάστημα δεν δείχνει κανένα στο ταμείο του ή δεν ισχύει κανένα."
+
 msgid "A promotion discounts a cart line that is not part of the order."
 msgstr "Μια προσφορά εκπτώνει γραμμή του καλαθιού που δεν ανήκει στην παραγγελία."
 
@@ -18388,6 +18391,9 @@ msgstr "Η προσφορά έχει λήξει"
 msgid "The promotion has not started yet"
 msgstr "Η προσφορά δεν έχει ξεκινήσει ακόμα"
 
+msgid "The promotion's name in the request's language."
+msgstr "Το όνομα της προσφοράς στη γλώσσα του αιτήματος."
+
 msgid "The provider of the GrooveShop platform the store runs on"
 msgstr "Ο πάροχος της πλατφόρμας GrooveShop, στην οποία λειτουργεί το κατάστημα"
 
@@ -20897,6 +20903,9 @@ msgstr "Το μέρος του συνόλου που εξοφλούν οι δω�
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
 
+msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
+msgstr "Πόσο περισσότερο κοστίζουν τα προϊόντα αυτού του καλαθιού μόλις προστεθεί μία μονάδα, με ΦΠΑ: το itemsSubtotal μείον το discountTotal του επόμενου υπολογισμού αυξάνεται ακριβώς τόσο. Τα μεταφορικά και η χρέωση του τρόπου πληρωμής δεν περιλαμβάνονται."
+
 msgid "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 msgstr "Όσα χρέωσε ο πάροχος για αυτή την κίνηση, όπως τα ανέφερε. Κενό μέχρι να αναφερθούν· ποτέ εκτίμηση."
 
@@ -20926,6 +20935,9 @@ msgstr "Ό,τι δεν περιέχει η γραμμή της οδού: δια�
 
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλη της ACS, διευθετήθηκε σε κατάστημα ACS, ...). Φυλάσσεται στο voucher."
+
+msgid "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
+msgstr "Τι θα πλήρωνε σήμερα αυτός ο αγοραστής για μία μονάδα μόνη της στο καλάθι, αφού αφαιρεθούν οι αυτόματες προσφορές, με ΦΠΑ."
 
 msgid "What to do"
 msgstr "Τι να κάνετε"

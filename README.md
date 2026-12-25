@@ -109,6 +109,7 @@ check at `/api/v1/health`.
 ## Common commands
 
 ```bash
+uv run python manage.py compilemessages        # once, before the tests: .mo files are not in git
 uv run pytest                                  # tests/, in parallel
 uv run pytest tests/unit/path/to/test_file.py::test_name
 uv run pytest tests_mt -n 0                    # multi-tenant lane
@@ -120,9 +121,6 @@ uv run python manage.py makemigrations
 uv run python manage.py spectacular --color --file schema.yml   # OpenAPI schema
 uv run python manage.py makemessages -l el -l en                # translations
 ```
-
-Compile the catalogues once in a fresh checkout, before the tests: `uv run python
-manage.py compilemessages` (the `.mo` files are not in git).
 
 Tests need Redis and their own PostgreSQL server (`test_db`, port 5433) from
 `infra.compose.yml`; `.env` does not choose it. Read

@@ -161,6 +161,24 @@ def test_the_committed_stylesheet_knows_the_pages_colours():
     assert set(colours.findall(built)) == set(colours.findall(source))
 
 
+def test_a_fields_focus_border_shows_in_both_schemes():
+    """The raw brand colour can be as light as the field it is around, and in
+    the dark scheme the field's own border came later and covered it. Both
+    borders are the links' colours, each after its scheme's own border."""
+    built = (settings.SRC_DIR / "static/css/styles.css").read_text("utf-8")
+    border = re.compile(
+        r"\.account-card textarea(:focus)?\{[^}]*?"
+        r"border-color:var\((--[\w-]+)\)"
+    )
+
+    assert border.findall(built) == [
+        ("", "--color-base-300"),
+        (":focus", "--brand-text"),
+        ("", "--color-base-700"),
+        (":focus", "--brand-text-dark"),
+    ]
+
+
 class TestConsentNamesTheStore:
     @UNBRANDED
     def test_store_name_not_the_sites_framework_site(

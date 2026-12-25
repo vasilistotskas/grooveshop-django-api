@@ -289,7 +289,8 @@ def duplicate(
         button_url=campaign.button_url,
     )
     copy.created_by = staff
-    for text in campaign.translations.all():
+    texts = parler_options(campaign).root_model
+    for text in texts.objects.filter(master=campaign):
         copy.set_current_language(text.language_code)
         for name in parler_options(campaign).get_translated_fields():
             setattr(copy, name, getattr(text, name))

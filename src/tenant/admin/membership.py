@@ -52,7 +52,8 @@ class StoreTeamMemberForm(forms.ModelForm):
         fields = ("role", "is_active")
 
     def clean(self):
-        cleaned = super().clean()
+        super().clean()
+        cleaned = self.cleaned_data
         email = cleaned.get("email")
         store = bound_tenant()
         if not email or store is None:

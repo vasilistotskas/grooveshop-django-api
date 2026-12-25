@@ -15,6 +15,7 @@ from string import Formatter
 
 from django.db import connection
 from django.template import Context
+from django.template.backends.django import Template as DjangoTemplate
 from django.template.loader import get_template
 from django.utils import translation
 from django.utils.translation import gettext
@@ -124,7 +125,9 @@ def render_template(
     plain-text body has no markup to protect and is rendered with
     ``autoescape=False``; the HTML body keeps it on.
     """
-    template = get_template(name).template
+    loaded = get_template(name)
+    assert isinstance(loaded, DjangoTemplate)
+    template = loaded.template
     return template.render(Context(dict(context), autoescape=autoescape))
 
 

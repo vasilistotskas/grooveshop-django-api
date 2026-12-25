@@ -8,6 +8,7 @@ from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 from simple_history.models import HistoricalRecords
 
@@ -119,6 +120,14 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
     totals = models.JSONField(
         _("Totals"), default=dict, db_default={}, blank=True, editable=False
     )
+    campaign_products: RelatedManager[CampaignProduct]
+    recipients: RelatedManager[CampaignRecipient]
+    #: The texts in the current language, translated fields.
+    subject: str
+    preheader: str
+    body: str
+    button_label: str
+
     translations = TranslatedFields(
         subject=models.CharField(
             _("Subject"),

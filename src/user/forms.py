@@ -52,7 +52,7 @@ class UserAccountCreationForm(UserCreationForm):
         required=False,
         empty_value="",
         max_length=settings.ACCOUNT_USERNAME_MAX_LENGTH,
-        help_text=UserAccount._meta.get_field("username").help_text,
+        help_text=UserAccount.username.field.help_text,
     )
 
     class Meta(UserCreationForm.Meta):

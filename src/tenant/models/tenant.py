@@ -21,6 +21,7 @@ from django.core.validators import MinValueValidator, RegexValidator
 from django.db import models
 from django.db.models.expressions import Combinable
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext.db.models.manager import RelatedManager
 from django_tenants.models import TenantMixin, _check_schema_name
 from django_tenants.utils import get_public_schema_name
 from simple_history.models import HistoricalRecords
@@ -71,6 +72,7 @@ from tenant.validators import (
     validate_reserved_schema_name,
 )
 lazy from tenant.lifecycle import is_protected_tenant
+lazy from tenant.models.domain import TenantDomain
 
 
 class TenantQuerySet(models.QuerySet):
@@ -1357,6 +1359,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     auto_create_schema = True
 
     objects: TenantManager = TenantManager()
+    domains: RelatedManager[TenantDomain]
 
     def save(self, *args, **kwargs):
         """Bump ``cache_generation`` in the same UPDATE as the write.

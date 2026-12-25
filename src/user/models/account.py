@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from django_tenants.utils import get_public_schema_name
 from phonenumber_field.modelfields import PhoneNumberField
 lazy from allauth.account.models import EmailAddress
@@ -212,6 +213,8 @@ class UserAccount(
         db_constraint=False,
         verbose_name=_("Loyalty Tier"),
     )
+    subscriptions: RelatedManager[UserSubscription]
+
     language_code = models.CharField(
         _("Language"),
         max_length=10,

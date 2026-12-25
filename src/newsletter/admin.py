@@ -246,6 +246,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 ),
             )
         else:
+            assert request.user.is_authenticated
             messages.success(
                 request,
                 gettext("A test of “%(title)s” was sent to %(address)s.")

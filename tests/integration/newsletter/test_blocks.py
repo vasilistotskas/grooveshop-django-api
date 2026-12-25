@@ -30,6 +30,7 @@ from newsletter.models import NewsletterCampaign, PauseReason
 from newsletter.readiness import blockers_of
 from newsletter.starts import STARTS, start_content
 from product.catalogue import uses
+from product.factories.product import ProductFactory
 from product.models import Product, ProductImage
 from promotion.enum import PromotionTrigger
 from promotion.factories import PromotionCodeFactory, PromotionFactory
@@ -327,7 +328,9 @@ def test_a_product_switched_off_leaves_the_mail_and_its_block_if_alone(topic):
 def test_a_product_a_campaign_shows_is_in_use(topic):
     """The undo of a catalogue import removes for good what nothing uses."""
     campaign = campaign_of(topic)
-    first, second = (shown_product(campaign, pk) for pk in (700_001, 700_002))
+    # With no photo, which would be a use of its own.
+    first, second = ProductFactory.create_batch(2, num_images=0, num_reviews=0)
+    show_products(campaign, first, second)
     ids = [first.pk, second.pk]
     with translation.override("en"):
         assert uses.used(Product, ids) == dict.fromkeys(ids, "Campaigns")

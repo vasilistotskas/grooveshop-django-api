@@ -182,7 +182,8 @@ def _give_up(this: CatalogueImport, sites: Sites) -> None:
     ``MAX_TRIES`` times, each of which ended the work, those of a site that
     does not answer, and all new files on a volume that is nearly full."""
     waiting = this.pictures.all().waiting()
-    _fail_all(waiting.filter(tries__gte=MAX_TRIES), str(WRONG))
+    ended = waiting.filter(tries__gte=MAX_TRIES).order_by().values("address")
+    _fail_all(waiting.filter(address__in=ended), str(WRONG))
     if sites.given_up:
         _fail_all(waiting.filter(site__in=sites.given_up), str(SILENT))
     # One that is a file of the store takes no more room.
@@ -330,15 +331,20 @@ def _deal_with(
         # The site's, as far as anyone can tell. A shop can say it of one
         # picture for ever, though, so that one goes behind the others.
         busy = picture.busy + 1
-        CatalogueImportPicture.objects.filter(pk=picture.pk).update(busy=busy)
-        return busy < MAX_BUSY or _fail(this, picture, str(SILENT))
+        _waiting_for(this, picture).update(busy=busy)
+        return busy < MAX_BUSY or _fail_all_alike(this, picture, str(SILENT))
     # Counted before the work: one that ends the worker, or takes all the
     # time there is, is not the first for ever.
     tries = picture.tries + 1
-    CatalogueImportPicture.objects.filter(pk=picture.pk).update(tries=tries)
+    begun = _waiting_for(this, picture)
+    if isinstance(found, str):
+        # The file is there, so the work is this product's own.
+        begun = begun.filter(pk=picture.pk)
+    begun.update(tries=tries)
     # Each picture has so many tries, so an import that counts one moved.
     CatalogueImport.objects.filter(pk=this.pk).update(resumed=0)
     failed: StrOrPromise
+    kept: _Kept | None = None
     try:
         if isinstance(found, BaseException):
             if (
@@ -362,6 +368,7 @@ def _deal_with(
                 if isinstance(found, str)
                 else _prepared(picture, found)
             )
+            begun.exclude(pk=picture.pk).update(tries=0)
             return _store(this, picture, kept)
     except ValidationError as error:
         failed = (
@@ -392,7 +399,27 @@ def _deal_with(
             place.lineno,
         )
         failed = WRONG
+    if kept is None:
+        return _fail_all_alike(this, picture, str(failed))
     return _fail(this, picture, str(failed))
+
+
+def _waiting_for(
+    this: CatalogueImport, picture: CatalogueImportPicture
+) -> CatalogueImportPictureQuerySet:
+    """The pictures that wait for the file of *picture*, itself too: the
+    variations of a product share theirs, and it is asked for as one."""
+    return this.pictures.all().waiting().filter(address=picture.address)
+
+
+@transaction.atomic
+def _fail_all_alike(
+    this: CatalogueImport, picture: CatalogueImportPicture, why: str
+) -> bool:
+    if not locks.goes_on(this):
+        return False
+    _fail_all(_waiting_for(this, picture), why)
+    return True
 
 
 @transaction.atomic

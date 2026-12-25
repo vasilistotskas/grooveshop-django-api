@@ -159,7 +159,8 @@ def test_what_may_be_created_starts_as_it_was_at_the_upload(
     shown = text(as_admin.get(page(this)))
 
     [switch] = re.findall(r'<input[^>]*name="create_structure"[^>]*>', shown)
-    assert (" checked" in switch) is chosen
+    attributes = re.sub(r'\w+="[^"]*"', "", switch)
+    assert ("checked" in attributes) is chosen
 
 
 def test_a_rate_the_store_does_not_have(as_admin, this, queued):

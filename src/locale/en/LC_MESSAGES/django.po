@@ -480,10 +480,10 @@ msgstr[0] "%(counter)s payout row for the COD payment date %(date)s could not be
 msgstr[1] "%(counter)s payout rows for the COD payment date %(date)s could not be tied to an order:"
 
 #, python-format
-msgid "%(counter)s picture is fetched after the products."
-msgid_plural "%(counter)s pictures are fetched after the products."
-msgstr[0] "%(counter)s picture is fetched after the products."
-msgstr[1] "%(counter)s pictures are fetched after the products."
+msgid "%(counter)s picture comes after the products."
+msgid_plural "%(counter)s pictures come after the products."
+msgstr[0] "%(counter)s picture comes after the products."
+msgstr[1] "%(counter)s pictures come after the products."
 
 #, python-format
 msgid "%(counter)s product drops in price or is back in stock: customers who asked to hear of it get an email."
@@ -9874,6 +9874,10 @@ msgstr "It is in use: %(what)s."
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "It is not sent at its time, and you can edit it again."
 
+#, python-format
+msgid "It is out of stock in the file, which does not count it. Here it stays at %(now)s and on sale."
+msgstr "It is out of stock in the file, which does not count it. Here it stays at %(now)s and on sale."
+
 msgid "It is paid on delivery, and not collected yet."
 msgstr "It is paid on delivery, and not collected yet."
 
@@ -11872,6 +11876,9 @@ msgid "None is sent later than %(days)s day after the last visit to the checkout
 msgid_plural "None is sent later than %(days)s days after the last visit to the checkout, and the store then deletes the address it kept for them."
 msgstr[0] "None is sent later than %(days)s day after the last visit to the checkout, and the store then deletes the address it kept for them."
 msgstr[1] "None is sent later than %(days)s days after the last visit to the checkout, and the store then deletes the address it kept for them."
+
+msgid "None of its variations can be imported. Each has its reason in its row."
+msgstr "None of its variations can be imported. Each has its reason in its row."
 
 msgid "None of its variations is in the file, and they are what is sold."
 msgstr "None of its variations is in the file, and they are what is sold."
@@ -20170,6 +20177,9 @@ msgstr "The run is recorded as a failure. Fix the component, then check the next
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
 msgstr "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
+
+msgid "The sale price is 0, so shoppers get the product for free."
+msgstr "The sale price is 0, so shoppers get the product for free."
 
 #, python-format
 msgid "The sale price is not taken over: %(why)s"

@@ -150,7 +150,7 @@ def test_a_refused_repeat_says_nothing_about_the_first(campaign):
 
     batch = batches.next_batch(campaign, 100)
 
-    assert {row.first_attempt_at for row in batch.rows} == {first}
+    assert {row.attempted_at for row in batch.rows} == {first}
     assert batch.number == 1
 
 

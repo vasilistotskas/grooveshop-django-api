@@ -149,8 +149,10 @@ class ProductReviewViewSet(BaseModelViewSet):
         user_id = request.user.id
 
         try:
-            review = ProductReview.objects.with_verified_purchase().get(
-                user_id=user_id, product_id=kwargs["pk"]
+            review = (
+                ProductReview.objects.with_answer()
+                .with_verified_purchase()
+                .get(user_id=user_id, product_id=kwargs["pk"])
             )
             response_serializer_class = self.get_response_serializer()
             response_serializer = response_serializer_class(

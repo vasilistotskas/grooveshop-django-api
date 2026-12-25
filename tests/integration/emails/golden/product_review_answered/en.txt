@@ -1,0 +1,18 @@
+The store answered your review
+Acme Gadgets
+================================================================================
+
+Wireless earbuds
+
+Answer from Acme Gadgets:
+Thank you, Maria.
+We sent the maker your <remark>.
+
+See the answer
+--------------------------------------------------------------------------------
+https://shop.example/en/account/reviews
+
+You get this email once, because you asked on your review to be told when the store answers it.
+
+================================================================================
+Acme Gadgets - https://shop.example/en

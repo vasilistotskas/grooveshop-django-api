@@ -233,7 +233,7 @@ The catalogue. Models under `src/product/models/`: `Product`,
 `ProductCategory` (MPTT), `ProductImage`, `ProductCategoryImage`, `Brand`,
 `Manufacturer` (who makes a product, `docs/api/products.md`),
 `Attribute`, `AttributeValue`, `ProductAttribute`, `ProductVariantGroup`,
-`ProductReview`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
+`ProductReview`, `ReviewAnswer`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
 `ProductHighlight`, `ProductPriceSpell`, `CatalogueJob`,
 `CatalogueImport`, `CatalogueImportRow`, `CatalogueImportName` and
 `CatalogueImportPicture`. Views under
@@ -243,7 +243,9 @@ product's stock movements is `stock_history.py`). Pricing is a package
 (`src/product/pricing/`); `src/product/tasks.py` holds the product alerts
 and the price-record reconciliation; `src/product/services.py` the catalogue
 writes the admin's actions call (the bulk discount, the duplicate as draft);
-`src/product/news.py` what shoppers are told of when a product returns to sale. The stock quantity is a column on
+`src/product/news.py` what shoppers are told of when a product returns to sale;
+`src/product/review_answers.py` every write of the store's answer to a review
+(`docs/review-answers.md`). The stock quantity is a column on
 `Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 `src/product/catalogue/` writes the catalogue to a file, and creates and

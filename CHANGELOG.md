@@ -3,6 +3,55 @@
 
 
 
+## v3.364.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(emails): a gift card that ends at midnight names the day before as its last (#1406) ([`b6206a6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b6206a61774e5b2723fc0b85e6ea0f5684b9ade5))
+
+* fix(emails): a gift card that ends at midnight names the day before as its last
+
+A card that ends on 1 January at 00:00 was "valid until 1 January" in its
+mails, a day on which it can no longer be used. An end given as a day is now
+its last day, in the shop's time, from one place (core.utils.dates.last_day,
+and the filter of the same name): the gift card's two mails, the catalogue
+file's mail and admin pages, and a newsletter's coupon, which had the rule to
+itself. A text that gives the hour too shows the moment as it is. ([`b6206a6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b6206a61774e5b2723fc0b85e6ea0f5684b9ade5))
+
+### Chores
+
+* chore(api-contract): drop three accepted breaks production no longer needs ([`34080db`](https://github.com/vasilistotskas/grooveshop-django-api/commit/34080db65fd5027379e25a092a799e8b37664db0))
+
+* chore(api-contract): the gift card's accepted break waits for the storefront's next types ([`34080db`](https://github.com/vasilistotskas/grooveshop-django-api/commit/34080db65fd5027379e25a092a799e8b37664db0))
+
+### Features
+
+* feat(builder): a contrast rule may name a colour the theme leaves unset (#1405)
+
+A theme will hold two optional colours, the ground of its bands and their ink,
+which a store that sets none leaves to its design. A rule's side may now be
+{pointer, fallback}, alone or in a mix: the theme's colour, or what the design
+paints without one. It is reported at its pointer either way. A malformed one
+is refused when the catalogue is read, and a value there that is no colour is
+still a catalogue bug, never an unset one. ([`9fd8b9d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9fd8b9d57ab5081c58b36e4f05422fe8785b8f32))
+
+* feat(builder): read the catalogue's short form, and let a page nest 8 levels (#1404) ([`34080db`](https://github.com/vasilistotskas/grooveshop-django-api/commit/34080db65fd5027379e25a092a799e8b37664db0))
+
+* feat(builder): read the catalogue's short form, and let a page nest 8 levels
+
+The storefront will write each shared shape once under $defs and name the
+list of elements once under childGroups. Django writes both out when it
+reads a catalogue, refuses a name that stands for nothing, and passes the
+body on as it came. The long form is read as before: the storefront in
+production serves it until it follows.
+
+BUILDER_MAX_DEPTH goes from 3 to 8. The limits per list and of a
+document's size hold at every level. ([`34080db`](https://github.com/vasilistotskas/grooveshop-django-api/commit/34080db65fd5027379e25a092a799e8b37664db0))
+
+### Testing
+
+* test(emails): the guard on end dates reads every way Django writes a filter ([`b6206a6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b6206a61774e5b2723fc0b85e6ea0f5684b9ade5))
+
 ## v3.363.0 (2026-12-25)
 
 ### Bug fixes

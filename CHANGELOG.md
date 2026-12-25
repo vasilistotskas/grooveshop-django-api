@@ -3,6 +3,30 @@
 
 
 
+## v3.364.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(builder): pin the short catalogue, serve a stored upgrade at once, refuse a wrong templateAccepts (#1411) ([`3238d88`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3238d88c52a1a2e1e76cef9701dfa13afdd08708))
+
+* fix(builder): a stored upgrade is served at once, and a wrong templateAccepts is refused
+
+persist_block_upgrades ends with a new release of the same versions when it
+rewrote one, as a restore does: the public read is cached per release, so
+visitors kept the page from before the run for up to a day.
+
+A catalogue without templateAccepts, or with a page in it that templates
+does not have, is refused when it is read. The optional vectors of
+contrast-cases.json get their test. ([`3238d88`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3238d88c52a1a2e1e76cef9701dfa13afdd08708))
+
+### Chores
+
+* chore(builder): pin the short catalogue and the two optional ground colours
+
+Storefront f67bb8242: both designs in the short form (#903), the theme's
+ground and ink with their contrast rules (#909), and the optional vectors
+of contrast-cases.json. ([`3238d88`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3238d88c52a1a2e1e76cef9701dfa13afdd08708))
+
 ## v3.364.0 (2026-12-25)
 
 ### Bug fixes

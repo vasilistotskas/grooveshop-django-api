@@ -5,14 +5,12 @@ from __future__ import annotations
 from collections import Counter
 from datetime import timedelta
 from typing import Any
-from urllib.parse import urlsplit
 
 from django import db
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 
-from core.utils.rich_text_images import media_name
 from product.catalogue import checking, reading
 from product.catalogue.files import STORE_ID, STORE_NAME
 from product.catalogue.reading import FileRefused, Table
@@ -109,9 +107,7 @@ def notices_of_pictures(this: CatalogueImport) -> list[dict[str, Any]]:
         state=CataloguePictureState.WAITING, image_id=None
     ).exclude(row__action=CatalogueRowAction.ERROR)
     sites = Counter(
-        urlsplit(address).hostname
-        for address in addresses.values_list("address", flat=True).iterator()
-        if media_name(address) is None
+        addresses.exclude(site="").values_list("site", flat=True).iterator()
     )
     this.pictures_total = addresses.count()
     if not sites:

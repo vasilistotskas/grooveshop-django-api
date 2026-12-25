@@ -11,6 +11,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.core.exceptions import SuspiciousFileOperation, ValidationError
@@ -54,6 +55,8 @@ class Picture:
     image_id: int | None = None
     #: Why it cannot be had, when that shows without opening it.
     why: str = ""
+    #: Where it would be fetched from, if it would.
+    site: str = ""
 
 
 def alts_of(image: ProductImage) -> dict[str, str]:
@@ -76,6 +79,17 @@ def own_file(address: str) -> str | None:
         return name if default_storage.exists(name) else None
     except SuspiciousFileOperation, ValueError, OSError:
         return None
+
+
+def seen(images: Sequence[ProductImage]) -> dict[str, Any]:
+    """*images* as ``CatalogueImportRow.pictures_seen`` keeps them."""
+    return {
+        "main": next((each.pk for each in images if each.is_main), None),
+        "images": {
+            str(each.pk): {"image": each.image.name, "alts": alts_of(each)}
+            for each in images
+        },
+    }
 
 
 def listed(images: Sequence[ProductImage]) -> Stored:
@@ -136,6 +150,7 @@ class Pictures:
             return
         self.wanted += len(wanted)
         row.pictures = pictures
+        row.pictures_seen = seen(images)
         for place, each in enumerate(pictures, start=1):
             if each.why:
                 row.warning(
@@ -204,6 +219,8 @@ class Pictures:
                 picture.image_id = by_source.get(picture.address)
             if picture.image_id is None:
                 picture.why = str(_problem_of(picture.address))
+                if not picture.why:
+                    picture.site = urlsplit(picture.address).hostname or ""
 
     def _put_changes(
         self,

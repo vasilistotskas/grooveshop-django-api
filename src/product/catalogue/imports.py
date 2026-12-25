@@ -482,6 +482,7 @@ def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
             with_vat=row.with_vat,
             by_number=row.by_number or None,
             pictures_wait=bool(row.pictures),
+            pictures_seen=row.pictures_seen,
         )
         for row in checked
     )
@@ -491,6 +492,7 @@ def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
             row=row,
             place=place,
             address=picture.address,
+            site=picture.site,
             alts=picture.alts,
             image_id=picture.image_id,
             why=picture.why,
@@ -624,7 +626,7 @@ def _pictures_chunk(this: CatalogueImport) -> bool:
         raise NotItsTurn(fetching.TURN_AGAIN_AFTER) from None
     if fetching.pending(this):
         locks.touch(this)
-        raise NotItsTurn(fetching.PAUSE)
+        raise NotItsTurn(fetching.again_after(this))
     _finish(this, CatalogueJobStatus.DONE)
     return False
 

@@ -5867,6 +5867,9 @@ msgstr "Λήψη όσων δεν εφαρμόστηκαν"
 msgid "Download your export"
 msgstr "Λήψη του export σας"
 
+msgid "Downloaded for the pictures (bytes)"
+msgstr "Λήψεις για τις εικόνες (bytes)"
+
 msgid "Draft"
 msgstr "Πρόχειρο"
 
@@ -9870,6 +9873,9 @@ msgstr "Η πληρωμή της έχει ληφθεί."
 msgid "Its row could not be applied."
 msgstr "Η γραμμή της δεν μπόρεσε να εφαρμοστεί."
 
+msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
+msgstr "Ο ιστότοπός της δεν απαντά, ή ζητά λιγότερα αιτήματα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
+
 msgid "Its subscribers receive the campaign."
 msgstr "Την καμπάνια τη λαμβάνουν οι συνδρομητές του."
 
@@ -12115,6 +12121,10 @@ msgstr "Μία εγγραφή ανά προσφορά που αφαίρεσε χ
 msgid "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 msgstr "Ένα αίτημα voucher που ήταν σε αναμονή στέλνεται στην ACS. Τα υπόλοιπα ακολουθούν μόλις η ACS το απαντήσει."
 
+#, python-format
+msgid "One import downloads at most %(limit)d MB of pictures."
+msgstr "Μια εισαγωγή κατεβάζει έως %(limit)d MB εικόνων."
+
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "Ένα από τα αρχεία δεν είναι πλέον διαθέσιμο. Επισυνάψτε το ξανά."
 
@@ -13646,6 +13656,9 @@ msgstr "Οι εικόνες θα έρθουν από: %(sites)s."
 
 msgid "Pictures are named by their web addresses in the column images, with | between them. The first is the main one."
 msgstr "Οι εικόνες γράφονται με τις διευθύνσεις τους στη στήλη images, με | ανάμεσά τους. Η πρώτη είναι η κύρια."
+
+msgid "Pictures at the check"
+msgstr "Εικόνες στον έλεγχο"
 
 msgid "Pictures from before"
 msgstr "Εικόνες από πριν"
@@ -17042,6 +17055,9 @@ msgstr "Από %(since)s, επειδή η ACS παρουσιάζει πρόβλ�
 msgid "Single Use (1)"
 msgstr "Μία χρήση (1)"
 
+msgid "Site"
+msgstr "Ιστότοπος"
+
 msgid "Site settings"
 msgstr "Ρυθμίσεις ιστότοπου"
 
@@ -17050,6 +17066,9 @@ msgstr "Sitemap & SEO"
 
 msgid "Sites"
 msgstr "Sites"
+
+msgid "Sites that do not answer"
+msgstr "Ιστότοποι που δεν απαντούν"
 
 msgid "Six"
 msgstr "Έξι"
@@ -17062,9 +17081,6 @@ msgstr "Μέγεθος"
 
 msgid "Size (bytes)"
 msgstr "Μέγεθος (bytes)"
-
-msgid "Size of the pictures (bytes)"
-msgstr "Μέγεθος των εικόνων (bytes)"
 
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Παράλειψη προϊόντων που έχουν ήδη έκπτωση σε επίπεδο προϊόντος (ποσοστό έκπτωσης > 0)"
@@ -17204,6 +17220,9 @@ msgstr "Κάποιος ζήτησε επαναφορά του κωδικού π�
 
 msgid "Someone changed it after the import."
 msgstr "Κάποιος το άλλαξε μετά την εισαγωγή."
+
+msgid "Someone changed the pictures of this product after the check. What they did stays."
+msgstr "Κάποιος άλλαξε τις εικόνες αυτού του προϊόντος μετά τον έλεγχο. Ό,τι έκανε μένει."
 
 msgid "Someone changed this after the check, so it was left as it is."
 msgstr "Κάποιος το άλλαξε μετά τον έλεγχο, οπότε έμεινε όπως είναι."
@@ -19181,6 +19200,9 @@ msgstr "Η εικόνα έχει περισσότερα από %(limit)s megapix
 msgid "The image has too many pixels to be resized."
 msgstr "Η εικόνα έχει υπερβολικά πολλά pixel για να αλλάξει μέγεθος."
 
+msgid "The image is saved in too many steps. Save it again as a simple JPEG."
+msgstr "Η εικόνα είναι αποθηκευμένη σε υπερβολικά πολλά βήματα. Αποθηκεύστε την ξανά ως απλό JPEG."
+
 msgid "The import was stopped. What was applied before stays."
 msgstr "Η εισαγωγή διακόπηκε. Ό,τι εφαρμόστηκε πριν, μένει."
 
@@ -19629,10 +19651,6 @@ msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχ
 
 msgid "The picture is too large to be worked on."
 msgstr "Η εικόνα είναι πολύ μεγάλη για επεξεργασία."
-
-#, python-format
-msgid "The pictures of one import are together at most %(limit)d MB."
-msgstr "Οι εικόνες μιας εισαγωγής είναι όλες μαζί έως %(limit)d MB."
 
 msgid "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
 msgstr "Η θέση της ενότητας μέσα στο άρθρο πρέπει να βρίσκεται ανάμεσα σε παραγράφους, όχι μέσα σε λίστα, πίνακα ή παράθεση."
@@ -20455,6 +20473,9 @@ msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επισ
 
 msgid "There is no picture at this address."
 msgstr "Δεν υπάρχει εικόνα σε αυτή τη διεύθυνση."
+
+msgid "There is no room for more pictures now. Try the missing pictures again later."
+msgstr "Δεν υπάρχει χώρος για άλλες εικόνες τώρα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
 
 msgid "There is no saved subject and body in this language."
 msgstr "Δεν υπάρχει αποθηκευμένο θέμα και κείμενο σε αυτή τη γλώσσα."
@@ -26321,6 +26342,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The order's notes say why"
 #~ msgstr "Οι σημειώσεις της παραγγελίας γράφουν τον λόγο"
+
+#, python-format
+#~ msgid "The pictures of one import are together at most %(limit)d MB."
+#~ msgstr "Οι εικόνες μιας εισαγωγής είναι όλες μαζί έως %(limit)d MB."
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "Η προηγούμενη πληρωμή δεν μπόρεσε να κλείσει."

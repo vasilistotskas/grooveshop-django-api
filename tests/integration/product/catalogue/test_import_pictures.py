@@ -460,12 +460,14 @@ class TestOneThatFails:
 
     def test_too_much_for_one_import(self, owner, cup, sites, settings):
         size = len(sites.there[A])
+        settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE = 1
         settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES = size + 5
 
         this = apply_all(uploaded(owner, file_of(f"{A} | {B}")), owner)
 
         assert [state for state, _why in became(this)] == ["ADDED", "FAILED"]
-        assert this.pictures_bytes == size
+        # The second came too, and there was no room for it.
+        assert this.pictures_bytes == size + len(sites.there[B])
 
     def test_the_pictures_of_a_row_that_failed(self, owner, cup, sites):
         this = uploaded(owner, file_of(A, mpn="M"))
@@ -571,7 +573,8 @@ class TestHowTheyAreFetched:
         apply_the_rest(begun)
 
         assert of(cup) == [(A, True), (B, False), (C, False)]
-        assert sites.asked == [A, B, B, C]
+        # The one whose work died comes after the others, and in its place.
+        assert sites.asked == [A, B, C, B]
 
     def test_stop_and_go_on(self, begun, cup, owner, sites, monkeypatch):
         real = fetching._store

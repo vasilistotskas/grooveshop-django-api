@@ -5861,6 +5861,9 @@ msgstr "Download what was not applied"
 msgid "Download your export"
 msgstr "Download your export"
 
+msgid "Downloaded for the pictures (bytes)"
+msgstr "Downloaded for the pictures (bytes)"
+
 msgid "Draft"
 msgstr "Draft"
 
@@ -9860,6 +9863,9 @@ msgstr "Its payment is received."
 msgid "Its row could not be applied."
 msgstr "Its row could not be applied."
 
+msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
+msgstr "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
+
 msgid "Its subscribers receive the campaign."
 msgstr "Its subscribers receive the campaign."
 
@@ -12107,6 +12113,10 @@ msgstr "One entry per promotion that took money off; the amounts sum to discount
 msgid "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 msgstr "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 
+#, python-format
+msgid "One import downloads at most %(limit)d MB of pictures."
+msgstr "One import downloads at most %(limit)d MB of pictures."
+
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "One of the files is no longer available. Please re-attach it."
 
@@ -13636,6 +13646,9 @@ msgstr "Pictures are fetched from: %(sites)s."
 
 msgid "Pictures are named by their web addresses in the column images, with | between them. The first is the main one."
 msgstr "Pictures are named by their web addresses in the column images, with | between them. The first is the main one."
+
+msgid "Pictures at the check"
+msgstr "Pictures at the check"
 
 msgid "Pictures from before"
 msgstr "Pictures from before"
@@ -17033,6 +17046,9 @@ msgstr "Since %(since)s, because ACS is failing. They are sent when it answers a
 msgid "Single Use (1)"
 msgstr "Single Use (1)"
 
+msgid "Site"
+msgstr "Site"
+
 msgid "Site settings"
 msgstr "Site settings"
 
@@ -17041,6 +17057,9 @@ msgstr "Sitemap & SEO"
 
 msgid "Sites"
 msgstr "Sites"
+
+msgid "Sites that do not answer"
+msgstr "Sites that do not answer"
 
 msgid "Six"
 msgstr "Six"
@@ -17053,9 +17072,6 @@ msgstr "Size"
 
 msgid "Size (bytes)"
 msgstr "Size (bytes)"
-
-msgid "Size of the pictures (bytes)"
-msgstr "Size of the pictures (bytes)"
 
 msgid "Skip products that already carry a product-level markdown (discount percent > 0)"
 msgstr "Skip products that already carry a product-level markdown (discount percent > 0)"
@@ -17195,6 +17211,9 @@ msgstr "Someone asked to reset the password of your staff account. Open the link
 
 msgid "Someone changed it after the import."
 msgstr "Someone changed it after the import."
+
+msgid "Someone changed the pictures of this product after the check. What they did stays."
+msgstr "Someone changed the pictures of this product after the check. What they did stays."
 
 msgid "Someone changed this after the check, so it was left as it is."
 msgstr "Someone changed this after the check, so it was left as it is."
@@ -19177,6 +19196,9 @@ msgstr "The image has more than %(limit)s megapixels."
 msgid "The image has too many pixels to be resized."
 msgstr "The image has too many pixels to be resized."
 
+msgid "The image is saved in too many steps. Save it again as a simple JPEG."
+msgstr "The image is saved in too many steps. Save it again as a simple JPEG."
+
 msgid "The import was stopped. What was applied before stays."
 msgstr "The import was stopped. What was applied before stays."
 
@@ -19625,10 +19647,6 @@ msgstr "The pickup point cannot be checked right now. Try again in a moment."
 
 msgid "The picture is too large to be worked on."
 msgstr "The picture is too large to be worked on."
-
-#, python-format
-msgid "The pictures of one import are together at most %(limit)d MB."
-msgstr "The pictures of one import are together at most %(limit)d MB."
 
 msgid "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
 msgstr "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
@@ -20451,6 +20469,9 @@ msgstr "There is no pending refund of this order to retry."
 
 msgid "There is no picture at this address."
 msgstr "There is no picture at this address."
+
+msgid "There is no room for more pictures now. Try the missing pictures again later."
+msgstr "There is no room for more pictures now. Try the missing pictures again later."
 
 msgid "There is no saved subject and body in this language."
 msgstr "There is no saved subject and body in this language."
@@ -25647,6 +25668,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The order's notes say why"
 #~ msgstr "The order's notes say why"
+
+#, python-format
+#~ msgid "The pictures of one import are together at most %(limit)d MB."
+#~ msgstr "The pictures of one import are together at most %(limit)d MB."
 
 #~ msgid "The previous payment could not be closed."
 #~ msgstr "The previous payment could not be closed."

@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import logging
 import time
+import traceback
 from collections import Counter
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -31,13 +32,14 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError, transaction
-from django.db.models import F, Q
+from django.db.models import Q
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from core.memory import at_most_more
 from core.net.safe_fetch import (
+    FetchBusyError,
     FetchedResponse,
     FetchError,
     FetchStatusError,
@@ -52,18 +54,22 @@ from core.uploads import (
     prepare_servable_image,
     validate_servable_image,
 )
+from core.utils.disk import free_percent
+from core.utils.files import sanitize_filename
 from product.catalogue import locks
+from product.catalogue.arranging import Arrangement, before_of
 from product.catalogue.changes import ProductGone, locked
+from product.catalogue.pauses import Sites
 from product.catalogue.pictures import (
     IMAGES,
     REFUSED,
-    alts_of,
     own_file,
 )
 from product.enum.catalogue import CataloguePictureState, CatalogueRowState
 from product.models.catalogue_import import (
     CatalogueImport,
     CatalogueImportPicture,
+    CatalogueImportPictureQuerySet,
     CatalogueImportRow,
 )
 from product.models.image import PRODUCT_IMAGE_FORMATS, ProductImage
@@ -81,6 +87,8 @@ TURN_AGAIN_AFTER = timedelta(seconds=5)
 #: Looked through for the next downloads, so that one slow site at the front
 #: does not hold up the others.
 LOOKED_THROUGH = 200
+#: How often a picture is begun.
+MAX_TRIES = 2
 
 _DONE = (CatalogueRowState.APPLIED, CatalogueRowState.PARTLY)
 
@@ -89,8 +97,16 @@ NOT_THERE = _("The address did not answer. Try again later.")
 TOO_SLOW = _("The address took too long to answer.")
 AROUND = _("The address leads from one to another without an end.")
 GONE = _("The product was deleted.")
-NO_ROOM = _("The pictures of one import are together at most %(limit)d MB.")
+NO_ROOM = _("One import downloads at most %(limit)d MB of pictures.")
 WRONG = _("Something went wrong with this picture.")
+SILENT = _(
+    "Its site does not answer, or wants fewer requests. Try the missing "
+    "pictures again later."
+)
+NO_SPACE = _(
+    "There is no room for more pictures now. Try the missing pictures again "
+    "later."
+)
 
 
 @dataclass(frozen=True)
@@ -98,7 +114,6 @@ class _Kept:
     """A picture as it is to be stored."""
 
     sha256: str
-    size: int
     #: The upload this store has already, or else the new file.
     name: str = ""
     file: ContentFile | None = None
@@ -116,45 +131,108 @@ def go_on(this: CatalogueImport) -> bool:
     ``CHUNK_SECONDS``. Returns ``False``, nothing more done, when the import
     has ended."""
     until = time.monotonic() + CHUNK_SECONDS
+    sites = Sites(this)
     with ThreadPoolExecutor(
         settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE
     ) as downloads:
         while time.monotonic() < until:
             if not _arrange_those_ready(this):
                 return False
-            batch = _next(this)
+            _give_up(this, sites)
+            batch = _next(this, sites)
             if not batch:
                 break
-            for picture, found in _found(downloads, batch):
+            for picture, found in _found(this, downloads, batch, sites):
                 if not _deal_with(this, picture, found):
                     return False
+                if time.monotonic() >= until:
+                    # What else came is asked for again.
+                    break
             _count(this)
             if not locks.touch(this):
                 return False
     return _arrange_those_ready(this)
 
 
-def _next(this: CatalogueImport) -> list[CatalogueImportPicture]:
-    """The next pictures to fetch at once, few of them from one site."""
+def again_after(this: CatalogueImport) -> timedelta:
+    """When an import that still has pictures to do goes on: at once, but for
+    the turn it leaves to others, unless every site it needs has a pause."""
+    needed = set(
+        this.pictures.all().waiting().order_by().values_list("site", flat=True)
+    )
+    sites = Sites(this)
+    if not needed or needed - set(sites.resting):
+        return PAUSE
+    return max(PAUSE, sites.rested_after(needed))
+
+
+def _fail_all(pictures: CatalogueImportPictureQuerySet, why: str) -> None:
+    CatalogueImportPicture.objects.filter(pk__in=pictures.values("pk")).update(
+        state=CataloguePictureState.FAILED, why=why
+    )
+
+
+def _give_up(this: CatalogueImport, sites: Sites) -> None:
+    """Leave the pictures of which nothing can come: those that were begun
+    ``MAX_TRIES`` times, each of which ended the work, those of a site that
+    does not answer, and all of them on a volume that is nearly full."""
+    waiting = this.pictures.all().waiting()
+    _fail_all(waiting.filter(tries__gte=MAX_TRIES), str(WRONG))
+    if sites.given_up:
+        _fail_all(waiting.filter(site__in=sites.given_up), str(SILENT))
+    if not _has_space() and waiting.exists():
+        logger.error(
+            "Catalogue import %s stores no more pictures: under %s%% of the "
+            "media volume is free",
+            this.job_id,
+            settings.CATALOGUE_IMPORT_MIN_FREE_PERCENT,
+        )
+        _fail_all(waiting, str(NO_SPACE))
+
+
+def _has_space() -> bool:
+    return (
+        free_percent(settings.MEDIA_ROOT)
+        >= settings.CATALOGUE_IMPORT_MIN_FREE_PERCENT
+    )
+
+
+def _next(this: CatalogueImport, sites: Sites) -> list[CatalogueImportPicture]:
+    """The next pictures to fetch at once, few of them from one site and none
+    from one that has a pause."""
     batch: list[CatalogueImportPicture] = []
-    of_site: Counter[str | None] = Counter()
+    of_site: Counter[str] = Counter()
     for picture in (
-        this.pictures.all().waiting().select_related("row")[:LOOKED_THROUGH]
+        this.pictures.all()
+        .waiting()
+        .exclude(site__in=sites.resting)
+        .select_related("row")[:LOOKED_THROUGH]
     ):
-        site = urlsplit(picture.address).hostname
-        if of_site[site] < settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE_OF_SITE:
-            of_site[site] += 1
+        if (
+            not picture.site
+            or of_site[picture.site]
+            < settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE_OF_SITE
+        ):
+            of_site[picture.site] += 1
             batch.append(picture)
         if len(batch) == settings.CATALOGUE_IMPORT_PICTURES_AT_ONCE:
             break
     return batch
 
 
+class _NoRoom(Exception):
+    """The import downloaded all that one may."""
+
+
 def _found(
-    downloads: ThreadPoolExecutor, batch: Sequence[CatalogueImportPicture]
+    this: CatalogueImport,
+    downloads: ThreadPoolExecutor,
+    batch: Sequence[CatalogueImportPicture],
+    sites: Sites,
 ) -> list[tuple[CatalogueImportPicture, Any]]:
     """Each picture with what is at its address: the name of a file this
-    store has, a response, or the error. The threads touch no database."""
+    store has, a response, or the error. The threads touch no database. All
+    that was downloaded is counted, whatever becomes of it."""
     most = image_limits().largest_file_bytes
     found: dict[int, Any] = {}
     asked = {}
@@ -162,17 +240,37 @@ def _found(
         name = own_file(picture.address)
         if name is not None:
             found[picture.pk] = name
+        elif (
+            this.pictures_bytes >= settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES
+        ):
+            found[picture.pk] = _NoRoom()
         else:
-            asked[picture.pk] = downloads.submit(
+            asked[picture] = downloads.submit(
                 safe_fetch, picture.address, max_bytes=most
             )
-    for pk, answer in asked.items():
-        found[pk] = answer.exception() or answer.result()
+    for picture, answer in asked.items():
+        error = answer.exception()
+        found[picture.pk] = error or answer.result()
+        this.pictures_bytes += (
+            len(answer.result().content)
+            if error is None
+            else getattr(error, "received", 0)
+        )
+        if this.pictures_bytes > settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES:
+            found[picture.pk] = _NoRoom()
+        sites.heard(picture.site, error)
+    if asked:
+        this.save(update_fields=["pictures_bytes"])
+        sites.save()
     return [(picture, found[picture.pk]) for picture in batch]
 
 
 def _why(error: BaseException) -> StrOrPromise:
-    """What a person reads of a download that failed."""
+    """What a person reads of a picture that could not be had."""
+    if isinstance(error, _NoRoom):
+        return NO_ROOM % {
+            "limit": settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES // 1024**2
+        }
     if isinstance(error, FetchStatusError):
         return _("The address answered %(status)d.") % {"status": error.status}
     if isinstance(error, ResponseTooLargeError):
@@ -195,19 +293,23 @@ def _deal_with(
 ) -> bool:
     """Store one picture, or say why not. Returns ``False``, nothing done,
     when the import has ended."""
+    if isinstance(found, FetchBusyError):
+        # It is the site's, not the picture's: once it had its pause.
+        return True
+    # Counted before the work: one that ends the worker, or takes all the
+    # time there is, is not the first for ever.
+    tries = picture.tries + 1
+    CatalogueImportPicture.objects.filter(pk=picture.pk).update(tries=tries)
     failed: StrOrPromise
     try:
         if isinstance(found, BaseException):
             if (
                 isinstance(found, ConnectionError | TimeoutError)
-                and picture.tries == 0
+                and tries < MAX_TRIES
             ):
                 # Once more, after the others.
-                CatalogueImportPicture.objects.filter(pk=picture.pk).update(
-                    tries=1
-                )
                 return True
-            if not isinstance(found, FetchError):
+            if not isinstance(found, FetchError | _NoRoom):
                 # Without the error itself: it can quote the address.
                 logger.error(
                     "Picture %s of catalogue import %s: %s",
@@ -239,11 +341,17 @@ def _deal_with(
         failed = _("Something else was changing the product.")
     except locks.NOT_ABOUT_ONE:
         raise
-    except Exception:
-        logger.exception(
-            "Picture %s of catalogue import %s could not be stored",
+    except Exception as error:
+        # Where it was, and not what it says, which can quote the address.
+        place = traceback.extract_tb(error.__traceback__)[-1]
+        logger.error(
+            "Picture %s of catalogue import %s could not be stored: %s at "
+            "%s:%s",
             picture.pk,
             this.job_id,
+            type(error).__name__,
+            place.filename,
+            place.lineno,
         )
         failed = WRONG
     return _fail(this, picture, str(failed))
@@ -267,7 +375,7 @@ def _fail(
 def _file_name(address: str, extension: str) -> str:
     """A name a person knows it by, with the extension of what it is."""
     stem = PurePosixPath(unquote(urlsplit(address).path)).stem
-    return f"{stem or 'picture'}.{extension}"
+    return sanitize_filename(f"{stem or 'picture'}.{extension}")
 
 
 def _prepared(
@@ -286,7 +394,6 @@ def _prepared(
     extension = "jpg" if source.format == "jpeg" else source.format
     return _Kept(
         sha256=hashlib.sha256(content).hexdigest(),
-        size=len(content),
         file=ContentFile(content),
         file_name=_file_name(picture.address, extension),
     )
@@ -297,9 +404,7 @@ def _stored_already(name: str) -> _Kept:
     with default_storage.open(name) as file:
         validate_servable_image(file, formats=PRODUCT_IMAGE_FORMATS)
         file.seek(0)
-        return _Kept(
-            sha256=hashlib.sha256(file.read()).hexdigest(), size=0, name=name
-        )
+        return _Kept(sha256=hashlib.sha256(file.read()).hexdigest(), name=name)
 
 
 @transaction.atomic
@@ -328,23 +433,14 @@ def _store(
     if same is not None:
         entry.state, entry.image_id = CataloguePictureState.THERE, same.pk
     else:
-        if not _has_room(this, kept.size):
-            return _fail(
-                this,
-                picture,
-                str(NO_ROOM)
-                % {
-                    "limit": settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES
-                    // 1024**2
-                },
-            )
+        if not _has_space():
+            return _fail(this, picture, str(NO_SPACE))
         # At once, for a stop may leave the rest: what an undo needs, and a
         # main picture for a product that has none.
         main = product.images.filter(is_main=True).first()
         if row.pictures_before is None:
-            row.pictures_before = _before(main)
+            row.pictures_before = before_of(main)
             row.wrote = [*row.wrote, IMAGES]
-            row.save(update_fields=["pictures_before", "wrote"])
         image = ProductImage(
             product=product,
             is_main=main is None,
@@ -360,42 +456,16 @@ def _store(
             image.set_current_language(language)
             image.alt_text = text
         image.save()
+        if main is None:
+            row.pictures_before["set_main"] = image.pk
+        row.save(update_fields=["pictures_before", "wrote"])
         entry.state, entry.image_id = CataloguePictureState.ADDED, image.pk
     entry.why = ""
     entry.save(update_fields=["state", "image_id", "why"])
     return True
 
 
-def _has_room(this: CatalogueImport, size: int) -> bool:
-    """Count *size* on the import, if it still fits."""
-    return bool(
-        CatalogueImport.objects.filter(
-            pk=this.pk,
-            pictures_bytes__lte=settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES
-            - size,
-        ).update(pictures_bytes=F("pictures_bytes") + size)
-    )
-
-
 # -- in their places --------------------------------------------------------
-
-
-def _before(main: ProductImage | None) -> dict[str, Any]:
-    """What ``CatalogueImportRow.pictures_before`` starts as."""
-    return {"main": None if main is None else main.pk, "removed": []}
-
-
-def snapshot(image: ProductImage) -> dict[str, Any]:
-    """What brings *image* back. Its file stays: this record names it, which
-    the sweep of unused files reads."""
-    return {
-        "image": image.image.name,
-        "source_url": image.source_url,
-        "source_sha256": image.source_sha256,
-        "is_main": image.is_main,
-        "sort_order": image.sort_order,
-        "alts": alts_of(image),
-    }
 
 
 def _arrange_those_ready(this: CatalogueImport) -> bool:
@@ -433,100 +503,9 @@ def _arrange(this: CatalogueImport, row_id: int) -> bool:
     if row is None:
         return True
     locks.limit_waits()
-    product = locked(row.product_id)
-    images = {
-        image.pk: image
-        for image in product.images.order_by("sort_order", "pk")
-        .select_for_update()
-        .prefetch_related("translations")
-    }
-    entries = list(row.pictures.order_by("place"))
-    named = [
-        images[entry.image_id] for entry in entries if entry.image_id in images
-    ]
-    before = row.pictures_before or _before(
-        next((each for each in images.values() if each.is_main), None)
-    )
-    wrote = {
-        key
-        for entry in entries
-        if entry.state == CataloguePictureState.THERE
-        and entry.image_id in images
-        for key in _give_texts(entry, images[entry.image_id])
-    }
-    going = _going(this, entries, images)
-    before["removed"] += [snapshot(images[pk]) for pk in going]
-    for pk in sorted(
-        going, key=lambda pk: images[pk].sort_order or 0, reverse=True
-    ):
-        images[pk].delete()
-    kept_main = any(
-        each.is_main for pk, each in images.items() if pk not in going
-    )
-    first_came = bool(entries) and entries[0].image_id in images
-    main = named[0] if named and (first_came or not kept_main) else None
-    if main is not None and not main.is_main:
-        main.is_main = True
-        main.save(update_fields=["is_main"])
-        wrote.add(IMAGES)
-    if this.replace_pictures and going:
-        for place, image in enumerate(named):
-            ProductImage.objects.filter(pk=image.pk).update(sort_order=place)
-    if going or any(
-        entry.state == CataloguePictureState.ADDED for entry in entries
-    ):
-        wrote.add(IMAGES)
-    row.pictures_before = before
-    row.pictures_wait = False
-    row.wrote = [*row.wrote, *sorted(wrote.difference(row.wrote))]
-    row.save(update_fields=["pictures_before", "pictures_wait", "wrote"])
+    arranged = Arrangement(this, row, locked(row.product_id))
+    arranged.apply()
     return True
-
-
-def _give_texts(
-    entry: CatalogueImportPicture, image: ProductImage
-) -> list[str]:
-    """Give a picture that was there the texts of the row. Returns the
-    columns that changed it."""
-    held = alts_of(image)
-    new = {
-        language: text
-        for language, text in entry.alts.items()
-        if held.get(language, "") != text
-    }
-    if not new:
-        return []
-    entry.alts_before = {
-        language: held.get(language, "") for language in new
-    } | entry.alts_before
-    entry.save(update_fields=["alts_before"])
-    for language, text in new.items():
-        image.set_current_language(language)
-        image.alt_text = text
-    image.save()
-    return [f"image_alt_{language}" for language in new]
-
-
-def _going(
-    this: CatalogueImport,
-    entries: Sequence[CatalogueImportPicture],
-    images: dict[int, ProductImage],
-) -> set[int]:
-    """The pictures of the product that the row's take the place of: with
-    "replace" all others, once every one of the row's is there; and one
-    fetched again that was changed at its source."""
-    ours = {entry.image_id for entry in entries}
-    addresses = {
-        entry.address for entry in entries if entry.image_id is not None
-    }
-    going = {
-        pk
-        for pk, image in images.items()
-        if pk not in ours and image.source_url and image.source_url in addresses
-    }
-    if this.replace_pictures and None not in ours:
-        going |= images.keys() - ours
-    return going
 
 
 # -- counted, and tried again -----------------------------------------------
@@ -568,3 +547,4 @@ def try_again(this: CatalogueImport) -> None:
     this.pictures.filter(pk__in=left.values("pk")).update(
         state=CataloguePictureState.WAITING, tries=0, why=""
     )
+    CatalogueImport.objects.filter(pk=this.pk).update(sites={})

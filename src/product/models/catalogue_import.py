@@ -128,8 +128,13 @@ class CatalogueImport(models.Model):
     pictures_failed = models.PositiveIntegerField(
         _("Pictures that failed"), default=0, db_default=0
     )
+    # All that came, also of pictures that failed or were there already.
     pictures_bytes = models.PositiveBigIntegerField(
-        _("Size of the pictures (bytes)"), default=0, db_default=0
+        _("Downloaded for the pictures (bytes)"), default=0, db_default=0
+    )
+    # The sites that get a pause (``product.catalogue.pauses``).
+    sites = models.JSONField(
+        _("Sites that do not answer"), default=dict, db_default={}
     )
     report = models.FileField(
         _("Report"),
@@ -347,8 +352,13 @@ class CatalogueImportRow(models.Model):
     pictures_wait = models.BooleanField(
         _("Pictures to do"), default=False, db_default=False
     )
+    # The pictures of the product at the check: {"main": id, "images": {id:
+    # {"image": its file, "alts": {language: text}}}}. One that is another by
+    # now, or that is not here, is somebody else's.
+    pictures_seen = models.JSONField(_("Pictures at the check"), null=True)
     # What the pictures of the product were like before: {"main": id,
-    # "removed": [what ``fetching`` needs to bring one back]}.
+    # "set_main": the one the import made the main one, "removed": [what
+    # ``fetching`` needs to bring one back]}.
     pictures_before = models.JSONField(_("Pictures from before"), null=True)
     # The columns of ``changes`` that Apply left as they were.
     left = models.JSONField(_("Left as they were"), default=list)
@@ -425,6 +435,10 @@ class CatalogueImportPicture(models.Model):
     )
     place = models.PositiveSmallIntegerField(_("Place"))
     address = models.TextField(_("Address"))
+    # Where it is fetched from; empty for a file the store has.
+    site = models.CharField(
+        _("Site"), max_length=255, blank=True, default="", db_default=""
+    )
     # {language: text}, those the row gives.
     alts = models.JSONField(_("Alt Text"), default=dict)
     # {language: text} from before, of those the import changed.

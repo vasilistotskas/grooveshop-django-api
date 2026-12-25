@@ -31,6 +31,7 @@ import pytest
 from django.conf import settings
 from django.core.management import call_command
 from django.db import connection
+from django.utils import translation
 from django_tenants.management.commands.migrate_schemas import (
     MigrateSchemasCommand as _MigrateSchemasCommand,
 )
@@ -102,6 +103,18 @@ def _connection_back_to_public():
     """
     yield
     connection.set_schema_to_public()
+
+
+@pytest.fixture(autouse=True)
+def _language_back_to_default():
+    """End every test in the default language.
+
+    A request for an ``/en/`` page activates English (``LocaleMiddleware``)
+    and nothing puts it back, so a later test's ``reverse()`` built
+    ``/en/...`` addresses, depending only on the order the files run in.
+    """
+    yield
+    translation.deactivate()
 
 
 # ── the store schemas are built side by side ────────────────────────

@@ -81,6 +81,7 @@ class ReviewAnswer(TimeStampMixinModel):
                 condition=~Q(text=""), name="review_answer_text_not_empty"
             ),
         ]
+        indexes = [*TimeStampMixinModel.Meta.indexes]
 
     def __str__(self) -> str:
         return f"{self.review_id}: {self.text[:50]}"

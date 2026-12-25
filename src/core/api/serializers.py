@@ -73,15 +73,11 @@ def is_valid_unit(
     if issubclass(measurement, BidimensionalMeasure):
         if "__" in unit_to_validate:
             primary_unit, reference_unit = unit_to_validate.split("__")
-            primary_units = (
-                measurement.PRIMARY_DIMENSION.get_units()
-                if hasattr(measurement, "PRIMARY_DIMENSION")
-                else {}
-            )
+            primary = measurement.PRIMARY_DIMENSION
+            primary_units = primary.get_units() if primary is not None else {}
+            reference = measurement.REFERENCE_DIMENSION
             reference_units = (
-                measurement.REFERENCE_DIMENSION.get_units()
-                if hasattr(measurement, "REFERENCE_DIMENSION")
-                else {}
+                reference.get_units() if reference is not None else {}
             )
             return (
                 primary_unit in primary_units
@@ -96,6 +92,16 @@ def is_valid_unit(
     elif hasattr(measurement, "get_units"):
         return unit_to_validate in measurement.get_units()
     return False
+
+
+def _valid_units(
+    measurement: type[MeasureBase | BidimensionalMeasure],
+) -> str:
+    """The units a refusal names: a two-dimensional measure has too many
+    pairs to list, so it names the form and the aliases."""
+    if issubclass(measurement, BidimensionalMeasure):
+        return "<unit>__<unit>, mph, kph, mps, fps"
+    return ", ".join(measurement.get_units())
 
 
 def is_valid_decimal(value_to_validate: str) -> bool:
@@ -199,7 +205,7 @@ class MeasurementSerializerField(serializers.Field):
                 "invalid_unit",
                 invalid_unit=unit,
                 measurement=self.measurement.__name__,
-                valid_units=", ".join(self.measurement.get_units()),
+                valid_units=_valid_units(self.measurement),
             )
 
         if not is_valid_decimal(value):

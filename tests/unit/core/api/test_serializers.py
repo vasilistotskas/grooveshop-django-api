@@ -3,6 +3,7 @@ import decimal
 from django.test import TestCase
 from measurement.measures import Distance, Speed, Temperature, Weight
 from rest_framework import serializers
+from rest_framework.exceptions import ValidationError
 
 from core.api.serializers import MeasurementSerializerField
 
@@ -121,6 +122,13 @@ class MeasurementSerializerFieldTest(TestCase):
         result = speed_field.to_internal_value(data)
         self.assertIsInstance(result, Speed)
         self.assertAlmostEqual(result.mph, 60.0)
+
+    def test_bidimensional_invalid_unit_is_a_validation_error(self):
+        speed_field = MeasurementSerializerField(measurement=Speed)
+
+        with self.assertRaises(ValidationError) as cm:
+            speed_field.to_internal_value({"unit": "nope", "value": 1})
+        self.assertEqual(cm.exception.detail[0].code, "invalid_unit")
 
     def test_integration_with_serializer(self):
         class SampleModel:

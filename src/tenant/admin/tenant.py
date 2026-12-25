@@ -27,7 +27,7 @@ from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
 from admin.dashboard.alert import inbox_alerts
 from admin.displays import format_dt, header_two_line
-from emails import inboxes
+from emails import inboxes, setup
 from google_ads_dm import client as google_ads_dm_client
 from redirects import services as redirect_services
 from tenant import membership as tenant_membership
@@ -269,8 +269,8 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
     @admin.display(boolean=True, description=_("Your sender address is in use"))
     def display_from_email_in_use(self, obj):
         """``from_email`` is used only once the platform certified its
-        domain (``tenant.credentials``)."""
-        return bool(obj.from_email and obj.from_email_verified)
+        domain."""
+        return setup.has_own_sender(obj)
 
     @display(description=_("Last order"))
     def display_last_activity(self, obj):

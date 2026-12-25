@@ -6,11 +6,10 @@ from django.forms.models import BaseInlineFormSet
 from django.utils.datastructures import MultiValueDict
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext, pgettext_lazy
-from unfold.admin import TabularInline
 from unfold.decorators import display
 from unfold.widgets import UnfoldAdminSelect2MultipleWidget
 
-from admin.base import BaseModelAdmin
+from admin.base import BaseModelAdmin, BaseTabularInline
 from admin.displays import header_two_line
 from admin.filters import RelatedDropdownFilter
 from pay_way.admin import PayWayShippingExclusionInline
@@ -114,7 +113,7 @@ class ShippingRateInlineFormSet(BaseInlineFormSet):
             raise forms.ValidationError(errors)
 
 
-class ShippingRateInline(TabularInline):
+class ShippingRateInline(BaseTabularInline):
     """Per-(provider, kind) price, free-threshold and weight cap of a zone."""
 
     model = ShippingRate

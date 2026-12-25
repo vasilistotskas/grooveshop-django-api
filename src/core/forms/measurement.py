@@ -15,6 +15,7 @@ from unfold.widgets import (
     UnfoldAdminTextInputWidget,
 )
 
+from core.forms.numbers import TypedFloatField
 from core.measurement import get_measurement
 
 
@@ -130,7 +131,7 @@ class MeasurementFormField(forms.MultiValueField):
                 raise ValueError(msg)
             validators += [MaxValueValidator(max_value)]
 
-        float_field = forms.FloatField(*args, **kwargs)
+        float_field = TypedFloatField(*args, **kwargs)
         choice_field = forms.ChoiceField(choices=unit_choices)
 
         widget = MeasurementWidget(

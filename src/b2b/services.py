@@ -18,7 +18,7 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
@@ -34,6 +34,7 @@ from b2b.tasks import (
 )
 from b2b.vies import ViesClient, ViesUnavailableError
 from core.store_settings import store_setting
+from core.utils.numbers import NumberError, read_number
 from product.models.product import Product, _quantize_cents
 from tenant.celery import dispatch_on_commit
 from tenant.features import feature_on
@@ -400,8 +401,8 @@ class B2BService:
                 continue
             sku, price_raw = parts
             try:
-                net = Decimal(price_raw.replace(",", "."))
-            except InvalidOperation:
+                net = read_number(price_raw)
+            except NumberError:
                 errors.append(
                     gettext("Line %(line)d: invalid price %(price)r.")
                     % {"line": line_no, "price": price_raw}

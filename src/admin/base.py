@@ -19,6 +19,7 @@ from __future__ import annotations
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
+from djmoney.models.fields import MoneyField
 from parler.admin import (
     TranslatableAdmin,
     TranslatableStackedInline,
@@ -28,7 +29,7 @@ from parler.forms import TranslatableModelForm
 from parler.models import TranslatableModel
 from tinymce.models import HTMLField
 from tinymce.widgets import AdminTinyMCE
-from unfold.admin import ModelAdmin
+from unfold.admin import ModelAdmin, TabularInline
 from unfold.admin.base import BaseInlineMixin
 from unfold.admin.mixins import FormFieldModelAdminMixin
 from unfold.contrib.filters.admin import (
@@ -40,7 +41,7 @@ from unfold.contrib.filters.admin import (
 )
 from unfold.contrib.forms.widgets import ArrayWidget
 from unfold.fields import UnfoldAdminJSONSchemaField
-from unfold.widgets import UnfoldAdminJSONSchemaWidget
+from unfold.widgets import UnfoldAdminJSONSchemaWidget, UnfoldAdminMoneyWidget
 
 from admin.filters import RelatedDropdownFilter
 from admin.mixins import (
@@ -48,7 +49,32 @@ from admin.mixins import (
     PostOnlyActionsModelAdmin,
     WithheldOnTenantHostModelAdmin,
 )
+from core.fields.measurement import MeasurementField
+from core.forms.numbers import (
+    DECIMAL_KEYBOARD,
+    NumberInput,
+    TypedDecimalField,
+    TypedFloatField,
+    TypedMoneyField,
+)
 from core.json_schema import schema_validator
+
+#: How every decimal and money column is typed in, on a page and in a row of
+#: an inline: 24,90 and 24.90 are one price (``core.utils.numbers``).
+NUMBER_OVERRIDES = {
+    models.DecimalField: {
+        "form_class": TypedDecimalField,
+        "widget": NumberInput,
+    },
+    models.FloatField: {"form_class": TypedFloatField, "widget": NumberInput},
+    # A float column whose own form field pairs the number with its unit, and
+    # reads that number the same way.
+    MeasurementField: {},
+    MoneyField: {
+        "form_class": TypedMoneyField,
+        "widget": UnfoldAdminMoneyWidget(attrs=DECIMAL_KEYBOARD),
+    },
+}
 
 
 def unfold_filter_for(field: models.Field) -> type:
@@ -185,6 +211,7 @@ class BaseModelAdmin(
         # One input per item, with add and remove, instead of Django's
         # comma-separated text box (unfold docs, widgets/array).
         ArrayField: {"widget": ArrayWidget},
+        **NUMBER_OVERRIDES,
     }
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
@@ -267,6 +294,12 @@ class TranslatableRowForm(TranslatableModelForm):
     def save_translated_fields(self):
         if not self.left_untranslated:
             super().save_translated_fields()
+
+
+class BaseTabularInline(TabularInline):
+    """Unfold's inline for rows that hold a price or another decimal."""
+
+    formfield_overrides = NUMBER_OVERRIDES
 
 
 class BaseTranslatableTabularInline(

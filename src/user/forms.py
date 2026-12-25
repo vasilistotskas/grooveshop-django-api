@@ -4,6 +4,7 @@ from django import forms
 from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from unfold.forms import UserCreationForm
+from unfold.widgets import UnfoldAdminTextInputWidget
 
 from user.generators import UserNameGenerator
 from user.models import UserAccount
@@ -52,6 +53,7 @@ class UserAccountCreationForm(UserCreationForm):
         required=False,
         empty_value="",
         max_length=settings.ACCOUNT_USERNAME_MAX_LENGTH,
+        widget=UnfoldAdminTextInputWidget,
         help_text=UserAccount.username.field.help_text,
     )
 

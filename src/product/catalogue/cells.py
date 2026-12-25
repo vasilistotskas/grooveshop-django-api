@@ -18,6 +18,9 @@ from typing import Any
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
+from core.utils import numbers
+from core.utils.numbers import NOT_A_NUMBER, THOUSANDS_OR_DECIMALS
+
 type Cell = str | int | float | Decimal | None
 #: A cell as JSON keeps it.
 type Stored = str | int | None
@@ -32,9 +35,6 @@ ITEM, LEVEL, NAME, GROUP = "|", ">", ":", ";"
 
 #: The digits a spreadsheet keeps of a number: a longer code has lost its end.
 _DIGITS = 15
-
-#: 1.250 is 1250 to one person and 1,25 to another; 0.250 is one number.
-_THOUSANDS_OR_DECIMALS = re.compile(r"[+-]?[1-9]\d{0,2}[.,]\d{3}")
 
 #: A number as a person writes it. ``Decimal`` reads more: ``12_50`` as 1250.
 _WRITTEN = re.compile(r"[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)", re.ASCII)
@@ -54,7 +54,6 @@ class CellError(ValueError):
         self.why = why
 
 
-NOT_A_NUMBER = _("This is not a number.")
 TWO_MARKS = _("Write the number with one mark for its decimals, as 12,50.")
 SHORTENED = _(
     "The spreadsheet shortened this number, so its last digits may be gone. "
@@ -64,10 +63,6 @@ NOT_WHOLE = _("Write a whole number.")
 NOT_A_FLAG = _("Write 1 for yes or 0 for no.")
 NOT_ATTRIBUTES = _("Write each attribute as Colour: Red | Blue.")
 TOO_LARGE = _("This number is too large.")
-THOUSANDS_OR_DECIMALS = _(
-    "Write it without a mark for thousands and with two decimals: 1.250 can "
-    "be 1250 or 1,25."
-)
 THOUSANDS_OR_WHOLE = _(
     "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 )
@@ -170,9 +165,7 @@ def _read_number(cell: Cell) -> Decimal | None:
 def may_be_thousands(cell: Any) -> bool:
     """Whether the mark in *cell* can stand before decimals or thousands. In
     a number of the spreadsheet's own it cannot."""
-    return isinstance(cell, str) and bool(
-        _THOUSANDS_OR_DECIMALS.fullmatch(cell.strip())
-    )
+    return isinstance(cell, str) and numbers.may_be_thousands(cell)
 
 
 def _read_money(cell: Cell) -> Decimal | None:

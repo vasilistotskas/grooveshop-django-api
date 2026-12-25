@@ -42,6 +42,7 @@ from page_config.legal_texts import (
     PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_EMAIL_LOG,
     PRIVACY_EMAIL_LOG_PURPOSE,
+    PRIVACY_NEWSLETTER_CHOICE,
     PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_QUIZ_REWARDS,
     PRIVACY_SERVER_LOGS_SECTION,
@@ -220,6 +221,11 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     # What is kept of a Blog quiz that earned points
     # (grooveshop-django-api#1087).
     LegalTextUpdate(revision=14, slug="privacy", sections=PRIVACY_QUIZ_REWARDS),
+    # That a newsletter may go to some of its subscribers, chosen by their
+    # purchases (grooveshop-django-api#1247).
+    LegalTextUpdate(
+        revision=15, slug="privacy", sections=PRIVACY_NEWSLETTER_CHOICE
+    ),
 )
 """Every platform change to a legal document, oldest first.
 

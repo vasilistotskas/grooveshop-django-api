@@ -1,0 +1,15 @@
+{% load i18n %}
+{% comment %}How many of the topic's subscribers meet each condition of the campaign (audience: newsletter.audience.Audience).{% endcomment %}
+{% if audience.conditions %}
+    <p class="text-sm mb-1">
+        {% blocktrans trimmed count total=audience.topic_count %}
+            Of the {{ total }} subscriber of the topic, by condition:
+        {% plural %}
+            Of the {{ total }} subscribers of the topic, by condition:
+        {% endblocktrans %}
+    </p>
+    <ul class="list-disc pl-5 text-sm mb-2">
+        {% for condition in audience.conditions %}<li>{{ condition.words }}: {{ condition.count }}</li>{% endfor %}
+        {% if audience.conditions|length > 1 %}<li>{% trans "All of them together" %}: {{ audience.readers|length }}</li>{% endif %}
+    </ul>
+{% endif %}

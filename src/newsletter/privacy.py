@@ -8,10 +8,20 @@ from collections.abc import Iterable
 from typing import Any
 
 from django.db.models import Q, QuerySet
+from django.utils import translation
 
 from emails import optout
+from newsletter.audience import describe
 from newsletter.models import CampaignRecipient
+from newsletter.part import Part
 from user.models import UserSubscription
+
+
+def _chosen_by(recipient: CampaignRecipient) -> list[str]:
+    """The conditions the person was chosen by, in the language of their
+    mail; none when the whole topic got the campaign."""
+    with translation.override(recipient.language):
+        return list(describe(Part.read(recipient.campaign.part)).values())
 
 
 def export_campaigns(
@@ -34,6 +44,7 @@ def export_campaigns(
                 "subject", language_code=each.language, any_language=True
             ),
             "language": each.language,
+            "chosen_by": _chosen_by(each),
             "status": each.status,
             "sent_at": (
                 each.attempted_at.isoformat() if each.attempted_at else None

@@ -603,7 +603,8 @@ builder's pages) queue a public page that changed as a `PendingUrl` row, and `su
 A store's newsletter campaigns: `NewsletterCampaign` (translated texts, its
 topic), `CampaignProduct` and `CampaignRecipient`, the campaign mail type
 (`src/newsletter/emails.py`), what it holds when rendered
-(`src/newsletter/mail.py`), who may be mailed (`src/newsletter/audience.py`), the
+(`src/newsletter/mail.py`), who may be mailed (`src/newsletter/audience.py`) and which part of the topic a
+campaign is for (`src/newsletter/part.py`), the
 campaign's states (`src/newsletter/sending.py`) and its batches
 (`src/newsletter/batches.py`), one run of the sender
 (`src/newsletter/delivery.py`) and the day's limit (`src/newsletter/daily.py`), what the provider reports back

@@ -1093,6 +1093,9 @@ msgstr "A campaign being sent cannot be changed. If its text or links are at fau
 msgid "A campaign your team wrote, sent to the subscribers of its topic."
 msgstr "A campaign your team wrote, sent to the subscribers of its topic."
 
+msgid "A category that was deleted"
+msgstr "A category that was deleted"
+
 msgid "A charge that does not match its order: decide it"
 msgstr "A charge that does not match its order: decide it"
 
@@ -1316,6 +1319,9 @@ msgstr "A promotion for specific products names at least one."
 #, python-format
 msgid "A publish can be scheduled at most %(days)s days ahead."
 msgstr "A publish can be scheduled at most %(days)s days ahead."
+
+msgid "A purchase is an order that was paid or delivered, and neither canceled nor returned. Whoever refused emails about similar products, at the checkout for example, is not chosen by their purchases: they are left out, also of those who never bought."
+msgstr "A purchase is an order that was paid or delivered, and neither canceled nor returned. Whoever refused emails about similar products, at the checkout for example, is not chosen by their purchases: they are left out, also of those who never bought."
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
@@ -2248,11 +2254,17 @@ msgstr "All email"
 msgid "All emails"
 msgstr "All emails"
 
+msgid "All of them together"
+msgstr "All of them together"
+
 msgid "All rights reserved."
 msgstr "All rights reserved."
 
 msgid "All rows"
 msgstr "All rows"
+
+msgid "All subscribers of the topic"
+msgstr "All subscribers of the topic"
 
 msgid "All the products the list shows with its present search and filters, on every page."
 msgstr "All the products the list shows with its present search and filters, on every page."
@@ -3219,6 +3231,9 @@ msgstr "Bonus"
 
 msgid "Bonus Points"
 msgstr "Bonus Points"
+
+msgid "Bought from the category"
+msgstr "Bought from the category"
 
 msgid "Bought together"
 msgstr "Bought together"
@@ -6416,6 +6431,9 @@ msgstr "Every submission to AADE will fail until they are set."
 msgid "Every type@version used, for the catalogue usage gate."
 msgstr "Every type@version used, for the catalogue usage gate."
 
+msgid "Everybody"
+msgstr "Everybody"
+
 msgid "Everybody reads it on the product page, signed with the store's name. No links, email addresses or phone numbers, and nothing about the customer's order."
 msgstr "Everybody reads it on the product page, signed with the store's name. No links, email addresses or phone numbers, and nothing about the customer's order."
 
@@ -8884,6 +8902,19 @@ msgstr "Has Social Media"
 msgid "Has Website"
 msgstr "Has Website"
 
+msgid "Has bought from a category that was deleted"
+msgstr "Has bought from a category that was deleted"
+
+#, python-format
+msgid "Has bought from the category “%(category)s”"
+msgstr "Has bought from the category “%(category)s”"
+
+msgid "Has bought from the store"
+msgstr "Has bought from the store"
+
+msgid "Has never bought from the store"
+msgstr "Has never bought from the store"
+
 msgid "Hash"
 msgstr "Hash"
 
@@ -9830,6 +9861,9 @@ msgstr "Its payment is not recorded as received: %(status)s."
 msgid "Its payment is received."
 msgstr "Its payment is received."
 
+msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
+msgstr "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
+
 msgid "Its subscribers receive the campaign."
 msgstr "Its subscribers receive the campaign."
 
@@ -9922,6 +9956,9 @@ msgstr "Language the card was bought in, used for its emails; empty means the bu
 msgid "Language the subscription was made in; its emails use it."
 msgstr "Language the subscription was made in; its emails use it."
 
+msgid "Language they read"
+msgstr "Language they read"
+
 msgid "Language-independent identifier of the payment method. The storefront resolves its label from this key, so it never depends on which languages the store has translated."
 msgstr "Language-independent identifier of the payment method. The storefront resolves its label from this key, so it never depends on which languages the store has translated."
 
@@ -9980,6 +10017,14 @@ msgstr "Last attempt at"
 msgid "Last attempt failed at"
 msgstr "Last attempt failed at"
 
+#, python-format
+msgid "Last bought before %(day)s"
+msgstr "Last bought before %(day)s"
+
+#, python-format
+msgid "Last bought on %(day)s or later"
+msgstr "Last bought on %(day)s or later"
+
 msgid "Last campaign"
 msgstr "Last campaign"
 
@@ -10018,6 +10063,12 @@ msgstr "Last order"
 
 msgid "Last polled at"
 msgstr "Last polled at"
+
+msgid "Last purchase before"
+msgstr "Last purchase before"
+
+msgid "Last purchase on or after"
+msgstr "Last purchase on or after"
 
 msgid "Last reminder at"
 msgstr "Last reminder at"
@@ -11713,6 +11764,13 @@ msgstr "Nobody else gets it until you press Continue. Emails that have already l
 msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
 msgstr "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
 
+msgid "Nobody on the topic meets all the conditions together."
+msgstr "Nobody on the topic meets all the conditions together."
+
+#, python-format
+msgid "Nobody on the topic meets this condition: %(condition)s."
+msgstr "Nobody on the topic meets this condition: %(condition)s."
+
 msgid "Node path"
 msgstr "Node path"
 
@@ -12016,6 +12074,12 @@ msgstr "Of a refund by lines, what earlier refunds of the line had already paid 
 
 msgid "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
 msgstr "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
+
+#, python-format
+msgid "Of the %(total)s subscriber of the topic, by condition:"
+msgid_plural "Of the %(total)s subscribers of the topic, by condition:"
+msgstr[0] "Of the %(total)s subscriber of the topic, by condition:"
+msgstr[1] "Of the %(total)s subscribers of the topic, by condition:"
 
 msgid "Of the packed product, in centimetres."
 msgstr "Of the packed product, in centimetres."
@@ -14662,6 +14726,10 @@ msgstr "Read the address in the store's settings, check with the store that the 
 
 msgid "Read the guide"
 msgstr "Read the guide"
+
+#, python-format
+msgid "Reads %(language)s"
+msgstr "Reads %(language)s"
 
 msgid "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
 msgstr "Reads an order's status and the statuses it can move to from there: processing, shipped, delivered or completed. Canceling, returns and refunds are done in the admin."
@@ -18463,6 +18531,9 @@ msgstr "The campaign is being sent."
 msgid "The campaign is cancelled."
 msgstr "The campaign is cancelled."
 
+msgid "The campaign is for whoever bought from a category that was deleted. Choose another category, or none."
+msgstr "The campaign is for whoever bought from a category that was deleted. Choose another category, or none."
+
 msgid "The campaign is paused."
 msgstr "The campaign is paused."
 
@@ -18911,6 +18982,9 @@ msgstr[1] "The file would create %(counter)s products."
 #, python-format
 msgid "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
 msgstr "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
+
+msgid "The first day must be earlier than the second."
+msgstr "The first day must be earlier than the second."
 
 msgid "The first row must name the columns, and one of them must be sku or external_reference."
 msgstr "The first row must name the columns, and one of them must be sku or external_reference."
@@ -22932,6 +23006,15 @@ msgstr "Who receives the email"
 msgid "Who sees what"
 msgstr "Who sees what"
 
+msgid "Whoever bought on this day or since."
+msgstr "Whoever bought on this day or since."
+
+msgid "Whoever has bought, but not since this day."
+msgstr "Whoever has bought, but not since this day."
+
+msgid "Whoever never bought has no last purchase and no category. Take those off, or change this."
+msgstr "Whoever never bought has no last purchase and no category. Take those off, or change this."
+
 msgid "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it."
 msgstr "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it."
 
@@ -23024,6 +23107,9 @@ msgstr "With a comma between them."
 
 msgid "With errors"
 msgstr "With errors"
+
+msgid "With nothing chosen, all subscribers of the topic get it. Each choice leaves out whoever does not meet it, so a reader has to meet them all. Nobody outside the topic gets it."
+msgstr "With nothing chosen, all subscribers of the topic get it. Each choice leaves out whoever does not meet it, so a reader has to meet them all. Nobody outside the topic gets it."
 
 msgid "With the cost price"
 msgstr "With the cost price"
@@ -24440,9 +24526,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "A document has more than one version."
 #~ msgstr "A document has more than one version."
-
-#~ msgid "A document was deleted."
-#~ msgstr "A document was deleted."
 
 #~ msgid "A draft was edited."
 #~ msgstr "A draft was edited."

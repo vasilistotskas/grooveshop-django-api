@@ -24,12 +24,14 @@ from newsletter.models import (
     CampaignProduct,
     NewsletterCampaign,
 )
+from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.models import Product
 from tenant.enum import TenantMembershipRole
 from tests.integration.newsletter.conftest import (
     campaign_of,
     legal_details,
+    order,
     started,
     subscriber,
 )
@@ -53,6 +55,11 @@ def _english():
 @pytest.fixture
 def writer(store):
     return staff_client(store, TenantMembershipRole.STAFF)
+
+
+@pytest.fixture
+def owner(store, sender):
+    return staff_client(store, TenantMembershipRole.OWNER)
 
 
 def url(name: str, *args) -> str:
@@ -329,10 +336,6 @@ def test_a_message_that_cannot_be_built_leaves_the_page_editable(writer, topic):
 
 class TestSend:
     """The Send page and the buttons that follow."""
-
-    @pytest.fixture
-    def owner(self, store, sender):
-        return staff_client(store, TenantMembershipRole.OWNER)
 
     @pytest.fixture
     def readers(self, topic):
@@ -758,3 +761,140 @@ class TestSend:
             "",
             None,
         )
+
+
+class TestWhoGetsIt:
+    """The conditions on the campaign's page (``newsletter.forms``)."""
+
+    @pytest.fixture
+    def topics_buyer(self, topic, sender):
+        for name in ("ada", "bob"):
+            subscriber(topic, f"{name}@example.test")
+        return order("ada@example.test")
+
+    def _save(self, client, campaign, **fields):
+        return client.post(
+            url("change", campaign.pk) + "?language=en",
+            _form(campaign.topic, **fields),
+        )
+
+    def test_what_is_picked_is_saved_shown_and_can_be_taken_off(
+        self, writer, topic
+    ):
+        parent = ProductCategoryFactory.create(parent=None)
+        child = ProductCategoryFactory.create(parent=parent)
+        client, _user = writer
+        campaign = campaign_of(topic)
+        picked = {
+            "part_language": "el",
+            "part_bought": "yes",
+            "part_last_from": "2026-01-01",
+            "part_last_before": "2026-06-01",
+            "part_category": str(child.pk),
+        }
+
+        assert self._save(client, campaign, **picked).status_code == 302
+
+        campaign.refresh_from_db()
+        assert campaign.part == {
+            "language": "el",
+            "bought": True,
+            "last_from": "2026-01-01",
+            "last_before": "2026-06-01",
+            "category": child.pk,
+        }
+        form = client.get(url("change", campaign.pk)).context["adminform"].form
+        assert {name: str(form[name].value()) for name in picked} == picked
+        assert dict(form.fields["part_category"].choices)[child.pk] == (
+            f"{parent.name} › {child.name}"
+        )
+
+        assert self._save(client, campaign).status_code == 302
+        campaign.refresh_from_db()
+        assert campaign.part == {}
+
+    @pytest.mark.parametrize(
+        ("picked", "field"),
+        [
+            (
+                {"part_bought": "no", "part_last_from": "2026-01-01"},
+                "part_bought",
+            ),
+            (
+                {
+                    "part_last_from": "2026-06-01",
+                    "part_last_before": "2026-06-01",
+                },
+                "part_last_before",
+            ),
+            ({"part_category": "999999"}, "part_category"),
+            ({"part_language": "xx"}, "part_language"),
+        ],
+    )
+    def test_what_nobody_can_meet_is_refused_at_its_field(
+        self, writer, topic, picked, field
+    ):
+        client, _user = writer
+        campaign = campaign_of(topic)
+
+        page = self._save(client, campaign, **picked)
+
+        assert list(page.context["adminform"].form.errors) == [field]
+        campaign.refresh_from_db()
+        assert campaign.part == {}
+
+    def test_both_pages_count_by_condition(self, owner, topic, topics_buyer):
+        client, _user = owner
+        campaign = campaign_of(topic, part={"bought": True, "language": "el"})
+
+        page = client.get(url("change", campaign.pk)).content.decode()
+        send = client.get(url("send", campaign.pk))
+
+        for html in (page, send.content.decode()):
+            for line in (
+                "Of the 2 subscribers of the topic, by condition:",
+                "<li>Has bought from the store: 1</li>",
+                "<li>Reads Greek: 2</li>",
+                "<li>All of them together: 1</li>",
+            ):
+                assert line in html
+        assert send.context["total"] == 1
+
+    def test_a_deleted_category_survives_a_save_until_it_is_taken_off(
+        self, owner, topic, topics_buyer
+    ):
+        client, _user = owner
+        gone = ProductCategoryFactory.create(parent=None)
+        campaign = campaign_of(topic, part={"category": gone.pk})
+        gone.delete()
+
+        page = client.get(url("change", campaign.pk))
+        form = page.context["adminform"].form
+        assert dict(form.fields["part_category"].choices)[
+            campaign.part["category"]
+        ] == ("A category that was deleted")
+        assert "from a category that was deleted." in page.content.decode()
+        assert b"Send to" not in client.get(url("send", campaign.pk)).content
+
+        kept = {"part_category": str(campaign.part["category"])}
+        self._save(client, campaign, **kept)
+        campaign.refresh_from_db()
+        assert str(campaign.part["category"]) == kept["part_category"]
+        self._save(client, campaign)
+        campaign.refresh_from_db()
+        assert campaign.part == {}
+
+    def test_a_campaign_that_left_says_whom_it_was_for(
+        self, owner, topic, topics_buyer, sender
+    ):
+        client, _user = owner
+        everybody = started(topic, sender)
+        NewsletterCampaign.objects.update(status="SENT")
+        buyers = started(topic, sender, part={"bought": True})
+
+        assert "All subscribers of the topic" in (
+            client.get(url("change", everybody.pk)).content.decode()
+        )
+        page = client.get(url("change", buyers.pk)).content.decode()
+        assert "Has bought from the store" in page
+        assert "part_bought" not in page

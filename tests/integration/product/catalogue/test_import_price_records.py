@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 from django.utils import timezone
 
-from product.models import Product, ProductPriceSpell
+from product.models import Product, ProductCategory, ProductPriceSpell
 from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import PromotionTrigger, TargetScope
 from promotion.factories import PromotionFactory
@@ -61,8 +61,12 @@ def hidden_for(cup: Product, days: int, **changes: Any) -> None:
     ProductPriceSpell.objects.filter(pk=hidden.pk).update(valid_from=since)
 
 
-def preview(owner, **cells: Any):
-    return uploaded(owner, csv_file(["sku", *cells], ["cup", *cells.values()]))
+def preview(owner, *, create_structure: bool = False, **cells: Any):
+    return uploaded(
+        owner,
+        csv_file(["sku", *cells], ["cup", *cells.values()]),
+        create_structure=create_structure,
+    )
 
 
 def record(cup: Product) -> list[tuple[Decimal, bool]]:
@@ -149,17 +153,155 @@ def test_hiding_a_reduced_product_warns_of_nothing(owner, cup):
     assert problems(found) == []
 
 
-def test_a_return_in_another_category_has_one_price(owner, cup, monkeypatch):
-    """The offer of the category it leaves is not a price it was on sale at."""
+@pytest.fixture
+def offers(monkeypatch) -> ProductCategory:
+    """A category at half price."""
     monkeypatch.setattr(PromotionEngine, "is_enabled", lambda: True)
     offers = category("Προσφορές")
-    category("Άλλα")
     promotion = PromotionFactory(
         trigger=PromotionTrigger.AUTOMATIC,
         target_scope=TargetScope.CATEGORIES,
         benefit_value=Decimal(50),
     )
     promotion.categories.add(offers)
+    return offers
+
+
+@pytest.mark.parametrize("days_hidden", [0, 10])
+@pytest.mark.parametrize("moves_to", ["Άλλα", "Νέα", "#CLEAR"])
+def test_the_preview_of_a_discount_that_leaves_an_offer(
+    owner, cup, offers, moves_to, days_hidden
+):
+    """Sold at 6.20 in the offer, 9.92 is no reduction."""
+    category("Άλλα")
+    cup.category = offers
+    cup.save()
+    ProductPriceSpell.objects.filter(product=cup, valid_to=None).delete()
+    ProductPriceSpell.objects.filter(product=cup).update(
+        price=Decimal("6.20"), valid_to=None
+    )
+    # The offer has run since then, with no price on record before it.
+    cup.prior_price = None
+    cup.reduction_started_at = timezone.now() - timedelta(days=100)
+    cup.save(update_fields=["prior_price", "reduction_started_at"])
+    cells = {"category": moves_to, "discount_percent": 20}
+    if days_hidden:
+        hidden_for(cup, days_hidden)
+        cells["active"] = 1
+
+    this = preview(owner, create_structure=True, **cells)
+
+    [found] = rows_of(this)
+    assert problems(found) == NO_EARLIER_PRICE
+    apply_all(this, owner)
+    cup.refresh_from_db()
+    assert (cup.effective_price, cup.prior_price) == (Decimal("9.92"), None)
+
+
+@pytest.mark.parametrize("moves_to", ["Προσφορές", "Προσφορές > Νέα > Κι άλλη"])
+def test_the_preview_of_a_discount_that_joins_an_offer(
+    owner, cup, offers, moves_to
+):
+    """Sold at 9.00, 9.92 is no reduction but 4.96 is, also in a category
+    that the import makes under the one with the offer."""
+    ProductPriceSpell.objects.filter(product=cup).update(price=Decimal("9.00"))
+
+    this = preview(
+        owner, create_structure=True, category=moves_to, discount_percent=20
+    )
+
+    [found] = rows_of(this)
+    assert problems(found) == []
+    apply_all(this, owner)
+    cup.refresh_from_db()
+    assert (cup.effective_price, cup.prior_price) == (
+        Decimal("4.96"),
+        Decimal("9.00"),
+    )
+
+
+@pytest.fixture
+def reduced(cup) -> Product:
+    """At 20% off since its record began: sold at 9.92,
+    with no price before it."""
+    cup.discount_percent = Decimal(20)
+    cup.save()
+    since = timezone.now() - timedelta(days=100)
+    ProductPriceSpell.objects.filter(product=cup, valid_to=None).delete()
+    ProductPriceSpell.objects.filter(product=cup).update(
+        price=Decimal("9.92"), valid_to=None
+    )
+    Product.objects.filter(pk=cup.pk).update(
+        prior_price=None, reduction_started_at=since
+    )
+    cup.refresh_from_db()
+    return cup
+
+
+@pytest.mark.parametrize("moves_to", ["Άλλα", "Νέα", "#CLEAR"])
+def test_a_category_alone_that_ends_an_offer(owner, reduced, offers, moves_to):
+    """Sold at 4.96 in the offer, the 9.92 of its own discount is no
+    reduction."""
+    category("Άλλα")
+    Product.objects.filter(pk=reduced.pk).update(
+        category=offers, effective_price=Decimal("4.96")
+    )
+    ProductPriceSpell.objects.update(price=Decimal("4.96"))
+
+    this = preview(owner, create_structure=True, category=moves_to)
+
+    [found] = rows_of(this)
+    assert list(found.changes) == ["category"]
+    assert problems(found) == NO_EARLIER_PRICE
+    apply_all(this, owner)
+    reduced.refresh_from_db()
+    assert (reduced.effective_price, reduced.prior_price) == (
+        Decimal("9.92"),
+        None,
+    )
+
+
+@pytest.mark.parametrize("moves_to", ["Προσφορές", "Προσφορές > Νέα"])
+def test_a_category_alone_that_begins_an_offer(
+    owner, reduced, offers, moves_to
+):
+    """Sold at 9.92 for 100 days, 4.96 is a reduction of it."""
+    this = preview(owner, create_structure=True, category=moves_to)
+
+    [found] = rows_of(this)
+    assert list(found.changes) == ["category"]
+    assert problems(found) == []
+    apply_all(this, owner)
+    reduced.refresh_from_db()
+    assert (reduced.effective_price, reduced.prior_price) == (
+        Decimal("4.96"),
+        Decimal("9.92"),
+    )
+
+
+def test_a_category_that_changes_no_price_keeps_the_earlier_one(
+    owner, cup, offers
+):
+    category("Άλλα")
+    cup.discount_percent = Decimal(20)
+    cup.save()
+    assert cup.prior_price == Decimal("12.40")
+
+    this = preview(owner, category="Άλλα")
+
+    [found] = rows_of(this)
+    assert problems(found) == []
+    apply_all(this, owner)
+    cup.refresh_from_db()
+    assert (cup.effective_price, cup.prior_price) == (
+        Decimal("9.92"),
+        Decimal("12.40"),
+    )
+
+
+def test_a_return_in_another_category_has_one_price(owner, cup, offers):
+    """The offer of the category it leaves is not a price it was on sale at."""
+    category("Άλλα")
     hidden_for(cup, 10)
     cup.category = offers
     cup.save()

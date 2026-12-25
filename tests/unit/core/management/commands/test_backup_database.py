@@ -249,22 +249,26 @@ def test_a_dump_leaves_out_the_rows_that_may_not_outlive_it():
     ]
 
 
-def test_a_dump_gives_up_on_a_lost_server(settings, monkeypatch):
-    """pg_dump takes the TCP limits in its connection string only. A name
-    with a space or a quote stays one value of it."""
-    monkeypatch.setitem(settings.DATABASES["default"], "NAME", "the shop's")
+def test_a_dump_connects_as_every_session_does(settings, monkeypatch):
+    """pg_dump takes the TCP limits in its connection string only, and
+    without DB_SSLMODE there it would accept an unencrypted connection. A
+    name with a space or a quote stays one value of it."""
+    database = settings.DATABASES["default"]
+    monkeypatch.setitem(database, "NAME", "the shop's")
+    monkeypatch.setitem(database["OPTIONS"], "sslmode", "verify-full")
 
     command = Command()._build_pg_dump_command(
         {"format": "custom", "compress": False}, Path("unit.dump")
     )
 
-    (database,) = [
+    (conninfo,) = [
         argument.removeprefix("--dbname=")
         for argument in command
         if argument.startswith("--dbname=")
     ]
-    assert conninfo_to_dict(database) == {
+    assert conninfo_to_dict(conninfo) == {
         "dbname": "the shop's",
+        "sslmode": "verify-full",
         "keepalives_idle": "30",
         "keepalives_interval": "10",
         "keepalives_count": "3",

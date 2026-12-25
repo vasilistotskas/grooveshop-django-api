@@ -113,9 +113,13 @@ class Command(BaseCommand):
         db_config = settings.DATABASES["default"]
         # A connection string, because pg_dump has no flag or environment
         # variable for the TCP limits: without them a dump whose server
-        # disappears holds its worker for over 15 minutes.
+        # disappears holds its worker for over 15 minutes. Without the
+        # sslmode it takes libpq's own default, which accepts an
+        # unencrypted connection whatever DB_SSLMODE says.
         database = make_conninfo(
-            dbname=db_config["NAME"], **settings.DB_CLIENT_TCP_OPTIONS
+            dbname=db_config["NAME"],
+            sslmode=db_config["OPTIONS"]["sslmode"],
+            **settings.DB_CLIENT_TCP_OPTIONS,
         )
 
         pg_dump_cmd = [

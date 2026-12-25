@@ -83,12 +83,15 @@ class ProductPromotionService:
             .order_by("priority", "id")
         )
         attach_category_scopes(promotions)
-        in_price = {
-            entry.promotion.pk
-            for entry in PromotionEngine.single_unit_promotions(
-                load_price_reducing_promotions(), product, product.final_price
-            )
-        }
+        reducing = PromotionEngine.single_unit_promotions(
+            load_price_reducing_promotions(), product, product.final_price
+        )
+        # The price follows a promotion that starts within minutes
+        # (``promotion.offer_sync``). Until it does, the offer is shown.
+        shown = product.effective_price == product.final_price.amount - sum(
+            entry.amount.amount for entry in reducing
+        )
+        in_price = {entry.promotion.pk for entry in reducing} if shown else ()
 
         offers = [
             ProductOffer(promotion, relation)

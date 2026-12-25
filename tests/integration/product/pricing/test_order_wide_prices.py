@@ -21,6 +21,7 @@ from cart.factories import CartFactory, CartItemFactory
 from product.factories import ProductFactory
 from product.models.product import Product
 from product.pricing.service import sync_product_prices
+from promotion import offer_sync
 from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import PromotionFactory
@@ -240,3 +241,51 @@ def test_only_products_on_offer_themselves_are_listed_as_on_offer(products):
 
     assert listed(onOffer="true") == {half_off.pk, marked_down.pk}
     assert listed(onOffer="false") == {plain.pk}
+
+
+def test_a_run_killed_after_its_prices_leaves_them_to_be_reindexed(
+    products, monkeypatch
+):
+    """The next run finds the prices in line, so it could not tell which
+    ones the search still has wrong."""
+
+    class Killed(BaseException):
+        pass
+
+    def killed(**kwargs):
+        raise Killed
+
+    _ten_off_the_order()
+    offer_sync.settle_marks(offer_sync.claim_pending())
+    Product.objects.update(effective_price=Decimal("12.40"))
+    with monkeypatch.context() as patched:
+        patched.setattr(offer_sync, "queue_refresh", killed)
+        with pytest.raises(Killed):
+            offer_sync.refresh_catalogue()
+
+    assert set(Product.objects.values_list("effective_price", flat=True)) == {
+        Decimal("11.16")
+    }
+    assert offer_sync.refresh_catalogue() == 0
+    assert offer_sync.claim_pending().product_ids() == {
+        product.pk for product in products
+    }
+
+
+def test_a_run_settles_only_the_catalogue_marks_it_claimed(
+    monkeypatch, django_capture_on_commit_callbacks
+):
+    monkeypatch.setattr(offer_sync, "dispatch_on_commit", lambda *a, **kw: None)
+
+    def claimed() -> offer_sync.ClaimedMarks:
+        with django_capture_on_commit_callbacks(execute=True):
+            offer_sync.queue_refresh(whole_catalogue=True)
+        return offer_sync.claim_pending()
+
+    first, second = claimed(), claimed()
+
+    offer_sync.settle_marks(first)
+
+    # The second run was killed: what it had to do comes back.
+    assert second.whole_catalogue()
+    assert offer_sync.claim_pending().whole_catalogue()

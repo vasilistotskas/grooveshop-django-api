@@ -105,8 +105,8 @@ class ProductFilter(
         method="filter_on_offer",
         help_text=(
             "Filter products on offer: carrying a markdown, or covered by a "
-            "live automatic promotion on products or categories. A promotion "
-            "on the whole order does not count"
+            "live automatic promotion on products or categories. Free "
+            "shipping, or a promotion on the whole order, does not count"
         ),
     )
     has_discount = filters.BooleanFilter(

@@ -24,6 +24,8 @@ from rest_framework.test import APIClient
 
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
+from product.models.product import Product
+from product.pricing.service import sync_product_prices
 from promotion.enum import (
     BenefitType,
     ProductPromotionRelation,
@@ -115,8 +117,24 @@ class TestInThePrice:
             benefit_type=BenefitType.FREE_SHIPPING,
         )
 
+        sync_product_prices([product.pk])
+
         assert _relations(client.get(url_for(product))) == {
             gift.id: ProductPromotionRelation.ORDER.value
+        }
+
+    def test_a_discount_the_price_does_not_hold_yet_is_shown(
+        self, client, product, promotions_on
+    ):
+        """The price follows a promotion's start within minutes."""
+        promotion = _promotion(target_scope=TargetScope.PRODUCTS)
+        promotion.products.set([product])
+        Product.objects.filter(pk=product.pk).update(
+            effective_price=product.final_price.amount
+        )
+
+        assert _relations(client.get(url_for(product))) == {
+            promotion.id: ProductPromotionRelation.PRODUCT.value
         }
 
     def test_a_fixed_amount_is_not_in_the_price_so_it_is_shown(

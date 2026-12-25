@@ -34,6 +34,7 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from uuid import uuid4
 
 from django.conf import settings
 from django.core.cache import cache
@@ -70,9 +71,6 @@ _PENDING_PRODUCTS_KEY = "promotion-offer:pending-products"
 _PENDING_CATALOGUE_KEY = "promotion-offer:pending-catalogue"
 _SCHEDULED_KEY = "promotion-offer:scheduled"
 
-#: The one member of the catalogue mark's set.
-_WHOLE_CATALOGUE = "all"
-
 _SCHEDULED_TIMEOUT = REINDEX_DELAY_SECONDS * 6
 
 
@@ -98,7 +96,9 @@ def queue_refresh(
     marks = {
         _PENDING_PROMOTIONS_KEY: [str(pk) for pk in promotion_ids],
         _PENDING_PRODUCTS_KEY: [str(pk) for pk in product_ids],
-        _PENDING_CATALOGUE_KEY: [_WHOLE_CATALOGUE] if whole_catalogue else [],
+        # Each mark its own: a run that settles one leaves a later one, which
+        # may have been claimed meanwhile, to the run that claimed it.
+        _PENDING_CATALOGUE_KEY: [uuid4().hex] if whole_catalogue else [],
     }
     if not any(marks.values()):
         return
@@ -200,20 +200,25 @@ def refresh_products(product_ids: Iterable[int]) -> int:
 
 
 def refresh_catalogue() -> int:
-    """Re-record every product's consumer price, and reindex the ones whose
-    price moved. Returns how many did.
+    """Re-record every product's consumer price, and queue the ones whose
+    price moved to be reindexed. Returns how many did.
 
-    A batch at a time, each reindexed as soon as it is recorded, so a run
-    that stops half-way leaves no recorded price out of the index. A product
-    already in line costs one comparison and writes nothing.
+    A batch at a time, each marked before its prices commit: a run killed
+    right after them leaves the marks to the next one, which would find the
+    prices in line and the products unmoved. A product already in line costs
+    one comparison and writes nothing.
     """
     product_ids = list(
         Product._base_manager.order_by("pk").values_list("pk", flat=True)
     )
     moved = 0
     for start in range(0, len(product_ids), BATCH_SIZE):
-        changed = sync_product_prices(product_ids[start : start + BATCH_SIZE])
-        product_signals.reindex_products_by_pk(changed)
+        with transaction.atomic():
+            changed = sync_product_prices(
+                product_ids[start : start + BATCH_SIZE]
+            )
+            _add_marks({_PENDING_PRODUCTS_KEY: [str(pk) for pk in changed]})
+        queue_refresh(product_ids=changed)
         moved += len(changed)
     return moved
 

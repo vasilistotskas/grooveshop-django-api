@@ -171,12 +171,8 @@ def _refuse_unserved_page(key: str, catalogue: storefront.Catalogue) -> None:
     )
 
 
-def create_document(
-    key: str, kind: DocumentKind, catalogue: storefront.Catalogue
-) -> BuilderDocument:
+def create_document(key: str, kind: DocumentKind) -> BuilderDocument:
     """A new document; a deleted page of that key is brought back."""
-    if kind is DocumentKind.PAGE:
-        _refuse_unserved_page(key, catalogue)
     deleted = (
         BuilderDocument.objects.deleted_only()
         .select_for_update()
@@ -248,6 +244,9 @@ def save_draft(
         existing = (
             BuilderDocument.objects.select_for_update().filter(key=key).first()
         )
+        # Before what the page holds: no content makes a refused name do.
+        if existing is None and kind is DocumentKind.PAGE:
+            _refuse_unserved_page(key, catalogue)
         kept = (
             validation.node_types(existing.draft)
             if existing is not None
@@ -258,7 +257,7 @@ def save_draft(
         if existing is None:
             if expected_revision != NEW_DOCUMENT_REVISION:
                 raise NotFoundError(_("There is no such document."))
-            document = create_document(key, kind, catalogue)
+            document = create_document(key, kind)
         elif expected_revision == NEW_DOCUMENT_REVISION:
             raise conflict(existing)
         else:

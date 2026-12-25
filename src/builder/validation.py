@@ -90,11 +90,11 @@ def encode(data: Any, i18n: Any) -> bytes:
     ).encode()
 
 
-def node_types(data: Any) -> dict[str, str]:
-    """``{node id: block type name}`` for every node in a stored document,
-    at any depth (without ``@version``). Tolerant of malformed data: anything
-    that is not a node shape is skipped."""
-    found: dict[str, str] = {}
+def _versioned_types(data: Any) -> dict[str, re.Match[str]]:
+    """``{node id: its type, matched}`` for every node in a stored document,
+    at any depth. Tolerant of malformed data: anything that is not a node
+    shape is skipped."""
+    found: dict[str, re.Match[str]] = {}
 
     def collect(nodes: Any) -> None:
         if not isinstance(nodes, dict):
@@ -109,12 +109,27 @@ def node_types(data: Any) -> dict[str, str]:
                 else None
             )
             if match is not None:
-                found[node_id] = match.group(1)
+                found[node_id] = match
             collect(node.get("blocks"))
 
     if isinstance(data, dict):
         collect(data.get("sections"))
     return found
+
+
+def node_types(data: Any) -> dict[str, str]:
+    """``{node id: block type name}`` (without ``@version``) of a stored
+    document's nodes."""
+    return {
+        node_id: match.group(1)
+        for node_id, match in _versioned_types(data).items()
+    }
+
+
+def block_types_of(data: Any) -> list[str]:
+    """Every ``<type>@<version>`` a stored document holds, sorted: what a
+    version records of it (:attr:`Validated.block_types`)."""
+    return sorted({match.group() for match in _versioned_types(data).values()})
 
 
 @dataclass(slots=True)

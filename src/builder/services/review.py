@@ -218,11 +218,10 @@ def whole_version(
             size_bytes=version.size_bytes,
         )
     payload = validation.encode(data, version.i18n)
-    added = data["sections"][data["order"][-1]]
     return validation.Validated(
         data=data,
         i18n=version.i18n,
-        block_types=sorted({*version.block_types, added["type"]}),
+        block_types=validation.block_types_of(data),
         refs=version.refs,
         content_hash=hashlib.sha256(payload).hexdigest(),
         size_bytes=len(payload),

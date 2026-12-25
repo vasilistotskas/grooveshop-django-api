@@ -184,6 +184,16 @@ class TestSaveDraft:
         assert why in caught.value.issues[0].message
         assert not BuilderDocument.objects.exists()
 
+    def test_the_name_is_refused_before_what_the_page_holds(
+        self, admin, catalogue, features_on
+    ):
+        catalogue.gain_anchor("contact_form", "contact")
+
+        with pytest.raises(DocumentInvalid) as caught:
+            save(admin, key="page:contact", draft=document())
+
+        assert issue_codes(caught.value) == {(None, "page_address_not_served")}
+
     @pytest.mark.parametrize("key", ["page:sale-2026", "page:our-story"])
     def test_a_page_an_address_serves_is_saved(
         self, admin, catalogue, features_on, key

@@ -3,6 +3,71 @@
 
 
 
+## v3.344.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(newsletter): a refused batch goes on under a new number, so a new key ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* fix(newsletter): the sending migration names the release it may follow ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* fix(newsletter): unsubscribing on the account page ends the mailbox's guest row too ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* fix(newsletter): a complaint or bounce after a lost answer ends the subscription ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* fix(builder): an AI's change to a page saved before its anchor is judged by what it holds
+
+The draft an AI's save, restore or discard replaces is frozen with its page's anchor, so the write is no longer refused for what that draft lacked.
+
+Putting a run's backup back judges only the rows it would put back, and a storefront that does not answer is one line of the report instead of the end of the command. ([`d611b31`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d611b31a646ea94ff568fc5f6c0145e0f6f8b743))
+
+### Chores
+
+* chore(typing): type the tenant connection, the user model, Celery tasks and the admin action mixins (#1329) ([`a06ca81`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a06ca81f83317013c66f30e809dccedd9785e510))
+
+### Code style
+
+* style(user): type the account's unsubscribe as the subscribe is ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+### Features
+
+* feat(newsletter): who a campaign goes to, and the states it passes through while it is sent (#1332) ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* feat(newsletter): who a campaign goes to, and the states it passes through while it is sent
+
+A campaign's recipients are written once, one per mailbox, and their
+consent is read again before each batch. A batch keeps its number, so a
+request whose answer was lost is repeated under the same idempotency key
+and nobody gets two. A permanent bounce or a complaint ends the
+subscription, and too many of either pause the campaign. Nothing starts a
+campaign yet. ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* feat(builder): a page is not stored or published without its working part (#1330) ([`d611b31`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d611b31a646ea94ff568fc5f6c0145e0f6f8b743))
+
+* feat(builder): a page is not stored or published without its working part
+
+The contact form, the feedback form and the withdrawal are sections of their pages now, each its page's anchor. The catalogue names them (anchorOf), says what a page a store saved none of looks like (templateDefaults) and which sections a page takes (templateAccepts).
+
+A save, a publish, a schedule and a preview refuse a page whose anchor is missing, hidden or there twice. A restored version and a discarded draft gain it; the release of an older version, a due schedule and a rollback are refused without it, and so is putting a run's backup back while the storefront that serves needs it.
+
+persist_block_upgrades adds the anchor to the pages stored before they had one. builder_page_keys_taken lists the pages a new page type's key would take. ([`d611b31`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d611b31a646ea94ff568fc5f6c0145e0f6f8b743))
+
+### Refactoring
+
+* refactor(user): whose records a person's export and erasure read is a module of its own (#1348) ([`0c06546`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0c06546e0cc949d9136bb80959c2d30b7f0e4ebd))
+
+* refactor(user): whose records a person's export and erasure read is a module of its own ([`0c06546`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0c06546e0cc949d9136bb80959c2d30b7f0e4ebd))
+
+### Testing
+
+* test(newsletter): keep main's batch test ([`0c06546`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0c06546e0cc949d9136bb80959c2d30b7f0e4ebd))
+
+* test(builder): switch a feature off by its setting, not by a patch ([`bdcf3f7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdcf3f722ca80e6a809d106157915b5a50dacd24))
+
+* test(builder): the storefront's page anchor cases are pinned with its other files
+
+The storefront now holds template-cases.json and the anchor rows of placement-cases.json, so both come from its main and the rows kept here go. ([`d611b31`](https://github.com/vasilistotskas/grooveshop-django-api/commit/d611b31a646ea94ff568fc5f6c0145e0f6f8b743))
+
 ## v3.343.1 (2026-12-24)
 
 ### Bug fixes

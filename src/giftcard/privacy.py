@@ -105,18 +105,6 @@ def export_issued_cards(user) -> list[dict[str, Any]]:
     ]
 
 
-def export_gift_cards(
-    user, verified_emails: Iterable[str]
-) -> dict[str, list[dict[str, Any]]]:
-    """The gift card sections of the data export, by name."""
-    verified = list(verified_emails)
-    return {
-        "gift_cards": export_issued_cards(user),
-        "gift_card_purchases": export_purchases(user, verified),
-        "gift_card_withdrawals": export_withdrawals(user, verified),
-    }
-
-
 def erase_gift_cards(
     user,
     verified_emails: Iterable[str],

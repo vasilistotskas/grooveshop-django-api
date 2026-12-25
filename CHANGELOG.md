@@ -3,6 +3,104 @@
 
 
 
+## v3.363.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): check one uploaded catalogue file at a time across all stores
+
+A check may take 400 MB, and a worker's pod has room for one. The next file waits without a worker, its page says so, and its task comes back. ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): the undo of an import leaves what the store's pages show, and can be asked for again for what failed ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): the undo of an import holds the pages while it asks what they show, and knows what an import gave by its number ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): a file without a column to import says so for good ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): an import's pictures share the time, the sites and the room, and leave what someone changed ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): a row without a code is called by its name ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): a text of WooCommerce is parsed before it is searched ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): what a WooCommerce file is asked, counts and says ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): a picture its site is always busy for fails alone ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): a picture that variations share fails as one ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(product): an undo leaves what someone did to a picture, and gives an order back ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* fix(locale): one entry for a text both branches added ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+### Chores
+
+* chore(product): number the migration of the pictures after the undo's ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* chore(api-contract): remove the expired acceptances of the gift card purchase ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+* chore(api-contract): the gift card acceptance stays until the storefront declares the field ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+### Documentation
+
+* docs(product): how the undo of an import works, and its texts ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* docs(product): the pictures of an import, in both languages ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* docs(product): pictures while the first release with them rolls out ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* docs(product): the WooCommerce export in a file of its own ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* docs(auth): the purposes of the daily limit are the setting's keys ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+### Features
+
+* feat(product): import the product export of a WooCommerce shop (#1400) ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* feat(product): undo a catalogue import ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* feat(product): an import fetches a product's pictures from their addresses ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* feat(product): read a WooCommerce product export (work in progress) ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* feat(product): import the product export of a WooCommerce shop ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* feat(auth): a daily limit on code attempts (#1399) ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+* feat(auth): a daily limit on code attempts
+
+An address takes a set number of wrong sign-in codes in a day, across codes,
+sessions and callers. Past it the code's calls answer 429 and say why, and no
+code is mailed. A right code is not counted. ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+* feat(auth): a command lifts the daily limits of an address, and an empty code is no attempt ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+### Testing
+
+* test(product): what counts as a use of what an import made ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): the texts of the import page name the undo
+
+style(product): format ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): the pictures of an import, and the undo of them ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): the page of an import and its pictures ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): a picture on its way at Stop, and few from one site ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): the reader hands on lines ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(core): what the AVIF decoder raises is no image ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): the site and the state of the decoder said in full ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(product): each question of a WooCommerce file on its own ([`f03e07c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f03e07c6b28078bc03fcf3112d37ff97b9657848))
+
+* test(auth): an unproven account and the daily limit of the address it corrects to ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
+* test(auth): the command that lifts the limits leaves suspended stores alone ([`71ec7ba`](https://github.com/vasilistotskas/grooveshop-django-api/commit/71ec7ba752141e47ca6216385503a3022ec60cc5))
+
 ## v3.362.0 (2026-12-25)
 
 ### Bug fixes

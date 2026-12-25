@@ -1,10 +1,16 @@
+from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.db.models import Prefetch
 from django.http import HttpRequest, HttpResponse
 from django.urls import reverse
+from django.utils.html import format_html, format_html_join
 from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
+from django_stubs_ext import StrOrPromise
+from simple_history.utils import get_history_manager_for_model
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
     SliderNumericFilter,
@@ -12,6 +18,8 @@ from unfold.contrib.filters.admin import (
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
+from unfold.forms import BaseDialogForm
+from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextareaWidget
 
 from admin.base import (
     BaseTranslatableAdmin,
@@ -24,14 +32,76 @@ from admin.displays import (
     header_two_line,
 )
 from admin.responses import hx_redirect
+from core.utils.i18n import store_language
+from core.utils.translations import translation_rows
+from product import review_answers
 from product.admin.filters import ReviewStatusFilter
 from product.enum.review import ReviewStatus
 from product.models.image import ProductImage
 from product.models.review import ProductReview
+from product.models.review_answer import ANSWER_MAX_LENGTH, ReviewAnswer
+from tenant.staff_actors import resolve_staff
 from user.models.account import UserAccount
+
+#: What a history row of the answer says happened, by simple-history's type.
+ANSWER_CHANGES: dict[str, StrOrPromise] = {
+    "+": _("Created"),
+    "~": _("Edited"),
+    "-": _("Removed"),
+}
 
 #: How much of a review the changelist quotes; the change page has it all.
 COMMENT_EXCERPT_CHARS = 80
+
+
+class AnswerReviewForm(BaseDialogForm):
+    """The store's answer, opened on the one the review has. The rules are
+    the service's (``clean_answer``), so a refusal shows under the field and
+    what was typed stays."""
+
+    text = forms.CharField(
+        label=_("Answer"),
+        widget=UnfoldAdminTextareaWidget(
+            attrs={"rows": 6, "maxlength": ANSWER_MAX_LENGTH}
+        ),
+        help_text=_(
+            "Everybody reads it on the product page, signed with the store's "
+            "name. No links, email addresses or phone numbers, and nothing "
+            "about the customer's order."
+        ),
+    )
+    language = forms.ChoiceField(
+        label=_("Language"),
+        choices=settings.LANGUAGES,
+        widget=UnfoldAdminSelectWidget,
+        help_text=_("The language you write the answer in."),
+    )
+
+    def __init__(self, request, object_id=None, *args, **kwargs):
+        super().__init__(request, object_id, *args, **kwargs)
+        review = ProductReview.objects.with_answer().get(pk=object_id)
+        answer = review.store_answer
+        if answer:
+            self.initial = {
+                "text": answer.text,
+                "language": answer.language_code,
+            }
+        else:
+            self.initial = {"language": _language_of(review)}
+
+    def clean_text(self) -> str:
+        return review_answers.clean_answer(self.cleaned_data["text"])
+
+
+def _language_of(review: ProductReview) -> str:
+    """The language the customer wrote in, the store's where they wrote in
+    several (a seeded review) or nothing at all."""
+    written = [
+        row.language_code
+        for row in translation_rows(review).all()
+        if row.comment
+    ]
+    return written[0] if len(written) == 1 else store_language()
 
 
 @admin.register(ProductReview)
@@ -59,7 +129,12 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
         "approve_reviews",
         "reject_reviews",
     ]
-    actions_detail = ["approve_review", "reject_review"]
+    actions_detail = [
+        "approve_review",
+        "reject_review",
+        "answer_review",
+        "remove_answer",
+    ]
     search_fields = [
         "user__email",
         "user__username",
@@ -74,6 +149,10 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
         "uuid",
         "is_published",
         "published_at",
+        "answer_shown",
+        "notify_on_answer",
+        "answer_notified_at",
+        "answer_history",
     )
 
     def get_queryset(self, request):
@@ -128,6 +207,17 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
             _("Content"),
             {
                 "fields": ("comment",),
+            },
+        ),
+        (
+            _("The store's answer"),
+            {
+                "fields": (
+                    "answer_shown",
+                    "notify_on_answer",
+                    "answer_notified_at",
+                    "answer_history",
+                ),
             },
         ),
         (
@@ -194,6 +284,41 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
     @admin.display(description=_("Created"), ordering="created_at")
     def created_display(self, obj):
         return format_dt(obj.created_at)
+
+    @admin.display(description=_("Answer"))
+    def answer_shown(self, obj):
+        answer = obj.store_answer
+        if answer is None:
+            return _("No answer yet")
+        return format_html(
+            '<span class="whitespace-pre-line break-words">{}</span>',
+            answer.text,
+        )
+
+    @admin.display(description=_("History of the answer"))
+    def answer_history(self, obj):
+        rows = list(
+            get_history_manager_for_model(ReviewAnswer)
+            .filter(review_id=obj.pk)
+            .order_by("-history_date", "-history_id")
+        )
+        staff = resolve_staff(row.history_user_id for row in rows)
+        if not rows:
+            return _("Nothing has been changed yet.")
+        return format_html_join(
+            "",
+            '<p class="mb-2"><strong>{}</strong> · {} · {}<br>'
+            '<span class="whitespace-pre-line break-words">{}</span></p>',
+            (
+                (
+                    ANSWER_CHANGES[row.history_type],
+                    format_dt(row.history_date),
+                    staff.get(row.history_user_id) or _("Unknown"),
+                    row.text,
+                )
+                for row in rows
+            ),
+        )
 
     @action(
         description=_("Approve selected reviews"),
@@ -276,5 +401,68 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
         ProductReview.objects.filter(pk=object_id).moderate(ReviewStatus.FALSE)
         self.message_user(
             request, _("The review was rejected."), messages.SUCCESS
+        )
+        return self._back_to(object_id)
+
+    def has_answer_permission(self, request, object_id=None) -> bool:
+        """Offered on an approved review only: the answer is public the
+        moment it is written."""
+        return ProductReview.objects.filter(
+            pk=object_id, status=ReviewStatus.TRUE
+        ).exists()
+
+    def has_remove_answer_permission(self, request, object_id=None) -> bool:
+        return ReviewAnswer.objects.filter(review_id=object_id).exists()
+
+    @action(
+        description=_("Answer"),
+        permissions=["change", "answer"],
+        icon="reply",
+        dialog=ActionDialog(
+            title=_("Answer the review"),
+            description=_(
+                "Shown at once under the review, with the store's name and "
+                "the date. The customer is told once, if they asked to be."
+            ),
+            form_class=AnswerReviewForm,
+        ),
+    )
+    def answer_review(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        try:
+            review_answers.answer_review(
+                request.user,
+                object_id,
+                text=form.cleaned_data["text"],
+                language=form.cleaned_data["language"],
+            )
+        except ValidationError as error:
+            self.message_user(request, error.messages[0], messages.ERROR)
+        else:
+            self.message_user(
+                request, _("The answer was saved."), messages.SUCCESS
+            )
+        return self._back_to(object_id)
+
+    @action(
+        description=_("Remove the answer"),
+        permissions=["change", "remove_answer"],
+        variant=ActionVariant.DANGER,
+        icon="delete",
+        dialog=ActionDialog(
+            title=_("Remove the answer"),
+            description=_(
+                "Shoppers no longer see it. Its text stays in the history "
+                "on this page."
+            ),
+        ),
+    )
+    def remove_answer(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        review_answers.remove_answer(request.user, object_id)
+        self.message_user(
+            request, _("The answer was removed."), messages.SUCCESS
         )
         return self._back_to(object_id)

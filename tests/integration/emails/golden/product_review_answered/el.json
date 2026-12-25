@@ -1,0 +1,16 @@
+{
+  "attachments": [],
+  "from": "Acme Gadgets <noreply@platform.test>",
+  "headers": {
+    "List-ID": "<product-review-answers.shop.example>",
+    "List-Unsubscribe": "<mailto:owner@store.test?subject=unsubscribe>, <https://api.shop.example/api/v1/emails/unsubscribe/eyJzY2hlbWEiOiJhY21lIiwiaCI6IjhmY2U3OWE4M2UxMGQ2ZDM2MjEzYzNkM2FhOTAxNDVjMGNjMGY0M2U5NzA2OGUwODc3ZTkxZWE5YTViYmFlODAiLCJ0IjoicHJvZHVjdC5yZXZpZXdfYW5zd2VyZWQiLCJhIjo1MDAwMDF9:1AbCdE:lrJRJBiu_zlNVQXc5qLXp_Gi7JF8vS4u1Io9nkZwWlw>",
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
+  },
+  "reply_to": [
+    "owner@store.test"
+  ],
+  "subject": "[Acme Gadgets] Απάντηση στην κριτική σας: Ασύρματα ακουστικά",
+  "to": [
+    "customer@example.test"
+  ]
+}

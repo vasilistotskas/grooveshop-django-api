@@ -28,6 +28,8 @@ from product.models.brand import Brand
 from product.models.category import ProductCategory
 from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
+from product.models.review import ProductReview
+from product.models.review_answer import ReviewAnswer
 from product.models.translation import ProductTranslation
 from product.news import on_sale
 from tenant.celery import dispatch_on_commit
@@ -555,3 +557,21 @@ def purge_products_on_seller_setting(sender, instance, **kwargs):
     if db.connection.schema_name == get_public_schema_name():
         return
     invalidation.mark_surface_stale("products")
+
+
+@receiver(
+    post_delete,
+    sender=ProductReview,
+    dispatch_uid="product.forget_answers_of_deleted_review",
+)
+def forget_answers_of_deleted_review(sender, instance, **kwargs):
+    """The history of the store's answer goes with the review.
+
+    The answer itself cascades, and leaves its last history row on the way.
+    An answer can name or describe the customer it answers, so nothing of
+    the thread outlives a review they deleted or their erased account. An
+    answer that staff only removed keeps its history: the review is there.
+    """
+    get_history_model_for_model(ReviewAnswer).objects.filter(
+        review_id=instance.pk
+    ).delete()

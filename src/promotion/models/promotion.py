@@ -49,7 +49,8 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
         default=Decimal("0.0"),
         help_text=_(
             "Percent (0-100) for percentage benefits, EUR amount for "
-            "fixed-amount benefits; ignored for free shipping"
+            "fixed-amount benefits, given once per order; ignored for free "
+            "shipping"
         ),
     )
     target_scope = models.CharField(
@@ -175,16 +176,21 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
         _("Stackable"),
         default=False,
         help_text=_(
-            "Stackable promotions combine with each other; a "
-            "non-stackable promotion applies alone and only when it "
-            "beats the combined stackable discount. Ignored for free "
-            "shipping, which always combines."
+            "Stackable promotions combine with each other on the same "
+            "product. A non-stackable one is alone on the product: each "
+            "product in the cart gets the one that saves the customer "
+            "most, and other products can get another promotion. Of the "
+            "non-stackable amounts off the whole order, an order gets one. "
+            "Ignored for free shipping and gifts, which always combine."
         ),
     )
     priority = models.PositiveIntegerField(
         _("Priority"),
         default=0,
-        help_text=_("Lower numbers apply first among stackable promotions"),
+        help_text=_(
+            "Lower numbers apply first among stackable promotions, and are "
+            "preferred between two that save the customer the same"
+        ),
     )
     max_discount_amount = MoneyField(
         _("Maximum Discount Amount"),
@@ -192,7 +198,10 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
         decimal_places=2,
         null=True,
         blank=True,
-        help_text=_("Ceiling for the discount of a single application"),
+        help_text=_(
+            "The most this promotion takes off one order. With a maximum, "
+            "the product page does not show the discount in the price."
+        ),
     )
     usage_limit_total = models.PositiveIntegerField(
         _("Total Usage Limit"),

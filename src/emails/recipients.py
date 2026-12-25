@@ -31,6 +31,10 @@ class TopicSubscription:
 
     uuid: UUID
     topic_id: int
+    #: The uuid of the mail's own ``EmailLog`` row: which of the topic's mails
+    #: an unsubscribe came from (``EmailType.on_unsubscribe``). None in a link
+    #: sent before it was carried.
+    mail_uuid: UUID | None = None
 
 
 @dataclass(frozen=True, slots=True)

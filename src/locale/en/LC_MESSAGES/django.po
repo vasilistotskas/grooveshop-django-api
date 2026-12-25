@@ -691,12 +691,24 @@ msgid "%(name)s: %(requested)s unit(s) cannot be refunded, %(sold)s were sold an
 msgstr "%(name)s: %(requested)s unit(s) cannot be refunded, %(sold)s were sold and %(paid)s already paid back."
 
 #, python-format
+msgid "%(name)s: being sent, for %(days)s more day."
+msgid_plural "%(name)s: being sent, for %(days)s more days."
+msgstr[0] "%(name)s: being sent, for %(days)s more day."
+msgstr[1] "%(name)s: being sent, for %(days)s more days."
+
+#, python-format
 msgid "%(name)s: invoices retained until %(until)s under the statutory record-keeping obligation; everything else erased."
 msgstr "%(name)s: invoices retained until %(until)s under the statutory record-keeping obligation; everything else erased."
 
 #, python-format
 msgid "%(name)s: only %(left)s unit(s) are not back in stock yet."
 msgstr "%(name)s: only %(left)s unit(s) are not back in stock yet."
+
+#, python-format
+msgid "%(name)s: starts on %(when)s, goes out on %(days)s day."
+msgid_plural "%(name)s: starts on %(when)s, goes out over %(days)s days."
+msgstr[0] "%(name)s: starts on %(when)s, goes out on %(days)s day."
+msgstr[1] "%(name)s: starts on %(when)s, goes out over %(days)s days."
 
 #, python-format
 msgid "%(num)d day"
@@ -1377,6 +1389,9 @@ msgstr "A return of %(amount)s onto gift cards and loyalty points stopped before
 
 msgid "A review is waiting for approval"
 msgstr "A review is waiting for approval"
+
+msgid "A scheduled campaign did not start"
+msgstr "A scheduled campaign did not start"
 
 msgid "A scheduled publish failed"
 msgstr "A scheduled publish failed"
@@ -2428,6 +2443,9 @@ msgstr "Anonymous"
 msgid "Another campaign is being sent. Wait until it ends, or pause it."
 msgstr "Another campaign is being sent. Wait until it ends, or pause it."
 
+msgid "Another campaign was still being sent"
+msgstr "Another campaign was still being sent"
+
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Another import is being checked or applied. Try again when it has ended."
 
@@ -2901,6 +2919,9 @@ msgstr "Back in stock: %(product_name)s"
 #, python-format
 msgid "Back to %(store)s"
 msgstr "Back to %(store)s"
+
+msgid "Back to draft"
+msgstr "Back to draft"
 
 msgid "Back to log in"
 msgstr "Back to log in"
@@ -3996,9 +4017,6 @@ msgstr "Category trees, listing pages and the category map used for the navbar."
 msgid "Caveat: suspension takes the storefront down but is not a network cutoff — direct calls to the store's API host still resolve the schema."
 msgstr "Caveat: suspension takes the storefront down but is not a network cutoff — direct calls to the store's API host still resolve the schema."
 
-msgid "Ceiling for the discount of a single application"
-msgstr "Ceiling for the discount of a single application"
-
 msgid "Ceiling of one discount."
 msgstr "Ceiling of one discount."
 
@@ -4283,8 +4301,14 @@ msgstr "Choose a new password for {store_name}"
 msgid "Choose a pickup point."
 msgstr "Choose a pickup point."
 
+msgid "Choose a time at least 5 minutes from now."
+msgstr "Choose a time at least 5 minutes from now."
+
 msgid "Choose a time in the future."
 msgstr "Choose a time in the future."
+
+msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
+msgstr "Choose a topic that has subscribers, then send the campaign or schedule it again."
 
 msgid "Choose at least one document to publish."
 msgstr "Choose at least one document to publish."
@@ -4431,8 +4455,8 @@ msgstr "Column"
 msgid "Columns that are not known: %(columns)s."
 msgstr "Columns that are not known: %(columns)s."
 
-msgid "Combines with other stackable promotions."
-msgstr "Combines with other stackable promotions."
+msgid "Combines with other stackable promotions on the same product. Otherwise each product gets the one that saves the customer most."
+msgstr "Combines with other stackable promotions on the same product. Otherwise each product gets the one that saves the customer most."
 
 msgid "Come back and see what's new"
 msgstr "Come back and see what's new"
@@ -4874,6 +4898,9 @@ msgstr "Country code"
 msgid "Country must be a 2-letter ISO code (e.g. GR)."
 msgstr "Country must be a 2-letter ISO code (e.g. GR)."
 
+msgid "Counts deliveries and unsubscribes"
+msgstr "Counts deliveries and unsubscribes"
+
 msgid "Coupon Codes"
 msgstr "Coupon Codes"
 
@@ -5251,6 +5278,9 @@ msgstr "Date Canceled"
 msgid "Date Ordered"
 msgstr "Date Ordered"
 
+msgid "Date and time"
+msgstr "Date and time"
+
 msgid "Date the statutory retention expires, derived from the LAST invoice's tax year plus TENANT_INVOICE_RETENTION_YEARS. Null when nothing is retained."
 msgstr "Date the statutory retention expires, derived from the LAST invoice's tax year plus TENANT_INVOICE_RETENTION_YEARS. Null when nothing is retained."
 
@@ -5414,6 +5444,9 @@ msgstr "Delivered At"
 
 msgid "Delivered COD never paid out by ACS"
 msgstr "Delivered COD never paid out by ACS"
+
+msgid "Delivered at"
+msgstr "Delivered at"
 
 msgid "Delivered, and ACS reports no payout"
 msgstr "Delivered, and ACS reports no payout"
@@ -6359,6 +6392,9 @@ msgstr "Every submission to AADE will fail until they are set."
 
 msgid "Every type@version used, for the catalogue usage gate."
 msgstr "Every type@version used, for the catalogue usage gate."
+
+msgid "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
+msgstr "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
 
 msgid "Exactly what the order costs."
 msgstr "Exactly what the order costs."
@@ -9690,9 +9726,15 @@ msgid_plural "It goes out over %(days)s days: the store sends up to %(limit)s ne
 msgstr[0] "It goes out on %(days)s day: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
 msgstr[1] "It goes out over %(days)s days: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
 
+msgid "It goes to whoever is subscribed when it starts, with the prices of that moment."
+msgstr "It goes to whoever is subscribed when it starts, with the prices of that moment."
+
 #, python-format
 msgid "It is in use: %(what)s."
 msgstr "It is in use: %(what)s."
+
+msgid "It is not sent at its time, and you can edit it again."
+msgstr "It is not sent at its time, and you can edit it again."
 
 msgid "It is paid on delivery, and not collected yet."
 msgstr "It is paid on delivery, and not collected yet."
@@ -9715,6 +9757,10 @@ msgstr "It stays hidden while a category above it is hidden."
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
 msgstr "It was bought with gift card purchase number %(number)s."
+
+#, python-format
+msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
+msgstr "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
 
 #, python-format
 msgid "It would remove %(counter)s product."
@@ -9754,6 +9800,9 @@ msgstr "Its payment is received."
 
 msgid "Its subscribers receive the campaign."
 msgstr "Its subscribers receive the campaign."
+
+msgid "Its time passed while our system was down"
+msgstr "Its time passed while our system was down"
 
 msgid "Its topic no longer takes campaigns"
 msgstr "Its topic no longer takes campaigns"
@@ -9898,6 +9947,9 @@ msgstr "Last attempt at"
 
 msgid "Last attempt failed at"
 msgstr "Last attempt failed at"
+
+msgid "Last campaign"
+msgstr "Last campaign"
 
 msgid "Last carrier event"
 msgstr "Last carrier event"
@@ -10432,8 +10484,8 @@ msgstr "Low-stock threshold"
 msgid "Lower applies first among stackable ones."
 msgstr "Lower applies first among stackable ones."
 
-msgid "Lower numbers apply first among stackable promotions"
-msgstr "Lower numbers apply first among stackable promotions"
+msgid "Lower numbers apply first among stackable promotions, and are preferred between two that save the customer the same"
+msgstr "Lower numbers apply first among stackable promotions, and are preferred between two that save the customer the same"
 
 msgid "Lowest price of the 30 days before the reduction:"
 msgstr "Lowest price of the 30 days before the reduction:"
@@ -10549,6 +10601,9 @@ msgstr "Mailpit"
 
 msgid "Main Image"
 msgstr "Main Image"
+
+msgid "Make the topic active again, with a newsletter or marketing category, or choose another one. Then send the campaign or schedule it again."
+msgstr "Make the topic active again, with a newsletter or marketing category, or choose another one. Then send the campaign or schedule it again."
 
 msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
 msgstr "Make the topic active again, with a newsletter or marketing category, then press Continue."
@@ -11671,6 +11726,9 @@ msgstr "Not as described"
 msgid "Not checked"
 msgstr "Not checked"
 
+msgid "Not counted yet when this campaign was sent."
+msgstr "Not counted yet when this campaign was sent."
+
 msgid "Not delivered or lost in transit"
 msgstr "Not delivered or lost in transit"
 
@@ -11944,6 +12002,10 @@ msgid "On"
 msgstr "On"
 
 #, python-format
+msgid "On %(when)s the campaign starts by itself."
+msgstr "On %(when)s the campaign starts by itself."
+
+#, python-format
 msgid "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
 msgstr "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
 
@@ -11966,8 +12028,17 @@ msgstr "On sale"
 msgid "Once your store is active again, open the campaign and press Continue."
 msgstr "Once your store is active again, open the campaign and press Continue."
 
+msgid "Once your store is active again, send the campaign or schedule it again."
+msgstr "Once your store is active again, send the campaign or schedule it again."
+
 msgid "One"
 msgstr "One"
+
+msgid "One campaign is sent at a time, and this one waited an hour for the other to end. If its text still holds, send it or schedule it again once the other has ended."
+msgstr "One campaign is sent at a time, and this one waited an hour for the other to end. If its text still holds, send it or schedule it again once the other has ended."
+
+msgid "One campaign is sent at a time. These come first or are planned:"
+msgstr "One campaign is sent at a time. These come first or are planned:"
 
 msgid "One entry per promotion that took money off; the amounts sum to discountTotal."
 msgstr "One entry per promotion that took money off; the amounts sum to discountTotal."
@@ -12136,6 +12207,9 @@ msgstr "Open the %(provider)s dashboard and find the dispute:"
 msgid "Open the campaign"
 msgstr "Open the campaign"
 
+msgid "Open the campaign: its page says what is missing. Then send it or schedule it again."
+msgstr "Open the campaign: its page says what is missing. Then send it or schedule it again."
+
 msgid "Open the campaigns"
 msgstr "Open the campaigns"
 
@@ -12283,6 +12357,9 @@ msgstr "Optional: a reason is never required."
 
 msgid "Options"
 msgstr "Options"
+
+msgid "Or schedule it"
+msgstr "Or schedule it"
 
 msgid "Order"
 msgstr "Order"
@@ -13340,8 +13417,8 @@ msgstr "Per-promotion breakdown of promotion_discount: one entry per offer that 
 msgid "Per-tenant Stripe publishable key (pk_live_* or pk_test_*). This value is public by design and is safe to expose to unauthenticated callers. Leave blank if Stripe is not configured for this tenant."
 msgstr "Per-tenant Stripe publishable key (pk_live_* or pk_test_*). This value is public by design and is safe to expose to unauthenticated callers. Leave blank if Stripe is not configured for this tenant."
 
-msgid "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits; ignored for free shipping"
-msgstr "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits; ignored for free shipping"
+msgid "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits, given once per order; ignored for free shipping"
+msgstr "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits, given once per order; ignored for free shipping"
 
 msgid "Percent off the retail NET (VAT-exclusive) price. A fixed price-list entry for a product wins over this."
 msgstr "Percent off the retail NET (VAT-exclusive) price. A fixed price-list entry for a product wins over this."
@@ -15911,6 +15988,9 @@ msgstr "Scanned at"
 msgid "Schedule"
 msgstr "Schedule"
 
+msgid "Schedule the sending"
+msgstr "Schedule the sending"
+
 msgid "Scheduled"
 msgstr "Scheduled"
 
@@ -16177,6 +16257,9 @@ msgstr "Send again now"
 msgid "Send as the X-Cart-Token header."
 msgstr "Send as the X-Cart-Token header."
 
+msgid "Send it now"
+msgstr "Send it now"
+
 msgid "Send one voucher request to ACS now"
 msgstr "Send one voucher request to ACS now"
 
@@ -16213,6 +16296,10 @@ msgstr[1] "Send to %(total)s subscribers"
 msgid "Sender Name"
 msgstr "Sender Name"
 
+msgid "Sending"
+msgstr "Sending"
+
+msgctxt "part of a campaign's page"
 msgid "Sending"
 msgstr "Sending"
 
@@ -16754,6 +16841,9 @@ msgstr "Show nothing rather than fewer than this many suggestions."
 msgid "Show or hide a product category"
 msgstr "Show or hide a product category"
 
+msgid "Show the orders"
+msgstr "Show the orders"
+
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Shown on the page of every product of this brand, unless the product names another manufacturer."
 
@@ -16992,6 +17082,9 @@ msgstr "Someone, most likely you, just asked to subscribe this address to %(topi
 msgid "Something else was changing the product."
 msgstr "Something else was changing the product."
 
+msgid "Something it needs is missing"
+msgstr "Something it needs is missing"
+
 msgid "Something this row names was deleted a moment ago."
 msgstr "Something this row names was deleted a moment ago."
 
@@ -17079,8 +17172,8 @@ msgstr "Stable identifier matching the registered carrier adapter (e.g. 'acs', '
 msgid "Stackable"
 msgstr "Stackable"
 
-msgid "Stackable promotions combine with each other; a non-stackable promotion applies alone and only when it beats the combined stackable discount. Ignored for free shipping, which always combines."
-msgstr "Stackable promotions combine with each other; a non-stackable promotion applies alone and only when it beats the combined stackable discount. Ignored for free shipping, which always combines."
+msgid "Stackable promotions combine with each other on the same product. A non-stackable one is alone on the product: each product in the cart gets the one that saves the customer most, and other products can get another promotion. Of the non-stackable amounts off the whole order, an order gets one. Ignored for free shipping and gifts, which always combine."
+msgstr "Stackable promotions combine with each other on the same product. A non-stackable one is alone on the product: each product in the cart gets the one that saves the customer most, and other products can get another promotion. Of the non-stackable amounts off the whole order, an order gets one. Ignored for free shipping and gifts, which always combine."
 
 msgid "Staff"
 msgstr "Staff"
@@ -17661,6 +17754,9 @@ msgstr "Switch on or off"
 msgid "Switch the newsletter and its email on again, then press Continue."
 msgstr "Switch the newsletter and its email on again, then press Continue."
 
+msgid "Switch the newsletter and its email on again, then send the campaign or schedule it again."
+msgstr "Switch the newsletter and its email on again, then send the campaign or schedule it again."
+
 msgid "Switched off"
 msgstr "Switched off"
 
@@ -17726,6 +17822,9 @@ msgstr "Take back a guest's consent to checkout reminders"
 
 msgid "Take over the guest cart a link names"
 msgstr "Take over the guest cart a link names"
+
+msgid "Take this campaign off the schedule"
+msgstr "Take this campaign off the schedule"
 
 msgid "Taken back after a refund"
 msgstr "Taken back after a refund"
@@ -17892,6 +17991,9 @@ msgstr "Tells the store's staff which products have run down to their low-stock 
 
 msgid "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 msgstr "Tells your team that a campaign stopped before everybody got it, why, and what to do."
+
+msgid "Tells your team that a campaign was not sent at its time, why, and what to do."
+msgstr "Tells your team that a campaign was not sent at its time, why, and what to do."
 
 msgid "Template"
 msgstr "Template"
@@ -18258,6 +18360,10 @@ msgid "The buyer's personal data was erased, so the statement can no longer take
 msgstr "The buyer's personal data was erased, so the statement can no longer take a note."
 
 #, python-format
+msgid "The campaign %(campaign)s did not start"
+msgstr "The campaign %(campaign)s did not start"
+
+#, python-format
 msgid "The campaign %(campaign)s is paused"
 msgstr "The campaign %(campaign)s is paused"
 
@@ -18265,8 +18371,15 @@ msgstr "The campaign %(campaign)s is paused"
 msgid "The campaign %(campaign)s stopped before all its recipients got it. It does not go on by itself, and nobody who got it will get it again."
 msgstr "The campaign %(campaign)s stopped before all its recipients got it. It does not go on by itself, and nobody who got it will get it again."
 
+#, python-format
+msgid "The campaign %(campaign)s was to be sent on %(when)s and was not. Nobody got it, and it is a draft again."
+msgstr "The campaign %(campaign)s was to be sent on %(when)s and was not. Nobody got it, and it is a draft again."
+
 msgid "The campaign has moved on since you opened the page."
 msgstr "The campaign has moved on since you opened the page."
+
+msgid "The campaign is a draft again."
+msgstr "The campaign is a draft again."
 
 msgid "The campaign is being sent again."
 msgstr "The campaign is being sent again."
@@ -18494,6 +18607,14 @@ msgstr "The customer whose code it was."
 msgid "The customer wrote: %(comment)s"
 msgstr "The customer wrote: %(comment)s"
 
+#, python-format
+msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
+msgstr "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
+
+#, python-format
+msgid "The daily limit of emails was reached. This campaign goes on after %(when)s."
+msgstr "The daily limit of emails was reached. This campaign goes on after %(when)s."
+
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 
@@ -18541,6 +18662,12 @@ msgstr "The email provider could not send the email."
 msgid "The email provider did not accept the email."
 msgstr "The email provider did not accept the email."
 
+msgid "The email provider never answered. They are not written to again."
+msgstr "The email provider never answered. They are not written to again."
+
+msgid "The email provider refused the message."
+msgstr "The email provider refused the message."
+
 msgid "The email provider refused the store's sending setup"
 msgstr "The email provider refused the store's sending setup"
 
@@ -18558,6 +18685,9 @@ msgstr "The email provider refuses to deliver to %(address)s, so your store has 
 #, python-format
 msgid "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
 msgstr "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
+
+msgid "The email provider took them."
+msgstr "The email provider took them."
 
 msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of the platform's alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address of its scope gives it that event's team."
 msgstr "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of the platform's alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address of its scope gives it that event's team."
@@ -18982,8 +19112,8 @@ msgstr "The link search is not valid."
 msgid "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
 msgstr "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
 
-msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
-msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
+msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
+msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
@@ -19059,6 +19189,9 @@ msgstr "The money beyond the receipt and the goods short of it are acknowledged.
 
 msgid "The month's emails are used up at the email provider"
 msgstr "The month's emails are used up at the email provider"
+
+msgid "The most this promotion takes off one order. With a maximum, the product page does not show the discount in the price."
+msgstr "The most this promotion takes off one order. With a maximum, the product page does not show the discount in the price."
 
 msgid "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
 msgstr "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
@@ -19180,6 +19313,9 @@ msgstr "The order's hosted payment link (Stripe or Viva Wallet). While a link of
 
 msgid "The order's receipt can be issued and sent to myDATA when it ships."
 msgstr "The order's receipt can be issued and sent to myDATA when it ships."
+
+msgid "The orders are those placed in a visit that began from a link of this newsletter, once they are paid or delivered. An order that is cancelled or returned leaves the count. Somebody who read the newsletter and came back later on their own is not counted. The list of orders shows them all, the unpaid and cancelled ones too."
+msgstr "The orders are those placed in a visit that began from a link of this newsletter, once they are paid or delivered. An order that is cancelled or returned leaves the count. Somebody who read the newsletter and came back later on their own is not counted. The list of orders shows them all, the unpaid and cancelled ones too."
 
 #, python-format
 msgid "The page shows the first %(rows)s. The total is of all of them, and the export lists every one."
@@ -19547,6 +19683,9 @@ msgstr "The recipient receives the card code by email and can redeem it at check
 
 msgid "The recipient's mail server refuses the address."
 msgstr "The recipient's mail server refuses the address."
+
+msgid "The recipient's mail server took them."
+msgstr "The recipient's mail server took them."
 
 msgid "The referrer deleted their account"
 msgstr "The referrer deleted their account"
@@ -19925,6 +20064,10 @@ msgstr "The texts to change, by language code. A text left out stays as it is; a
 msgid "The ticket is not valid."
 msgstr "The ticket is not valid."
 
+#, python-format
+msgid "The time is the store's (%(time_zone)s), at least 5 minutes from now."
+msgstr "The time is the store's (%(time_zone)s), at least 5 minutes from now."
+
 msgid "The time needs a timezone."
 msgstr "The time needs a timezone."
 
@@ -19948,6 +20091,9 @@ msgstr "The title shown in Google Merchant Center and the other product feeds in
 
 msgid "The token of the confirmation email's link."
 msgstr "The token of the confirmation email's link."
+
+msgid "The topic has no subscribers who may get it"
+msgstr "The topic has no subscribers who may get it"
 
 msgid "The topic has no subscribers who may get it."
 msgstr "The topic has no subscribers who may get it."
@@ -20132,6 +20278,9 @@ msgstr "There is nothing left to undo."
 msgid "There is nothing to change."
 msgstr "There is nothing to change."
 
+msgid "These addresses do not exist."
+msgstr "These addresses do not exist."
+
 msgid "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 msgstr "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 
@@ -20191,6 +20340,9 @@ msgstr "This app did not name a store you can connect it to."
 
 msgid "This attachment is withheld pending its scan result."
 msgstr "This attachment is withheld pending its scan result."
+
+msgid "This campaign did not start"
+msgstr "This campaign did not start"
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "This can't change once the order is placed: the shipping cost and VAT were priced for it."
@@ -20663,6 +20815,9 @@ msgstr "Three"
 
 msgid "Threshold"
 msgstr "Threshold"
+
+msgid "Through the link in this campaign."
+msgstr "Through the link in this campaign."
 
 msgid "Thumbnail Image"
 msgstr "Thumbnail Image"
@@ -21325,6 +21480,9 @@ msgstr "Unsubscribed"
 msgid "Unsubscribed At"
 msgstr "Unsubscribed At"
 
+msgid "Unsubscribed at"
+msgstr "Unsubscribed at"
+
 #, python-format
 msgid "Unsupported currency: %(currency)s. Supported: %(supported)s"
 msgstr "Unsupported currency: %(currency)s. Supported: %(supported)s"
@@ -21342,6 +21500,9 @@ msgstr "Unsupported language."
 #, python-format
 msgid "Until %(date)s"
 msgstr "Until %(date)s"
+
+msgid "Until then it cannot be edited. Back to draft takes it off the schedule."
+msgstr "Until then it cannot be edited. Back to draft takes it off the schedule."
 
 msgid "Untitled"
 msgstr "Untitled"
@@ -21726,6 +21887,9 @@ msgstr "Value (URL)"
 msgid "Value Information"
 msgstr "Value Information"
 
+msgid "Value of their products"
+msgstr "Value of their products"
+
 msgid "Values"
 msgstr "Values"
 
@@ -22024,6 +22188,9 @@ msgstr "Waiting for approval"
 msgid "Waiting for the friend's first order"
 msgstr "Waiting for the friend's first order"
 
+msgid "Waiting for their turn"
+msgstr "Waiting for their turn"
+
 msgid "Waiting for wholesale prices"
 msgstr "Waiting for wholesale prices"
 
@@ -22060,6 +22227,12 @@ msgstr "We cannot confirm yet that this locker takes your order's size. Choose a
 
 msgid "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 msgstr "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
+
+msgid "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
+msgstr "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
+
+msgid "We do not measure who opened it or who clicked: that needs each reader's own consent."
+msgstr "We do not measure who opened it or who clicked: that needs each reader's own consent."
 
 msgid "We hope to see you again soon!"
 msgstr "We hope to see you again soon!"
@@ -22216,6 +22389,9 @@ msgstr "What is left to pay after the loyalty discount and the gift cards: the a
 
 msgid "What is removed cannot be brought back. You can import the file again."
 msgstr "What is removed cannot be brought back. You can import the file again."
+
+msgid "What it brought"
+msgstr "What it brought"
 
 msgid "What it gives."
 msgstr "What it gives."
@@ -22675,6 +22851,9 @@ msgstr "Why"
 msgid "Why it could not be released: [{path, code, message}]"
 msgstr "Why it could not be released: [{path, code, message}]"
 
+msgid "Why it did not start"
+msgstr "Why it did not start"
+
 msgid "Why it is paused"
 msgstr "Why it is paused"
 
@@ -22722,6 +22901,9 @@ msgstr "Wishlist"
 
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "With VAT and before the discount. It follows from the price."
+
+msgid "With VAT, after discounts, without shipping."
+msgstr "With VAT, after discounts, without shipping."
 
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
@@ -23615,6 +23797,10 @@ msgid "[{site}] Tenant billing stage {stage}: {schema}"
 msgstr "[{site}] Tenant billing stage {stage}: {schema}"
 
 #, python-brace-format
+msgid "[{site}] The campaign {campaign} did not start"
+msgstr "[{site}] The campaign {campaign} did not start"
+
+#, python-brace-format
 msgid "[{site}] The campaign {campaign} is paused"
 msgstr "[{site}] The campaign {campaign} is paused"
 
@@ -24229,9 +24415,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 #~ msgstr "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 
-#~ msgid "Already unsubscribed"
-#~ msgstr "Already unsubscribed"
-
 #~ msgid "An absolute https URL on another site."
 #~ msgstr "An absolute https URL on another site."
 
@@ -24295,6 +24478,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Card not authorized for online payments"
 #~ msgstr "Card not authorized for online payments"
 
+#~ msgid "Ceiling for the discount of a single application"
+#~ msgstr "Ceiling for the discount of a single application"
+
 #~ msgid "Change the products you have: prices, stock, texts, codes and sizes. First you see what the file would change. Nothing changes until you apply it."
 #~ msgstr "Change the products you have: prices, stock, texts, codes and sizes. First you see what the file would change. Nothing changes until you apply it."
 
@@ -24325,6 +24511,9 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "Column #%(id)s"
 #~ msgstr "Column #%(id)s"
+
+#~ msgid "Combines with other stackable promotions."
+#~ msgstr "Combines with other stackable promotions."
 
 #~ msgid "Comma-separated facet fields for counts and stats"
 #~ msgstr "Comma-separated facet fields for counts and stats"
@@ -25178,6 +25367,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The gift card cannot be used."
 #~ msgstr "The gift card cannot be used."
+
+#~ msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
+#~ msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
 
 #~ msgid "The name of that group."
 #~ msgstr "The name of that group."

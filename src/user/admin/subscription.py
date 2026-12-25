@@ -1,8 +1,10 @@
 """The newsletter admins: topics and who is subscribed to them."""
 
+from django import urls
 from django.contrib import admin
 from django.db import transaction
 from django.db.models import Count, Q
+from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     DropdownFilter,
@@ -105,7 +107,13 @@ class SubscriptionTopicAdmin(BaseTranslatableAdmin):
         ("created_at", RangeDateTimeFilter),
     ]
     search_fields = ["translations__name", "slug", "translations__description"]
-    readonly_fields = ["uuid", "created_at", "updated_at", "subscriber_metrics"]
+    readonly_fields = [
+        "uuid",
+        "created_at",
+        "updated_at",
+        "subscriber_metrics",
+        "last_campaign",
+    ]
     # ``get_queryset`` annotates ``Count`` aggregates, which otherwise
     # strips the model's default ``Meta.ordering`` from the query.
     ordering = ("-created_at",)
@@ -114,7 +122,13 @@ class SubscriptionTopicAdmin(BaseTranslatableAdmin):
         (
             _("Topic Information"),
             {
-                "fields": ("name", "slug", "description", "category"),
+                "fields": (
+                    "name",
+                    "slug",
+                    "description",
+                    "category",
+                    "last_campaign",
+                ),
             },
         ),
         (
@@ -168,6 +182,26 @@ class SubscriptionTopicAdmin(BaseTranslatableAdmin):
             "active": getattr(obj, "active_subscribers", 0),
             "total": getattr(obj, "total_subscribers", 0),
         }
+
+    @display(description=_("Last campaign"))
+    def last_campaign(self, obj):
+        campaign = (
+            obj.campaigns.filter(started_at__isnull=False)
+            .order_by("-started_at")
+            .first()
+            if obj.pk
+            else None
+        )
+        if campaign is None:
+            return "-"
+        return format_html(
+            '<a href="{}">{}</a>, {}',
+            urls.reverse(
+                "admin:newsletter_newslettercampaign_change", args=[campaign.pk]
+            ),
+            campaign,
+            format_dt(campaign.started_at),
+        )
 
 
 @admin.register(UserSubscription)

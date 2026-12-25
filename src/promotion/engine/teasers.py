@@ -136,7 +136,7 @@ def minimum_near_miss(
 def bxgy_shortfall(promotion: Promotion, cart_items) -> NearMissEntry | None:
     """What a buy-X-get-Y still needs before it earns once, if anything.
 
-    Mirrors ``bxgy_amount``'s two modes. A same-pool offer needs
+    Mirrors the two modes of ``bxgy_discounted_units``. A same-pool offer needs
     ``buy + get`` eligible units ("buy 2 get 1 free" needs 3). A
     reward-pool offer needs ``buy`` units on the buy side, then one
     of its reward products in the cart — reported with
@@ -170,7 +170,7 @@ def bxgy_shortfall(promotion: Promotion, cart_items) -> NearMissEntry | None:
     )
     if not sellable:
         return None
-    # One reward unit already earns the offer (``bxgy_amount``
+    # One reward unit already earns the offer (``bxgy_wants``
     # discounts whatever reward units are present, up to the cap).
     return NearMissEntry(
         promotion, remaining_quantity=1, reward_products=sellable

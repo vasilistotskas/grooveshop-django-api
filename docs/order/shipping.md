@@ -293,7 +293,7 @@ accepting Cyprus orders at the Greek flat rate.
   - at `threshold_value` of the product's
     `final_price` after the automatic promotions such a cart gets
     (`PromotionEngine.evaluate_single_unit`: the cart's own
-    classification, stacking and clamp over a one-line cart; no code,
+    classification and split over lines, for a one-line cart; no code,
     and no `first_order_only` promotion, as for any anonymous cart), so a
     free-shipping promotion covering the product waives every carrier and
     a carrier's threshold is judged after the discount;

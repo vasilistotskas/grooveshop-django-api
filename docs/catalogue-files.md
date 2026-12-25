@@ -229,6 +229,8 @@ did in between counts; and Apply touches only the columns that the preview showe
 - **Rows are known by their numbers.** An import keeps the number of what it gave a product
   (`wrote_by_number`) and what a name it made was like (`made_as`), so a brand renamed
   since is still the brand it gave, and a category moved since is one that someone changed.
+  An import applied before the release that keeps them has neither: what it cannot tell,
+  its undo leaves as it is and lists.
 - **"Uses" is every relation that points at the row** (`uses.used`), but for its own
   parts, which `uses._OWN` lists. A model that gets a foreign key to a product later is a
   use until someone lists it there, so the undo hides rather than removes.

@@ -50,6 +50,10 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   `OrderQuerySet.with_attribution()`. API filters on `/order`:
   `source` (iexact on `attribution__source`) and `sourceType`
   (`src/order/filters.py`).
+- **Newsletter campaigns.** `OrderQuerySet.from_campaign(id)` finds the orders of a
+  campaign's links by the id its `utm_campaign` starts with: the campaign's report
+  ([`docs/newsletter.md`](../newsletter.md)) and the order list's
+  `NewsletterCampaignFilter` read it.
 - **Admin.** `OrderAdmin.order_source` (badge coloured by
   `ORDER_SOURCE_TYPE_VARIANT`, `src/admin/displays.py`), the
   `attribution__source_type` and `OrderSourceFilter` filters, six
@@ -167,11 +171,11 @@ catalogue can no longer change.
   loyalty redemption) reduces the taxable value of the lines it was
   granted on, not of every line: a coupon for the 13% food category must
   not be booked against a 24% line. `PromotionEngine` reports it:
-  `promotion.engine.stacking.clamp` splits each applied promotion over the cart
-  lines it covers (`_covered_weights`: the lines `engine.scope.matching_items` counts,
-  by value, or the units a buy-X-get-Y actually discounts, by price) with
+  `promotion.engine.stacking.settle` decides which promotions hold each cart line
+  and what each takes off it ([`docs/promotions.md`](../promotions.md)); an amount
+  given once is split with
   `order.checkout.discounts.allocate_capped`, the one largest-remainder rule (cent
-  exact, no line pushed below what is left of it), and exposes the result
+  exact, no line pushed below what is left of it). It exposes the result
   as `AppliedPromotion.line_amounts` / `CartDiscountResult.line_discounts`
   (cart item pk -> amount). The cart preview (`Cart.vat_after_discount`),
   the quote and order creation all read the same

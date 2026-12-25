@@ -8,8 +8,8 @@ class AcsPickupListSerializer(serializers.ModelSerializer[AcsPickupList]):
         source="issued_by_id",
         read_only=True,
         allow_null=True,
-        label=AcsPickupList._meta.get_field("issued_by_id").verbose_name,
-        help_text=AcsPickupList._meta.get_field("issued_by_id").help_text,
+        label=AcsPickupList.issued_by_id.field.verbose_name,
+        help_text=AcsPickupList.issued_by_id.field.help_text,
     )
     issued_by_username = serializers.SerializerMethodField()
 

@@ -140,11 +140,11 @@ class DestinationLockedForm(forms.ModelForm):
             instance.save(
                 update_fields=changed_columns(instance, self.changed_data)
             )
-            self._save_m2m()
+            self.save_m2m()
             return instance
         if commit:
             instance.save()
-            self._save_m2m()
+            self.save_m2m()
         return instance
 
     def clean(self):

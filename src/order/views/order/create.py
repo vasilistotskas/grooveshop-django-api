@@ -16,6 +16,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from cart.services import CartService
+from core.api.views import BaseModelViewSet
 from core.client_ip import edge_client_ip
 from order.checkout.agent_checkout import AgentCheckout
 from order.checkout.attribution_service import OrderAttributionService
@@ -68,7 +69,7 @@ def meta_context_from(
 # Not a docstring: drf-spectacular describes an operation with the first
 # docstring in the view's MRO, so a docstring here would become the
 # public description of every order operation that has none of its own.
-class OrderCreateMixin:
+class OrderCreateMixin(BaseModelViewSet):
     def create(self, request, *args, **kwargs):
         """
         Create an order from the cart, before any payment.

@@ -476,3 +476,9 @@ class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
     def for_tracking(self) -> OrderQuerySet:
         """Return the queryset an order lookup reads."""
         return OrderQuerySet(self.model, using=self._db).for_tracking()
+
+    def with_purchase_time(self) -> OrderQuerySet:
+        """The rows that are not soft-deleted, with their purchase time."""
+        queryset = self.get_queryset()
+        assert isinstance(queryset, OrderQuerySet)
+        return queryset.with_purchase_time()

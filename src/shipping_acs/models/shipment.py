@@ -5,13 +5,14 @@ from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
 from core.history import ChangeOnlyHistoricalRecords
 from core.models import TimeStampMixinModel, UUIDModel
 from shipping.enum import ShippingKind
-from shipping.querysets import ShipmentQuerySet
+from shipping.querysets import ShipmentManager
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
 from shipping_acs.enum.shipment_state import (
@@ -23,6 +24,7 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from shipping_acs.models.tracking_event import AcsTrackingEvent
 
 #: A returned parcel ACS delivered back to the store. ACS answers
 #: ``shipment_status`` 6 ("to be returned") when the parcel turns around, and 7
@@ -396,7 +398,10 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
         history_user_setter=history_user_setter,
     )
 
-    objects = ShipmentQuerySet.as_manager()
+    objects: ShipmentManager[AcsShipment] = ShipmentManager()
+    events: RelatedManager[AcsTrackingEvent]
+    #: What the next history row says of its save (simple-history).
+    _change_reason: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("ACS shipment")

@@ -82,6 +82,15 @@ class CheckoutVisitQuerySet(models.QuerySet["CheckoutVisit"]):
         )
 
 
+class CheckoutVisitManager(
+    models.Manager["CheckoutVisit", CheckoutVisitQuerySet]
+):
+    _queryset_class = CheckoutVisitQuerySet
+
+    def consented(self) -> CheckoutVisitQuerySet:
+        return self.get_queryset().consented()
+
+
 class CheckoutVisit(ReminderConsentModel):
     """The last time a cart was at the checkout, and the reminders sent
     since: what ``cart.checkout_reminder`` decides the next reminder by.
@@ -171,7 +180,7 @@ class CheckoutVisit(ReminderConsentModel):
         ),
     )
 
-    objects = CheckoutVisitQuerySet.as_manager()
+    objects: CheckoutVisitManager = CheckoutVisitManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Checkout visit")

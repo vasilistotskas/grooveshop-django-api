@@ -185,6 +185,7 @@ class AcsVoucherMinting:
                 # idempotency key, so nothing sends another one until staff
                 # resolve it (``adopt_voucher`` / ``request_voucher_again``).
                 if voucher_request_unknown(shipment):
+                    assert shipment.voucher_request_unknown_at is not None
                     raise AcsVoucherRequestUnknownError(
                         f"The voucher request for order {order.id} has an "
                         "unknown outcome since "

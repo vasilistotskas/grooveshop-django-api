@@ -24,7 +24,7 @@ class AcsOrderStatus:
 
     @staticmethod
     def order_status_for_shipment_state(
-        mapped_state: AcsShipmentState, current_status: str
+        mapped_state: str, current_status: str
     ) -> str | None:
         """The order status a shipment state implies, or ``None``.
 
@@ -69,7 +69,7 @@ class AcsOrderStatus:
 
     @classmethod
     def voucher_retired_on_shipped_order(
-        cls, mapped_state: AcsShipmentState, current_status: str
+        cls, mapped_state: str, current_status: str
     ) -> bool:
         """Whether a canceled shipment sits on an order that already shipped.
 
@@ -92,7 +92,7 @@ class AcsOrderStatus:
     def _apply_order_status_transition(
         cls,
         order: Order,
-        mapped_state: AcsShipmentState,
+        mapped_state: str,
         *,
         silent_for_customer: bool = False,
     ) -> None:

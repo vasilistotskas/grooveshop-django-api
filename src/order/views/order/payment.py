@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.serializers import Serializer
 
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
+from core.api.views import BaseModelViewSet
 from giftcard.models import GiftCardPurchase
 from order.enum.create_error import PAYMENT_IN_PROGRESS_CODE
 from order.enum.payment_start import PaymentRefusal
@@ -78,7 +79,7 @@ def validated_response(serializer: Serializer) -> Response:
 
 
 # See OrderCreateMixin: a comment, not a docstring.
-class OrderPaymentMixin:
+class OrderPaymentMixin(BaseModelViewSet):
     def _refusal_response(self, refusal: PaymentRefusal) -> Response:
         """400 for a payment that cannot start. The gateway branches on
         ``order_not_payable`` and ``payment_window_expired``."""

@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
@@ -165,6 +166,8 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         db_default=withdrawal_period.LEGAL_WITHDRAWAL_DAYS,
         editable=False,
     )
+    gift_cards: RelatedManager[GiftCard]
+    withdrawals: RelatedManager[GiftCardWithdrawal]
 
     # No index: nothing looks purchases up by it, and a version is never
     # deleted while a purchase points at it.
@@ -302,6 +305,7 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
         verbose_name=_("Purchase"),
     )
 
+    transactions: RelatedManager[GiftCardTransaction]
     objects: GiftCardManager = GiftCardManager()
 
     class Meta(TypedModelMeta):

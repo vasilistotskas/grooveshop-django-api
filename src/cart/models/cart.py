@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.money import Money
 
 from cart.managers.cart import CartManager
@@ -18,6 +19,7 @@ from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
 lazy from product.models.product import Product
+lazy from promotion.models import CartPromotionCode
 
 
 class Cart(TimeStampMixinModel, UUIDModel):
@@ -34,6 +36,8 @@ class Cart(TimeStampMixinModel, UUIDModel):
     last_activity = models.DateTimeField(_("Last Activity"), auto_now=True)
 
     objects: CartManager = CartManager()
+    items: RelatedManager[CartItem]
+    applied_codes: RelatedManager[CartPromotionCode]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Cart")

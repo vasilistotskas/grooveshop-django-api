@@ -60,12 +60,14 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
     ) -> HttpResponse:
         order = Order.objects.get(pk=object_id)
         amount = Money(form.cleaned_data["amount"], order.amount_due.currency)
+        staff = request.user
+        assert staff.is_authenticated
         try:
             OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=amount,
                 reference=form.cleaned_data["reference"],
-                confirmed_by=request.user.email,
+                confirmed_by=staff.email,
                 note=form.cleaned_data["note"],
             )
         except PaymentError as exc:

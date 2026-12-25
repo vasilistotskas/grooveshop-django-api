@@ -199,7 +199,9 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
     def _promotion_result(self, obj: Cart):
         # One engine evaluation per serialized cart — the three
         # promotion fields all read from it.
-        cache = self.context.setdefault("_promotion_results", {})
+        context = self.context
+        assert isinstance(context, dict)
+        cache = context.setdefault("_promotion_results", {})
         if obj.pk not in cache:
             cache[obj.pk] = PromotionEngine.evaluate(obj, user=obj.user)
         return cache[obj.pk]

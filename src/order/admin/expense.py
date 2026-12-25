@@ -108,11 +108,13 @@ class ExpenseAdmin(BaseModelAdmin):
         expense = Expense.objects.filter(pk=expense_id).first()
         if expense is None or not expense.has_attachment():
             raise Http404(_("Attachment not found."))
+        name = expense.attachment.name
+        assert name is not None
         response = FileResponse(
             expense.attachment.open("rb"),
             content_type="application/octet-stream",
             as_attachment=True,
-            filename=expense.attachment.name.rsplit("/", 1)[-1],
+            filename=name.rsplit("/", 1)[-1],
         )
         response["X-Content-Type-Options"] = "nosniff"
         return response

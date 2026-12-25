@@ -24,16 +24,6 @@ from shipping.interfaces import (
     ShippingCarrierInterface,
 )
 
-#: The tracking pages of the couriers staff record by hand, no carrier of
-#: ours (``Order.shipping_carrier`` typed into the admin); a registered
-#: carrier names its own (``tracking_url_template``).
-OTHER_COURIER_TRACKING_URLS: dict[str, str] = {
-    "elta": "https://www.elta.gr/en/tracking?code={number}",
-    "speedex": "https://www.speedex.gr/en/track-and-trace/?p_code={number}",
-    "dhl": "https://www.dhl.com/en/express/tracking.html?AWB={number}",
-    "fedex": "https://www.fedex.com/fedextrack/?trknbr={number}",
-}
-
 
 class CarrierShipmentField(serializers.Field):
     """A carrier's own field on the order detail (``order_shipment_field``):

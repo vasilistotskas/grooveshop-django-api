@@ -1,0 +1,34 @@
+{% load i18n unfold %}
+
+{% comment %}
+What a step of the order sets off, above the fields of its dialog
+(``order.admin.next_step_forms.NextStepForm``).
+{% endcomment %}
+
+{% if not offered %}
+    {% blocktrans trimmed asvar notice with status=order.get_status_display %}
+        This does not fit the order as it is now: “{{ status }}”. Someone may
+        have changed it while you had its page open.
+    {% endblocktrans %}
+    {% include "unfold/helpers/messages/warning.html" with message=notice class="mb-0" %}
+{% else %}
+    {% if payment %}
+        {% include "unfold/helpers/messages/warning.html" with message=payment class="mb-0" %}
+    {% endif %}
+
+    {% if has_voucher %}
+        {% component "unfold/components/text.html" with class="font-semibold text-important" %}
+            {% if order.tracking_number %}
+                {% blocktrans trimmed with carrier=carrier number=order.tracking_number %}
+                    The parcel already has its voucher: {{ carrier }}, {{ number }}.
+                {% endblocktrans %}
+            {% else %}
+                {% trans "The courier is issuing the voucher. Its number is added to the order by itself." %}
+            {% endif %}
+        {% endcomponent %}
+    {% endif %}
+
+    {% for each in effects %}
+        {% component "unfold/components/text.html" %}{{ each }}{% endcomponent %}
+    {% endfor %}
+{% endif %}

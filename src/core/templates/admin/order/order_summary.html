@@ -9,6 +9,14 @@
     {% include "unfold/helpers/messages/warning.html" with message=notice %}
 {% endif %}
 
+{% if next_steps %}
+    <div class="flex flex-wrap gap-2 mb-4 lg:hidden">
+        {% for step in next_steps %}
+            {% component "unfold/components/button.html" with href=step.path icon=step.icon variant=step.variant.value size="lg" class="grow" attrs=step.attrs %}{{ step.title }}{% endcomponent %}
+        {% endfor %}
+    </div>
+{% endif %}
+
 {% if order_summary %}
     <div class="gap-4 grid grid-cols-2 mb-6 lg:grid-cols-6 md:grid-cols-3">
         {% for item in order_summary %}

@@ -430,10 +430,10 @@ msgid "%(count)s failure(s) acknowledged."
 msgstr "%(count)s failure(s) acknowledged."
 
 #, python-format
-msgid "%(count)s item, qty %(qty)s — %(total)s"
-msgid_plural "%(count)s items, qty %(qty)s — %(total)s"
-msgstr[0] "%(count)s item, qty %(qty)s — %(total)s"
-msgstr[1] "%(count)s items, qty %(qty)s — %(total)s"
+msgid "%(count)s item, qty %(qty)s"
+msgid_plural "%(count)s items, qty %(qty)s"
+msgstr[0] "%(count)s item, qty %(qty)s"
+msgstr[1] "%(count)s items, qty %(qty)s"
 
 #, python-format
 msgid "%(count)s order · %(share)s"
@@ -2545,6 +2545,9 @@ msgstr "Another campaign is being sent. Wait until it ends, or pause it."
 msgid "Another campaign was still being sent"
 msgstr "Another campaign was still being sent"
 
+msgid "Another courier"
+msgstr "Another courier"
+
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Another import is being checked or applied. Try again when it has ended."
 
@@ -4468,6 +4471,9 @@ msgstr "Choose at most %(most)d orders at a time."
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Choose lines to refund, or enter a goodwill amount, not both."
 
+msgid "Choose the courier of this tracking number."
+msgstr "Choose the courier of this tracking number."
+
 msgid "Choose the lines that came back to put them in stock."
 msgstr "Choose the lines that came back to put them in stock."
 
@@ -5068,6 +5074,9 @@ msgstr "Coupon code to apply (case-insensitive)"
 
 msgid "Coupon codes currently attached to this cart"
 msgstr "Coupon codes currently attached to this cart"
+
+msgid "Courier"
+msgstr "Courier"
 
 msgid "Courier could not be reached"
 msgstr "Courier could not be reached"
@@ -9865,6 +9874,9 @@ msgstr "Is active"
 msgid "Is removed"
 msgstr "Is removed"
 
+msgid "Is this order completed?"
+msgstr "Is this order completed?"
+
 msgid "Issue"
 msgstr "Issue"
 
@@ -9978,6 +9990,14 @@ msgstr "It is paid on delivery, and not collected yet."
 
 msgid "It is sold on another site."
 msgstr "It is sold on another site."
+
+#, python-format
+msgid "It is “%(status)s” and can only become: %(allowed)s."
+msgstr "It is “%(status)s” and can only become: %(allowed)s."
+
+#, python-format
+msgid "It is “%(status)s”, which does not change any more."
+msgstr "It is “%(status)s”, which does not change any more."
 
 #, python-format
 msgid "It is “%(status)s”."
@@ -10311,6 +10331,9 @@ msgstr "Layout"
 
 msgid "Learn weights"
 msgstr "Learn weights"
+
+msgid "Leave both empty if you deliver the order yourself. The shipping email does not leave without them."
+msgstr "Leave both empty if you deliver the order yourself. The shipping email does not leave without them."
 
 msgid "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 msgstr "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
@@ -12175,6 +12198,10 @@ msgstr "Nothing retained"
 
 msgid "Nothing to issue"
 msgstr "Nothing to issue"
+
+#, python-format
+msgid "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
+msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Nothing was saved. Fix the marked texts."
@@ -17136,6 +17163,12 @@ msgstr "Shared by every share of one refund made by lines, so a retry of that re
 msgid "Shared text"
 msgstr "Shared text"
 
+msgid "Ship"
+msgstr "Ship"
+
+msgid "Ship this order"
+msgstr "Ship this order"
+
 msgid "Shipment"
 msgstr "Shipment"
 
@@ -17729,6 +17762,12 @@ msgstr "Start from"
 
 msgid "Start of movement"
 msgstr "Start of movement"
+
+msgid "Start processing"
+msgstr "Start processing"
+
+msgid "Start processing this order?"
+msgstr "Start processing this order?"
 
 msgid "Started At"
 msgstr "Started At"
@@ -19107,6 +19146,12 @@ msgstr "The coupon that earned the entry; null for an automatic promotion."
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "The courier cannot be reached right now. Try again in a moment."
 
+msgid "The courier is issuing the voucher. Its number is added to the order by itself."
+msgstr "The courier is issuing the voucher. Its number is added to the order by itself."
+
+msgid "The courier's name"
+msgstr "The courier's name"
+
 msgid "The courier's name."
 msgstr "The courier's name."
 
@@ -19140,6 +19185,9 @@ msgstr "The customer is not eligible for this promotion"
 msgid "The customer is not emailed that it shipped until a tracking number is added."
 msgstr "The customer is not emailed that it shipped until a tracking number is added."
 
+msgid "The customer is not told of this step."
+msgstr "The customer is not told of this step."
+
 msgid "The customer kept the product"
 msgstr "The customer kept the product"
 
@@ -19149,6 +19197,9 @@ msgstr "The customer of order %(order_id)s has not been told yet: the email leav
 
 msgid "The customer paid more than the order is for: refund it"
 msgstr "The customer paid more than the order is for: refund it"
+
+msgid "The customer sees the name and the number, without a link to the parcel's page."
+msgstr "The customer sees the name and the number, without a link to the parcel's page."
 
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
@@ -19926,6 +19977,10 @@ msgstr "The pages, theme and sections a store published with the page builder, a
 
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
+
+#, python-format
+msgid "The parcel already has its voucher: %(carrier)s, %(number)s."
+msgstr "The parcel already has its voucher: %(carrier)s, %(number)s."
 
 msgid "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
 msgstr "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
@@ -21099,6 +21154,10 @@ msgstr "This dispute changed meanwhile. Open the dialog again."
 
 msgid "This document has no such block."
 msgstr "This document has no such block."
+
+#, python-format
+msgid "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
+msgstr "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
@@ -23000,6 +23059,9 @@ msgstr "Warnings"
 msgid "Warnings and safety information"
 msgstr "Warnings and safety information"
 
+msgid "Was this order delivered?"
+msgstr "Was this order delivered?"
+
 msgid "We Miss You!"
 msgstr "We Miss You!"
 
@@ -23888,6 +23950,12 @@ msgstr "Write it without a mark for thousands and with two decimals: 1.250 can b
 msgid "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 msgstr "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 
+msgid "Write the courier's name."
+msgstr "Write the courier's name."
+
+msgid "Write the courier's tracking number, or choose no courier."
+msgstr "Write the courier's tracking number, or choose no courier."
+
 msgid "Write the name in this language too: the product has none."
 msgstr "Write the name in this language too: the product has none."
 
@@ -23986,6 +24054,12 @@ msgid "Yes, close %(count)d order as refunded"
 msgid_plural "Yes, close %(count)d orders as refunded"
 msgstr[0] "Yes, close %(count)d order as refunded"
 msgstr[1] "Yes, close %(count)d orders as refunded"
+
+msgid "Yes, it is completed"
+msgstr "Yes, it is completed"
+
+msgid "Yes, it was delivered"
+msgstr "Yes, it was delivered"
 
 #, python-format
 msgid "Yes, mark %(count)d order as returned"

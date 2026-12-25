@@ -1,6 +1,7 @@
 """Tracking: a courier's tracking number lands on an order.
 
-``add_tracking_info`` records it and advances the order to SHIPPED. It
+``add_tracking_info`` records it and advances the order to SHIPPED
+(``advance_to_shipped``, which also ships an order that has no number). It
 reads the order under its row lock and decides from that row: a caller's
 copy can be stale (a carrier sync may have shipped the order since).
 """
@@ -30,9 +31,16 @@ def add_tracking_info(
     order = Order.objects.select_for_update().get(pk=order.pk)
     order.add_tracking_info(tracking_number, shipping_carrier)
 
-    if not auto_update_status:
-        return order
+    if auto_update_status:
+        advance_to_shipped(order)
 
+    order.refresh_from_db()
+    return order
+
+
+def advance_to_shipped(order: Order) -> None:
+    """Move *order*, read under its row lock, to SHIPPED: from PENDING in one
+    act, with nothing said to the customer of the step between."""
     # Not "final" — SHIPPED is mid-flight, and the documented
     # terminal set is COMPLETED/CANCELED/REFUNDED. These are the
     # statuses that need no advance when tracking lands: already at
@@ -73,6 +81,3 @@ def add_tracking_info(
                 order.id,
                 order.status,
             )
-
-    order.refresh_from_db()
-    return order

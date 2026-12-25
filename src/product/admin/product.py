@@ -14,8 +14,6 @@ from parler.admin import TranslatableAdmin
 from simple_history.admin import SimpleHistoryAdmin
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
-    RangeNumericFilter,
-    SliderNumericFilter,
 )
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -34,6 +32,7 @@ from admin.displays import (
 from admin.features import Gate, Kind
 from admin.filters import (
     LikesCountFilter,
+    NumberRangeFilter,
     RelatedDropdownFilter,
 )
 from admin.responses import hx_redirect
@@ -144,10 +143,10 @@ class ProductAdmin(
         ("brand", RelatedDropdownFilter),
         ManufacturerFilter,
         ("vat", RelatedDropdownFilter),
-        ("stock", RangeNumericFilter),
-        ("price", RangeNumericFilter),
-        ("discount_percent", SliderNumericFilter),
-        ("view_count", RangeNumericFilter),
+        ("stock", NumberRangeFilter),
+        ("price", NumberRangeFilter),
+        ("discount_percent", NumberRangeFilter),
+        ("view_count", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
         ("updated_at", RangeDateTimeFilter),
         LikesCountFilter,

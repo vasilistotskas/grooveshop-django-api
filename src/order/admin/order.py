@@ -53,6 +53,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
+from order.tasks.email import shipped_email_waits
 from shipping.admin_locks import OrderRowLockedAdmin
 from shipping.interfaces import registered_providers, shipment_relations
 from shipping.services import ShippingService
@@ -455,6 +456,11 @@ class OrderAdmin(
         # lines. A row typed into a form has none of that behind it.
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        # An order is a record. Its lines cannot be deleted
+        # (``OrderItemInline``), so the page behind the button only refused.
+        return False
+
     def get_search_fields(self, request):
         # The carriers register after this class is defined, so their
         # fields are read per request.
@@ -525,6 +531,7 @@ class OrderAdmin(
     ):
         if obj is not None:
             context["order_summary"] = self._summary(request, obj)
+            context["customer_not_told"] = shipped_email_waits(obj)
         return super().render_change_form(
             request, context, add, change, form_url, obj
         )

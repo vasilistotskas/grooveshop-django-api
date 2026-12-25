@@ -182,6 +182,36 @@ class TestImportPrices:
         row.refresh_from_db()
         assert row.net_price.amount == Decimal("9.90")
 
+    @pytest.mark.parametrize(
+        ("typed", "price"),
+        [
+            ("1.234,50", "1234.50"),
+            ("12,5000", "12.50"),
+            ("1.234", None),
+            ("0,125", None),
+            ("1234.567", None),
+            ("1.234,567", None),
+            ("1000000000", None),
+            ("-100000000000000000000000000.00", None),
+        ],
+    )
+    def test_a_price_is_read_as_everywhere_in_the_admin(
+        self, group_admin, staff_user, typed, price
+    ):
+        """1.234 was stored as 1.23, and 0,125 as 0.13."""
+        group = CustomerGroupFactory()
+        ProductFactory(sku="SKU-001")
+
+        group_admin.import_prices(
+            _post(staff_user, {"lines": f"SKU-001;{typed}"}),
+            object_id=group.pk,
+        )
+
+        stored = PriceListItem.objects.filter(group=group)
+        assert [row.net_price.amount for row in stored] == (
+            [Decimal(price)] if price else []
+        )
+
     def test_unknown_sku_is_reported_not_raised(self, group_admin, staff_user):
         group = CustomerGroupFactory()
 

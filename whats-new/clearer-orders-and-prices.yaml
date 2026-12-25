@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Τιμές με κόμμα και ερώτηση πριν από μαζική ακύρωση
+  body: Οι τιμές γράφονται με κόμμα ή τελεία. Πριν από μαζική ακύρωση, επιστροφή ή κλείσιμο ως επιστραμμένων, βλέπετε τις παραγγελίες και τι παίρνει ο πελάτης. Όταν μια παραγγελία φεύγει χωρίς αριθμό παρακολούθησης, βλέπετε ότι ο πελάτης δεν ενημερώθηκε.
+en:
+  title: Prices with a comma, and a question before a bulk cancel
+  body: Prices take a comma or a point. Before orders are canceled, returned or closed as refunded together, you see which ones and what each customer gets. An order shipped without a tracking number now says that its customer was not told.

@@ -112,9 +112,8 @@ class TestTotalItemsFilter:
 
     def _filtered(self, admin_request, params):
         filter_instance = TotalItemsFilter(
-            admin_request, {}, Cart, CartAdmin(Cart, AdminSite())
+            admin_request, dict(params), Cart, CartAdmin(Cart, AdminSite())
         )
-        filter_instance.used_parameters = params
         return filter_instance.queryset(admin_request, Cart.objects.all())
 
     def test_range_bounds_actually_run(self, admin_request):

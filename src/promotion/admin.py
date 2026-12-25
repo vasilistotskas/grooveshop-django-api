@@ -24,6 +24,7 @@ from admin.displays import money
 from admin.export import ExportActionMixin
 from admin.filters import RelatedDropdownFilter
 from admin.responses import hx_redirect
+from core.forms.numbers import TypedIntegerField
 from core.utils.codes import random_code
 from promotion.activation import activation_problems, problems_of
 from promotion.enum import BenefitType, TargetScope
@@ -87,7 +88,7 @@ def _create_codes(
 
 
 class GenerateCodesForm(BaseDialogForm):
-    count = forms.IntegerField(
+    count = TypedIntegerField(
         label=_("Number of codes"),
         min_value=1,
         max_value=10000,
@@ -102,14 +103,14 @@ class GenerateCodesForm(BaseDialogForm):
         widget=UnfoldAdminTextInputWidget,
         help_text=_("Optional prefix, e.g. VIP- (uppercased)"),
     )
-    length = forms.IntegerField(
+    length = TypedIntegerField(
         label=_("Random part length"),
         min_value=6,
         max_value=24,
         initial=10,
         widget=UnfoldAdminIntegerFieldWidget,
     )
-    usage_limit = forms.IntegerField(
+    usage_limit = TypedIntegerField(
         label=_("Usage limit per code"),
         min_value=1,
         required=False,

@@ -695,6 +695,17 @@ def send_order_status_update_email(
 SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG = "shipping_notification_email_sent"
 
 
+def shipped_email_waits(order: Order) -> bool:
+    """Whether *order* left the store and its customer has not been told: the
+    email shows the tracking number and the courier, so
+    :func:`send_shipping_notification_email` waits for both."""
+    return (
+        order.status == OrderStatus.SHIPPED
+        and not (order.tracking_number and order.shipping_carrier)
+        and SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG not in (order.metadata or {})
+    )
+
+
 def _reserve_shipping_notification_email(order_id: int) -> bool:
     """Atomically claim the shipping-notification-email slot for an order.
 

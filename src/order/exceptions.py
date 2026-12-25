@@ -632,6 +632,13 @@ class OrderNotCancelableError(OrderCancellationError):
     """
 
 
+class OrderMovedError(OrderNotCancelableError):
+    """
+    Raised when a cancel was agreed to for an order in one state, and its
+    status or payment changed before the cancel took the order's lock.
+    """
+
+
 class ParcelWithCourierError(OrderCancellationError):
     """
     Raised when a customer cancel is refused because the courier would not

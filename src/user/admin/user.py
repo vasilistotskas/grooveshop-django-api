@@ -43,6 +43,7 @@ from admin.displays import (
 from admin.export import ExportActionMixin
 from admin.features import Gate, store_features
 from admin.mixins import FeatureInline
+from core.forms.numbers import TypedIntegerField
 from emails import optout
 from emails.models import EmailOptOut
 from loyalty.enum import TransactionType
@@ -183,7 +184,7 @@ class UserSubscriptionInline(FeatureInline, TabularInline):
 
 
 class AdjustLoyaltyPointsForm(BaseDialogForm):
-    points = forms.IntegerField(
+    points = TypedIntegerField(
         label=_("Points"),
         min_value=-10000,
         max_value=10000,

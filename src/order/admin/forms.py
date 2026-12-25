@@ -7,7 +7,6 @@ from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 from unfold.forms import BaseDialogForm
 from unfold.widgets import (
-    UnfoldAdminDecimalFieldWidget,
     UnfoldAdminIntegerFieldWidget,
     UnfoldAdminSelectWidget,
     UnfoldAdminTextInputWidget,
@@ -20,6 +19,7 @@ from admin.displays import (
     money,
 )
 from core.forms.choices import BLANK_CHOICE_LABEL
+from core.forms.numbers import TypedDecimalField, TypedIntegerField
 from order import edit_rules
 from order.checkout.discounts import discounted_line_gross
 from order.enum.status import (
@@ -204,13 +204,12 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
     made for it have left to pay, which ``refund_order`` checks again.
     """
 
-    amount = forms.DecimalField(
+    amount = TypedDecimalField(
         label=_("Goodwill amount"),
         max_digits=11,
         decimal_places=2,
         min_value=Decimal("0.01"),
         required=False,
-        widget=UnfoldAdminDecimalFieldWidget,
     )
     include_shipping = forms.BooleanField(
         label=_("Refund the shipping too"),
@@ -399,7 +398,7 @@ class ReturnOrderForm(OfferedLines, StatementChoice, BaseDialogForm):
             if offered <= 0:
                 continue
             self.items.append(item)
-            self.fields[self.field_name(item)] = forms.IntegerField(
+            self.fields[self.field_name(item)] = TypedIntegerField(
                 label=item.product_name or _("Unnamed Product"),
                 min_value=0,
                 max_value=offered,
@@ -733,12 +732,11 @@ class RecordRefundOutcomeForm(BaseDialogForm):
 class ConfirmPaymentForm(BaseDialogForm):
     """The "Confirm payment received" dialog of a bank-transfer order."""
 
-    amount = forms.DecimalField(
+    amount = TypedDecimalField(
         label=_("Amount received"),
         max_digits=11,
         decimal_places=2,
         min_value=Decimal("0.01"),
-        widget=UnfoldAdminDecimalFieldWidget,
         help_text=_("Exactly what the order costs."),
     )
     reference = forms.CharField(
@@ -806,7 +804,7 @@ class RestockReturnedForm(OfferedLines, StatementChoice, BaseDialogForm):
             .order_by("pk")
         )
         for item in self.items:
-            self.fields[self.field_name(item)] = forms.IntegerField(
+            self.fields[self.field_name(item)] = TypedIntegerField(
                 label=item.product_name or _("Unnamed Product"),
                 min_value=0,
                 max_value=item.net_quantity,

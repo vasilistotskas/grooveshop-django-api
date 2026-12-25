@@ -59,8 +59,20 @@ msgid "%(amount)s at %(rate)s%% VAT"
 msgstr "%(amount)s με ΦΠΑ %(rate)s%%"
 
 #, python-format
+msgid "%(amount)s goes back onto their gift card or points."
+msgstr "%(amount)s επιστρέφουν στη δωροκάρτα ή στους πόντους του."
+
+#, python-format
+msgid "%(amount)s goes back the way it was paid."
+msgstr "%(amount)s επιστρέφουν με τον τρόπο που πληρώθηκαν."
+
+#, python-format
 msgid "%(amount)s of goods the receipt is short of, after a refund was reversed, was acknowledged as corrected outside the receipt by %(who)s."
 msgstr "Το ποσό %(amount)s ειδών που λείπει από την απόδειξη, μετά από αναστροφή επιστροφής, επιβεβαιώθηκε ως διορθωμένο εκτός απόδειξης από τον/την %(who)s."
+
+#, python-format
+msgid "%(amount)s of theirs stays with you until you refund it."
+msgstr "%(amount)s του πελάτη μένουν σε εσάς μέχρι να τα επιστρέψετε."
 
 #, python-format
 msgid "%(amount)s points are worth less than one cent. Redeem at least %(minimum)s points."
@@ -69,6 +81,10 @@ msgstr "Οι %(amount)s πόντοι αξίζουν λιγότερο από έν
 #, python-format
 msgid "%(amount)s refunded beyond the receipt was acknowledged as handled outside the credit documents by %(who)s."
 msgstr "Τα %(amount)s που επιστράφηκαν πέρα από την απόδειξη επιβεβαιώθηκαν από %(who)s ως ρυθμισμένα εκτός των πιστωτικών παραστατικών."
+
+#, python-format
+msgid "%(amount)s was paid to you directly: you have to give it back yourself."
+msgstr "%(amount)s πληρώθηκαν απευθείας σε εσάς: πρέπει να τα επιστρέψετε εσείς."
 
 #, python-format
 msgid "%(balance)d points"
@@ -3823,6 +3839,9 @@ msgstr "Ακύρωση απόδειξης στο myDATA"
 msgid "Cancel the return receipt in myDATA"
 msgstr "Ακύρωση δελτίου παραλαβής επιστροφής στο myDATA"
 
+msgid "Cancel these orders?"
+msgstr "Να ακυρωθούν αυτές οι παραγγελίες;"
+
 msgid "Cancel this campaign"
 msgstr "Ακύρωση της καμπάνιας"
 
@@ -4450,6 +4469,10 @@ msgstr "Επιλέξτε τουλάχιστον ένα προϊόν."
 msgid "Choose at least one thing the app may view."
 msgstr "Επιλέξτε τουλάχιστον ένα πράγμα που μπορεί να βλέπει η εφαρμογή."
 
+#, python-format
+msgid "Choose at most %(most)d orders at a time."
+msgstr "Επιλέξτε έως %(most)d παραγγελίες κάθε φορά."
+
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Επιλέξτε γραμμές προς επιστροφή ή εισάγετε ποσό καλής θελήσεως, όχι και τα δύο."
 
@@ -4524,6 +4547,9 @@ msgstr "Κλείσιμο αμφισβήτησης"
 
 msgid "Close the voucher check"
 msgstr "Κλείσιμο του ελέγχου voucher"
+
+msgid "Close these orders as refunded?"
+msgstr "Να κλείσουν αυτές οι παραγγελίες ως «Επιστράφηκαν τα χρήματα»;"
 
 msgid "Close to"
 msgstr "Μοιάζει με"
@@ -6023,6 +6049,15 @@ msgstr "Κάθε χαρακτηριστικό με τις τιμές του: Χ�
 
 msgid "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone."
 msgstr "Κάθε κωδικός ισχύει μία φορά και δεν θα εμφανιστεί ξανά. Φυλάξτε τους σε ασφαλές μέρος: σας επιτρέπουν να συνδεθείτε αν χάσετε το κινητό σας."
+
+msgid "Each customer gets an email that their order came back to the store. No money goes back and no product goes back in stock: do both from the order's own page. This cannot be undone."
+msgstr "Κάθε πελάτης παίρνει email ότι η παραγγελία του επέστρεψε στο κατάστημα. Δεν επιστρέφονται χρήματα και δεν μπαίνουν προϊόντα στο απόθεμα: κάντε τα από τη σελίδα της παραγγελίας. Η αλλαγή δεν αναιρείται."
+
+msgid "Each customer gets an email that their order was canceled, unless it says otherwise below. The products go back in stock. This cannot be undone."
+msgstr "Κάθε πελάτης παίρνει email ότι η παραγγελία του ακυρώθηκε, εκτός αν παρακάτω γράφει κάτι άλλο. Τα προϊόντα επιστρέφουν στο απόθεμα. Η ακύρωση δεν αναιρείται."
+
+msgid "Each customer gets an email that their order was refunded. This moves no money: it closes orders whose money has already gone back. This cannot be undone."
+msgstr "Κάθε πελάτης παίρνει email ότι του επιστράφηκαν τα χρήματα της παραγγελίας. Εδώ δεν μεταφέρονται χρήματα: κλείνουν παραγγελίες που τα χρήματά τους έχουν ήδη επιστραφεί. Η αλλαγή δεν αναιρείται."
 
 msgid "Each email type may appear once."
 msgstr "Κάθε τύπος email μπορεί να εμφανίζεται μία φορά."
@@ -9905,6 +9940,9 @@ msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβ�
 msgid "Issuing receipts through myDATA"
 msgstr "Έκδοση αποδείξεων μέσω myDATA"
 
+msgid "It changed while you were being asked."
+msgstr "Άλλαξε όσο ήταν ανοιχτή η ερώτηση."
+
 msgid "It changes the prices shoppers see."
 msgstr "Αλλάζει τις τιμές που βλέπουν οι πελάτες."
 
@@ -9949,6 +9987,10 @@ msgstr "Πληρώνεται με αντικαταβολή και δεν έχε�
 
 msgid "It is sold on another site."
 msgstr "Πωλείται σε άλλον ιστότοπο."
+
+#, python-format
+msgid "It is “%(status)s”."
+msgstr "Είναι σε κατάσταση «%(status)s»."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα σας περιμένουν ακόμη στο καλάθι σας."
@@ -10008,6 +10050,9 @@ msgstr "Είδη: %(items)d συνολικά, %(unique)d μοναδικά. Συ�
 
 msgid "Its id is not its own."
 msgstr "Το αναγνωριστικό του δεν είναι μοναδικό."
+
+msgid "Its payment has not gone back yet: refund it first."
+msgstr "Τα χρήματά της δεν έχουν επιστραφεί ακόμη: επιστρέψτε τα πρώτα."
 
 #, python-format
 msgid "Its payment is not recorded as received: %(status)s."
@@ -10389,6 +10434,10 @@ msgstr "Η γραμμή %(line)d έχει την ίδια παλιά διεύθ�
 #, python-format
 msgid "Line %(line)d: %(why)s"
 msgstr "Γραμμή %(line)d: %(why)s"
+
+#, python-format
+msgid "Line %(line)d: a price has at most two decimals, got %(price)r."
+msgstr "Γραμμή %(line)d: μια τιμή έχει το πολύ δύο δεκαδικά, δόθηκε %(price)r."
 
 #, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
@@ -10959,6 +11008,9 @@ msgstr "Σήμανση συγκεκριμένων ειδοποιήσεων ως 
 
 msgid "Mark the withdrawal as refunded"
 msgstr "Σήμανση της υπαναχώρησης ως «Επιστράφηκαν τα χρήματα»"
+
+msgid "Mark these orders as returned?"
+msgstr "Να σημειωθούν αυτές οι παραγγελίες ως «Επιστράφηκε»;"
 
 msgid "Mark this voucher as checked"
 msgstr "Σήμανση αυτού του voucher ως ελεγμένου"
@@ -11758,6 +11810,9 @@ msgstr "Καμία αμφισβήτηση"
 msgid "No email matches."
 msgstr "Κανένα email δεν ταιριάζει."
 
+msgid "No email: the order was never confirmed, so its customer was not told about it."
+msgstr "Χωρίς email: η παραγγελία δεν επιβεβαιώθηκε ποτέ, οπότε ο πελάτης δεν είχε ενημερωθεί για αυτή."
+
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "Δεν απέμεινε υπόλοιπο δωροκάρτας ή πόντοι Loyalty προς επιστροφή για αυτή την παραγγελία."
 
@@ -11787,6 +11842,9 @@ msgstr "Χωρίς κατασκευαστή"
 
 msgid "No message"
 msgstr "Χωρίς μήνυμα"
+
+msgid "No money for now: a dispute is open on the payment. Refund it once the dispute closes."
+msgstr "Προς το παρόν δεν επιστρέφονται χρήματα: υπάρχει ανοιχτή αμφισβήτηση στην πληρωμή. Επιστρέψτε τα όταν κλείσει."
 
 #, python-format
 msgid "No myDATA MARK on file for order #%(order_id)s — nothing to cancel."
@@ -11944,6 +12002,9 @@ msgstr "Δεν χρειάζεται voucher: κλείσιμο"
 msgid "No vouchers are waiting for a pickup list."
 msgstr "Δεν υπάρχουν vouchers σε αναμονή για λίστα παραλαβής."
 
+msgid "No, back to the orders"
+msgstr "Όχι, πίσω στις παραγγελίες"
+
 msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 msgstr "Δεν τη λαμβάνει κανείς άλλος μέχρι να πατήσετε Συνέχεια. Τα email που έφυγαν ήδη δεν ανακαλούνται."
 
@@ -12095,6 +12156,9 @@ msgstr "Δεν έχει γίνει καμία αλλαγή ακόμη."
 
 msgid "Nothing has been deleted — your products, orders, and settings are all intact."
 msgstr "Τίποτα δεν έχει διαγραφεί — τα προϊόντα, οι παραγγελίες και οι ρυθμίσεις σας είναι όλα ανέπαφα."
+
+msgid "Nothing has been paid, so no money goes back."
+msgstr "Δεν έχει πληρωθεί τίποτα, οπότε δεν επιστρέφονται χρήματα."
 
 msgid "Nothing has been sent yet."
 msgstr "Δεν έχει σταλεί τίποτα ακόμη."
@@ -12882,6 +12946,12 @@ msgstr "Παραγγελία %(order_id)s: μη αναμενόμενο σφάλ�
 #, python-format
 msgid "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 msgstr "Και η παραγγελία %(orders)s έχει αποστολή για τον ίδιο παραλήπτη, οπότε το όνομα δεν δείχνει σε ποια παραγγελία ανήκει το voucher %(voucher)s. Αν επιβεβαιώσατε στην πύλη της ACS ότι είναι το δέμα αυτής της παραγγελίας, δοκιμάστε ξανά και γράψτε πώς το επιβεβαιώσατε."
+
+#, python-format
+msgid "Order %(orders)s changed while you were being asked and was left as it is. Look at it again."
+msgid_plural "Orders %(orders)s changed while you were being asked and were left as they are. Look at them again."
+msgstr[0] "Η παραγγελία %(orders)s άλλαξε όσο ήταν ανοιχτή η ερώτηση και έμεινε όπως είναι. Δείτε την ξανά."
+msgstr[1] "Οι παραγγελίες %(orders)s άλλαξαν όσο ήταν ανοιχτή η ερώτηση και έμειναν όπως είναι. Δείτε τις ξανά."
 
 msgid "Order & Locker"
 msgstr "Παραγγελία & Locker"
@@ -14008,9 +14078,6 @@ msgstr "Παρακαλούμε επιβεβαιώστε τη διεύθυνση 
 
 msgid "Please enter a discount percentage."
 msgstr "Εισαγάγετε ένα ποσοστό έκπτωσης."
-
-msgid "Please enter a valid number."
-msgstr "Εισαγάγετε έγκυρο αριθμό."
 
 #, python-format
 msgid "Please find attached the credit receipt (%(document_number)s) for the refund of your order #%(order_id)s."
@@ -19062,6 +19129,9 @@ msgstr "Ο πελάτης λαμβάνει μήνυμα γι' αυτό στον 
 msgid "The customer has already checked out and is waiting. You can also cancel the order and contact the customer."
 msgstr "Ο πελάτης έχει ήδη ολοκληρώσει την παραγγελία και περιμένει. Μπορείτε επίσης να ακυρώσετε την παραγγελία και να επικοινωνήσετε μαζί του."
 
+msgid "The customer has not been told that this order was shipped: the email leaves when it has a tracking number and a courier. Fill both in under “Shipping & Tracking”."
+msgstr "Ο πελάτης δεν έχει ενημερωθεί ότι η παραγγελία έφυγε: το email στέλνεται όταν συμπληρωθούν αριθμός παρακολούθησης και εταιρεία μεταφοράς. Συμπληρώστε τα στην καρτέλα «Αποστολή & Παρακολούθηση»."
+
 msgid "The customer is emailed the tracking number, unless your store turned that email off."
 msgstr "Ο πελάτης λαμβάνει email με τον αριθμό αποστολής, εκτός αν το κατάστημά σας έχει κλείσει αυτό το email."
 
@@ -19076,6 +19146,10 @@ msgstr "Ο πελάτης δεν λαμβάνει email για την αποστ
 
 msgid "The customer kept the product"
 msgstr "Ο πελάτης κράτησε το προϊόν"
+
+#, python-format
+msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a tracking number and a courier. Fill them in on its page, under “Shipping & Tracking”."
+msgstr "Ο πελάτης της παραγγελίας %(order_id)s δεν έχει ενημερωθεί ακόμη: το email στέλνεται όταν η παραγγελία έχει αριθμό παρακολούθησης και εταιρεία μεταφοράς. Συμπληρώστε τα στη σελίδα της, στην καρτέλα «Αποστολή & Παρακολούθηση»."
 
 msgid "The customer paid more than the order is for: refund it"
 msgstr "Ο πελάτης πλήρωσε περισσότερα από την αξία της παραγγελίας: επιστρέψτε τα"
@@ -19903,6 +19977,9 @@ msgstr "Η πληρωμή για την αγορά δωροκάρτας %(purcha
 #, python-format
 msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(sum)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
 msgstr "Η πληρωμή της αγοράς δωροκάρτας %(purchase_uuid)s (%(amount)s) ανατράπηκε από τον πάροχο. Το αχρησιμοποίητο υπόλοιπο ακυρώθηκε, αλλά %(sum)s είχαν ήδη ξοδευτεί από την κάρτα ή επιστραφεί στον αγοραστή και δεν μπορούν να ανακτηθούν αυτόματα."
+
+msgid "The payment goes back the way it was paid."
+msgstr "Τα χρήματα επιστρέφουν με τον τρόπο που πληρώθηκαν."
 
 msgid "The payment is disputed, and the buyer's bank may return the same money. Do not pay the buyer now: answer the dispute in your payment provider's dashboard. If you win it, refund again or pay the buyer another way."
 msgstr "Η πληρωμή αμφισβητείται και η τράπεζα του αγοραστή μπορεί να του επιστρέψει τα ίδια χρήματα. Μην πληρώσετε τώρα τον αγοραστή: απαντήστε στην αμφισβήτηση από τον πίνακα του παρόχου πληρωμών. Αν την κερδίσετε, κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
@@ -20915,6 +20992,9 @@ msgstr "Αυτές οι επιστροφές σταμάτησαν πριν η α
 msgid "These regions are not in the zone's country: %(regions)s"
 msgstr "Αυτές οι περιφέρειες δεν ανήκουν στη χώρα της ζώνης: %(regions)s"
 
+msgid "These stay as they are:"
+msgstr "Αυτές μένουν όπως είναι:"
+
 msgid "These system components failed their health checks:"
 msgstr "Αυτά τα στοιχεία του συστήματος απέτυχαν στους ελέγχους υγείας:"
 
@@ -20964,6 +21044,10 @@ msgstr "Αυτό το συνημμένο παρακρατείται μέχρι �
 
 msgid "This campaign did not start"
 msgstr "Αυτή η καμπάνια δεν ξεκίνησε"
+
+#, python-format
+msgid "This can be %(large)s or %(small)s. Write %(large)s for the first, or %(clear)s for the second."
+msgstr "Μπορεί να είναι %(large)s ή %(small)s. Γράψτε %(large)s για το πρώτο ή %(clear)s για το δεύτερο."
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "Αυτό δεν μπορεί να αλλάξει μετά την υποβολή της παραγγελίας: τα μεταφορικά και ο ΦΠΑ έχουν υπολογιστεί γι' αυτό."
@@ -23895,6 +23979,24 @@ msgstr "Ναι"
 msgid "Yes (USA)"
 msgstr "Ναι (ΗΠΑ)"
 
+#, python-format
+msgid "Yes, cancel %(count)d order"
+msgid_plural "Yes, cancel %(count)d orders"
+msgstr[0] "Ναι, ακύρωση %(count)d παραγγελίας"
+msgstr[1] "Ναι, ακύρωση %(count)d παραγγελιών"
+
+#, python-format
+msgid "Yes, close %(count)d order as refunded"
+msgid_plural "Yes, close %(count)d orders as refunded"
+msgstr[0] "Ναι, κλείσιμο %(count)d παραγγελίας"
+msgstr[1] "Ναι, κλείσιμο %(count)d παραγγελιών"
+
+#, python-format
+msgid "Yes, mark %(count)d order as returned"
+msgid_plural "Yes, mark %(count)d orders as returned"
+msgstr[0] "Ναι, σημείωση %(count)d παραγγελίας ως επιστροφής"
+msgstr[1] "Ναι, σημείωση %(count)d παραγγελιών ως επιστροφών"
+
 msgid "Yes, permanently destroy"
 msgstr "Ναι, οριστική διαγραφή"
 
@@ -26450,6 +26552,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Place or district (optional)"
 #~ msgstr "Τόπος ή περιοχή (προαιρετικό)"
+
+#~ msgid "Please enter a valid number."
+#~ msgstr "Εισαγάγετε έγκυρο αριθμό."
 
 #, python-format
 #~ msgid "Points amount %(val)d is out of range (must be between -10000 and 10000)."

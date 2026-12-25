@@ -2,23 +2,20 @@ from decimal import Decimal
 
 from django import forms
 from django.utils.translation import gettext_lazy as _
-from unfold.widgets import (
-    UnfoldAdminDecimalFieldWidget,
-    UnfoldBooleanSwitchWidget,
-)
+from unfold.widgets import UnfoldBooleanSwitchWidget
+
+from core.forms.numbers import TypedDecimalField
 
 
 class ApplyDiscountForm(forms.Form):
-    discount_percent = forms.DecimalField(
+    discount_percent = TypedDecimalField(
         label=_("Discount Percentage"),
         min_value=Decimal(0),
         max_value=Decimal(100),
         decimal_places=2,
         max_digits=5,
-        widget=UnfoldAdminDecimalFieldWidget(attrs={"step": "0.01"}),
         error_messages={
             "required": _("Please enter a discount percentage."),
-            "invalid": _("Please enter a valid number."),
             "min_value": _("Discount cannot be negative."),
             "max_value": _("Discount cannot exceed 100%."),
         },

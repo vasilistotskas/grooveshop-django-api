@@ -128,7 +128,7 @@ class TextForm(BlockForm):
     body = forms.CharField(
         label=_("Text"),
         required=False,
-        widget=AdminTinyMCE(mce_attrs={"height": 300, "width": "100%"}),
+        widget=AdminTinyMCE(mce_attrs={"height": 300}),
     )
 
 

@@ -44,3 +44,12 @@
     top: 1rem;
   }
 }
+
+/* Unfold's save bar (and a list's page numbers) sticks to the bottom from its
+   ``lg`` width up, 65px tall. Without this, Tab scrolled the next field only
+   to the window's edge, under the bar. */
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+}

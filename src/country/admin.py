@@ -4,12 +4,12 @@ from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
-    RangeNumericFilter,
 )
 from unfold.decorators import display
 
 from admin.base import BaseTranslatableAdmin
 from admin.displays import format_dt, header_two_line
+from admin.filters import NumberRangeFilter
 from country.models import Country
 from region.admin import RegionInline
 from tenant.deletion import PublicReferenceDataDeletionMixin
@@ -61,8 +61,8 @@ class CountryAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
     )
     list_filter = [
         CountryStatusFilter,
-        ("iso_cc", RangeNumericFilter),
-        ("phone_code", RangeNumericFilter),
+        ("iso_cc", NumberRangeFilter),
+        ("phone_code", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
     ]
     search_fields = [

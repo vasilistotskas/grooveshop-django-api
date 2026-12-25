@@ -18,12 +18,13 @@ import logging
 from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
+from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
 from b2b.enum import BusinessProfileStatus, ViesStatus
@@ -34,11 +35,17 @@ from b2b.tasks import (
 )
 from b2b.vies import ViesClient, ViesUnavailableError
 from core.store_settings import store_setting
+from core.utils.numbers import NOT_A_NUMBER, NumberError, read_number
 from product.models.product import Product, _quantize_cents
 from tenant.celery import dispatch_on_commit
 from tenant.features import feature_on
 
 logger = logging.getLogger(__name__)
+
+_PRICE = PriceListItem._meta.get_field("net_price")
+assert isinstance(_PRICE, MoneyField)
+#: The digits a price keeps before its decimals.
+_PRICE_WHOLE_DIGITS = _PRICE.max_digits - _PRICE.decimal_places
 
 ONE_HUNDRED = Decimal(100)
 
@@ -400,10 +407,21 @@ class B2BService:
                 continue
             sku, price_raw = parts
             try:
-                net = Decimal(price_raw.replace(",", "."))
-            except InvalidOperation:
+                net = read_number(price_raw)
+                if net.adjusted() >= _PRICE_WHOLE_DIGITS:
+                    raise NumberError(NOT_A_NUMBER)
+            except NumberError:
                 errors.append(
                     gettext("Line %(line)d: invalid price %(price)r.")
+                    % {"line": line_no, "price": price_raw}
+                )
+                continue
+            if net != _quantize_cents(net):
+                errors.append(
+                    gettext(
+                        "Line %(line)d: a price has at most two decimals, "
+                        "got %(price)r."
+                    )
                     % {"line": line_no, "price": price_raw}
                 )
                 continue

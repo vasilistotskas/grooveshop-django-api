@@ -35,7 +35,7 @@ from collections import defaultdict
 from datetime import timedelta
 from itertools import pairwise
 
-from django.db import connection, migrations
+from django.db import migrations
 from django.utils import timezone
 
 from product.pricing.evaluation import (
@@ -187,11 +187,12 @@ def mark_off_sale(apps, schema_editor):
         )
         corrected += [product.pk for product in repriced]
     if corrected:
+        schema_name = schema_editor.connection.schema_name
         apps.get_model("tenant", "DeferredDispatch").objects.create(
             task_name="product.tasks.sync_price_records",
             kwargs={"product_ids": corrected},
-            headers={"_schema_name": connection.schema_name},
-            schema_name=connection.schema_name,
+            headers={"_schema_name": schema_name},
+            schema_name=schema_name,
             next_attempt_at=timezone.now() + AFTER_THE_DEPLOY,
         )
 

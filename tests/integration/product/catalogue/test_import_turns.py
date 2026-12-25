@@ -83,7 +83,7 @@ def test_who_waits_is_never_given_up_on(job):
 def test_a_check_that_was_cut_waits_like_one_that_never_started(
     job, monkeypatch
 ):
-    monkeypatch.setattr(imports, "_settle", mock.Mock(side_effect=SystemExit))
+    monkeypatch.setattr(imports, "settle", mock.Mock(side_effect=SystemExit))
     with pytest.raises(SystemExit):
         imports.check(job.pk)
     monkeypatch.undo()

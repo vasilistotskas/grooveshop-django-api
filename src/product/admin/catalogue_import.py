@@ -1,5 +1,5 @@
-"""The page of one import: what the file would change, and the buttons that
-let it. Mixed into ``CatalogueJobAdmin``."""
+"""The page of one import, or of the undo of one: what it would change, and
+the buttons that let it. Mixed into ``CatalogueJobAdmin``."""
 
 from __future__ import annotations
 
@@ -26,7 +26,7 @@ from django.http import (
 from django.http.response import HttpResponseBase
 from django.template.response import TemplateResponse
 from django.utils.formats import number_format
-from django.utils.translation import gettext
+from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
@@ -53,7 +53,7 @@ from product.models.catalogue_import import (
 from product.models.catalogue_job import IMPORT_PERMISSION, CatalogueJob
 from product.models.product import COST_PRICE_PERMISSION, Product
 from product.models.variant_group import ProductVariantGroup
-from product.tasks import apply_catalogue_import
+from product.tasks import apply_catalogue_import, check_catalogue_import
 from tenant import celery as tenant_celery
 
 #: The type a download of each format is served as.
@@ -80,6 +80,7 @@ SHOWN = {
     ),
     "new": (Q(action=CatalogueRowAction.CREATE), _("New products")),
     "changes": (Q(action=CatalogueRowAction.UPDATE), _("Changes")),
+    "removed": (Q(action=CatalogueRowAction.DELETE), _("Removed products")),
     "left": (
         Q(state__in=(CatalogueRowState.PARTLY, CatalogueRowState.FAILED)),
         _("Not applied in full"),
@@ -150,6 +151,7 @@ class CatalogueImportPage(admin.ModelAdmin):
             for name, method in (
                 ("apply", require_POST(self.apply_view)),
                 ("stop", require_POST(self.stop_view)),
+                ("undo", require_POST(self.undo_view)),
                 ("report", self.report_view),
                 ("before", self.before_view),
                 ("not_applied", self.not_applied_view),
@@ -183,6 +185,24 @@ class CatalogueImportPage(admin.ModelAdmin):
         except imports.NotNow as refused:
             messages.error(request, refused.why)
         return self._page(pk)
+
+    def undo_view(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Work out what the undo of an import would change, and show it."""
+        self._import_or_404(request, pk)
+        try:
+            with transaction.atomic():
+                job = imports.request_undo(
+                    pk,
+                    request.user,
+                    language=get_language() or store_language(),
+                )
+                tenant_celery.dispatch_on_commit(
+                    check_catalogue_import, [job.pk]
+                )
+        except imports.NotNow as refused:
+            messages.error(request, refused.why)
+            return self._page(pk)
+        return self._page(job.pk)
 
     def _to_download(self, request: HttpRequest, pk: int) -> CatalogueImport:
         """The import whose values are to leave in a file."""
@@ -244,7 +264,9 @@ class CatalogueImportPage(admin.ModelAdmin):
         )
         return TemplateResponse(
             request,
-            "admin/product/catalogue_import.html",
+            "admin/product/catalogue_undo.html"
+            if this.is_undo
+            else "admin/product/catalogue_import.html",
             {
                 **self.admin_site.each_context(request),
                 "title": str(job),
@@ -278,7 +300,21 @@ class CatalogueImportPage(admin.ModelAdmin):
                     kind=CatalogueNameKind.CATEGORY
                 ).exists(),
                 "changes_something": this.to_apply > 0
-                or names.paginator.count > 0,
+                or (
+                    this.names.all().waiting().exists()
+                    if this.is_undo
+                    else names.paginator.count > 0
+                ),
+                "names_to_remove": this.names.all()
+                .waiting()
+                .filter(titles={})
+                .count()
+                if this.is_undo
+                else 0,
+                "can_be_undone": this.can_be_undone,
+                "undos": CatalogueImport.objects.filter(undoes=this)
+                .select_related("job")
+                .order_by("-pk"),
                 "may_apply": may_see_cost or not job.with_cost_price,
                 "has_before": this.can_give_back
                 and this.rows.all().written().exists(),
@@ -344,11 +380,20 @@ class CatalogueImportPage(admin.ModelAdmin):
             (_("With warnings"), this.with_warnings, "warning"),
             (_("With errors"), this.with_errors, "danger"),
         ]
+        if this.is_undo:
+            checked = [
+                (_("To change"), this.to_update, "primary"),
+                (_("To remove"), this.to_delete, "primary"),
+                (_("Without a change"), this.unchanged, "info"),
+                (_("With warnings"), this.with_warnings, "warning"),
+            ]
         if this.applied_at is None:
             return checked
         return [
             *checked,
-            (_("Created"), this.created, "success"),
+            (_("Removed"), this.deleted, "success")
+            if this.is_undo
+            else (_("Created"), this.created, "success"),
             (_("Applied"), this.applied, "success"),
             (_("Changed meanwhile"), this.partly, "warning"),
             (_("Failed"), this.failed, "danger"),
@@ -364,6 +409,7 @@ class CatalogueImportPage(admin.ModelAdmin):
             "warnings": this.with_warnings,
             "new": this.to_create,
             "changes": this.to_update,
+            "removed": this.to_delete,
         }
         return {
             name: (SHOWN[name][1], count)
@@ -382,6 +428,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                     When(action=CatalogueRowAction.ERROR, then=Value(0)),
                     When(action=CatalogueRowAction.CREATE, then=Value(1)),
                     When(action=CatalogueRowAction.UPDATE, then=Value(2)),
+                    When(action=CatalogueRowAction.DELETE, then=Value(2)),
                     default=Value(3),
                 )
             )
@@ -514,6 +561,7 @@ def is_import(pk: str) -> bool:
         pk.isascii()
         and pk.isdigit()
         and CatalogueJob.objects.filter(
-            pk=pk, kind=CatalogueJobKind.IMPORT
+            pk=pk,
+            kind__in=(CatalogueJobKind.IMPORT, CatalogueJobKind.UNDO),
         ).exists()
     )

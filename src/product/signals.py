@@ -29,7 +29,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from product.models.product_attribute import ProductAttribute
 from product.models.translation import ProductTranslation
-from product.news import on_sale
+from product.news import is_untold, on_sale
 from tenant.celery import dispatch_on_commit
 from tenant.legal_identity import SELLER_SETTING_KEYS
 from vat.models import Vat
@@ -67,6 +67,7 @@ def post_create_historical_record_callback(
         old_stock <= 0 < new_stock
         and instance.is_purchasable
         and on_sale(prev_record)
+        and not is_untold()
     ):
         product_back_in_stock.send(sender=Product, instance=instance)
 

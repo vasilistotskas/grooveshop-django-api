@@ -9,7 +9,7 @@ of a task never make one twice, and one that staff made meanwhile is used.
 from __future__ import annotations
 
 import logging
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from typing import Any
 
 from django.db import IntegrityError, OperationalError, transaction
@@ -47,11 +47,23 @@ class _Missing(Exception):
 
 
 def make_names(this: CatalogueImport) -> bool:
-    """Make the next names of an import, for as long as it goes on. Returns
-    whether there were any. One that cannot be made is left, and the rows
-    that need it say so."""
-    waiting = list(this.names.all().waiting().values_list("pk", flat=True))
+    """Make the next names of an import. Returns whether there were any."""
     known = Known()
+
+    def make(entry: CatalogueImportName) -> None:
+        entry.state, entry.made_id = _made(this, entry, known)
+
+    return deal_with_names(this, make)
+
+
+def deal_with_names(
+    this: CatalogueImport, deal: Callable[[CatalogueImportName], None]
+) -> bool:
+    """Let *deal* do what the next names of an import, or of an undo, are for
+    and set on each what became of it, for as long as the import goes on.
+    Returns whether there were any. One that fails is left as it is, and the
+    rows that need it say so."""
+    waiting = list(this.names.all().waiting().values_list("pk", flat=True))
     for pk in waiting[:MAKE_CHUNK]:
         try:
             with transaction.atomic():
@@ -68,8 +80,8 @@ def make_names(this: CatalogueImport) -> bool:
                     # Another copy of the task was here.
                     continue
                 locks.limit_waits()
-                entry.state, entry.made_id = _made(this, entry, known)
-                entry.save(update_fields=["state", "made_id"])
+                deal(entry)
+                entry.save(update_fields=["state", "made_id", "stays"])
         except OperationalError as error:
             if not locks.waited_too_long(error):
                 raise
@@ -78,7 +90,7 @@ def make_names(this: CatalogueImport) -> bool:
             raise
         except Exception:
             logger.exception(
-                "Name %s of catalogue import %s could not be made",
+                "Name %s of catalogue job %s could not be dealt with",
                 pk,
                 this.job_id,
             )

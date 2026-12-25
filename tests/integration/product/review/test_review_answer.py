@@ -444,7 +444,9 @@ class TestTellingTheCustomer:
         assert NotificationUser.objects.count() == 1
         assert ProductReview.objects.get().answer_notified_at is not None
 
-    @pytest.mark.parametrize("gone", ["answer", "approval", "wish", "account"])
+    @pytest.mark.parametrize(
+        "gone", ["answer", "approval", "wish", "account", "told"]
+    )
     def test_not_once_there_is_nothing_to_tell(self, staff, asked, owner, gone):
         with patch.object(send_review_answer_notice, "apply_async"):
             _answer(staff, asked)
@@ -456,6 +458,8 @@ class TestTellingTheCustomer:
             )
         elif gone == "wish":
             ProductReview.objects.update(notify_on_answer=False)
+        elif gone == "told":  # by a copy of the task that ran first
+            ProductReview.objects.update(answer_notified_at=timezone.now())
         else:
             type(owner).objects.filter(pk=owner.pk).update(is_active=False)
 

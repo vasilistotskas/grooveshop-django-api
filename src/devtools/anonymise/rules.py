@@ -448,7 +448,9 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "product.ProductReviewTranslation": _scrub_all(comment=Kind.FREE_TEXT),
     # The store's words, but they can name the customer they answer.
     "product.ReviewAnswer": _scrub_all(text=Kind.FREE_TEXT),
-    "product.HistoricalReviewAnswer": _scrub_all(text=Kind.FREE_TEXT),
+    "product.HistoricalReviewAnswer": _scrub_all(
+        text=Kind.FREE_TEXT, history_change_reason=Kind.TEXT
+    ),
     "blog.BlogCommentTranslation": _scrub_all(content=Kind.FREE_TEXT),
     "product.ProductAlert": Scrub(user_fk="user", fields={"email": Kind.EMAIL}),
     "loyalty.PointsTransaction": Scrub(

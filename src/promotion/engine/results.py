@@ -11,6 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from django.conf import settings
 from djmoney.money import Money
 
+from promotion.engine.lines import LineClaim
 from promotion.enum import BenefitType, CouponRejectionReason
 from promotion.models import Promotion, PromotionCode
 lazy from product.models.product import Product
@@ -23,14 +24,22 @@ TWO_PLACES = Decimal("0.01")
 NEW_LINE_PK = 2**63
 
 
+@dataclass(frozen=True, slots=True)
+class EarnedPromotion:
+    """A monetary promotion the cart meets the conditions of, before it is
+    weighed against the others: ``claim`` is what it would take off."""
+
+    promotion: Promotion
+    code: PromotionCode | None
+    claim: LineClaim
+
+
 @dataclass
 class AppliedPromotion:
     """A monetary promotion that applies, and where its money lands.
 
-    ``line_amounts`` (cart item pk -> amount) is filled by
-    ``stacking.clamp``: the part of ``amount`` each cart line the
-    promotion covers carries, to the cent, summing exactly to ``amount``.
-    Entries not yet clamped (the pre-stacking ones) leave it empty.
+    ``line_amounts`` (cart item pk -> amount) is the part of ``amount`` each
+    line it holds carries, to the cent, summing exactly to ``amount``.
     """
 
     promotion: Promotion
@@ -221,3 +230,8 @@ class CartDiscountResult:
 
 def quantize(amount: Decimal) -> Decimal:
     return amount.quantize(TWO_PLACES, rounding=ROUND_HALF_UP)
+
+
+def percent_of(unit_price: Decimal, percent: Decimal) -> Decimal:
+    """*percent* of a unit's price, to the cent, never above the price."""
+    return min(quantize(unit_price * percent / Decimal(100)), unit_price)

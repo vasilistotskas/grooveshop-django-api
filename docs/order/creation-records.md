@@ -171,11 +171,11 @@ catalogue can no longer change.
   loyalty redemption) reduces the taxable value of the lines it was
   granted on, not of every line: a coupon for the 13% food category must
   not be booked against a 24% line. `PromotionEngine` reports it:
-  `promotion.engine.stacking.clamp` splits each applied promotion over the cart
-  lines it covers (`_covered_weights`: the lines `engine.scope.matching_items` counts,
-  by value, or the units a buy-X-get-Y actually discounts, by price) with
+  `promotion.engine.stacking.settle` decides which promotions hold each cart line
+  and what each takes off it ([`docs/promotions.md`](../promotions.md)); an amount
+  given once is split with
   `order.checkout.discounts.allocate_capped`, the one largest-remainder rule (cent
-  exact, no line pushed below what is left of it), and exposes the result
+  exact, no line pushed below what is left of it). It exposes the result
   as `AppliedPromotion.line_amounts` / `CartDiscountResult.line_discounts`
   (cart item pk -> amount). The cart preview (`Cart.vat_after_discount`),
   the quote and order creation all read the same

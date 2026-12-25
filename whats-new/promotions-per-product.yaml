@@ -1,0 +1,10 @@
+kind: improved
+area: marketing
+audience: staff
+feature: promotions
+el:
+  title: Προσφορές που δεν συνδυάζονται ισχύουν μαζί σε διαφορετικά προϊόντα
+  body: Μια μη συνδυάσιμη προσφορά μένει μόνη της στο προϊόν, όχι σε όλο το καλάθι. Κάθε προϊόν παίρνει αυτή που συμφέρει τον πελάτη. Σταθερό ποσό ή ποσοστό με ανώτατο όριο δεν φαίνεται πια στην τιμή του προϊόντος, γιατί δίνεται μία φορά ανά παραγγελία.
+en:
+  title: Promotions that do not combine now work together on different products
+  body: A promotion that is not stackable is alone on a product, not in the whole cart. Each product gets the one that saves the customer most. A fixed amount, or a percentage with a maximum, no longer shows in the product's price, because an order gets it once.

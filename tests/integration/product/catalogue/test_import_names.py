@@ -286,7 +286,9 @@ class TestWhatThePageSays:
             owner, csv_file(["sku", "variant_group_name_el"], ["cup", "Άλλο"])
         )
 
-        assert "An undo gives variant groups their titles back" in shown(owner, this)
+        assert "An undo gives variant groups their titles back" in shown(
+            owner, this
+        )
 
 
 class TestAPathInTwoLanguages:

@@ -21,6 +21,7 @@ from django.utils.module_loading import autodiscover_modules
 from kombu.serialization import dumps
 
 from core import celery_app
+from product import tasks as product_tasks
 from shipping_acs.tasks import fanout as acs_fanout
 from tenant import tasks as tenant_tasks
 from tenant.celery import run_for_all_tenants
@@ -342,6 +343,12 @@ class TestFanoutTaskWrappers:
         )
 
     @pytest.mark.django_db
+    def test_fanout_resume_catalogue_imports(self):
+        with patch.object(product_tasks, "run_for_all_tenants") as run:
+            product_tasks.fanout_resume_catalogue_imports()
+
+        run.assert_called_once_with("product.tasks.resume_catalogue_imports")
+
     def test_fanout_cleanup_expired_data_exports(self):
 
         with patch("tenant.tasks.run_for_all_tenants") as run:

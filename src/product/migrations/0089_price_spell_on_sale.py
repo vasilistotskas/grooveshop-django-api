@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('product', '0087_product_off_sale_columns'),
+        ('product', '0088_catalogue_import'),
     ]
 
     operations = [

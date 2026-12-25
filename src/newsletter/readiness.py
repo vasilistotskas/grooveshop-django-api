@@ -4,6 +4,7 @@ page."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -47,13 +48,13 @@ def _missing_main_text(campaign: NewsletterCampaign) -> list[str]:
 
 
 def _missing_translations(
-    campaign: NewsletterCampaign, audience: Audience
+    campaign: NewsletterCampaign, readers: Mapping[str, int]
 ) -> list[str]:
-    """The languages subscribers read that the campaign is not written in:
+    """The languages *readers* read that the campaign is not written in:
     they get the store's main one."""
     default = store_language()
     problems = []
-    for language, count in sorted(audience.languages().items()):
+    for language, count in sorted(readers.items()):
         if language != default and not has_text(campaign, language):
             problems.append(
                 ngettext(
@@ -172,6 +173,24 @@ class Readiness:
 def readiness(campaign: NewsletterCampaign, audience: Audience) -> Readiness:
     """What the campaign, which would go to *audience*, lacks, in the language
     of the person reading."""
+    return Readiness(
+        blockers=blockers_of(campaign, audience),
+        warnings=warnings_of(campaign, audience.languages()),
+    )
+
+
+def warnings_of(
+    campaign: NewsletterCampaign, readers: Mapping[str, int]
+) -> list[str]:
+    """``Readiness.warnings``, for its *readers* by language
+    (``audience.Audience.languages``)."""
+    return _missing_translations(campaign, readers) + _product_warnings(
+        campaign
+    )
+
+
+def blockers_of(campaign: NewsletterCampaign, audience: Audience) -> list[str]:
+    """``Readiness.blockers``."""
     found = _missing_main_text(campaign)
     identity = legal_identity.merchant_legal_identity()
     if missing := legal_identity.missing_disclosure_fields(identity):
@@ -194,8 +213,4 @@ def readiness(campaign: NewsletterCampaign, audience: Audience) -> Readiness:
                 "your domain."
             )
         )
-    return Readiness(
-        blockers=found + _nobody_meets(audience) + _too_long(campaign),
-        warnings=_missing_translations(campaign, audience)
-        + _product_warnings(campaign),
-    )
+    return found + _nobody_meets(audience) + _too_long(campaign)

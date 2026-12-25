@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('newsletter', '0007_schedule_and_results'),
+        ('newsletter', "0008_counts_results"),
     ]
 
     operations = [

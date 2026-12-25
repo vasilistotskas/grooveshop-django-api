@@ -6,10 +6,14 @@ from __future__ import annotations
 from datetime import UTC, datetime
 
 import pytest
+from django.contrib.messages import get_messages
 from django.core import mail
+from django.db import connection
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import translation
+from pytest_django.asserts import assertRedirects
 
 from emails.models import EmailLog
 from newsletter.models import (
@@ -30,7 +34,11 @@ from tests.integration.newsletter.conftest import (
 )
 from tests.integration.texts.conftest import staff_client
 from tests.utils.store_settings import switch_store_settings
-from user.factories.subscription import UserSubscriptionFactory
+from user.factories.subscription import (
+    SubscriptionTopicFactory,
+    UserSubscriptionFactory,
+)
+from user.models import UserSubscription
 
 pytestmark = pytest.mark.django_db
 
@@ -567,6 +575,79 @@ class TestSend:
         }
         campaign.refresh_from_db()
         assert campaign.status == "DRAFT"
+
+    def test_a_time_that_is_none_does_not_confirm_an_edit(
+        self, owner, topic, readers
+    ):
+        """The page shown again would carry the edit, unseen, as seen."""
+        client, _user = owner
+        campaign = campaign_of(topic)
+        seen = client.get(url("send", campaign.pk)).context["seen"]
+        campaign.name = "Edited by a colleague"
+        campaign.save()
+
+        answer = client.post(
+            url("schedule", campaign.pk), {"seen": seen, "when": "2099-02-30"}
+        )
+
+        assertRedirects(answer, url("change", campaign.pk))
+        assert self._told(answer) == [
+            (
+                "The campaign was changed since you opened the page. Look at "
+                "it again before you send it."
+            )
+        ]
+
+    def test_a_time_that_is_none_stays_on_the_page_of_an_unedited_one(
+        self, owner, topic, readers
+    ):
+        client, _user = owner
+        campaign = campaign_of(topic)
+
+        page = self._schedule(client, campaign, "2099-02-30T10:00")
+
+        assert page.status_code == 200
+        assert list(page.context["schedule_form"].errors) == ["when"]
+        assert (
+            datetime.fromisoformat(page.context["seen"]) == campaign.updated_at
+        )
+
+    def test_a_time_that_is_none_for_one_being_sent_says_it_moved_on(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        campaign = started(topic, sender)
+
+        answer = client.post(
+            url("schedule", campaign.pk),
+            {"seen": campaign.updated_at.isoformat(), "when": "2099-02-30"},
+        )
+
+        assertRedirects(answer, url("change", campaign.pk))
+        assert self._told(answer) == [
+            "The campaign has moved on since you opened the page."
+        ]
+
+    @staticmethod
+    def _told(answer) -> list[str]:
+        return [str(each) for each in get_messages(answer.wsgi_request)]
+
+    def test_the_page_reads_the_subscribers_of_a_topic_once(
+        self, owner, topic, readers
+    ):
+        client, _user = owner
+        other = SubscriptionTopicFactory(category=topic.category)
+        subscriber(other, "eve@example.test")
+        for on in (topic, topic, other, other):
+            self._schedule(client, campaign_of(on), "2099-07-01T10:00")
+        campaign = campaign_of(topic)
+
+        with CaptureQueriesContext(connection) as queries:
+            page = client.get(url("send", campaign.pk))
+
+        assert [each.days for each in page.context["ahead"]] == [1, 1, 1, 1]
+        table = UserSubscription._meta.db_table
+        assert sum(f'FROM "{table}"' in each["sql"] for each in queries) == 2
 
     def test_staff_do_not_schedule(self, writer, sender, topic, readers):
         client, _user = writer

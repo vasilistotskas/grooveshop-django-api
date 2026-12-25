@@ -234,11 +234,15 @@ class Audience:
 
     #: Those who meet every condition, each mailbox once.
     readers: list[Reader]
-    #: How many the topic has, whom the conditions choose from.
-    topic_count: int
+    #: The topic's readers, whom the conditions choose from.
+    everybody: list[Reader]
     conditions: list[Condition]
     #: Whether a condition names a category that is no more.
     lacks_category: bool
+
+    @property
+    def topic_count(self) -> int:
+        return len(self.everybody)
 
     def languages(self) -> Counter[str]:
         """How many read each language."""
@@ -247,7 +251,13 @@ class Audience:
 
 def audience_of(campaign: NewsletterCampaign) -> Audience:
     """The topic's :func:`readers` who meet the campaign's conditions."""
-    everybody = readers(campaign.topic)
+    return audience_among(campaign, readers(campaign.topic))
+
+
+def audience_among(
+    campaign: NewsletterCampaign, everybody: list[Reader]
+) -> Audience:
+    """:func:`audience_of`, for the topic's readers already read."""
     part = Part.read(campaign.part)
     words = describe(part)
     meets = _meet(part, everybody)
@@ -257,7 +267,7 @@ def audience_of(campaign: NewsletterCampaign) -> Audience:
             for reader in everybody
             if all(reader.mailbox in who for who in meets.values())
         ],
-        topic_count=len(everybody),
+        everybody=everybody,
         conditions=[
             Condition(words=words[name], count=len(meets[name]))
             for name in words

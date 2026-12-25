@@ -9,6 +9,7 @@ from django.utils import timezone, translation
 from djmoney.money import Money
 
 from core import celery_app
+from core.cache import invalidation
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retry import (
@@ -564,12 +565,15 @@ def purge_unconfirmed_guest_alerts() -> dict:
     retry_jitter=True,
 )
 def sync_price_records(product_ids: list[int]) -> dict[str, int]:
-    """Re-record the consumer price of ``product_ids``, then reindex them.
+    """Re-record the consumer price of ``product_ids``, reindex them and
+    purge their pages.
 
-    Queued when something that is not a Product save moves their price:
-    a VAT rate changed or was deleted.
+    Queued when something that is not a Product save moves what they show: a
+    VAT rate changed or was deleted, or a migration corrected their earlier
+    price (``product`` 0091), which leaves nothing to re-record.
     """
     documents = offer_sync.refresh_products(product_ids)
+    invalidation.mark_surface_stale("products")
     return {"products": len(product_ids), "documents": documents}
 
 
@@ -730,12 +734,22 @@ def _import_step(
     retry_jitter=True,
 )
 def check_catalogue_import(job_id: int) -> dict:
-    """Read an uploaded file and write what each row would change. No product
-    is touched."""
-    return {
-        "job_id": job_id,
-        "checked": _import_step(job_id, catalogue_imports.check),
-    }
+    """Read an uploaded file and write what each row would change, or come
+    back later while another file is read. No product is touched."""
+    try:
+        checked = _import_step(
+            job_id,
+            catalogue_imports.check,
+            goes_on_after=(catalogue_imports.NotItsTurn,),
+        )
+    except catalogue_imports.NotItsTurn:
+        dispatch_on_commit(
+            check_catalogue_import,
+            [job_id],
+            countdown=catalogue_imports.TURN_AGAIN_AFTER.total_seconds(),
+        )
+        checked = False
+    return {"job_id": job_id, "checked": checked}
 
 
 @celery_app.task(

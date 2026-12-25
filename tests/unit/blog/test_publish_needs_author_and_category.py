@@ -213,7 +213,7 @@ class TestDeletingAuthorOrCategory:
 
         with (
             mock.patch("blog.signals.dispatch_on_commit") as dispatched,
-            mock.patch("indexnow.signals._queue"),
+            mock.patch("indexnow.signals.queue_changed"),
         ):
             author.delete()
 

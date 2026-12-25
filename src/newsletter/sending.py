@@ -43,7 +43,7 @@ from newsletter.models import (
     NotStartedReason,
     PauseReason,
 )
-from newsletter.readiness import readiness
+from newsletter.readiness import blockers_of
 from tenant import celery as tenant_celery
 from tenant import legal_identity
 from tenant.membership import bound_tenant
@@ -137,11 +137,12 @@ def another_is_sending() -> bool:
     return NewsletterCampaign.objects.filter(status=Status.SENDING).exists()
 
 
-def refusals(campaign: NewsletterCampaign, blockers: list[str]) -> list[str]:
+def refusals(
+    campaign: NewsletterCampaign, goes_to: audience.Audience
+) -> list[str]:
     """What :func:`start` and :func:`schedule` would both refuse the campaign
-    for now, for the page that asks for the second click: its *blockers*
-    (``newsletter.readiness``) and what keeps the store from sending."""
-    found = list(blockers)
+    for now, for the page that asks for the second click."""
+    found = blockers_of(campaign, goes_to)
     reason = obstacle(campaign)
     if reason is not None and reason not in (
         PauseReason.NO_DOMAIN,
@@ -210,6 +211,13 @@ def start(
 def _confirmed_draft(campaign_id: int, seen: datetime) -> NewsletterCampaign:
     """The draft, locked, as the person confirmed it."""
     campaign = _locked(campaign_id)
+    check_confirmed(campaign, seen)
+    return campaign
+
+
+def check_confirmed(campaign: NewsletterCampaign, seen: datetime) -> None:
+    """Refuse one that is no draft any more, or was edited after *seen*, the
+    ``updated_at`` the person was shown."""
     if campaign.status != Status.DRAFT:
         raise _wrong_status()
     if campaign.updated_at != seen:
@@ -220,13 +228,12 @@ def _confirmed_draft(campaign_id: int, seen: datetime) -> NewsletterCampaign:
                 "it again before you send it."
             ),
         )
-    return campaign
 
 
 def _checked_readers(campaign: NewsletterCampaign) -> list[audience.Reader]:
     """Who gets it now, once nothing keeps it from being sent."""
     found = audience.audience_of(campaign)
-    if blockers := readiness(campaign, found).blockers:
+    if blockers := blockers_of(campaign, found):
         raise SendRefused(Refusal.NOT_READY, " ".join(blockers))
     _refuse_obstacle(campaign)
     if not found.readers:
@@ -262,12 +269,14 @@ def _launch(
         batch_size=WRITE_BATCH,
     )
     campaign.started_at = timezone.now()
+    campaign.counts_results = True
     campaign.not_started_reason = ""
     _begin(
         campaign,
         "sent_by_id",
         "scheduled_for",
         "started_at",
+        "counts_results",
         "not_started_reason",
     )
 

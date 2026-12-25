@@ -5,10 +5,13 @@ the 30 days before it started. ``HistoricalRecords`` cannot answer that:
 it is purged after 365 days, snapshots no VAT rate, and knows nothing
 about the automatic promotions that lower a price without saving the
 product. A spell is one period during which the consumer gross unit
-price was constant.
+price was constant and the product was on sale, or was not, throughout.
+A price nobody could buy at (``on_sale`` false) is kept, and never counts
+as one the product was offered at.
 
 Append-only. The only mutation is closing the current spell (setting
-``valid_to``) when the price changes, and nothing deletes one: they are
+``valid_to``) when the price changes or the product goes on or off sale,
+and nothing deletes one: they are
 not covered by ``clean_old_history``, which only touches simple-history
 tables. ``product.pricing.service`` is the one writer.
 """
@@ -51,6 +54,15 @@ class ProductPriceSpell(models.Model):
         null=True,
         blank=True,
         help_text=_("Empty while this is the current price."),
+    )
+    on_sale = models.BooleanField(
+        _("On sale"),
+        default=True,
+        db_default=True,
+        help_text=_(
+            "Whether shoppers could open the product at this price. A price "
+            "it had while it was off sale is never named as an earlier price."
+        ),
     )
 
     class Meta(TypedModelMeta):

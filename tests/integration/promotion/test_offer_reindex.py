@@ -347,6 +347,122 @@ class TestUsesGivenBack:
 
 
 @pytest.mark.django_db
+class TestACanceledOrderPurges:
+    """An unpaid order canceled is ordinary traffic. It purges the pages that
+    show the offer only where the limit had been reached."""
+
+    @pytest.fixture
+    def announced(self):
+        seen: list[int] = []
+
+        def receiver(sender, promotion_ids, **kwargs):
+            seen.extend(promotion_ids)
+
+        offer_sync.listing_changed.connect(receiver)
+        yield seen
+        offer_sync.listing_changed.disconnect(receiver)
+
+    @staticmethod
+    def _used(promotion, times: int, *, minutes_ago: int = 0) -> list[Order]:
+        orders = [
+            OrderFactory(
+                status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
+            )
+            for _ in range(times)
+        ]
+        for order in orders:
+            row = PromotionRedemption.objects.create(
+                promotion=promotion, order=order, amount=Money(1, "EUR")
+            )
+            PromotionRedemption.objects.filter(pk=row.pk).update(
+                created_at=timezone.now() - timedelta(minutes=minutes_ago)
+            )
+        return orders
+
+    @staticmethod
+    def _cancel(orders, *, minutes_ago: int = 0) -> None:
+        """Every cancel has committed before the first receiver runs."""
+        Order.objects.filter(pk__in=[order.pk for order in orders]).update(
+            status=OrderStatus.CANCELED,
+            payment_status=PaymentStatus.CANCELED,
+            status_updated_at=timezone.now() - timedelta(minutes=minutes_ago),
+        )
+        for order in orders:
+            order.refresh_from_db()
+            reindex_offer_on_order_canceled(sender=Order, order=order)
+
+    def test_not_far_below_the_limit(self, scheduled, announced):
+        promotion = _promotion(usage_limit_total=1000)
+
+        self._cancel(self._used(promotion, 3))
+
+        assert announced == []
+
+    def test_not_for_all_the_orders_canceled_before(self, scheduled, announced):
+        """More orders than the limit used it in the end, never at once."""
+        promotion = _promotion(usage_limit_total=5)
+        for hours_ago in (4, 3, 2):
+            minutes = hours_ago * 60
+            self._cancel(
+                self._used(promotion, 2, minutes_ago=minutes),
+                minutes_ago=minutes - 1,
+            )
+
+        self._cancel(self._used(promotion, 1))
+
+        assert PromotionRedemption.objects.count() == 7
+        assert announced == []
+
+    def test_the_one_that_frees_a_reached_limit(self, scheduled, announced):
+        promotion = _promotion(usage_limit_total=3)
+        orders = self._used(promotion, 3, minutes_ago=600)
+        announced.clear()
+
+        self._cancel(orders[:1])
+
+        assert announced == [promotion.pk]
+
+    def test_several_canceled_at_once(self, scheduled, announced):
+        """No receiver sees the count just below the limit."""
+        promotion = _promotion(usage_limit_total=4)
+        orders = self._used(promotion, 4, minutes_ago=600)
+        announced.clear()
+
+        self._cancel(orders[:3])
+
+        assert set(announced) == {promotion.pk}
+
+    def test_a_use_made_before_the_receivers_ran_hides_nothing(
+        self, scheduled, announced
+    ):
+        promotion = _promotion(usage_limit_total=4)
+        orders = self._used(promotion, 4, minutes_ago=600)
+        Order.objects.filter(pk__in=[o.pk for o in orders[:3]]).update(
+            status=OrderStatus.CANCELED,
+            payment_status=PaymentStatus.CANCELED,
+            status_updated_at=timezone.now() - timedelta(seconds=5),
+        )
+        self._used(promotion, 1)
+        announced.clear()
+
+        for order in orders[:3]:
+            order.refresh_from_db()
+            reindex_offer_on_order_canceled(sender=Order, order=order)
+
+        assert set(announced) == {promotion.pk}
+
+    def test_the_index_is_refreshed_as_before(self, scheduled, announced):
+        promotion = _promotion(usage_limit_total=1000)
+        orders = self._used(promotion, 1)
+        cache.clear()
+        scheduled.reset_mock()
+
+        self._cancel(orders)
+
+        assert scheduled.call_count == 1
+
+
+@pytest.mark.django_db
 class TestWindowSweep:
     def test_a_window_that_opened_since_the_last_run(self, reindexed):
         product = ProductFactory(active=True)

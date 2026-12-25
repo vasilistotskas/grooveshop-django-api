@@ -94,10 +94,11 @@ def reprice(apps, schema_editor):
             valid_from=now,
         )
         history = [
-            PriceSpell(s.price.amount, s.valid_from, s.valid_to) for s in spells
+            PriceSpell(s.price.amount, s.valid_from, s.valid_to, True)
+            for s in spells
         ]
-        history[-1] = PriceSpell(old, current.valid_from, now)
-        history.append(PriceSpell(new, now, None))
+        history[-1] = PriceSpell(old, current.valid_from, now, True)
+        history.append(PriceSpell(new, now, None, True))
         episode = (
             ReductionEpisode(product.reduction_started_at, product.prior_price)
             if product.reduction_started_at is not None
@@ -105,7 +106,6 @@ def reprice(apps, schema_editor):
         )
         verdict = evaluate_reduction(
             spells=history,
-            first_offered_at=history[0].valid_from,
             is_reduction=True,
             episode=episode,
             now=now,

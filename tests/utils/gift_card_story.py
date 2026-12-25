@@ -268,7 +268,7 @@ ALERTS = (
     ("Do not pay the buyer now", "failed, on hold", r"refund of (.+?) of"),
     ("Do not pay this refund", "failed, dispute lost", r"refund of (.+?) of"),
     ("cannot be recovered", "loss", r"but (.+?) had already"),
-    ("closed without taking", "pay", r"refund of (.+?) failed"),
+    ("unless you have already paid them", "pay", r"refund of (.+?) failed"),
     ("Do not pay it now", "dispute, on hold", r"a refund of (.+?)\. Do not"),
     ("is being disputed", "dispute", None),
 )

@@ -1,5 +1,5 @@
-{% load i18n %}<!DOCTYPE html>
-{# The model withdrawal form of Directive 2011/83/EU, Annex I(B), as order.confirmation_documents attaches it. The wording is the Directive's (order.withdrawals.model_form); only the trader's details are filled in. #}
+<!DOCTYPE html>
+{# The model withdrawal form of Directive 2011/83/EU, Annex I(B), as order.confirmation_documents makes it for an order or a gift card purchase. The wording is the Directive's (order.withdrawals.model_form); only the trader's details are filled in. #}
 <html lang="{{ language }}">
 <head>
   <meta charset="UTF-8">
@@ -27,6 +27,6 @@
     {% endfor %}
   </ul>
   <p class="footnote">{{ form.footnote }}</p>
-  <p class="order">{% blocktrans with order_id=order.id %}Sent with the confirmation of order #{{ order_id }}.{% endblocktrans %}</p>
+  <p class="order">{{ sent_with }}</p>
 </body>
 </html>

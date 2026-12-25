@@ -23,11 +23,14 @@ from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import RenderEnv
+from giftcard import receipt_documents
 from giftcard.enum import (
     GiftCardDisputeStatus,
     GiftCardPurchaseStatus,
 )
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
+from order.emails.context import withdrawal_and_seller
+from tenant import features
 from tenant.credentials import tenant_site_name
 
 TEMPLATE_DIR = "emails/giftcard"
@@ -76,13 +79,31 @@ def _card(card: GiftCard, env: RenderEnv) -> dict[str, Any]:
 
 
 def _purchase(purchase: GiftCardPurchase, env: RenderEnv) -> dict[str, Any]:
-    return {"site": tenant_site_name(), "purchase": purchase}
-
-
-def _purchase_language(purchase: GiftCardPurchase) -> str:
-    """The language the card was bought in, else the buyer's, else the
-    store's."""
-    return purchase.language_code or get_user_language(purchase.buyer)
+    """The receipt is the contract's durable record (art. 8(7) of Directive
+    2011/83/EU): the right of withdrawal, the seller, and as PDFs the model
+    form and the terms (``giftcard.receipt_documents``). The body names only
+    the documents the message carries; a preview, which carries none, shows
+    it as it is meant to go."""
+    language = env.language
+    attached = {attachment.filename for attachment in env.attachments}
+    recorded = purchase.terms_version_id is not None
+    return {
+        "site": tenant_site_name(),
+        "purchase": purchase,
+        # With gift cards off the card's email is not sent, nor can the card
+        # pay at checkout, so the receipt promises neither.
+        "card_is_sent": features.feature_on("gift_cards"),
+        "withdrawal_days": purchase.withdrawal_period_days,
+        **withdrawal_and_seller(language),
+        "form_attached": env.is_preview
+        or receipt_documents.withdrawal_form_filename(
+            purchase, language=language
+        )
+        in attached,
+        "terms_attached": (env.is_preview and recorded)
+        or receipt_documents.terms_filename(purchase, language=language)
+        in attached,
+    }
 
 
 def _card_recipient(card: GiftCard) -> list[Recipient]:
@@ -93,7 +114,7 @@ def _card_recipient(card: GiftCard) -> list[Recipient]:
     return [
         Recipient(
             address=card.recipient_email,
-            language=_purchase_language(card.purchase)
+            language=card.purchase.email_language
             if card.purchase
             else get_user_language(card.issued_to),
         )
@@ -106,7 +127,7 @@ def _buyer_recipient(purchase: GiftCardPurchase) -> list[Recipient]:
     return [
         Recipient(
             address=purchase.buyer_email,
-            language=_purchase_language(purchase),
+            language=purchase.email_language,
         )
     ]
 
@@ -128,6 +149,7 @@ def _sample_card(env: RenderEnv) -> GiftCard:
 
 def _sample_purchase(env: RenderEnv) -> GiftCardPurchase:
     return GiftCardPurchase(
+        id=12,
         buyer_email=env.recipient.address,
         amount=Money(Decimal("50.00"), "EUR"),
         recipient_email="recipient@example.com",
@@ -168,16 +190,14 @@ def _withdrawal_recipient(withdrawal: GiftCardWithdrawal) -> list[Recipient]:
     return [
         Recipient(
             address=withdrawal.email,
-            language=_purchase_language(withdrawal.purchase),
+            language=withdrawal.purchase.email_language,
         )
     ]
 
 
 def _sample_withdrawal(env: RenderEnv) -> GiftCardWithdrawal:
-    purchase = _sample_purchase(env)
-    purchase.id = 12
     return GiftCardWithdrawal(
-        purchase=purchase,
+        purchase=_sample_purchase(env),
         full_name="Maria Papadopoulou",
         email=env.recipient.address,
         reason="Changed my mind.",
@@ -261,7 +281,8 @@ customer_email(
     build_context=_purchase,
     sample=_sample_purchase,
     recipients=_buyer_recipient,
-    gates=(_gift_cards,),
+    # Not gated on the gift cards feature: the confirmation of a purchase
+    # that was paid is owed whether or not the store still sells cards.
 )
 customer_email(
     "giftcard.expiry_reminder",

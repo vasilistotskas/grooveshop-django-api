@@ -11,6 +11,10 @@ from giftcard.models import (
 from giftcard.providers import DEFAULT_GIFT_CARD_PROVIDER
 from order.models.withdrawal import WITHDRAWAL_REASON_MAX_LENGTH
 from order.payments.payment import registered_provider_codes
+from order.serializers.shown_legal_documents import (
+    ShownLegalDocumentSerializer,
+    ShownLegalDocumentsSerializer,
+)
 
 
 class GiftCardCheckRequestSerializer(serializers.Serializer):
@@ -38,7 +42,23 @@ class GiftCardErrorResponseSerializer(serializers.Serializer):
     )
 
 
-class GiftCardPurchaseRequestSerializer(serializers.Serializer):
+class GiftCardPurchaseRequestSerializer(ShownLegalDocumentsSerializer):
+    """A gift card to buy, and the legal texts its buyer was shown."""
+
+    # Optional until the storefront that sends it is live, then required
+    # (#1336): a purchase that names no text records none
+    # (docs/order/withdrawal.md §7.6).
+    legal_documents = ShownLegalDocumentSerializer(
+        many=True,
+        write_only=True,
+        required=False,
+        help_text=_(
+            "The version of each of the terms of use and the privacy "
+            "policy the buyer was shown, each named once. A version that "
+            "is no longer the one in force refuses the purchase with 409 "
+            "legal_document_changed. The purchase records the terms."
+        ),
+    )
     amount = serializers.DecimalField(
         max_digits=11,
         decimal_places=2,

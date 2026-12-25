@@ -1,4 +1,4 @@
-{% load i18n %}{% blocktrans %}PRICE DROP: {{ product_name }}{% endblocktrans %}
+{% load i18n %}{% if prior_price %}{% blocktrans %}PRICE DROP: {{ product_name }}{% endblocktrans %}{% else %}{% blocktrans %}NEW PRICE: {{ product_name }}{% endblocktrans %}{% endif %}
 {{ SITE_NAME }}
 ================================================================================
 
@@ -11,7 +11,8 @@
 {{ product_name }}
 
 {% trans "New price:" %} {{ new_price }}
-{% trans "Your target:" %} {{ target_price }}
+{% if prior_price %}{% trans "Lowest price of the 30 days before the reduction:" %} {{ prior_price }}
+{% endif %}{% trans "Your target:" %} {{ target_price }}
 
 {% trans "BUY NOW" %}
 --------------------------------------------------------------------------------

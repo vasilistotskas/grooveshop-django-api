@@ -8,6 +8,7 @@ from unittest.mock import patch
 import pytest
 from django.core.management.base import CommandError
 from django.test import override_settings
+from psycopg.conninfo import conninfo_to_dict
 
 from core.management.commands.backup_database import (
     PG_DUMP_TIMEOUT_SECONDS,
@@ -246,3 +247,30 @@ def test_a_dump_leaves_out_the_rows_that_may_not_outlive_it():
         "--exclude-table-data=*.videos_embeddedvideo",
         "--exclude-table-data=*.blog_youtubevideo",
     ]
+
+
+def test_a_dump_connects_as_every_session_does(settings, monkeypatch):
+    """pg_dump takes the TCP limits in its connection string only, and
+    without DB_SSLMODE there it would accept an unencrypted connection. A
+    name with a space or a quote stays one value of it."""
+    database = settings.DATABASES["default"]
+    monkeypatch.setitem(database, "NAME", "the shop's")
+    monkeypatch.setitem(database["OPTIONS"], "sslmode", "verify-full")
+
+    command = Command()._build_pg_dump_command(
+        {"format": "custom", "compress": False}, Path("unit.dump")
+    )
+
+    (conninfo,) = [
+        argument.removeprefix("--dbname=")
+        for argument in command
+        if argument.startswith("--dbname=")
+    ]
+    assert conninfo_to_dict(conninfo) == {
+        "dbname": "the shop's",
+        "sslmode": "verify-full",
+        "keepalives_idle": "30",
+        "keepalives_interval": "10",
+        "keepalives_count": "3",
+        "tcp_user_timeout": "60000",
+    }

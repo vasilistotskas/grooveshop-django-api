@@ -2,6 +2,7 @@ GIFT CARD PURCHASE CONFIRMATION
 
 Thank you for your purchase!
 
+Purchase number: 700012
 Amount: €50.00
 Recipient: recipient@example.test
 Delivery date: 04/01/2026
@@ -9,6 +10,23 @@ Delivery date: 04/01/2026
 The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out.
 
 This confirmation is not a tax document. VAT is charged when the gift card is redeemed for goods.
+
+RIGHT OF WITHDRAWAL
+You have the right to withdraw from this contract within 14 days without giving any reason. The withdrawal period will expire after 14 days from the day of the conclusion of the contract.
+
+To exercise the right of withdrawal, you must inform us, at the details below, of your decision to withdraw from this contract by an unequivocal statement (e.g. a letter sent by post or email). You may use the attached model withdrawal form, but it is not obligatory.
+
+You can also exercise your right of withdrawal online at https://shop.example/en/withdrawal. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay. For the online feature, sign in to the account you bought the card with, give purchase number 700012 and leave the email address empty.
+
+To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired.
+
+EFFECTS OF WITHDRAWAL
+If you withdraw from this contract, we shall reimburse to you all payments received from you, without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement.
+
+The gift card is blocked as soon as you withdraw, and there is nothing to send back. If part of its value has been used on orders, we reimburse the rest.
+
+Attached to this email: the model withdrawal form and the terms of use your purchase was made under.
+
 
 Acme Gadgets
 owner@store.test

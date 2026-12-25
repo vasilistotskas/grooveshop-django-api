@@ -166,7 +166,7 @@ class TestNotificationTaskGuards:
                 args=[product.id]
             ).result
             drop = send_price_drop_notifications.apply(
-                args=[product.id, 10.0, 5.0]
+                args=[product.id, 5.0]
             ).result
 
         assert live["reason"] == "favourites_disabled"

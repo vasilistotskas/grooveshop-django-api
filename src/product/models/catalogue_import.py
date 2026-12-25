@@ -218,7 +218,11 @@ class CatalogueImport(models.Model):
     @property
     def can_go_on_with_pictures(self) -> bool:
         """Whether pictures are left that failed or that a stop left, on an
-        import that has nothing else to do and was not taken back."""
+        import that has nothing else to do and was not taken back. Once it
+        downloaded all that one may, only files of the store can come."""
+        left = self.pictures.all().left()
+        if self.pictures_bytes >= settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES:
+            left = left.filter(site="")
         return (
             not self.is_undo
             and self.can_give_back
@@ -226,7 +230,7 @@ class CatalogueImport(models.Model):
             and not CatalogueImport.objects.filter(
                 undoes=self, applied_at__isnull=False
             ).exists()
-            and self.pictures.all().left().exists()
+            and left.exists()
         )
 
     @property
@@ -394,15 +398,16 @@ class CatalogueImportRow(models.Model):
 
 class CatalogueImportPictureQuerySet(models.QuerySet):
     def waiting(self) -> Self:
-        """The pictures still to be dealt with, those tried before last. Not
-        of a row that was not applied."""
+        """The pictures still to be dealt with, those tried before last and
+        those whose site was busy behind them. Not of a row that was not
+        applied."""
         return self.filter(
             state=CataloguePictureState.WAITING,
             row__state__in=(
                 CatalogueRowState.APPLIED,
                 CatalogueRowState.PARTLY,
             ),
-        ).order_by("tries", "pk")
+        ).order_by("busy", "tries", "pk")
 
     def left(self) -> Self:
         """The pictures that did not come, for whatever reason."""
@@ -450,6 +455,10 @@ class CatalogueImportPicture(models.Model):
         default=CataloguePictureState.WAITING,
     )
     tries = models.PositiveSmallIntegerField(_("Tries"), default=0)
+    # How often its site said that it is busy when it was asked for.
+    busy = models.PositiveSmallIntegerField(
+        _("Times the site was busy"), default=0
+    )
     # In the language of who uploaded the file.
     why = models.TextField(
         _("Why it failed"), blank=True, default="", db_default=""
@@ -470,7 +479,7 @@ class CatalogueImportPicture(models.Model):
         ]
         indexes = [
             models.Index(
-                fields=["catalogue_import", "state", "tries"],
+                fields=["catalogue_import", "state", "busy", "tries"],
                 name="product_import_picture_todo_ix",
             )
         ]

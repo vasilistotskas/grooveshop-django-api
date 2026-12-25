@@ -89,6 +89,8 @@ TURN_AGAIN_AFTER = timedelta(seconds=5)
 LOOKED_THROUGH = 200
 #: How often a picture is begun.
 MAX_TRIES = 2
+#: How often its site may say that it is busy when it is asked for.
+MAX_BUSY = 3
 
 _DONE = (CatalogueRowState.APPLIED, CatalogueRowState.PARTLY)
 
@@ -97,7 +99,10 @@ NOT_THERE = _("The address did not answer. Try again later.")
 TOO_SLOW = _("The address took too long to answer.")
 AROUND = _("The address leads from one to another without an end.")
 GONE = _("The product was deleted.")
-NO_ROOM = _("One import downloads at most %(limit)d MB of pictures.")
+NO_ROOM = _(
+    "One import downloads at most %(limit)d MB of pictures. Import the rest "
+    "with another file."
+)
 WRONG = _("Something went wrong with this picture.")
 SILENT = _(
     "Its site does not answer, or wants fewer requests. Try the missing "
@@ -175,19 +180,21 @@ def _fail_all(pictures: CatalogueImportPictureQuerySet, why: str) -> None:
 def _give_up(this: CatalogueImport, sites: Sites) -> None:
     """Leave the pictures of which nothing can come: those that were begun
     ``MAX_TRIES`` times, each of which ended the work, those of a site that
-    does not answer, and all of them on a volume that is nearly full."""
+    does not answer, and all new files on a volume that is nearly full."""
     waiting = this.pictures.all().waiting()
     _fail_all(waiting.filter(tries__gte=MAX_TRIES), str(WRONG))
     if sites.given_up:
         _fail_all(waiting.filter(site__in=sites.given_up), str(SILENT))
-    if not _has_space() and waiting.exists():
+    # One that is a file of the store takes no more room.
+    new = waiting.exclude(site="")
+    if not _has_space() and new.exists():
         logger.error(
             "Catalogue import %s stores no more pictures: under %s%% of the "
             "media volume is free",
             this.job_id,
             settings.CATALOGUE_IMPORT_MIN_FREE_PERCENT,
         )
-        _fail_all(waiting, str(NO_SPACE))
+        _fail_all(new, str(NO_SPACE))
 
 
 def _has_space() -> bool:
@@ -294,12 +301,17 @@ def _deal_with(
     """Store one picture, or say why not. Returns ``False``, nothing done,
     when the import has ended."""
     if isinstance(found, FetchBusyError):
-        # It is the site's, not the picture's: once it had its pause.
-        return True
+        # The site's, as far as anyone can tell. A shop can say it of one
+        # picture for ever, though, so that one goes behind the others.
+        busy = picture.busy + 1
+        CatalogueImportPicture.objects.filter(pk=picture.pk).update(busy=busy)
+        return busy < MAX_BUSY or _fail(this, picture, str(SILENT))
     # Counted before the work: one that ends the worker, or takes all the
     # time there is, is not the first for ever.
     tries = picture.tries + 1
     CatalogueImportPicture.objects.filter(pk=picture.pk).update(tries=tries)
+    # Each picture has so many tries, so an import that counts one moved.
+    CatalogueImport.objects.filter(pk=this.pk).update(resumed=0)
     failed: StrOrPromise
     try:
         if isinstance(found, BaseException):
@@ -433,7 +445,7 @@ def _store(
     if same is not None:
         entry.state, entry.image_id = CataloguePictureState.THERE, same.pk
     else:
-        if not _has_space():
+        if kept.file is not None and not _has_space():
             return _fail(this, picture, str(NO_SPACE))
         # At once, for a stop may leave the rest: what an undo needs, and a
         # main picture for a product that has none.
@@ -545,6 +557,6 @@ def try_again(this: CatalogueImport) -> None:
         pictures_wait=True
     )
     this.pictures.filter(pk__in=left.values("pk")).update(
-        state=CataloguePictureState.WAITING, tries=0, why=""
+        state=CataloguePictureState.WAITING, tries=0, busy=0, why=""
     )
     CatalogueImport.objects.filter(pk=this.pk).update(sites={})

@@ -12178,8 +12178,8 @@ msgid "One held voucher request is being sent to ACS. The others follow once ACS
 msgstr "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 
 #, python-format
-msgid "One import downloads at most %(limit)d MB of pictures."
-msgstr "One import downloads at most %(limit)d MB of pictures."
+msgid "One import downloads at most %(limit)d MB of pictures. Import the rest with another file."
+msgstr "One import downloads at most %(limit)d MB of pictures. Import the rest with another file."
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "One of the files is no longer available. Please re-attach it."
@@ -21180,6 +21180,9 @@ msgstr "TikTok profile URL. Must use https://. Empty → link hidden in storefro
 
 msgid "Timeline"
 msgstr "Timeline"
+
+msgid "Times the site was busy"
+msgstr "Times the site was busy"
 
 msgid "Timestamp"
 msgstr "Timestamp"

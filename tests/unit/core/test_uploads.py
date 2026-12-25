@@ -239,7 +239,7 @@ def jpeg(scans: int, *, position: bool = False) -> bytes:
 class TestAJpegOfManyScans:
     @pytest.mark.parametrize("position", [False, True])
     def test_it_is_refused_before_anything_decodes_it(self, position):
-        content = jpeg(uploads.MAX_JPEG_SCANS + 1, position=position)
+        content = jpeg(101, position=position)
 
         with (
             mock.patch.object(uploads, "normalise") as decoded,
@@ -257,9 +257,7 @@ class TestAJpegOfManyScans:
         assert caught.value.code == "too_many_scans"
 
     def test_as_many_as_allowed(self):
-        file, source = uploads.prepare_servable_image(
-            upload(jpeg(uploads.MAX_JPEG_SCANS))
-        )
+        file, source = uploads.prepare_servable_image(upload(jpeg(100)))
 
         assert source.format == "jpeg"
         assert file.tell() == 0

@@ -430,7 +430,9 @@ and the others come. One that fails, fails alone. When a row has no more to wait
 **A site that asks for fewer requests** (429, 503), or that does not answer
 `pauses.FAILURES` times in a row, gets a pause: its pictures wait, a longer time each time
 (`pauses.PAUSES`), and the others go on. Any answer, a 404 too, ends the count. After the
-last pause its pictures fail and the page says so.
+last pause its pictures fail and the page says so. A picture that its site is always busy for
+goes behind the others and fails alone after `fetching.MAX_BUSY` times: a shop can answer
+503 for one picture that it cannot make smaller.
 
 **"Try the missing pictures again"** on the page fetches those that failed and those that a
 stop left, while the rows are there and until an undo.
@@ -451,8 +453,8 @@ since it can carry a key.
 |---|---|
 | new pictures in a row | `CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW`, 10; more is an error of the row |
 | new pictures in a file | `CATALOGUE_IMPORT_MAX_PICTURES`, 20,000; more refuses the file |
-| all that an import downloads | `CATALOGUE_IMPORT_MAX_PICTURES_BYTES`, 2 GB, also what was no picture, was there already or was cut off, and over all tries; the rest fail and say so |
-| the media volume, which all stores share | with less than `CATALOGUE_IMPORT_MIN_FREE_PERCENT`, 15%, of it free an import stores no more; asked before each picture, and an error in the log tells the operators |
+| all that an import downloads | `CATALOGUE_IMPORT_MAX_PICTURES_BYTES`, 2 GB, also what was no picture, was there already or was cut off, and over all tries; the rest fail and say so, and are not offered again |
+| the media volume, which all stores share | with less than `CATALOGUE_IMPORT_MIN_FREE_PERCENT`, 15%, of it free an import stores no new file; asked before each, and an error in the log tells the operators |
 | at once, and of one site | `CATALOGUE_IMPORT_PICTURES_AT_ONCE`, 4, and `_AT_ONCE_OF_SITE`, 2 |
 | one picture | the rule of every upload ([`image-uploads.md`](image-uploads.md)): JPEG, PNG, WebP or AVIF by its content, shrunk when too large, without a GPS position. No SVG from outside |
 

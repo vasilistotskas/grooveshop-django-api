@@ -12046,6 +12046,9 @@ msgstr "Οφειλόμενο κατά τη δήλωση"
 msgid "Owed to myDATA"
 msgstr "Οφείλεται στο myDATA"
 
+msgid "Own Price When Last On Sale"
+msgstr "Δική του τιμή όταν πωλούνταν τελευταία"
+
 msgid "Owner"
 msgstr "Ιδιοκτήτης"
 
@@ -13025,6 +13028,9 @@ msgstr "Εύρος τιμών"
 
 msgid "Price Update"
 msgstr "Ενημέρωση τιμής"
+
+msgid "Price When Last On Sale"
+msgstr "Τιμή όταν πωλούνταν τελευταία"
 
 msgid "Price at Add"
 msgstr "Τιμή κατά την προσθήκη"
@@ -16285,6 +16291,9 @@ msgstr "Δεσμεύσεις αποθέματος"
 msgid "Stock Status"
 msgstr "Κατάσταση Αποθέματος"
 
+msgid "Stock When Last On Sale"
+msgstr "Απόθεμα όταν πωλούνταν τελευταία"
+
 msgid "Stock activity"
 msgstr "Δραστηριότητα αποθέματος"
 
@@ -18095,6 +18104,9 @@ msgstr "Η τιμή χωρίς ΦΠΑ."
 msgid "The price has dropped!"
 msgstr "Η τιμή μειώθηκε!"
 
+msgid "The price includes an offer that runs now and can end."
+msgstr "Η τιμή περιλαμβάνει προσφορά που ισχύει τώρα και μπορεί να λήξει."
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "Η τιμή ανά μονάδα που πληρώνει ο αγοραστής, πριν από τις προωθήσεις."
 
@@ -18153,6 +18165,9 @@ msgstr "Το όνομα του προϊόντος στη γλώσσα του α�
 
 msgid "The product's name when the line was created, in the order's language. Invoices and emails use it, never the product's current name."
 msgstr "Το όνομα του προϊόντος όταν δημιουργήθηκε η γραμμή, στη γλώσσα της παραγγελίας. Τα παραστατικά και τα email χρησιμοποιούν αυτό, ποτέ το τρέχον όνομα του προϊόντος."
+
+msgid "The product's price with VAT as it went off sale, without promotions. Empty while it is on sale."
+msgstr "Η τιμή του προϊόντος με ΦΠΑ όταν βγήκε από την πώληση, χωρίς προσφορές. Κενό όσο πωλείται."
 
 msgid "The product's texts by language code: name, description (HTML) and the SEO fields."
 msgstr "Τα κείμενα του προϊόντος ανά κωδικό γλώσσας: name, description (HTML) και τα πεδία SEO."
@@ -18393,6 +18408,9 @@ msgstr "Η δήλωση έχει μόνο %(left)s τεμάχια αυτής τ�
 
 msgid "The statements the signed-in owner sent for an order."
 msgstr "Οι δηλώσεις που έστειλε ο συνδεδεμένος κάτοχος για μια παραγγελία."
+
+msgid "The stock as the product went off sale. Empty while it is on sale."
+msgstr "Το απόθεμα όταν το προϊόν βγήκε από την πώληση. Κενό όσο πωλείται."
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
@@ -20549,6 +20567,9 @@ msgstr "Τι Σημαίνει Αυτό"
 
 msgid "What You'll Receive"
 msgstr "Τι θα λαμβάνετε"
+
+msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
+msgstr "Τι πλήρωνε ο πελάτης όταν το προϊόν βγήκε από την πώληση, μαζί με τις προσφορές. Κενό όσο πωλείται."
 
 msgid "What a gift card purchase can be withdrawn from"
 msgstr "Τι μπορεί να υπαναχωρηθεί από μια αγορά δωροκάρτας"

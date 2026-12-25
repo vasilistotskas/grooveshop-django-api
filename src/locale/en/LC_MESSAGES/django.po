@@ -12037,6 +12037,9 @@ msgstr "Owed at the statement"
 msgid "Owed to myDATA"
 msgstr "Owed to myDATA"
 
+msgid "Own Price When Last On Sale"
+msgstr "Own Price When Last On Sale"
+
 msgid "Owner"
 msgstr "Owner"
 
@@ -13016,6 +13019,9 @@ msgstr "Price Range"
 
 msgid "Price Update"
 msgstr "Price Update"
+
+msgid "Price When Last On Sale"
+msgstr "Price When Last On Sale"
 
 msgid "Price at Add"
 msgstr "Price at Add"
@@ -16277,6 +16283,9 @@ msgstr "Stock Reservations"
 msgid "Stock Status"
 msgstr "Stock Status"
 
+msgid "Stock When Last On Sale"
+msgstr "Stock When Last On Sale"
+
 msgid "Stock activity"
 msgstr "Stock activity"
 
@@ -18092,6 +18101,9 @@ msgstr "The price before VAT."
 msgid "The price has dropped!"
 msgstr "The price has dropped!"
 
+msgid "The price includes an offer that runs now and can end."
+msgstr "The price includes an offer that runs now and can end."
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
 
@@ -18150,6 +18162,9 @@ msgstr "The product's name in the request's language."
 
 msgid "The product's name when the line was created, in the order's language. Invoices and emails use it, never the product's current name."
 msgstr "The product's name when the line was created, in the order's language. Invoices and emails use it, never the product's current name."
+
+msgid "The product's price with VAT as it went off sale, without promotions. Empty while it is on sale."
+msgstr "The product's price with VAT as it went off sale, without promotions. Empty while it is on sale."
 
 msgid "The product's texts by language code: name, description (HTML) and the SEO fields."
 msgstr "The product's texts by language code: name, description (HTML) and the SEO fields."
@@ -18390,6 +18405,9 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
+
+msgid "The stock as the product went off sale. Empty while it is on sale."
+msgstr "The stock as the product went off sale. Empty while it is on sale."
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
@@ -20546,6 +20564,9 @@ msgstr "What This Means"
 
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
+
+msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
+msgstr "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 
 msgid "What a gift card purchase can be withdrawn from"
 msgstr "What a gift card purchase can be withdrawn from"

@@ -125,7 +125,7 @@ def _cards(
         currency = product.price.currency
         if product.effective_price is None:
             raise ValueError(f"Product {product.pk} has no price yet.")
-        announced = product.announced_discount_percent
+        prior_price = product.announced_prior_price
         product.set_current_language(language)
         cards.append(
             {
@@ -140,10 +140,10 @@ def _cards(
                 ),
                 "image_url": photos.get(product.pk),
                 "price": Money(product.effective_price, currency),
-                # An old price only when a reduction may be announced
-                # (``docs/product-pricing.md``).
                 "old_price": (
-                    Money(product.prior_price, currency) if announced else None
+                    None
+                    if prior_price is None
+                    else Money(prior_price, currency)
                 ),
             }
         )

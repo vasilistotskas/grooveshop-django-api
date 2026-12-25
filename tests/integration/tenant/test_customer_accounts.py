@@ -197,7 +197,7 @@ def test_the_favourites_notifications_stand_down_without_accounts(task_name):
     args = (
         (product.id,)
         if task_name == "notify_back_in_stock_favourites_live"
-        else (product.id, 10.0, 5.0)
+        else (product.id, 5.0)
     )
 
     result = task.run(*args)

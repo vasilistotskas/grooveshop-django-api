@@ -9793,6 +9793,9 @@ msgstr "Low-stock threshold"
 msgid "Lower numbers apply first among stackable promotions"
 msgstr "Lower numbers apply first among stackable promotions"
 
+msgid "Lowest price of the 30 days before the reduction:"
+msgstr "Lowest price of the 30 days before the reduction:"
+
 msgid "Lowest threshold across active providers — the headline 'free shipping from X €' number. Null when no active provider advertises a threshold."
 msgstr "Lowest threshold across active providers — the headline 'free shipping from X €' number. Null when no active provider advertises a threshold."
 
@@ -10390,6 +10393,10 @@ msgstr "Must equal the literal string \"DELETE\"."
 msgid "N/A"
 msgstr "N/A"
 
+#, python-format
+msgid "NEW PRICE: %(product_name)s"
+msgstr "NEW PRICE: %(product_name)s"
+
 msgid "NEXT STEPS"
 msgstr "NEXT STEPS"
 
@@ -10579,8 +10586,15 @@ msgstr "New order placed — #%(order_id)s"
 msgid "New order — #{order_id}"
 msgstr "New order — #{order_id}"
 
+msgid "New price"
+msgstr "New price"
+
 msgid "New price:"
 msgstr "New price:"
+
+#, python-format
+msgid "New price: %(product_name)s"
+msgstr "New price: %(product_name)s"
 
 msgid "New product"
 msgstr "New product"
@@ -21713,10 +21727,6 @@ msgid "[{site}] Payment {payment_id} has no order"
 msgstr "[{site}] Payment {payment_id} has no order"
 
 #, python-brace-format
-msgid "[{site}] Price drop: {name} is now at your target"
-msgstr "[{site}] Price drop: {name} is now at your target"
-
-#, python-brace-format
 msgid "[{site}] Refund failed for order {order_id}"
 msgstr "[{site}] Refund failed for order {order_id}"
 
@@ -21779,6 +21789,10 @@ msgstr "[{site}] {headline}"
 #, python-brace-format
 msgid "[{site}] {name} is back in stock"
 msgstr "[{site}] {name} is back in stock"
+
+#, python-brace-format
+msgid "[{site}] {name} is now at your target price"
+msgstr "[{site}] {name} is now at your target price"
 
 #, python-brace-format
 msgid "[{site}] {provider} dispute lost — Order #{order_id}"

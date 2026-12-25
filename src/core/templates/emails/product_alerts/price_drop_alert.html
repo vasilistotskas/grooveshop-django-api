@@ -1,15 +1,15 @@
 {% extends "emails/base/email_base.html" %}
 {% load i18n %}
 
-{% block email_title %}{% blocktrans %}Price drop: {{ product_name }}{% endblocktrans %} - {{ SITE_NAME }}{% endblock %}
+{% block email_title %}{% if prior_price %}{% blocktrans %}Price drop: {{ product_name }}{% endblocktrans %}{% else %}{% blocktrans %}New price: {{ product_name }}{% endblocktrans %}{% endif %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
 <div style="background: linear-gradient(135deg, #059669 0%, rgba(5, 150, 105, 0.15) 100%); padding: 32px 24px; text-align: center; border-radius: 8px; margin-bottom: 24px;">
-    <h2 style="color: white; font-size: 28px; margin: 0 0 12px 0;">{% trans "Price drop!" %}</h2>
+    <h2 style="color: white; font-size: 28px; margin: 0 0 12px 0;">{% if prior_price %}{% trans "Price drop!" %}{% else %}{% trans "New price" %}{% endif %}</h2>
     <p style="color: white; font-size: 16px; margin: 0;">{% trans "The price reached your target" %}</p>
 </div>
 
-<h1>{% trans "The price has dropped!" %}</h1>
+<h1>{% if prior_price %}{% trans "The price has dropped!" %}{% else %}{% trans "The price reached your target!" %}{% endif %}</h1>
 <p>{% trans "The product you are following is now priced at your target." %}</p>
 
 <div class="email-card">
@@ -18,7 +18,10 @@
         <strong>{% trans "New price:" %}</strong>
         <span style="font-size: 1.4em; font-weight: bold; color: #059669;">{{ new_price }}</span>
     </p>
-    <p>
+    {% if prior_price %}<p>
+        <strong>{% trans "Lowest price of the 30 days before the reduction:" %}</strong> {{ prior_price }}
+    </p>
+    {% endif %}<p>
         <strong>{% trans "Your target:" %}</strong> {{ target_price }}
     </p>
 </div>

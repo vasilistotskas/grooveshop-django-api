@@ -623,14 +623,11 @@ def apply_chunk(job_id: int) -> bool:
 def _index_what_was_cut(this: CatalogueImport) -> None:
     """Queue for the search the products of a chunk whose worker died before
     it did: the rows gone over since the job last counted them."""
-    ids = [
-        product_id
-        for product_id in this.rows.gone_over().values_list(
-            "product_id", flat=True
-        )[this.job.done :]
-        # A new product that could not be made has none.
-        if product_id is not None
-    ]
+    ids = list(
+        this.rows.gone_over().values_list("product_id", flat=True)[
+            this.job.done :
+        ]
+    )
     if ids:
         product_signals.reindex_products_by_pk(ids)
 

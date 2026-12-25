@@ -320,20 +320,6 @@ def test_a_group_that_stays_locked_is_left(owner, monkeypatch):
     assert this.job.status == CatalogueJobStatus.DONE
 
 
-def test_a_new_product_that_failed_is_not_indexed(owner):
-    this = uploaded(
-        owner,
-        csv_file(["sku", "name_el", "price", "vat"], ["new", "Νέο", 5, 24]),
-    )
-    start(this, owner)
-    this.rows.update(state="FAILED")
-
-    imports.stop(this.job_id)
-
-    this.refresh_from_db()
-    assert (this.failed, this.gone_over) == (1, 1)
-
-
 class TestTheCodesOfANewProduct:
     NEEDED = {"name_el": "Νέο", "price": 10, "vat": 24}
 

@@ -435,6 +435,11 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_cleanup_expired_data_exports",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
         },
+        "cleanup-catalogue-files": {
+            # Fanout: CatalogueJob is per-tenant.
+            "task": "tenant.tasks.fanout_cleanup_catalogue_files",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_3am"]),
+        },
         "send-inactive-user-notifications": {
             "task": "tenant.tasks.fanout_send_inactive_user_notifications",
             "schedule": hourly_under_debug(

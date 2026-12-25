@@ -2,6 +2,7 @@ from .alert import ProductAlert, ProductAlertKind
 from .attribute import Attribute
 from .attribute_value import AttributeValue
 from .brand import Brand
+from .catalogue_job import CatalogueJob
 from .category import ProductCategory
 from .category_image import ProductCategoryImage
 from .favourite import ProductFavourite
@@ -20,6 +21,7 @@ __all__ = [
     "Attribute",
     "AttributeValue",
     "Brand",
+    "CatalogueJob",
     "Manufacturer",
     "Product",
     "ProductAlert",

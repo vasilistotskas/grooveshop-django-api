@@ -1,9 +1,9 @@
-"""The three shapes of email type every domain declares.
+"""The shapes of email type every domain declares.
 
 A domain's ``<app>/emails.py`` registers its types through these, so the
 audience, the kind and the resolver that go with each shape are written
 once: mail to a customer (transactional, or marketing the customer can
-decline) and mail to the store's own staff.
+decline), mail to the store's own staff and mail to one member of it.
 """
 
 from __future__ import annotations
@@ -122,6 +122,37 @@ def staff_email(
             gates=gates,
             reply_to=reply_to,
             to_store_inboxes=True,
+        )
+    )
+
+
+def staff_member_email(
+    key: str,
+    *,
+    title: StrOrPromise,
+    description: StrOrPromise,
+    templates: str,
+    subject: str,
+    build_context: BuildContext,
+    sample: Callable[[RenderEnv], Any],
+    recipients: Callable[[Any], Sequence[Recipient]],
+    area: str = "team",
+) -> EmailType:
+    """Mail to the one member of the store's staff it is about, not to the
+    store's inboxes. Always switchable."""
+    return registry.register(
+        EmailType(
+            key=key,
+            title=title,
+            description=description,
+            area=area,
+            audience=Audience.STORE_STAFF,
+            kind=Kind.TRANSACTIONAL,
+            templates=templates,
+            subject=subject,
+            build_context=build_context,
+            sample=sample,
+            recipients=recipients,
         )
     )
 

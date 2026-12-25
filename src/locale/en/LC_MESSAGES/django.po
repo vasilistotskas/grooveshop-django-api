@@ -464,6 +464,24 @@ msgstr[0] "%(counter)s payout row for the COD payment date %(date)s could not be
 msgstr[1] "%(counter)s payout rows for the COD payment date %(date)s could not be tied to an order:"
 
 #, python-format
+msgid "%(counter)s product selected."
+msgid_plural "%(counter)s products selected."
+msgstr[0] "%(counter)s product selected."
+msgstr[1] "%(counter)s products selected."
+
+#, python-format
+msgid "%(counter)s product. You can download the file until %(until)s."
+msgid_plural "%(counter)s products. You can download the file until %(until)s."
+msgstr[0] "%(counter)s product. You can download the file until %(until)s."
+msgstr[1] "%(counter)s products. You can download the file until %(until)s."
+
+#, python-format
+msgid "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel."
+msgid_plural "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+msgstr[0] "%(counter)s text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel."
+msgstr[1] "%(counter)s texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+
+#, python-format
 msgctxt "return window"
 msgid "%(days)s day"
 msgid_plural "%(days)s days"
@@ -479,6 +497,10 @@ msgstr[1] "%(days)s days."
 #, python-format
 msgid "%(days)sd"
 msgstr "%(days)sd"
+
+#, python-format
+msgid "%(done)s of %(total)s products"
+msgstr "%(done)s of %(total)s products"
 
 #, python-format
 msgid "%(email)s (invalid)"
@@ -503,6 +525,10 @@ msgstr "%(key)s is not a document key."
 #, python-format
 msgid "%(key)s no longer exists."
 msgstr "%(key)s no longer exists."
+
+#, python-format
+msgid "%(kind)s #%(id)s"
+msgstr "%(kind)s #%(id)s"
 
 #, python-format
 msgid "%(kind)s %(amount)s on gift card %(card)s"
@@ -781,6 +807,10 @@ msgid "%(surface)s was reset to the %(vertical)s preset."
 msgstr "%(surface)s was reset to the %(vertical)s preset."
 
 #, python-format
+msgid "%(title)s (%(language)s)"
+msgstr "%(title)s (%(language)s)"
+
+#, python-format
 msgid "%(title)s by %(author)s"
 msgstr "%(title)s by %(author)s"
 
@@ -890,6 +920,12 @@ msgstr "0 is the left edge, 1 the right."
 
 msgid "0 is the top edge, 1 the bottom."
 msgstr "0 is the top edge, 1 the bottom."
+
+msgid "1 when the product has neither number, otherwise 0."
+msgstr "1 when the product has neither number, otherwise 0."
+
+msgid "1 when the product is in the store, 0 when it is hidden."
+msgstr "1 when the product is in the store, 0 when it is hidden."
 
 msgid "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher)."
 msgstr "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher)."
@@ -2075,6 +2111,9 @@ msgstr "All emails"
 
 msgid "All rights reserved."
 msgstr "All rights reserved."
+
+msgid "All the products the list shows with its present search and filters, on every page."
+msgstr "All the products the list shows with its present search and filters, on every page."
 
 msgid "All units back in stock"
 msgstr "All units back in stock"
@@ -3264,6 +3303,9 @@ msgstr "CONFIRM YOUR ALERT"
 msgid "CONFIRM YOUR SUBSCRIPTION"
 msgstr "CONFIRM YOUR SUBSCRIPTION"
 
+msgid "CSV"
+msgstr "CSV"
+
 msgid "CSV export successful."
 msgstr "CSV export successful."
 
@@ -3657,6 +3699,15 @@ msgstr "Catalog"
 
 msgid "Catalogue feature"
 msgstr "Catalogue feature"
+
+msgid "Catalogue file"
+msgstr "Catalogue file"
+
+msgid "Catalogue file ready"
+msgstr "Catalogue file ready"
+
+msgid "Catalogue files"
+msgstr "Catalogue files"
 
 msgid "Catalogue hash"
 msgstr "Catalogue hash"
@@ -4073,6 +4124,9 @@ msgstr "Collected off-platform"
 
 msgid "Colour"
 msgstr "Colour"
+
+msgid "Column"
+msgstr "Column"
 
 msgid "Come back and see what's new"
 msgstr "Come back and see what's new"
@@ -5435,6 +5489,9 @@ msgstr "EMAIL_TRANSPORT is 'resend' but these stores send from their own verifie
 msgid "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
 msgstr "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
 
+msgid "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
+msgstr "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
+
 msgid "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone."
 msgstr "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone."
 
@@ -5460,6 +5517,9 @@ msgstr "Each part of a domain is 1 to 63 letters, digits or hyphens and neither 
 
 msgid "Each reminder waits its hours from this moment."
 msgstr "Each reminder waits its hours from this moment."
+
+msgid "Each row of the Products sheet is one product. Do not change the first row: it names the columns."
+msgstr "Each row of the Products sheet is one product. Do not change the first row: it names the columns."
 
 msgid "Each store's commercial terms, and how the platform records and enforces them."
 msgstr "Each store's commercial terms, and how the platform records and enforces them."
@@ -5939,6 +5999,12 @@ msgstr "Exactly what the order costs."
 msgid "Examples must be a list of strings."
 msgstr "Examples must be a list of strings."
 
+msgid "Excel (XLSX)"
+msgstr "Excel (XLSX)"
+
+msgid "Excel keeps every code as it is and comes with instructions. CSV is for other programs: a spreadsheet that opens it can shorten codes or turn them into dates."
+msgstr "Excel keeps every code as it is and comes with instructions. CSV is for other programs: a spreadsheet that opens it can shorten codes or turn them into dates."
+
 msgid "Except"
 msgstr "Except"
 
@@ -6006,6 +6072,9 @@ msgstr "Expiry Reminder Sent At"
 msgid "Explanation"
 msgstr "Explanation"
 
+msgid "Export"
+msgstr "Export"
+
 msgid "Export CSV"
 msgstr "Export CSV"
 
@@ -6036,6 +6105,15 @@ msgstr "Export selected to XML"
 
 msgid "Export store data (before destroying)"
 msgstr "Export store data (before destroying)"
+
+msgid "Export the list"
+msgstr "Export the list"
+
+msgid "Export the products again."
+msgstr "Export the products again."
+
+msgid "Export the selected products"
+msgstr "Export the selected products"
 
 msgid "Export these lists (CSV)"
 msgstr "Export these lists (CSV)"
@@ -6195,6 +6273,9 @@ msgstr "File Size (bytes)"
 #, python-format
 msgid "File size: %(size)s KB"
 msgstr "File size: %(size)s KB"
+
+msgid "Files are deleted after 7 days. Export the products again."
+msgstr "Files are deleted after 7 days. Export the products again."
 
 msgid "Files cannot be accepted right now. Please try again in a few minutes."
 msgstr "Files cannot be accepted right now. Please try again in a few minutes."
@@ -7547,6 +7628,9 @@ msgstr "From"
 msgid "From %(sender)s"
 msgstr "From %(sender)s"
 
+msgid "From 0 to 100."
+msgstr "From 0 to 100."
+
 msgid "From Email"
 msgstr "From Email"
 
@@ -8363,6 +8447,9 @@ msgstr "Heavy Discount (>20%)"
 msgid "Height"
 msgstr "Height"
 
+msgid "Height (cm)"
+msgstr "Height (cm)"
+
 msgid "Held by"
 msgstr "Held by"
 
@@ -8437,6 +8524,9 @@ msgstr "Highest threshold across active providers — the subtotal at which ever
 msgid "Highlight"
 msgstr "Highlight"
 
+msgid "Highlights"
+msgstr "Highlights"
+
 msgid "History"
 msgstr "History"
 
@@ -8492,6 +8582,9 @@ msgstr "How many rows to skip, to read the next page."
 
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
+
+msgid "How many you have now."
+msgstr "How many you have now."
 
 msgid "How much the model reasons before it answers. Choose a value the chosen model accepts, or leave empty to use the model's default."
 msgstr "How much the model reasons before it answers. Choose a value the chosen model accepts, or leave empty to use the model's default."
@@ -8624,6 +8717,9 @@ msgstr "Icon"
 
 msgid "Icon Image"
 msgstr "Icon Image"
+
+msgid "Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
+msgstr "Id of a platform staff account (public schema), not a store user. Read it through the matching accessor."
 
 msgid "Id of the platform staff member the AI app acted for (public schema, not a store user)."
 msgstr "Id of the platform staff member the AI app acted for (public schema, not a store user)."
@@ -8783,6 +8879,9 @@ msgstr "Image URL"
 msgid "Images"
 msgstr "Images"
 
+msgid "Import"
+msgstr "Import"
+
 msgid "Import price list"
 msgstr "Import price list"
 
@@ -8811,6 +8910,12 @@ msgstr "In depot"
 
 msgid "In force"
 msgstr "In force"
+
+msgid "In kilograms, for example 0.25. 0 when it is not known."
+msgstr "In kilograms, for example 0.25. 0 when it is not known."
+
+msgid "In progress"
+msgstr "In progress"
 
 msgid "In stock"
 msgstr "In stock"
@@ -8938,6 +9043,9 @@ msgstr "Instagram URL"
 
 msgid "Instagram profile URL. Must use https://. Empty → link hidden in storefront footer."
 msgstr "Instagram profile URL. Must use https://. Empty → link hidden in storefront footer."
+
+msgid "Instructions"
+msgstr "Instructions"
 
 msgid "Instructions for the customer on how to complete payment (e.g., bank transfer details)"
 msgstr "Instructions for the customer on how to complete payment (e.g., bank transfer details)"
@@ -9448,6 +9556,9 @@ msgstr "Legal guarantee"
 msgid "Length"
 msgstr "Length"
 
+msgid "Length (cm)"
+msgstr "Length (cm)"
+
 msgid "Let AI-agent platforms choose an online payment method, placing the order and handing the buyer the payment page. When off, agents can only complete with methods they can settle themselves (e.g. cash on delivery) and card buyers are handed off to the storefront checkout."
 msgstr "Let AI-agent platforms choose an online payment method, placing the order and handing the buyer the payment page. When off, agents can only complete with methods they can settle themselves (e.g. cash on delivery) and card buyers are handed off to the storefront checkout."
 
@@ -9648,6 +9759,9 @@ msgstr "List trending search queries"
 msgid "List what an order can be withdrawn from"
 msgstr "List what an order can be withdrawn from"
 
+msgid "Lists"
+msgstr "Lists"
+
 msgid "Lists the ACS parcels that have shown no tracking movement for several days."
 msgstr "Lists the ACS parcels that have shown no tracking movement for several days."
 
@@ -9838,6 +9952,9 @@ msgstr "Low-stock threshold"
 msgid "Lower numbers apply first among stackable promotions"
 msgstr "Lower numbers apply first among stackable promotions"
 
+msgid "Lowest price of the 30 days before the reduction:"
+msgstr "Lowest price of the 30 days before the reduction:"
+
 msgid "Lowest threshold across active providers — the headline 'free shipping from X €' number. Null when no active provider advertises a threshold."
 msgstr "Lowest threshold across active providers — the headline 'free shipping from X €' number. Null when no active provider advertises a threshold."
 
@@ -9878,6 +9995,9 @@ msgstr "Loyalty discount (%(discount)s %(currency)s) exceeds the maximum allowed
 #, python-format
 msgid "Loyalty off from %(start)s"
 msgstr "Loyalty off from %(start)s"
+
+msgid "Loyalty points"
+msgstr "Loyalty points"
 
 msgid "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
 msgstr "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
@@ -10441,6 +10561,10 @@ msgstr "Must equal the literal string \"DELETE\"."
 msgid "N/A"
 msgstr "N/A"
 
+#, python-format
+msgid "NEW PRICE: %(product_name)s"
+msgstr "NEW PRICE: %(product_name)s"
+
 msgid "NEXT STEPS"
 msgstr "NEXT STEPS"
 
@@ -10630,8 +10754,15 @@ msgstr "New order placed — #%(order_id)s"
 msgid "New order — #{order_id}"
 msgstr "New order — #{order_id}"
 
+msgid "New price"
+msgstr "New price"
+
 msgid "New price:"
 msgstr "New price:"
+
+#, python-format
+msgid "New price: %(product_name)s"
+msgstr "New price: %(product_name)s"
 
 msgid "New product"
 msgstr "New product"
@@ -11031,6 +11162,9 @@ msgstr "Not found."
 msgid "Not in Use"
 msgstr "Not in Use"
 
+msgid "Not in this file:"
+msgstr "Not in this file:"
+
 msgid "Not paid"
 msgstr "Not paid"
 
@@ -11251,6 +11385,9 @@ msgstr "Of a refund by lines, what earlier refunds of the line had already paid 
 msgid "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
 msgstr "Of a refund by lines, what the whole refund claimed for the line, the same on each of its rows: a refund that holds less has not paid for all its units."
 
+msgid "Of the packed product, in centimetres."
+msgstr "Of the packed product, in centimetres."
+
 msgid "Off"
 msgstr "Off"
 
@@ -11353,6 +11490,9 @@ msgstr "Only after you have checked with BOX NOW that it holds no parcel for thi
 msgid "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 msgstr "Only an accepted withdrawal statement can be refunded, and this one is %(status)s."
 
+msgid "Only an owner can then download the file."
+msgstr "Only an owner can then download the file."
+
 msgid "Only for a manufacturer outside the European Union."
 msgstr "Only for a manufacturer outside the European Union."
 
@@ -11449,6 +11589,9 @@ msgstr "Open the email log"
 
 msgid "Open the failed publishes"
 msgstr "Open the failed publishes"
+
+msgid "Open the file's page"
+msgstr "Open the file's page"
 
 msgid "Open the myDATA settings"
 msgstr "Open the myDATA settings"
@@ -13111,11 +13254,17 @@ msgstr "Price must be greater than zero."
 msgid "Price of the product when added to cart (for price change validation)"
 msgstr "Price of the product when added to cart (for price change validation)"
 
+msgid "Price with VAT"
+msgstr "Price with VAT"
+
 msgid "Price with VAT, without discount"
 msgstr "Price with VAT, without discount"
 
 msgid "Price-drop Alerts Enabled"
 msgstr "Price-drop Alerts Enabled"
+
+msgid "Price-drop alerts"
+msgstr "Price-drop alerts"
 
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Price-drop alerts are not enabled for this product."
@@ -13368,6 +13517,9 @@ msgstr "Products to show beside the seed product(s) on a given surface (product 
 
 msgid "Products without a manufacturer"
 msgstr "Products without a manufacturer"
+
+msgid "Products written"
+msgstr "Products written"
 
 msgid "Profile"
 msgstr "Profile"
@@ -14475,6 +14627,9 @@ msgstr "Request parameters"
 msgid "Requested On"
 msgstr "Requested On"
 
+msgid "Requested by"
+msgstr "Requested by"
+
 msgid "Required"
 msgstr "Required"
 
@@ -14948,6 +15103,9 @@ msgstr "SEO author"
 
 msgid "SHA-1 of shipment_id|event_time|action|location — replaces BoxNow's webhook_message_id since ACS has no event ID."
 msgstr "SHA-1 of shipment_id|event_time|action|location — replaces BoxNow's webhook_message_id since ACS has no event ID."
+
+msgid "SHA-256"
+msgstr "SHA-256"
 
 msgid "SHA-256 of the ACS fields that identify the row. Set only for a row with no readable voucher: it is that row's idempotency key, so a rerun updates it instead of storing it twice."
 msgstr "SHA-256 of the ACS fields that identify the row. Set only for a row with no readable voucher: it is that row's idempotency key, so a rerun updates it instead of storing it twice."
@@ -15883,6 +16041,9 @@ msgstr "Short display title"
 msgid "Short hash AADE generates alongside the MARK; part of the ``qr_url`` query string. Populated only via licensed provider channels (kept for forward compatibility)."
 msgstr "Short hash AADE generates alongside the MARK; part of the ``qr_url`` query string. Populated only via licensed provider channels (kept for forward compatibility)."
 
+msgid "Short selling points for Google Shopping, with | between them. They keep the same order in every language."
+msgstr "Short selling points for Google Shopping, with | between them. They keep the same order in every language."
+
 msgid "Show"
 msgstr "Show"
 
@@ -16095,6 +16256,9 @@ msgstr "Some of what these figures need is not recorded: goods sold without a co
 msgid "Some subscribers of this topic never confirmed, so confirmation stays on."
 msgstr "Some subscribers of this topic never confirmed, so confirmation stays on."
 
+msgid "Some texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+msgstr "Some texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel."
+
 #, python-format
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 msgstr "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
@@ -16108,6 +16272,9 @@ msgstr "Someone else changed this document since you opened it."
 #, python-format
 msgid "Someone, most likely you, just asked to subscribe this address to %(topic_name)s. It is already subscribed, so there is nothing more to do."
 msgstr "Someone, most likely you, just asked to subscribe this address to %(topic_name)s. It is already subscribed, so there is nothing more to do."
+
+msgid "Something went wrong while the file was written."
+msgstr "Something went wrong while the file was written."
 
 msgid "Sort Order"
 msgstr "Sort Order"
@@ -16330,6 +16497,9 @@ msgstr "Stock Status"
 
 msgid "Stock activity"
 msgstr "Stock activity"
+
+msgid "Stock at the export"
+msgstr "Stock at the export"
 
 #, python-brace-format
 msgid "Stock calculation error: For {operation}, stock_after must equal stock_before (no physical stock change). Got: {after} != {before}"
@@ -16886,6 +17056,9 @@ msgstr "Tells the platform's operators that the email provider suppressed an add
 msgid "Tells the platform's operators that the scheduled database backup failed."
 msgstr "Tells the platform's operators that the scheduled database backup failed."
 
+msgid "Tells the staff member who exported the products that the file can be downloaded."
+msgstr "Tells the staff member who exported the products that the file can be downloaded."
+
 msgid "Tells the store's owners, at their own account addresses, that an address the store's alerts go to is on the suppression list and that those alerts are not being sent."
 msgstr "Tells the store's owners, at their own account addresses, that an address the store's alerts go to is on the suppression list and that those alerts are not being sent."
 
@@ -17028,6 +17201,12 @@ msgstr "Text shown below the category's products, such as buying tips or frequen
 
 msgid "Texts"
 msgstr "Texts"
+
+msgid "Texts left out"
+msgstr "Texts left out"
+
+msgid "Texts longer than one cell of an Excel file can hold."
+msgstr "Texts longer than one cell of an Excel file can hold."
 
 msgid "Thank You for Your Purchase!"
 msgstr "Thank You for Your Purchase!"
@@ -17213,6 +17392,9 @@ msgstr "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. 
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "The VAT on the invoice, kept for your accountant."
 
+msgid "The VAT rate, for example 24. The Lists sheet has your rates."
+msgstr "The VAT rate, for example 24. The Lists sheet has your rates."
+
 msgid "The Viva Wallet and Stripe credentials on each tenant are the merchant's own accounts for their shoppers' checkout — unrelated to what the merchant owes the platform. Stripe Connect Account ID is reserved for a future platform-billing rail and is dormant today."
 msgstr "The Viva Wallet and Stripe credentials on each tenant are the merchant's own accounts for their shoppers' checkout — unrelated to what the merchant owes the platform. Stripe Connect Account ID is reserved for a future platform-billing rail and is dormant today."
 
@@ -17247,6 +17429,9 @@ msgstr "The address is longer than %(limit)d characters."
 msgid "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 msgstr "The address submitted on the newsletter form. The recipient of a guest subscription; an account's subscription mails the account's own address."
 
+msgid "The addresses of the pictures, with | between them, main first."
+msgstr "The addresses of the pictures, with | between them, main first."
+
 msgid "The agent gateway's checkout that placed this order. A checkout places one order: a repeat of its order creation is answered with this order."
 msgstr "The agent gateway's checkout that placed this order. A checkout places one order: a repeat of its order creation is answered with this order."
 
@@ -17267,6 +17452,9 @@ msgstr "The bank's id for the transfer. One transfer cannot pay two orders."
 
 msgid "The bounce type and sub-type; never an address."
 msgstr "The bounce type and sub-type; never an address."
+
+msgid "The brand's name."
+msgstr "The brand's name."
 
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "The buyer accepts the store's terms of use and privacy policy. Must be true."
@@ -17599,6 +17787,15 @@ msgstr "The failure's class and code; never the address."
 msgid "The feature this change needs is switched off for this store."
 msgstr "The feature this change needs is switched off for this store."
 
+#, python-format
+msgid "The file has %(counter)s product. You can download it from the admin until %(until)s."
+msgid_plural "The file has %(counter)s products. You can download it from the admin until %(until)s."
+msgstr[0] "The file has %(counter)s product. You can download it from the admin until %(until)s."
+msgstr[1] "The file has %(counter)s products. You can download it from the admin until %(until)s."
+
+msgid "The file has the cost prices, so only an owner can download it."
+msgstr "The file has the cost prices, so only an owner can download it."
+
 msgid "The file is empty."
 msgstr "The file is empty."
 
@@ -17767,6 +17964,9 @@ msgstr "The labels to change, by language code. A language left out keeps its la
 msgid "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
 msgstr "The landing page's ``document.referrer``. Only its host is kept, and not at all when it is one of the store's own domains."
 
+msgid "The language of the file's instructions and the email."
+msgstr "The language of the file's instructions and the email."
+
 msgid "The language the guest agreed in; the email uses it."
 msgstr "The language the guest agreed in; the email uses it."
 
@@ -17877,11 +18077,17 @@ msgstr "The mail server refused %(address)s, so it is suppressed now and the pla
 msgid "The mailbox is in the campaign already"
 msgstr "The mailbox is in the campaign already"
 
+msgid "The manufacturer and the safety information"
+msgstr "The manufacturer and the safety information"
+
 msgid "The manufacturer is established in the European Union"
 msgstr "The manufacturer is established in the European Union"
 
 msgid "The manufacturer's name, trade name or trade mark."
 msgstr "The manufacturer's name, trade name or trade mark."
+
+msgid "The manufacturer's own part number."
+msgstr "The manufacturer's own part number."
 
 msgid "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
 msgstr "The manufacturer's part number, as the manufacturer prints it. Use it for a product without a barcode. Your own product code (SKU) is not an MPN unless you make the product. Leave empty if the product has none."
@@ -17924,6 +18130,12 @@ msgstr "The most tokens (sent and received together) the AI features may spend w
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 
+msgid "The name of that group."
+msgstr "The name of that group."
+
+msgid "The name shoppers see."
+msgstr "The name shoppers see."
+
 #, python-format
 msgid "The new address of %(source)s would be too long."
 msgstr "The new address of %(source)s would be too long."
@@ -17937,6 +18149,9 @@ msgstr "The newsletter topic to subscribe to. The store's default when left out.
 msgid "The newsletter, or its email, is switched off"
 msgstr "The newsletter, or its email, is switched off"
 
+msgid "The number of the group the product shares with its other variations, for example #12."
+msgstr "The number of the group the product shares with its other variations, for example #12."
+
 msgid "The number of the right option."
 msgstr "The number of the right option."
 
@@ -17945,6 +18160,9 @@ msgstr "The number of the version this one restores (kind restore)."
 
 msgid "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 msgstr "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
+
+msgid "The number under the barcode (EAN, UPC or ISBN)."
+msgstr "The number under the barcode (EAN, UPC or ISBN)."
 
 msgid "The numeric ID of the purchase conversion action the website tag already feeds (the one whose source is Website in Google Ads: Goals → Conversions). Digits only, not the conversion label."
 msgstr "The numeric ID of the purchase conversion action the website tag already feeds (the one whose source is Website in Google Ads: Goals → Conversions). Digits only, not the conversion label."
@@ -18193,6 +18411,9 @@ msgstr "The product is available again!"
 msgid "The product is available now."
 msgstr "The product is available now."
 
+msgid "The product page's text, in HTML."
+msgstr "The product page's text, in HTML."
+
 #, python-format
 msgid "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
 msgstr "The product pages do not show all your details yet. Missing from the store settings: %(fields)s."
@@ -18218,8 +18439,14 @@ msgstr "The product you are following is now priced at your target."
 msgid "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 msgstr "The product's SKU when the line was created. Invoices use it, never the product's current SKU."
 
+msgid "The product's code in another system, if it has one."
+msgstr "The product's code in another system, if it has one."
+
 msgid "The product's id in another system, used to match it when a catalogue file is imported. Leave empty if it has none."
 msgstr "The product's id in another system, used to match it when a catalogue file is imported. Leave empty if it has none."
+
+msgid "The product's name in the address of its page."
+msgstr "The product's name in the address of its page."
 
 msgid "The product's name in the request's language."
 msgstr "The product's name in the request's language."
@@ -18467,6 +18694,12 @@ msgstr "The statement has only %(left)s unit(s) of this line left to restock."
 msgid "The statements the signed-in owner sent for an order."
 msgstr "The statements the signed-in owner sent for an order."
 
+msgid "The stock at which you are told that it runs low. 0 for never."
+msgstr "The stock at which you are told that it runs low. 0 for never."
+
+msgid "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
+msgstr "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
+
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 
@@ -18597,6 +18830,9 @@ msgstr "The text is too long: %(length)s of %(max)s characters."
 msgid "The text must keep the same placeholders as the original."
 msgstr "The text must keep the same placeholders as the original."
 
+msgid "The text search engines show under the title."
+msgstr "The text search engines show under the title."
+
 msgid "The texts to change, by language code. A text left out stays as it is; a language the category lacks is added."
 msgstr "The texts to change, by language code. A text left out stays as it is; a language the category lacks is added."
 
@@ -18611,6 +18847,12 @@ msgstr "The time needs a timezone."
 
 msgid "The time to pay for this order has run out. Place a new order from your cart."
 msgstr "The time to pay for this order has run out. Place a new order from your cart."
+
+msgid "The title in Google Shopping, when it is not the name."
+msgstr "The title in Google Shopping, when it is not the name."
+
+msgid "The title search engines show."
+msgstr "The title search engines show."
 
 msgid "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 msgstr "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
@@ -18669,6 +18911,9 @@ msgstr "The warnings and safety instructions printed on the product, on its pack
 msgid "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 msgstr "The whole country list as one array, filtered and ordered as the paginated list is: for a picker that needs every row."
 
+msgid "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name."
+msgstr "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name."
+
 msgid "The wholesale pricing tier this business gets"
 msgstr "The wholesale pricing tier this business gets"
 
@@ -18691,6 +18936,9 @@ msgstr "The withdrawal statement this share pays, set on every share of a refund
 msgid "The wording a store replaced in its storefront, and every page rendered with it. Purges itself when a text is saved, reset or restored in the text editor."
 msgstr "The wording a store replaced in its storefront, and every page rendered with it. Purges itself when a text is saved, reset or restored in the text editor."
 
+msgid "The work stopped before it was finished."
+msgstr "The work stopped before it was finished."
+
 msgid "The working copy: the default-language content."
 msgstr "The working copy: the default-language content."
 
@@ -18702,6 +18950,9 @@ msgstr "Theme"
 
 msgid "There are more ids than a list may name."
 msgstr "There are more ids than a list may name."
+
+msgid "There are no products to export."
+msgstr "There are no products to export."
 
 msgid "There can only be one main address per user."
 msgstr "There can only be one main address per user."
@@ -18884,6 +19135,9 @@ msgstr "This field is required."
 
 msgid "This field must be text."
 msgstr "This field must be text."
+
+msgid "This file can no longer be downloaded."
+msgstr "This file can no longer be downloaded."
 
 msgid "This file cannot be used."
 msgstr "This file cannot be used."
@@ -20211,6 +20465,9 @@ msgstr "Variant Group"
 msgid "Variant Groups"
 msgstr "Variant Groups"
 
+msgid "Variant group name"
+msgstr "Variant group name"
+
 msgid "Variants"
 msgstr "Variants"
 
@@ -20314,6 +20571,9 @@ msgstr "View your order"
 
 msgid "View your orders and their status"
 msgstr "View your orders and their status"
+
+msgid "Views, likes and reviews"
+msgstr "Views, likes and reviews"
 
 msgid "Visit our website"
 msgstr "Visit our website"
@@ -20497,6 +20757,9 @@ msgstr "Waiting for the friend's first order"
 msgid "Waiting for wholesale prices"
 msgstr "Waiting for wholesale prices"
 
+msgid "Waiting to start"
+msgstr "Waiting to start"
+
 msgid "Wall-clock time when the polling task observed this event."
 msgstr "Wall-clock time when the polling task observed this event."
 
@@ -20596,6 +20859,9 @@ msgstr "Weight"
 msgid "Weight (grams)"
 msgstr "Weight (grams)"
 
+msgid "Weight (kg)"
+msgstr "Weight (kg)"
+
 msgid "Weight information for shipping calculations"
 msgstr "Weight information for shipping calculations"
 
@@ -20645,6 +20911,9 @@ msgstr "What checkout charges for the cart with the choices made so far, compute
 msgid "What each attached coupon does for this cart right now: the money it takes off, the free shipping or gift it earns, or why the engine refuses it. A code that would change nothing is refused, so exactly one of the four holds per entry."
 msgstr "What each attached coupon does for this cart right now: the money it takes off, the free shipping or gift it earns, or why the engine refuses it. A code that would change nothing is refused, so exactly one of the four holds per entry."
 
+msgid "What each picture shows, with | between them, in the order of the pictures."
+msgstr "What each picture shows, with | between them, in the order of the pictures."
+
 msgid "What happened"
 msgstr "What happened"
 
@@ -20663,6 +20932,12 @@ msgstr "What is kept."
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 
+msgid "What it holds"
+msgstr "What it holds"
+
+msgid "What it is"
+msgstr "What it is"
+
 msgid "What it receives and why"
 msgstr "What it receives and why"
 
@@ -20677,6 +20952,9 @@ msgstr "What made the statement refunded: its settled refunds, or staff confirmi
 
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
+
+msgid "What one unit costs you, without VAT."
+msgstr "What one unit costs you, without VAT."
 
 msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 msgstr "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
@@ -21050,6 +21328,9 @@ msgstr "Wholesale"
 msgid "Wholesale feature"
 msgstr "Wholesale feature"
 
+msgid "Wholesale prices"
+msgstr "Wholesale prices"
+
 msgid "Wholesale prices for a set of products"
 msgstr "Wholesale prices for a set of products"
 
@@ -21092,14 +21373,26 @@ msgstr "Why this tenant is suspended: 'manual' for operator action, 'billing' fo
 msgid "Width"
 msgstr "Width"
 
+msgid "Width (cm)"
+msgstr "Width (cm)"
+
 msgid "Window"
 msgstr "Window"
 
 msgid "Wishlist"
 msgstr "Wishlist"
 
+msgid "With VAT and before the discount. It follows from the price."
+msgstr "With VAT and before the discount. It follows from the price."
+
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
+
+msgid "With a comma between them."
+msgstr "With a comma between them."
+
+msgid "With the cost price"
+msgstr "With the cost price"
 
 msgid "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
 msgstr "With your consent: how you use the pages (clicks, scrolling, movements) and an identifier of your device."
@@ -21118,6 +21411,9 @@ msgstr "With your consent: the pages you view, an identifier of your device and,
 
 msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
 msgstr "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
+
+msgid "With | between them. Write \\| for a | that is part of a tag."
+msgstr "With | between them. Write \\| for a | that is part of a tag."
 
 msgid "Withdraw from a gift card purchase"
 msgstr "Withdraw from a gift card purchase"
@@ -21172,6 +21468,12 @@ msgstr "Withdrawing your consent does not affect the lawfulness of what was sent
 
 msgid "Withdrawn At"
 msgstr "Withdrawn At"
+
+msgid "Without GTIN and MPN"
+msgstr "Without GTIN and MPN"
+
+msgid "Without VAT and before the discount."
+msgstr "Without VAT and before the discount."
 
 msgid "Without a category"
 msgstr "Without a category"
@@ -21324,6 +21626,9 @@ msgstr "You are signed in and asked to confirm it is you. Enter this code in you
 #, python-format
 msgid "You can also exercise your right of withdrawal online at %(link)s. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay."
 msgstr "You can also exercise your right of withdrawal online at %(link)s. If you use this online feature, we will send you an acknowledgement of receipt of the withdrawal on a durable medium (e.g. by email), including its content and the date and time of its submission, without undue delay."
+
+msgid "You can leave this page. An email tells you when the file is ready."
+msgstr "You can leave this page. An email tells you when the file is ready."
 
 msgid "You can only delete your own account."
 msgstr "You can only delete your own account."
@@ -21516,6 +21821,9 @@ msgstr "Your business's legal details are missing"
 msgid "Your cart has changed since its total was shown. Review your order and place it again."
 msgstr "Your cart has changed since its total was shown. Review your order and place it again."
 
+msgid "Your catalogue file is ready"
+msgstr "Your catalogue file is ready"
+
 msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
 msgstr "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
 
@@ -21608,6 +21916,9 @@ msgstr "Your order status has been updated."
 
 msgid "Your own API key for the chosen AI provider. Stored encrypted and never shown again after saving. Leave empty to disable AI features."
 msgstr "Your own API key for the chosen AI provider. Stored encrypted and never shown again after saving. Leave empty to disable AI features."
+
+msgid "Your own code of the product. No two products have the same."
+msgstr "Your own code of the product. No two products have the same."
 
 msgid "Your own sender address, e.g. orders@your-domain.gr. It takes effect only once the platform ticks From Email Verified, which happens after your domain is authenticated on the mail relay. Until then mail goes out from the platform address with your store name as the display name. Set Contact Email too: that is the reply-to address customers actually reach you on."
 msgstr "Your own sender address, e.g. orders@your-domain.gr. It takes effect only once the platform ticks From Email Verified, which happens after your domain is authenticated on the mail relay. Until then mail goes out from the platform address with your store name as the display name. Set Contact Email too: that is the reply-to address customers actually reach you on."
@@ -21843,10 +22154,6 @@ msgid "[{site}] Payment {payment_id} has no order"
 msgstr "[{site}] Payment {payment_id} has no order"
 
 #, python-brace-format
-msgid "[{site}] Price drop: {name} is now at your target"
-msgstr "[{site}] Price drop: {name} is now at your target"
-
-#, python-brace-format
 msgid "[{site}] Refund failed for order {order_id}"
 msgstr "[{site}] Refund failed for order {order_id}"
 
@@ -21883,6 +22190,10 @@ msgid "[{site}] Your business account has been approved"
 msgstr "[{site}] Your business account has been approved"
 
 #, python-brace-format
+msgid "[{site}] Your catalogue file is ready"
+msgstr "[{site}] Your catalogue file is ready"
+
+#, python-brace-format
 msgid "[{site}] Your gift card expires soon"
 msgstr "[{site}] Your gift card expires soon"
 
@@ -21913,6 +22224,10 @@ msgstr "[{site}] {headline}"
 #, python-brace-format
 msgid "[{site}] {name} is back in stock"
 msgstr "[{site}] {name} is back in stock"
+
+#, python-brace-format
+msgid "[{site}] {name} is now at your target price"
+msgstr "[{site}] {name} is now at your target price"
 
 #, python-brace-format
 msgid "[{site}] {provider} dispute lost — Order #{order_id}"
@@ -22537,9 +22852,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Clocked Schedules"
 #~ msgstr "Clocked Schedules"
-
-#~ msgid "Column"
-#~ msgstr "Column"
 
 #, python-format
 #~ msgid "Column #%(id)s"
@@ -23378,6 +23690,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The selected locker is not in the delivery country."
 #~ msgstr "The selected locker is not in the delivery country."
+
+#~ msgid "The selected payment method cannot be paid with a card on this page."
+#~ msgstr "The selected payment method cannot be paid with a card on this page."
 
 #~ msgid "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."
 #~ msgstr "The storefront's page title and meta description for this page. Left empty, the page keeps its built-in title and the store description."

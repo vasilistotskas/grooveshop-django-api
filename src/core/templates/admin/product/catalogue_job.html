@@ -1,0 +1,42 @@
+{% load i18n unfold %}
+{% comment %}
+How far a catalogue job is, and its download (``CatalogueJobAdmin``). While the
+job runs the card asks for itself again; one that ended does not.
+{% endcomment %}
+<div id="catalogue-job" class="mb-6" role="status"
+     {% if job.is_unfinished %}hx-get="{{ request.path }}" hx-trigger="every 3s" hx-select="#catalogue-job" hx-target="#catalogue-job" hx-swap="outerHTML"{% endif %}>
+    {% component "unfold/components/card.html" with title=job.get_status_display %}
+        {% if job.is_unfinished %}
+            {% blocktrans asvar progress_title with done=job.done total=job.total trimmed %}{{ done }} of {{ total }} products{% endblocktrans %}
+            {% component "unfold/components/progress.html" with title=progress_title value=percent %}{% endcomponent %}
+            {% component "unfold/components/text.html" with class="mt-4" %}{% trans "You can leave this page. An email tells you when the file is ready." %}{% endcomponent %}
+        {% elif job.is_downloadable %}
+            {% component "unfold/components/text.html" with class="mb-4" %}
+                {% blocktrans count counter=job.done with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}
+                    {{ counter }} product. You can download the file until {{ until }}.
+                {% plural %}
+                    {{ counter }} products. You can download the file until {{ until }}.
+                {% endblocktrans %}
+            {% endcomponent %}
+            {% if job.texts_left_out %}
+                {% component "unfold/components/text.html" with class="mb-4" %}
+                    {% blocktrans count counter=job.texts_left_out trimmed %}
+                        {{ counter }} text is longer than an Excel cell can hold, so its cell is empty. A CSV has it whole, for programs other than Excel.
+                    {% plural %}
+                        {{ counter }} texts are longer than an Excel cell can hold, so their cells are empty. A CSV has them whole, for programs other than Excel.
+                    {% endblocktrans %}
+                {% endcomponent %}
+            {% endif %}
+            {% if may_download %}
+                {% url "admin:product_cataloguejob_download" job.uuid as download_url %}
+                {% component "unfold/components/button.html" with href=download_url icon="download" %}{% trans "Download" %}{% endcomponent %}
+            {% else %}
+                {% component "unfold/components/text.html" %}{% trans "The file has the cost prices, so only an owner can download it." %}{% endcomponent %}
+            {% endif %}
+        {% elif job.status == "FAILED" %}
+            {% component "unfold/components/text.html" %}{{ job.get_error_code_display }} {% trans "Export the products again." %}{% endcomponent %}
+        {% else %}
+            {% component "unfold/components/text.html" %}{% trans "Files are deleted after 7 days. Export the products again." %}{% endcomponent %}
+        {% endif %}
+    {% endcomponent %}
+</div>

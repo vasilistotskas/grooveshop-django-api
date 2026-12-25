@@ -9,6 +9,7 @@ from product.admin import (  # noqa: F401
     attribute,
     attribute_value,
     brand,
+    catalogue_job,
     category,
     category_image,
     favourite,

@@ -54,7 +54,8 @@ class TestTheTypes:
             t.key
             for t in registry.types_for(Owner.STORE)
             if t.audience is Audience.STORE_STAFF
-        } - {SUPPRESSED_KEY, CHECK_KEY}
+            # Mail to the one staff member it is about.
+        } - {SUPPRESSED_KEY, CHECK_KEY, "team.catalogue_file_ready"}
 
         assert to_inboxes == staff_alerts
         assert {"team.new_order", "team.contact_message"} <= to_inboxes

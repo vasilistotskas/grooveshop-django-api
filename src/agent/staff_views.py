@@ -575,9 +575,11 @@ class StaffAgentReviewsView(StaffAgentAPIView):
         tags=_TAGS,
     )
     def get(self, request: Request) -> Response:
-        reviews = ProductReview.objects.select_related(
-            "product"
-        ).prefetch_related("translations", "product__translations")
+        reviews = (
+            ProductReview.objects.with_answer()
+            .select_related("product")
+            .prefetch_related("translations", "product__translations")
+        )
         status = request.query_params.get("status")
         if status:
             if status not in ReviewStatus.values:
@@ -602,6 +604,14 @@ class StaffAgentReviewsView(StaffAgentAPIView):
                     "comment", any_language=True
                 )
                 or "",
+                "answer": (
+                    review.store_answer.text if review.store_answer else ""
+                ),
+                "answered_at": (
+                    review.store_answer.created_at
+                    if review.store_answer
+                    else None
+                ),
             }
             for review in reviews.order_by("-created_at")[: _limit(request)]
         ]

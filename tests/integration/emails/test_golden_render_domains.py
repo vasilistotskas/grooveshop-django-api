@@ -53,16 +53,20 @@ from giftcard.tasks import (
 )
 from order.tasks.periodic import send_checkout_abandonment_emails
 from page_config.models import LegalDocumentVersion
+from product.enum.review import ReviewStatus
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.models.image import ProductImage
 from product.models.product import Product
+from product.models.review_answer import ReviewAnswer
 from product.tasks import (
     check_low_stock_products,
     send_product_alert_confirmation,
     send_product_alert_price_drop,
     send_product_alert_restock,
+    send_review_answer_notice,
 )
 from scheduler.models import PeriodicTask
 from tests.utils.checkout_reminders import (
@@ -277,6 +281,24 @@ class TestProductEmails:
         send_product_alert_price_drop.run(product.pk, 25.5)
 
         assert_sent("product_price_drop_alert_offer", language)
+
+    def test_the_store_answered_a_review(self, language):
+        review = ProductReviewFactory(
+            product=named_product(id=700_001, slug="wireless-earbuds"),
+            user=customer(language),
+            status=ReviewStatus.TRUE,
+            notify_on_answer=True,
+        )
+        ReviewAnswer.objects.create(
+            review=review,
+            text="Thank you, Maria.\nWe sent the maker your <remark>.",
+            language_code="en",
+        )
+        mail.outbox.clear()
+
+        send_review_answer_notice.run(review.pk)
+
+        assert_sent("product_review_answered", language)
 
     def test_alert_confirmation_for_a_guest(self, language):
         product = named_product(id=700_001, slug="wireless-earbuds", stock=0)

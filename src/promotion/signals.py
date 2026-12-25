@@ -22,9 +22,7 @@ the nightly Meilisearch sync repairs it.
 
 from __future__ import annotations
 
-from datetime import timedelta
-
-from django.db.models import Count, Max, Q
+from django.db.models import Count
 from django.db.models.signals import (
     m2m_changed,
     post_delete,
@@ -104,11 +102,6 @@ for _through in _SCOPE_THROUGHS:
     )
 
 
-#: How long after a cancel the receiver of it may still run. A use made in
-#: between must not hide that the limit had been reached.
-_SETTLE = timedelta(minutes=10)
-
-
 def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
     """The promotion's total usage limit and the uses it counts, or ``None``
     without a limit. ``publicly_listable`` stops advertising a promotion once
@@ -129,19 +122,20 @@ def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
     )
 
 
-def _had_reached(promotion_id: int, limit: int, used: int) -> bool:
-    """Whether the promotion was at its limit before uses were given back.
+def _had_reached(promotion_id: int, limit: int, used: int, order) -> bool:
+    """Whether the promotion was at its limit when *order* gave its use back,
+    or has been since.
 
-    Uses grow only when one is made, and none is made at the limit. So the
-    most there were since is what there was at the newest one: the uses of
-    now and those given back after it. This holds however many orders are
-    canceled at once, and however many were canceled before it.
+    Every use there was at any moment from that cancel on is still counted
+    now, or was given back at the cancel or after it. So together they are at
+    least the most there were, never less, however late this runs and whatever
+    was used meanwhile. Of several orders canceled at once the first one
+    counts them all. A use given back before it is no part of this.
     """
-    rows = PromotionRedemption.objects.filter(promotion_id=promotion_id)
-    newest = rows.aggregate(newest=Max("created_at"))["newest"]
-    given_back = rows.filter(closed_unpaid_q("order__")).filter(
-        Q(order__status_updated_at__isnull=True)
-        | Q(order__status_updated_at__gte=newest - _SETTLE)
+    given_back = PromotionRedemption.objects.filter(
+        closed_unpaid_q("order__"),
+        promotion_id=promotion_id,
+        order__status_updated_at__gte=order.status_updated_at,
     )
     return used + given_back.count() >= limit
 
@@ -195,7 +189,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
         if row is None or row[1] >= row[0]:
             continue
         queue_refresh(promotion_ids=[promotion_id])
-        if _had_reached(promotion_id, *row):
+        if _had_reached(promotion_id, *row, order):
             announce_listing_change([promotion_id])
 
 

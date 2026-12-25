@@ -40,7 +40,11 @@ is COPIED here:
 * ``templates``: ``test/fixtures/builder/template-cases.json`` -> ``tests/
   fixtures/builder/template-cases.json``, pages with and without their anchor:
   what the storefront draws (``withPageAnchor``) and what ``builder.anchors``
-  stores or refuses (``tests/unit/builder/test_anchors.py``).
+  stores or refuses (``tests/unit/builder/test_anchors.py``);
+* ``action-cases``: ``test/fixtures/builder/action-cases.json`` -> ``tests/
+  fixtures/builder/action-cases.json``, a button's settings with what it does
+  (a link or an action, never both) and whether a save takes them
+  (``tests/unit/builder/test_button_actions.py``).
 
 It also answers a store's redirects, by rules ``redirects.paths`` shares:
 
@@ -139,6 +143,13 @@ SOURCES: tuple[Source, ...] = (
         STOREFRONT,
         "test/fixtures/builder/template-cases.json",
         "tests/fixtures/builder/template-cases.json",
+        "blob",
+    ),
+    Source(
+        "action-cases",
+        STOREFRONT,
+        "test/fixtures/builder/action-cases.json",
+        "tests/fixtures/builder/action-cases.json",
         "blob",
     ),
     Source(

@@ -7,7 +7,6 @@ not pick out its row alone is written as its number.
 
 from __future__ import annotations
 
-import unicodedata
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Sequence
 
@@ -21,11 +20,6 @@ SEVERAL = _(
     "of the one you mean instead of its name, for example %(first)s."
 )
 NO_SUCH_NUMBER = _("Your store has no %(number)s here.")
-
-
-def _key(name: str) -> str:
-    """*name* whichever way its accents were typed."""
-    return unicodedata.normalize("NFC", tidy(name))
 
 
 class Names:
@@ -48,7 +42,7 @@ class Names:
         self._any_case: dict[str, list[int]] = defaultdict(list)
         self._folded: dict[str, str] = {}
         for pk, names in rows:
-            keys = [_key(name) for name in names]
+            keys = [tidy(name) for name in names]
             shown = next(filter(None, keys), "")
             self._shown[pk] = shown
             for level, key in enumerate([shown, *keys[1:]]):
@@ -76,11 +70,19 @@ class Names:
 
     def named(self, name: str) -> list[int]:
         """Every row *name* can mean."""
-        key = _key(name)
+        key = tidy(name)
         for level in self._levels:
             if found := level.get(key):
                 return found
         return self._any_case.get(key.casefold(), [])
+
+    def shown(self, pk: int) -> str:
+        """The name of the row *pk*, whether or not others have it too."""
+        return self._shown[pk]
+
+    def alike(self, name: str) -> list[int]:
+        """As ``named``, else the rows of the name that is ``near`` it."""
+        return self.named(name) or self.named(self.near(name))
 
     def written(self, pk: int) -> Name:
         """What a file calls the row *pk*."""
@@ -90,7 +92,7 @@ class Names:
     def near(self, name: str) -> str:
         """The name of a row that *name* is but for its accents or its letter
         case, if there is one."""
-        return self._folded.get(fold(_key(name)), "")
+        return self._folded.get(fold(tidy(name)), "")
 
     def pick(self, name: Name) -> int | None:
         """The row *name* means; ``None`` when none has it. Raises

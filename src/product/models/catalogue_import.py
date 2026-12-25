@@ -202,6 +202,8 @@ class CatalogueImportRow(models.Model):
     may_alert = models.BooleanField(_("Can send an alert"), default=False)
     # {column: [before, after]}, as cells hold them.
     changes = models.JSONField(_("Changes"), default=dict)
+    # {column: before}, of those that name other rows, by their numbers.
+    by_number = models.JSONField(_("Before, by number"), null=True)
     # The price with VAT, [before, after], when the row touches it.
     with_vat = models.JSONField(_("Price with VAT"), null=True)
     # The columns of ``changes`` that Apply left as they were.

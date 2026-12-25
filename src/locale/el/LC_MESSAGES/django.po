@@ -2862,6 +2862,9 @@ msgstr "Πριν από την πρώτη υπενθύμιση, το κατάσ�
 msgid "Before this campaign can be sent"
 msgstr "Πριν μπορέσει να σταλεί η καμπάνια"
 
+msgid "Before, by number"
+msgstr "Πριν, με τους αριθμούς"
+
 msgid "Benefit"
 msgstr "Όφελος"
 
@@ -5677,6 +5680,10 @@ msgstr "Κάθε παράδειγμα μπορεί να έχει το πολύ %
 
 msgid "Each example must be text."
 msgstr "Κάθε παράδειγμα πρέπει να είναι κείμενο."
+
+#, python-format
+msgid "Each is written as the file has it, as its name in your store's language (%(language)s)."
+msgstr "Καθένα γράφεται όπως το έχει το αρχείο, ως το όνομά του στη γλώσσα του καταστήματός σας (%(language)s)."
 
 #, python-format
 msgid "Each never-translate term may be at most %(limit)s characters."
@@ -9456,6 +9463,9 @@ msgstr "Συγκρούεται με δεδομένα που έχει ήδη το
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα σας περιμένουν ακόμη στο καλάθι σας."
+
+msgid "It needs more memory than an import may take. Your store may have too many tags, categories, brands or attributes."
+msgstr "Χρειάζεται περισσότερη μνήμη από όση επιτρέπεται σε μια εισαγωγή. Το κατάστημά σας μπορεί να έχει υπερβολικά πολλές ετικέτες, κατηγορίες, μάρκες ή χαρακτηριστικά."
 
 msgid "It stays hidden from readers until you approve it."
 msgstr "Παραμένει κρυμμένο από τους αναγνώστες μέχρι να το εγκρίνετε."
@@ -18194,6 +18204,10 @@ msgid_plural "The file would create %(counter)s products."
 msgstr[0] "Το αρχείο θα δημιουργούσε %(counter)s προϊόν."
 msgstr[1] "Το αρχείο θα δημιουργούσε %(counter)s προϊόντα."
 
+#, python-format
+msgid "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
+msgstr "Το αρχείο θα δημιουργούσε πάνω από %(limit)d μάρκες, ετικέτες, κατηγορίες, χαρακτηριστικά και τιμές. Δείτε αν κάθε στήλη έχει αυτό που λέει το όνομά της, ή κάντε την εισαγωγή σε μέρη."
+
 msgid "The first row must name the columns, and one of them must be sku or external_reference."
 msgstr "Η πρώτη γραμμή πρέπει να έχει τα ονόματα των στηλών, και μία από αυτές πρέπει να είναι sku ή external_reference."
 
@@ -21591,8 +21605,8 @@ msgstr "Το ποσό που οφείλει ο πελάτης για την πα
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "Το μέρος του συνόλου που εξοφλούν οι δωροκάρτες· είναι πληρωμή και εφαρμόζονται τελευταίες."
 
-msgid "What the import creates stays: products, categories and other names. You can hide or delete them by hand."
-msgstr "Ό,τι δημιουργεί η εισαγωγή μένει: προϊόντα, κατηγορίες και άλλα ονόματα. Μπορείτε να τα κρύψετε ή να τα διαγράψετε με το χέρι."
+msgid "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
+msgstr "Ό,τι δημιουργεί η εισαγωγή μένει: προϊόντα, κατηγορίες και άλλα ονόματα, και οι νέοι τίτλοι των ομάδων παραλλαγών. Μπορείτε να τα κρύψετε, να τα διαγράψετε ή να τα αλλάξετε με το χέρι."
 
 msgid "What the import would also create or rename"
 msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε η εισαγωγή"

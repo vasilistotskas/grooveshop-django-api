@@ -404,6 +404,7 @@ def _write_rows(this: CatalogueImport, checked: Sequence[Checked]) -> None:
             problems=[_as_json(problem) for problem in row.problems],
             may_alert=row.alerts,
             with_vat=row.with_vat,
+            by_number=row.by_number or None,
         )
         for row in checked
     )
@@ -595,7 +596,27 @@ def start_applying(
 
 def apply_chunk(job_id: int) -> bool:
     """Make the next names the rows need or, with all of them made, apply the
-    next rows. Returns whether there may be more."""
+    next rows. Returns whether there may be more. Ends an import that needs
+    more memory than one may take: it reads every name the store has."""
+    try:
+        with at_most_more(settings.CATALOGUE_IMPORT_MAX_MEMORY_BYTES):
+            return _apply_chunk(job_id)
+    except MemoryError:
+        logger.warning(
+            "Catalogue import %s was ended: it needs too much memory", job_id
+        )
+        end(
+            job_id,
+            CatalogueJobError.UNEXPECTED,
+            refusal=gettext(
+                "It needs more memory than an import may take. Your store may "
+                "have too many tags, categories, brands or attributes."
+            ),
+        )
+        return False
+
+
+def _apply_chunk(job_id: int) -> bool:
     this = (
         CatalogueImport.objects.select_related("job")
         .filter(job=job_id, job__status=CatalogueJobStatus.APPLYING)

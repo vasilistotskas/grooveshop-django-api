@@ -10,6 +10,7 @@ from itertools import takewhile
 from typing import IO, Any
 
 from django import urls
+from django.conf import settings
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
@@ -29,10 +30,12 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
+from core.utils.i18n import store_language
 from product.catalogue import cells, given_back, imports
 from product.catalogue.cells import Stored
 from product.catalogue.checking import COST, GROSS, KINDS
 from product.catalogue.columns import COLUMNS
+from product.catalogue.relations import GROUP
 from product.enum.catalogue import (
     CatalogueFileFormat,
     CatalogueJobKind,
@@ -48,6 +51,7 @@ from product.models.catalogue_import import (
 )
 from product.models.catalogue_job import IMPORT_PERMISSION, CatalogueJob
 from product.models.product import COST_PRICE_PERMISSION, Product
+from product.models.variant_group import ProductVariantGroup
 from product.tasks import apply_catalogue_import
 from tenant import celery as tenant_celery
 
@@ -255,6 +259,14 @@ class CatalogueImportPage:
                 "rows": list(self._shown(page.object_list, may_see_cost)),
                 "names": names,
                 "named": [self._shown_name(name) for name in names],
+                # A group only has the titles that the file gives it.
+                "new_names": this.names.exclude(
+                    kind=CatalogueNameKind.GROUP
+                ).exists(),
+                "names_language": dict(settings.LANGUAGES)[store_language()],
+                "new_categories": this.names.filter(
+                    kind=CatalogueNameKind.CATEGORY
+                ).exists(),
                 "changes_something": this.to_apply > 0
                 or names.paginator.count > 0,
                 "may_apply": may_see_cost or not job.with_cost_price,
@@ -376,6 +388,7 @@ class CatalogueImportPage:
             .only("id")
             .prefetch_related("translations")
         }
+        titles = self._group_titles(rows)
         for row in rows:
             product = products.get(row.product_id)
             yield {
@@ -387,7 +400,13 @@ class CatalogueImportPage:
                     "admin:product_product_change", args=[product.pk]
                 ),
                 "changes": [
-                    self._shown_change(key, change, may_see_cost)
+                    self._shown_change(
+                        key,
+                        [titles.get(value, value) for value in change]
+                        if key == GROUP
+                        else change,
+                        may_see_cost,
+                    )
                     | {"is_new": row.action == CatalogueRowAction.CREATE}
                     for key, change in self._with_gross(row)
                 ],
@@ -403,6 +422,30 @@ class CatalogueImportPage:
                     for problem in row.problems
                 ],
             }
+
+    @staticmethod
+    def _group_titles(rows: list[CatalogueImportRow]) -> dict[Stored, str]:
+        """The cell of each group the *rows* name by its number, with its
+        title beside it: a file of another store can mean another one."""
+        named = {
+            cell: name.id
+            for row in rows
+            for cell in row.changes.get(GROUP, ())
+            if isinstance(name := cells.NAME_OR_NUMBER.read(cell), cells.Ref)
+        }
+        groups = ProductVariantGroup.objects.prefetch_related(
+            "translations"
+        ).in_bulk(named.values())
+        return {
+            cell: f"{cell} ({title})"
+            for cell, pk in named.items()
+            if pk in groups
+            and (
+                title := groups[pk].safe_translation_getter(
+                    "name", any_language=True
+                )
+            )
+        }
 
     @staticmethod
     def _with_gross(

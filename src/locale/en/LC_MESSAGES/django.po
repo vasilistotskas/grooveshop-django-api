@@ -2856,6 +2856,9 @@ msgstr "Before the first reminder, the store sends you an email that tells you o
 msgid "Before this campaign can be sent"
 msgstr "Before this campaign can be sent"
 
+msgid "Before, by number"
+msgstr "Before, by number"
+
 msgid "Benefit"
 msgstr "Benefit"
 
@@ -5671,6 +5674,10 @@ msgstr "Each example may be at most %(limit)s characters."
 
 msgid "Each example must be text."
 msgstr "Each example must be text."
+
+#, python-format
+msgid "Each is written as the file has it, as its name in your store's language (%(language)s)."
+msgstr "Each is written as the file has it, as its name in your store's language (%(language)s)."
 
 #, python-format
 msgid "Each never-translate term may be at most %(limit)s characters."
@@ -9447,6 +9454,9 @@ msgstr "It conflicts with data the store already holds. Ask for it again."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
+
+msgid "It needs more memory than an import may take. Your store may have too many tags, categories, brands or attributes."
+msgstr "It needs more memory than an import may take. Your store may have too many tags, categories, brands or attributes."
 
 msgid "It stays hidden from readers until you approve it."
 msgstr "It stays hidden from readers until you approve it."
@@ -18190,6 +18200,10 @@ msgid_plural "The file would create %(counter)s products."
 msgstr[0] "The file would create %(counter)s product."
 msgstr[1] "The file would create %(counter)s products."
 
+#, python-format
+msgid "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
+msgstr "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
+
 msgid "The first row must name the columns, and one of them must be sku or external_reference."
 msgstr "The first row must name the columns, and one of them must be sku or external_reference."
 
@@ -21587,8 +21601,8 @@ msgstr "What the customer owes for the order, fixed at creation: lines and extra
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "What the gift cards settle of the total; they are payment, applied last."
 
-msgid "What the import creates stays: products, categories and other names. You can hide or delete them by hand."
-msgstr "What the import creates stays: products, categories and other names. You can hide or delete them by hand."
+msgid "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
+msgstr "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
 
 msgid "What the import would also create or rename"
 msgstr "What the import would also create or rename"

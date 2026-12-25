@@ -75,7 +75,7 @@ class Known:
         """The title of every variant group in each language."""
         return {
             group.pk: {
-                code: cells.plain(translated(group, "name", code))
+                code: cells.tidy(translated(group, "name", code))
                 for code, _name in settings.LANGUAGES
             }
             for group in ProductVariantGroup.objects.order_by(
@@ -127,7 +127,7 @@ class Known:
                     CatalogueNameKind.CATEGORY,
                     upto,
                     cells.tidy(label),
-                    names.near(upto),
+                    names.near(upto) or self.shared.near_path(levels[:depth]),
                 )
         return whole
 
@@ -245,6 +245,13 @@ class Relation:
         """*value* as its cell is written."""
         raise NotImplementedError
 
+    def refs(self, value: Any) -> Any:
+        """As ``called``, with the number of each row for its name."""
+        raise NotImplementedError
+
+    def numbered(self, value: Any) -> Stored:
+        return cells.stored(self.kind.write(self.refs(value)))
+
     def of(self, product: Product, value: Any) -> Any:
         """What *product* has where *value* would go."""
         raise NotImplementedError
@@ -279,6 +286,9 @@ class Category(Relation):
             return cells.PATH.read(value)
         return self.known.shared.path(value)
 
+    def refs(self, value: int | None) -> list[Name]:
+        return [] if value is None else [Ref(value)]
+
     def of(self, product: Product, value: Any) -> int | None:
         return product.category_id
 
@@ -297,6 +307,9 @@ class Brand(Relation):
         if value is None:
             return None
         return _called(self.known.shared.brands, value)
+
+    def refs(self, value: int | None) -> Name | None:
+        return None if value is None else Ref(value)
 
     def of(self, product: Product, value: Any) -> int | None:
         return product.brand_id
@@ -333,6 +346,9 @@ class Tags(Relation):
     def called(self, value: Iterable[Found]) -> list[Name]:
         return [_called(self.known.shared.tags, tag) for tag in value]
 
+    def refs(self, value: Iterable[int]) -> list[Name]:
+        return [Ref(tag) for tag in value]
+
     def of(self, product: Product, value: Any) -> tuple[Found, ...]:
         return _in_order(
             {item.tag_id for item in product.tags.all()},
@@ -362,6 +378,18 @@ class Attributes(Relation):
         self, value: Iterable[tuple[Found, Iterable[Found]]]
     ) -> list[tuple[Name, list[Name]]]:
         return self.known.attribute_names(value)
+
+    def refs(
+        self, value: Iterable[tuple[Found, Iterable[int]]]
+    ) -> list[tuple[Name, list[Name]]]:
+        # One that is to be made has no number yet, and no value here.
+        return [
+            (
+                Ref(attribute) if isinstance(attribute, int) else attribute,
+                [Ref(each) for each in values],
+            )
+            for attribute, values in value
+        ]
 
     def of(
         self, product: Product, value: Collection[tuple[Found, Any]]

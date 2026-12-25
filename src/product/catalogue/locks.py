@@ -17,7 +17,7 @@ from product.models.catalogue_job import CatalogueJob
 LOCK_WAIT_MS = 3000
 
 #: What is not about the one name or row, and stops the chunk.
-NOT_ABOUT_ONE = (SoftTimeLimitExceeded, *TRANSIENT_ERRORS)
+NOT_ABOUT_ONE = (SoftTimeLimitExceeded, MemoryError, *TRANSIENT_ERRORS)
 
 
 def goes_on(this: CatalogueImport) -> bool:

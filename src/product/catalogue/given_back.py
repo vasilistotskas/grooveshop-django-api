@@ -214,7 +214,8 @@ def _write(
     """Write the columns ``keys_of(row)`` of each of *rows* with the *value*
     of its change that is asked for, 0 the one before and 1 the one after.
     The other one of a stock is its ``stock_exported``: a sale since then is
-    warned of."""
+    warned of. What was before names other rows by their numbers, as one can
+    have been given another name since."""
     used = {
         key
         for row in rows.only("changes", "left", "state", "action").iterator()
@@ -235,9 +236,10 @@ def _write(
             remarks: list[str] = []
             for key in keys_of(row):
                 change = row.changes[key]
-                given[key], remark = _to_set(
-                    key, change[value], change[1 - value]
-                )
+                kept = change[value]
+                if value == 0:
+                    kept = (row.by_number or {}).get(key, kept)
+                given[key], remark = _to_set(key, kept, change[1 - value])
                 if remark:
                     remarks.append(f"{key}: {remark}")
             if STOCK in given:

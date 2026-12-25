@@ -9,6 +9,7 @@ back as ``\\n`` and a control character is gone.
 from __future__ import annotations
 
 import re
+import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
@@ -200,8 +201,9 @@ def _read_flag(cell: Cell) -> bool | None:
 
 
 def tidy(name: str) -> str:
-    """*name* as a list of names keeps it: one space for each run of them."""
-    return " ".join(plain(name).split())
+    """*name* as a list of names keeps it: one space for each run of them,
+    and each accent in one way, as a Mac types some apart from their letter."""
+    return unicodedata.normalize("NFC", " ".join(plain(name).split()))
 
 
 def _escaped(name: Name, separators: str) -> str:

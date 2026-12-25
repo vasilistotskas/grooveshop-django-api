@@ -65,6 +65,9 @@ for itself again.
     {% if named %}
         {% if this.applied_at %}{% trans "Beside the products" as names_title %}{% else %}{% trans "What the import would also create or rename" as names_title %}{% endif %}
         {% component "unfold/components/card.html" with title=names_title %}
+            {% if new_names %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% trans names_language as language %}{% blocktrans trimmed %}Each is written as the file has it, as its name in your store's language ({{ language }}).{% endblocktrans %}{% endcomponent %}
+            {% endif %}
             <div class="overflow-x-auto">
                 <table class="text-left text-sm w-full">
                     <thead>
@@ -111,7 +114,7 @@ for itself again.
     {% if job.status == "REVIEW" and changes_something %}
         {% trans "Apply the changes" as apply_title %}
         {% component "unfold/components/card.html" with title=apply_title %}
-            {% if this.to_create %}
+            {% if this.to_create or new_categories %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% if this.publish_new %}{% trans "New products and categories appear in the store at once." %}{% else %}{% trans "New products and categories stay hidden until you show them." %}{% endif %}{% endcomponent %}
             {% endif %}
             {% if this.may_alert %}
@@ -121,7 +124,7 @@ for itself again.
                 {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
             {% elif may_apply %}
                 {% if this.to_create or named %}
-                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "What the import creates stays: products, categories and other names. You can hide or delete them by hand." %}{% endcomponent %}
+                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand." %}{% endcomponent %}
                 {% endif %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history." %}{% endcomponent %}
                 <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">

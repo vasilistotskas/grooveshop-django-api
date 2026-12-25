@@ -67,6 +67,8 @@ class Shared:
 
     #: Each by its whole path, as ``cells.PATH`` writes it.
     categories: Names = field(default_factory=Names)
+    #: The id of a category, or ``None`` for the top, to those right under it.
+    under: dict[int | None, Names] = field(default_factory=dict)
     brands: Names = field(default_factory=Names)
     attributes: Names = field(default_factory=Names)
     #: Attribute id to its values.
@@ -91,17 +93,16 @@ class Shared:
         ):
             values[row.attribute_id].append((row.pk, names))
             attribute_of[row.pk] = row.attribute_id
+        # In ``lft`` order: a parent comes before its children.
+        categories = list(
+            named(ProductCategory.objects.order_by("tree_id", "lft"), "name")
+        )
+        under: dict[int | None, list[tuple[int, list[str]]]] = defaultdict(list)
+        for row, names in categories:
+            under[row.parent_id].append((row.pk, names))
         return cls(
-            # A tree's rows in ``lft`` order: a parent comes before its
-            # children.
-            categories=Names(
-                _paths(
-                    named(
-                        ProductCategory.objects.order_by("tree_id", "lft"),
-                        "name",
-                    )
-                )
-            ),
+            categories=Names(_paths(categories)),
+            under={pk: Names(rows) for pk, rows in under.items()},
             brands=Names(
                 (
                     (pk, [name])
@@ -158,6 +159,19 @@ class Shared:
             (pk, self.values[pk].in_order(groups[pk]))
             for pk in self.attributes.in_order(groups)
         ]
+
+    def near_path(self, levels: Iterable[str]) -> str:
+        """The path of the category that *levels* name when each may be in
+        another language than the one before, or differ in its accents or its
+        letter case; ``""`` when there is none, or more than one."""
+        found: int | None = None
+        for label in levels:
+            names = self.under.get(found)
+            alike = names.alike(label) if names else []
+            if len(alike) != 1:
+                return ""
+            [found] = alike
+        return "" if found is None else str(self.categories.shown(found))
 
     def path(self, category_id: int) -> list[Name]:
         written = self.categories.written(category_id)

@@ -115,6 +115,12 @@ def _made(
         # The rows that need it say so.
         return CatalogueNameState.LEFT, None
     except _Missing as missing:
+        # Staff may have made it since *known* was read, up to 200 names ago.
+        there = _made_since(entry, missing)
+        if len(there) > 1:
+            return CatalogueNameState.LEFT, None
+        if there:
+            return CatalogueNameState.THERE, there[0]
         try:
             with transaction.atomic():
                 made = _create(this, entry, missing)
@@ -188,6 +194,27 @@ def _needed(pk: int | None) -> int:
     return pk
 
 
+def _made_since(entry: CatalogueImportName, missing: _Missing) -> list[int]:
+    """The ids of the rows that have the name now, in whatever language."""
+    name, under = missing.label, missing.under
+    found: Any
+    if entry.kind == CatalogueNameKind.BRAND:
+        found = Brand.objects.filter(name__iexact=name)
+    elif entry.kind == CatalogueNameKind.TAG:
+        found = Tag.objects.filter(translations__label=name)
+    elif entry.kind == CatalogueNameKind.ATTRIBUTE:
+        found = Attribute.objects.filter(translations__name=name)
+    elif entry.kind == CatalogueNameKind.VALUE:
+        found = AttributeValue.objects.filter(
+            attribute_id=under, translations__value=name
+        )
+    else:
+        found = ProductCategory.objects.filter(
+            parent_id=under, translations__name=name
+        )
+    return sorted(set(found.values_list("pk", flat=True)))
+
+
 def _create(
     this: CatalogueImport, entry: CatalogueImportName, missing: _Missing
 ) -> int:
@@ -234,7 +261,7 @@ def _group(
     if group is None:
         return CatalogueNameState.LEFT, None
     now = {
-        text.language_code: cells.plain(text.name or "")
+        text.language_code: cells.tidy(text.name or "")
         for text in group.translations.all()
     }
     wanted = {

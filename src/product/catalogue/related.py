@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from itertools import zip_longest
 from typing import Any
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
@@ -17,6 +18,7 @@ from product.catalogue import cells, groups
 from product.catalogue.cells import CellError, Name, Ref
 from product.catalogue.checked import CLEAR, Checked
 from product.catalogue.columns import COLUMNS
+from product.catalogue.reading import FileRefused
 from product.catalogue.relations import (
     ATTRIBUTES,
     BRAND,
@@ -131,6 +133,15 @@ class Related:
             found = self.new_names.setdefault((kind, name), NewName(near))
             if row.number not in found.rows[-1:]:
                 found.rows.append(row.number)
+        if len(self.new_names) > settings.CATALOGUE_IMPORT_MAX_NEW_NAMES:
+            raise FileRefused(
+                _(
+                    "The file would create more than %(limit)d brands, tags, "
+                    "categories, attributes and values. Look whether each "
+                    "column has what its name says, or import it in parts."
+                )
+                % {"limit": settings.CATALOGUE_IMPORT_MAX_NEW_NAMES}
+            )
         self._wanted.clear()
 
     def _own_names(self, key: str, read: Any) -> Any:
@@ -155,7 +166,8 @@ class Related:
     def relate(
         self, row: Checked, product: Product | None, key: str, read: Any
     ) -> None:
-        """Put the change of a column that names other rows on *row*."""
+        """Put the change of a column that names other rows on *row*. Raises
+        ``FileRefused`` when the file names too many new ones."""
         relation = self._known.relations[key]
         try:
             value = relation.find(
@@ -172,10 +184,9 @@ class Related:
             if value:
                 row.changes[key] = (None, relation.stored(value))
         elif not relation.holds(product, value):
-            row.changes[key] = (
-                relation.stored(relation.of(product, value)),
-                relation.stored(value),
-            )
+            now = relation.of(product, value)
+            row.changes[key] = (relation.stored(now), relation.stored(value))
+            row.by_number[key] = relation.numbered(now)
 
     def highlights(
         self, row: Checked, product: Product | None, values: dict[str, Any]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import NoReturn
 
 from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.internal.userkit import filter_users_by_email
@@ -9,8 +10,11 @@ from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
+lazy from allauth.socialaccount.internal.flows.login import (
+    _login as login_with_provider,
+)
 lazy from allauth.socialaccount.models import SocialAccount
 
 from core.client_ip import client_ip_or_peer
@@ -23,7 +27,7 @@ from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
 from user.models.account import UserAccount
 from user.services import mailbox_proof
 from user.signup_form import record_marketing_refusal
-lazy from user import tasks
+lazy from user import kept_signup, tasks
 
 logger = logging.getLogger(__name__)
 
@@ -144,6 +148,28 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     # Removing the override therefore restores the canonical headless
     # behaviour without weakening MFA enforcement.
 
+    def is_auto_signup_allowed(self, request, sociallogin):
+        """allauth asks as it begins a sign-up with what the provider gave.
+        One whose address needs a code is kept here (``user.kept_signup``) and
+        goes no further."""
+        allowed = super().is_auto_signup_allowed(request, sociallogin)
+        email = kept_signup.address_to_prove(sociallogin) if allowed else None
+        if email is None:
+            return allowed
+        self._keep(request, sociallogin, email)
+
+    def _keep(self, request, sociallogin, email: str) -> NoReturn:
+        self._end(
+            sociallogin,
+            kept_signup.begin(request, email=email, sociallogin=sociallogin),
+        )
+
+    def _end(self, sociallogin, response) -> NoReturn:
+        if sociallogin.is_headless:
+            # Back to the storefront, which asks where the sign-in stands.
+            response = HttpResponseRedirect(sociallogin.state["next"])
+        raise kept_signup.SignupEnded(response)
+
     def save_user(self, request, sociallogin, form=None):
         """Save a provider's new account and hand it the guest data of the
         addresses the provider verified, in one transaction once the
@@ -151,20 +177,35 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
         No proof follows such an address, so the claim commits with the
         account or neither does. So does the refusal of marketing email the
         request carries; a sign-up finished by *form* records it there
-        (``user.signup_form``)."""
+        (``user.signup_form``).
+
+        A sign-up entered with its code at the same moment may have made an
+        account with the address since allauth looked: the provider then signs
+        in to it, as it would a moment later."""
         with transaction.atomic():
-            user = super().save_user(request, sociallogin, form=form)
-            if (
-                not user.language_code
-                or user.language_code == settings.LANGUAGE_CODE
-            ):
-                user.language_code = resolve_request_language(request)
-                user.save(update_fields=["language_code"])
-            mailbox_proof.claim_on_signup(user)
-            # After the claim, which takes the guest orders: a guest's
-            # repeated checkout holds one of them when it refuses.
-            if form is None:
-                record_marketing_refusal(request, user)
+            email = sociallogin.user.email.lower()
+            kept_signup.hold(email)
+            taken = form is None and kept_signup.has_account(email)
+            if not taken:
+                return self._save_new(request, sociallogin, form)
+        sociallogin.lookup()
+        if not sociallogin.is_existing:
+            self._keep(request, sociallogin, email)
+        self._end(sociallogin, login_with_provider(request, sociallogin))
+
+    def _save_new(self, request, sociallogin, form) -> UserAccount:
+        user = super().save_user(request, sociallogin, form=form)
+        if (
+            not user.language_code
+            or user.language_code == settings.LANGUAGE_CODE
+        ):
+            user.language_code = resolve_request_language(request)
+            user.save(update_fields=["language_code"])
+        mailbox_proof.claim_on_signup(user)
+        # After the claim, which takes the guest orders: a guest's repeated
+        # checkout holds one of them when it refuses.
+        if form is None:
+            record_marketing_refusal(request, user)
         return user
 
     def authenticate_by_email(self, sociallogin):

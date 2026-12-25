@@ -16520,11 +16520,11 @@ msgstr "Στέλνει ξανά στον παραλήπτη το email παρά�
 msgid "Sent"
 msgstr "Απεστάλη"
 
-msgid "Sent after sign-up to confirm the address, with a link or a code."
-msgstr "Αποστέλλεται μετά την εγγραφή για να επιβεβαιωθεί η διεύθυνση, με σύνδεσμο ή κωδικό."
-
 msgid "Sent at"
 msgstr "Στάλθηκε στις"
+
+msgid "Sent at sign-up with a code. The account is made when it is entered."
+msgstr "Στέλνεται στην εγγραφή με έναν κωδικό. Ο λογαριασμός δημιουργείται όταν γραφτεί ο κωδικός."
 
 msgid "Sent by"
 msgstr "Στάλθηκε από"
@@ -26212,6 +26212,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Sender address for outbound email from this tenant (e.g. 'no-reply@myshop.com'). Empty falls back to settings.DEFAULT_FROM_EMAIL."
 #~ msgstr "Διεύθυνση αποστολέα για εξερχόμενα email από αυτό το κατάστημα (π.χ. 'no-reply@myshop.com'). Κενό → χρησιμοποιείται η τιμή settings.DEFAULT_FROM_EMAIL."
+
+#~ msgid "Sent after sign-up to confirm the address, with a link or a code."
+#~ msgstr "Αποστέλλεται μετά την εγγραφή για να επιβεβαιωθεί η διεύθυνση, με σύνδεσμο ή κωδικό."
 
 #~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
 #~ msgstr "Αποστέλλεται μία φορά σε συνδεδεμένο πελάτη που δέσμευσε απόθεμα και δεν ολοκλήρωσε την παραγγελία."

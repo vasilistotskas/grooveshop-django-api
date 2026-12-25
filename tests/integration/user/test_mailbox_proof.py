@@ -212,6 +212,16 @@ def _unproven_account() -> tuple[UserAccount, list[int]]:
     return account, [api_token.pk]
 
 
+def _unproven_provider_account(uid: str) -> UserAccount:
+    """An account a provider's sign-up made for an address nobody proved."""
+    account = UserAccountFactory(email=MAILBOX, num_addresses=0)
+    EmailAddress.objects.create(
+        user=account, email=MAILBOX, verified=False, primary=True
+    )
+    SocialAccount.objects.create(user=account, provider="google", uid=uid)
+    return account
+
+
 def _assert_earlier_ways_in_ended(
     account: UserAccount, earlier_tokens: list[int], *, links: list[str]
 ):
@@ -477,13 +487,8 @@ class TestAnAccountWithNoVerifiedAddress:
     def test_a_later_proof_keeps_the_provider_link_it_signed_in_with(
         self, monkeypatch, settings
     ):
-        signed_up = _google(
-            monkeypatch, settings, "mailbox-owner", MAILBOX, verified=False
-        )
-        assert _pending_flows(signed_up) == ["verify_email"]
-        account = UserAccount.objects.get(email=MAILBOX)
+        account = _unproven_provider_account("mailbox-owner")
         mail.outbox.clear()
-        cache.clear()  # a later visit: the sign-in rate limit has passed
 
         verified = _verify_pending_email(
             _google(

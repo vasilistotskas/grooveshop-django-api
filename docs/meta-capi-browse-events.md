@@ -40,7 +40,10 @@ way (the view answers `202`, the cart write is unaffected).
 | `X-Language` | picks the product page's URL and name |
 
 The same headers serve both paths, and the signup request
-(`CompleteRegistration`).
+(`CompleteRegistration`). That event is sent when the account is made, which for a
+sign-up that needs a code is when the code is entered: its headers are kept with it
+until then, only with consent (`src/user/kept_signup.py`), so it goes out with the
+event id of the pixel's own call.
 
 ## The two paths
 

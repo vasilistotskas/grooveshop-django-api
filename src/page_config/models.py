@@ -113,6 +113,9 @@ class ContentPage(
 
     objects: ContentPageManager = ContentPageManager()
     translations: RelatedManager[ContentPageTranslation]
+    #: The texts in the current language, translated fields.
+    title: str
+    body: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Content Page")

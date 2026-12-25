@@ -13,6 +13,7 @@ from django.db.models import Avg
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
@@ -46,6 +47,7 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from product.models.product_attribute import ProductAttribute
 lazy from product.pricing import service
 
 DISCOUNT_PERCENT_MIN = Decimal("0.0")
@@ -373,6 +375,8 @@ class Product(
     objects: ProductManager = ProductManager()
     #: The name in the current language, a translated field.
     name: str
+    images: RelatedManager[ProductImage]
+    product_attributes: RelatedManager[ProductAttribute]
 
     class Meta(MetaDataModel.Meta, TypedModelMeta):
         verbose_name = _("Product")

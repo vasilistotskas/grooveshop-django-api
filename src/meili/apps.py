@@ -1,7 +1,7 @@
 import logging
 
 from django.apps import AppConfig
-from django.db import transaction
+from django.db import models, transaction
 from django.utils.translation import gettext_lazy as _
 
 from meili.exceptions import MeiliTaskFailed
@@ -196,9 +196,9 @@ class MeiliConfig(AppConfig):
             """Extract the document primary key based on model configuration."""
             if model._meilisearch["primary_key"] == "pk":
                 return model._meta.pk.value_to_string(model)
-            return model._meta.get_field(
-                model._meilisearch["primary_key"]
-            ).value_to_string(model)
+            field = model._meta.get_field(model._meilisearch["primary_key"])
+            assert isinstance(field, models.Field)
+            return field.value_to_string(model)
 
         def _discover_indexable_models():
             """

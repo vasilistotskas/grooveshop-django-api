@@ -2386,8 +2386,8 @@ msgstr "An order placed from this cart is already waiting for its payment. Pay f
 msgid "An undo cannot be undone."
 msgstr "An undo cannot be undone."
 
-msgid "An undo removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
-msgstr "An undo removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
+msgid "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
+msgstr "An undo gives variant groups their titles back and removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
 
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"

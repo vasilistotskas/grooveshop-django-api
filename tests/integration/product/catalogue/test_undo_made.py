@@ -311,12 +311,15 @@ class TestANameTheImportMade:
         category("Μπάνιο", parent=home)
         value(Attribute.objects.get(translations__name="Χρώμα"), "Κόκκινο")
 
-        undo = undone(this, owner)
-
-        assert self.stay(undo) == {
+        stay = {
             "Σπίτι": "It is in use: Product Categories.",
             "Χρώμα": "It is in use: Attribute Values.",
         }
+        undo = undo_of(this, owner)
+        assert self.stay(undo) == stay
+        undo = apply_all(undo, owner)
+
+        assert self.stay(undo) == stay
         assert names()["categories"] == ["Μπάνιο", "Σπίτι"]
         assert names()["values"] == ["Κόκκινο"]
 

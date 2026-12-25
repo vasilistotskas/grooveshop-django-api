@@ -113,7 +113,7 @@ def test_nothing_is_written_before_a_person_applies_it(owner, mug):
 def test_our_own_file_applied_would_write_nothing(owner, mug):
     this = uploaded(owner, file_of(line("mug", price=10, stock=8)))
 
-    with pytest.raises(NotNow, match="The file changes nothing"):
+    with pytest.raises(NotNow, match="There is nothing to change"):
         apply_all(this, owner)
 
 

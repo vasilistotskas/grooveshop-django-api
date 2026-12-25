@@ -318,6 +318,9 @@ class ShowCategoryTests(TaxonomyTestCase):
             rows["Greek / Name"], ("Φορτιστές", "Not shown to shoppers now")
         )
         self.assertEqual(
+            rows["Address"], (self.category.slug, "Not shown to shoppers now")
+        )
+        self.assertEqual(
             rows["English / Name"], ("Chargers", "Not shown to shoppers now")
         )
         description, _now = rows["Greek / Description"]

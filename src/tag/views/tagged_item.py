@@ -13,6 +13,7 @@ from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.utils.views import cache_methods
+from product.models.product import Product
 from tag.filters.tagged_item import TaggedItemFilter
 from tag.models.tagged_item import TaggedItem
 from tag.serializers.tagged_item import (
@@ -20,6 +21,7 @@ from tag.serializers.tagged_item import (
     TaggedItemSerializer,
     TaggedItemWriteSerializer,
 )
+from tenant.membership import is_store_staff
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -53,8 +55,13 @@ class TaggedItemViewSet(BaseModelViewSet):
         # is an N+1. Mirrors the get_queryset pattern used by every other
         # viewset in the codebase.
         if self.action == "list":
-            return TaggedItem.objects.for_list()
-        return TaggedItem.objects.for_detail()
+            items = TaggedItem.objects.for_list()
+        else:
+            items = TaggedItem.objects.for_detail()
+        if is_store_staff(self.request.user):
+            return items
+        # Each answers with its product, the only model that is tagged.
+        return items.filter(object_id__in=Product.objects.active().values("pk"))
 
     def get_permissions(self):
         # Attaching/detaching tags to arbitrary objects is a staff operation;

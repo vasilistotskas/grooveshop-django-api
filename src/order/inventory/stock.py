@@ -419,8 +419,13 @@ class StockManager:
             return False
 
         product.stock = quantity
+        update_fields = ["stock", "updated_at"]
+        if performed_by is not None:
+            # The history row is credited to the product's last editor.
+            product.changed_by = performed_by
+            update_fields.append("changed_by_id")
         product._change_reason = "StockManager: set_stock"
-        product.save(update_fields=["stock", "updated_at"])
+        product.save(update_fields=update_fields)
 
         delta = quantity - stock_before
         StockLog.objects.create(

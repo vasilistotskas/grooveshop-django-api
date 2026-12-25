@@ -116,3 +116,11 @@ def test_no_platform_route_answers_500_to_an_anonymous_get(platform_client):
 
     assert failing == {}
     assert len(urls) > 100, len(urls)
+
+
+def test_the_public_settings_answer_on_the_platform_host(platform_client):
+    """Gift card purchases are a store's table: the platform has none."""
+    response = platform_client.get("/api/v1/settings/public")
+
+    assert response.status_code == 200
+    assert response.json()["withdrawalTakesGiftCards"] is False

@@ -2468,11 +2468,17 @@ msgstr "Attach a coupon code to the cart. Returns the updated cart with promotio
 msgid "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
 msgstr "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
 
+msgid "Attached to this email: the model withdrawal form and the terms of use your purchase was made under."
+msgstr "Attached to this email: the model withdrawal form and the terms of use your purchase was made under."
+
 msgid "Attached to this email: the model withdrawal form."
 msgstr "Attached to this email: the model withdrawal form."
 
 msgid "Attached to this email: the terms of use your order was placed under."
 msgstr "Attached to this email: the terms of use your order was placed under."
+
+msgid "Attached to this email: the terms of use your purchase was made under."
+msgstr "Attached to this email: the terms of use your purchase was made under."
 
 msgid "Attachment"
 msgstr "Attachment"
@@ -7501,6 +7507,10 @@ msgstr "For the goods the European product safety rules cover, the product page 
 msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 msgstr "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 
+#, python-format
+msgid "For the online feature, sign in to the account you bought the card with, give purchase number %(number)s and leave the email address empty."
+msgstr "For the online feature, sign in to the account you bought the card with, give purchase number %(number)s and leave the email address empty."
+
 msgid "For the store's staff only; never shown to the customer."
 msgstr "For the store's staff only; never shown to the customer."
 
@@ -8821,6 +8831,9 @@ msgstr "If you ticked the box yourself and want the reminders, you do not need t
 
 msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 msgstr "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+
+msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+msgstr "If you withdraw from this contract, we shall reimburse to you all payments received from you, without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 
 msgid "If-Match must be a revision number."
 msgstr "If-Match must be a revision number."
@@ -15628,6 +15641,10 @@ msgstr "Sent with the PDF of a registered retail receipt."
 msgid "Sent with the confirmation of order #%(order_id)s."
 msgstr "Sent with the confirmation of order #%(order_id)s."
 
+#, python-format
+msgid "Sent with the receipt of gift card purchase number %(purchase_id)s."
+msgstr "Sent with the receipt of gift card purchase number %(purchase_id)s."
+
 msgid "Seo Description"
 msgstr "Seo Description"
 
@@ -17586,8 +17603,8 @@ msgid "The dispute closed against you and the money was taken back. Nothing was 
 msgstr "The dispute closed against you and the money was taken back. Nothing was left on the payment to record as a chargeback, so the payment ledger is unchanged. The order status and payment status have NOT been changed."
 
 #, python-format
-msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
-msgstr "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
+msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way, unless you have already paid them."
+msgstr "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way, unless you have already paid them."
 
 msgid "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
 msgstr "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
@@ -17730,6 +17747,9 @@ msgstr "The gift card cannot be used."
 
 msgid "The gift card has been emailed to the recipient."
 msgstr "The gift card has been emailed to the recipient."
+
+msgid "The gift card is blocked as soon as you withdraw, and there is nothing to send back. If part of its value has been used on orders, we reimburse the rest."
+msgstr "The gift card is blocked as soon as you withdraw, and there is nothing to send back. If part of its value has been used on orders, we reimburse the rest."
 
 msgid "The gift card purchase number on the receipt."
 msgstr "The gift card purchase number on the receipt."
@@ -18059,6 +18079,10 @@ msgstr "The object to tag does not exist."
 
 msgid "The official European Union notice of the legal guarantee is attached to this email."
 msgstr "The official European Union notice of the legal guarantee is attached to this email."
+
+#, python-format
+msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
+msgstr "The online feature asks for purchase number %(number)s and the email address of this receipt."
 
 msgid "The order carries no GA4 client context"
 msgstr "The order carries no GA4 client context"
@@ -18626,11 +18650,11 @@ msgstr "The store's owner received the matching notice."
 msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 msgstr "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 
-msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
-msgstr "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
+msgid "The store's terms of use or privacy policy cannot be shown right now, so the purchase cannot be completed. Please contact the store."
+msgstr "The store's terms of use or privacy policy cannot be shown right now, so the purchase cannot be completed. Please contact the store."
 
-msgid "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
-msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
+msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
+msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
@@ -18682,6 +18706,10 @@ msgstr "The team member whose AI app asked for this can no longer make this chan
 
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
+
+#, python-format
+msgid "The terms of use in force when gift card purchase number %(purchase_id)s was made, on %(made)s."
+msgstr "The terms of use in force when gift card purchase number %(purchase_id)s was made, on %(made)s."
 
 #, python-format
 msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
@@ -18768,8 +18796,14 @@ msgstr "The verdict on each coupon code attached to the cart, as the promotions 
 msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed."
 msgstr "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed."
 
+msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the purchase with 409 legal_document_changed. The purchase records the terms."
+msgstr "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the purchase with 409 legal_document_changed. The purchase records the terms."
+
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
+
+msgid "The version of the store's terms of use the purchase was made under. Empty for a purchase that recorded none."
+msgstr "The version of the store's terms of use the purchase was made under. Empty for a purchase that recorded none."
 
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "The visitor ticked the consent box. Must be true."
@@ -21140,6 +21174,9 @@ msgstr "Whether the store delivers to this address at home today (its shipping z
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Whether the store has a default newsletter topic the form can subscribe to."
 
+msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
+msgstr "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
+
 msgid "Whether this code is the one currently on the cart."
 msgstr "Whether this code is the one currently on the cart."
 
@@ -21543,6 +21580,12 @@ msgstr "You do not have permission to perform this action."
 
 msgid "You have already reviewed this product."
 msgstr "You have already reviewed this product."
+
+#, python-format
+msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day of the conclusion of the contract."
+msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day of the conclusion of the contract."
+msgstr[0] "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day of the conclusion of the contract."
+msgstr[1] "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day of the conclusion of the contract."
 
 #, python-format
 msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
@@ -22391,6 +22434,10 @@ msgstr "target_price is required for price-drop alerts."
 msgid "terms-of-use-%(order_id)s.pdf"
 msgstr "terms-of-use-%(order_id)s.pdf"
 
+#, python-format
+msgid "terms-of-use-gift-card-%(purchase_id)s.pdf"
+msgstr "terms-of-use-gift-card-%(purchase_id)s.pdf"
+
 msgid "test"
 msgstr "test"
 
@@ -22439,6 +22486,10 @@ msgstr "week"
 #, python-format
 msgid "withdrawal-form-%(order_id)s.pdf"
 msgstr "withdrawal-form-%(order_id)s.pdf"
+
+#, python-format
+msgid "withdrawal-form-gift-card-%(purchase_id)s.pdf"
+msgstr "withdrawal-form-gift-card-%(purchase_id)s.pdf"
 
 msgid "without voucher"
 msgstr "without voucher"

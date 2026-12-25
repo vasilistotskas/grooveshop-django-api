@@ -12,9 +12,12 @@ from unittest.mock import patch
 
 import pytest
 import requests
+from django.db import transaction
 from django_tenants.utils import tenant_context
 from extra_settings.models import Setting
 
+from builder.services.publishing import create_release
+from builder.services.releases import published_versions
 from indexnow.models import PendingUrl
 from indexnow.service import send_pending
 from product.factories.product import ProductFactory
@@ -37,8 +40,13 @@ def _product(tenant):
 
 
 def _queued(tenant) -> list[str]:
+    """The waiting pages, less the category the product factory brings."""
     with tenant_context(tenant):
-        return list(PendingUrl.objects.values_list("path", flat=True))
+        return list(
+            PendingUrl.objects.exclude(
+                path__startswith="/products/category/"
+            ).values_list("path", flat=True)
+        )
 
 
 @pytest.fixture
@@ -62,6 +70,22 @@ def test_only_the_store_that_switched_it_on_queues_its_pages(two_stores):
 
     assert _queued(on_store) == [queued_product.storefront_path]
     assert _queued(off_store) == []
+
+
+def test_a_release_queues_its_pages_in_its_own_store(two_stores):
+    on_store, off_store = two_stores
+    _switch(on_store, on=True)
+    _switch(off_store, on=False)
+
+    for tenant in two_stores:
+        with tenant_context(tenant), transaction.atomic():
+            create_release(
+                None, {**published_versions(), "page:mt": 0}, note=""
+            )
+            queued = list(PendingUrl.objects.values_list("path", flat=True))
+            transaction.set_rollback(True)
+
+        assert queued == (["/mt"] if tenant is on_store else [])
 
 
 def test_the_notification_names_the_stores_own_host_and_key(two_stores):

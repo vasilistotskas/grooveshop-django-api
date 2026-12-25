@@ -3,15 +3,20 @@
 from __future__ import annotations
 
 import threading
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
 from django.db import connection
+from django.utils import timezone
 
 from newsletter import delivery
+from newsletter import sending as campaign_sending
 from newsletter.batches import Batch
+from newsletter.models import CampaignRecipient, NewsletterCampaign
 from newsletter.sending import pause
 from tests.integration.newsletter.conftest import (
+    campaign_of,
     outcomes,
     started,
     subscriber,
@@ -106,3 +111,52 @@ def test_a_pause_waits_for_a_request_that_is_leaving(topic, sender, store):
     campaign.refresh_from_db()
     assert campaign.status == "PAUSED"
     assert set(outcomes(campaign).values()) == {"SENT"}
+
+
+def test_two_starts_of_a_scheduled_campaign_send_it_once(
+    topic, sender, store, queued
+):
+    """Two sweeps queued it, or one message came twice."""
+    for name in ("ada", "bob"):
+        subscriber(topic, f"{name}@example.test")
+    campaign = campaign_of(topic)
+    campaign_sending.schedule(
+        campaign.pk,
+        staff=sender,
+        seen=campaign.updated_at,
+        when=timezone.now() + timedelta(minutes=10),
+    )
+    NewsletterCampaign.objects.filter(pk=campaign.pk).update(
+        scheduled_for=timezone.now() - timedelta(minutes=1)
+    )
+    starting, release = threading.Event(), threading.Event()
+    did: list[str] = []
+    launch = campaign_sending._launch
+
+    def held(*args) -> None:
+        starting.set()
+        assert release.wait(WAIT)
+        launch(*args)
+
+    def worker() -> None:
+        bind_store_tenant(store)
+        did.append(campaign_sending.start_scheduled(campaign.pk))
+
+    failures: list[BaseException] = []
+    with patch("newsletter.sending._launch", held):
+        first = in_thread(worker, failures)
+        assert starting.wait(WAIT), failures
+        second = in_thread(worker, failures)
+        try:
+            assert second.blocked_within(WAIT)
+        finally:
+            release.set()
+            first.finish(WAIT)
+            second.finish(WAIT)
+
+    assert not failures, failures
+    assert sorted(did) == ["not due", "started"]
+    campaign.refresh_from_db()
+    assert (campaign.status, campaign.step) == ("SENDING", 1)
+    assert CampaignRecipient.objects.filter(campaign=campaign).count() == 2
+    assert queued == [([campaign.pk, 1], 0)]

@@ -7,8 +7,10 @@ other. The main suite has no tenant schemas.
 
 from __future__ import annotations
 
+import threading
 from datetime import timedelta
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from django.core.files.base import ContentFile
@@ -35,6 +37,7 @@ from tag.models.tag import Tag
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
+from tests.utils.concurrency import in_thread
 from user.models import UserAccount
 from vat.models import Vat
 
@@ -166,6 +169,62 @@ def test_two_stores_import_the_same_codes(two_stores, staff):
             assert job.status == CatalogueJobStatus.DONE
             found.append(Product.objects.get(sku="mt-export-same").mpn)
     assert found == ["M1", "M2"]
+
+
+def test_one_store_waits_while_another_ones_file_is_checked(
+    two_stores, staff, monkeypatch
+):
+    """The turn is the platform's: the second store's task ends at once and
+    comes back, and its file is checked when the first one's is done."""
+    first, second = two_stores
+    with tenant_context(second):
+        ProductFactory(sku="mt-export-turn", mpn="")
+        job = imports.request_import(
+            staff,
+            ContentFile(b"sku;mpn\nmt-export-turn;M\n"),
+            may_set_cost=False,
+            language="en",
+            publish_new=False,
+            create_names=False,
+            create_structure=False,
+        )
+
+    def ask() -> tuple[list, str]:
+        """What the task of the second store queues, and its job's status."""
+        with mock.patch("product.tasks.dispatch_on_commit") as dispatch:
+            check_catalogue_import.apply(
+                args=[job.pk],
+                headers={"_schema_name": second.schema_name},
+                throw=True,
+            ).get()
+        with tenant_context(second):
+            job.refresh_from_db()
+        return [call.args[1] for call in dispatch.call_args_list], job.status
+
+    reading, done = threading.Event(), threading.Event()
+    failures: list[BaseException] = []
+
+    def the_first_is_checked() -> None:
+        with tenant_context(first):
+            imports.check(1)
+
+    def reads(_job_id: int) -> bool:
+        reading.set()
+        return done.wait(30)
+
+    # A session of its own sees no row of this test, so it only holds what a
+    # check holds.
+    monkeypatch.setattr(imports, "_check", reads)
+    other = in_thread(the_first_is_checked, failures)
+    assert reading.wait(30), failures
+    monkeypatch.undo()
+
+    assert ask() == ([[job.pk]], CatalogueJobStatus.PENDING)
+    done.set()
+    other.finish(30)
+
+    assert failures == []
+    assert ask() == ([], CatalogueJobStatus.REVIEW)
 
 
 def test_two_stores_make_their_own_names(two_stores, staff):

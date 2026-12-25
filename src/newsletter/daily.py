@@ -69,8 +69,8 @@ def goes_on_at(now: datetime) -> datetime:
 
 
 def waits_until(campaign: NewsletterCampaign, now: datetime) -> datetime | None:
-    """When a campaign goes on that waits for the next day; None when it does
-    not wait for one."""
+    """When a campaign goes on that has used up the day's mails, the store's
+    limit or the provider's; None when it does not wait for that."""
     if campaign.status != NewsletterCampaign.Status.SENDING:
         return None
     due = campaign.next_batch_at

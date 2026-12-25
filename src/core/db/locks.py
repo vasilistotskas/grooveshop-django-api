@@ -38,6 +38,10 @@ class LockWaitRanOut(OperationalError):
     """
 
 
+class LockTaken(Exception):
+    """Another session holds the lock, and this one was not to wait."""
+
+
 class _Statements(NamedTuple):
     """One kind of advisory lock: how it is taken inside a transaction, and
     taken and released at session level."""
@@ -52,6 +56,11 @@ _EXCLUSIVE_BY_NAME = _Statements(
     "SELECT pg_advisory_lock(hashtextextended(%s, 0))",
     "SELECT pg_advisory_unlock(hashtextextended(%s, 0))",
 )
+_IF_FREE = _Statements(
+    "SELECT pg_try_advisory_xact_lock(hashtextextended(%s, 0))",
+    "SELECT pg_try_advisory_lock(hashtextextended(%s, 0))",
+    _EXCLUSIVE_BY_NAME.release,
+)
 _SHARED_BY_NUMBER = _Statements(
     "SELECT pg_advisory_xact_lock_shared(%s)",
     "SELECT pg_advisory_lock_shared(%s)",
@@ -63,6 +72,9 @@ def _take(session: BaseDatabaseWrapper, sql: str, key: str | int) -> None:
     try:
         with session.cursor() as cursor:
             cursor.execute(sql, [key])
+            # Only a statement that does not wait answers whether it has it.
+            if cursor.fetchone() == (False,):
+                raise LockTaken(key)
     except OperationalError as error:
         if isinstance(error.__cause__, QueryCanceled | LockNotAvailable):
             raise LockWaitRanOut(key) from error
@@ -110,6 +122,13 @@ def held_across_calls(key: str) -> AbstractContextManager[None]:
     the lock went with it.
     """
     return _held(connection, _EXCLUSIVE_BY_NAME, key)
+
+
+def held_if_free(key: str) -> AbstractContextManager[None]:
+    """As ``held_across_calls``, without the wait: raises ``LockTaken`` when
+    another session holds the lock on *key*. For work that can come back
+    later, where a wait would keep a worker from other work."""
+    return _held(connection, _IF_FREE, key)
 
 
 def held_shared(

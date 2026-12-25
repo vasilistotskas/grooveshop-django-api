@@ -7,7 +7,6 @@ import logging
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count
 from django.utils import timezone
 
 from core import celery_app
@@ -20,9 +19,10 @@ from core.retry import (
 )
 from core.store_settings import store_setting
 from emails import send as email_send
-from newsletter import delivery
-from newsletter.emails import PAUSED_KEY
+from newsletter import delivery, sending
+from newsletter.emails import NOT_STARTED_KEY, PAUSED_KEY
 from newsletter.models import CampaignRecipient, NewsletterCampaign
+from newsletter.report import counts_of
 from tenant.celery import TenantTask, run_for_all_tenants
 
 logger = logging.getLogger(__name__)
@@ -52,13 +52,37 @@ def send_campaign_batch(campaign_id: int, step: int) -> str:
 
 @celery_app.task(
     base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=5,
+    retry_jitter=True,
+)
+def start_scheduled_campaign(campaign_id: int) -> str:
+    """Start a scheduled campaign at its time, or put it back to draft and
+    tell the store (``newsletter.sending.start_scheduled``). The sweep queues
+    it again each minute until it did one of the two."""
+    return sending.start_scheduled(campaign_id)
+
+
+@celery_app.task(
+    base=MonitoredTask,
     max_retries=0,
 )
 def queue_due_campaigns() -> int:
     """Queue the run of each campaign whose time has come and that nothing
     else started: one that waited for the next day or for a fault to pass, and
-    one whose message or worker was lost. Returns how many."""
+    one whose message or worker was lost. And the start of each scheduled one
+    whose time has come, the earliest first. Returns how many."""
     now = timezone.now()
+    scheduled = list(
+        NewsletterCampaign.objects.filter(
+            status=Status.SCHEDULED, scheduled_for__lte=now
+        )
+        .order_by("scheduled_for", "pk")
+        .values_list("pk", flat=True)
+    )
+    for campaign_id in scheduled:
+        start_scheduled_campaign.delay(campaign_id)
     due = NewsletterCampaign.objects.filter(
         status__in=(Status.SENDING, Status.CANCELLED),
         finished_at__isnull=True,
@@ -66,7 +90,7 @@ def queue_due_campaigns() -> int:
     ).values_list("pk", "step")
     for campaign_id, step in due:
         send_campaign_batch.delay(campaign_id, step)
-    return len(due)
+    return len(due) + len(scheduled)
 
 
 # Suspended stores too: a run there sends nothing, it pauses the campaign, so
@@ -98,6 +122,29 @@ def tell_campaign_paused(campaign_id: int, step: int) -> str:
         return "no longer paused"
     return ", ".join(
         str(each.status) for each in email_send.send_email(PAUSED_KEY, campaign)
+    )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def tell_campaign_not_started(campaign_id: int) -> str:
+    """Tell the store that a scheduled campaign is a draft again. Read again
+    first: somebody may have sent, scheduled or edited it since."""
+    campaign = (
+        NewsletterCampaign.objects.filter(pk=campaign_id, status=Status.DRAFT)
+        .exclude(not_started_reason="")
+        .first()
+    )
+    if campaign is None:
+        return "no longer waiting for the store"
+    return ", ".join(
+        str(each.status)
+        for each in email_send.send_email(NOT_STARTED_KEY, campaign)
     )
 
 
@@ -145,14 +192,9 @@ def _write_totals(campaign_id: int) -> None:
     )
     if campaign.totals:
         return
-    totals: dict[str, int] = {}
-    for status, reason, count in (
-        campaign.recipients.values_list("status", "skip_reason")
-        .annotate(count=Count("pk"))
-        .order_by("status", "skip_reason")
-    ):
-        totals[f"{status}:{reason}" if reason else status] = count
-    NewsletterCampaign.objects.filter(pk=campaign_id).update(totals=totals)
+    NewsletterCampaign.objects.filter(pk=campaign_id).update(
+        totals=counts_of(campaign)
+    )
 
 
 # Who a store wrote to is personal data, so the sweep reaches SUSPENDED

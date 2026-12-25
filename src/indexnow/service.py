@@ -21,7 +21,7 @@ from urllib.parse import quote
 
 import requests
 from django.conf import settings
-from django.db import connection
+from django.db import DatabaseError, connection, transaction
 from django.utils import timezone
 from django_tenants.utils import get_public_schema_name, schema_context
 
@@ -34,6 +34,7 @@ from core.utils.tenant_urls import (
 )
 from indexnow.models import PendingUrl
 from redirects.paths import split_prefix
+from tenant import features
 from tenant.membership import bound_tenant
 lazy from tenant.models import Tenant
 
@@ -61,6 +62,12 @@ def is_enabled() -> bool:
     return bool(store_setting(ENABLED_SETTING))
 
 
+def is_announced(feature: str) -> bool:
+    """Whether the store whose schema is active announces the pages of store
+    feature *feature*: they answer 404 while it is off."""
+    return is_enabled() and features.feature_on(feature)
+
+
 def published_key(tenant: Tenant) -> str:
     """The key the storefront serves at ``/<key>.txt``: the store's, while
     its IndexNow switch is on, otherwise nothing (no file is served)."""
@@ -82,6 +89,21 @@ def queue(paths: Iterable[str]) -> None:
     )
 
 
+def queue_changed(*paths: str) -> None:
+    """:func:`queue`, without letting a failed queue write fail the save that
+    changed the pages: the announcement is the optional part."""
+    if not paths:
+        return
+    try:
+        with transaction.atomic():
+            queue(paths)
+    except DatabaseError:
+        logger.exception(
+            "IndexNow: could not queue changed pages",
+            extra={"paths": list(paths)},
+        )
+
+
 def notification_urls(paths: Iterable[str]) -> list[str]:
     """Each path, percent-encoded, as the canonical storefront URL in every
     language the bound store serves, on its primary domain (the locale
@@ -91,7 +113,8 @@ def notification_urls(paths: Iterable[str]) -> list[str]:
     languages = tenant_storefront_locales(bound_tenant())
     urls: list[str] = []
     for path in paths:
-        encoded = quote(path, safe="/!$&'()*+,;=:@")
+        # The home page has no path of its own: ``/en``, never ``/en/``.
+        encoded = "" if path == "/" else quote(path, safe="/!$&'()*+,;=:@")
         if split_prefix(path)[0]:
             urls.append(
                 get_tenant_frontend_url(

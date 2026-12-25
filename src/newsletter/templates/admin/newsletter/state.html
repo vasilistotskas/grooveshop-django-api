@@ -1,4 +1,15 @@
 {% load i18n unfold %}
+{% if not_started %}
+    {% trans "This campaign did not start" as not_started_title %}
+    {% component "unfold/components/card.html" with title=not_started_title class="mb-4" %}
+        <p class="text-sm mb-2">
+            {% blocktrans trimmed with when=not_started.when|date:"DATETIME_FORMAT" reason=not_started.reason %}
+                It was to be sent on {{ when }} and nobody got it. Reason: {{ reason }}.
+            {% endblocktrans %}
+        </p>
+        <p class="text-sm">{{ not_started.what_to_do }}</p>
+    {% endcomponent %}
+{% endif %}
 {% if readiness.blockers %}
     {% trans "Before this campaign can be sent" as blockers_title %}
     {% component "unfold/components/card.html" with title=blockers_title class="mb-4" %}
@@ -15,16 +26,48 @@
         </ul>
     {% endcomponent %}
 {% endif %}
-{% if progress %}
-    {% trans "Recipients" as progress_title %}
-    {% component "unfold/components/card.html" with title=progress_title class="mb-4" %}
-        <ul class="list-disc pl-5 text-sm">
-            {% for label, count in progress.lines %}<li>{{ label }}: {{ count }}</li>{% endfor %}
-        </ul>
-        {% if progress.waits_until %}
-            <p class="mt-2 text-sm">{% blocktrans trimmed with when=progress.waits_until|date:"SHORT_DATETIME_FORMAT" %}
+{% if report %}
+    {% trans "What it brought" as report_title %}
+    {% component "unfold/components/card.html" with title=report_title class="mb-4" %}
+        {% if waits_until %}
+            <p class="mb-3 text-sm">{% blocktrans trimmed with when=waits_until|date:"SHORT_DATETIME_FORMAT" %}
                 The daily limit of emails was reached. This campaign goes on after {{ when }}.
             {% endblocktrans %}</p>
         {% endif %}
+        <table class="text-sm">
+            {% for line in report %}
+                <tr>
+                    <th scope="row" class="text-left font-normal pr-6 py-1 align-top">{{ line.label }}</th>
+                    <td class="text-right font-semibold pr-6 py-1 align-top">{{ line.count|default_if_none:"-" }}</td>
+                    <td class="py-1 align-top">{{ line.note }}</td>
+                </tr>
+            {% endfor %}
+            {% if orders %}
+                <tr>
+                    <th scope="row" class="text-left font-normal pr-6 py-1 align-top">{% trans "Orders" %}</th>
+                    <td class="text-right font-semibold pr-6 py-1 align-top">{{ orders.count }}</td>
+                    <td class="py-1 align-top">{% if orders.count and orders_url %}<a href="{{ orders_url }}" class="text-primary-600 dark:text-primary-500">{% trans "Show the orders" %}</a>{% endif %}</td>
+                </tr>
+                <tr>
+                    <th scope="row" class="text-left font-normal pr-6 py-1 align-top">{% trans "Value of their products" %}</th>
+                    <td class="text-right font-semibold pr-6 py-1 align-top">{{ orders.value }} {{ currency }}</td>
+                    <td class="py-1 align-top">{% trans "With VAT, after discounts, without shipping." %}</td>
+                </tr>
+            {% endif %}
+        </table>
+        {% if orders %}
+            <p class="text-sm mt-3">
+                {% blocktrans trimmed %}
+                    The orders are those placed in a visit that began from a link of
+                    this newsletter, once they are paid or delivered. An order that
+                    is cancelled or returned leaves the count. Somebody who read the
+                    newsletter and came back later on their own is not counted. The
+                    list of orders shows them all, the unpaid and cancelled ones too.
+                {% endblocktrans %}
+            </p>
+        {% endif %}
+        <p class="text-sm mt-3">
+            {% trans "We do not measure who opened it or who clicked: that needs each reader's own consent." %}
+        </p>
     {% endcomponent %}
 {% endif %}

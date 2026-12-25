@@ -59,6 +59,14 @@ named here, and when a path named here does not exist.
   `TokenAuthMiddlewareStack` to `ws/notifications/` and
   `NotificationConsumer`. The service is ASGI only: Gunicorn with Uvicorn
   workers in production, `uvicorn asgi:application --reload` locally.
+- **`src/asgi/warm_up.py`** warms each Gunicorn worker up before it accepts
+  connections (`gunicorn.conf.py`, `post_worker_init`): it loads the URL
+  configurations and reads a few public pages of the oldest active store to
+  itself, for 30 seconds at most. Without it a worker loads them on its first
+  request, which is a visitor's: the startup probe is one request and
+  reaches one worker of the pod. A failed warm-up is a WARNING of the logger
+  `asgi.warm_up`, and the worker starts. Its reads carry the correlation id
+  `warm-up` in the access log.
 
 ## Shared apps (the `public` schema)
 
@@ -579,8 +587,9 @@ and a final failure are recorded on a row, shared with `ga4_mp`, is
 ### `indexnow/`
 
 IndexNow notifications to search engines: the receivers
-(`src/indexnow/signals.py`) queue a published product or blog post that
-changed as a `PendingUrl` row, and `submit_pending_urls`
+(`src/indexnow/signals.py`: products, posts and redirects,
+`src/indexnow/categories.py`, and `src/indexnow/releases.py`: the page
+builder's pages) queue a public page that changed as a `PendingUrl` row, and `submit_pending_urls`
 (`src/indexnow/tasks.py`) sends one POST per store. Read
 `docs/indexnow.md`.
 
@@ -593,7 +602,7 @@ topic), `CampaignProduct` and `CampaignRecipient`, the campaign mail type
 campaign's states (`src/newsletter/sending.py`) and its batches
 (`src/newsletter/batches.py`), one run of the sender
 (`src/newsletter/delivery.py`) and the day's limit (`src/newsletter/daily.py`), what the provider reports back
-(`src/newsletter/outcomes.py`) and the admin's writing, preview, test and Send pages
+(`src/newsletter/outcomes.py`), what a campaign brought (`src/newsletter/report.py`) and the admin's writing, preview, test and Send pages
 (`src/newsletter/admin.py`). Read
 `docs/newsletter.md`.
 

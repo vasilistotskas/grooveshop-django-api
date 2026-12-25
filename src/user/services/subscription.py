@@ -382,6 +382,7 @@ def unsubscribe_by_mail(
         topic_id=claims.subscription.topic_id
     ).exclude(status=Status.UNSUBSCRIBED)
     with transaction.atomic():
+        optout.tell_type(claims)
         # The mail's own rows, and every other row of the topic that writes
         # to the same mailbox: a guest's and an account's get one mail, so
         # one click ends both.
@@ -405,6 +406,7 @@ def unsubscribe_from_all_marketing(
     asked the store to stop, not one spelling of where it reaches them.
     """
     with transaction.atomic():
+        optout.tell_type(claims)
         # The accounts behind the mail: the token's, and those its own rows
         # belong to now, ended ones included. Locked before any opt-out.
         everything = UserSubscription.objects.all()

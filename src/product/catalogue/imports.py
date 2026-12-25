@@ -32,7 +32,12 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from psycopg.errors import ForeignKeyViolation
 
-from core.db.locks import LockWaitRanOut, held_across_calls
+from core.db.locks import (
+    LockTaken,
+    LockWaitRanOut,
+    held_across_calls,
+    held_if_free,
+)
 from core.memory import at_most_more
 from meili.batching import collect_reindex
 from product.catalogue import (
@@ -90,6 +95,12 @@ CHECK_CHUNK = 500
 CHECK_LETTERS = 2_000_000
 APPLY_CHUNK = 200
 
+#: One file is checked at a time, whichever store's it is. Two at their
+#: ceiling are more than a worker's pod has, and it runs four tasks at once.
+CHECK_TURN = "catalogue-check"
+#: A file that has to wait asks again after this long.
+TURN_AGAIN_AFTER = timedelta(seconds=15)
+
 #: Work not touched for this long lost its task: every chunk touches it.
 STALLED_AFTER = timedelta(minutes=5)
 #: Times a stalled import is queued again before it is given up on.
@@ -112,6 +123,10 @@ class NotNow(Exception):
     def __init__(self, why: StrOrPromise) -> None:
         super().__init__(why)
         self.why = why
+
+
+class NotItsTurn(Exception):
+    """Another file is being checked: ask again in ``TURN_AGAIN_AFTER``."""
 
 
 BUSY = _(
@@ -189,14 +204,33 @@ def _touch(job_id: int, was: CatalogueJobStatus, **changes: Any) -> bool:
 def check(job_id: int) -> bool:
     """Read the file of an import and write what each row would do. Returns
     whether this call did it: another copy of the task may be at it, or be
-    done. A file that cannot be imported ends the job with the reason."""
+    done. A file that cannot be imported ends the job with the reason. Raises
+    ``NotItsTurn``, the job waiting, while another file is checked: the lock
+    is the session's, so it is free again when the holder's worker dies, and
+    the task's time limit is the longest it is held."""
     try:
+        # Its own lock first: a job that has it and not the turn is at rest.
         with held_across_calls(
             f"catalogue-check:{db.connection.schema_name}:{job_id}"
         ):
-            return _check(job_id)
+            try:
+                with held_if_free(CHECK_TURN):
+                    return _check(job_id)
+            except LockTaken:
+                if _wait(job_id):
+                    raise NotItsTurn from None
+                return False
     except LockWaitRanOut:
         return False
+
+
+def _wait(job_id: int) -> bool:
+    """Put a job that is still to be checked back to waiting, and return
+    whether it is one. It moved, so ``stalled`` leaves it alone."""
+    return any(
+        _touch(job_id, was, status=CatalogueJobStatus.PENDING, done=0)
+        for was in (CatalogueJobStatus.PENDING, CatalogueJobStatus.RUNNING)
+    )
 
 
 def _check(job_id: int) -> bool:

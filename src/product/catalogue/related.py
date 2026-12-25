@@ -120,6 +120,14 @@ class Related:
     def relations(self) -> dict[str, Relation]:
         return self._known.relations
 
+    def category_after(self, row: Checked, product: Product) -> int | None:
+        """The category whose promotions *product* has once *row* is
+        applied."""
+        if CATEGORY not in row.changes:
+            return product.category_id
+        _before, after = row.changes[CATEGORY]
+        return self._known.nearest_category(cells.PATH.read(after))
+
     def _missing(
         self, kind: CatalogueNameKind, name: str, label: str, near: str
     ) -> None:

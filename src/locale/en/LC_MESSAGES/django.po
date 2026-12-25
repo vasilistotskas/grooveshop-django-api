@@ -18717,6 +18717,9 @@ msgstr "The file is too large to be read. Upload it in parts."
 msgid "The file of this import was deleted."
 msgstr "The file of this import was deleted."
 
+msgid "The file waits for its turn: one file is checked at a time. You can leave this page, the check starts by itself. No product changes."
+msgstr "The file waits for its turn: one file is checked at a time. You can leave this page, the check starts by itself. No product changes."
+
 msgid "The file was not applied within 7 days, so it was deleted. Upload it again."
 msgstr "The file was not applied within 7 days, so it was deleted. Upload it again."
 

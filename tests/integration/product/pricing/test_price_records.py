@@ -446,7 +446,7 @@ class TestPromotions:
 
         assert reload(product).effective_price == Decimal("99.20")
 
-    def test_a_fixed_amount_promotion_takes_the_amount_off_one_unit(
+    def test_a_fixed_amount_given_once_is_not_the_price_of_a_unit(
         self, clock, vat, category
     ):
         product = make_product(vat, category)
@@ -458,7 +458,8 @@ class TestPromotions:
         )
         offer.products.set([product])
 
-        assert reload(product).effective_price == Decimal("120.00")
+        assert reload(product).effective_price == Decimal("124.00")
+        assert len(spells_of(product)) == 1
 
     def test_the_promotion_ending_ends_the_reduction(
         self, clock, vat, category
@@ -551,7 +552,7 @@ class TestPromotions:
         # 124 - 12.40 - 6.20, exactly what the cart would charge one unit.
         assert reload(product).effective_price == Decimal("105.40")
 
-    def test_a_discount_ceiling_caps_what_one_unit_gets(
+    def test_a_percentage_with_a_ceiling_is_not_the_price_of_a_unit(
         self, clock, vat, category
     ):
         product = make_product(vat, category)
@@ -563,7 +564,8 @@ class TestPromotions:
         )
         offer.products.set([product])
 
-        assert reload(product).effective_price == Decimal("114.00")
+        assert reload(product).effective_price == Decimal("124.00")
+        assert len(spells_of(product)) == 1
 
     def test_a_promotion_that_skips_marked_down_products_skips_them(
         self, clock, vat, category

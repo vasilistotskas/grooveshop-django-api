@@ -4,7 +4,7 @@ audience: staff
 feature: promotions
 el:
   title: Η έκπτωση σε όλη την παραγγελία φαίνεται στην τιμή κάθε προϊόντος
-  body: Αυτόματο ποσοστό σε όλη την παραγγελία, χωρίς όρους ή ανώτατο ποσό, φαίνεται στα προϊόντα με την παλιά τιμή. Δεν φαίνεται όσο τρέχει άλλη αυτόματη προσφορά που δεν συνδυάζεται μαζί του, γιατί τότε το καλάθι μπορεί να μην το δώσει.
+  body: Αυτόματο ποσοστό σε όλη την παραγγελία, χωρίς όρους ή ανώτατο ποσό, φαίνεται πια στην τιμή κάθε προϊόντος, με την παλιά τιμή δίπλα. Έτσι ο πελάτης βλέπει πριν το καλάθι την τιμή που θα πληρώσει.
 en:
   title: A discount on the whole order shows in every product's price
-  body: An automatic percentage off the whole order, with no conditions or maximum, shows on the products beside the old price. It does not show while another automatic promotion that does not combine with it runs, because the cart may then not give it.
+  body: An automatic percentage off the whole order, with no conditions or maximum, now shows in the price of every product, with the old price beside it. The customer sees the price they will pay before the cart.

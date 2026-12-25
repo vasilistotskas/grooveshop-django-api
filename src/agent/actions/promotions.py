@@ -41,7 +41,7 @@ from promotion.enum import PromotionTrigger
 from promotion.managers.promotion import publishable_code_q
 from promotion.models.code import PromotionCode
 from promotion.models.promotion import Promotion
-from promotion.offers import changes_prices_when_on
+from promotion.offers import REDUCES_PRICE
 
 PROMOTION_IS_ACTIVE = "promotion_is_active"
 
@@ -256,7 +256,7 @@ def switching_on_effects(data: dict[str, Any]) -> list[StrOrPromise]:
     if not data["active"] or promotion.is_active:
         return []
     effects: list[StrOrPromise] = []
-    if changes_prices_when_on(promotion):
+    if Promotion.objects.filter(REDUCES_PRICE, pk=promotion.pk).exists():
         effects.append(_("It changes the prices shoppers see."))
     if (
         promotion.trigger == PromotionTrigger.CODE

@@ -58,31 +58,21 @@ unit. Those three columns are derived: `HistoricalRecords` excludes them, and
 nothing outside `src/product/pricing/service.py` writes them.
 
 A promotion counts as a price reduction only when it needs nothing from the
-basket: automatic, a percentage or fixed amount off products or categories, or
-a percentage off the whole order without a ceiling, with no minimum quantity
-or subtotal, no first-order restriction and no per-customer limit
-(`promotion.offers.REDUCES_PRICE`). Conditional promotions, buy-X-get-Y, gifts
-and free shipping are deals on a basket, not a price a product is offered at,
-and record nothing. A code records nothing either, although one shown to every
-shopper is a price reduction by the Commission notice (section 2.3): an open
-gap (#1366).
+basket: automatic, a percentage off products, categories or the whole order,
+without a ceiling, with no minimum quantity or subtotal, no first-order
+restriction and no per-customer limit (`promotion.offers.REDUCES_PRICE`). Every
+cart takes at least such a percentage off each unit, whatever else it holds
+([`docs/promotions.md`](promotions.md)), so the page never shows less than a
+cart charges. "10% off everything" is a general announcement, and the earlier
+price is then due beside the price of each product (section 2.2).
 
-"10% off everything" is a general announcement, and the earlier price is then
-due beside the price of each product (section 2.2). Two limits keep a page from
-promising less than the cart charges:
-
-- **A fixed amount off the order, or a percentage of it with a ceiling, does
-  not count.** It is given once however many products the order holds.
-- **An order-wide percentage counts only while no other live automatic
-  promotion can take its place in some cart.** The cart keeps the promotions
-  that combine, or the best one that does not (`resolve_stacking`), for the
-  whole cart: beside "50% off product B" that does not combine, a cart with A
-  and B loses the 10% on A. `promotion.engine.stacking.can_displace` asks that
-  same function, with the other promotion worth more than the order-wide one,
-  whatever its conditions. A free gift and free shipping never displace a
-  promotion. The price is then the one without the percentage, which a cart
-  holding only that product can beat: the page may show more than the cart
-  charges, never less.
+A fixed amount, or a percentage with a ceiling, is given once per order: with a
+second piece or another product of it in the cart the unit costs more than the
+page would say, so it records nothing. Conditional promotions, buy-X-get-Y,
+gifts and free shipping are deals on a basket, not a price a product is offered
+at, and record nothing. A code records nothing either, although one shown to
+every shopper is a price reduction by the Commission notice (section 2.3): an
+open gap (#1366).
 
 An order-wide promotion does not put every product "on offer": the filter
 (`onOffer`), the discounted rail and the badge (`offer_kind`) stay with
@@ -93,9 +83,8 @@ Code of Conduct (ΦΕΚ Β' 1140/2025, par. 38) bars saying that a discount is
 already in the price.
 
 The amount is computed by the cart's own rules over a one-line cart
-(`PromotionEngine.single_unit_discount`: scope, exclusions, ceiling, stacking,
-clamp), so a listing and the cart agree to the cent. A fixed amount is taken
-off one unit.
+(`PromotionEngine.single_unit_discount`), so a listing and the cart agree to
+the cent.
 
 ## How a reduction is decided
 
@@ -145,9 +134,7 @@ favourites notification the case ends with; a promotion sends none.
 | `order-wide-with-a-condition` | order-wide with a minimum amount or quantity, for a first order, limited per customer, or with a code | 12.40 | none | none | nothing |
 | `order-wide-without-this-product` | order-wide leaves the product's category out | 12.40 | none | none | nothing |
 | `order-wide-then-cut` | order-wide runs, price to 8.00 | 8.93 | 12.40 | 27 | from 12.40 to 8.93 |
-| `order-wide-beside-one-that-does-not-combine` | order-wide runs; half off another product, not combined with it, starts | 12.40 | none | none | nothing |
-| `order-wide-beside-one-that-combines` | the same, and the two combine | 11.16 | 12.40 | 10 | nothing |
-| `order-wide-again-after-another` | order-wide runs; half off another product runs for a day and ends | 11.16 | none | none | nothing |
+| `order-wide-beside-another` | order-wide runs; half off another product starts, and the two do not combine | 11.16 | 12.40 | 10 | nothing |
 | `off-sale-raised` | off sale, price to 20.00 (24.80); 40 days later back with a 60% markdown | 9.92 | none | none | now 9.92 |
 | `off-sale-raised-briefly` | the same with 10 days off sale | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
 | `off-sale-lower-price-before` | 11.16 for 40 days, 12.40 for 25, off sale for 10; back with a 20% markdown | 9.92 | 11.16 | 11 | from 11.16 to 9.92 |
@@ -175,7 +162,7 @@ price.
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
 | An unconditional automatic promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
-| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing), or to any promotion while an order-wide percentage is live, which may count or not because of it | the same two tasks re-record **every** product, a batch at a time, and reindex the ones whose price moved | `src/promotion/offer_sync.py: refresh_catalogue` |
+| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | the same two tasks re-record **every** product, a batch at a time, and reindex the ones whose price moved | `src/promotion/offer_sync.py: refresh_catalogue` |
 | The nightly reconciliation | the same pass over every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
 
 A price field must never be changed with `queryset.update()`: it skips all of

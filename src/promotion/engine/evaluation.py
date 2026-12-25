@@ -11,11 +11,7 @@ from djmoney.money import Money
 
 from b2b.services import B2BPricingService, B2BService
 from core.store_settings import store_setting
-from promotion.engine.benefits import (
-    amount_for,
-    benefit_amount,
-    gift_entitlement,
-)
+from promotion.engine.benefits import claim_for, gift_entitlement
 from promotion.engine.eligibility import (
     automatic_candidates,
     check_eligibility,
@@ -25,10 +21,11 @@ from promotion.engine.results import (
     NEW_LINE_PK,
     AppliedPromotion,
     CartDiscountResult,
+    EarnedPromotion,
     NearMissEntry,
     SimulatedLine,
 )
-from promotion.engine.stacking import clamp, resolve_stacking
+from promotion.engine.stacking import settle
 from promotion.engine.teasers import (
     bxgy_shortfall,
     items_after_teaser,
@@ -135,7 +132,7 @@ class PromotionEngine:
         candidates, rejected, result.codes = collect_candidates(cart, lock=lock)
         result.rejected.extend(rejected)
 
-        monetary, applicable_free_shipping = cls.classify(
+        earned, applicable_free_shipping = cls.classify(
             candidates,
             cart_items=cart_items,
             items_total=items_total,
@@ -146,18 +143,7 @@ class PromotionEngine:
             result=result,
         )
 
-        chosen = resolve_stacking(monetary, result)
-        chosen = clamp(chosen, cart_items, currency)
-        # A code the clamp left with nothing (earlier promotions already
-        # took the items total) moves no money: refuse it like a
-        # stacking loser instead of accepting it for nothing.
-        result.rejected.extend(
-            (entry.code.code, str(CouponRejectionReason.COMBINATION_DISALLOWED))
-            for entry in chosen
-            if entry.code is not None and entry.amount.amount <= 0
-        )
-
-        result.applied = [e for e in chosen if e.amount.amount > 0]
+        result.applied = settle(earned, cart_items, currency, result)
         result.free_shipping = applicable_free_shipping
         result.near_miss = [
             entry
@@ -185,27 +171,23 @@ class PromotionEngine:
         """Which of ``promotions`` lower one unit of ``product`` bought
         alone, and by how much.
 
-        Runs the cart's own benefit, stacking and allocation rules
-        (``clamp`` / ``allocate_capped``, the same ones the cart is
-        charged with) over a one-line cart, so a listing price and the cart cannot disagree.
+        Runs the rules a cart is charged with (``settle``) over a one-line
+        cart, so a listing price and the cart cannot disagree.
         The caller passes only promotions that need nothing from the
         basket (``promotion.offers.price_reducing_promotions``).
         """
         items = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
-        currency = settings.DEFAULT_CURRENCY
-        entries = []
-        for promotion in promotions:
-            amount = benefit_amount(
-                promotion, items, unit_price.amount, currency
-            )
-            if amount.amount > 0:
-                entries.append(AppliedPromotion(promotion, None, amount))
-        chosen = clamp(
-            resolve_stacking(entries, CartDiscountResult()),
+        result = CartDiscountResult()
+        result.applied = settle(
+            [
+                EarnedPromotion(promotion, None, claim_for(promotion, items))
+                for promotion in promotions
+            ],
             items,
-            currency,
+            settings.DEFAULT_CURRENCY,
+            result,
         )
-        return [entry for entry in chosen if entry.amount.amount > 0]
+        return result.applied
 
     @classmethod
     def single_unit_discount(
@@ -238,7 +220,7 @@ class PromotionEngine:
         """What a cart holding one ``product`` and nothing else gets.
 
         No code is applied: the automatic promotions only, through the
-        classification, stacking and clamp :meth:`evaluate` charges a cart
+        classification and split over lines :meth:`evaluate` charges a cart
         with, over one line at ``unit_price`` (``Cart.unit_price_of``, or
         ``product.final_price`` where there is no cart). The discount, the
         free shipping and the gifts it grants are the ones checkout would
@@ -252,7 +234,7 @@ class PromotionEngine:
         line = SimulatedLine(NEW_LINE_PK, product, 1, unit_price)
         items = [line]
         currency = settings.DEFAULT_CURRENCY
-        monetary, free_shipping = cls.classify(
+        earned, free_shipping = cls.classify(
             automatic_candidates(),
             cart_items=items,
             items_total=line.total_price.amount,
@@ -262,8 +244,7 @@ class PromotionEngine:
             replaceable=replaceable,
             result=result,
         )
-        chosen = clamp(resolve_stacking(monetary, result), items, currency)
-        result.applied = [e for e in chosen if e.amount.amount > 0]
+        result.applied = settle(earned, items, currency, result)
         result.free_shipping = free_shipping
         return result
 
@@ -284,13 +265,13 @@ class PromotionEngine:
 
         A teaser is a promise, so it is checked against the engine
         itself: the cart is rebuilt as it would be once the shopper adds
-        what the teaser asks for, and the full classification, stacking
-        and clamp run over it. Only a teaser whose promotion survives is
-        shown. That rules out every way the promise could break — a
-        stackable promotion a better non-stackable one would beat (demo
-        store, 2026-10-10: "-5% from 3 items" teased on two cables, where
-        the third cable unlocks a "2+1" worth more), a free gift that is
-        out of stock, a reward the clamp would erase.
+        what the teaser asks for, and the full classification and split
+        over its lines run over it. Only a teaser whose promotion then
+        holds a line is shown. That rules out every way the promise could
+        break — a promotion a better one beats on every line it covers
+        (demo store, 2026-10-10: "-5% from 3 items" teased on two cables,
+        where the third cable unlocks a "2+1" worth more), a free gift that
+        is out of stock.
         """
         future_items = items_after_teaser(entry, cart_items, cart=cart)
         if future_items is None:
@@ -299,7 +280,7 @@ class PromotionEngine:
             (item.total_price.amount for item in future_items), Decimal(0)
         )
         scratch = CartDiscountResult()
-        monetary, _free_shipping = cls.classify(
+        earned, _free_shipping = cls.classify(
             candidates,
             cart_items=future_items,
             items_total=future_total,
@@ -309,10 +290,8 @@ class PromotionEngine:
             replaceable=replaceable,
             result=scratch,
         )
-        chosen = clamp(
-            resolve_stacking(monetary, scratch), future_items, currency
-        )
-        granted = {e.promotion.pk for e in chosen if e.amount.amount > 0}
+        chosen = settle(earned, future_items, currency, scratch)
+        granted = {entry.promotion.pk for entry in chosen}
         granted |= {promotion.pk for promotion, _code in scratch.non_monetary}
         return entry.promotion.pk in granted
 
@@ -328,7 +307,7 @@ class PromotionEngine:
         email: str,
         replaceable: ReplaceableOrders,
         result: CartDiscountResult,
-    ) -> tuple[list[AppliedPromotion], bool]:
+    ) -> tuple[list[EarnedPromotion], bool]:
         """Eligibility, then benefit amount, for a candidate set.
 
         Fills ``result`` with the rejections, near-miss teasers, gift
@@ -340,7 +319,7 @@ class PromotionEngine:
         coupon each time — and a second copy of the rules would drift
         from the one the cart is actually charged with.
         """
-        monetary: list[AppliedPromotion] = []
+        earned: list[EarnedPromotion] = []
         eligible: list[tuple[Promotion, PromotionCode | None]] = []
         for promotion, code in candidates:
             reason = check_eligibility(
@@ -391,8 +370,8 @@ class PromotionEngine:
                         )
                     )
                 continue
-            amount = amount_for(promotion, cart_items, items_total, currency)
-            if amount.amount <= 0:
+            claim = claim_for(promotion, cart_items)
+            if claim.worth <= 0:
                 # Worth nothing on this cart yet. An automatic buy-X-
                 # get-Y short of its first group becomes an "add N more"
                 # teaser; a code is refused, never accepted for nothing.
@@ -409,7 +388,7 @@ class PromotionEngine:
                     (code.code, worthless_code_reason(shortfall))
                 )
                 continue
-            monetary.append(AppliedPromotion(promotion, code, amount))
+            earned.append(EarnedPromotion(promotion, code, claim))
 
         # A free-shipping code on a cart an automatic promotion already
         # ships free would change nothing, so it is refused like a
@@ -427,4 +406,4 @@ class PromotionEngine:
             result.non_monetary.append((promotion, code))
         applicable_free_shipping = bool(free_shipping)
 
-        return monetary, applicable_free_shipping
+        return earned, applicable_free_shipping

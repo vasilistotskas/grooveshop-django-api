@@ -170,7 +170,7 @@ class TestB2BPromotionGate:
             benefit_value=Decimal(4),
             target_scope=TargetScope.PRODUCTS,
         )
-        better.products.set([bought])
+        better.products.set([reward])
 
         def _get(key, default=None):
             return {

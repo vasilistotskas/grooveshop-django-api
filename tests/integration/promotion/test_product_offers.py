@@ -119,15 +119,17 @@ class TestInThePrice:
             gift.id: ProductPromotionRelation.ORDER.value
         }
 
-    def test_one_another_promotion_can_displace_is_shown(
+    def test_a_fixed_amount_is_not_in_the_price_so_it_is_shown(
         self, client, product, promotions_on
     ):
-        order_wide = _promotion(target_scope=TargetScope.ORDER)
-        other = _promotion(target_scope=TargetScope.PRODUCTS)
-        other.products.set([ProductFactory(active=True)])
+        amount = _promotion(
+            target_scope=TargetScope.ORDER,
+            benefit_type=BenefitType.FIXED_AMOUNT,
+            benefit_value=Decimal(5),
+        )
 
         assert _relations(client.get(url_for(product))) == {
-            order_wide.id: ProductPromotionRelation.ORDER.value
+            amount.id: ProductPromotionRelation.ORDER.value
         }
 
 

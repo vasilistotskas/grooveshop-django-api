@@ -44,7 +44,7 @@ from product import signals as product_signals
 from product.models.product import Product
 from product.pricing.service import BATCH_SIZE, sync_product_prices
 from promotion.models import Promotion
-from promotion.offers import may_move_every_price, scope_product_ids
+from promotion.offers import any_order_wide, scope_product_ids
 from tenant.celery import dispatch_on_commit
 lazy from promotion.tasks import reindex_offer_products_task
 
@@ -133,11 +133,9 @@ class ClaimedMarks:
 
     def whole_catalogue(self) -> bool:
         """Whether any mark can have moved the price of every product."""
-        if self.catalogue:
-            return True
-        if not self.promotions and not self.products:
-            return False
-        return may_move_every_price(int(pk) for pk in self.promotions)
+        return bool(self.catalogue) or any_order_wide(
+            int(pk) for pk in self.promotions
+        )
 
     def product_ids(self) -> set[int]:
         """Product ids to reindex for every mark claimed."""
@@ -225,7 +223,7 @@ def refresh_window_changes(now: datetime | None = None) -> set[int]:
     )
     product_ids = scope_product_ids(crossed)
     refresh_products(product_ids)
-    if crossed and may_move_every_price(crossed):
+    if any_order_wide(crossed):
         refresh_catalogue()
     if crossed:
         # No save means no signal, so the cached offers listing would

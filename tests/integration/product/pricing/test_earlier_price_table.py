@@ -192,45 +192,15 @@ def _(shop):
     shop.save(price=Decimal("8.00"))
 
 
-def _half_off_another(**fields: Any) -> Promotion:
-    promotion = PromotionFactory(
+@case("order-wide-beside-another", "11.16", "12.40", "10", "nothing")
+def _(shop):
+    shop.order_wide()
+    PromotionFactory(
         trigger=PromotionTrigger.AUTOMATIC,
         target_scope=TargetScope.PRODUCTS,
         benefit_type=BenefitType.PERCENTAGE,
         benefit_value=Decimal(50),
-        **fields,
-    )
-    promotion.products.set([ProductFactory(num_images=0, num_reviews=0)])
-    return promotion
-
-
-@case(
-    "order-wide-beside-one-that-does-not-combine",
-    "12.40",
-    "none",
-    "none",
-    "nothing",
-)
-def _(shop):
-    shop.order_wide()
-    assert shop.product.effective_price == Decimal("11.16")
-    _half_off_another()
-
-
-@case("order-wide-beside-one-that-combines", "11.16", "12.40", "10", "nothing")
-def _(shop):
-    shop.order_wide(stackable=True)
-    _half_off_another(stackable=True)
-
-
-@case("order-wide-again-after-another", "11.16", "none", "none", "nothing")
-def _(shop):
-    shop.order_wide()
-    shop.days(3)
-    other = _half_off_another()
-    shop.days(1)
-    other.is_active = False
-    other.save()
+    ).products.set([ProductFactory(num_images=0, num_reviews=0)])
 
 
 @case("off-sale-raised", "9.92", "none", "none", "now 9.92")

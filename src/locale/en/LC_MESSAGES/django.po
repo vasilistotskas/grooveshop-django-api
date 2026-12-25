@@ -3919,9 +3919,6 @@ msgstr "Category trees, listing pages and the category map used for the navbar."
 msgid "Caveat: suspension takes the storefront down but is not a network cutoff — direct calls to the store's API host still resolve the schema."
 msgstr "Caveat: suspension takes the storefront down but is not a network cutoff — direct calls to the store's API host still resolve the schema."
 
-msgid "Ceiling for the discount of a single application"
-msgstr "Ceiling for the discount of a single application"
-
 msgid "Ceiling of one discount."
 msgstr "Ceiling of one discount."
 
@@ -4338,8 +4335,8 @@ msgstr "Column"
 msgid "Columns that are not known: %(columns)s."
 msgstr "Columns that are not known: %(columns)s."
 
-msgid "Combines with other stackable promotions."
-msgstr "Combines with other stackable promotions."
+msgid "Combines with other stackable promotions on the same product. Otherwise each product gets the one that saves the customer most."
+msgstr "Combines with other stackable promotions on the same product. Otherwise each product gets the one that saves the customer most."
 
 msgid "Come back and see what's new"
 msgstr "Come back and see what's new"
@@ -10243,8 +10240,8 @@ msgstr "Low-stock threshold"
 msgid "Lower applies first among stackable ones."
 msgstr "Lower applies first among stackable ones."
 
-msgid "Lower numbers apply first among stackable promotions"
-msgstr "Lower numbers apply first among stackable promotions"
+msgid "Lower numbers apply first among stackable promotions, and are preferred between two that save the customer the same"
+msgstr "Lower numbers apply first among stackable promotions, and are preferred between two that save the customer the same"
 
 msgid "Lowest price of the 30 days before the reduction:"
 msgstr "Lowest price of the 30 days before the reduction:"
@@ -13122,8 +13119,8 @@ msgstr "Per-promotion breakdown of promotion_discount: one entry per offer that 
 msgid "Per-tenant Stripe publishable key (pk_live_* or pk_test_*). This value is public by design and is safe to expose to unauthenticated callers. Leave blank if Stripe is not configured for this tenant."
 msgstr "Per-tenant Stripe publishable key (pk_live_* or pk_test_*). This value is public by design and is safe to expose to unauthenticated callers. Leave blank if Stripe is not configured for this tenant."
 
-msgid "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits; ignored for free shipping"
-msgstr "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits; ignored for free shipping"
+msgid "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits, given once per order; ignored for free shipping"
+msgstr "Percent (0-100) for percentage benefits, EUR amount for fixed-amount benefits, given once per order; ignored for free shipping"
 
 msgid "Percent off the retail NET (VAT-exclusive) price. A fixed price-list entry for a product wins over this."
 msgstr "Percent off the retail NET (VAT-exclusive) price. A fixed price-list entry for a product wins over this."
@@ -16808,8 +16805,8 @@ msgstr "Stable identifier matching the registered carrier adapter (e.g. 'acs', '
 msgid "Stackable"
 msgstr "Stackable"
 
-msgid "Stackable promotions combine with each other; a non-stackable promotion applies alone and only when it beats the combined stackable discount. Ignored for free shipping, which always combines."
-msgstr "Stackable promotions combine with each other; a non-stackable promotion applies alone and only when it beats the combined stackable discount. Ignored for free shipping, which always combines."
+msgid "Stackable promotions combine with each other on the same product. A non-stackable one is alone on the product: each product in the cart gets the one that saves the customer most, and other products can get another promotion. Of the non-stackable amounts off the whole order, an order gets one. Ignored for free shipping and gifts, which always combine."
+msgstr "Stackable promotions combine with each other on the same product. A non-stackable one is alone on the product: each product in the cart gets the one that saves the customer most, and other products can get another promotion. Of the non-stackable amounts off the whole order, an order gets one. Ignored for free shipping and gifts, which always combine."
 
 msgid "Staff"
 msgstr "Staff"
@@ -18737,6 +18734,9 @@ msgstr "The money beyond the receipt and the goods short of it are acknowledged.
 
 msgid "The month's emails are used up at the email provider"
 msgstr "The month's emails are used up at the email provider"
+
+msgid "The most this promotion takes off one order. With a maximum, the product page does not show the discount in the price."
+msgstr "The most this promotion takes off one order. With a maximum, the product page does not show the discount in the price."
 
 msgid "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
 msgstr "The most tokens (sent and received together) the AI features may spend with your key in a calendar month. Once they are spent, the chat assistant stops answering until the next month or until you raise the budget. Leave empty for no cap: your provider's own limits then apply."
@@ -23784,6 +23784,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Card not authorized for online payments"
 #~ msgstr "Card not authorized for online payments"
 
+#~ msgid "Ceiling for the discount of a single application"
+#~ msgstr "Ceiling for the discount of a single application"
+
 #~ msgid "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
 #~ msgstr "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
 
@@ -23811,6 +23814,9 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "Column #%(id)s"
 #~ msgstr "Column #%(id)s"
+
+#~ msgid "Combines with other stackable promotions."
+#~ msgstr "Combines with other stackable promotions."
 
 #~ msgid "Comma-separated facet fields for counts and stats"
 #~ msgstr "Comma-separated facet fields for counts and stats"

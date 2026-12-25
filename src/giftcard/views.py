@@ -222,6 +222,7 @@ class GiftCardViewSet(BaseModelViewSet):
             )
 
         balance = card.balance_without(replaceable_orders(request).ids)
+        refusal = GiftCardService.refusal(card, balance)
         response_serializer_class = self.get_response_serializer()
         response_serializer = response_serializer_class(
             {
@@ -229,8 +230,13 @@ class GiftCardViewSet(BaseModelViewSet):
                 "balance": balance.amount,
                 "currency": str(balance.currency),
                 "expires_at": card.expires_at,
-                "is_redeemable": card.redeems(balance),
+                "is_redeemable": refusal is None,
             }
+            | (
+                {}
+                if refusal is None
+                else {"reason": refusal.reason, "detail": refusal.message}
+            )
         )
         return Response(response_serializer.data, status=status.HTTP_200_OK)
 
@@ -303,17 +309,15 @@ class GiftCardViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        terms = None
-        if "legal_documents" in data:
-            try:
-                terms = OrderLegalAcceptanceService.accept(
-                    request, shown=data["legal_documents"]
-                ).terms
-            except (
-                LegalDocumentChangedError,
-                LegalDocumentUnavailableError,
-            ) as error:
-                return legal_document_refusal(error)
+        try:
+            terms = OrderLegalAcceptanceService.accept(
+                request, shown=data["legal_documents"]
+            ).terms
+        except (
+            LegalDocumentChangedError,
+            LegalDocumentUnavailableError,
+        ) as error:
+            return legal_document_refusal(error)
 
         amount = Money(data["amount"], GiftCardService.default_currency())
         purchase = GiftCardPurchase.objects.create(
@@ -473,6 +477,7 @@ class GiftCardViewSet(BaseModelViewSet):
         SUM per card."""
         return (
             GiftCard.objects.filter(issued_to=request.user)
+            .select_related("purchase")
             .annotate(ledger_total=Sum("transactions__amount"))
             .prefetch_related("transactions")
             .order_by("-created_at")

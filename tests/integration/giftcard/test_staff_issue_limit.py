@@ -21,6 +21,7 @@ from django.contrib.messages.storage.fallback import FallbackStorage
 from django.test import RequestFactory
 from djmoney.money import Money
 
+from giftcard import staff_limits
 from giftcard.admin import GiftCardAdmin
 from giftcard.factories import GiftCardFactory
 from giftcard.models import (
@@ -28,7 +29,6 @@ from giftcard.models import (
     GiftCardTransaction,
     GiftCardTransactionKind,
 )
-from giftcard.services import GiftCardService
 from tenant.enum import TenantMembershipRole
 from tests.utils.staff import (
     bind_store_tenant,
@@ -128,7 +128,7 @@ class TestWhoMayExceedTheLimit:
         user = _user(tenant, role)
 
         with _limit(100):
-            assert GiftCardService.over_staff_limit(user, Decimal(101)) is (
+            assert staff_limits.over_staff_limit(user, Decimal(101)) is (
                 not may
             )
 
@@ -136,20 +136,20 @@ class TestWhoMayExceedTheLimit:
         user = _user(tenant, TenantMembershipRole.STAFF)
 
         with _limit(100):
-            assert not GiftCardService.over_staff_limit(user, Decimal(100))
+            assert not staff_limits.over_staff_limit(user, Decimal(100))
 
     def test_a_customer_carrying_staff_flags_is_not_an_owner(self, tenant):
         """A tenant-schema row's flags are residue: no stamp, no authority."""
         customer = UserAccountFactory(is_staff=True, is_superuser=True)
 
         with _limit(100):
-            assert GiftCardService.over_staff_limit(customer, Decimal(101))
+            assert staff_limits.over_staff_limit(customer, Decimal(101))
 
     def test_zero_turns_the_limit_off(self, tenant):
         user = _user(tenant, TenantMembershipRole.STAFF)
 
         with _limit(0):
-            assert not GiftCardService.over_staff_limit(user, Decimal(100000))
+            assert not staff_limits.over_staff_limit(user, Decimal(100000))
 
     def test_the_default_is_declared_for_every_store(self):
         [entry] = [

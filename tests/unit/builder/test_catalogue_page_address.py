@@ -50,15 +50,21 @@ def test_a_pattern_that_is_not_a_regular_expression_is_refused():
 
 
 @pytest.mark.parametrize(
-    ("slug", "served"),
+    ("slug", "taken"),
     [
         ("summer-sale", True),
-        ("about", True),  # a page type: its own route, though also reserved
+        ("about", False),  # a page type: the template is the document
         ("cart", False),
         ("my_page", False),
         ("Summer", False),
         ("sale\n", False),
     ],
 )
-def test_a_page_is_served_at_its_route_or_as_a_custom_page(slug, served):
-    assert parse_catalogue(payload()).serves_page(slug) is served
+def test_a_store_makes_a_page_at_an_address_nothing_else_has(slug, taken):
+    assert parse_catalogue(payload()).takes_page(slug) is taken
+
+
+def test_a_page_type_is_no_pages_name_even_when_it_is_not_reserved():
+    body = payload(reservedSegments=[], templates=["about"])
+
+    assert parse_catalogue(body).takes_page("about") is False

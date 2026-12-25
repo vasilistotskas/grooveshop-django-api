@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from datetime import datetime
 from functools import partial
 from pathlib import PurePosixPath
-from typing import Any
+from typing import Any, ClassVar
 
 from django import db
 from django.conf import settings
@@ -240,7 +240,7 @@ class UserAccount(
     _original_loyalty_tier_id: int | None
 
     USERNAME_FIELD: str = "email"
-    REQUIRED_FIELDS: list[str] = []
+    REQUIRED_FIELDS: ClassVar[list[str]] = []
 
     class Meta(TypedModelMeta):
         verbose_name = _("User Account")

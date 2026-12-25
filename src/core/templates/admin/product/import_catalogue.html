@@ -18,7 +18,7 @@ The upload of a catalogue file (``CatalogueFilesMixin.import_file``).
         {% component "unfold/components/card.html" with title=title %}
             {% component "unfold/components/text.html" with class="mb-6" %}
                 {% blocktrans trimmed %}
-                    Change the products you have: prices, stock, texts, codes and sizes. First you see what the file would change. Nothing changes until you apply it.
+                    Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations and tags. First you see what the file would do. Nothing changes until you apply it.
                 {% endblocktrans %}
             {% endcomponent %}
 
@@ -27,9 +27,11 @@ The upload of a catalogue file (``CatalogueFilesMixin.import_file``).
             {% endfor %}
 
             <ul class="list-disc mb-6 pl-5 text-sm">
-                <li>{% trans "An empty cell changes nothing. Write #CLEAR to empty one." %}</li>
+                <li>{% trans "An empty cell changes nothing. Write #CLEAR to empty a value. What a product cannot be without, such as its price, cannot be emptied." %}</li>
                 <li>{% trans "The column price is without VAT, and price_gross is with VAT. Change one of them." %}</li>
+                <li>{% trans "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since." %}</li>
                 <li>{% trans "A product is found by its SKU, or by its external reference." %}</li>
+                <li>{% trans "A code your store does not have is a new product. It needs a name, a price and a VAT rate." %}</li>
                 <li>{% blocktrans %}Up to {{ max_rows }} products in a file.{% endblocktrans %}</li>
             </ul>
 

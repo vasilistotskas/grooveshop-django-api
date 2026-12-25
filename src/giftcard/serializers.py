@@ -30,6 +30,19 @@ class GiftCardCheckResponseSerializer(serializers.Serializer):
     currency = serializers.CharField(max_length=3)
     expires_at = serializers.DateTimeField(allow_null=True)
     is_redeemable = serializers.BooleanField()
+    reason = serializers.CharField(
+        required=False,
+        help_text=_(
+            "Why the card cannot pay, only when isRedeemable is false: "
+            "gift_card_on_hold (the payment that bought it is in dispute; "
+            "the balance is kept) or gift_card_not_redeemable. The checkout "
+            "refuses the card with the same value."
+        ),
+    )
+    detail = serializers.CharField(
+        required=False,
+        help_text=_("The reason as a sentence to show the shopper."),
+    )
 
 
 class GiftCardErrorResponseSerializer(serializers.Serializer):
@@ -45,13 +58,10 @@ class GiftCardErrorResponseSerializer(serializers.Serializer):
 class GiftCardPurchaseRequestSerializer(ShownLegalDocumentsSerializer):
     """A gift card to buy, and the legal texts its buyer was shown."""
 
-    # Optional until the storefront that sends it is live, then required
-    # (#1336): a purchase that names no text records none
-    # (docs/order/withdrawal.md §7.6).
+    # Declared again for its own words: the parent speaks of an order.
     legal_documents = ShownLegalDocumentSerializer(
         many=True,
         write_only=True,
-        required=False,
         help_text=_(
             "The version of each of the terms of use and the privacy "
             "policy the buyer was shown, each named once. A version that "
@@ -165,6 +175,15 @@ class GiftCardSerializer(serializers.ModelSerializer[GiftCard]):
     # and ``to_representation`` surfaces "" as ``null``.
     recipient_email = serializers.EmailField(read_only=True, allow_null=True)
 
+    on_hold = serializers.BooleanField(
+        source="is_on_hold",
+        required=False,
+        help_text=_(
+            "The payment that bought the card is in dispute, so the card "
+            "cannot pay until the dispute is won. Its balance is kept."
+        ),
+    )
+
     @extend_schema_field(
         serializers.DecimalField(max_digits=11, decimal_places=2)
     )
@@ -188,6 +207,7 @@ class GiftCardSerializer(serializers.ModelSerializer[GiftCard]):
             "initial_value",
             "balance",
             "status",
+            "on_hold",
             "expires_at",
             "recipient_email",
             "recipient_name",

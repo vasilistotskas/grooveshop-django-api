@@ -17,6 +17,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
+from order.enum.dispute import DisputeReading
 from order.enum.status import PaymentStatus
 from order.exceptions import (
     PaymentStatusUnavailableError,
@@ -37,6 +38,7 @@ from order.payments.viva_status_ids import (
     VIVA_REFUND_TRANSACTION_TYPE_IDS,
     VIVA_STATUS_ERROR,
     VIVA_STATUS_FINISHED,
+    dispute_reading,
 )
 from tenant import credentials as tenant_credentials
 
@@ -582,6 +584,13 @@ class VivaWalletPaymentProvider(VivaPaymentOrders):
             amount=Money(moved, amount.currency),
             made=status_id == VIVA_STATUS_FINISHED,
         )
+
+    def read_disputes(self, payment_id: str) -> dict[str, DisputeReading]:
+        """Viva shows a dispute as the payment's own status, so the payment's
+        id is the dispute's."""
+        _status, data = self.get_payment_status(payment_id)
+        reading = dispute_reading(data["raw_status"])
+        return {} if reading is DisputeReading.NONE else {payment_id: reading}
 
     def get_payment_status(
         self, payment_id: str

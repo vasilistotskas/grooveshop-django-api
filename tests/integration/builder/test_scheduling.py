@@ -71,7 +71,7 @@ def due(schedule: BuilderScheduledPublish) -> None:
     )
 
 
-ABOUT = "page:about"
+ABOUT = "page:our-story"
 
 
 def save_about(admin, text, revision=0):
@@ -466,16 +466,20 @@ class TestExecuting:
             ("b", {"type": "banner@1", "settings": {"text": "x"}})
         )
         page = drafts.save_draft(
-            admin, key="page:about", draft=banner, i18n={}, expected_revision=0
+            admin,
+            key="page:our-story",
+            draft=banner,
+            i18n={},
+            expected_revision=0,
         )
         schedule = scheduling.schedule_publish(
             admin,
-            keys=["page:about"],
-            reviewed=reviewed_now("page:about"),
+            keys=["page:our-story"],
+            reviewed=reviewed_now("page:our-story"),
             when=soon(),
         )
         pages.delete_page(
-            admin, key="page:about", expected_revision=page.draft_revision
+            admin, key="page:our-story", expected_revision=page.draft_revision
         )
         due(schedule)
 

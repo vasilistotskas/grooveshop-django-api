@@ -33,8 +33,7 @@ from django.conf import settings
 from django.db import connection
 from django_tenants.utils import get_public_schema_name
 
-from builder import published, seeding
-from builder.contrast import HEX
+from builder import contrast, published, seeding
 from core import store_settings
 from tenant.membership import bound_tenant
 
@@ -178,8 +177,16 @@ _DEFAULT_EMAIL_THEME = {
     "primary": "#2563eb",
     "primary_dark": "#1e40af",
     "secondary": "#10b981",
+    "secondary_dark": "#059669",
     "header": "#97b7ff",
 }
+
+#: The body text colour of ``email_base.html``, which the store's name in
+#: the header wears wherever it reads there.
+_EMAIL_TEXT = "#333333"
+#: The footer's ground there, in the light and the dark colour scheme.
+_EMAIL_FOOTER = "#f9fafb"
+_EMAIL_FOOTER_DARK = "#1f2937"
 
 
 def _branded_primary() -> tuple[str, str] | None:
@@ -228,7 +235,9 @@ def _branded_primary() -> tuple[str, str] | None:
         )
         return None
     # The colours go straight into the email's <style> block.
-    if not all(isinstance(c, str) and HEX.match(c) for c in (primary, dark)):
+    if not all(
+        isinstance(c, str) and contrast.HEX.match(c) for c in (primary, dark)
+    ):
         logger.warning(
             "The published theme's primary scale is not hex: email colours"
             " fall back to the platform palette"
@@ -267,6 +276,16 @@ def tenant_email_theme() -> dict[str, str]:
     default would repaint the stores of the other design. The secondary
     button therefore stays the platform's green.
 
+    The text on each of those colours is chosen for the colour
+    (``on_primary``, ``on_secondary``, ``on_header``) by the storefront's
+    rule (``builder.contrast.text_on``): a light brand gets dark text, and
+    one that white reads on keeps white. A hover the text does not read on
+    is moved until it does (``hover_of``). The footer's link is the primary
+    colour as text, moved until it reads on the footer (``link``, and
+    ``link_on_dark`` for a reader in the dark scheme). The sign-in pages'
+    links wear both: their light grounds are the footer's or lighter, their
+    dark ones darker.
+
     The scale holds hex, never a Tailwind colour NAME ("blue", "zinc"),
     so it can go into email CSS without a name→hex table.
     """
@@ -276,6 +295,17 @@ def tenant_email_theme() -> dict[str, str]:
         theme["primary"] = primary
         theme["header"] = primary
         theme["primary_dark"] = dark
+    for fill in ("primary", "secondary"):
+        label = contrast.text_on(theme[fill])
+        theme[f"on_{fill}"] = label
+        theme[f"{fill}_dark"] = contrast.hover_of(
+            theme[fill], label, theme[f"{fill}_dark"]
+        )
+    theme["on_header"] = contrast.text_on(theme["header"], own=_EMAIL_TEXT)
+    theme["link"] = contrast.as_text(theme["primary"], _EMAIL_FOOTER)
+    theme["link_on_dark"] = contrast.as_text(
+        theme["primary"], _EMAIL_FOOTER_DARK
+    )
     return theme
 
 

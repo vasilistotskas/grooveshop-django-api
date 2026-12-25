@@ -124,6 +124,7 @@ def _buy_gift_card(stripe, amount: Decimal) -> GiftCardPurchase:
                 "buyerEmail": "buyer@example.com",
                 "recipientEmail": "friend@example.com",
                 "paymentProvider": "stripe",
+                "legalDocuments": shown_legal_documents(),
             },
             format="json",
         )

@@ -867,7 +867,7 @@ class BuilderPageText(IndexMixin):
             ),
         ]
 
-    class MeiliMeta:
+    class MeiliMeta(IndexMixin.MeiliMeta):
         displayed_fields = (
             "id",
             "name",

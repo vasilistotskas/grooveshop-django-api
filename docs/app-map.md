@@ -225,7 +225,7 @@ The catalogue. Models under `src/product/models/`: `Product`,
 `Attribute`, `AttributeValue`, `ProductAttribute`, `ProductVariantGroup`,
 `ProductReview`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
 `ProductHighlight`, `ProductPriceSpell`, `CatalogueJob`,
-`CatalogueImport` and `CatalogueImportRow`. Views under
+`CatalogueImport`, `CatalogueImportRow` and `CatalogueImportName`. Views under
 `src/product/views/`, one module per model; the admin is the package
 `src/product/admin/`, one module per model admin (the report page of a
 product's stock movements is `stock_history.py`). Pricing is a package
@@ -235,8 +235,8 @@ writes the admin's actions call (the bulk discount, the duplicate as draft);
 `src/product/news.py` what shoppers are told of when a product returns to sale. The stock quantity is a column on
 `Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
-`src/product/catalogue/` writes the catalogue to a file and changes products
-from one.
+`src/product/catalogue/` writes the catalogue to a file, and creates and
+changes products from one.
 Read `docs/product-pricing.md`, `docs/api/products.md` and
 `docs/catalogue-files.md`.
 
@@ -355,8 +355,12 @@ is indexed in Meilisearch.
   `src/promotion/coupon_picker.py` and `src/promotion/product_offers.py`.
 - `giftcard/`: `GiftCard`, `GiftCardPurchase`, `GiftCardTransaction` (the
   ledger), `GiftCardPause` and `GiftCardWithdrawal`; the rules are in
-  `src/giftcard/services.py`, a purchase's withdrawal in
-  `src/giftcard/withdrawals.py` ([`docs/order/withdrawal.md`](order/withdrawal.md) §7.6).
+  `src/giftcard/services.py`, how much staff may issue in
+  `src/giftcard/staff_limits.py`, an address that refuses a card's email in
+  `src/giftcard/delivery.py`, the disputes of a purchase's payment
+  (`GiftCardDispute`) in `src/giftcard/disputes.py`, and a purchase's withdrawal
+  in `src/giftcard/withdrawals.py`
+  ([`docs/order/withdrawal.md`](order/withdrawal.md) §7.6).
 - `b2b/`: `BusinessProfile`, `CustomerGroup` and `PriceListItem`; VIES
   validation in `src/b2b/vies.py`, the rest in `src/b2b/services.py`.
 

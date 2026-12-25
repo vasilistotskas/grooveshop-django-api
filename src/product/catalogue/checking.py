@@ -1,18 +1,19 @@
-"""What a row of an uploaded file would change, and what is wrong with it.
+"""What a row of an uploaded file would do, and what is wrong with it.
 
 Nothing here writes to a product. A chunk of rows is checked with a fixed
-number of queries.
+number of queries. What only all the rows together show (a code twice, the
+groups, the names to create) is asked for once they are checked.
 """
 
 from __future__ import annotations
 
+import copy
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date, time, timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Context, Decimal
-from typing import Any
+from typing import Any, NamedTuple
 
 from django.core.exceptions import ValidationError
 from django.db.models import F, Func, Q, Value
@@ -20,22 +21,30 @@ from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
+from core.utils.i18n import store_language
 from product.catalogue import cells
-from product.catalogue.cells import CellError
+from product.catalogue.cells import CellError, Stored, stored
 from product.catalogue.changes import (
     FIELDS,
+    FIELDS_OF_NEW,
     PRICE_COLUMNS,
     STOCK,
     Field,
-    Stored,
-    prices_beside,
+    beside_of,
     put,
-    stored,
 )
+from product.catalogue.checked import CLEAR, Checked
 from product.catalogue.columns import COLUMNS, price_with_vat
 from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
 from product.catalogue.reading import FORMULA_WITHOUT_RESULT
-from product.enum.catalogue import CatalogueRowAction
+from product.catalogue.related import (
+    COLUMNS_OF_OTHERS,
+    RELATED,
+    TITLES,
+    Related,
+)
+from product.catalogue.relations import ATTRIBUTES, GROUP, HIGHLIGHTS, TAGS
+from product.enum.catalogue import CatalogueNameKind
 from product.models.product import Product
 from product.pricing import service as pricing
 from vat.models import Vat
@@ -43,13 +52,17 @@ from vat.models import Vat
 SKU, REFERENCE = "sku", "external_reference"
 CODES = (SKU, REFERENCE)
 PRICE, GROSS, EXPORTED = "price", "price_gross", "stock_exported"
-COST = "cost_price"
-#: What empties a field: an empty cell changes nothing.
-CLEAR = "#CLEAR"
-
+COST, ACTIVE = "cost_price", "active"
 KINDS = {column.key: column.kind for column in COLUMNS}
 #: The columns of a file that say something here.
-READ = frozenset({*FIELDS, SKU, GROSS, EXPORTED})
+READ = frozenset(
+    {
+        *FIELDS_OF_NEW,
+        *COLUMNS_OF_OTHERS,
+        GROSS,
+        EXPORTED,
+    }
+)
 #: Those whose change alone makes an import worth the file.
 CHANGING = READ - {SKU, EXPORTED}
 
@@ -106,48 +119,6 @@ SHORTENED_CODE = _(
 )
 
 
-@dataclass(frozen=True)
-class Problem:
-    #: The column it is about; ``""`` for the row.
-    column: str
-    text: str
-    #: Whether the row cannot be imported.
-    blocks: bool
-
-
-@dataclass
-class Checked:
-    """One row of the file and what it would do."""
-
-    number: int
-    code: str = ""
-    product_id: int | None = None
-    changes: dict[str, tuple[Stored, Stored]] = field(default_factory=dict)
-    #: ``changes.prices_beside`` of ``changes``.
-    beside: dict[str, Stored] = field(default_factory=dict)
-    problems: list[Problem] = field(default_factory=list)
-    #: Whether the change can send a price-drop or back-in-stock alert.
-    alerts: bool = False
-    #: The price with VAT as it was and as it would be, when it is touched.
-    with_vat: tuple[Stored, Stored] | None = None
-    #: The columns whose number may have a mark for thousands.
-    unsure: set[str] = field(default_factory=set)
-
-    def error(self, column: str, text: StrOrPromise) -> None:
-        self.problems.append(Problem(column, str(text), blocks=True))
-
-    def warning(self, column: str, text: StrOrPromise) -> None:
-        self.problems.append(Problem(column, str(text), blocks=False))
-
-    @property
-    def action(self) -> CatalogueRowAction:
-        if any(problem.blocks for problem in self.problems):
-            return CatalogueRowAction.ERROR
-        if self.changes:
-            return CatalogueRowAction.UPDATE
-        return CatalogueRowAction.UNCHANGED
-
-
 class _Refused(Exception):
     """A cell with a problem already told."""
 
@@ -157,14 +128,38 @@ class Checker:
     kept, so a product or an address named twice is found across chunks."""
 
     def __init__(
-        self, keys: Sequence[str], *, rates: Mapping[Decimal, Vat]
+        self,
+        keys: Sequence[str],
+        *,
+        rates: Mapping[Decimal, Vat],
+        may_create: frozenset[CatalogueNameKind],
+        publish_new: bool,
+        from_another_store: bool,
     ) -> None:
         self._keys = keys
         self._rates = rates
+        self._publish_new = publish_new
+        self._language = store_language()
+        self.related = Related(
+            may_create=may_create, from_another_store=from_another_store
+        )
         #: Product id to the rows that name it.
         self.named: dict[int, list[int]] = defaultdict(list)
         #: (column, value) to the rows that give it, for what is unique.
         self.given: dict[tuple[str, str], list[int]] = defaultdict(list)
+        self._new_rows: set[int] = set()
+
+    def alike_but_for_zeros(self) -> Iterator[tuple[str, list[int]]]:
+        """The column and the rows of each code that the file gives with more
+        and with fewer zeros before it, one of them to a new product."""
+        written: dict[tuple[str, str], list[list[int]]] = defaultdict(list)
+        for (column, value), numbers in self.given.items():
+            if column in CODES and _is_digits(value):
+                written[column, value.lstrip("0")].append(numbers)
+        for (column, _bare), found in written.items():
+            numbers = sorted({number for each in found for number in each})
+            if len(found) > 1 and not self._new_rows.isdisjoint(numbers):
+                yield column, numbers
 
     # -- cells ----------------------------------------------------------
 
@@ -255,7 +250,7 @@ class Checker:
                 | Q(external_reference__in=wanted[REFERENCE])
             )
             .select_related("vat")
-            .prefetch_related("translations")
+            .prefetch_related("translations", *self._prefetch())
             .with_active_reserved_quantity()
         }
         by_code = {
@@ -264,19 +259,31 @@ class Checker:
             }
             for code in CODES
         }
+        zeros = {code: _but_for_zeros(code, wanted[code]) for code in CODES}
         for row, values in lines:
-            product = self._named(row, values, by_code)
+            product = self._named(row, values, by_code, zeros)
             if product is not None:
                 row.product_id = product.pk
                 self.named[product.pk].append(row.number)
         return found
+
+    def _prefetch(self) -> Iterable[str]:
+        if TAGS in self._keys:
+            yield "tags"
+        if ATTRIBUTES in self._keys:
+            yield "product_attributes"
+        if any(key in self._keys for key in HIGHLIGHTS):
+            yield "highlights__translations"
 
     def _named(
         self,
         row: Checked,
         values: dict[str, Any],
         by_code: dict[str, dict[str, Product]],
+        zeros: dict[str, dict[str, list[Twin]]],
     ) -> Product | None:
+        """The product of the row. ``None`` for a new one, and where there is
+        a problem with its codes."""
         sku, reference = values.get(SKU), values.get(REFERENCE)
         row.code = str(next((code for code in (sku, reference) if code), ""))
         if sku == CLEAR:
@@ -290,17 +297,16 @@ class Checker:
             if reference not in (None, CLEAR)
             else None
         )
-        if sku and by_sku is None:
+        if sku and by_sku is None and by_reference is not None:
             row.error(
                 SKU,
                 SHORTENED_CODE
                 if _SHORTENED.fullmatch(sku)
                 else _(
-                    "No product has this SKU. A spreadsheet may have removed "
-                    "zeros from its start."
+                    "The product with this external reference has the SKU "
+                    "%(sku)s, and a file does not change a SKU."
                 )
-                if sku.isdigit()
-                else _("No product has this SKU."),
+                % {"sku": by_reference.sku},
             )
             return None
         if by_sku is not None and by_reference not in (None, by_sku):
@@ -314,42 +320,98 @@ class Checker:
             return None
         product = by_sku or by_reference
         if product is None:
-            row.error(
-                "",
-                SHORTENED_CODE
-                if reference and _SHORTENED.fullmatch(reference)
-                else _("No product has this external reference.")
-                if reference not in (None, CLEAR)
-                else _("The row has no SKU and no external reference."),
-            )
-        elif product.is_deleted:
+            self._new(row, values, zeros)
+            return None
+        if product.is_deleted:
             row.error("", _("This product was deleted."))
             return None
+        code = SKU if sku else REFERENCE
+        for twin in zeros[code].get(values[code], ()):
+            if len(twin.code) > len(values[code]) and not twin.is_deleted:
+                row.twin = (code, twin.code)
         return product
+
+    def _new(
+        self,
+        row: Checked,
+        values: dict[str, Any],
+        zeros: dict[str, dict[str, list[Twin]]],
+    ) -> None:
+        """The row is a new product's, if it has what one needs."""
+        codes = [
+            code for code in CODES if values.get(code) not in (None, CLEAR)
+        ]
+        if not codes:
+            row.error("", _("The row has no SKU and no external reference."))
+            return
+        for code in codes:
+            if _SHORTENED.fullmatch(values[code]):
+                row.error(code, SHORTENED_CODE)
+                return
+            if twins := zeros[code].get(values[code]):
+                row.error(
+                    code,
+                    _(
+                        "A product has the code %(code)s: a spreadsheet may "
+                        "have changed the zeros it starts with. Write the "
+                        "code as it is there."
+                    )
+                    % {"code": twins[0].code},
+                )
+                return
+        told = {problem.column for problem in row.problems}
+        needed = {
+            f"name_{self._language}": {f"name_{self._language}"},
+            PRICE: {PRICE, GROSS},
+            "vat": {"vat"},
+        }
+        lacking = [
+            key
+            for key, given_by in needed.items()
+            if given_by.isdisjoint(told)
+            and all(values.get(each) in (None, CLEAR) for each in given_by)
+        ]
+        if lacking:
+            row.error(
+                codes[0],
+                _(
+                    "No product has this code. To create one, fill in its "
+                    "%(columns)s too."
+                )
+                % {"columns": ", ".join(lacking)},
+            )
+            return
+        row.is_new = True
+        self._new_rows.add(row.number)
+        for code in codes:
+            self.given[code, values[code]].append(row.number)
 
     # -- what changes ---------------------------------------------------
 
     def _change(
-        self, row: Checked, product: Product, spec: Field, value: Any
+        self, row: Checked, product: Product | None, spec: Field, value: Any
     ) -> None:
         """Put the change of one column on *row*, if it is one."""
-        now = spec.of(product)
+        now = None if product is None else spec.of(product)
         if value == CLEAR:
             if not spec.clearable:
                 row.error(spec.key, _("This cannot be emptied."))
                 return
+            if product is None:
+                return
             value = spec.value(None)
         if value == now:
             return
-        if isinstance(value, str) and isinstance(now, str):
-            if value == csv_text(now):
-                # Our CSV saved again as another kind of file keeps the
-                # apostrophe that kept a formula a text.
-                return
-            if spec.kind is cells.CODE and not self._is_code(
-                row, spec, now, value
-            ):
-                return
+        if isinstance(value, str) and (
+            # Our CSV saved again as another kind of file keeps the
+            # apostrophe that kept a formula a text.
+            (now and value == csv_text(now))
+            or (
+                spec.kind is cells.CODE
+                and not self._is_code(row, spec, now or "", value)
+            )
+        ):
+            return
         if spec.kind is cells.MONEY and value is not None:
             value = self._cents(row, spec.key, value)
             if value == now:
@@ -368,7 +430,12 @@ class Checker:
                     "other": number_format(cells.NUMBER.read(value * 1000)),
                 },
             )
-        row.changes[spec.key] = (spec.stored(now), spec.stored(value))
+        value = spec.saved(value)
+        if value != now:
+            row.changes[spec.key] = (
+                None if product is None else spec.stored(now),
+                spec.stored(value),
+            )
 
     @staticmethod
     def _is_code(row: Checked, spec: Field, now: str, value: str) -> bool:
@@ -423,16 +490,10 @@ class Checker:
                 row.error(spec.key, cells.TOO_LARGE)
                 return False
             return True
-        try:
-            spec.model_field.clean(value, None)
-        except ValidationError as error:
-            for message in error.messages:
-                row.error(spec.key, message)
-            return False
-        return True
+        return row.holds_to(spec.key, spec.model_field, value)
 
     def _price(
-        self, row: Checked, product: Product, values: dict[str, Any]
+        self, row: Checked, product: Product | None, values: dict[str, Any]
     ) -> None:
         """Turn a price with VAT that was changed into the price."""
         gross = values.pop(GROSS, None)
@@ -441,11 +502,15 @@ class Checker:
             return
         if gross is not None:
             gross = self._cents(row, GROSS, gross)
-        net, now = values.get(PRICE), FIELDS[PRICE].of(product)
-        gross_now = cells.MONEY.read(
-            price_with_vat(product.price.amount, product.vat.value)
-        )
-        rate = values.get("vat", product.vat.value)
+        net = values.get(PRICE)
+        now = gross_now = rate = None
+        if product:
+            now = FIELDS[PRICE].of(product)
+            gross_now = cells.MONEY.read(
+                price_with_vat(product.price.amount, product.vat.value)
+            )
+            rate = product.vat.value
+        rate = values.get("vat", rate)
         if gross in (None, gross_now):
             # As exported: only the price beside it can say something.
             if net == gross_now != now:
@@ -457,8 +522,13 @@ class Checker:
                         "in price_gross."
                     ),
                 )
-            if gross is not None and net in (None, now) and rate in self._rates:
-                shown = price_with_vat(now, rate)
+            if (
+                product
+                and gross is not None
+                and net in (None, now)
+                and rate in self._rates
+            ):
+                shown = price_with_vat(product.price.amount, rate)
                 if shown != gross:
                     row.warning(
                         GROSS,
@@ -473,7 +543,7 @@ class Checker:
                         },
                     )
             return
-        if rate == CLEAR:
+        if rate in (None, CLEAR):
             return
         if not self._is_valid(row, FIELDS["vat"], rate):
             # Told, and no price can be worked out with it.
@@ -534,36 +604,16 @@ class Checker:
                 % {"held": held},
             )
 
-    def _zeros(
-        self,
-        row: Checked,
-        values: dict[str, Any],
-        longer: dict[str, dict[str, str]],
-    ) -> None:
-        """Say when another product has the code the row goes by with zeros
-        before it: a spreadsheet may have taken them away."""
-        code = SKU if values.get(SKU) else REFERENCE
-        other = longer[code].get(values[code])
-        if other is not None and row.changes:
-            row.warning(
-                code,
-                _(
-                    "Another product has the code %(code)s. If a spreadsheet "
-                    "removed its zeros, this row is about that one."
-                )
-                % {"code": other},
-            )
-
-    def _names(self, row: Checked, product: Product) -> None:
+    def _names(self, row: Checked, product: Product | None) -> None:
         """A text in a language needs the name in it: with a translation of
         its own, the page no longer falls back to another language's name."""
-        for key in row.changes:
+        for key in FIELDS.keys() & row.changes.keys():
             language = FIELDS[key].language
             name = f"name_{language}"
             if (
                 language
                 and name not in row.changes
-                and not FIELDS[name].of(product)
+                and not (product and FIELDS[name].of(product))
             ):
                 row.error(
                     name,
@@ -577,16 +627,16 @@ class Checker:
     def _whole(self, row: Checked, product: Product) -> bool:
         """Put the row's changes on *product* in memory, for the rules that
         look at more than one field."""
-        rate = row.changes.get("vat")
-        if rate is not None:
+        values = {
+            key: FIELDS_OF_NEW[key].value(after)
+            for key, (_before, after) in row.changes.items()
+            if key in FIELDS_OF_NEW
+        }
+        if (rate := values.pop("vat", None)) is not None:
             # Read once for the file, not once for each row.
-            product.vat = self._rates[FIELDS["vat"].value(rate[1])]
+            product.vat = self._rates[rate]
         try:
-            put(
-                product,
-                row.changes,
-                [key for key in row.changes if key != "vat"],
-            )
+            put(product, values)
         except ValidationError as error:
             by_field = {
                 spec.model_field.name: spec.key for spec in FIELDS.values()
@@ -598,86 +648,144 @@ class Checker:
         return True
 
     def _prices(self, changed: list[tuple[Checked, Product]]) -> None:
-        """Say which reductions no "was" price can stand beside yet."""
-        priced = [
-            (row, product)
-            for row, product in changed
-            if product.discount_percent > 0
-            and not row.changes.keys().isdisjoint(PRICE_COLUMNS)
-        ]
+        """Say which reductions no "was" price can stand beside yet. A product
+        off sale announces nothing until it returns, so it is judged as if it
+        returned now."""
+        priced: list[tuple[Checked, Product]] = []
+        for row, product in changed:
+            returns = ACTIVE in row.changes and product.active
+            reprices = not row.changes.keys().isdisjoint(PRICE_COLUMNS)
+            if product.discount_percent > 0 and (reprices or returns):
+                on_sale = copy.copy(product)
+                on_sale.active = True
+                priced.append((row, on_sale))
         plans = pricing.preview_plans([product for _row, product in priced])
         for (row, _product), plan in zip(priced, plans, strict=True):
             if plan.prior_price is None:
-                row.warning(
-                    "discount_percent",
-                    _(
-                        "Your store will show no earlier price beside this "
-                        "discount: there are not 30 days of higher prices "
-                        "on record."
-                    ),
-                )
+                self._no_earlier_price(row)
+
+    @staticmethod
+    def _no_earlier_price(row: Checked) -> None:
+        row.warning(
+            "discount_percent",
+            _(
+                "Your store will show no earlier price beside this discount: "
+                "the product needs 30 recent days on sale at a higher price."
+            ),
+        )
 
     def check(
         self, lines: Sequence[tuple[int, Sequence[Any]]]
     ) -> list[Checked]:
         read = [(row, self._values(row, line)) for row, line in _rows(lines)]
         products = self._find(read)
-        longer = {
-            code: _with_zeros(code, [values.get(code) for _row, values in read])
-            for code in CODES
-        }
         changed: list[tuple[Checked, Product]] = []
         seen: set[int] = set()
         for row, values in read:
-            if row.product_id is None or row.product_id in seen:
+            if row.is_new:
+                self._check_new(row, values)
+            elif row.product_id is None or row.product_id in seen:
                 # A second row of a product is an error of both.
                 continue
-            seen.add(row.product_id)
-            product = products[row.product_id]
-            before = product.final_price.amount
-            gross = price_with_vat(product.price.amount, product.vat.value)
-            self._price(row, product, values)
-            self._stock(row, product, values)
-            for key, value in values.items():
-                if key != SKU:
-                    self._change(row, product, FIELDS[key], value)
-            self._names(row, product)
-            self._zeros(row, values, longer)
-            for key in ("slug", REFERENCE):
-                if (after := row.changes.get(key, (None, None))[1]) is not None:
-                    self.given[key, str(after)].append(row.number)
-            if row.changes.get(PRICE, (None, None))[1] == "0":
-                row.warning(PRICE, _("The price becomes 0."))
-            if (
-                "discount_percent" in row.changes
-                and 0
-                < FIELDS["discount_percent"].value(
-                    row.changes["discount_percent"][1]
-                )
-                < 1
-            ):
-                row.warning(
-                    "discount_percent",
-                    _(
-                        "This is less than one percent. For 15 percent write 15."
-                    ),
-                )
-            row.beside = prices_beside(product, row.changes)
-            was_on_sale, was_out = product.is_purchasable, product.stock == 0
-            if not row.changes or not self._whole(row, product):
-                continue
-            if not row.changes.keys().isdisjoint((PRICE, "vat")):
-                after = price_with_vat(product.price.amount, product.vat.value)
-                row.with_vat = (
-                    stored(cells.MONEY.write(gross)),
-                    stored(cells.MONEY.write(after)),
-                )
-            row.alerts = _can_be_news(
-                product, before if was_on_sale else None, was_out=was_out
-            )
-            changed.append((row, product))
+            else:
+                seen.add(row.product_id)
+                product = products[row.product_id]
+                if self._check_product(row, product, values):
+                    changed.append((row, product))
         self._prices(changed)
         return [row for row, _values in read]
+
+    def _check_product(
+        self, row: Checked, product: Product, values: dict[str, Any]
+    ) -> bool:
+        """Whether the row changes *product*, which then has the changes in
+        memory."""
+        before, was_out = product.final_price.amount, product.stock == 0
+        was_on_sale = product.is_purchasable
+        gross = _gross_of(product)
+        values.pop(SKU, None)
+        says_exported = values.get(EXPORTED) not in (None, CLEAR)
+        self._price(row, product, values)
+        self._stock(row, product, values)
+        self._columns(row, product, values)
+        row.sets_stock = STOCK in row.changes and not says_exported
+        row.beside = beside_of(
+            product, row.changes, {**FIELDS, **self.related.relations}
+        )
+        if row.twin and row.changes:
+            column, code = row.twin
+            row.warning(
+                column,
+                _(
+                    "Another product has the code %(code)s. If a spreadsheet "
+                    "removed its zeros, this row is about that one."
+                )
+                % {"code": code},
+            )
+        for key in ("slug", REFERENCE):
+            if (after := row.changes.get(key, (None, None))[1]) is not None:
+                self.given[key, str(after)].append(row.number)
+        if not row.changes or not self._whole(row, product):
+            return False
+        if not row.changes.keys().isdisjoint((PRICE, "vat")):
+            row.with_vat = (gross, _gross_of(product))
+        row.alerts = _can_be_news(
+            product, before if was_on_sale else None, was_out=was_out
+        )
+        return True
+
+    def _check_new(self, row: Checked, values: dict[str, Any]) -> None:
+        self._price(row, None, values)
+        values.pop(EXPORTED, None)
+        # Shown only when the upload says so, and never one the file hides.
+        shown = values.pop(ACTIVE, True)
+        if shown == CLEAR:
+            row.error(ACTIVE, _("This cannot be emptied."))
+        self._columns(row, None, values)
+        row.changes[ACTIVE] = (
+            None,
+            int(self._publish_new and shown is not False),
+        )
+        if (slug := row.changes.get("slug", (None, None))[1]) is not None:
+            self.given["slug", str(slug)].append(row.number)
+        if any(problem.blocks for problem in row.problems):
+            # Its rate or its price may be what is wrong.
+            return
+        product = Product()
+        if not self._whole(row, product):
+            return
+        row.with_vat = (None, _gross_of(product))
+        if product.discount_percent > 0:
+            self._no_earlier_price(row)
+
+    def _columns(
+        self, row: Checked, product: Product | None, values: dict[str, Any]
+    ) -> None:
+        """Put on *row* what each column changes."""
+        related = {key: values.pop(key) for key in RELATED if key in values}
+        self.related.highlights(row, product, values)
+        group = {
+            key: values.pop(key) for key in (GROUP, *TITLES) if key in values
+        }
+        for key, value in values.items():
+            self._change(row, product, FIELDS_OF_NEW[key], value)
+        for key, value in related.items():
+            self.related.relate(row, product, key, value)
+        self.related.group(row, product, group)
+        self._names(row, product)
+        if row.changes.get(PRICE, (None, None))[1] == "0":
+            row.warning(PRICE, _("The price becomes 0."))
+        percent = row.changes.get("discount_percent", (None, None))[1]
+        if percent is not None and 0 < Decimal(percent) < 1:
+            row.warning(
+                "discount_percent",
+                _("This is less than one percent. For 15 percent write 15."),
+            )
+
+
+def _gross_of(product: Product) -> Stored:
+    gross = price_with_vat(product.price.amount, product.vat.value)
+    return stored(cells.MONEY.write(gross))
 
 
 def _rows(
@@ -729,25 +837,6 @@ def can_be_set(key: str, cell: str, now: str) -> bool:
     )
 
 
-def _with_zeros(code: str, given: Iterable[Any]) -> dict[str, str]:
-    """Of the codes *given*, those of digits alone that a product has with
-    zeros before them, and how it has them."""
-    digits = {
-        value
-        for value in given
-        if value and value.isascii() and value.isdigit() and value[0] != "0"
-    }
-    if not digits:
-        return {}
-    return dict(
-        Product.objects.exclude_deleted()
-        .annotate(bare=Func(F(code), Value("0"), function="LTRIM"))
-        .filter(bare__in=digits)
-        .exclude(**{code: F("bare")})
-        .values_list("bare", code)
-    )
-
-
 def taken(values: Iterable[tuple[str, str]]) -> set[tuple[str, str]]:
     """Of the (column, value) pairs, those a product has already."""
     by_column: dict[str, set[str]] = defaultdict(set)
@@ -759,4 +848,38 @@ def taken(values: Iterable[tuple[str, str]]) -> set[tuple[str, str]]:
         for value in Product.objects.filter(
             **{f"{column}__in": wanted}
         ).values_list(column, flat=True)
+    }
+
+
+class Twin(NamedTuple):
+    """How a product has a code that is another but for the zeros before it."""
+
+    code: str
+    is_deleted: bool
+
+
+def _is_digits(code: str) -> bool:
+    return code.isascii() and code.isdigit()
+
+
+def _but_for_zeros(code: str, given: Iterable[str]) -> dict[str, list[Twin]]:
+    """Of the codes *given*, those of digits alone that a product has with
+    more or fewer zeros before them, and how it has them."""
+    bare = {value: value.lstrip("0") for value in given if _is_digits(value)}
+    if not bare:
+        return {}
+    held: dict[str, list[Twin]] = defaultdict(list)
+    for short, *twin in (
+        Product.objects.annotate(
+            bare=Func(F(code), Value("0"), function="LTRIM")
+        )
+        .filter(bare__in=set(bare.values()))
+        .order_by("pk")
+        .values_list("bare", code, "is_deleted")
+    ):
+        held[short].append(Twin(*twin))
+    return {
+        value: twins
+        for value, short in bare.items()
+        if (twins := [twin for twin in held[short] if twin.code != value])
     }

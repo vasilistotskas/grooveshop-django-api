@@ -167,6 +167,8 @@ class TestSaveDraft:
             ("page:my_page", "lowercase letters"),
             ("page:cart", "already uses"),
             ("page:el", "already uses"),
+            ("page:product", "one of the storefront's own pages"),
+            ("page:about", "one of the storefront's own pages"),
         ],
     )
     def test_a_page_no_address_serves_is_refused_and_says_why(
@@ -182,9 +184,17 @@ class TestSaveDraft:
         assert why in caught.value.issues[0].message
         assert not BuilderDocument.objects.exists()
 
-    @pytest.mark.parametrize(
-        "key", ["page:sale-2026", "page:home", "page:about"]
-    )
+    def test_the_name_is_refused_before_what_the_page_holds(
+        self, admin, catalogue, features_on
+    ):
+        catalogue.gain_anchor("contact_form", "contact")
+
+        with pytest.raises(DocumentInvalid) as caught:
+            save(admin, key="page:contact", draft=document())
+
+        assert issue_codes(caught.value) == {(None, "page_address_not_served")}
+
+    @pytest.mark.parametrize("key", ["page:sale-2026", "page:our-story"])
     def test_a_page_an_address_serves_is_saved(
         self, admin, catalogue, features_on, key
     ):
@@ -225,12 +235,12 @@ class TestSaveDraft:
         self, admin, catalogue, features_on
     ):
         banner = document(("a", section("banner@1", {"text": "x"})))
-        first = save(admin, key="page:about", draft=banner)
+        first = save(admin, key="page:our-story", draft=banner)
         pages.delete_page(
-            admin, key="page:about", expected_revision=first.draft_revision
+            admin, key="page:our-story", expected_revision=first.draft_revision
         )
 
-        again = save(admin, key="page:about", draft=banner)
+        again = save(admin, key="page:our-story", draft=banner)
 
         assert again.pk == first.pk
         assert again.is_deleted is False
@@ -569,8 +579,8 @@ class TestPublish:
         self, admin, catalogue, features_on
     ):
         banner = document(("b", section("banner@1", {"text": "x"})))
-        save(admin, "page:about", draft=banner)
-        save(admin, HOME, draft=document(("a", hero(pageSlug="about"))))
+        save(admin, "page:our-story", draft=banner)
+        save(admin, HOME, draft=document(("a", hero(pageSlug="our-story"))))
         save(
             admin,
             "template:contact",
@@ -579,11 +589,11 @@ class TestPublish:
 
         publishing.publish(
             admin,
-            keys=[HOME, "page:about"],
-            reviewed=reviewed_now(HOME, "page:about"),
+            keys=[HOME, "page:our-story"],
+            reviewed=reviewed_now(HOME, "page:our-story"),
         )
 
-        assert BuilderReference.objects.get().target == "about"
+        assert BuilderReference.objects.get().target == "our-story"
 
     def test_a_publish_moves_the_stores_cache_generation(
         self, admin, tenant, catalogue, features_on
@@ -660,22 +670,24 @@ class TestDeletePage:
     def test_a_released_page_leaves_the_store_with_a_new_release(
         self, admin, catalogue, features_on
     ):
-        save(admin, "page:about", draft=self.banner)
+        save(admin, "page:our-story", draft=self.banner)
         publishing.publish(
-            admin, keys=["page:about"], reviewed=reviewed_now("page:about")
+            admin,
+            keys=["page:our-story"],
+            reviewed=reviewed_now("page:our-story"),
         )
 
-        pages.delete_page(admin, key="page:about", expected_revision=1)
+        pages.delete_page(admin, key="page:our-story", expected_revision=1)
 
-        assert not BuilderDocument.objects.filter(key="page:about").exists()
+        assert not BuilderDocument.objects.filter(key="page:our-story").exists()
         assert releases.published_versions() == {}
         assert BuilderRelease.objects.count() == 2
 
     def test_a_page_that_another_released_document_links_to_stays(
         self, admin, catalogue, features_on
     ):
-        save(admin, "page:about", draft=self.banner)
-        save(admin, HOME, draft=document(("a", hero(pageSlug="about"))))
+        save(admin, "page:our-story", draft=self.banner)
+        save(admin, HOME, draft=document(("a", hero(pageSlug="our-story"))))
         save(
             admin,
             "group:header",
@@ -683,19 +695,19 @@ class TestDeletePage:
                 (
                     "n",
                     section(
-                        "announcement@1", {"text": "x", "pageSlug": "about"}
+                        "announcement@1", {"text": "x", "pageSlug": "our-story"}
                     ),
                 )
             ),
         )
         publishing.publish(
             admin,
-            keys=[HOME, "page:about", "group:header"],
-            reviewed=reviewed_now(HOME, "page:about", "group:header"),
+            keys=[HOME, "page:our-story", "group:header"],
+            reviewed=reviewed_now(HOME, "page:our-story", "group:header"),
         )
 
         with pytest.raises(DocumentInvalid) as caught:
-            pages.delete_page(admin, key="page:about", expected_revision=1)
+            pages.delete_page(admin, key="page:our-story", expected_revision=1)
 
         assert issue_codes(caught.value) == {(None, "page_in_use")}
         [issue] = caught.value.issues

@@ -171,8 +171,9 @@ COLUMNS: tuple[Column, ...] = (
         "stock_exported",
         _("Stock at the export"),
         _(
-            "The stock when this file was made. Do not change it: it shows "
-            "whether you changed the stock beside it."
+            "The stock when this file was made. Leave this column as it is. "
+            "A stock you do not change keeps the sales since then. One you "
+            "change is set to your number, whatever was sold since."
         ),
         cells.WHOLE,
         lambda row: row.product.stock,
@@ -196,7 +197,8 @@ COLUMNS: tuple[Column, ...] = (
         _("Category"),
         _(
             r"The whole path, from the top: Home > Kitchen. Write \> for a > "
-            "that is part of a name."
+            "that is part of a name. #12 is the category with that number: "
+            "use it when two have the same path."
         ),
         cells.PATH,
         lambda row: row.category,
@@ -204,15 +206,16 @@ COLUMNS: tuple[Column, ...] = (
     Column(
         "brand",
         _("Brand"),
-        _("The brand's name."),
-        cells.TEXT,
-        lambda row: row.product.brand.name if row.product.brand else "",
+        _("The brand's name, in capitals or not."),
+        cells.NAME_OR_NUMBER,
+        lambda row: row.brand,
     ),
     Column(
         "attributes",
         _("Attributes"),
         _(
             "Each attribute with its values: Colour: Red | Blue; Size: M. "
+            "An import changes only the attributes the cell names. "
             r"Write \ before a : ; | or \ that is part of a name."
         ),
         cells.ATTRIBUTES,
@@ -223,22 +226,26 @@ COLUMNS: tuple[Column, ...] = (
         _("Variant Group"),
         _(
             "The number of the group the product shares with its other "
-            "variations, for example #12."
+            "variations, for example #12. For a new group write any name, "
+            "the same in the row of each variation."
         ),
-        cells.REFERENCE,
-        lambda row: row.product.variant_group_id,
+        cells.NAME_OR_NUMBER,
+        lambda row: row.variant_group,
     ),
     *_per_language(
         "variant_group_name",
         _("Variant group name"),
-        _("The name of that group."),
+        _("The title of that group, which shoppers see."),
         lambda row, language: row.group_name(language),
     ),
     Column(
         "tags",
         _("Tags"),
-        _(r"With | between them. Write \| for a | that is part of a tag."),
-        cells.ITEMS,
+        _(
+            "All the tags of the product, with | between them. Write "
+            r"\| for a | that is part of a tag."
+        ),
+        cells.NAMES,
         lambda row: row.tags,
     ),
     Column(

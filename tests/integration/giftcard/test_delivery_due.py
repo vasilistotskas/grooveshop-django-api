@@ -16,6 +16,7 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
+from giftcard import disputes
 from giftcard.enum import (
     GiftCardSource,
     GiftCardStatus,
@@ -198,10 +199,10 @@ def test_a_card_spent_in_part_is_sent():
 
 def test_a_card_whose_payment_is_disputed_waits_for_the_dispute_to_be_won():
     card = _pay_and_lose_the_task()
-    GiftCardService.open_dispute(card.purchase, "dp_1")
+    disputes.open_dispute(card.purchase, "dp_1")
     assert _sweep() == 0
 
-    GiftCardService.win_dispute(card.purchase, "dp_1")
+    disputes.win_dispute(card.purchase, "dp_1")
 
     assert _sweep() == 1
 
@@ -211,7 +212,7 @@ def _expire(card: GiftCard) -> None:
 
 
 def _dispute(card: GiftCard) -> None:
-    GiftCardService.open_dispute(card.purchase, "dp_1")
+    disputes.open_dispute(card.purchase, "dp_1")
 
 
 def _empty(card: GiftCard) -> None:
@@ -237,12 +238,12 @@ def test_no_reminder_carries_the_code_while_the_payment_is_disputed():
     GiftCard.objects.filter(pk=card.pk).update(
         expires_at=timezone.now() + timedelta(days=5)
     )
-    GiftCardService.open_dispute(card.purchase, "dp_1")
+    disputes.open_dispute(card.purchase, "dp_1")
     mail.outbox.clear()
     assert send_gift_card_expiry_reminders.run()["sent"] == 0
     assert _sent_to_friend() == 0
 
-    GiftCardService.win_dispute(card.purchase, "dp_1")
+    disputes.win_dispute(card.purchase, "dp_1")
 
     assert send_gift_card_expiry_reminders.run()["sent"] == 1
     assert _sent_to_friend() == 1
@@ -258,7 +259,7 @@ def test_staff_send_a_card_again_before_its_date():
 def test_staff_are_told_a_disputed_card_was_not_sent():
     card = _pay()
     card.refresh_from_db()
-    GiftCardService.open_dispute(card.purchase, "dp_1")
+    disputes.open_dispute(card.purchase, "dp_1")
 
     told = _resend(card)
 

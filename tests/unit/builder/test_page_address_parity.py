@@ -1,13 +1,13 @@
-"""Whether a page key has an address is decided twice, and both must agree.
+"""Which page keys a store may make is decided twice, and both must agree.
 
-The storefront serves ``page:<slug>`` at a page type's own route or at
-``/<slug>`` for a custom page; each store's catalogue states which
-(``templates``, ``reservedSegments``, ``pageSlugPattern``), and
-``Catalogue.serves_page`` is the answer Django refuses a new page on
-(``builder.services.drafts``). ``page-address-cases.json`` is the
+The storefront serves a page type at its own route and a custom page at
+``/<slug>``; each store's catalogue states which (``templates``,
+``reservedSegments``, ``pageSlugPattern``), and ``Catalogue.takes_page`` is the
+answer Django refuses a new page on (``builder.services.drafts``): a slug the
+storefront serves that is no page type. ``page-address-cases.json`` is the
 storefront's list of cases, a pinned copy
 (``.github/scripts/sync_upstream_sources.py``) that its own test runs over
-each design's catalogue as the build serves it. Running ``serves_page`` over
+each design's catalogue as the build serves it. Running ``takes_page`` over
 the same cases and the pinned copy of each design's catalogue means a change
 on one side that the other does not make fails one of the two suites.
 
@@ -62,7 +62,18 @@ def test_the_cases_cover_the_rule():
 
 @pytest.mark.parametrize("design", DESIGNS)
 @pytest.mark.parametrize("case", CASES, ids=lambda case: case["slug"])
-def test_a_page_key_is_served_as_the_storefronts_rule_says(design, case):
+def test_a_page_key_is_taken_as_the_storefronts_rule_says(design, case):
+    catalogue = storefront.pinned_catalogue(design)
+    slug = case["slug"]
+
+    assert catalogue.takes_page(slug) is (
+        design in case["servedOn"] and slug not in catalogue.templates
+    )
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_no_page_type_is_a_pages_name(design):
     catalogue = storefront.pinned_catalogue(design)
 
-    assert catalogue.serves_page(case["slug"]) is (design in case["servedOn"])
+    assert "product" in catalogue.templates
+    assert [t for t in catalogue.templates if catalogue.takes_page(t)] == []

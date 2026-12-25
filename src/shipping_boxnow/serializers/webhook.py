@@ -114,7 +114,9 @@ class BoxNowWebhookEnvelopeSerializer(serializers.Serializer):
     type = serializers.CharField(
         help_text=_("Event type (expected: 'gr.boxnow.parcel_event_change')"),
     )
-    source: WebURLField = WebURLField(
+    # Not an override of ``Field.source``: DRF takes a declared field off the
+    # class.
+    source: WebURLField = WebURLField(  # ty: ignore[incompatible-attribute-override]
         help_text=_("Origin URL of the event source"),
     )
     subject = serializers.CharField(

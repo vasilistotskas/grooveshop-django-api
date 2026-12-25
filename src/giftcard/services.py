@@ -10,7 +10,6 @@ it is payment, not discount.
 from __future__ import annotations
 
 import logging
-import zlib
 from collections.abc import Collection
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -18,7 +17,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import connection, transaction
+from django.db import transaction
 from django.db.models import DurationField, F, Q, Sum
 from django.db.models.expressions import RawSQL
 from django.utils import formats, timezone
@@ -36,6 +35,7 @@ from giftcard.enum import (
     GiftCardStatus,
     GiftCardTransactionKind,
 )
+from giftcard.managers import ON_HOLD
 from giftcard.models import (
     GiftCard,
     GiftCardPause,
@@ -44,13 +44,7 @@ from giftcard.models import (
 )
 from giftcard.withdrawals import GiftCardWithdrawalService
 from tenant.celery import dispatch_on_commit
-from tenant.enum import TenantMembershipRole
-from tenant.membership import (
-    get_membership,
-    is_platform_superuser,
-    tenant_plan_allows,
-)
-from tenant.staff_actors import staff_id
+from tenant.membership import tenant_plan_allows
 lazy from giftcard import tasks
 
 logger = logging.getLogger(__name__)
@@ -137,110 +131,6 @@ class GiftCardService:
                     )
                 },
             )
-
-    @staticmethod
-    def staff_issue_limit() -> Decimal:
-        """The most a staff member may put on gift cards in one step
-        (``GIFT_CARD_STAFF_ISSUE_LIMIT``, per store); ``0`` is no limit."""
-        return Decimal(str(store_setting("GIFT_CARD_STAFF_ISSUE_LIMIT")))
-
-    @staticmethod
-    def staff_daily_limit() -> Decimal:
-        """The most one staff member may put on gift cards in any rolling
-        24 hours (``GIFT_CARD_STAFF_DAILY_LIMIT``, per store); ``0`` is no
-        limit."""
-        return Decimal(str(store_setting("GIFT_CARD_STAFF_DAILY_LIMIT")))
-
-    @staticmethod
-    def lock_staff_issuing(user) -> None:
-        """Serialise one staff member's gift-card issuing until the
-        surrounding transaction ends.
-
-        The daily total is read and the row that adds to it is written in
-        one transaction, so two requests could each read the same total
-        and both pass. A transaction-scoped advisory lock (released at
-        COMMIT, never leaked to a pooled connection) makes the second wait
-        and read the first's row. The key carries the schema because
-        advisory locks are per database and every tenant shares one; the
-        user is a platform identity with no tenant row to lock.
-        """
-        scope = f"{connection.schema_name}:giftcard_issue:{user.pk}"
-        with connection.cursor() as cursor:
-            cursor.execute(
-                "SELECT pg_advisory_xact_lock(%s)",
-                [zlib.crc32(scope.encode())],
-            )
-
-    @classmethod
-    def issued_by_in_last_day(cls, user) -> Decimal:
-        """What *user* put on gift cards in the last 24 hours: the cards
-        they issued and the balance they added, across the admin add form
-        and the balance adjustment. Removals do not offset it."""
-        actor = staff_id(user)
-        if actor is None:
-            # Only staff rows carry an actor; nothing to sum for anyone else.
-            return Decimal(0)
-        total = GiftCardTransaction.objects.filter(
-            created_by_id=actor,
-            kind__in=(
-                GiftCardTransactionKind.ISSUE,
-                GiftCardTransactionKind.ADJUST,
-            ),
-            amount__gt=0,
-            created_at__gte=timezone.now() - timedelta(hours=24),
-        ).aggregate(total=Sum("amount"))["total"]
-        return total or Decimal(0)
-
-    @classmethod
-    def exceeds_daily_limit(cls, user, amount: Decimal) -> bool:
-        """True when adding *amount* takes *user* past the daily limit.
-
-        Call it with :meth:`lock_staff_issuing` held, in the transaction
-        that writes the row, or the total it reads can be stale.
-
-        A user with no staff identity is always past it: the rows they
-        write carry no actor, so their total could never be counted."""
-        limit = cls.staff_daily_limit()
-        if limit <= 0:
-            return False
-        if staff_id(user) is None:
-            return True
-        return cls.issued_by_in_last_day(user) + amount > limit
-
-    @classmethod
-    def over_daily_limit(cls, user, amount: Decimal) -> bool:
-        """True when *amount* is above the daily limit and *user* may not
-        issue it. Takes the per-user lock; call inside the transaction
-        that writes the row."""
-        cls.lock_staff_issuing(user)
-        return cls.exceeds_daily_limit(
-            user, amount
-        ) and not cls.authorised_to_exceed_limit(user)
-
-    @classmethod
-    def authorised_to_exceed_limit(cls, user) -> bool:
-        """Whether *user* may put more than the staff limit on gift cards:
-        a platform superuser, or the OWNER of this store. An admin or staff
-        role may not: gift-card value is spendable money."""
-
-        if is_platform_superuser(user):
-            return True
-        membership = get_membership(user)
-        return (
-            membership is not None
-            and membership.role == TenantMembershipRole.OWNER
-        )
-
-    @classmethod
-    def over_staff_limit(cls, user, amount: Decimal) -> bool:
-        """True when *amount* is above the limit and *user* may not issue
-        it."""
-        limit = cls.staff_issue_limit()
-        return (
-            limit > 0
-            and amount > limit
-            and not cls.authorised_to_exceed_limit(user)
-        )
 
     @classmethod
     def issue(
@@ -333,7 +223,9 @@ class GiftCardService:
             )
         cards = {
             card.code: card
-            for card in GiftCard.objects.filter(code__in=normalized)
+            for card in GiftCard.objects.filter(
+                code__in=normalized
+            ).select_related("purchase")
         }
         missing = [code for code in normalized if code not in cards]
         if missing:
@@ -341,6 +233,32 @@ class GiftCardService:
                 "gift_card_invalid", _("Unknown gift card code.")
             )
         return [cards[code] for code in dict.fromkeys(normalized)]
+
+    @staticmethod
+    def refusal(card: GiftCard, balance: Money) -> GiftCardError | None:
+        """Why *card* cannot pay from *balance*, or ``None`` when it can. The
+        hold is named only when it alone keeps the card from paying: a
+        blocked, expired or empty card pays no more once it is released."""
+        if card.redeems(balance):
+            return None
+        if card.has_value(balance):
+            return GiftCardError(
+                "gift_card_on_hold",
+                _(
+                    "Gift card %(code)s is on hold: the payment that bought "
+                    "it is disputed with the bank. It can be used again if "
+                    "the dispute closes in the store's favour."
+                )
+                % {"code": card.code},
+            )
+        return GiftCardError(
+            "gift_card_not_redeemable",
+            _(
+                "Gift card %(code)s is not redeemable "
+                "(inactive, expired or empty)."
+            )
+            % {"code": card.code},
+        )
 
     @classmethod
     def plan_redemption(
@@ -383,15 +301,8 @@ class GiftCardService:
         balances = {card.pk: card.balance_without(without) for card in cards}
         for card in cards:
             balance = balances[card.pk]
-            if not card.redeems(balance):
-                raise GiftCardError(
-                    "gift_card_not_redeemable",
-                    _(
-                        "Gift card %(code)s is not redeemable "
-                        "(inactive, expired or empty)."
-                    )
-                    % {"code": card.code},
-                )
+            if (refusal := cls.refusal(card, balance)) is not None:
+                raise refusal
             # A card's balance is denominated in its OWN currency, and
             # the plan below compares raw Decimals. Without this, a $100
             # card settled a EUR 100 order one-for-one and extinguished
@@ -529,9 +440,9 @@ class GiftCardService:
         return card
 
     @classmethod
-    def _reverse_purchase(cls, purchase) -> str:
+    def reverse_purchase(cls, purchase) -> str:
         """The provider took a purchase's payment back: refunds that reach
-        the purchase amount, or a dispute lost (:meth:`lose_dispute`).
+        the purchase amount, or a dispute lost (``giftcard.disputes``).
 
         Returns ``"processed"`` / ``"skipped"`` (the webhook's
         ``VivaWebhookEvent`` outcome vocabulary). A pending purchase is
@@ -599,7 +510,7 @@ class GiftCardService:
         """The provider's refunds of a purchase's payment now add up to
         *refunded*, of which *since* were made after its standing withdrawal
         statement was sent. The purchase row must be locked by the caller.
-        Returns the webhook's outcome, as :meth:`_reverse_purchase`.
+        Returns the webhook's outcome, as :meth:`reverse_purchase`.
 
         Reaching the price reverses the purchase; less than the price leaves
         the card the value the buyer still owns, and answers a withdrawal
@@ -617,7 +528,7 @@ class GiftCardService:
             statement.save(update_fields=["refunded_since", "updated_at"])
         if refunded >= purchase.amount.amount:
             purchase.save(update_fields=fields)
-            return cls._reverse_purchase(purchase)
+            return cls.reverse_purchase(purchase)
         if (
             statement is not None
             and purchase.status == GiftCardPurchaseStatus.CANCELED
@@ -655,7 +566,7 @@ class GiftCardService:
             failed,
             purchase.uuid,
         )
-        cls._send_reversal_alert(
+        cls.send_reversal_alert(
             purchase, GiftCardReversalReason.REFUND_FAILED, failed
         )
 
@@ -668,18 +579,23 @@ class GiftCardService:
             purchase.unrecovered_amount,
             purchase.amount,
         )
-        cls._send_reversal_alert(
+        cls.send_reversal_alert(
             purchase, GiftCardReversalReason.LOST, purchase.unrecovered_amount
         )
 
     @staticmethod
-    def _send_reversal_alert(
+    def send_reversal_alert(
         purchase, reason: GiftCardReversalReason, amount: Decimal
     ) -> None:
         try:
             send.send_email(
                 "ops.gift_card_reversal",
-                GiftCardReversal(purchase, reason, amount),
+                GiftCardReversal(
+                    purchase,
+                    reason,
+                    amount,
+                    used=GiftCardWithdrawalService.facts(purchase).used,
+                ),
             )
         except Exception:
             logger.exception(
@@ -687,78 +603,6 @@ class GiftCardService:
                 reason,
                 purchase.uuid,
             )
-
-    # ── disputes ───────────────────────────────────────────────────
-    # Each is called with the purchase row locked.
-
-    @classmethod
-    def open_dispute(
-        cls, purchase, dispute_id: str, *, read_now: bool = False
-    ) -> bool:
-        """The payment of a purchase is in dispute: record it and tell staff,
-        once per dispute. Nothing is voided yet: until the dispute is lost
-        the money is still the merchant's to defend.
-
-        Returns whether staff were told: ``False`` for a dispute already
-        announced or closed (a redelivered or late event). *read_now*: the
-        provider was asked how the payment stands now, so a dispute it
-        reports open after a win is a new round of it.
-        """
-        reopened = (
-            read_now and purchase.dispute_status == GiftCardDisputeStatus.WON
-        )
-        if purchase.dispute_id == dispute_id and not reopened:
-            return False
-        purchase.dispute_id = dispute_id
-        if purchase.dispute_status != GiftCardDisputeStatus.LOST:
-            purchase.dispute_status = GiftCardDisputeStatus.OPEN
-        purchase.save(update_fields=["dispute_id", "dispute_status"])
-
-        logger.error(
-            "Payment for gift card purchase %s is DISPUTED", purchase.uuid
-        )
-        cls._send_reversal_alert(
-            purchase,
-            GiftCardReversalReason.DISPUTED,
-            GiftCardWithdrawalService.awaited(purchase),
-        )
-        return True
-
-    @classmethod
-    def lose_dispute(cls, purchase, dispute_id: str) -> str:
-        """A dispute of the payment was lost, or the buyer's bank claimed it
-        back: the payment is reversed for good. Returns the outcome of
-        :meth:`_reverse_purchase`."""
-        purchase.dispute_id = dispute_id
-        purchase.dispute_status = GiftCardDisputeStatus.LOST
-        purchase.save(update_fields=["dispute_id", "dispute_status"])
-        return cls._reverse_purchase(purchase)
-
-    @classmethod
-    def win_dispute(cls, purchase, dispute_id: str) -> bool:
-        """A dispute closed without taking the payment: what staff were told
-        not to pay while it was open is asked for again. Returns whether it
-        was the dispute that stood open."""
-        if purchase.dispute_status == GiftCardDisputeStatus.LOST or (
-            purchase.dispute_id not in {"", dispute_id}
-        ):
-            return False
-        was_open = purchase.dispute_status == GiftCardDisputeStatus.OPEN
-        purchase.dispute_id = dispute_id
-        purchase.dispute_status = GiftCardDisputeStatus.WON
-        purchase.save(update_fields=["dispute_id", "dispute_status"])
-        if not was_open:
-            return False
-        awaited = GiftCardWithdrawalService.awaited(purchase)
-        if awaited > 0:
-            statement = GiftCardWithdrawalService.standing(purchase)
-            if statement is not None:
-                GiftCardWithdrawalService.ask_again(statement)
-            else:
-                cls._send_reversal_alert(
-                    purchase, GiftCardReversalReason.DISPUTE_WON, awaited
-                )
-        return True
 
     # ── refunds ────────────────────────────────────────────────────
 
@@ -946,7 +790,8 @@ class GiftCardService:
         the loyalty min-clamp rule), so an expired card sums to zero.
 
         Nothing expires while gift cards are off, and the time they were
-        off does not count (``sync_pause``).
+        off does not count (``sync_pause``). Nor does a card on hold: a win
+        moves its expiry on (``giftcard.disputes``), a loss voids it.
         """
         cls.sync_pause()
         if not cls.is_enabled():
@@ -956,7 +801,7 @@ class GiftCardService:
             status=GiftCardStatus.ACTIVE,
             expires_at__isnull=False,
             expires_at__lte=now,
-        )
+        ).exclude(ON_HOLD)
         count = 0
         for card in expired:
             balance = Decimal(card.balance.amount)
@@ -982,7 +827,9 @@ class GiftCardService:
                 "gift_card_invalid", _("Gift cards are not available.")
             )
         try:
-            return GiftCard.objects.get(code=(code or "").strip().upper())
+            return GiftCard.objects.select_related("purchase").get(
+                code=(code or "").strip().upper()
+            )
         except GiftCard.DoesNotExist as exc:
             raise GiftCardError(
                 "gift_card_invalid", _("Unknown gift card code.")

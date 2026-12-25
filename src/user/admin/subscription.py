@@ -1,9 +1,9 @@
 """The newsletter admins: topics and who is subscribed to them."""
 
+from django import urls
 from django.contrib import admin
 from django.db import transaction
 from django.db.models import Count, Q
-from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
@@ -196,7 +196,7 @@ class SubscriptionTopicAdmin(BaseTranslatableAdmin):
             return "-"
         return format_html(
             '<a href="{}">{}</a>, {}',
-            reverse(
+            urls.reverse(
                 "admin:newsletter_newslettercampaign_change", args=[campaign.pk]
             ),
             campaign,

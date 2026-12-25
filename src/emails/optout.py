@@ -303,3 +303,13 @@ def read_token(token: str) -> TokenClaims:
             else None
         ),
     )
+
+
+def tell_type(claims: TokenClaims) -> None:
+    """Let the mail's type note which of its mails an unsubscribe came from
+    (``EmailType.on_unsubscribe``), in the caller's transaction."""
+    if claims.subscription is None or claims.subscription.mail_uuid is None:
+        return
+    email_type = registry.get(claims.type_key)
+    if email_type.on_unsubscribe is not None:
+        email_type.on_unsubscribe(claims.subscription.mail_uuid)

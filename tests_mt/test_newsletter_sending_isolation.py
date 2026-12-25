@@ -118,14 +118,9 @@ def test_the_sweep_starts_each_stores_own_campaign(
 ):
     """Through the tasks themselves: each start runs with its store bound, and
     one that cannot start tells its own store."""
-    told: list[tuple[str, str]] = []
     monkeypatch.setattr(
         "newsletter.tasks.send_campaign_batch.apply_async",
         lambda **options: None,
-    )
-    monkeypatch.setattr(
-        "emails.send.send_email",
-        lambda key, campaign: told.append((connection.schema_name, key)) or [],
     )
     # The second store may not send: it has no domain of its own.
     monkeypatch.setattr(
@@ -157,7 +152,7 @@ def test_the_sweep_starts_each_stores_own_campaign(
         ):
             queue_due_campaigns.delay()
 
-    states = []
+    states, told = [], []
     for tenant in (mt_tenant, mt_tenant_b):
         with tenant_context(tenant):
             campaign = NewsletterCampaign.objects.get()
@@ -168,5 +163,8 @@ def test_the_sweep_starts_each_stores_own_campaign(
                     campaign.recipients.count(),
                 )
             )
+            told.append(
+                list(EmailLog.objects.values_list("type_key", flat=True))
+            )
     assert states == [("SENDING", "", 1), ("DRAFT", "SWITCHED_OFF", 0)]
-    assert told == [(mt_tenant_b.schema_name, "team.campaign_not_started")]
+    assert told == [[], ["team.campaign_not_started"]]

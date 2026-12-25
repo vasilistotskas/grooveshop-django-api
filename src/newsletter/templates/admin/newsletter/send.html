@@ -65,7 +65,7 @@
                     {% csrf_token %}
                     <input type="hidden" name="seen" value="{{ seen }}">
                     {% include "unfold/helpers/field.html" with field=schedule_form.when %}
-                    {% trans "Schedule" as schedule_label %}
+                    {% trans "Schedule the sending" as schedule_label %}
                     {% component "unfold/components/button.html" with submit=True icon="schedule_send" variant="default" %}{{ schedule_label }}{% endcomponent %}
                 </form>
                 <ul class="list-disc pl-5 text-sm">

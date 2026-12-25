@@ -79,7 +79,7 @@ class StockLogDataset(BaseDataset):
     tab = True
 
 
-class StockHistoryAdminMixin:
+class StockHistoryAdminMixin(admin.ModelAdmin):
     """The product's stock-history report page (``stock_history_view``)."""
 
     def stock_history_view(self, request, product_id):

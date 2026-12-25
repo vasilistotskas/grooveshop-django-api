@@ -47,7 +47,11 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from product.managers.highlight import ProductHighlightManager
+lazy from product.managers.review import ProductReviewManager
+lazy from product.models.favourite import ProductFavourite
 lazy from product.models.product_attribute import ProductAttribute
+lazy from product.models.translation import ProductTranslation
 lazy from product.pricing import service
 
 DISCOUNT_PERCENT_MIN = Decimal("0.0")
@@ -377,6 +381,13 @@ class Product(
     name: str
     images: RelatedManager[ProductImage]
     product_attributes: RelatedManager[ProductAttribute]
+    favourited_by: RelatedManager[ProductFavourite]
+    reviews: ProductReviewManager
+    highlights: ProductHighlightManager
+    translations: RelatedManager[ProductTranslation]
+    #: The main image, resolved once by a serializer that was handed a row
+    #: without the optimizers' prefetch.
+    _prefetched_main_images: list[ProductImage]
 
     class Meta(MetaDataModel.Meta, TypedModelMeta):
         verbose_name = _("Product")
@@ -545,7 +556,7 @@ class Product(
         carried it; a bare instance resolves itself with one query.
         """
         if "offer_kind_annotation" in self.__dict__:
-            return self.offer_kind_annotation
+            return self.__dict__["offer_kind_annotation"]
         return (
             type(self)
             .objects.filter(pk=self.pk)

@@ -65,7 +65,9 @@ def store_mcp_resource() -> str:
     store, not the request: a request reaches this API through other
     hosts and schemes than the one the token was bound to.
     """
-    domain = get_current_tenant().get_primary_domain().domain
+    tenant = get_current_tenant()
+    assert tenant is not None  # the store's own MCP server
+    domain = tenant.get_primary_domain().domain
     return f"https://{domain}{MCP_RESOURCE_PATH}"
 
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Iterable
+from datetime import datetime
 from functools import partial
 from pathlib import PurePosixPath
 from typing import Any
@@ -214,6 +215,9 @@ class UserAccount(
         verbose_name=_("Loyalty Tier"),
     )
     subscriptions: RelatedManager[UserSubscription]
+    #: Only on a row the agent's customer list annotates.
+    order_count: int
+    last_order_at: datetime | None
 
     language_code = models.CharField(
         _("Language"),

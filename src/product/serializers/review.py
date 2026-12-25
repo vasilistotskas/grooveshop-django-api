@@ -209,6 +209,7 @@ class ProductReviewWriteSerializer(
 
     def _owner_changed_the_content(self) -> bool:
         review = self.instance
+        assert review is not None  # only an update asks
         if review.status == ReviewStatus.NEW:
             return False
         # Staff first: their ids come from the platform's accounts, so one

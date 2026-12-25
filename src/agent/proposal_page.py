@@ -326,7 +326,9 @@ def _current_cell(field: Any, value: Any) -> str:
     relation = _relation(field)
     ids = value if isinstance(value, list) else [value]
     if relation is not None and value not in (None, "", []):
-        model = relation.get_queryset().model
+        queryset = relation.get_queryset()
+        assert queryset is not None  # a relation an action writes to
+        model = queryset.model
         if model is MediaAsset and isinstance(value, str):
             return _picture(default_storage.url(value), visible(value))
         if all(isinstance(pk, int) for pk in ids):

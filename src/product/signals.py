@@ -12,6 +12,7 @@ from django.db.models.signals import (
 from django.dispatch import receiver
 from django_tenants.utils import get_public_schema_name
 from simple_history.signals import post_create_historical_record
+from simple_history.utils import get_history_model_for_model
 
 from core.cache import invalidation
 from core.utils.translations import parler_options
@@ -42,7 +43,7 @@ product_back_in_stock = django.dispatch.Signal()
 
 @receiver(
     post_create_historical_record,
-    sender=Product.history.model,
+    sender=get_history_model_for_model(Product),
     dispatch_uid="product.post_create_historical_record_callback",
 )
 def post_create_historical_record_callback(

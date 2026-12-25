@@ -702,7 +702,7 @@ class ProductAdmin(
                 {
                     **self.admin_site.each_context(request),
                     "title": _("Apply Custom Discount"),
-                    "opts": self.model._meta,
+                    "opts": self.opts,
                     "form": form,
                     "queryset": queryset,
                     "total_count": total_count,

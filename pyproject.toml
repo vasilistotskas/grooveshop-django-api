@@ -527,6 +527,7 @@ exclude = [
 [[tool.ty.overrides]]
 include = [
     "src/asgi/**",
+    "src/agent/**",
     "src/b2b/**",
     "src/blog/**",
     "src/builder/**",
@@ -546,6 +547,7 @@ include = [
     "src/notification/**",
     "src/order/**",
     "src/page_config/**",
+    "src/product/**",
     "src/pay_way/**",
     "src/promotion/**",
     "src/recommendation/**",

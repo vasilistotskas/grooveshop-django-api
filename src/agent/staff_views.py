@@ -136,11 +136,15 @@ class StaffAgentMeView(StaffAgentAPIView):
         tags=_TAGS,
     )
     def get(self, request: Request) -> Response:
+        user = request.user
+        assert user.is_authenticated
         tenant = get_current_tenant()
-        membership = get_membership(request.user, tenant)
+        assert tenant is not None
+        membership = get_membership(user, tenant)
+        assert membership is not None  # IsStaffAiAccessEnabled
         granted = granted_scopes(request)
         payload = {
-            "email": request.user.email,
+            "email": user.email,
             "role": membership.role,
             "role_display": TenantMembershipRole(membership.role).label,
             "store_name": tenant.store_name or tenant.name,

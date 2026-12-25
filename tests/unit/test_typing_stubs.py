@@ -19,6 +19,11 @@ TYPINGS = Path(settings.BASE_DIR) / "typings"
 #: each list in file order. A class is its header, ``class <name>(...):`` over
 #: an ellipsis, then one ``<name>: <statement>`` for each statement of its body.
 COPIES = {
+    "rest_framework-stubs/serializers.pyi": (
+        "djangorestframework-stubs",
+        [],
+        ["ListSerializer: max_length: int | None"],
+    ),
     "django-stubs/forms/models.pyi": (
         "django-stubs",
         [],

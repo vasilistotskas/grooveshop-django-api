@@ -125,7 +125,7 @@ class EffectivePriceFieldsSerializer(serializers.Serializer):
 
 
 #: The database range of ``Product.stock``, the bounds its column enforces.
-_STOCK_FIELD = Product._meta.get_field("stock")
+_STOCK_FIELD = Product.stock.field
 _STOCK_RANGE = connection.ops.integer_field_range(
     _STOCK_FIELD.get_internal_type()
 )

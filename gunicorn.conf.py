@@ -16,6 +16,7 @@ from pathlib import Path
 
 # Resolved on first use, in a worker after it loaded the app: the master
 # never loads Django (``gunicorn_worker``).
+lazy from asgi import warm_up
 lazy from core.db import pool_watch
 
 # ``asgi:application`` and everything it imports live in ``src/``.
@@ -52,8 +53,20 @@ errorlog = "-"
 accesslog = None
 
 
+# How long a worker may warm itself up before it takes requests
+# (``asgi.warm_up``). Below ``timeout``: the worker sends the master no
+# heartbeat meanwhile. Loading the app and this limit together stay well
+# inside the 160 s the backend's startup probe allows a pod.
+WARM_UP_LIMIT_SECONDS = 30
+
+
 def post_worker_init(worker):
-    """A worker whose connection pool leaked every connection while the
+    """Runs in each worker after it loaded the app and before it accepts
+    connections.
+
+    A worker whose connection pool leaked every connection while the
     database answers ends itself, and the master starts a new one
-    (``core.db.pool_watch``)."""
+    (``core.db.pool_watch``). Then the worker warms itself up."""
     pool_watch.watch.end_worker_when_stuck()
+    worker.notify()
+    warm_up.warm_up(worker.wsgi, WARM_UP_LIMIT_SECONDS)

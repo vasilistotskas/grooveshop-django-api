@@ -38,7 +38,7 @@ visible to staff. `src/giftcard/privacy.py` does both.
 
 ## Whose orders
 
-`_subject_orders` in `src/user/services/gdpr.py` is the one queryset the
+`subject_orders` in `src/user/services/subject_records.py` is the one queryset the
 export and the erasure read. It covers the account's orders and the guest
 orders placed with one of its verified addresses, as every other guest record
 is. The guest orders of an address are attached to the account when it verifies the
@@ -110,6 +110,14 @@ account's cart and of guest carts that hold one of its verified addresses
 hours that email counted), and the erasure deletes them. Both cover the proof kept of a
 consent a reminder went out under too (`checkout_reminder_consents`), found by
 the address's keyed hash.
+
+## Newsletter campaigns
+
+`newsletter.CampaignRecipient` says which mailbox a campaign was sent to, by its
+keyed hash. The export lists the campaigns of the account's subscriptions and
+of its verified addresses (`newsletter_campaigns`). The erasure deletes the
+subscriptions, which clears the rows' link to the person; the hash stays, as in
+the email log, until `EMAIL_LOG_RETENTION_DAYS` after the campaign ended.
 
 ## What erasure does to an order
 

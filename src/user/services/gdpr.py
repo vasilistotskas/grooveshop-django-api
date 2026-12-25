@@ -14,6 +14,8 @@ Two responsibilities:
   severed. Everything else cascades naturally when the ``UserAccount``
   row is hard-deleted.
 
+Both read whose a record is from ``user.services.subject_records``.
+
 Neither function sends mail or touches the request layer; the tasks in
 ``src/user/tasks.py`` orchestrate those. Deleting the account records its
 profile photo for removal after the commit (``user.services.photo_removal``).
@@ -45,12 +47,8 @@ from blog.models.author import BlogAuthor
 from blog.models.comment import BlogComment
 from cart.models.cart import Cart
 from cart.models.checkout_visit import (
-    CheckoutVisit,
-    ReminderConsent,
     ReminderConsentModel,
 )
-from contact.models import Contact
-from emails import optout
 from giftcard.privacy import (
     erase_gift_cards,
     export_issued_cards,
@@ -64,15 +62,14 @@ from loyalty.models import (
     ReferralReward,
 )
 from meta_capi.models import MetaCapiEventLog
+from newsletter.privacy import export_campaigns
 from order.models.history import OrderHistory
-from order.models.order import Order
 from order.privacy import (
     PLACEHOLDER_NAME,
     carrier_data,
     erase_orders,
     export_order,
 )
-from product.models.alert import ProductAlert
 from product.models.favourite import ProductFavourite
 from product.models.review import ProductReview
 from promotion.models.code import PromotionCode
@@ -81,7 +78,16 @@ from search.models import SearchQuery
 from tenant.credentials import tenant_site_name
 from tenant.storage import ensure_mounted
 from user.models.data_export import UserDataExport
-from user.models.subscription import UserSubscription
+from user.services.subject_records import (
+    guest_subscriptions,
+    subject_checkout_visits,
+    subject_contact_messages,
+    subject_orders,
+    subject_product_alerts,
+    subject_reminder_consents,
+    subject_subscriptions,
+    verified_emails,
+)
 from user.services.subscription import lock_account
 
 logger = logging.getLogger(__name__)
@@ -136,104 +142,6 @@ def _serialize_money(value: Any) -> dict[str, Any] | None:
 
 def _iso(dt: Any) -> str | None:
     return dt.isoformat() if dt else None
-
-
-def _verified_emails(user) -> list[str]:
-    return list(
-        EmailAddress.objects.filter(user=user, verified=True).values_list(
-            "email", flat=True
-        )
-    )
-
-
-def _verified_email_match(user) -> Q | None:
-    """A filter on ``email`` for any of ``user``'s VERIFIED addresses,
-    or None when the account has proven none.
-
-    VERIFIED only: ``user.email`` alone may be an address the account has
-    never proven it owns, and exporting or deleting on it would reach a
-    stranger's data. The export and the erasure read every address-keyed
-    record through this, so they cannot drift apart.
-    """
-    match_any = Q()
-    for email in _verified_emails(user):
-        match_any |= Q(email__same_mailbox=email)
-    return match_any or None
-
-
-def _subject_orders(user):
-    """The subject's orders: those of the account, and the guest orders
-    placed with one of its VERIFIED addresses (``_verified_email_match``),
-    as every other guest record is. Soft-deleted ones included: deleting an
-    order in the admin only hides it, and the subject's data stays on it.
-    The export and the erasure read this one queryset."""
-    subject = Q(user=user)
-    verified = _verified_email_match(user)
-    if verified is not None:
-        subject |= Q(user__isnull=True) & verified
-    return Order.objects.all_with_deleted().filter(subject)
-
-
-def _guest_subscriptions(user):
-    """Guest (newsletter form) rows made with one of ``user``'s addresses.
-
-    A guest row holds its subscriber's consent record (IP, user agent).
-    Normally these rows were already attached by
-    ``claim_guest_subscriptions`` when the address was verified; this
-    catches any that were not.
-    """
-    match = _verified_email_match(user)
-    if match is None:
-        return UserSubscription.objects.none()
-    return UserSubscription.objects.filter(match, user__isnull=True)
-
-
-def _subject_product_alerts(user):
-    """Back-in-stock / price-drop subscriptions about ``user``: the
-    account's own, plus guest ones made with a verified address."""
-    own = Q(user=user)
-    match = _verified_email_match(user)
-    if match is None:
-        return ProductAlert.objects.filter(own)
-    return ProductAlert.objects.filter(own | (Q(user__isnull=True) & match))
-
-
-def _subject_checkout_visits(user):
-    """The checkouts the store may still remind ``user`` of: their cart's,
-    and those of guest carts where one of their verified addresses agreed to
-    be reminded."""
-    own = Q(cart__user=user)
-    match = _verified_email_match(user)
-    if match is None:
-        return CheckoutVisit.objects.filter(own)
-    return CheckoutVisit.objects.filter(own | match)
-
-
-def _subject_reminder_consents(user):
-    """The proofs that one of ``user``'s verified addresses agreed, as a
-    guest, to a checkout reminder it was sent. They hold its hash only."""
-    return ReminderConsent.objects.filter(
-        address_hash__in=[
-            optout.address_hash(email) for email in _verified_emails(user)
-        ]
-    )
-
-
-def _subject_contact_messages(user):
-    """Contact-form messages sent from a verified address. They carry no
-    account link, only the address the sender typed."""
-    match = _verified_email_match(user)
-    if match is None:
-        return Contact.objects.none()
-    return Contact.objects.filter(match)
-
-
-def _subject_subscriptions(user):
-    """Every subscription row about ``user``: theirs, plus guest rows
-    made with one of their verified addresses."""
-    return UserSubscription.objects.filter(
-        Q(user=user) | Q(pk__in=_guest_subscriptions(user).values("pk"))
-    )
 
 
 def _reminder_consent(record: ReminderConsentModel) -> dict[str, Any]:
@@ -334,7 +242,7 @@ def compile_user_data(user) -> dict[str, Any]:
 
     orders = []
     user_orders = list(
-        _subject_orders(user).prefetch_related("items", "withdrawals__items")
+        subject_orders(user).prefetch_related("items", "withdrawals__items")
     )
     reported = carrier_data([o.id for o in user_orders])
     for o in user_orders:
@@ -444,7 +352,7 @@ def compile_user_data(user) -> dict[str, Any]:
             "unsubscribed_at": _iso(s.unsubscribed_at),
             "created_at": _iso(s.created_at),
         }
-        for s in _subject_subscriptions(user).select_related("topic")
+        for s in subject_subscriptions(user).select_related("topic")
     ]
 
     product_alerts = [
@@ -458,7 +366,7 @@ def compile_user_data(user) -> dict[str, Any]:
             "notified_at": _iso(a.notified_at),
             "created_at": _iso(a.created_at),
         }
-        for a in _subject_product_alerts(user)
+        for a in subject_product_alerts(user)
     ]
 
     contact_messages = [
@@ -472,7 +380,7 @@ def compile_user_data(user) -> dict[str, Any]:
             "message": c.message,
             "created_at": _iso(c.created_at),
         }
-        for c in _subject_contact_messages(user)
+        for c in subject_contact_messages(user)
     ]
 
     loyalty: dict[str, Any] = {
@@ -532,14 +440,14 @@ def compile_user_data(user) -> dict[str, Any]:
             "email": visit.email,
             **_reminder_consent(visit),
         }
-        for visit in _subject_checkout_visits(user)
+        for visit in subject_checkout_visits(user)
     ]
     reminder_consents = [
         {
             "last_reminder_at": _iso(consent.last_sent_at),
             **_reminder_consent(consent),
         }
-        for consent in _subject_reminder_consents(user)
+        for consent in subject_reminder_consents(user)
     ]
 
     # Current (unconverted) cart — one per user via the unique constraint.
@@ -572,9 +480,9 @@ def compile_user_data(user) -> dict[str, Any]:
         "addresses": addresses,
         "orders": orders,
         "gift_cards": export_issued_cards(user),
-        "gift_card_purchases": export_purchases(user, _verified_emails(user)),
+        "gift_card_purchases": export_purchases(user, verified_emails(user)),
         "gift_card_withdrawals": export_withdrawals(
-            user, _verified_emails(user)
+            user, verified_emails(user)
         ),
         "favourites": favourites,
         "reviews": reviews,
@@ -582,6 +490,9 @@ def compile_user_data(user) -> dict[str, Any]:
         **reactions_of(user),
         "notifications": notifications,
         "subscriptions": subscriptions,
+        "newsletter_campaigns": export_campaigns(
+            subject_subscriptions(user), verified_emails(user)
+        ),
         "product_alerts": product_alerts,
         "contact_messages": contact_messages,
         "loyalty": loyalty,
@@ -846,7 +757,7 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
         .values_list("pk", flat=True)
     )
     lock_account(user.pk)
-    order_ids = list(_subject_orders(user).values_list("id", flat=True))
+    order_ids = list(subject_orders(user).values_list("id", flat=True))
     # The orders are kept (tax law, payment reconciliation, finance
     # reports), cleared of the buyer's data and every copy of it: the
     # carriers' records, the typed cancel reason where the cancel flow
@@ -866,16 +777,16 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # address are the subject's too (the export includes them), and they
     # do not cascade with the account. Read before the EmailAddress rows
     # go below.
-    counts["product_alerts"] = _subject_product_alerts(user).delete()[0]
+    counts["product_alerts"] = subject_product_alerts(user).delete()[0]
 
     # The account's own goes with its cart; a guest cart that holds a
     # verified address and its consent does not, and keeps only that its
     # box was ticked, as when the reminders end for any other reason.
-    visits = _subject_checkout_visits(user)
+    visits = subject_checkout_visits(user)
     counts["checkout_visits"] = (
         visits.filter(cart__user=user).delete()[0] + visits.forget_address()
     )
-    counts["checkout_reminder_consents"] = _subject_reminder_consents(
+    counts["checkout_reminder_consents"] = subject_reminder_consents(
         user
     ).delete()[0]
 
@@ -884,13 +795,13 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # address. Deleted through the ORM so the attachment rows cascade and
     # ``contact.signals.delete_attachment_file`` has their bytes removed once
     # this commits.
-    counts["contact_messages"] = _subject_contact_messages(user).delete()[0]
+    counts["contact_messages"] = subject_contact_messages(user).delete()[0]
 
     # The account's own subscriptions cascade with the user row; guest
     # newsletter rows made with one of its verified addresses do not,
     # and they are the subject's data too (address + consent record).
     # Read before the EmailAddress rows go below.
-    counts["guest_subscriptions"] = _guest_subscriptions(user).delete()[0]
+    counts["guest_subscriptions"] = guest_subscriptions(user).delete()[0]
 
     # Search history is behavioural data about the subject and nothing
     # else: the query text is theirs, and the row also carries the IP,
@@ -919,7 +830,7 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # A personal code ends with the account: the subject's own, and one bound
     # to a verified address alone, in one write, so it is never active without
     # its owner. Another account's code only loses the subject's address.
-    emails = _verified_emails(user)
+    emails = verified_emails(user)
     counts["promotion_codes_scrubbed"] = PromotionCode.objects.of_account(
         user, emails
     ).update(assigned_to_email="", is_active=False, owner_deleted=True)
@@ -933,7 +844,7 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     counts.update(
         erase_gift_cards(
             user,
-            _verified_emails(user),
+            verified_emails(user),
             placeholder_name=placeholder_name,
             placeholder_email=placeholder_email,
         )

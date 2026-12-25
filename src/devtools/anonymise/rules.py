@@ -536,6 +536,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "emails.EmailSuppression": Delete(),
     "emails.EmailSuppressionRemoval": Delete(),
     "emails.EmailInboxNotice": Delete(),
+    "newsletter.CampaignRecipient": Delete(),
     "admin.LogEntry": Delete(),
     # Names of production's files (a customer's photo among them), and since
     # when they are unreferenced there: staging counts its own grace period.

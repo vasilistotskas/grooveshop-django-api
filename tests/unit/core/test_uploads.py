@@ -285,3 +285,18 @@ def test_a_file_cut_off_past_its_header_is_no_image(kind, settings):
         uploads.prepare_servable_image(upload(whole[: len(whole) // 2]))
 
     assert caught.value.code == "invalid_image"
+
+
+def test_what_the_avif_decoder_raises_is_no_image():
+    """``RuntimeError``, for most of what it cannot decode."""
+    with (
+        mock.patch.object(
+            uploads,
+            "normalise",
+            side_effect=RuntimeError("Pixel allocation failed: Out of memory"),
+        ),
+        pytest.raises(ValidationError) as caught,
+    ):
+        uploads.prepare_servable_image(upload(raster("AVIF")))
+
+    assert caught.value.code == "invalid_image"

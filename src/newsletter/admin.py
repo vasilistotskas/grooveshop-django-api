@@ -23,7 +23,7 @@ from django.template.response import TemplateResponse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.decorators import method_decorator
-from django.utils.translation import gettext
+from django.utils.translation import gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_http_methods
 from parler.models import TranslatedFieldsModel
@@ -66,6 +66,11 @@ PART_SECTION = _("Who gets it")
 
 #: Who may send: ADMIN and OWNER, by the role rules.
 SEND = "newsletter.send_campaign"
+
+
+#: The page's part about the sending; the state of the same name reads "is
+#: being sent" in Greek.
+SENDING_SECTION = pgettext_lazy("part of a campaign's page", "Sending")
 
 
 def _is_draft(
@@ -202,7 +207,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             },
         ),
         (
-            _("Sending"),
+            SENDING_SECTION,
             {
                 "fields": (
                     "scheduled_for",
@@ -295,11 +300,11 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             ]
         if obj is None or obj.status == Status.DRAFT:
             # Nothing to say about a campaign nobody has sent.
-            return [each for each in fieldsets if each[0] != _("Sending")]
+            return [each for each in fieldsets if each[0] != SENDING_SECTION]
         if obj.status == Status.SCHEDULED:
             return [
                 (title, {"fields": ("scheduled_for",)})
-                if title == _("Sending")
+                if title == SENDING_SECTION
                 else (title, options)
                 for title, options in fieldsets
             ]
@@ -375,6 +380,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         sees_orders = request.user.has_perm("order.view_order")
         return {
             "report": lines(found),
+            "waits_until": daily.waits_until(campaign, timezone.now()),
             "orders": orders(campaign) if sees_orders else None,
             "orders_url": changelist_link(
                 request, "order.Order", f"newsletter_campaign={campaign.pk}"

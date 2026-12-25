@@ -11,16 +11,16 @@ from django.db.models import Q
 from djmoney.money import Money
 
 from b2b.services import B2BPricingService, B2BService
-from promotion.engine.benefits import amount_for, gift_entitlement
+from promotion.engine.benefits import claim_for, gift_entitlement
 from promotion.engine.eligibility import (
     check_eligibility,
     collect_candidates,
     dead_window_reason,
 )
 from promotion.engine.evaluation import PromotionEngine
-from promotion.engine.results import AppliedPromotion, CartDiscountResult
+from promotion.engine.results import CartDiscountResult, EarnedPromotion
 from promotion.engine.scope import attach_category_scopes
-from promotion.engine.stacking import clamp, resolve_stacking
+from promotion.engine.stacking import settle, settle_codes
 from promotion.engine.teasers import bxgy_shortfall, worthless_code_reason
 from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
 from promotion.managers.promotion import publishable_code_q
@@ -63,7 +63,7 @@ class CouponPickerService:
 
     Every verdict comes from ``PromotionEngine`` itself — one
     ``collect_candidates`` pass for the automatic baseline, then the
-    pure stacking/clamping maths re-run per candidate — so the picker
+    pure split over the lines re-run per candidate — so the picker
     costs a constant number of queries rather than one evaluation per
     coupon.
     """
@@ -107,7 +107,7 @@ class CouponPickerService:
         )
 
         replaceable = ReplaceableOrders(cart)
-        baseline_monetary, baseline_shipping = cls._automatic_baseline(
+        baseline_earned, baseline_shipping = cls._automatic_baseline(
             cart,
             replaceable=replaceable,
             cart_items=cart_items,
@@ -116,11 +116,10 @@ class CouponPickerService:
             user=user,
             email=email,
         )
-        # Only the total matters for the baseline: the automatic set
-        # has no coupon codes in it, so the losers it throws out are
-        # never rows this picker offers.
-        baseline_total, _baseline_losers = cls._stacked_total(
-            baseline_monetary, cart_items, currency
+        # Settled once: every code below is weighed against it.
+        baseline = CartDiscountResult()
+        baseline.applied = settle(
+            baseline_earned, cart_items, currency, baseline
         )
 
         attach_category_scopes([code.promotion for code in codes])
@@ -133,8 +132,8 @@ class CouponPickerService:
                 user=user,
                 email=email,
                 replaceable=replaceable,
-                baseline_monetary=baseline_monetary,
-                baseline_total=baseline_total,
+                baseline_earned=baseline_earned,
+                baseline=baseline,
                 baseline_shipping=baseline_shipping,
                 attached=attached,
             )
@@ -221,7 +220,7 @@ class CouponPickerService:
         user,
         email: str,
         replaceable: ReplaceableOrders,
-    ) -> tuple[list[AppliedPromotion], bool]:
+    ) -> tuple[list[EarnedPromotion], bool]:
         """What the cart already earns with no coupon attached.
 
         Applying a coupon REPLACES the attached one (v1 policy is one
@@ -244,39 +243,6 @@ class CouponPickerService:
             result=CartDiscountResult(),
         )
 
-    @staticmethod
-    def _stacked_total(
-        monetary: list[AppliedPromotion],
-        cart_items,
-        currency: str,
-    ) -> tuple[Decimal, set[str]]:
-        """What the engine would charge for this entry set, and which
-        codes the stacking resolution threw out.
-
-        Both halves matter. The total is what the cart would actually
-        show; the losing codes are what ``CouponService.apply`` REFUSES
-        — it raises on any rejection the evaluation produces,
-        COMBINATION_DISALLOWED included — so a picker that reported
-        only the total would offer an enabled button for a code the
-        very next request rejects with a 400.
-        """
-        scratch = CartDiscountResult()
-        chosen = resolve_stacking(monetary, scratch)
-        clamped = clamp(chosen, cart_items, currency)
-        total = sum((entry.amount.amount for entry in clamped), Decimal(0))
-        losers = {
-            rejected_code
-            for rejected_code, reason in scratch.rejected
-            if reason == str(CouponRejectionReason.COMBINATION_DISALLOWED)
-        }
-        # ``evaluate`` refuses a code the clamp left with nothing too.
-        losers |= {
-            entry.code.code
-            for entry in clamped
-            if entry.code is not None and entry.amount.amount <= 0
-        }
-        return total, losers
-
     @classmethod
     def _option(
         cls,
@@ -288,8 +254,8 @@ class CouponPickerService:
         user,
         email: str,
         replaceable: ReplaceableOrders,
-        baseline_monetary: list[AppliedPromotion],
-        baseline_total: Decimal,
+        baseline_earned: list[EarnedPromotion],
+        baseline: CartDiscountResult,
         baseline_shipping: bool,
         attached: set[str],
     ) -> CouponOption:
@@ -353,8 +319,8 @@ class CouponPickerService:
                 applied=applied,
             )
 
-        amount = amount_for(promotion, cart_items, items_total, currency)
-        if amount.amount <= 0:
+        claim = claim_for(promotion, cart_items)
+        if claim.worth <= 0:
             # Same verdict as ``classify``, so the picker never offers
             # a code ``apply`` refuses.
             shortfall = (
@@ -371,12 +337,17 @@ class CouponPickerService:
                 applied=applied,
             )
 
-        entry = AppliedPromotion(promotion, code, amount)
-        total_with, losers = cls._stacked_total(
-            [*baseline_monetary, entry], cart_items, currency
+        entry = EarnedPromotion(promotion, code, claim)
+        with_code = CartDiscountResult()
+        with_code.applied = settle_codes(
+            [*baseline_earned, entry],
+            baseline.applied,
+            cart_items,
+            currency,
+            with_code,
         )
-        if code.code in losers:
-            # A non-stackable coupon the automatic offers already beat.
+        if with_code.rejected:
+            # The cart costs no less with this coupon than without it.
             # ``CouponService.apply`` raises on this rejection, so the
             # row has to be disabled and say why — an enabled button
             # that answers 400 is the one failure a pre-judged picker
@@ -394,9 +365,7 @@ class CouponPickerService:
             promotion=promotion,
             code=code,
             reason=None,
-            amount=Money(
-                max(Decimal(0), total_with - baseline_total), currency
-            ),
+            amount=with_code.discount_total - baseline.discount_total,
             free_shipping=False,
             applied=applied,
         )

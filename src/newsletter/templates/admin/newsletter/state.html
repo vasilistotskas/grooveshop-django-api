@@ -35,6 +35,11 @@
 {% if report %}
     {% trans "What it brought" as report_title %}
     {% component "unfold/components/card.html" with title=report_title class="mb-4" %}
+        {% if waits_until %}
+            <p class="mb-3 text-sm">{% blocktrans trimmed with when=waits_until|date:"SHORT_DATETIME_FORMAT" %}
+                The daily limit of emails was reached. This campaign goes on after {{ when }}.
+            {% endblocktrans %}</p>
+        {% endif %}
         <table class="text-sm">
             {% for line in report %}
                 <tr>

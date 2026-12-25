@@ -413,9 +413,9 @@ class TestThePriceShownIsThePriceCharged:
 
         _assert_charged_as_shown(shop.checkout, shop.reward, ("10.00", "4.00"))
 
-    def test_with_a_discount_adding_it_would_end(self):
-        """4.00 off the bought product does not combine with 5.00 off the
-        added one: the shopper pays 9.00 more, not 5.00."""
+    def test_beside_a_discount_that_does_not_combine_with_it(self):
+        """4.00 off the bought product stays: the two are on different
+        products, so the shopper pays 5.00 more."""
         shop = _offered(stackable=False)
         other = PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
@@ -427,7 +427,7 @@ class TestThePriceShownIsThePriceCharged:
         )
         other.products.set([shop.checkout.product])
 
-        _assert_charged_as_shown(shop.checkout, shop.reward, ("10.00", "9.00"))
+        _assert_charged_as_shown(shop.checkout, shop.reward, ("10.00", "5.00"))
 
     def test_with_equal_prices_the_tie_breaks_as_it_will_when_charged(self):
         """The bought and the added product both cost 10.00 and three
@@ -503,19 +503,19 @@ class TestThePriceShownIsThePriceCharged:
         _assert_charged_as_shown(shop.checkout, shop.reward, ("9.00", "4.00"))
 
     def test_not_offered_when_it_is_no_cheaper_than_today(self):
-        """5.00 off the added product ends 5.00 off the bought one: the
-        shopper pays 10.00 more, what the product costs anyway."""
+        """The product is 5.00 less by itself: the offer takes that place
+        and gives as much."""
         checkout, reward = _checkout(), _product(REWARD_PRICE)
         other = PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
             benefit_type=BenefitType.FIXED_AMOUNT,
             benefit_value=Decimal(5),
             target_scope=TargetScope.PRODUCTS,
-            min_subtotal=Money(15, "EUR"),
             stackable=False,
+            # Of two worth the same, the lower priority number is granted.
+            priority=1,
         )
-        other.products.set([checkout.product])
-        # Of two worth the same, the newer is granted.
+        other.products.set([reward])
         promotion = _promotion(checkout.product, reward, stackable=False)
         # The cart page still names it: the promotion would be granted.
         cart = checkout.client.get(reverse("cart-detail")).json()
@@ -638,19 +638,19 @@ class TestWhatItCosts:
         assert self._stock_lookups(checkout) == 1
 
     def test_only_so_many_are_priced(self):
-        """Each of eight offers ends a 5.00 discount to give 5.00, so none
-        is shown; only the first ones are priced to learn it."""
+        """Each of eight products is 5.00 less by itself, as much as its
+        offer gives, so none is shown; only the first ones are priced to
+        learn it."""
         checkout = _checkout()
         other = PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
             benefit_type=BenefitType.FIXED_AMOUNT,
             benefit_value=Decimal(5),
             target_scope=TargetScope.PRODUCTS,
-            min_subtotal=Money(15, "EUR"),
             stackable=False,
+            priority=1,
         )
-        other.products.set([checkout.product])
-        self._offers(checkout, 8, stackable=False)
+        other.products.set(self._offers(checkout, 8, stackable=False))
 
         with patch.object(
             CheckoutOfferService, "_priced", wraps=CheckoutOfferService._priced

@@ -3,6 +3,30 @@
 
 
 
+## v3.364.2 (2026-12-25)
+
+### Bug fixes
+
+* fix(deps): the category tree, the PDF reader, the database driver and Meta's API on their latest versions (#1417) ([`73e7970`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73e7970040278d2f05d2a28eb5c53b32893f7444))
+
+* fix(deps): django-mptt 0.25, Unfold 0.113, psycopg 3.3.11 and pypdf 7.4.2
+
+mptt no longer breaks a category or comment tree on a save with stale tree fields or a delete of a row already gone; pypdf bounds the memory an ASCII85 stream takes. Unfold's ActionForm now subclasses Django's, so the content pages' form needs only the one base; its new command search text is in the Greek catalogue. fonttools requires brotli 1.2.1 itself, so our floor goes. ([`73e7970`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73e7970040278d2f05d2a28eb5c53b32893f7444))
+
+* fix(meta): one current Graph API version, v27.0, for Facebook sign-in and purchase events
+
+Sign-in named v20.0, which Meta ended on 24 September 2026 and answers as v21.0, itself ending on 21 January 2027; events named v22.0. META_GRAPH_API_VERSION replaces both and the META_CAPI_API_VERSION environment variable, and a test holds it to the version the installed facebook-business speaks. ([`73e7970`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73e7970040278d2f05d2a28eb5c53b32893f7444))
+
+### Chores
+
+* chore(deps): django-stubs 6.1.4, ty 1.5, ruff 0.17.8 and the test tools
+
+The copied stubs take upstream's changes. django-stubs now types delete()'s using and the queryset filters' arguments as object, so the overrides follow. ([`73e7970`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73e7970040278d2f05d2a28eb5c53b32893f7444))
+
+* chore(deps): uv 0.14, Node 26.15.1, Meilisearch 1.60.2, RabbitMQ 4.4.2 and Trivy 0.77
+
+The CI and development PostgreSQL runs on Alpine 3.25. RedisInsight comes from redis/redisinsight, which listens on 5540. ([`73e7970`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73e7970040278d2f05d2a28eb5c53b32893f7444))
+
 ## v3.364.1 (2026-12-25)
 
 ### Bug fixes

@@ -64,10 +64,10 @@ DB_TCP_KEEPALIVES_COUNT = int(getenv("DB_TCP_KEEPALIVES_COUNT", "3"))
 # end a wait for the answer to a query the server had received;
 # ``tcp_user_timeout`` (milliseconds) ends one for a query it never did. A
 # slow query is not cut: the server's kernel acknowledges both while
-# PostgreSQL works. Only a server that stops READING for that long
-# in the middle of a ``COPY ... FROM STDIN`` is taken for lost. Every client
-# session has these: Django's (``OPTIONS`` below) and pg_dump's
-# (``backup_database``).
+# PostgreSQL works. Only a server that stops READING for that long while the
+# client is still sending (``COPY ... FROM STDIN``, ``executemany``, a large
+# server-bound statement) is taken for lost. Every client session has these:
+# Django's (``OPTIONS`` below) and pg_dump's (``backup_database``).
 DB_CLIENT_TCP_OPTIONS = {
     "keepalives_idle": DB_TCP_KEEPALIVES_IDLE,
     "keepalives_interval": DB_TCP_KEEPALIVES_INTERVAL,

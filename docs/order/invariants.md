@@ -80,13 +80,20 @@ These invariants need more than a table row. Each ends with its anchor.
   - Anchor: `tests/integration/core/db/test_pool_reconnect.py`
 - A database that disappears without closing its connections (its node lost)
   holds a request, a task, a migration or the nightly dump for about 60 s,
-  not the 15 minutes and more Linux goes on resending. Every client session has
+  not the 15 minutes and more Linux goes on resending. Inside a transaction
+  the pool's 10 s come on top while the server is still gone, and the error
+  is then the pool's ("couldn't get a connection"), with the lost connection
+  in its chained cause. A commit cut this way has an unknown outcome: when
+  only its answer was lost, the rows are committed, the caller gets an
+  `OperationalError` and `on_commit` does not run. Every client session has
   the limits of `DB_CLIENT_TCP_OPTIONS` (`src/settings/database.py`), made
   from `DB_TCP_KEEPALIVES_*`: Django's connections through `OPTIONS`, and
   `pg_dump` through its connection string. A slow query is not cut, nor is an
-  idle connection in the pool. A `COPY ... FROM STDIN` is, once the server
-  stops reading for that long (a trigger or a lock inside it): nothing here
-  runs one, and code that adds one lifts `tcp_user_timeout` on its session
+  idle connection in the pool. A server that stops reading for that long while
+  the client is still sending (`COPY ... FROM STDIN`, `executemany`, a large
+  server-bound statement; a trigger or a lock holds it up) is taken for lost.
+  Nothing here sends that way, and code that starts to lifts
+  `tcp_user_timeout` on its session
   - Anchor: `tests/integration/core/db/test_session_keepalives.py`
 - A request gives its connection back in `request_finished`, on the thread
   that opened it and after the work there, however the request ends. Two

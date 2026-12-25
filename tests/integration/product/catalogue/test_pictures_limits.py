@@ -12,6 +12,7 @@ import pytest
 from billiard.exceptions import SoftTimeLimitExceeded
 from django.db import connection
 from django.utils import timezone
+from PIL import ImageFile
 
 from core.net.safe_fetch import (
     FetchBusyError,
@@ -284,7 +285,9 @@ class TestASiteThatWantsToBeLeftAlone:
         return with_error
 
     def asked_of_shop(self, sites) -> int:
-        return sum("shop.example.com" in url for url in sites.asked)
+        return sum(
+            url.startswith("https://shop.example.com/") for url in sites.asked
+        )
 
     def test_one_that_says_so_is_not_asked_again_before_its_pause(
         self, many, sites, answers
@@ -459,8 +462,10 @@ class TestWhatALogHolds:
 
 @pytest.mark.parametrize("kind", ["JPEG", "AVIF"])
 def test_a_picture_cut_off_on_its_way_is_none(
-    owner, cup, sites, settings, kind, caplog
+    owner, cup, sites, settings, kind, caplog, monkeypatch
 ):
+    # WeasyPrint turns it on for the whole process when it is imported.
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", False)
     settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
     whole = picture(size=600, kind=kind)
     sites.there[A] = whole[: len(whole) * 2 // 3]

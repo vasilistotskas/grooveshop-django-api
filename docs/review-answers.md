@@ -78,14 +78,21 @@ Of a stop and a wish, the later one wins:
 - **Turning `notifyOnAnswer` on lifts an earlier opt-out** of this email, for this type
   alone (`review_answers.renew_consent`, through `set_marketing_preferences`, the one writer
   that lifts for an account). A "stop all" stays for every other type. Only the change from off
-  to on counts: a client sends the choice with every edit, and one that was on already says
-  nothing new. A review that was told of already lifts nothing.
+  to on counts, so a client sends the field only when the customer changed the box: a page
+  loaded before the wish ended would otherwise turn it on again by itself. A review that was
+  told of already lifts nothing.
 - **The customer's other reviews lose their wish then**, those not told of yet: they asked
-  before they stopped the emails, and the lifted opt-out would free those too. Each can be
-  asked for again.
+  before they stopped the emails, and the lifted opt-out would free those too. **The in-app
+  notification of those reviews goes as well**, although stopping the email never refused it:
+  a review holds one wish for both, and sending less was chosen over an email they had
+  stopped. Their answers still show in the account's reviews, and each can be asked for
+  again.
 - **An opt-out after the wish** stops the email and leaves the notification.
 - A suppressed address (a bounce, a spam complaint) stays suppressed
   ([`delivery.md`](emails/delivery.md)).
+
+A customer's edit locks their account and then all their reviews in id order
+(`review_answers.lock_customer`), the order of the account erasure and of a bulk approval.
 
 The notification carries no `notificationType`: the storefront parses that list as closed,
 so a new value would fail its whole list of notifications until a storefront that knows it is

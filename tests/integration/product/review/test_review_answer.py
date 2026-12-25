@@ -641,6 +641,53 @@ def test_an_edit_waits_for_the_account_before_it_holds_the_review(
     assert ProductReview.objects.get().notify_on_answer
 
 
+@pytest.mark.django_db(transaction=True)
+def test_an_edit_and_a_bulk_approval_of_its_customers_reviews_both_finish(
+    api, owner
+):
+    """The approval takes the reviews in id order. An edit that held its own
+    and then reached for an older one, to end the wish made on it, met the
+    approval coming the other way: "deadlock detected"."""
+    older, edited = (
+        _review(
+            owner,
+            ProductFactory(num_images=0, num_reviews=0),
+            ReviewStatus.NEW,
+            notify_on_answer=wish,
+        )
+        for wish in (True, False)
+    )
+    assert older.pk < edited.pk
+    optout.opt_out(
+        owner.email,
+        review_answers.ANSWERED_EMAIL,
+        source=EmailOptOut.Source.ACCOUNT,
+    )
+    failures: list[BaseException] = []
+
+    def edit():
+        response = api.patch(
+            _detail(edited), {"notifyOnAnswer": True}, format="json"
+        )
+        assert response.status_code == 200, response.data
+
+    # The approval, paused between its two reviews.
+    with transaction.atomic():
+        ProductReview.objects.filter(pk=older.pk).moderate(ReviewStatus.TRUE)
+        editing = in_thread(edit, failures)
+        blocked = editing.blocked_within(timeout=10)
+        ProductReview.objects.filter(pk=edited.pk).moderate(ReviewStatus.TRUE)
+    editing.finish(timeout=10)
+
+    assert failures == []
+    assert blocked
+    assert list(
+        ProductReview.objects.order_by("pk").values_list(
+            "status", "notify_on_answer"
+        )
+    ) == [(ReviewStatus.TRUE, False), (ReviewStatus.TRUE, True)]
+
+
 class TestErasure:
     def test_the_history_goes_with_the_account(self, staff, review, owner):
         _answer(staff, review)

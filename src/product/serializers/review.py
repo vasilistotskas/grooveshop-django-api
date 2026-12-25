@@ -20,7 +20,6 @@ from tenant.celery import dispatch_on_commit
 from tenant.credentials import tenant_site_name
 from tenant.membership import is_store_staff
 from user.serializers.account import UserPublicSerializer
-from user.services.subscription import lock_account
 
 User = get_user_model()
 
@@ -282,7 +281,7 @@ class ProductReviewWriteSerializer(
         if resubmitted:
             kwargs["status"] = ReviewStatus.NEW
         account = (
-            lock_account(self.context["request"].user.pk)
+            review_answers.lock_customer(self.context["request"].user.pk)
             if self._turns_the_notice_on()
             else None
         )
@@ -300,9 +299,9 @@ class ProductReviewWriteSerializer(
         return review
 
     def _turns_the_notice_on(self) -> bool:
-        """Whether the customer asks now to be told of an answer. A client
-        sends the choice with every edit, so one that was on already is no
-        new choice; a review they were told of has no more to tell."""
+        """Whether the customer asks now to be told of an answer. One that
+        was on already is no new choice, whatever the request repeats; a
+        review they were told of has no more to tell."""
         if not self.validated_data.get("notify_on_answer"):
             return False
         review = self.instance

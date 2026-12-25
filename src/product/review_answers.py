@@ -150,6 +150,25 @@ def remove_answer(user: Any, review_id: Any) -> bool:
     return True
 
 
+def lock_customer(user_pk: int) -> UserAccount | None:
+    """The customer's account and then every review of theirs, locked until
+    the transaction ends; ``None`` when the account was deleted.
+
+    Taken before anything else of a write by the customer, which can change
+    their other reviews too (``renew_consent``): the account first, as the
+    erasure takes them, and the reviews in id order, as a bulk approval does
+    (``admin.bulk.update_each``), so none of them deadlocks with another.
+    """
+    account = subscription.lock_account(user_pk)
+    list(
+        ProductReview._base_manager.select_for_update(no_key=True)
+        .filter(user_id=user_pk)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    return account
+
+
 def renew_consent(account: UserAccount, review: ProductReview) -> None:
     """*account* just asked, on *review*, to be told of the store's answer:
     a later choice than an opt-out that stops that email, so it lifts it, for
@@ -160,9 +179,8 @@ def renew_consent(account: UserAccount, review: ProductReview) -> None:
     end here, as the topics of a lifted newsletter refusal do
     (``user.services.subscription``), and each can be made again on its own.
 
-    The caller holds the account's row (``lock_account``), taken before the
-    review's (``ProductReviewViewSet.get_object_for_update``): the order the
-    erasure takes them in.
+    A wish that ends takes its in-app notification along: a review has one
+    wish for both. The caller holds the customer's rows (``lock_customer``).
     """
     if not optout.is_opted_out(account.email, registry.get(ANSWERED_EMAIL)):
         return

@@ -50,6 +50,10 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   `OrderQuerySet.with_attribution()`. API filters on `/order`:
   `source` (iexact on `attribution__source`) and `sourceType`
   (`src/order/filters.py`).
+- **Newsletter campaigns.** `OrderQuerySet.from_campaign(id)` finds the orders of a
+  campaign's links by the id its `utm_campaign` starts with: the campaign's report
+  ([`docs/newsletter.md`](../newsletter.md)) and the order list's
+  `NewsletterCampaignFilter` read it.
 - **Admin.** `OrderAdmin.order_source` (badge coloured by
   `ORDER_SOURCE_TYPE_VARIANT`, `src/admin/displays.py`), the
   `attribution__source_type` and `OrderSourceFilter` filters, six

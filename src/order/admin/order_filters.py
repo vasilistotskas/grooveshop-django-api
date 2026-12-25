@@ -2,13 +2,18 @@
 
 from datetime import timedelta
 
+from django.db.models import Max
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import DropdownFilter
 
-from admin.filters import AcquisitionSourceFilter
+from admin.filters import (
+    ACQUISITION_SOURCE_MAX_CHOICES,
+    AcquisitionSourceFilter,
+)
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.return_documents import orders_owing_return_receipt
+from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.status import OrderStatus
 from order.models.attribution import OrderAttribution
 from order.payments.payment_hold import payment_review_orders
@@ -30,6 +35,34 @@ class OrderCartSourceFilter(AcquisitionSourceFilter):
     source_field = "cart_source"
     type_field = "cart_source_type"
     lookup = "attribution__cart_source"
+
+
+class NewsletterCampaignFilter(DropdownFilter):
+    """Orders whose visit came from a newsletter campaign's links, by the
+    tag they were recorded with: the campaign's id and name."""
+
+    title = _("Newsletter campaign")
+    parameter_name = "newsletter_campaign"
+
+    def lookups(self, request, model_admin):
+        tags = (
+            OrderAttribution.objects.filter(
+                source=NEWSLETTER_SOURCE,
+                medium=NEWSLETTER_MEDIUM,
+                campaign__regex=r"^[0-9]+-",
+            )
+            .values("campaign")
+            .annotate(latest=Max("order_id"))
+            .order_by("-latest")
+            .values_list("campaign", flat=True)[:ACQUISITION_SOURCE_MAX_CHOICES]
+        )
+        return [(tag.partition("-")[0], tag) for tag in tags]
+
+    def queryset(self, request, queryset):
+        campaign_id = self.value()
+        if campaign_id and campaign_id.isdecimal():
+            return queryset.from_campaign(int(campaign_id))
+        return queryset
 
 
 class WholesaleOrderFilter(DropdownFilter):

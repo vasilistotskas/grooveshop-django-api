@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any
+from uuid import UUID
 
 from django_stubs_ext import StrOrPromise
 
@@ -49,6 +50,8 @@ def customer_email(
     by_topic: bool = False,
     on_refusal: Callable[[EmailLog, Status], None] | None = None,
     may_have_left: Callable[[EmailLog], bool] | None = None,
+    on_delivered: Callable[[EmailLog], None] | None = None,
+    on_unsubscribe: Callable[[UUID], None] | None = None,
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
@@ -77,6 +80,8 @@ def customer_email(
             by_topic=by_topic,
             on_refusal=on_refusal,
             may_have_left=may_have_left,
+            on_delivered=on_delivered,
+            on_unsubscribe=on_unsubscribe,
         )
     )
 

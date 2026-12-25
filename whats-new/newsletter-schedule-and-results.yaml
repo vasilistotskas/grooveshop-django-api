@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Προγραμματίστε το newsletter και δείτε τι έφερε
+  body: Στη σελίδα Αποστολή διαλέγετε ημέρα και ώρα και η καμπάνια ξεκινά μόνη της. Αν τότε κάτι δεν το επιτρέπει, γίνεται ξανά πρόχειρο και σας στέλνουμε email. Η σελίδα της δείχνει πόσοι την έλαβαν, πόσοι διαγράφηκαν από αυτήν και τις παραγγελίες από τους συνδέσμους της.
+en:
+  title: Schedule your newsletter and see what it brought
+  body: On the Send page you pick a day and a time and the campaign starts by itself. If something prevents it then, it becomes a draft again and we email you. Its page shows how many got it, how many unsubscribed through it, and the orders that came from its links.

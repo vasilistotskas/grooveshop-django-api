@@ -48,7 +48,8 @@ def cup(vat) -> Product:
 
 
 def hidden_for(cup: Product, days: int, **changes: Any) -> None:
-    """Take *cup* off sale, *days* ago in its record."""
+    """Take *cup* off sale, *days* ago in its record: hidden, unless
+    *changes* say otherwise."""
     cup.active = False
     for name, value in changes.items():
         setattr(cup, name, value)
@@ -104,9 +105,10 @@ def test_a_new_product_is_recorded_as_it_is_made(owner, publish):
     )
     apply_all(this, owner)
 
-    assert record(Product.objects.get(sku="new")) == [
-        (Decimal("12.40"), publish)
-    ]
+    # Made with no stock, which the import then sets.
+    assert record(Product.objects.get(sku="new")) == (
+        [HIDDEN, SHOWN] if publish else [HIDDEN]
+    )
 
 
 @pytest.mark.parametrize(
@@ -130,11 +132,14 @@ def test_the_preview_of_a_return_says_what_apply_does(
     assert (cup.effective_price, cup.prior_price) == (Decimal("9.92"), earlier)
 
 
+@pytest.mark.parametrize(
+    "gone", [{"active": False}, {"active": True, "stock": 0}]
+)
 @pytest.mark.parametrize(("days", "warned"), [(10, False), (40, True)])
-def test_a_discount_on_a_hidden_product_is_judged_as_if_shown_now(
-    owner, cup, days, warned
+def test_a_discount_on_a_product_nobody_can_buy_is_judged_as_if_back_now(
+    owner, cup, days, warned, gone
 ):
-    hidden_for(cup, days)
+    hidden_for(cup, days, **gone)
 
     [found] = rows_of(preview(owner, discount_percent=20))
 
@@ -151,6 +156,41 @@ def test_hiding_a_reduced_product_warns_of_nothing(owner, cup):
     [found] = rows_of(preview(owner, active=0))
 
     assert problems(found) == []
+
+
+def test_a_row_that_sells_out_offers_its_new_price_to_nobody(owner, cup):
+    apply_all(preview(owner, stock=0, price=5), owner)
+    assert record(cup) == [SHOWN, HIDDEN, (Decimal("6.20"), False)]
+
+    apply_all(preview(owner, stock=4, price=8), owner)
+    assert record(cup) == [
+        SHOWN,
+        HIDDEN,
+        (Decimal("6.20"), False),
+        (Decimal("9.92"), False),
+        (Decimal("9.92"), True),
+    ]
+
+
+@pytest.mark.parametrize(
+    ("days", "earlier"), [(10, Decimal("12.40")), (40, None)]
+)
+@pytest.mark.parametrize("already_reduced", [True, False])
+def test_the_preview_of_a_restock_says_what_apply_does(
+    owner, cup, days, earlier, already_reduced
+):
+    cells = {} if already_reduced else {"discount_percent": 20}
+    hidden_for(
+        cup, days, active=True, stock=0, discount_percent=20 * already_reduced
+    )
+
+    this = preview(owner, stock=5, **cells)
+
+    [found] = rows_of(this)
+    assert problems(found) == ([] if earlier else NO_EARLIER_PRICE)
+    apply_all(this, owner)
+    cup.refresh_from_db()
+    assert (cup.effective_price, cup.prior_price) == (Decimal("9.92"), earlier)
 
 
 @pytest.fixture

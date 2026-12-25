@@ -407,7 +407,10 @@ def save_changes(
     # What a product is as it goes back on sale is news to shoppers against
     # what they saw last (``product.news``), so its stock is there before.
     returns = product.is_purchasable and not was_on_sale
-    if moves_stock and returns:
+    # One that sells out has the new price while nobody can buy it: the price
+    # record must not hold it as offered.
+    stock_first = returns or stock == 0
+    if moves_stock and stock_first:
         _set_stock(product, stock, staff_id=staff_id, reason=reason)
         product.stock = stock
     if values:
@@ -421,6 +424,6 @@ def save_changes(
             ]
         )
         _write_rows(product, values, specs)
-    if moves_stock and not returns:
+    if moves_stock and not stock_first:
         _set_stock(product, stock, staff_id=staff_id, reason=reason)
     return saved

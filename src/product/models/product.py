@@ -505,25 +505,36 @@ class Product(
             # Read twice below: an iterator would be spent after the first.
             update_fields = kwargs["update_fields"] = list(update_fields)
         prices = service.touches_price(update_fields)
-        if not prices and not news.touches_sale(update_fields):
+        if not (
+            prices
+            or news.touches_sale(update_fields)
+            or service.crosses_zero(self, update_fields)
+        ):
             super().save(*args, **kwargs)
             return
         with transaction.atomic():
             stored = service.stored_product(self)
             move = news.sale_move(self, stored, update_fields)
             news.keep_last_seen(self, stored, move)
-            # The records say when the product was on sale. A return is told
-            # at the price recorded with it, so they catch up with the
+            # The records say when shoppers could buy the product. A return is
+            # told at the price recorded with it, so they catch up with the
             # promotions running now.
             plan = (
                 service.plan_for_save(self, stored, update_fields)
-                if prices or move
+                if prices
+                or move
+                or service.offer_moves(self, stored, update_fields)
                 else None
             )
             if update_fields is not None:
+                # A sale that takes the last unit stays a save of ``stock``
+                # for the caches, unless what the page shows changed.
+                shown = plan is not None and (
+                    prices or move or plan.differs_from(stored)
+                )
                 kwargs["update_fields"] = [
                     *update_fields,
-                    *(PRICING_DERIVED_FIELDS if plan else ()),
+                    *(PRICING_DERIVED_FIELDS if shown else ()),
                     *(OFF_SALE_FIELDS if move else ()),
                 ]
             super().save(*args, **kwargs)
@@ -575,6 +586,14 @@ class Product(
         """Whether a shopper may add it to a cart and check it out: active
         and not soft-deleted (deleting leaves ``active`` alone)."""
         return self.active and not self.is_deleted
+
+    @property
+    def is_offered(self) -> bool:
+        """Whether a shopper could buy one now: purchasable and in stock.
+        The price record counts a price only while this holds
+        (``product.pricing``). Units held by other shoppers' checkouts are
+        in stock until they are sold."""
+        return self.is_purchasable and self.stock > 0
 
     @property
     def effective_manufacturer(self) -> Manufacturer | None:

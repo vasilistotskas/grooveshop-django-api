@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Η παλιά τιμή δεν μετράει τον καιρό που το προϊόν ήταν εξαντλημένο
+  body: Τιμή που είχε ένα προϊόν όσο ήταν εξαντλημένο δεν εμφανίζεται πια ως παλιά τιμή. Έκπτωση που ξεκινά όσο είναι εξαντλημένο δείχνει παλιά τιμή όταν ξαναέρθει σε απόθεμα, αν έλειπε λιγότερο από 30 ημέρες.
+en:
+  title: The old price leaves out the time a product was sold out
+  body: A price a product had while it was sold out is no longer shown as its old price. A discount that starts while it is sold out shows an old price once it is back in stock, if it was away for less than 30 days.

@@ -648,19 +648,24 @@ class Checker:
 
     def _prices(self, changed: list[tuple[Checked, Product]]) -> None:
         """Say which reductions no "was" price can stand beside yet. A product
-        off sale announces nothing until it returns, so it is judged as if it
-        returned now, and each in the category its row moves it to. A row
+        off sale or sold out announces nothing new until it returns, so it is
+        judged as if it returned now, and each in the category its row moves it to. A row
         reprices a product when its save does (``pricing.touches_price``)."""
         specs = {**FIELDS, **self.related.relations}
         priced: list[tuple[Checked, Product]] = []
         for row, product in changed:
-            returns = ACTIVE in row.changes and product.active
+            returns = (ACTIVE in row.changes and product.active) or (
+                STOCK in row.changes
+                and row.changes[STOCK][0] == 0
+                and product.stock > 0
+            )
             reprices = pricing.touches_price(
                 [name for key in row.changes for name in specs[key].saves]
             )
             if product.discount_percent > 0 and (reprices or returns):
                 on_sale = copy.copy(product)
                 on_sale.active = True
+                on_sale.stock = max(product.stock, 1)
                 on_sale.category_id = self.related.category_after(row, product)
                 priced.append((row, on_sale))
         plans = pricing.preview_plans([product for _row, product in priced])

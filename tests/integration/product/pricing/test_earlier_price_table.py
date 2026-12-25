@@ -1,6 +1,6 @@
 """The earlier-price table of ``docs/product-pricing.md``: what every surface
 says a product costs, and the earlier price it may name, when the product was
-off sale for a while.
+off sale or sold out for a while.
 
 One test per row, named as the row; the rows are read from the page, so
 neither can gain a case, or an amount, the other lacks.
@@ -22,6 +22,7 @@ from django.urls import reverse
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
+from notification.enum import NotificationTypeEnum
 from notification.models.notification import Notification
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
@@ -83,9 +84,21 @@ class Shop:
     def back(self, **changes: Any) -> None:
         self.save(active=True, **changes)
 
+    def sells_out(self, **changes: Any) -> None:
+        self.save(stock=0, **changes)
+
+    def restocks(self, **changes: Any) -> None:
+        self.save(stock=5, **changes)
+
     def told(self) -> str:
         """The last message about the price, or "nothing"."""
-        note = Notification.objects.order_by("pk").last()
+        note = (
+            Notification.objects.exclude(
+                notification_type=NotificationTypeEnum.RESTOCK_FAVOURITE
+            )
+            .order_by("pk")
+            .last()
+        )
         if note is None:
             return "nothing"
         text = note.safe_translation_getter("message", language_code="en")
@@ -237,11 +250,163 @@ def _(shop):
     shop.product.restore()
 
 
+@case("sold-out-raised", "9.92", "none", "none", "now 9.92")
+def _(shop):
+    shop.sells_out()
+    shop.save(price=Decimal("20.00"))
+    shop.days(40)
+    shop.restocks(discount_percent=Decimal(60))
+
+
+@case("sold-out-raised-briefly", "9.92", "12.40", "20", "from 12.40 to 9.92")
+def _(shop):
+    shop.sells_out(price=Decimal("20.00"))
+    shop.days(10)
+    shop.restocks(discount_percent=Decimal(60))
+
+
+@case("in-stock-25-days-in-all", "9.92", "none", "none", "now 9.92")
+def _(shop):
+    shop.back()
+    shop.days(20)
+    shop.sells_out()
+    shop.days(20)
+    shop.restocks()
+    shop.days(5)
+    shop.save(discount_percent=Decimal(20))
+
+
+@case("in-stock-30-days-in-all", "9.92", "12.40", "20", "from 12.40 to 9.92")
+def _(shop):
+    shop.back()
+    shop.days(20)
+    shop.sells_out()
+    shop.days(20)
+    shop.restocks()
+    shop.days(10)
+    shop.save(discount_percent=Decimal(20))
+
+
+@case("sold-out-then-reduced", "9.92", "none", "none", "now 9.92")
+def _(shop):
+    shop.sells_out()
+    shop.days(2)
+    shop.save(discount_percent=Decimal(20))
+    assert shop.product.reduction_started_at is None
+    shop.days(8)
+
+
+@case("sold-out-reduced-and-back", "9.92", "12.40", "20", "now 9.92")
+def _(shop):
+    shop.sells_out()
+    shop.days(2)
+    shop.save(discount_percent=Decimal(20))
+    shop.days(8)
+    shop.restocks()
+    assert shop.product.reduction_started_at == shop.now
+
+
+@case("reduced-sold-out", "9.92", "12.40", "20", "nothing")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.days(5)
+
+
+@case("reduced-sold-out-and-back", "9.92", "12.40", "20", "nothing")
+def _(shop):
+    _reduced(shop)
+    started = shop.product.reduction_started_at
+    shop.sells_out()
+    shop.days(5)
+    shop.restocks()
+    assert shop.product.reduction_started_at == started
+
+
+@case("reduced-sold-out-30-days", "9.92", "none", "none", "nothing")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.days(30)
+
+
+@case("reduced-sold-out-30-days-and-back", "9.92", "none", "none", "nothing")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.days(30)
+    shop.restocks()
+
+
+@case("reduced-sold-out-cut", "7.44", "none", "none", "now 7.44")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.days(2)
+    shop.save(discount_percent=Decimal(40))
+    shop.days(3)
+
+
+@case("reduced-sold-out-cut-and-back", "7.44", "9.92", "25", "now 7.44")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.days(2)
+    shop.save(discount_percent=Decimal(40))
+    shop.days(3)
+    shop.restocks()
+
+
+@case("reduced-sold-out-raised", "11.16", "none", "none", "nothing")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.days(2)
+    shop.save(price=Decimal("9.00"), discount_percent=Decimal(0))
+    shop.days(3)
+
+
+@case("reduced-sold-out-made-regular", "9.92", "none", "none", "nothing")
+def _(shop):
+    _reduced(shop)
+    shop.sells_out()
+    shop.save(price=Decimal("8.00"), discount_percent=Decimal(0))
+
+
+@case(
+    "reduced-sold-out-raised-and-back",
+    "9.92",
+    "12.40",
+    "20",
+    "from 12.40 to 9.92",
+)
+def _(shop):
+    _reduced(shop)
+    started = shop.product.reduction_started_at
+    shop.sells_out()
+    shop.save(price=Decimal("9.00"), discount_percent=Decimal(0))
+    shop.days(5)
+    shop.restocks(price=Decimal("10.00"), discount_percent=Decimal(20))
+    assert shop.product.reduction_started_at == started
+
+
+@case("sold-out-then-hidden", "9.92", "none", "none", "now 9.92")
+def _(shop):
+    shop.sells_out()
+    shop.days(20)
+    shop.off(price=Decimal("20.00"))
+    shop.restocks()
+    shop.days(20)
+    shop.back(discount_percent=Decimal(60))
+
+
 #: Made off sale, and the 60 days before the case are spent there.
 MADE_OFF_SALE = {
     "never-on-sale-before",
     "on-sale-25-days-in-all",
     "on-sale-30-days-in-all",
+    "in-stock-25-days-in-all",
+    "in-stock-30-days-in-all",
 }
 
 
@@ -333,11 +498,15 @@ def test_the_table_and_the_cases_are_the_same():
     assert len(rows) == len(CASES)
 
 
-def test_the_public_history_leaves_out_the_time_off_sale(shop):
-    shop.off(price=Decimal("20.00"))
+@pytest.mark.parametrize(
+    ("gone", "here"),
+    [({"active": False}, {"active": True}), ({"stock": 0}, {"stock": 5})],
+)
+def test_the_public_history_leaves_out_the_time_off_sale(shop, gone, here):
+    shop.save(price=Decimal("20.00"), **gone)
     left = shop.now
     shop.days(10)
-    shop.back(price=Decimal("8.00"))
+    shop.save(price=Decimal("8.00"), **here)
 
     body = (
         APIClient().get(reverse("product-price-history", args=[shop.pk])).json()

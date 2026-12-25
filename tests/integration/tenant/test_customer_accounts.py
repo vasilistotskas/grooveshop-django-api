@@ -19,7 +19,7 @@ from unittest.mock import call, patch
 import pytest
 from django.contrib.auth.models import AnonymousUser
 from django.core import mail
-from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from django.urls import get_resolver, reverse
 from knox.models import AuthToken
 from rest_framework import status
 from rest_framework.request import Request
@@ -53,6 +53,7 @@ from tenant.permissions import REFUSED_MESSAGE, IsCustomerAccountsEnabled
 from tests.utils.checkout import quoted_body
 from tests.utils.emails import open_email_gates  # noqa: F401
 from tests.utils.legal import shown_legal_documents
+from tests.utils.routes import routes
 from tests.utils.shipping import enable_rate
 from tests.utils.staff import (
     staff_surface,
@@ -526,16 +527,6 @@ def test_the_platform_host_is_never_gated(shopper):
 IDENTITY_PREFIXES = ("_allauth/", "accounts/", "identity/", ".well-known/")
 
 
-def _routes(patterns, prefix=""):
-    for pattern in patterns:
-        if isinstance(pattern, URLResolver):
-            yield from _routes(
-                pattern.url_patterns, prefix + str(pattern.pattern)
-            )
-        elif isinstance(pattern, URLPattern):
-            yield prefix + str(pattern.pattern), pattern.callback
-
-
 def _is_identity_view(route: str, callback) -> bool:
     view_class = getattr(callback, "view_class", None)
     modules = [getattr(callback, "__module__", "")]
@@ -595,7 +586,7 @@ def test_every_identity_route_of_a_store_is_gated():
 
     identity = {
         route: callback
-        for route, callback in _routes(get_resolver().url_patterns)
+        for route, callback in routes(get_resolver().url_patterns)
         # The admin's changelists of the provider's clients and tokens are
         # the store staff's, not a shopper's.
         if not route.startswith("admin/") and _is_identity_view(route, callback)
@@ -614,7 +605,7 @@ def test_the_gate_takes_nothing_but_identity_routes():
 
     gated_elsewhere = sorted(
         route
-        for route, callback in _routes(get_resolver().url_patterns)
+        for route, callback in routes(get_resolver().url_patterns)
         if callback in CUSTOMER_IDENTITY_VIEWS
         and not _is_identity_view(route, callback)
     )
@@ -629,7 +620,7 @@ def test_every_agent_route_for_a_linked_shopper_is_gated():
 
     customer_views = [
         callback.view_class
-        for route, callback in _routes(get_resolver().url_patterns)
+        for route, callback in routes(get_resolver().url_patterns)
         if route.startswith("api/v1/agent/")
         and not route.startswith(
             ("api/v1/agent/staff/", "api/v1/agent/internal/")

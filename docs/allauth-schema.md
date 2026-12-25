@@ -115,16 +115,24 @@ from the moment it is sent, and one that replaces it (a resend, or a corrected
 address during sign-up) gets five minutes of its own. allauth counts them all
 from the first, so its views that replace a code are mounted from
 `src/user/code_resend.py`, ahead of allauth's own. They also start the time of
-the sign-in that waits for the code again (allauth's `LOGIN_TIMEOUT`). The
-number of resends, of corrected addresses and of wrong attempts stays allauth's,
-per process: a new code does not reset them. An address with an account and one
-without get the same answers.
+the sign-in that waits for that code again (allauth's `LOGIN_TIMEOUT`), and of no
+other. The number of resends, of corrected addresses and of wrong attempts stays
+allauth's, per process: a new code does not reset them. A resend answers the same
+for an address with an account and for one without.
 
 ## The phone number route
 
 No store uses phone numbers, and allauth has no setting that leaves out
-`.../account/phone`. Its view raised for a visitor's PUT, PATCH, DELETE, HEAD or
-OPTIONS; `src/user/phone_route.py` answers those 401, as the email route does.
+`.../account/phone`. Its view raised for every request of a signed-in customer and
+for a visitor's PUT, PATCH, DELETE, HEAD or OPTIONS. `src/user/phone_route.py`
+answers the customer 403 and those visitor's requests 401, as the email route does;
+a visitor's GET (401) and POST (409) are allauth's. The document keeps what allauth
+writes about the route, so it does not list the 403.
+
+## A passkey sign-up that is not pending
+
+`PUT .../auth/webauthn/signup` without a passkey sign-up waiting for its credential
+answers the documented 409 (`src/user/passkey_signup.py`); allauth's view raised.
 
 ## Reauthentication
 

@@ -7,7 +7,8 @@ got when the first code was made. ``resend`` and ``change_to`` make a new code
 and leave ``at`` alone, so a code asked for again at 4:50 died ten seconds
 later. The sign-in that waits for the code has a time of its own
 (``ACCOUNT_LOGIN_TIMEOUT``, from ``Login.initiated_at``), which the resends
-would outlast.
+would outlast. A session can hold a sign-in that waits for something else (a
+second factor) beside a code: that one's time runs on.
 
 allauth has no hook between making a code and keeping it, and its views name
 the processes themselves, so every view that sends a code again is mounted from
@@ -46,6 +47,13 @@ from django.contrib.sessions.backends.base import SessionBase
 from django.http import HttpRequest, HttpResponseBase
 from django.views import View
 
+#: The stage a sign-in waits in for each of the codes. A reauthentication has
+#: none: its customer is signed in.
+_STAGE_OF_CODE = {
+    EMAIL_VERIFICATION_CODE_SESSION_KEY: LoginStageKey.VERIFY_EMAIL.value,
+    LOGIN_SESSION_KEY: LoginStageKey.LOGIN_BY_CODE.value,
+}
+
 
 def _pending_codes(session: SessionBase) -> Iterator[tuple[str, dict]]:
     """The state of each code the session waits for, by a name of its own."""
@@ -71,6 +79,16 @@ def _codes_sent_again(session: SessionBase) -> dict[str, int]:
     }
 
 
+def _sign_in_waiting_for(session: SessionBase, name: str) -> dict | None:
+    """The pending sign-in, when it waits for the code of that *name*."""
+    login = session.get(LOGIN_SESSION_KEY)
+    if login and login["state"]["stages"]["current"] == _STAGE_OF_CODE.get(
+        name
+    ):
+        return login
+    return None
+
+
 class NewCodeNewTimeMixin(View):
     """Start the time of each code this request replaced again, and that of
     the sign-in waiting for it."""
@@ -85,9 +103,7 @@ class NewCodeNewTimeMixin(View):
         for name, state in _pending_codes(request.session):
             if name in before and after[name] > before[name]:
                 state["at"] = now
-                if name != REAUTHENTICATION_CODE_SESSION_KEY and (
-                    login := request.session.get(LOGIN_SESSION_KEY)
-                ):
+                if login := _sign_in_waiting_for(request.session, name):
                     login["initiated_at"] = now
                 request.session.modified = True
         return response

@@ -15,21 +15,23 @@ from __future__ import annotations
 import json
 import re
 import time
-from inspect import unwrap
+from inspect import getsource, unwrap
 from types import SimpleNamespace
 
 import pytest
 from allauth.account import app_settings
 from allauth.account.models import EmailAddress
+from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.core import mail
 from django.core.cache import cache
 from django.http import HttpResponse
 from django.test import Client, RequestFactory
-from django.urls import resolve, reverse
+from django.urls import get_resolver, resolve, reverse
 from rest_framework import status
 
 from core.middleware.allauth_ratelimit import AllAuthRateLimitMiddleware
 from tenant.serializers import TenantConfigSerializer
+from tests.utils.routes import routes
 from tests.utils.staff import store_tenant
 from user.code_resend import NewCodeNewTimeMixin
 from user.factories.account import UserAccountFactory
@@ -238,6 +240,44 @@ class TestCooldownIsPublished:
         assert field.read_only is False
 
 
+def _customer():
+    """A customer who signs in with ``PASSWORD`` and a verified address."""
+    user = UserAccountFactory(plain_password=PASSWORD)
+    EmailAddress.objects.create(
+        user=user, email=user.email, verified=True, primary=True
+    )
+    return user
+
+
+def _sign_in(client, user, token=None):
+    return _post(
+        client,
+        "/auth/login",
+        {"email": user.email, "password": PASSWORD},
+        token=token,
+    )
+
+
+def _pending_flows(response) -> list[str]:
+    return [
+        flow["id"]
+        for flow in response.json()["data"]["flows"]
+        if flow.get("is_pending")
+    ]
+
+
+def _replaces_a_code(callback) -> bool:
+    """Whether the view, by allauth's own source, makes a new code for a
+    process that has one."""
+    view = unwrap(callback)
+    view_class = getattr(view, "view_class", None)
+    return any(
+        re.search(r"\.(resend|change_to)\(", getsource(source))
+        for source in (view_class.__mro__ if view_class else (view,))
+        if source.__module__.startswith("allauth.")
+    )
+
+
 #: Seconds between two steps of a test: a code of 300 seconds is alive after
 #: one, and dead after two unless a new code started its time again.
 LATE = 290
@@ -399,19 +439,8 @@ class TestANewCodeLivesItsFullTime:
         assert answers == [[status.HTTP_200_OK] * 2] * 4
 
     def test_a_reauthentication_code(self, client, clock):
-        user = UserAccountFactory(password=PASSWORD)
-        EmailAddress.objects.update_or_create(
-            user=user,
-            email=user.email,
-            defaults={"verified": True, "primary": True},
-        )
-        user.set_password(PASSWORD)
-        user.save()
-        token = _post(
-            client,
-            "/auth/login",
-            {"email": user.email, "password": PASSWORD},
-        ).json()["meta"]["session_token"]
+        user = _customer()
+        token = _sign_in(client, user).json()["meta"]["session_token"]
         asked = _post(
             client,
             "/auth/reauthenticate/code/request",
@@ -432,19 +461,57 @@ class TestANewCodeLivesItsFullTime:
         )
         assert response.status_code == status.HTTP_200_OK, response.content
 
+    def test_a_resend_leaves_a_sign_in_that_waits_for_something_else(
+        self, client, clock
+    ):
+        """A session holds the code of a sign-up and, begun after it, another
+        customer's password sign-in, which waits for their second factor. The
+        sign-up's code starts its own time again, never that sign-in's."""
+        member = _customer()
+        TOTP.activate(member, generate_totp_secret())
+        token = _post(
+            client,
+            "/auth/signup",
+            {"email": "late@example.com", "password": PASSWORD},
+        ).json()["meta"]["session_token"]
+        waiting = _sign_in(client, member, token)
+        assert _pending_flows(waiting) == ["mfa_authenticate"]
+
+        for _ in range(3):
+            self._later(clock)
+            resent = _post(client, "/auth/email/verify/resend", token=token)
+            assert resent.status_code == status.HTTP_200_OK
+        # Past allauth's 15 minutes for the sign-in, begun 870 seconds ago.
+        self._later(clock, 40)
+
+        session = client.get(f"{BASE}/auth/session", HTTP_X_SESSION_TOKEN=token)
+        assert session.status_code == status.HTTP_401_UNAUTHORIZED
+        assert "mfa_authenticate" not in _pending_flows(session)
+
     def test_every_route_that_sends_a_code_again_is_ours(self):
-        """A route allauth serves itself would bring the old time back."""
-        for path in (
-            f"{BASE}/auth/code/resend",
-            f"{BASE}/auth/email/verify/resend",
-            f"{BASE}/auth/reauthenticate/code/resend",
-            f"{BASE}/account/email",
-            "/accounts/login/code/confirm/",
-            "/accounts/confirm-email/",
-            "/accounts/reauthenticate/code/confirm/",
-        ):
-            view = unwrap(resolve(path).func)
-            assert issubclass(view.view_class, NewCodeNewTimeMixin), path
+        """A route allauth serves itself would bring the old time back. The
+        routes are found by what allauth's views call, so one that an upgrade
+        adds or moves is here too; no store sends a code to a phone."""
+        ours = {
+            route: issubclass(
+                unwrap(resolve(f"/{route}").func).view_class,
+                NewCodeNewTimeMixin,
+            )
+            for route, callback in routes(get_resolver().url_patterns)
+            if _replaces_a_code(callback)
+        }
+
+        assert ours == {
+            "_allauth/app/v1/auth/code/resend": True,
+            "_allauth/app/v1/auth/email/verify/resend": True,
+            "_allauth/app/v1/auth/reauthenticate/code/resend": True,
+            "_allauth/app/v1/account/email": True,
+            "accounts/login/code/confirm/": True,
+            "accounts/confirm-email/": True,
+            "accounts/reauthenticate/code/confirm/": True,
+            "_allauth/app/v1/account/phone": False,
+            "_allauth/app/v1/auth/phone/verify/resend": False,
+        }
 
     def test_a_code_resent_on_the_sign_in_page(self, client, clock):
         """The page an AI agent's consent signs a shopper in on."""
@@ -482,11 +549,36 @@ class TestANewCodeLivesItsFullTime:
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize(
-    "method", ["put", "patch", "delete", "head", "options"]
-)
-def test_the_phone_route_refuses_a_visitor(client, method):
-    """allauth answered 500: its view reads a user it never set."""
-    response = getattr(client, method)(f"{BASE}/account/phone")
+class TestThePhoneRoute:
+    """No store keeps a phone number for sign-in; allauth's view raised."""
 
-    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    @pytest.mark.parametrize(
+        ("method", "answer"),
+        [
+            ("get", status.HTTP_401_UNAUTHORIZED),
+            ("post", status.HTTP_409_CONFLICT),
+            ("put", status.HTTP_401_UNAUTHORIZED),
+            ("patch", status.HTTP_401_UNAUTHORIZED),
+            ("delete", status.HTTP_401_UNAUTHORIZED),
+            ("head", status.HTTP_401_UNAUTHORIZED),
+            ("options", status.HTTP_401_UNAUTHORIZED),
+        ],
+    )
+    def test_it_refuses_a_visitor(self, client, method, answer):
+        response = getattr(client, method)(f"{BASE}/account/phone")
+
+        assert response.status_code == answer
+
+    @pytest.mark.parametrize(
+        "method", ["get", "post", "put", "patch", "delete", "head", "options"]
+    )
+    def test_it_refuses_a_customer(self, client, method):
+        signed_in = _sign_in(client, _customer())
+        assert signed_in.status_code == status.HTTP_200_OK
+
+        response = getattr(client, method)(
+            f"{BASE}/account/phone",
+            HTTP_X_SESSION_TOKEN=signed_in.json()["meta"]["session_token"],
+        )
+
+        assert response.status_code == status.HTTP_403_FORBIDDEN

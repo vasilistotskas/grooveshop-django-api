@@ -53,6 +53,7 @@ from user.login_code import (
     StoreConfirmLoginCodeView,
     StoreRequestLoginCodeView,
 )
+from user.passkey_signup import StoreSignupWebAuthnView
 from user.phone_route import StoreManagePhoneView
 
 app_name = "core"
@@ -130,6 +131,11 @@ _customer_identity_root_patterns = [
         "_allauth/app/v1/account/phone",
         StoreManagePhoneView.as_api_view(client="app"),
         name="manage_phone",
+    ),
+    path(
+        "_allauth/app/v1/auth/webauthn/signup",
+        StoreSignupWebAuthnView.as_api_view(client="app"),
+        name="signup_webauthn",
     ),
     path("_allauth/", include("allauth.headless.urls")),
     path(

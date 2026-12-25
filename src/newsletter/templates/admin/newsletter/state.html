@@ -4,7 +4,7 @@
     {% component "unfold/components/card.html" with title=not_started_title class="mb-4" %}
         <p class="text-sm mb-2">
             {% blocktrans trimmed with when=not_started.when|date:"DATETIME_FORMAT" reason=not_started.reason %}
-                It was to be sent on {{ when }}. Nobody got it. Reason: {{ reason }}.
+                It was to be sent on {{ when }} and nobody got it. Reason: {{ reason }}.
             {% endblocktrans %}
         </p>
         <p class="text-sm">{{ not_started.what_to_do }}</p>

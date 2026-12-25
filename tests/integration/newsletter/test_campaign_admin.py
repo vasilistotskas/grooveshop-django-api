@@ -611,7 +611,7 @@ class TestSend:
 
         page = client.get(url("change", campaign.pk))
         text = " ".join(page.content.decode().split())
-        assert "It was to be sent on March 14, 2026, 10 a.m." in text
+        assert "It was to be sent on March 14, 2026, 10 a.m. and nobody" in text
         assert "Another campaign was still being sent" in text
 
         client.post(url("change", campaign.pk) + "?language=el", _form(topic))

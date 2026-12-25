@@ -9607,8 +9607,8 @@ msgid "It stays hidden while a category above it is hidden."
 msgstr "Μένει κρυφή όσο είναι κρυφή μια κατηγορία από πάνω της."
 
 #, python-format
-msgid "It was to be sent on %(when)s. Nobody got it. Reason: %(reason)s."
-msgstr "Ήταν να σταλεί στις %(when)s. Δεν την έλαβε κανείς. Λόγος: %(reason)s."
+msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
+msgstr "Ήταν να σταλεί στις %(when)s και δεν την έλαβε κανείς. Λόγος: %(reason)s."
 
 # Greek translations added by fill_admin_greek_translations.py
 #, python-format
@@ -11813,6 +11813,10 @@ msgstr "Παλιά διεύθυνση"
 
 msgid "On"
 msgstr "Ενεργό"
+
+#, python-format
+msgid "On %(when)s the campaign starts by itself."
+msgstr "Στις %(when)s η καμπάνια ξεκινά μόνη της."
 
 #, python-format
 msgid "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
@@ -18093,10 +18097,6 @@ msgstr "Η καμπάνια ακυρώθηκε."
 
 msgid "The campaign is paused."
 msgstr "Η καμπάνια είναι σε παύση."
-
-#, python-format
-msgid "The campaign starts on %(when)s."
-msgstr "Η καμπάνια ξεκινά στις %(when)s."
 
 msgid "The campaign was cancelled"
 msgstr "Η καμπάνια ακυρώθηκε"
@@ -25475,6 +25475,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "Οι εφαρμοσμένες εκπτώσεις και δωροκάρτες καλύπτουν ολόκληρο το σύνολο· δεν απαιτείται payment intent."
+
+#, python-format
+#~ msgid "The campaign starts on %(when)s."
+#~ msgstr "Η καμπάνια ξεκινά στις %(when)s."
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "Ο πάροχος email δεν επιβεβαίωσε ότι αφαίρεσε τη διεύθυνση από τη λίστα αποκλεισμών του, οπότε παραμένει αποκλεισμένη και εδώ. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με την υποστήριξη αν συνεχίζει να αποτυγχάνει."

@@ -9598,8 +9598,8 @@ msgid "It stays hidden while a category above it is hidden."
 msgstr "It stays hidden while a category above it is hidden."
 
 #, python-format
-msgid "It was to be sent on %(when)s. Nobody got it. Reason: %(reason)s."
-msgstr "It was to be sent on %(when)s. Nobody got it. Reason: %(reason)s."
+msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
+msgstr "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
 
 #, python-format
 msgid "Item #%(id)s"
@@ -11805,6 +11805,10 @@ msgstr "Old address"
 
 msgid "On"
 msgstr "On"
+
+#, python-format
+msgid "On %(when)s the campaign starts by itself."
+msgstr "On %(when)s the campaign starts by itself."
 
 #, python-format
 msgid "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
@@ -18089,10 +18093,6 @@ msgstr "The campaign is cancelled."
 
 msgid "The campaign is paused."
 msgstr "The campaign is paused."
-
-#, python-format
-msgid "The campaign starts on %(when)s."
-msgstr "The campaign starts on %(when)s."
 
 msgid "The campaign was cancelled"
 msgstr "The campaign was cancelled"
@@ -24797,6 +24797,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."
+
+#, python-format
+#~ msgid "The campaign starts on %(when)s."
+#~ msgstr "The campaign starts on %(when)s."
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."

@@ -224,18 +224,22 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         return format_dt(moment) if moment else "-"
 
     @display(description=_("Sent"))
-    def sent_display(self, obj) -> int:
+    def sent_display(self, obj) -> int | str:
+        if obj.started_at is None:
+            return "-"
         found = report(obj) if obj.totals else None
         return found.sent if found else obj.result_sent
 
     @display(description=_("Delivered"))
-    def delivered_display(self, obj) -> int:
+    def delivered_display(self, obj) -> int | str:
+        if obj.started_at is None:
+            return "-"
         found = report(obj) if obj.totals else None
         return found.delivered if found else obj.result_delivered
 
     @display(description=_("Orders"))
-    def orders_display(self, obj) -> int:
-        return obj.result_orders
+    def orders_display(self, obj) -> int | str:
+        return "-" if obj.started_at is None else obj.result_orders
 
     def get_queryset(self, request):
         return with_results(super().get_queryset(request))
@@ -623,7 +627,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             else:
                 messages.success(
                     request,
-                    gettext("The campaign starts on %(when)s.")
+                    gettext("On %(when)s the campaign starts by itself.")
                     % {
                         "when": format_dt(
                             form.cleaned_data["when"], fmt="DATETIME_FORMAT"

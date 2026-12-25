@@ -2,8 +2,8 @@
 
 Staff export the store's products to an Excel or a CSV file, change it in a
 spreadsheet and import it again. An import changes products the store has and
-creates new ones, with their categories, brands, attributes, variant groups and
-tags. Pictures are not imported yet (django#1252).
+creates new ones, with their categories, brands, attributes, variant groups,
+tags and pictures.
 
 | Where | What |
 |---|---|
@@ -24,9 +24,15 @@ tags. Pictures are not imported yet (django#1252).
 | `src/product/catalogue/making.py` | making the names an import needs, before its rows |
 | `src/product/catalogue/locks.py` | what each name and each row does first: whether the import goes on, and how long to wait |
 | `src/product/catalogue/imports.py` | the life of an import |
+| `src/product/catalogue/pictures.py` | what a row says of a product's pictures, and what is wrong with it |
+| `src/product/catalogue/fetching.py` | fetching the pictures, after the rows |
+| `src/product/catalogue/purging.py` | what goes when an import's week is over |
+| `src/product/catalogue/pauses.py` | the sites that are left alone for a while |
+| `src/product/catalogue/arranging.py` | the pictures of a product in their places, beside what someone did since the check |
 | `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
 | `src/product/catalogue/undoing.py` | the undo of an import: what a row gives back, removes or leaves |
 | `src/product/catalogue/undoing_names.py` | the names and the titles of groups that an undo takes back |
+| `src/product/catalogue/undoing_pictures.py` | the pictures as an undo leaves them |
 | `src/product/catalogue/uses.py` | what in the store uses a row, from every relation that points at it |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
@@ -154,12 +160,13 @@ after and each name the import would create, and Apply is a button on that page.
    need the name say so; what another transaction holds is waited for
    `locks.LOCK_WAIT_MS`. Only what is not about the one name or row
    (the database, the broker, the task's time limit) stops the chunk.
+   After the last row come the pictures (see Pictures).
 5. **Stop** ends it after the product it is at: it waits for that row, and each name
    and each row asks first whether the import still goes on. What was applied stays.
 
 The file, its report and its rows go 7 days after the upload, or after Apply; the job,
 its counts and the names it made stay. Nothing can be downloaded from that moment,
-whenever the nightly `imports.purge` deletes it. The purge and Apply take the same lock
+whenever the nightly `purging.purge` deletes it. The purge and Apply take the same lock
 on the import and read it again under it, so an import applied as its week ends keeps
 its file.
 
@@ -223,6 +230,10 @@ did in between counts; and Apply touches only the columns that the preview showe
 | made a product | removes it for good when nothing points at it and nobody saved it or moved its stock since; else hides it. One that a page shows stays as it is |
 | made a brand, tag, category, attribute, value or group | removes it, after the rows, when nothing uses it any more and nobody edited it; else leaves it and says why |
 | gave a group of the store a new title | gives the old one back while it still has the new one |
+| added a picture | removes it, unless someone worked on it since: another text or file, or made it the main one. A product the import made is then hidden and not removed |
+| replaced a picture | brings it back, with its texts and its place: the row names its file (`pictures_before`), so the sweep of unused files leaves it. While a file is not there, the pictures stay as they are |
+| gave the pictures another order | gives the old one back, unless someone made another since |
+| changed the text of a picture, or which is the main one | gives the old one back while it still has the new one, or the main one is still the one the import set |
 
 - **Removed, not soft-deleted.** A soft-deleted product keeps its code, so the corrected
   file would be refused for its own products. Its history keeps a last row.
@@ -305,8 +316,7 @@ which makes all its letters take four bytes, adds 292 MB. The most found is 394 
 million attributes with a different name each, as the parser keeps every name it has
 seen.
 
-The page names the columns that are not known or not imported
-yet, a file that another store exported (from its `_meta`; a CSV has none), and a
+The page names the columns that are not known, a file that another store exported (from its `_meta`; a CSV has none), and a
 file that was applied already within a week. It also says what was taken for
 granted: that a file without a Products sheet has more than one, and that a CSV was
 read as cp1253, which is what any other old encoding would be read as too.
@@ -385,6 +395,78 @@ read as cp1253, which is what any other old encoding would be read as too.
   group are an error.
 - A new attribute becomes a variant choice (`is_variant`) only when products of one
   group in the file have different values of it.
+
+### Pictures
+
+`images` holds the addresses, the main picture first, and `image_alt_<language>` the
+text of each. **Nothing is fetched before Apply**: the preview shows the pictures now and
+after, how many are to be fetched and from which sites.
+
+- **Added** (the default): the new ones come after those the product has, and the first of
+  the cell becomes the main one. **Replaced** ("Replace the pictures of a product"): the old
+  ones go only once every one of the row is stored, so one that fails keeps them all.
+- An address of the store's own media is that file, never a download, also when it is of
+  another product. A file of another store is an outside address.
+- A picture that the product has from the same address (`ProductImage.source_url`) is not
+  fetched, unless "Fetch the pictures again" is ticked: then one that changed at its source
+  takes the place of the old one, with its texts where the row gives none. The same bytes (`source_sha256`) are kept once.
+- An empty cell changes nothing, and neither column can be emptied with `#CLEAR`. A text
+  without its picture and one address twice are errors of the row. An address that can never
+  be opened (another scheme or port, a password in it) costs that picture alone, with a
+  warning, as does a new picture without a text.
+- **What someone does to the pictures after the check stays**, as in every other column, also
+  when a missing one is tried again days later. The row keeps what the check saw
+  (`pictures_seen`): a picture added since, a text written since and another main one chosen
+  since are left, and the row says so.
+
+**After the rows.** `apply_catalogue_import` goes on with `fetching.go_on` once every row
+is done. Each picture is a `CatalogueImportPicture` (WAITING, ADDED, THERE or FAILED with
+the reason) and one short transaction: the download and the work on the image are outside
+it, and in it the import must still go on and the product is locked and looked at again. So
+a worker that died, a message twice or a deploy goes on at the next one. A failure that may
+pass (a timeout) is tried once more, after the others. Each try is counted before its work
+begins, so a picture whose work ends the worker or the task's time fails after the second,
+and the others come. One that fails, fails alone. When a row has no more to wait for,
+`arranging.Arrangement` puts its pictures in their places.
+
+**A site that asks for fewer requests** (429, 503), or that does not answer
+`pauses.FAILURES` times in a row, gets a pause: its pictures wait, a longer time each time
+(`pauses.PAUSES`), and the others go on. Any answer, a 404 too, ends the count. After the
+last pause its pictures fail and the page says so. A picture that its site is always busy for
+goes behind the others and fails alone after `fetching.MAX_BUSY` times: a shop can answer
+503 for one picture that it cannot make smaller.
+
+**"Try the missing pictures again"** on the page fetches those that failed and those that a
+stop left, while the rows are there and until an undo. An undo that is shown and not applied
+is stopped by it: it does not have the pictures that come now.
+
+**The turn.** One store fetches at a time on the platform (`fetching.TURN`, an advisory
+lock like the check's, and another one, so no check waits for pictures): a decoded photo
+takes as much memory as a check, under the same ceiling, and downloads must not hold every
+worker process. A store fetches for `CHUNK_SECONDS`, the clock looked at after each picture, then leaves the turn for `PAUSE`, and
+one that waits asks more often than that (`TURN_AGAIN_AFTER`).
+
+**An address that someone else chose** is only ever opened by
+[`safe_fetch`](safe-fetch.md). The page never says why it refused one: a private address, a
+name that does not exist and a bad certificate all read "This address cannot be opened", as
+an import would else be a way to look at the network from outside. No address goes to a log,
+since it can carry a key.
+
+| What | Limit |
+|---|---|
+| new pictures in a row | `CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW`, 10; more is an error of the row |
+| new pictures in a file | `CATALOGUE_IMPORT_MAX_PICTURES`, 20,000; more refuses the file |
+| all that an import downloads | `CATALOGUE_IMPORT_MAX_PICTURES_BYTES`, 2 GB, also what was no picture, was there already or was cut off, and over all tries; the rest fail and say so, and are not offered again |
+| the media volume, which all stores share | with less than `CATALOGUE_IMPORT_MIN_FREE_PERCENT`, 15%, of it free an import stores no new file; asked before each, and an error in the log tells the operators |
+| at once, and of one site | `CATALOGUE_IMPORT_PICTURES_AT_ONCE`, 4, and `_AT_ONCE_OF_SITE`, 2 |
+| one picture | the rule of every upload ([`image-uploads.md`](image-uploads.md)): JPEG, PNG, WebP or AVIF by its content, shrunk when too large, without a GPS position. No SVG from outside |
+
+While the first release with pictures rolls out, a worker of the release before it can
+take such an import. It does not know pictures, so it leaves them out or fails the rows that
+have some: upload the file again once the rollout has ended.
+
+Every stored file has a name of its own, so the media service's cache holds nothing old and
+nothing is purged there.
 
 ### What is written
 

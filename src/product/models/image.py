@@ -14,6 +14,9 @@ from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.managers.image import ProductImageManager
 
+#: The formats a product image may be (contract names).
+PRODUCT_IMAGE_FORMATS = ("jpeg", "png", "webp", "avif", "svg")
+
 
 class ProductImage(
     ImageSizeModelMixin,
@@ -106,7 +109,25 @@ class ProductImage(
     def get_ordering_queryset(self):
         return self.product.images.all()
 
+    def _forget_another_source(self) -> None:
+        """A file that someone put in the place of the fetched one is not from
+        its address, which an import takes ``source_url`` for."""
+        if self.pk is None or not (self.source_url or self.source_sha256):
+            return
+        stored = (
+            ProductImage.objects.filter(
+                pk=self.pk,
+                source_url=self.source_url,
+                source_sha256=self.source_sha256,
+            )
+            .values_list("image", flat=True)
+            .first()
+        )
+        if stored is not None and stored != self.image.name:
+            self.source_url = self.source_sha256 = ""
+
     def save(self, *args, **kwargs):
+        self._forget_another_source()
         if self.is_main and self.product_id:
             ProductImage.objects.filter(
                 product_id=self.product_id, is_main=True

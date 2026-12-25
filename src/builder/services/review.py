@@ -18,7 +18,7 @@ from django.conf import settings
 from django.utils.translation import gettext as _
 
 from builder import published, storefront, validation
-from builder.anchors import anchor_issues, with_anchor
+from builder.anchors import AnchorPlaceUnknown, anchor_issues, with_anchor
 from builder.errors import (
     DocumentInvalid,
     Issue,
@@ -194,11 +194,15 @@ def whole(
     """*data*, a stored copy (or the empty document) about to become the draft
     of *key*, with its page's anchor when it lacks one: a draft without it
     could never be saved. The storefront is asked only then, unless the caller
-    has its *catalogue*."""
+    has its *catalogue*. One that does not say where the anchor goes is refused
+    as ``storefront_unavailable``."""
     if not _lacking([(key, data)]):
         return data
     catalogue = catalogue or current_catalogue()
-    data = with_anchor(key, data, catalogue)
+    try:
+        data = with_anchor(key, data, catalogue)
+    except AnchorPlaceUnknown as exc:
+        raise StorefrontUnavailableError() from exc
     if issues := anchor_issues(key, data, catalogue):
         raise DocumentInvalid(issues)
     return data

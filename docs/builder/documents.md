@@ -166,9 +166,11 @@ read.
 ## A page's anchor
 
 The product on its page, the list of products on the products page and on every
-category's, the results of the search, the contact page's form, the feedback
-form and the withdrawal the law asks every store to offer are sections of their
-pages like any other: each is its page's **anchor**, its working part
+category's, the results of the search, the article on a post's page, the lists
+of the blog and of its categories, the author on theirs, the contact page's
+form, the feedback form and the withdrawal the law asks every store to offer are
+sections of their pages like any other: each is its page's **anchor**, its
+working part
 (`src/builder/anchors.py`). A stored
 document of the page holds it **exactly once, at the top level and shown**.
 The catalogue says which:
@@ -178,14 +180,21 @@ The catalogue says which:
   names no store feature.
 - `templateDefaults`: the document of each such page as a store that saved none
   has it (`Catalogue.template_defaults`), which holds the anchor.
+- `templatesAnchorFirst`: the pages a missing anchor is added to first
+  (`Catalogue.templates_anchor_first`): the product and the post. On the others
+  it goes last.
 - `templateAccepts`: the sections a page takes besides its anchor, by page; one
   that is not listed takes every section placement lets in. No storefront states
   it yet: it comes with the pages that take a short list.
 
 A catalogue that contradicts this (two anchors on one page, a default without
-it) is refused when it is read. The three keys are optional, because the
-storefront that serves while this release goes live has none of them; then no
-page has an anchor and nothing below applies.
+it, a page without an anchor in `templatesAnchorFirst`) is refused when it is
+read. The keys are optional. Without `anchorOf` no page has an anchor and
+nothing below applies. Without `templatesAnchorFirst`, as in the storefront
+that serves while this release goes live, no anchor is added to a page that has
+sections: a guess would move them to the other side of it. A restore or a
+discard that needs one is `503 storefront_unavailable`, and
+`persist_block_upgrades` stops the store with nothing written.
 
 A store cannot make a page under a page type's name (`page:contact`,
 `page:product`: "What a save checks"). One stored before the name was a page
@@ -217,9 +226,8 @@ are upgraded (below), no version lacks it.
 
 A page stored before it had an anchor gains it from the persist run below:
 `with_anchor` puts the default document's anchor where the storefront draws it
-for such a page (`withPageAnchor`): before the page's sections where the default
-opens with it and goes on (the product, then its reviews), after them otherwise
-(a form). If the document has taken the anchor's id, the anchor gets the next
+for such a page (`withPageAnchor`): before the page's sections on the pages in
+`templatesAnchorFirst`, after them on the others. If the document has taken the anchor's id, the anchor gets the next
 free one, and the ids of its static parts follow it.
 `tests/fixtures/builder/template-cases.json` (the storefront's, copied and
 pinned) holds the cases of both rules, for the storefront's `drawn` and Django's

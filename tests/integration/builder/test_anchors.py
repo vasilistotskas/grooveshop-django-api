@@ -154,6 +154,7 @@ class TestDrafts:
         catalogue.template_defaults = {
             "product": real["templateDefaults"]["product"]
         }
+        catalogue.templates_anchor_first = ["product"]
         catalogue.hash = "with-the-product"
         clear_catalogue_cache()
 
@@ -182,6 +183,29 @@ class TestDrafts:
         assert discarded.published_revision is None
         publish(admin)
         assert stored().published_revision == discarded.draft_revision
+
+    def test_a_storefront_that_does_not_say_where_it_goes_is_not_guessed_at(
+        self, admin, catalogue, old
+    ):
+        """One from before ``templatesAnchorFirst``."""
+        catalogue.templates_anchor_first = None
+        catalogue.hash = "before-the-list"
+        clear_catalogue_cache()
+        before = stored().draft
+
+        with pytest.raises(StorefrontUnavailableError):
+            drafts.restore_version(
+                admin,
+                key=CONTACT,
+                number=1,
+                expected_revision=old.draft_revision,
+            )
+        with pytest.raises(StorefrontUnavailableError):
+            drafts.discard_draft(
+                admin, key=CONTACT, expected_revision=old.draft_revision
+            )
+
+        assert stored().draft == before
 
     @pytest.mark.parametrize("app", [False, True])
     def test_a_page_never_published_is_discarded_to_its_anchor(

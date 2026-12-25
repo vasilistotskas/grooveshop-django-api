@@ -16,8 +16,8 @@ from typing import Any
 import pytest
 from django.utils import translation
 
-from builder.anchors import with_anchor
-from builder.block_upgrades import upgrade_document
+from builder.anchors import AnchorPlaceUnknown, with_anchor
+from builder.block_upgrades import NoUpgradePath, upgrade_document
 from builder.storefront import (
     NODE_ID_MAX_LENGTH,
     Catalogue,
@@ -61,6 +61,7 @@ def payload(**extra: Any) -> dict[str, Any]:
         "documentKinds": default_document_kinds(),
         "templates": ["home", "about", "contact"],
         "templateDefaults": {"contact": anchor_default("contact_form")},
+        "templatesAnchorFirst": [],
         **PAGE_ADDRESS,
         **extra,
     }
@@ -249,6 +250,40 @@ class TestTemplateAccepts:
         assert problems(data, "template:home", self.CATALOGUE) == []
 
 
+class TestWhereItGoes:
+    """The catalogue says so; its default document cannot: a post's is the
+    article alone, like a form's."""
+
+    @pytest.mark.parametrize(
+        ("first", "order"),
+        [(["contact"], ["contact_form", "a"]), ([], ["a", "contact_form"])],
+    )
+    def test_the_list_decides(self, first, order):
+        catalogue = parse_catalogue(payload(templatesAnchorFirst=first))
+
+        gained = with_anchor(CONTACT, document(("a", TEXT)), catalogue)
+
+        assert gained["order"] == order
+
+    def test_without_the_list_nothing_is_guessed(self):
+        """A storefront from before it: the one that serves when this release
+        goes live."""
+        old = payload()
+        del old["templatesAnchorFirst"]
+        catalogue = parse_catalogue(old)
+        whole = document(("a", FORM))
+
+        with pytest.raises(AnchorPlaceUnknown):
+            with_anchor(CONTACT, document(("a", TEXT)), catalogue)
+        with pytest.raises(NoUpgradePath, match="where a missing contact_form"):
+            upgrade_document(CONTACT, document(("a", TEXT)), {}, catalogue)
+        assert with_anchor(CONTACT, whole, catalogue) is whole
+        # With no section there is no side to be on.
+        assert with_anchor(CONTACT, document(), catalogue)["order"] == [
+            "contact_form"
+        ]
+
+
 class TestWithAnchor:
     def test_a_page_that_holds_it_or_has_none_is_the_same_object(self):
         whole = document(("a", FORM))
@@ -347,7 +382,6 @@ class TestAnAnchorWithParts:
 
 class TestTheCatalogue:
     def test_a_storefront_from_before_anchors_is_read(self):
-        """The one that serves when this release goes live."""
         old = payload(blocks=default_blocks())
         del old["templateDefaults"]
 
@@ -372,6 +406,8 @@ class TestTheCatalogue:
                     anchor_block("other_form", "contact"),
                 ]
             },
+            {"templatesAnchorFirst": ["home"]},
+            {"templatesAnchorFirst": "contact"},
             *(
                 {
                     "blocks": [
@@ -390,6 +426,8 @@ class TestTheCatalogue:
             "a default without it",
             "a default that hides it",
             "two on a page",
+            "first on a page without one",
+            "a list that is none",
             "a feature switches it off",
             "a block inside another",
             "not placed on its page",
@@ -406,6 +444,11 @@ class TestTheCatalogue:
         assert {
             page: block.type for page, block in catalogue.anchors.items()
         } == {
+            "blog": "blog_listing",
+            "blog-author": "blog_author",
+            "blog-categories": "blog_category_list",
+            "blog-category": "blog_listing",
+            "blog-post": "article",
             "contact": "contact_form",
             "feedback": "feedback_form",
             "product": "product_main",
@@ -415,6 +458,7 @@ class TestTheCatalogue:
             "withdrawal": "withdrawal_form",
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()
+        assert catalogue.templates_anchor_first == {"blog-post", "product"}
 
     @pytest.mark.parametrize("design", DESIGNS)
     def test_every_default_document_is_valid(self, design):

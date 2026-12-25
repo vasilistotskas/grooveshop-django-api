@@ -30,7 +30,7 @@ from admin.datasets import RelatedDatasetAdmin
 from admin.displays import change_link, choice_label, money
 from admin.export import ExportActionMixin
 from admin.responses import hx_redirect
-from giftcard import tasks
+from giftcard import staff_limits, tasks
 from giftcard.enum import (
     GiftCardStatus,
     GiftCardTransactionKind,
@@ -78,10 +78,10 @@ def _check_issue_limit(request, amount: Decimal) -> None:
     total is read under the staff member's lock, which the surrounding
     transaction (the admin's changeform, or the adjustment) holds until the
     row is written."""
-    if GiftCardService.over_staff_limit(request.user, amount):
+    if staff_limits.over_staff_limit(request.user, amount):
         _refuse_over_limit(request, amount)
         raise forms.ValidationError(_over_limit_message())
-    if GiftCardService.over_daily_limit(request.user, amount):
+    if staff_limits.over_daily_limit(request.user, amount):
         _refuse_over_limit(request, amount)
         raise forms.ValidationError(_over_daily_limit_message())
 
@@ -92,11 +92,11 @@ def _above_limit_note(user, amount: Decimal) -> str:
     (``created_by``) and in the admin log. Read under the lock
     :func:`_check_issue_limit` took, before the row is written."""
     note = ""
-    limit = GiftCardService.staff_issue_limit()
+    limit = staff_limits.issue_limit()
     if limit > 0 and amount > limit:
         note += f" [above the staff limit of {limit}, authorised by the owner]"
-    daily = GiftCardService.staff_daily_limit()
-    if GiftCardService.exceeds_daily_limit(user, amount):
+    daily = staff_limits.daily_limit()
+    if staff_limits.exceeds_daily_limit(user, amount):
         note += (
             f" [above the staff daily limit of {daily}, authorised by "
             "the owner]"
@@ -363,14 +363,14 @@ class GiftCardAdmin(BaseModelAdmin):
                     ),
                     messages.ERROR,
                 )
-            elif amount > 0 and GiftCardService.over_staff_limit(
+            elif amount > 0 and staff_limits.over_staff_limit(
                 request.user, amount
             ):
                 _refuse_over_limit(request, amount)
                 self.message_user(
                     request, _over_limit_message(), messages.ERROR
                 )
-            elif amount > 0 and GiftCardService.over_daily_limit(
+            elif amount > 0 and staff_limits.over_daily_limit(
                 request.user, amount
             ):
                 _refuse_over_limit(request, amount)

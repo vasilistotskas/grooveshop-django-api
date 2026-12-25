@@ -153,7 +153,7 @@ These invariants need more than a table row. Each ends with its anchor.
 - Gift-card value a staff member creates in one step (a new card, or a positive
   balance adjustment) is capped per store by `GIFT_CARD_STAFF_ISSUE_LIMIT`
   (default 500, `0` = off). Above it only the store's OWNER or a platform
-  superuser may do it (`GiftCardService.over_staff_limit`; an ADMIN may not);
+  superuser may do it (`staff_limits.over_staff_limit`; an ADMIN may not);
   the ledger row says "above the staff limit ... authorised by the owner",
   `created_by` names the person, and an adjustment adds an admin log entry. A
   refusal is logged. Enforced in `giftcard.admin` (the add form and
@@ -164,9 +164,9 @@ These invariants need more than a table row. Each ends with its anchor.
   `created_by`). Same authority rule and the same audit ("above the staff daily
   limit ... authorised by the owner", admin log on an adjustment). The total is
   read and the row written in one transaction under a per-member advisory lock
-  (`GiftCardService.lock_staff_issuing`), so two parallel requests cannot both
+  (`staff_limits.lock_staff_issuing`), so two parallel requests cannot both
   pass
-  - Anchor: `src/giftcard/services.py`, `src/giftcard/admin.py`
+  - Anchor: `src/giftcard/staff_limits.py`, `src/giftcard/admin.py`
 - A gift card's delivery date is at least a day before the card expires
   (`GiftCardService.validate_delivery_date`): the sweep that sends it is daily,
   and an expired card is never sent. The purchase API answers 400

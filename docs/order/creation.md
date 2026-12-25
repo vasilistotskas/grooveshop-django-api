@@ -377,7 +377,8 @@ caller:
   the number it wants rather than a delta calls
   `set_stock(product_id, quantity, reason_code=..., reason=..., performed_by=...)`
   with a reason code of its own: the catalogue import `StockLogReason.CATALOGUE_IMPORT`,
-  its undo `CATALOGUE_UNDO`, an AI app `AI_APP`. It locks the product row, saves the new stock
+  its undo `CATALOGUE_UNDO`, an AI app `AI_APP`, the product's page in the admin
+  `MANUAL_ADJUSTMENT`. It locks the product row, saves the new stock
   under the `"StockManager: set_stock"` change reason (so the stock-save signal
   in
   `src/product/signals.py`, which writes a `MANUAL_ADJUSTMENT` row for any
@@ -392,6 +393,17 @@ caller:
   not
   look at reservations: the import's preview warns when the new stock is below
   what is reserved.
+
+  **The product's page in the admin** (`src/product/admin/saving.py`,
+  `src/product/forms.py: ProductForm`). The page posts every box, so the stock it
+  showed goes with it. A stock nobody edited is left as the row has it, whatever
+  sold while the page was open. An edited one goes through `set_stock`. An edited
+  one that moved meanwhile is refused, with the number typed, the one the page
+  showed and the one of now; the form comes back with the stock of now and
+  everything else as typed (a file box is always empty again: the message says to
+  choose new photos once more). The history's "Revert" page saves through the
+  same code: it gives back the texts and settings of then, never the stock, the
+  view count, the click score or the low-stock alert's flag.
 - For **COD/offline**: dispatches courier task via
   `ShippingService.dispatch_create_shipment_task` immediately. The
   dispatch is wrapped in `transaction.on_commit` inside

@@ -213,6 +213,19 @@ promotion codes are on their surfaces' `invalidated_by`, and the bulk
 moderation actions save row by row, so approving, rejecting or hiding one
 shows at once.
 
+## The price in the admin
+
+`Product.price` is without VAT and its label says so ("Price without VAT", in the
+form, the list's filter and the history). Beside it the product's page shows what
+the customer pays, `product.pricing.service.price_paid` for the values in the
+boxes: `src/product/admin/customer_price.py` answers the page each time the price,
+the VAT, the discount or the category changes, and the page does no arithmetic of
+its own. It says the VAT rate, whether a discount or a promotion is taken off, and,
+in a store with wholesale prices, that approved wholesale customers pay the price of their group.
+Until the price and the VAT are filled in it says that instead of a figure. The
+product list shows the recorded `effective_price`, with the price without VAT in
+small letters under it.
+
 ## Messages about a lower price
 
 The favourites notification, the price-drop email and the target a price alert

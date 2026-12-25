@@ -1,0 +1,11 @@
+kind: improved
+area: catalog
+audience: staff
+feature: null
+guide: /admin/catalog/products
+el:
+  title: Νέα φόρμα προϊόντος και απόθεμα που δεν χάνει πωλήσεις
+  body: Πρώτα όνομα, τιμή χωρίς ΦΠΑ και τι πληρώνει ο πελάτης, απόθεμα και φωτογραφίες. Οι κωδικοί είναι σε άλλη καρτέλα. Αν γίνουν πωλήσεις όσο έχετε ανοιχτό ένα προϊόν, η αποθήκευση δεν επαναφέρει το παλιό απόθεμα.
+en:
+  title: A new product form, and a stock that keeps your sales
+  body: Name, price without VAT and what the customer pays come first, with stock and photos. The codes are on another tab. If a product sells while you have it open, saving it no longer puts back the old stock.

@@ -19,9 +19,8 @@ from pytest_django.asserts import assertRedirects
 
 from emails.models import EmailLog
 from newsletter import daily
+from newsletter.blocks import MAX_PRODUCTS
 from newsletter.models import (
-    MAX_PRODUCTS,
-    CampaignProduct,
     NewsletterCampaign,
 )
 from product.factories.category import ProductCategoryFactory
@@ -32,6 +31,8 @@ from tests.integration.newsletter.conftest import (
     campaign_of,
     legal_details,
     order,
+    seen_now,
+    show_products,
     started,
     subscriber,
 )
@@ -66,26 +67,26 @@ def url(name: str, *args) -> str:
     return reverse(f"admin:newsletter_newslettercampaign_{name}", args=args)
 
 
-def _form(topic, *, products=(), **fields):
-    """What the change form posts, with one line per product."""
+def _form(topic, *, blocks=(), **fields):
+    """What the change form posts, with one ``(id, type, fields)`` for each
+    block."""
     data = {
         "name": "Spring",
         "topic": topic.pk,
         "subject": "Θέμα",
         "preheader": "",
-        "body": "<p>Κείμενο</p>",
-        "button_label": "",
-        "button_url": "",
-        "campaign_products-TOTAL_FORMS": str(len(products)),
-        "campaign_products-INITIAL_FORMS": "0",
-        "campaign_products-MIN_NUM_FORMS": "0",
-        "campaign_products-MAX_NUM_FORMS": str(MAX_PRODUCTS),
+        "content-editor": "1",
+        "content-seen": seen_now(topic),
+        "content-block": [f"{block_id}:{name}" for block_id, name, _ in blocks],
         **fields,
     }
-    for number, product in enumerate(products):
-        data[f"campaign_products-{number}-product"] = product.pk
-        data[f"campaign_products-{number}-sort_order"] = number
+    for block_id, _name, filled in blocks:
+        for name, value in filled.items():
+            data[f"content-{block_id}-{name}"] = value
     return data
+
+
+TEXT = ("t1", "text", {"body": "<p>Κείμενο</p>"})
 
 
 def _products(count: int):
@@ -101,10 +102,21 @@ def _problems(client, campaign) -> str:
 
 def test_staff_write_a_campaign_with_its_products(writer, topic):
     client, user = writer
-    products = _products(2)
+    first, second = _products(2)
 
     response = client.post(
-        url("add") + "?language=el", _form(topic, products=products)
+        url("add") + "?language=el",
+        _form(
+            topic,
+            blocks=[
+                TEXT,
+                (
+                    "p1",
+                    "products",
+                    {"products": [second.pk, first.pk], "per_row": "2"},
+                ),
+            ],
+        ),
     )
 
     assert response.status_code == 302, response.context["errors"]
@@ -112,49 +124,40 @@ def test_staff_write_a_campaign_with_its_products(writer, topic):
     assert campaign.created_by_id == user.pk
     campaign.set_current_language("el")
     assert campaign.subject == "Θέμα"
-    assert [line.product_id for line in campaign.campaign_products.all()] == [
-        product.pk for product in products
-    ]
+    assert campaign.content == {
+        "blocks": [
+            {
+                "id": "t1",
+                "type": "text@1",
+                "settings": {},
+                "texts": {"el": {"body": "<p>Κείμενο</p>"}},
+            },
+            {
+                "id": "p1",
+                "type": "products@1",
+                # In the order they were picked.
+                "settings": {"products": [second.pk, first.pk], "per_row": 2},
+                "texts": {},
+            },
+        ]
+    }
 
 
-def test_a_campaign_takes_no_more_products_than_the_limit(writer, topic):
+def test_a_products_block_takes_no_more_than_the_limit(writer, topic):
     client, _user = writer
+    many = [product.pk for product in _products(MAX_PRODUCTS + 1)]
 
     response = client.post(
         url("add") + "?language=el",
-        _form(topic, products=_products(MAX_PRODUCTS + 1)),
+        _form(
+            topic,
+            blocks=[("p1", "products", {"products": many, "per_row": "1"})],
+        ),
     )
 
-    assert response.status_code == 200
+    [block] = response.context["adminform"].form.editor.forms
+    assert block.errors == {"products": ["Choose up to 12 products."]}
     assert not NewsletterCampaign.objects.exists()
-
-
-def test_a_full_campaign_can_swap_one_product_in_one_save(writer, topic):
-    client, _user = writer
-    campaign = campaign_of(topic, languages=("el",))
-    *kept, replaced, added = _products(MAX_PRODUCTS + 1)
-    lines = [
-        CampaignProduct.objects.create(campaign=campaign, product=product)
-        for product in (*kept, replaced)
-    ]
-    data = _form(
-        topic,
-        products=[*kept, replaced, added],
-        **{
-            "campaign_products-INITIAL_FORMS": str(len(lines)),
-            f"campaign_products-{MAX_PRODUCTS - 1}-DELETE": "on",
-        },
-    )
-    for number, line in enumerate(lines):
-        data[f"campaign_products-{number}-id"] = line.pk
-        data[f"campaign_products-{number}-campaign"] = campaign.pk
-
-    response = client.post(url("change", campaign.pk) + "?language=el", data)
-
-    assert response.status_code == 302, response.context["errors"]
-    assert set(
-        campaign.campaign_products.values_list("product_id", flat=True)
-    ) == {product.pk for product in (*kept, added)}
 
 
 @pytest.mark.parametrize(
@@ -169,7 +172,10 @@ def test_the_form_holds_the_body_to_the_mail_rules(
 ):
     client, _user = writer
 
-    client.post(url("add") + "?language=el", _form(topic, body=body))
+    client.post(
+        url("add") + "?language=el",
+        _form(topic, blocks=[("t1", "text", {"body": body})]),
+    )
 
     assert NewsletterCampaign.objects.exists() is not refused
 
@@ -212,8 +218,7 @@ def test_the_page_names_the_products_a_reader_would_not_get(writer, topic):
     )
     Product.objects.filter(pk=sold.pk).update(stock=0)
     Product.objects.filter(pk=gone.pk).update(active=False)
-    for product in (sold, gone, fine):
-        CampaignProduct.objects.create(campaign=campaign, product=product)
+    show_products(campaign, sold, gone, fine)
 
     warnings = [
         line
@@ -230,15 +235,14 @@ def test_the_page_says_the_main_language_has_no_text(writer, topic):
     client, _user = writer
     campaign = campaign_of(topic, languages=("en",))
 
-    assert "no subject and body in Greek" in _problems(client, campaign)
+    assert "not written in Greek" in _problems(client, campaign)
 
 
 def test_the_page_says_a_message_gmail_would_cut(writer, topic):
     client, _user = writer
-    campaign = campaign_of(topic, languages=("el",))
-    campaign.set_current_language("el")
-    campaign.body = "<p>" + "word " * 22_000 + "</p>"
-    campaign.save()
+    campaign = campaign_of(
+        topic, languages=("el",), body="<p>" + "word " * 22_000 + "</p>"
+    )
 
     assert "over 102 KB" in _problems(client, campaign)
 
@@ -253,7 +257,7 @@ def test_the_preview_shows_the_saved_campaign_in_each_language(writer, topic):
     assert greek.context["preview"].subject == "Ανοιξιάτικες προσφορές"
     assert greek.context["preview"].error is None
     assert english.context["preview"].html == ""
-    assert "no saved subject and body" in english.context["preview"].error
+    assert "not complete in this language" in english.context["preview"].error
 
 
 def test_a_test_goes_to_the_signed_in_person_alone(writer, topic):
@@ -328,7 +332,7 @@ def test_a_message_that_cannot_be_built_leaves_the_page_editable(writer, topic):
     client, _user = writer
     campaign = campaign_of(topic, languages=("el",))
     product = ProductFactory(num_images=0, num_reviews=0, active=True)
-    CampaignProduct.objects.create(campaign=campaign, product=product)
+    show_products(campaign, product)
     Product.objects.filter(pk=product.pk).update(effective_price=None)
 
     assert "cannot be built" in _problems(client, campaign)

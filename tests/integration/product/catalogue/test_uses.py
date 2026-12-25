@@ -52,7 +52,7 @@ def test_what_a_customer_or_the_staff_hang_on_a_product_is_a_use():
         "product.productrelation.from_product",
         "product.productrelation.to_product",
         "b2b.pricelistitem.product",
-        "newsletter.campaignproduct.product",
+        "newsletter.newslettercampaign_shown_products.product",
         "promotion.promotion_products.product",
         "promotion.promotion_excluded_products.product",
         "promotion.promotion_get_products.product",

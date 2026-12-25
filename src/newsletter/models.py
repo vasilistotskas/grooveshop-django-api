@@ -1,12 +1,12 @@
 """A campaign: what a store writes to the subscribers of one topic, in each
-language, with the products it shows (``newsletter.mail`` renders it), and
+language, as a list of blocks (``newsletter.mail`` renders it), and
 whom it was sent to (``newsletter.sending``, ``newsletter.batches``)."""
 
 from __future__ import annotations
 
 from typing import Any
 
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -14,22 +14,22 @@ from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 from simple_history.models import HistoricalRecords
 
-from core.fields.rich_text import RichTextField
-from core.fields.url import WebURLField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, UUIDModel
 from emails.types import SUBJECT_MAX_LENGTH
+from newsletter.blocks import (
+    clean_content,
+    empty_content,
+    products_of,
+    validate_content,
+)
 from newsletter.part import validate_part
-from newsletter.validators import validate_campaign_body
+from product.models import Product
 from tenant.staff_actors import (
     StaffActor,
     history_user_getter,
     history_user_setter,
 )
 from user.models.subscription import SubscriptionTopic, UserSubscription
-
-#: The products one campaign can show (the admin's limit: counted over the
-#: whole submitted list, so one can be swapped for another in one save).
-MAX_PRODUCTS = 12
 
 
 class PauseReason(models.TextChoices):
@@ -56,6 +56,7 @@ class PauseReason(models.TextChoices):
         "MONTHLY_QUOTA",
         _("The month's emails are used up at the email provider"),
     )
+    COUPON = "COUPON", _("A coupon it shows can no longer be used")
     CANNOT_BUILD = "CANNOT_BUILD", _("The message cannot be built")
     REFUSED = "REFUSED", _("The email provider refused too many messages")
     BOUNCES = "BOUNCES", _("Too many addresses do not exist")
@@ -122,8 +123,22 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
         default=Status.DRAFT,
         db_default=Status.DRAFT,
     )
-    button_url = WebURLField(
-        _("Button link"), blank=True, default="", db_default=""
+    #: What its message is made of (``newsletter.blocks``).
+    content = models.JSONField(
+        _("Message"),
+        default=empty_content,
+        db_default={"blocks": []},
+        validators=[validate_content],
+    )
+    #: The products the blocks show, written from them by :meth:`save`: a
+    #: relation, so that what asks whether a product is in use finds them
+    #: (``product.catalogue.uses``). The document says which and in what order.
+    shown_products = models.ManyToManyField(
+        "product.Product",
+        related_name="+",
+        blank=True,
+        editable=False,
+        verbose_name=_("Products shown"),
     )
     created_by_id = models.BigIntegerField(
         _("Created By"), null=True, blank=True
@@ -175,13 +190,10 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
     totals = models.JSONField(
         _("Totals"), default=dict, db_default={}, blank=True, editable=False
     )
-    campaign_products: RelatedManager[CampaignProduct]
     recipients: RelatedManager[CampaignRecipient]
     #: The texts in the current language, translated fields.
     subject: str
     preheader: str
-    body: str
-    button_label: str
 
     translations = TranslatedFields(
         subject=models.CharField(
@@ -197,19 +209,6 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
             default="",
             db_default="",
             help_text=_("The line a mail program shows after the subject."),
-        ),
-        body=RichTextField(
-            _("Body"),
-            default="",
-            db_default="",
-            validators=[validate_campaign_body],
-        ),
-        button_label=models.CharField(
-            _("Button text"),
-            max_length=80,
-            blank=True,
-            default="",
-            db_default="",
         ),
     )
     history = HistoricalRecords(
@@ -245,40 +244,17 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         # Whatever writes it: nobody outside the conditions that can be read
-        # back may get the campaign.
+        # back may get the campaign, and it holds only what a mail can show.
         validate_part(self.part)
-        super().save(*args, **kwargs)
-
-
-class CampaignProduct(SortableModel):
-    """A product a campaign shows, in the order given."""
-
-    campaign = models.ForeignKey(
-        NewsletterCampaign,
-        on_delete=models.CASCADE,
-        related_name="campaign_products",
-        verbose_name=_("Campaign"),
-    )
-    product = models.ForeignKey(
-        "product.Product",
-        on_delete=models.CASCADE,
-        related_name="+",
-        verbose_name=_("Product"),
-    )
-
-    class Meta(SortableModel.Meta, TypedModelMeta):
-        verbose_name = _("Campaign product")
-        verbose_name_plural = _("Campaign products")
-        ordering = ["sort_order", "pk"]
-        constraints = [
-            models.UniqueConstraint(
-                fields=["campaign", "product"],
-                name="campaign_product_once",
-            )
-        ]
-
-    def get_ordering_queryset(self) -> models.QuerySet[CampaignProduct]:
-        return CampaignProduct.objects.filter(campaign_id=self.campaign_id)
+        written = kwargs.get("update_fields")
+        if written is None or "content" in written:
+            self.content = clean_content(self.content)
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if written is None or "content" in written:
+                self.shown_products.set(
+                    Product.objects.filter(pk__in=products_of(self.content))
+                )
 
 
 class CampaignRecipient(TimeStampMixinModel, UUIDModel):

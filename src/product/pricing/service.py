@@ -46,6 +46,7 @@ from product.pricing.evaluation import (
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
 from promotion.offers import load_price_reducing_promotions
+lazy from product import signals as product_signals
 
 logger = logging.getLogger(__name__)
 
@@ -84,6 +85,8 @@ class PricePlan:
     close_spell_id: int | None
     #: The price of the spell to open; ``None`` when it did not change.
     open_price: Decimal | None
+    #: What a customer paid until now, when that changed.
+    replaced_price: Decimal | None
 
     @property
     def derived_changed(self) -> bool:
@@ -168,8 +171,10 @@ def _plan(
     had_history = bool(spells)
     close_spell_id: int | None = None
     open_price: Decimal | None = None
+    replaced_price: Decimal | None = None
     if not spells or spells[-1].price != effective:
         if spells:
+            replaced_price = spells[-1].price
             spells[-1] = replace(spells[-1], valid_to=now)
             close_spell_id = history.open_spell_id if history else None
         spells.append(PriceSpell(effective, now, None))
@@ -198,6 +203,7 @@ def _plan(
         reduction_started_at=verdict.started_at if verdict else None,
         close_spell_id=close_spell_id,
         open_price=open_price,
+        replaced_price=replaced_price,
     )
 
 
@@ -258,6 +264,19 @@ def record_spells(plans: Iterable[PricePlan]) -> None:
             valid_from=now,
         )
         for plan in plans
+    )
+
+
+def signal_lower_price(plan: PricePlan) -> None:
+    """Send ``product_price_lowered`` when the save lowered what a customer
+    pays: *new_price* is the one recorded and shown (``effective_price``), so
+    a message never does its own arithmetic. The price it replaced is not
+    sent: the only old price a message names is ``announced_prior_price``."""
+    old, new = plan.replaced_price, plan.open_price
+    if old is None or new is None or new >= old:
+        return
+    product_signals.product_price_lowered.send(
+        sender=Product, instance=plan.product, new_price=new
     )
 
 

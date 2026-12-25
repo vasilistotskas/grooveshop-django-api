@@ -91,7 +91,7 @@ recorded. `manage.py remove_orphaned_profile_photos` removes those at once.
 ## What it never touches
 
 - **Private files**: invoices, receipts, expense attachments, contact
-  attachments, data exports and store exports live under
+  attachments, data exports, catalogue files and store exports live under
   `tenant.storage.private_media_root()`, which the sweep never opens. If that
   root and the uploads ever overlap, it refuses to run.
 - Anything outside `uploads/`, database dumps among it, and the platform's own

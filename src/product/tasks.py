@@ -3,7 +3,8 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import connection
-from django.utils import timezone
+from django.utils import timezone, translation
+from djmoney.money import Money
 
 from core import celery_app
 from core.db.locks import held_across_calls
@@ -26,6 +27,7 @@ from product.alerts import (
     purge_unconfirmed_guest_alerts as _purge_unconfirmed_guest_alerts,
 )
 from product.alerts import request_guest_alert
+from product.catalogue import jobs as catalogue_jobs
 from product.emails import (
     ALERTS_GATE,
     LowStock,
@@ -43,7 +45,11 @@ from product.models.review import ProductReview
 from product.pricing.service import sync_product_prices
 from promotion import offer_sync
 from tenant import features as tenant_features
-from tenant.celery import dispatch_on_commit
+from tenant.celery import (
+    TenantTask,
+    dispatch_on_commit,
+    run_for_all_tenants,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -126,6 +132,61 @@ def notify_back_in_stock_favourites_live(product_id: int) -> dict:
     }
 
 
+def _shown(price: Decimal, language: str) -> str:
+    """A price as the emails of *language* print it (``37,20 €``)."""
+    with translation.override(language):
+        return str(Money(price, settings.DEFAULT_CURRENCY))
+
+
+def _prior_price(product: Product, new_price: Decimal) -> Decimal | None:
+    """The old price a message about *new_price* may name, or ``None``: the
+    recorded one, while *new_price* is still the product's price."""
+    if product.effective_price != new_price:
+        return None
+    return product.announced_prior_price
+
+
+def _price_drop_texts(
+    name: str, new_price: Decimal, prior_price: Decimal | None
+) -> dict[str, dict[str, str]]:
+    """The favourites notification in each language. It announces a reduction
+    only with its prior price (Directive 98/6/EC, art. 6a); without one it
+    names the new price alone."""
+    new_en, new_el = _shown(new_price, "en"), _shown(new_price, "el")
+    if prior_price is None:
+        return {
+            "en": {
+                "title": "New Price",
+                "message": (
+                    f"The price of {name} is now {new_en}. Check it out now!"
+                ),
+            },
+            "el": {
+                "title": "Νέα Τιμή",
+                "message": (
+                    f"Η τιμή του {name} είναι τώρα {new_el}. Δείτε το τώρα!"
+                ),
+            },
+        }
+    old_en, old_el = _shown(prior_price, "en"), _shown(prior_price, "el")
+    return {
+        "en": {
+            "title": "Price Drop!",
+            "message": (
+                f"The price of {name} has dropped from {old_en} to {new_en}. "
+                "Check it out now!"
+            ),
+        },
+        "el": {
+            "title": "Μείωση Τιμής!",
+            "message": (
+                f"Η τιμή του {name} μειώθηκε από {old_el} σε {new_el}. "
+                "Δείτε το τώρα!"
+            ),
+        },
+    }
+
+
 @celery_app.task(
     base=MonitoredTask,
     max_retries=3,
@@ -133,13 +194,12 @@ def notify_back_in_stock_favourites_live(product_id: int) -> dict:
     retry_backoff=True,
     retry_jitter=True,
 )
-def send_price_drop_notifications(
-    product_id: int,
-    old_price: float,
-    new_price: float,
-) -> dict:
+def send_price_drop_notifications(product_id: int, new_price: float) -> dict:
     """
-    Notify users who favourited a product that its price has dropped.
+    Notify users who favourited a product of its new, lower price.
+
+    *new_price* is what a customer pays now, as the store shows it
+    (``Product.effective_price``).
 
     Processes favourite users in batches via iterator() to avoid loading
     the full queryset into memory, and dispatches one notification per user.
@@ -162,6 +222,12 @@ def send_price_drop_notifications(
         or f"Product {product.slug or product.id}"
     )
 
+    # Plain text — see restock task above for rationale.
+    price = Decimal(str(new_price))
+    texts = _price_drop_texts(
+        instance_name, price, _prior_price(product, price)
+    )
+
     notified = 0
     favourites_qs = (
         ProductFavourite.objects.filter(product=product)
@@ -176,25 +242,7 @@ def send_price_drop_notifications(
             category=NotificationCategoryEnum.PRODUCT,
             notification_type=NotificationTypeEnum.PRICE_DROP_FAVOURITE,
             link=product_link,
-            # Plain text — see restock task above for rationale.
-            translations={
-                "en": {
-                    "title": "Price Drop!",
-                    "message": (
-                        f"The price of {instance_name} has dropped "
-                        f"from {old_price} to {new_price}. "
-                        f"Check it out now!"
-                    ),
-                },
-                "el": {
-                    "title": "Μείωση Τιμής!",
-                    "message": (
-                        f"Η τιμή του {instance_name} μειώθηκε από "
-                        f"{old_price} σε {new_price}. "
-                        f"Δείτε το τώρα!"
-                    ),
-                },
-            },
+            translations=texts,
         )
         notified += 1
 
@@ -387,7 +435,8 @@ def send_product_alert_restock(product_id: int) -> dict:
     retry_jitter=True,
 )
 def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
-    """Notify PRICE_DROP subscribers whose target_price is >= new_price."""
+    """Notify PRICE_DROP subscribers whose target_price is >= new_price,
+    what a customer pays now (``Product.effective_price``)."""
     if not ALERTS_GATE.is_open():
         return {"status": "skipped", "reason": "product_alerts_disabled"}
 
@@ -396,19 +445,23 @@ def send_product_alert_price_drop(product_id: int, new_price: float) -> dict:
     except Product.DoesNotExist:
         return {"status": "skipped", "reason": "product_not_found"}
 
+    price = Decimal(str(new_price))
+    prior_price = _prior_price(product, price)
     alerts = ProductAlert.objects.filter(
         product_id=product_id,
         kind=ProductAlertKind.PRICE_DROP,
         is_active=True,
         notified_at__isnull=True,
-        target_price__gte=Decimal(str(new_price)),
+        target_price__gte=price,
         target_price_currency=getattr(settings, "DEFAULT_CURRENCY", "EUR"),
     ).select_related("user")
 
     sent = _notify_alerts(
         _with_product(alerts, product),
         type_key="product.price_drop_alert",
-        wrap=lambda alert: PriceDrop(alert=alert, new_price=new_price),
+        wrap=lambda alert: PriceDrop(
+            alert=alert, new_price=price, prior_price=prior_price
+        ),
     )
     if sent is None:
         return {"status": "skipped", "reason": "switched_off"}
@@ -593,3 +646,51 @@ def send_review_pending_alert(
         )
     )
     return {"status": "sent" if sent else "skipped", "review_id": review.pk}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def export_catalogue(self, job_id: int) -> dict:
+    """Write the file of a catalogue export and email who asked for it.
+
+    The file is written once: a run that finds it READY (the email's own
+    retry, a redelivery) only sends the email, which carries the page's link
+    and never the file.
+    """
+    job = catalogue_jobs.claim(job_id, retrying=self.request.retries > 0)
+    if job is None:
+        return {"status": "skipped", "job_id": job_id}
+    if job.is_unfinished:
+        try:
+            job = catalogue_jobs.write_export(job)
+        except catalogue_jobs.GivenUp:
+            return {"status": "skipped", "job_id": job_id}
+        except Exception:
+            catalogue_jobs.fail(job_id)
+            logger.exception("Catalogue export %s failed", job_id)
+            raise
+    send_email("team.catalogue_file_ready", job)
+    return {"status": "success", "job_id": job_id, "products": job.done}
+
+
+@celery_app.task(base=MonitoredTask)
+def cleanup_catalogue_files() -> dict:
+    """Delete the catalogue files past their expiry and fail the jobs whose
+    worker died."""
+    return catalogue_jobs.sweep()
+
+
+# Suspended stores too: a file past its expiry holds a store's prices.
+@celery_app.task(
+    base=TenantTask, name="tenant.tasks.fanout_cleanup_catalogue_files"
+)
+def fanout_cleanup_catalogue_files():
+    return run_for_all_tenants(
+        "product.tasks.cleanup_catalogue_files", include_suspended=True
+    )

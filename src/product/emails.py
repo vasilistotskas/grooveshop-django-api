@@ -4,7 +4,8 @@ The restock and price-drop alerts go to a customer who asked for them
 (marketing: they can decline, and each carries the one-click unsubscribe);
 a guest's alert is first confirmed from its own inbox (transactional: it
 answers the request just made, see ``product.alerts``); the low-stock
-alert goes to the store's own staff. ``emails.EmailsConfig``
+alert goes to the store's own staff, and the notice that a catalogue file is
+ready to the staff member who asked for it. ``emails.EmailsConfig``
 imports this module at boot. What stays with the tasks
 (``product.tasks``) is choosing WHEN to send: which alerts fired, the
 claim on the products a low-stock run reports, and the bookkeeping after.
@@ -14,11 +15,13 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 
 from django.conf import settings
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.text import Truncator
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
@@ -29,13 +32,19 @@ from core.utils.tenant_urls import (
     get_tenant_api_base_url,
     get_tenant_frontend_url,
 )
-from emails.declare import customer_email, marketing_email, staff_email
+from emails.declare import (
+    customer_email,
+    marketing_email,
+    staff_email,
+    staff_member_email,
+)
 from emails.gates import FeatureGate
 from emails.recipients import Recipient
 from emails.types import MarketingBasis, RenderEnv
 from product.alerts import confirmation_url
 from product.models import Product
 from product.models.alert import ProductAlert
+from product.models.catalogue_job import CatalogueJob
 from product.models.review import ProductReview
 from tenant.credentials import tenant_site_name
 from user.models.account import UserAccount
@@ -44,6 +53,7 @@ TEMPLATE_DIR = "emails/product_alerts"
 
 SAMPLE_PRODUCT_ID = 12345
 SAMPLE_REVIEW_ID = 6789
+SAMPLE_JOB_ID = 42
 
 #: How much of a review's comment the staff alert quotes; the admin page
 #: has it all.
@@ -52,11 +62,12 @@ REVIEW_ALERT_COMMENT_CHARS = 300
 
 @dataclass(frozen=True, slots=True)
 class PriceDrop:
-    """What a price-drop email is about: the alert and the price that
-    reached its target."""
+    """What a price-drop email is about: the alert, the price that reached
+    its target, and the old price it may name (``announced_prior_price``)."""
 
     alert: ProductAlert
-    new_price: float
+    new_price: Decimal
+    prior_price: Decimal | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -105,10 +116,14 @@ def _restock(alert: ProductAlert, env: RenderEnv) -> dict[str, Any]:
 
 
 def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
+    currency = drop.alert.target_price.currency
     return {
         **_alert_context(drop.alert, env.language),
-        "new_price": Money(
-            Decimal(str(drop.new_price)), drop.alert.target_price.currency
+        "new_price": Money(drop.new_price, currency),
+        "prior_price": (
+            None
+            if drop.prior_price is None
+            else Money(drop.prior_price, currency)
         ),
         "target_price": drop.alert.target_price,
     }
@@ -228,6 +243,34 @@ def _sample_review(env: RenderEnv) -> PendingReview:
     return PendingReview(review, product_name="Wireless headphones")
 
 
+def _requester_of(job: CatalogueJob) -> list[Recipient]:
+    """The staff member who asked for *job*, in the language they used; none
+    when their account is gone or closed."""
+    user = job.requested_by
+    if not isinstance(user, UserAccount) or not (user.is_active and user.email):
+        return []
+    return [Recipient(address=user.email, language=job.language)]
+
+
+def _catalogue_file(job: CatalogueJob, env: RenderEnv) -> dict[str, Any]:
+    return {
+        "site": tenant_site_name(),
+        "products": job.done,
+        "expires_at": job.expires_at,
+        "admin_url": get_tenant_api_base_url()
+        + reverse("admin:product_cataloguejob_change", args=[job.pk]),
+    }
+
+
+def _sample_catalogue_file(env: RenderEnv) -> CatalogueJob:
+    return CatalogueJob(
+        id=SAMPLE_JOB_ID,
+        done=1250,
+        language=env.language,
+        expires_at=timezone.now() + timedelta(days=7),
+    )
+
+
 ALERTS_GATE = FeatureGate(
     feature="product_alerts", label=_("Product alerts feature")
 )
@@ -259,10 +302,12 @@ marketing_email(
     ),
     area="products",
     templates=f"{TEMPLATE_DIR}/price_drop_alert",
-    subject=gettext_noop("[{site}] Price drop: {name} is now at your target"),
+    subject=gettext_noop("[{site}] {name} is now at your target price"),
     build_context=_price_drop,
     sample=lambda env: PriceDrop(
-        alert=_sample_alert(env, "price_drop"), new_price=25.5
+        alert=_sample_alert(env, "price_drop"),
+        new_price=Decimal("25.50"),
+        prior_price=Decimal("34.90"),
     ),
     recipients=lambda drop: _recipient_of(drop.alert),
     list_id="product-price-drop-alerts",
@@ -298,6 +343,20 @@ staff_email(
     build_context=_low_stock,
     sample=_sample_low_stock,
     gates=(FeatureGate(feature="catalogue", label=_("Catalogue feature")),),
+)
+
+staff_member_email(
+    "team.catalogue_file_ready",
+    title=_("Catalogue file ready"),
+    description=_(
+        "Tells the staff member who exported the products that the file can "
+        "be downloaded."
+    ),
+    templates="emails/team/catalogue_file_ready",
+    subject=gettext_noop("[{site}] Your catalogue file is ready"),
+    build_context=_catalogue_file,
+    sample=_sample_catalogue_file,
+    recipients=_requester_of,
 )
 
 staff_email(

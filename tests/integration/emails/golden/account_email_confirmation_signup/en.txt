@@ -1,6 +1,8 @@
-You're receiving this email because maria added your email address to their account on Acme Gadgets.
+You're receiving this email because somebody is creating an account with your email address on Acme Gadgets. If it was not you, do nothing: without the code no account is made.
 
-To confirm your email address, open this link: https://shop.example/en/account/verify-email/golden-key
+Your email verification code is listed below. Please enter it in your open browser window.
+
+123456
 
 ---
 Acme Gadgets

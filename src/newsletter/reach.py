@@ -13,7 +13,7 @@ from django.utils import timezone
 
 from core.utils.i18n import store_language
 from newsletter import daily
-from newsletter.audience import readers
+from newsletter.audience import Reader, audience_among, readers
 from newsletter.mail import has_text
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 
@@ -27,9 +27,9 @@ class LanguageReach:
 def reach(
     campaign: NewsletterCampaign, by_language: Mapping[str, int]
 ) -> list[LanguageReach]:
-    """How many of its topic's readers (``audience.subscriber_languages``)
-    will get the campaign in each language, if it is sent now: who reads one
-    it has no text in gets the store's main one."""
+    """How many of whom it goes to (``audience.Audience.languages``) get the
+    campaign in each language: who reads one it has no text in gets the
+    store's main one."""
     default = store_language()
     counts: Counter[str] = Counter()
     for language, count in by_language.items():
@@ -52,14 +52,17 @@ class Ahead:
     days: int
 
 
-def ahead_of(campaign: NewsletterCampaign, own_readers: int) -> list[Ahead]:
+def ahead_of(
+    campaign: NewsletterCampaign, own_topic: list[Reader]
+) -> list[Ahead]:
     """The one being sent and the scheduled ones, for whoever picks a time:
     one campaign is sent at a time. A topic's list can be long and is read
-    once, the campaign's own not at all: it has *own_readers*."""
+    once, the campaign's own not at all: *own_topic* are its readers
+    (``audience.Audience.everybody``)."""
     Status = NewsletterCampaign.Status
     now = timezone.now()
     found = []
-    counts = {campaign.topic_id: own_readers}
+    everybody = {campaign.topic_id: own_topic}
     for other in (
         NewsletterCampaign.objects.filter(
             status__in=(Status.SENDING, Status.SCHEDULED)
@@ -75,8 +78,9 @@ def ahead_of(campaign: NewsletterCampaign, own_readers: int) -> list[Ahead]:
             found.insert(0, Ahead(str(other), None, daily.days_for(left, now)))
         else:
             starts = other.scheduled_for or now
-            if other.topic_id not in counts:
-                counts[other.topic_id] = len(readers(other.topic))
-            days = daily.days_for(counts[other.topic_id], starts)
+            if other.topic_id not in everybody:
+                everybody[other.topic_id] = readers(other.topic)
+            found_now = audience_among(other, everybody[other.topic_id])
+            days = daily.days_for(len(found_now.readers), starts)
             found.append(Ahead(str(other), starts, days))
     return found

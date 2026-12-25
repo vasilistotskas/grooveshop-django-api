@@ -158,6 +158,7 @@ are in stock until they are sold.
 | `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), taking the product on or off sale, or selling it out or restocking it | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; takes no lock of its own (constraint-guarded) | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
 | The admin's "Apply custom discount" and "Clear discount" bulk actions | save each product in pk order (never `update()`), so the save path above runs for every row | `src/product/services.py: ProductService.set_discount, clear_discount` |
 | A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes`, `create_product` |
+| The undo of a catalogue import | gives each product its price from before through the same save, as a new price from now on: the days of the import's price stay in the records. It sends no message (`product.news.untold`) | `src/product/catalogue/undoing.py: take_back` |
 | A sale, a return, an order edit, an import and its undo, an AI app | each ends in a `Product.save()` of `stock` under the product's row lock, so the save path above runs: it reads the stored stock in the one query a sale makes for it (`src/product/availability.py`) and writes a record only when the stock reaches zero or leaves it, in the transaction of the stock | `src/order/inventory/stock.py`, `src/order/inventory/reservations.py`, `src/product/pricing/service.py: crosses_zero` |
 | The demo store's nightly reset, the one writer of stock through `update()` | re-records the products it restocks | `src/devtools/demo_account/reset.py: _refresh_restocked` |
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
@@ -207,6 +208,9 @@ it (`src/product/pricing/service.py`, `src/product/news.py`):
   columns are empty while a product is on sale, and for one never on sale. A
   deletion takes a product off sale and a restore puts it back, so they do the
   same, in bulk too.
+
+- **Never of a mistake put right:** what is saved under `product.news.untold` (the undo of
+  an import) tells nobody.
 
 Every case below is a test
 (`tests/integration/product/pricing/test_price_message_table.py`, which reads
@@ -309,7 +313,7 @@ order until it commits. For the products whose announcement it corrects it
 leaves one `sync_price_records` in `DeferredDispatch`
 ([`docs/deferred-dispatch.md`](deferred-dispatch.md)), due 15 minutes later:
 the release then serving reindexes them and purges their pages.
-`0093_spells_sold_out` does the same with the time sold out, from the `stock`
+`0094_spells_sold_out` does the same with the time sold out, from the `stock`
 every history row holds, and also leaves a price run: the release still serving
 records no sell-out. Both are `src/product/migration_helpers.py:
 mark_time_off_sale`. What neither can know is older than the history, which

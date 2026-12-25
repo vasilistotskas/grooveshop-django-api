@@ -38,11 +38,16 @@ from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
 from product.catalogue.reading import FORMULA_WITHOUT_RESULT
 from product.catalogue.related import (
     COLUMNS_OF_OTHERS,
-    RELATED,
     TITLES,
     Related,
 )
-from product.catalogue.relations import ATTRIBUTES, GROUP, HIGHLIGHTS, TAGS
+from product.catalogue.relations import (
+    ATTRIBUTES,
+    GROUP,
+    HIGHLIGHTS,
+    RELATED,
+    TAGS,
+)
 from product.enum.catalogue import CatalogueNameKind
 from product.models.product import Product
 from product.pricing import service as pricing

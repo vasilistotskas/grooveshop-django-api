@@ -5,6 +5,7 @@ from django.utils.translation import gettext_lazy as _
 class CatalogueJobKind(models.TextChoices):
     EXPORT = "EXPORT", _("Export")
     IMPORT = "IMPORT", _("Import")
+    UNDO = "UNDO", _("Undo of an import")
 
 
 class CatalogueJobStatus(models.TextChoices):
@@ -37,12 +38,14 @@ class CatalogueJobError(models.TextChoices):
 
 
 class CatalogueRowAction(models.TextChoices):
-    """What a row of an uploaded file would do."""
+    """What a row of an uploaded file, or of an undo, would do."""
 
     CREATE = "CREATE", _("New product")
     UPDATE = "UPDATE", _("Changes")
     UNCHANGED = "UNCHANGED", _("No change")
     ERROR = "ERROR", _("Error")
+    # An undo's alone: a product the import made.
+    DELETE = "DELETE", _("Is removed")
 
 
 class CatalogueRowState(models.TextChoices):
@@ -76,3 +79,5 @@ class CatalogueNameState(models.TextChoices):
     THERE = "THERE", _("There already")
     # Its parent went, or someone gave another title: left as it was.
     LEFT = "LEFT", _("Left as it was")
+    # An undo's alone.
+    REMOVED = "REMOVED", _("Removed")

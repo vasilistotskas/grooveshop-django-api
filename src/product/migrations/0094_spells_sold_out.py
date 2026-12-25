@@ -17,7 +17,7 @@ from tenant.migration_helpers import queue_price_run
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("product", "0092_review_answer"),
+        ("product", "0093_catalogue_undo"),
         ("tenant", "0068_deferred_dispatch"),
     ]
 

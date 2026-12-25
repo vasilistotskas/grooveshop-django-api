@@ -376,7 +376,7 @@ def tell_shoppers(
     message never does its own arithmetic. The price it replaced is not sent:
     the only old price a message names is ``announced_prior_price``."""
     product = plan.product
-    if stored is None:
+    if stored is None or news.is_untold():
         return
     lower_price: Decimal | None = None
     if move is news.SaleMove.RETURNED:

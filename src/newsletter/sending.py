@@ -137,10 +137,12 @@ def another_is_sending() -> bool:
     return NewsletterCampaign.objects.filter(status=Status.SENDING).exists()
 
 
-def refusals(campaign: NewsletterCampaign) -> list[str]:
+def refusals(
+    campaign: NewsletterCampaign, goes_to: audience.Audience
+) -> list[str]:
     """What :func:`start` and :func:`schedule` would both refuse the campaign
     for now, for the page that asks for the second click."""
-    found = blockers_of(campaign)
+    found = blockers_of(campaign, goes_to)
     reason = obstacle(campaign)
     if reason is not None and reason not in (
         PauseReason.NO_DOMAIN,
@@ -192,7 +194,8 @@ def start(
 
     *seen* is the ``updated_at`` of the campaign the person confirmed: one
     edited since is not what they agreed to. Its recipients are the topic's
-    readers of this moment (``audience.readers``); who subscribes later is
+    readers of this moment who meet its conditions
+    (``audience.audience_of``); who subscribes later is
     not among them. One who reads a language the campaign has no text for
     gets the store's main one. Raises :class:`SendRefused`.
     """
@@ -229,16 +232,16 @@ def check_confirmed(campaign: NewsletterCampaign, seen: datetime) -> None:
 
 def _checked_readers(campaign: NewsletterCampaign) -> list[audience.Reader]:
     """Who gets it now, once nothing keeps it from being sent."""
-    if blockers := blockers_of(campaign):
+    found = audience.audience_of(campaign)
+    if blockers := blockers_of(campaign, found):
         raise SendRefused(Refusal.NOT_READY, " ".join(blockers))
     _refuse_obstacle(campaign)
-    readers = audience.readers(campaign.topic)
-    if not readers:
+    if not found.readers:
         raise SendRefused(
             Refusal.NO_READERS,
             gettext("The topic has no subscribers who may get it."),
         )
-    return readers
+    return found.readers
 
 
 def _launch(
@@ -482,10 +485,12 @@ def finish(campaign_id: int) -> bool:
 def duplicate(
     campaign: NewsletterCampaign, *, staff: Any
 ) -> NewsletterCampaign:
-    """A new draft with the campaign's texts, products and topic."""
+    """A new draft with the campaign's texts, products, topic and
+    conditions."""
     copy = NewsletterCampaign(
         name=campaign.name,
         topic=campaign.topic,
+        part=campaign.part,
         button_url=campaign.button_url,
     )
     copy.created_by = staff

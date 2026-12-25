@@ -16,7 +16,7 @@ from emails.recipients import Recipient
 from emails.render import render
 from emails.sender import own_sender
 from emails.types import RenderEnv
-from newsletter.audience import subscriber_languages
+from newsletter.audience import Audience
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign
@@ -113,6 +113,31 @@ def _too_long(campaign: NewsletterCampaign) -> list[str]:
     return problems
 
 
+def _nobody_meets(audience: Audience) -> list[str]:
+    """What is wrong with the conditions the campaign's readers are chosen
+    by."""
+    if audience.lacks_category:
+        return [
+            gettext(
+                "The campaign is for whoever bought from a category that was "
+                "deleted. Choose another category, or none."
+            )
+        ]
+    if not audience.topic_count or not audience.conditions:
+        return []
+    problems = [
+        gettext("Nobody on the topic meets this condition: %(condition)s.")
+        % {"condition": condition.words}
+        for condition in audience.conditions
+        if not condition.count
+    ]
+    if not problems and not audience.readers:
+        problems.append(
+            gettext("Nobody on the topic meets all the conditions together.")
+        )
+    return problems
+
+
 def _product_warnings(campaign: NewsletterCampaign) -> list[str]:
     """The chosen products a reader would not get, or could not buy."""
     warnings = []
@@ -145,26 +170,27 @@ class Readiness:
     warnings: list[str]
 
 
-def readiness(campaign: NewsletterCampaign) -> Readiness:
-    """What the campaign lacks, in the language of the person reading."""
+def readiness(campaign: NewsletterCampaign, audience: Audience) -> Readiness:
+    """What the campaign, which would go to *audience*, lacks, in the language
+    of the person reading."""
     return Readiness(
-        blockers=blockers_of(campaign),
-        warnings=warnings_of(campaign, subscriber_languages(campaign.topic)),
+        blockers=blockers_of(campaign, audience),
+        warnings=warnings_of(campaign, audience.languages()),
     )
 
 
 def warnings_of(
     campaign: NewsletterCampaign, readers: Mapping[str, int]
 ) -> list[str]:
-    """``Readiness.warnings``, for the topic's *readers* by language
-    (``audience.subscriber_languages``)."""
+    """``Readiness.warnings``, for its *readers* by language
+    (``audience.Audience.languages``)."""
     return _missing_translations(campaign, readers) + _product_warnings(
         campaign
     )
 
 
-def blockers_of(campaign: NewsletterCampaign) -> list[str]:
-    """``Readiness.blockers``. Reads no subscriber."""
+def blockers_of(campaign: NewsletterCampaign, audience: Audience) -> list[str]:
+    """``Readiness.blockers``."""
     found = _missing_main_text(campaign)
     identity = legal_identity.merchant_legal_identity()
     if missing := legal_identity.missing_disclosure_fields(identity):
@@ -187,4 +213,4 @@ def blockers_of(campaign: NewsletterCampaign) -> list[str]:
                 "your domain."
             )
         )
-    return found + _too_long(campaign)
+    return found + _nobody_meets(audience) + _too_long(campaign)

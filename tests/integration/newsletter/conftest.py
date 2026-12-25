@@ -16,6 +16,9 @@ from newsletter.models import (
     CampaignRecipient,
     NewsletterCampaign,
 )
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories import OrderFactory
+from order.models import Order
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models import Product
@@ -250,3 +253,22 @@ def resend(settings, store, sender, clock):
 @pytest.fixture
 def three(topic):
     return [subscriber(topic, address) for address in (ADA, BOB, CY)]
+
+
+def order(email: str, *, user=None, on="2026-06-15", **fields) -> Order:
+    """A paid order, placed at noon of *on* in the store's time."""
+    placed = OrderFactory.create(
+        **{
+            "email": email,
+            "user": user,
+            "status": OrderStatus.COMPLETED,
+            "payment_status": PaymentStatus.COMPLETED,
+            "num_order_items": 0,
+            **fields,
+        }
+    )
+    moment = datetime.fromisoformat(on if "T" in on else f"{on}T12:00")
+    Order.objects.filter(pk=placed.pk).update(
+        created_at=timezone.make_aware(moment), email=email
+    )
+    return placed

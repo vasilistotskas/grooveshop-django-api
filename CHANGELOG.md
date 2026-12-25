@@ -3,6 +3,24 @@
 
 
 
+## v3.356.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): keep the timestamp indexes on review answers ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+### Features
+
+* feat(product): a store answers a product review (#1386) ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+* feat(product): a store answers a product review ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+* feat(product): texts, schema, docs and email of the store's answer ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+### Testing
+
+* test(product): an answer's notice is not repeated by a second copy of its task ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
 ## v3.355.0 (2026-12-25)
 
 ### Bug fixes

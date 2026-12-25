@@ -27,7 +27,7 @@ from product.catalogue.relations import (
     CATEGORY,
     GROUP,
     HIGHLIGHTS,
-    TAGS,
+    RELATED,
     Known,
     Relation,
 )
@@ -48,7 +48,6 @@ TITLES = {
     if column.key == f"{groups.TITLES}_{column.language}"
 }
 #: Those that name other rows, one by one; the group is the whole file's.
-RELATED = (CATEGORY, BRAND, TAGS, ATTRIBUTES)
 #: Every column that is checked here.
 COLUMNS_OF_OTHERS = frozenset({*RELATED, *HIGHLIGHTS, *TITLES, GROUP})
 

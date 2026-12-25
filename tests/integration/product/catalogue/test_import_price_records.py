@@ -21,6 +21,7 @@ from tests.integration.product.catalogue.uploads import (
     csv_file,
     problems,
     rows_of,
+    undone,
     uploaded,
 )
 from vat.models import Vat
@@ -169,6 +170,20 @@ def test_a_row_that_sells_out_offers_its_new_price_to_nobody(owner, cup):
         (Decimal("6.20"), False),
         (Decimal("9.92"), False),
         (Decimal("9.92"), True),
+    ]
+
+
+def test_an_undo_that_restocks_offers_only_the_price_it_gives_back(owner, cup):
+    this = apply_all(preview(owner, stock=0, price=5), owner)
+
+    undone(this, owner)
+
+    assert record(cup) == [
+        SHOWN,
+        HIDDEN,
+        (Decimal("6.20"), False),
+        HIDDEN,
+        SHOWN,
     ]
 
 

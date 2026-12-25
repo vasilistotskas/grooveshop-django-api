@@ -26,6 +26,12 @@
         </ul>
     {% endcomponent %}
 {% endif %}
+{% if audience.conditions %}
+    {% trans "Who gets it" as audience_title %}
+    {% component "unfold/components/card.html" with title=audience_title class="mb-4" %}
+        {% include "admin/newsletter/conditions.html" with audience=audience only %}
+    {% endcomponent %}
+{% endif %}
 {% if report %}
     {% trans "What it brought" as report_title %}
     {% component "unfold/components/card.html" with title=report_title class="mb-4" %}

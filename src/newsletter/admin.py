@@ -1,14 +1,16 @@
 """The store admin's campaign pages: writing, the preview, the test and Send.
 
 The preview, the test and Send take the SAVED campaign, through the pipeline
-the mail itself goes through. Send, Pause, Continue and Cancel only ask
-``newsletter.sending``, which decides. A campaign that left the draft is
-read-only: who got it got what it says.
+the mail itself goes through. Send, Schedule, Back to draft, Pause, Continue
+and Cancel only ask ``newsletter.sending``, which decides. A campaign that left
+the draft is read-only: who got it got what it says, and a scheduled one goes
+out as it was confirmed.
 """
 
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 from django import forms, urls
 from django.conf import settings
@@ -29,23 +31,27 @@ from unfold.admin import TabularInline
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
-from unfold.widgets import UnfoldAdminSelectWidget
+from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextInputWidget
 
 from admin.base import BaseTranslatableAdmin
+from admin.displays import format_dt
+from admin.navigation import changelist_link
 from admin.responses import hx_redirect
 from core.utils.i18n import active_language_code
 from emails import testsend
 from newsletter import daily, sending
-from newsletter.emails import CAMPAIGN
+from newsletter.emails import CAMPAIGN, NOT_STARTED_ADVICE
 from newsletter.mail import CampaignTextMissing
 from newsletter.models import (
     MAX_PRODUCTS,
     CampaignProduct,
     NewsletterCampaign,
+    NotStartedReason,
 )
 from newsletter.preview import preview_campaign
-from newsletter.reach import progress, reach
+from newsletter.reach import ahead_of, reach
 from newsletter.readiness import Readiness, readiness
+from newsletter.report import lines, orders, report, with_results
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +112,16 @@ class PreviewForm(forms.Form):
     )
 
 
+class ScheduleForm(forms.Form):
+    """When the campaign starts, in the store's time. A time the clocks skip
+    in March, or have twice in October, is refused by the field."""
+
+    when = forms.DateTimeField(
+        label=_("Date and time"),
+        widget=UnfoldAdminTextInputWidget(attrs={"type": "datetime-local"}),
+    )
+
+
 class CampaignProductInline(TabularInline):
     model = CampaignProduct
     extra = 0
@@ -144,8 +160,10 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         "name_display",
         "topic",
         "status",
-        "started_at",
-        "updated_at",
+        "moment_display",
+        "sent_display",
+        "delivered_display",
+        "orders_display",
     ]
     list_filter = ["status"]
     list_select_related = ["topic"]
@@ -154,6 +172,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     autocomplete_fields = ["topic"]
     readonly_fields = [
         "status",
+        "scheduled_for",
         "pause_reason",
         "started_at",
         "finished_at",
@@ -166,6 +185,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             _("Sending"),
             {
                 "fields": (
+                    "scheduled_for",
                     "pause_reason",
                     "started_at",
                     "finished_at",
@@ -180,6 +200,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     actions_detail = [
         "open_preview",
         "open_send",
+        "back_to_draft",
         "pause_sending",
         "continue_sending",
         "cancel_sending",
@@ -192,6 +213,39 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     def name_display(self, obj: NewsletterCampaign) -> str:
         return str(obj)
 
+    @display(description=_("Date"), ordering="started_at")
+    def moment_display(self, obj: NewsletterCampaign) -> str:
+        """When it starts, or started."""
+        moment = (
+            obj.scheduled_for
+            if obj.status == Status.SCHEDULED
+            else obj.started_at
+        )
+        return format_dt(moment) if moment else "-"
+
+    @display(description=_("Sent"))
+    def sent_display(self, obj) -> int:
+        found = report(obj) if obj.totals else None
+        return found.sent if found else obj.result_sent
+
+    @display(description=_("Delivered"))
+    def delivered_display(self, obj) -> int:
+        found = report(obj) if obj.totals else None
+        return found.delivered if found else obj.result_delivered
+
+    @display(description=_("Orders"))
+    def orders_display(self, obj) -> int:
+        return obj.result_orders
+
+    def get_queryset(self, request):
+        return with_results(super().get_queryset(request))
+
+    def get_list_display(self, request):
+        shown = super().get_list_display(request)
+        if request.user.has_perm("order.view_order"):
+            return shown
+        return [name for name in shown if name != "orders_display"]
+
     @display(description=_("Sent by"))
     def sent_by_display(self, obj: NewsletterCampaign) -> str:
         return str(obj.sent_by or "-")
@@ -201,6 +255,13 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         if obj is None or obj.status == Status.DRAFT:
             # Nothing to say about a campaign nobody has sent.
             return [each for each in fieldsets if each[0] != _("Sending")]
+        if obj.status == Status.SCHEDULED:
+            return [
+                (title, {"fields": ("scheduled_for",)})
+                if title == _("Sending")
+                else (title, options)
+                for title, options in fieldsets
+            ]
         return fieldsets
 
     def has_change_permission(self, request, obj=None) -> bool:
@@ -213,6 +274,9 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     def save_model(self, request, obj, form, change) -> None:
         if not change:
             obj.created_by = request.user
+        # Whoever writes on has seen that it did not start.
+        obj.scheduled_for = None
+        obj.not_started_reason = ""
         super().save_model(request, obj, form, change)
 
     def delete_translation(self, request, object_id, language_code):
@@ -242,15 +306,46 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 **(extra_context or {}),
                 "readiness": (
                     readiness(campaign)
-                    if campaign and campaign.status == Status.DRAFT
+                    if campaign
+                    and campaign.status in (Status.DRAFT, Status.SCHEDULED)
                     else None
                 ),
-                "progress": progress(campaign) if campaign else None,
+                **self._state(request, campaign),
             },
         )
 
+    def _state(self, request, campaign) -> dict[str, Any]:
+        """What the campaign's page says of it beside its fields."""
+        if campaign is None:
+            return {}
+        if campaign.not_started_reason:
+            reason = NotStartedReason(campaign.not_started_reason)
+            return {
+                "not_started": {
+                    "when": campaign.scheduled_for,
+                    "reason": reason.label,
+                    "what_to_do": NOT_STARTED_ADVICE[reason],
+                }
+            }
+        if (found := report(campaign)) is None:
+            return {"campaign_status": campaign.status}
+        sees_orders = request.user.has_perm("order.view_order")
+        return {
+            "report": lines(found),
+            "orders": orders(campaign) if sees_orders else None,
+            "orders_url": changelist_link(
+                request, "order.Order", f"newsletter_campaign={campaign.pk}"
+            ),
+            "currency": settings.DEFAULT_CURRENCY,
+        }
+
     def has_send_permission(self, request, object_id=None) -> bool:
         return request.user.has_perm(SEND) and _is_in(object_id, Status.DRAFT)
+
+    def has_unschedule_permission(self, request, object_id=None) -> bool:
+        return request.user.has_perm(SEND) and _is_in(
+            object_id, Status.SCHEDULED
+        )
 
     def has_pause_permission(self, request, object_id=None) -> bool:
         return request.user.has_perm(SEND) and _is_in(object_id, Status.SENDING)
@@ -286,6 +381,26 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
     )
     def open_send(self, request: HttpRequest, object_id: str):
         return redirect(self._reverse("send", object_id))
+
+    @action(
+        description=_("Back to draft"),
+        url_path="back-to-draft",
+        permissions=["unschedule"],
+        icon="edit_calendar",
+        dialog=ActionDialog(
+            title=_("Take this campaign off the schedule"),
+            description=_(
+                "It is not sent at its time, and you can edit it again."
+            ),
+        ),
+    )
+    def back_to_draft(self, request, form, object_id=None, **kwargs):
+        return self._ask(
+            request,
+            object_id,
+            sending.unschedule,
+            gettext("The campaign is a draft again."),
+        )
 
     @action(
         description=_("Pause"),
@@ -401,6 +516,11 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 self.admin_site.admin_view(self.send_view),
                 name=f"{info[0]}_{info[1]}_send",
             ),
+            urls.path(
+                "<int:pk>/schedule/",
+                self.admin_site.admin_view(self.schedule_view),
+                name=f"{info[0]}_{info[1]}_schedule",
+            ),
             *super().get_urls(),
         ]
 
@@ -429,6 +549,14 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
             return self._send(request, pk)
         if not self.has_send_permission(request, pk):
             raise PermissionDenied
+        return self._send_page(request, campaign, ScheduleForm())
+
+    def _send_page(
+        self,
+        request: HttpRequest,
+        campaign: NewsletterCampaign,
+        form: ScheduleForm,
+    ) -> HttpResponse:
         languages = reach(campaign)
         total = sum(each.count for each in languages)
         return TemplateResponse(
@@ -447,6 +575,11 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 "total": total,
                 "days": daily.days_for(total, timezone.now()),
                 "limit": daily.limit(),
+                "ahead": ahead_of(campaign),
+                "another_is_sending": sending.another_is_sending(),
+                "schedule_form": form,
+                "schedule_url": self._reverse("schedule", campaign.pk),
+                "time_zone": settings.TIME_ZONE,
                 "seen": campaign.updated_at.isoformat(),
                 "back_url": self._reverse("change", campaign.pk),
             },
@@ -463,6 +596,43 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         else:
             messages.success(request, gettext("The campaign is being sent."))
         return redirect(self._reverse("change", pk))
+
+    @method_decorator(require_http_methods(["POST"]))
+    def schedule_view(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Have the campaign start by itself at the time picked."""
+        if not request.user.has_perm(SEND):
+            raise PermissionDenied
+        campaign = self._campaign_or_404(request, pk)
+        seen = parse_datetime(request.POST.get("seen", ""))
+        if seen is None:
+            raise Http404
+        form = ScheduleForm(request.POST)
+        if form.is_valid():
+            try:
+                sending.schedule(
+                    pk,
+                    staff=request.user,
+                    seen=seen,
+                    when=form.cleaned_data["when"],
+                )
+            except sending.SendRefused as refused:
+                if refused.refusal != sending.Refusal.TOO_SOON:
+                    messages.error(request, refused.message)
+                    return redirect(self._reverse("change", pk))
+                form.add_error("when", refused.message)
+            else:
+                messages.success(
+                    request,
+                    gettext("The campaign starts on %(when)s.")
+                    % {
+                        "when": format_dt(
+                            form.cleaned_data["when"], fmt="DATETIME_FORMAT"
+                        )
+                    },
+                )
+                return redirect(self._reverse("change", pk))
+        # What was picked stays, with what is wrong with it.
+        return self._send_page(request, campaign, form)
 
     def preview_view(self, request: HttpRequest, pk: int) -> HttpResponse:
         if not self.has_view_permission(request):

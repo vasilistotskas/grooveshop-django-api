@@ -219,7 +219,8 @@ def make_token(
     """Sign the schema, the address hash and the type; for an account's
     address also its pk (``a``), because the hash cannot be turned back
     into an account and the address must not travel in a URL; for a
-    ``by_topic`` mail its subscription (``s``) and topic (``tp``)."""
+    ``by_topic`` mail its subscription (``s``), topic (``tp``) and the mail
+    itself (``m``)."""
     payload = {
         "schema": connection.schema_name,
         "h": address_hash(address),
@@ -231,6 +232,8 @@ def make_token(
     if subscription is not None:
         payload["s"] = str(subscription.uuid)
         payload["tp"] = subscription.topic_id
+        if subscription.mail_uuid is not None:
+            payload["m"] = str(subscription.mail_uuid)
     return signing.dumps(payload, salt=TOKEN_SALT)
 
 
@@ -291,7 +294,11 @@ def read_token(token: str) -> TokenClaims:
         type_key=claims["t"],
         account_pk=claims.get("a"),
         subscription=(
-            TopicSubscription(UUID(claims["s"]), claims["tp"])
+            TopicSubscription(
+                UUID(claims["s"]),
+                claims["tp"],
+                UUID(claims["m"]) if "m" in claims else None,
+            )
             if "s" in claims
             else None
         ),

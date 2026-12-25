@@ -24,6 +24,7 @@ from core.utils.tenant_urls import (
 )
 from emails.types import RenderEnv
 from newsletter.models import NewsletterCampaign
+from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from product.email_photos import email_photo_urls
 from product.models import Product
 from tenant import legal_identity
@@ -48,7 +49,8 @@ def has_text(campaign: NewsletterCampaign, language: str) -> bool:
 
 def utm_campaign(campaign: NewsletterCampaign) -> str:
     """The ``utm_campaign`` of the campaign's links: an order that comes from
-    one names it (``order.checkout.attribution``)."""
+    one names it (``order.checkout.attribution``), and is found by the id it
+    starts with (``OrderQuerySet.from_campaign``)."""
     return f"{campaign.pk or 'sample'}-{slugify(campaign.name, allow_unicode=True)}"
 
 
@@ -67,8 +69,8 @@ class _StoreLinks:
         )
         self.hosts = {urlsplit(self.base).netloc, *domains}
         self.utm = {
-            "utm_source": "newsletter",
-            "utm_medium": "email",
+            "utm_source": NEWSLETTER_SOURCE,
+            "utm_medium": NEWSLETTER_MEDIUM,
             "utm_campaign": utm_campaign(campaign),
         }
 

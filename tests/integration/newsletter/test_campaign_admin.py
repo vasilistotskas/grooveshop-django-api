@@ -3,6 +3,8 @@ and the test send."""
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 import pytest
 from django.core import mail
 from django.test import Client
@@ -466,7 +468,17 @@ class TestSend:
             == 403
         )
         page = client.get(url("change", campaign.pk))
-        assert page.context["progress"].lines == [("Waiting", 2)]
+        assert [
+            (str(line.label), line.count) for line in page.context["report"]
+        ] == [
+            ("Recipients", 2),
+            ("Waiting for their turn", 2),
+            ("Sent", 0),
+            ("Delivered", 0),
+            ("Bounced", 0),
+            ("Marked as spam", 0),
+            ("Unsubscribed", 0),
+        ]
 
         self._press(client, "duplicate_campaign", campaign)
 
@@ -499,3 +511,113 @@ class TestSend:
             ("el",)
         ]
         assert sent.translations.count() == 2
+
+    def _schedule(self, client, campaign, when: str):
+        seen = client.get(url("send", campaign.pk)).context["seen"]
+        return client.post(
+            url("schedule", campaign.pk), {"seen": seen, "when": when}
+        )
+
+    def test_a_campaign_is_scheduled_and_taken_off_again(
+        self, owner, topic, readers
+    ):
+        client, user = owner
+        campaign = campaign_of(topic)
+
+        self._schedule(client, campaign, "2099-07-01T10:00")
+
+        campaign.refresh_from_db()
+        assert campaign.status == "SCHEDULED"
+        # Ten in the morning in Athens, in summer.
+        assert campaign.scheduled_for == datetime(2099, 7, 1, 7, tzinfo=UTC)
+        assert campaign.sent_by_id == user.pk
+        # Read-only, and with no Send, until it is a draft again.
+        assert (
+            client.post(
+                url("change", campaign.pk) + "?language=el",
+                _form(topic, name="Other"),
+            ).status_code
+            == 403
+        )
+        assert client.get(url("send", campaign.pk)).status_code == 403
+        assert (
+            client.post(url("delete", campaign.pk), {"post": "yes"}).status_code
+            == 403
+        )
+
+        self._press(client, "back_to_draft", campaign)
+
+        campaign.refresh_from_db()
+        assert (campaign.status, campaign.scheduled_for) == ("DRAFT", None)
+
+    def test_a_time_in_the_past_stays_on_the_page_with_why(
+        self, owner, topic, readers
+    ):
+        client, _user = owner
+        campaign = campaign_of(topic)
+
+        page = self._schedule(client, campaign, "2020-07-01T10:00")
+
+        assert page.status_code == 200
+        assert page.context["schedule_form"].errors == {
+            "when": ["Choose a time at least 5 minutes from now."]
+        }
+        campaign.refresh_from_db()
+        assert campaign.status == "DRAFT"
+
+    def test_staff_do_not_schedule(self, writer, sender, topic, readers):
+        client, _user = writer
+        campaign = campaign_of(topic)
+
+        assert (
+            client.post(
+                url("schedule", campaign.pk),
+                {
+                    "seen": campaign.updated_at.isoformat(),
+                    "when": "2099-07-01T10:00",
+                },
+            ).status_code
+            == 403
+        )
+
+    def test_the_page_names_the_campaigns_in_the_way(
+        self, owner, topic, readers, sender
+    ):
+        client, _user = owner
+        started(topic, sender)
+        planned = campaign_of(topic, name="Summer")
+        self._schedule(client, planned, "2099-07-01T10:00")
+
+        page = client.get(url("send", campaign_of(topic, name="Third").pk))
+
+        assert [
+            (other.name, other.starts is None, other.days)
+            for other in page.context["ahead"]
+        ] == [("Spring offers", True, 1), ("Summer", False, 1)]
+        # It can be scheduled, not sent.
+        text = page.content.decode()
+        assert text.count('name="seen"') == 1
+        assert url("schedule", page.context["campaign"].pk) in text
+
+    def test_a_campaign_that_did_not_start_says_so_until_it_is_edited(
+        self, owner, topic, readers
+    ):
+        client, _user = owner
+        campaign = campaign_of(
+            topic,
+            scheduled_for=datetime(2026, 3, 14, 8, tzinfo=UTC),
+            not_started_reason="ANOTHER_SENDING",
+        )
+
+        page = client.get(url("change", campaign.pk))
+        text = " ".join(page.content.decode().split())
+        assert "It was to be sent on March 14, 2026, 10 a.m." in text
+        assert "Another campaign was still being sent" in text
+
+        client.post(url("change", campaign.pk) + "?language=el", _form(topic))
+
+        campaign.refresh_from_db()
+        assert (campaign.not_started_reason, campaign.scheduled_for) == (
+            "",
+            None,
+        )

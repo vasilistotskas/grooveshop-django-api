@@ -5,13 +5,20 @@ from __future__ import annotations
 
 import pytest
 from django.db import connection
+from django.test import TestCase
 from django.utils import timezone
 from django_tenants.utils import tenant_context
 
 from emails import optout
 from emails.models import EmailLog
 from newsletter import daily, delivery
-from newsletter.models import CampaignRecipient, NewsletterCampaign
+from newsletter.models import (
+    CampaignRecipient,
+    NewsletterCampaign,
+    PauseReason,
+)
+from newsletter.readiness import Readiness
+from newsletter.tasks import queue_due_campaigns
 from user.models.subscription import SubscriptionTopic, UserSubscription
 
 
@@ -103,3 +110,63 @@ def test_two_stores_send_at_once(mt_tenant, mt_tenant_b, monkeypatch):
             assert CampaignRecipient.objects.get().status == "SENT"
             # The other store's mail does not count here.
             assert daily.room(timezone.now()) == 49
+
+
+@pytest.mark.django_db
+def test_the_sweep_starts_each_stores_own_campaign(
+    mt_tenant, mt_tenant_b, monkeypatch
+):
+    """Through the tasks themselves: each start runs with its store bound, and
+    one that cannot start tells its own store."""
+    told: list[tuple[str, str]] = []
+    monkeypatch.setattr(
+        "newsletter.tasks.send_campaign_batch.apply_async",
+        lambda **options: None,
+    )
+    monkeypatch.setattr(
+        "emails.send.send_email",
+        lambda key, campaign: told.append((connection.schema_name, key)) or [],
+    )
+    # The second store may not send: it has no domain of its own.
+    monkeypatch.setattr(
+        "newsletter.sending.obstacle",
+        lambda campaign: (
+            None
+            if connection.schema_name == mt_tenant.schema_name
+            else PauseReason.SWITCHED_OFF
+        ),
+    )
+    monkeypatch.setattr(
+        "newsletter.sending.readiness", lambda campaign: Readiness([], [])
+    )
+    for tenant in (mt_tenant, mt_tenant_b):
+        campaign = _sending(tenant, "ada@example.test")
+        with tenant_context(tenant):
+            CampaignRecipient.objects.all().delete()
+            NewsletterCampaign.objects.filter(pk=campaign.pk).update(
+                status="SCHEDULED",
+                step=0,
+                next_batch_at=None,
+                scheduled_for=timezone.now(),
+            )
+
+    for tenant in (mt_tenant, mt_tenant_b):
+        with (
+            tenant_context(tenant),
+            TestCase.captureOnCommitCallbacks(execute=True),
+        ):
+            queue_due_campaigns.delay()
+
+    states = []
+    for tenant in (mt_tenant, mt_tenant_b):
+        with tenant_context(tenant):
+            campaign = NewsletterCampaign.objects.get()
+            states.append(
+                (
+                    campaign.status,
+                    campaign.not_started_reason,
+                    campaign.recipients.count(),
+                )
+            )
+    assert states == [("SENDING", "", 1), ("DRAFT", "SWITCHED_OFF", 0)]
+    assert told == [(mt_tenant_b.schema_name, "team.campaign_not_started")]

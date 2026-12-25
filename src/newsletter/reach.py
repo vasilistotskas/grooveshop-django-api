@@ -1,17 +1,18 @@
-"""What the admin's pages say about a campaign's recipients: how many it will
-reach, and how far it has got."""
+"""What the Send page says before a campaign goes out: how many it will reach,
+and which others may be in its way."""
 
 from __future__ import annotations
 
 from collections import Counter
 from dataclasses import dataclass
+from datetime import datetime
 
 from django.conf import settings
-from django.db.models import Count
-from django_stubs_ext import StrOrPromise
+from django.utils import timezone
 
 from core.utils.i18n import store_language
-from newsletter.audience import subscriber_languages
+from newsletter import daily
+from newsletter.audience import readers, subscriber_languages
 from newsletter.mail import has_text
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 
@@ -37,29 +38,39 @@ def reach(campaign: NewsletterCampaign) -> list[LanguageReach]:
 
 
 @dataclass(frozen=True, slots=True)
-class Progress:
-    #: How many recipients are in each state, by its name.
-    lines: list[tuple[StrOrPromise, int]]
-    total: int
+class Ahead:
+    """A campaign that may still be going out when another is to start."""
+
+    name: str
+    #: When it starts; None for the one being sent.
+    starts: datetime | None
+    #: On how many days it still goes out, at the store's daily limit.
+    days: int
 
 
-def progress(campaign: NewsletterCampaign) -> Progress | None:
-    """How far a campaign that was sent has got; None for a draft, and once
-    its recipients are deleted (``newsletter.tasks``)."""
-    if campaign.status == NewsletterCampaign.Status.DRAFT:
-        return None
-    counts = dict(
-        campaign.recipients.values_list("status")
-        .annotate(count=Count("pk"))
-        .order_by()
-    )
-    if not counts:
-        return None
-    return Progress(
-        lines=[
-            (status.label, counts[status])
-            for status in CampaignRecipient.Status
-            if status in counts
-        ],
-        total=sum(counts.values()),
-    )
+def ahead_of(campaign: NewsletterCampaign) -> list[Ahead]:
+    """The one being sent and the scheduled ones, for whoever picks a time:
+    one campaign is sent at a time."""
+    Status = NewsletterCampaign.Status
+    now = timezone.now()
+    found = []
+    for other in (
+        NewsletterCampaign.objects.filter(
+            status__in=(Status.SENDING, Status.SCHEDULED)
+        )
+        .exclude(pk=campaign.pk)
+        .select_related("topic")
+        .order_by("scheduled_for", "pk")
+    ):
+        if other.status == Status.SENDING:
+            left = other.recipients.filter(
+                status=CampaignRecipient.Status.PENDING
+            ).count()
+            found.insert(0, Ahead(str(other), None, daily.days_for(left, now)))
+        else:
+            starts = other.scheduled_for or now
+            left = len(readers(other.topic))
+            found.append(
+                Ahead(str(other), starts, daily.days_for(left, starts))
+            )
+    return found

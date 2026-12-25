@@ -362,6 +362,16 @@ def unsubscribe_account(user, topic: SubscriptionTopic) -> bool:
     return True
 
 
+def _tell_type(claims: optout.TokenClaims) -> None:
+    """Let the mail's type note which mail the unsubscribe came from
+    (``EmailType.on_unsubscribe``)."""
+    if claims.subscription is None or claims.subscription.mail_uuid is None:
+        return
+    email_type = registry.get(claims.type_key)
+    if email_type.on_unsubscribe is not None:
+        email_type.on_unsubscribe(claims.subscription.mail_uuid)
+
+
 def unsubscribe_by_mail(
     claims: optout.TokenClaims, *, source: EmailOptOut.Source
 ) -> None:
@@ -382,6 +392,7 @@ def unsubscribe_by_mail(
         topic_id=claims.subscription.topic_id
     ).exclude(status=Status.UNSUBSCRIBED)
     with transaction.atomic():
+        _tell_type(claims)
         # The mail's own rows, and every other row of the topic that writes
         # to the same mailbox: a guest's and an account's get one mail, so
         # one click ends both.
@@ -405,6 +416,7 @@ def unsubscribe_from_all_marketing(
     asked the store to stop, not one spelling of where it reaches them.
     """
     with transaction.atomic():
+        _tell_type(claims)
         # The accounts behind the mail: the token's, and those its own rows
         # belong to now, ended ones included. Locked before any opt-out.
         everything = UserSubscription.objects.all()

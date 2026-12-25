@@ -85,6 +85,8 @@ meta_capi.tasks.purge_expired_meta_capi_event_logs
 newsletter.tasks.purge_expired_campaign_recipients
 newsletter.tasks.queue_due_campaigns
 newsletter.tasks.send_campaign_batch
+newsletter.tasks.start_scheduled_campaign
+newsletter.tasks.tell_campaign_not_started
 newsletter.tasks.tell_campaign_paused
 notify_comment_liked
 notify_order_created_live

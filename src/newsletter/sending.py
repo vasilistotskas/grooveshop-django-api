@@ -1,11 +1,15 @@
 """A campaign's way from draft to sent: the one writer of its status.
 
     DRAFT -> SENDING -> SENT
+    DRAFT <-> SCHEDULED -> SENDING
              SENDING <-> PAUSED
              SENDING, PAUSED -> CANCELLED
 
-A person presses Send, Pause, Continue and Cancel (:func:`start`,
-:func:`pause`, :func:`resume`, :func:`cancel`). Whatever else stops a campaign
+A person presses Send, Schedule, Back to draft, Pause, Continue and Cancel
+(:func:`start`, :func:`schedule`, :func:`unschedule`, :func:`pause`,
+:func:`resume`, :func:`cancel`). A scheduled campaign starts by itself at its
+time (:func:`start_scheduled`), after every check of Send, or goes back to
+draft and the store is told: never later, never silently. Whatever else stops a campaign
 (:func:`obstacle`, a refusal of the provider's, too many bounces) pauses it
 with its reason (:func:`pause_for`), and only Continue starts it again.
 
@@ -36,6 +40,7 @@ from newsletter.models import (
     CampaignProduct,
     CampaignRecipient,
     NewsletterCampaign,
+    NotStartedReason,
     PauseReason,
 )
 from newsletter.readiness import readiness
@@ -49,6 +54,11 @@ Status = NewsletterCampaign.Status
 
 #: A run due later than this waits for the sweep, not in the broker.
 QUEUED_WITHIN = timedelta(seconds=10)
+#: The least time between scheduling a campaign and its start.
+SCHEDULED_AHEAD = timedelta(minutes=5)
+#: How late a scheduled campaign may still start: a deploy, or the end of the
+#: one being sent. After that its moment has passed.
+STARTS_WITHIN = timedelta(hours=1)
 #: Rows written in one statement when a campaign starts.
 WRITE_BATCH = 1000
 
@@ -66,6 +76,8 @@ class Refusal(StrEnum):
     CANNOT_SEND = "cannot_send"
     ANOTHER_SENDING = "another_sending"
     NO_READERS = "no_readers"
+    #: The time it was to be scheduled for has passed, or almost.
+    TOO_SOON = "too_soon"
 
 
 class SendRefused(Exception):
@@ -121,9 +133,13 @@ def _another_is_sending() -> str:
     )
 
 
+def another_is_sending() -> bool:
+    return NewsletterCampaign.objects.filter(status=Status.SENDING).exists()
+
+
 def refusals(campaign: NewsletterCampaign) -> list[str]:
-    """What :func:`start` would refuse the campaign for now, for the page
-    that asks for the second click."""
+    """What :func:`start` and :func:`schedule` would both refuse the campaign
+    for now, for the page that asks for the second click."""
     found = list(readiness(campaign).blockers)
     reason = obstacle(campaign)
     if reason is not None and reason not in (
@@ -132,8 +148,6 @@ def refusals(campaign: NewsletterCampaign) -> list[str]:
     ):
         # Those two are among the blockers, with what to do about them.
         found.append(str(reason.label))
-    if NewsletterCampaign.objects.filter(status=Status.SENDING).exists():
-        found.append(_another_is_sending())
     return found
 
 
@@ -182,6 +196,17 @@ def start(
     not among them. One who reads a language the campaign has no text for
     gets the store's main one. Raises :class:`SendRefused`.
     """
+    campaign = _confirmed_draft(campaign_id, seen)
+    readers = _checked_readers(campaign)
+    campaign.sent_by = staff
+    # A draft may keep the time at which it did not start.
+    campaign.scheduled_for = None
+    _launch(campaign, readers)
+    return campaign
+
+
+def _confirmed_draft(campaign_id: int, seen: datetime) -> NewsletterCampaign:
+    """The draft, locked, as the person confirmed it."""
     campaign = _locked(campaign_id)
     if campaign.status != Status.DRAFT:
         raise _wrong_status()
@@ -193,6 +218,11 @@ def start(
                 "it again before you send it."
             ),
         )
+    return campaign
+
+
+def _checked_readers(campaign: NewsletterCampaign) -> list[audience.Reader]:
+    """Who gets it now, once nothing keeps it from being sent."""
     if blockers := readiness(campaign).blockers:
         raise SendRefused(Refusal.NOT_READY, " ".join(blockers))
     _refuse_obstacle(campaign)
@@ -202,6 +232,13 @@ def start(
             Refusal.NO_READERS,
             gettext("The topic has no subscribers who may get it."),
         )
+    return readers
+
+
+def _launch(
+    campaign: NewsletterCampaign, readers: list[audience.Reader]
+) -> None:
+    """Write down *readers* and start sending."""
     written = {
         language
         for language in {reader.language for reader in readers}
@@ -222,10 +259,117 @@ def start(
         ),
         batch_size=WRITE_BATCH,
     )
-    campaign.sent_by = staff
     campaign.started_at = timezone.now()
-    _begin(campaign, "sent_by_id", "started_at")
+    campaign.not_started_reason = ""
+    _begin(
+        campaign,
+        "sent_by_id",
+        "scheduled_for",
+        "started_at",
+        "not_started_reason",
+    )
+
+
+@transaction.atomic
+def schedule(
+    campaign_id: int, *, staff: Any, seen: datetime, when: datetime
+) -> NewsletterCampaign:
+    """Have the campaign start by itself at *when*. It can no longer be
+    edited, and everything Send asks is asked now, so that what is missing is
+    put right today; :func:`start_scheduled` asks it all again. Another one
+    being sent is no refusal: it may have ended by then."""
+    campaign = _confirmed_draft(campaign_id, seen)
+    if when < timezone.now() + SCHEDULED_AHEAD:
+        raise SendRefused(
+            Refusal.TOO_SOON,
+            gettext("Choose a time at least 5 minutes from now."),
+        )
+    _checked_readers(campaign)
+    campaign.status = Status.SCHEDULED
+    campaign.scheduled_for = when
+    campaign.not_started_reason = ""
+    campaign.sent_by = staff
+    _save(
+        campaign, "status", "scheduled_for", "not_started_reason", "sent_by_id"
+    )
     return campaign
+
+
+@transaction.atomic
+def unschedule(campaign_id: int) -> NewsletterCampaign:
+    """Back to draft: it can be edited, and does not start."""
+    campaign = _locked(campaign_id)
+    if campaign.status != Status.SCHEDULED:
+        raise _wrong_status()
+    campaign.status = Status.DRAFT
+    campaign.scheduled_for = None
+    campaign.sent_by = None
+    _save(campaign, "status", "scheduled_for", "sent_by_id")
+    return campaign
+
+
+#: What the store is told of each thing that kept a campaign from starting.
+#: What is not here is on the campaign's page as something missing
+#: (``newsletter.readiness``).
+_REASONS: dict[Refusal | PauseReason, NotStartedReason] = {
+    PauseReason.STORE_SUSPENDED: NotStartedReason.STORE_SUSPENDED,
+    PauseReason.SWITCHED_OFF: NotStartedReason.SWITCHED_OFF,
+    PauseReason.TOPIC_CLOSED: NotStartedReason.TOPIC_CLOSED,
+    Refusal.NO_READERS: NotStartedReason.NO_READERS,
+    Refusal.ANOTHER_SENDING: NotStartedReason.ANOTHER_SENDING,
+}
+
+
+@transaction.atomic
+def start_scheduled(campaign_id: int) -> str:
+    """Start a scheduled campaign whose time has come; what happened, for the
+    task's log. Two copies of the call start it once: the second finds it
+    started.
+
+    While another campaign is being sent it waits, up to
+    :data:`STARTS_WITHIN`. Anything else that Send would refuse, and a time
+    that passed longer ago, puts it back to draft and tells the store.
+    """
+    campaign = _locked(campaign_id)
+    now = timezone.now()
+    if (
+        campaign.status != Status.SCHEDULED
+        or campaign.scheduled_for is None
+        or campaign.scheduled_for > now
+    ):
+        return "not due"
+    is_late = now - campaign.scheduled_for > STARTS_WITHIN
+    if another_is_sending():
+        if not is_late:
+            return "waits for another campaign"
+        return _not_started(campaign, NotStartedReason.ANOTHER_SENDING)
+    if is_late:
+        return _not_started(campaign, NotStartedReason.MISSED)
+    try:
+        with transaction.atomic():
+            _launch(campaign, _checked_readers(campaign))
+    except SendRefused as refused:
+        if refused.refusal == Refusal.ANOTHER_SENDING:
+            # It started a moment ago: the next sweep waits for it.
+            return "waits for another campaign"
+        why = obstacle(campaign) or refused.refusal
+        return _not_started(
+            campaign, _REASONS.get(why, NotStartedReason.INCOMPLETE)
+        )
+    return "started"
+
+
+def _not_started(campaign: NewsletterCampaign, reason: NotStartedReason) -> str:
+    # What the refused start set on the instance was rolled back with it.
+    campaign.refresh_from_db()
+    campaign.status = Status.DRAFT
+    campaign.not_started_reason = reason
+    campaign.sent_by = None
+    _save(campaign, "status", "not_started_reason", "sent_by_id")
+    tenant_celery.dispatch_on_commit(
+        tasks.tell_campaign_not_started, [campaign.pk]
+    )
+    return f"not started: {reason}"
 
 
 @transaction.atomic

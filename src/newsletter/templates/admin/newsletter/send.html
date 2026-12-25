@@ -46,11 +46,58 @@
         {% endcomponent %}
 
         {% if total and not readiness.blockers %}
-            <form method="post">
-                {% csrf_token %}
-                <input type="hidden" name="seen" value="{{ seen }}">
-                {% component "unfold/components/button.html" with submit=True icon="send" variant="primary" %}{% blocktrans trimmed count total=total %}Send to {{ total }} subscriber{% plural %}Send to {{ total }} subscribers{% endblocktrans %}{% endcomponent %}
-            </form>
+            {% trans "Send it now" as now_title %}
+            {% component "unfold/components/card.html" with title=now_title %}
+                {% if another_is_sending %}
+                    <p class="text-sm">{% trans "Another campaign is being sent. Wait until it ends, or pause it." %}</p>
+                {% else %}
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="seen" value="{{ seen }}">
+                        {% component "unfold/components/button.html" with submit=True icon="send" variant="primary" %}{% blocktrans trimmed count total=total %}Send to {{ total }} subscriber{% plural %}Send to {{ total }} subscribers{% endblocktrans %}{% endcomponent %}
+                    </form>
+                {% endif %}
+            {% endcomponent %}
+
+            {% trans "Or schedule it" as schedule_title %}
+            {% component "unfold/components/card.html" with title=schedule_title %}
+                <form method="post" action="{{ schedule_url }}" class="flex flex-wrap gap-4 items-end mb-4">
+                    {% csrf_token %}
+                    <input type="hidden" name="seen" value="{{ seen }}">
+                    {% include "unfold/helpers/field.html" with field=schedule_form.when %}
+                    {% trans "Schedule" as schedule_label %}
+                    {% component "unfold/components/button.html" with submit=True icon="schedule_send" variant="default" %}{{ schedule_label }}{% endcomponent %}
+                </form>
+                <ul class="list-disc pl-5 text-sm">
+                    <li>{% blocktrans trimmed %}The time is the store's ({{ time_zone }}), at least 5 minutes from now.{% endblocktrans %}</li>
+                    <li>{% trans "It goes to whoever is subscribed when it starts, with the prices of that moment." %}</li>
+                    <li>{% trans "Until then it cannot be edited. Back to draft takes it off the schedule." %}</li>
+                    <li>{% trans "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you." %}</li>
+                    {% if limit %}<li>{% blocktrans trimmed %}The daily limit of {{ limit }} emails holds here too: what is left goes on each morning after 10:00.{% endblocktrans %}</li>{% endif %}
+                </ul>
+                {% if ahead %}
+                    <p class="text-sm font-semibold mt-4 mb-1">{% trans "One campaign is sent at a time. These come first or are planned:" %}</p>
+                    <ul class="list-disc pl-5 text-sm">
+                        {% for other in ahead %}
+                            <li>
+                                {% if other.starts %}
+                                    {% blocktrans trimmed with name=other.name when=other.starts|date:"DATETIME_FORMAT" count days=other.days %}
+                                        {{ name }}: starts on {{ when }}, goes out on {{ days }} day.
+                                    {% plural %}
+                                        {{ name }}: starts on {{ when }}, goes out over {{ days }} days.
+                                    {% endblocktrans %}
+                                {% else %}
+                                    {% blocktrans trimmed with name=other.name count days=other.days %}
+                                        {{ name }}: being sent, for {{ days }} more day.
+                                    {% plural %}
+                                        {{ name }}: being sent, for {{ days }} more days.
+                                    {% endblocktrans %}
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endif %}
+            {% endcomponent %}
         {% endif %}
     </div>
 {% endblock %}

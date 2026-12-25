@@ -116,7 +116,7 @@ name in the header) wherever it reads at 4.5:1, else white, ink or black. A
 hover the text does not read on, or that does not show, is replaced by one that
 does (`hover_of`). The green of the secondary button follows the same rule. The
 store's sign-in pages and the staff connect pages wear the same colours and the
-same button text (`admin/templatetags/store_brand.py`).
+same button text (`src/admin/templatetags/store_brand.py`).
 
 The platform palette (`_DEFAULT_EMAIL_THEME`) is used when
 

@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('product', '0085_sort_order_blank'),
+        ('product', '0086_catalogue_job'),
     ]
 
     operations = [

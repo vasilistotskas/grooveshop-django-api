@@ -20,6 +20,7 @@ import requests
 from django.db import connection
 
 from builder.models import BuilderDocument
+from builder.storefront import clear_catalogue_cache
 
 HASH = "catalogue-hash-1"
 
@@ -284,6 +285,29 @@ PAGE_ADDRESS: dict[str, Any] = {
 }
 
 
+def anchor_block(type_name: str, page: str) -> dict[str, Any]:
+    """A block that is the anchor of *page*, as the storefront states one."""
+    return {
+        "type": type_name,
+        "version": 1,
+        "accepts": [1],
+        "schema": _schema(),
+        "translatable": [],
+        "refs": {},
+        "linkRefs": [],
+        "limits": {"maxPerTemplate": 1},
+        "children": {"allowed": []},
+        "kinds": ["section"],
+        "templates": [page],
+        "anchorOf": [page],
+    }
+
+
+def anchor_default(type_name: str) -> dict[str, Any]:
+    """The document of a page that a store saved none of: its anchor alone."""
+    return document((type_name, section(f"{type_name}@1")))
+
+
 class FakeCatalogue:
     """``requests.get`` for ``/api/builder/catalogue``."""
 
@@ -299,6 +323,18 @@ class FakeCatalogue:
         #: The catalogue root ``dataLimits``, when blocks declare data.
         self.data_limits: dict[str, int] | None = None
         self.status = 200
+        #: ``templateDefaults``; a storefront from before anchors has no key.
+        self.template_defaults: dict[str, Any] | None = None
+
+    def gain_anchor(self, type_name: str, page: str) -> None:
+        """The storefront's release that gives *page* its anchor."""
+        self.blocks.append(anchor_block(type_name, page))
+        self.template_defaults = {
+            **(self.template_defaults or {}),
+            page: anchor_default(type_name),
+        }
+        self.hash = f"{self.hash}-{type_name}"
+        clear_catalogue_cache()
 
     def get(self, url: str, **kwargs: Any) -> mock.Mock:
         self.calls.append({"url": url, **kwargs})
@@ -326,6 +362,8 @@ class FakeCatalogue:
             body["templatesWithoutAddress"] = self.templates_without_address
         if self.data_limits is not None:
             body["dataLimits"] = self.data_limits
+        if self.template_defaults is not None:
+            body["templateDefaults"] = self.template_defaults
         response.json.return_value = body
         return response
 

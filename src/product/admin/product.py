@@ -31,7 +31,6 @@ from admin.displays import (
     money,
     relative_time,
 )
-from admin.export import ExportActionMixin
 from admin.features import Gate, Kind
 from admin.filters import (
     LikesCountFilter,
@@ -42,6 +41,7 @@ from core.forms.measurement import MeasurementWidget
 from core.measurement import DistanceUnits, WeightUnits
 from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
+from product.admin.catalogue_export import CatalogueExportMixin
 from product.admin.filters import (
     DiscountStatusFilter,
     ManufacturerFilter,
@@ -66,12 +66,7 @@ from product.admin.stock_history import (
 from product.admin.variants import STOCK_STATUS_VARIANT
 from product.forms import ApplyDiscountForm
 from product.models.image import ProductImage
-from product.models.product import (
-    COST_PRICE_FIELDS,
-    COST_PRICE_PERMISSION,
-    OFF_SALE_FIELDS,
-    Product,
-)
+from product.models.product import COST_PRICE_PERMISSION, Product
 from product.services import ProductDuplicationError, ProductService
 from tag.admin import TaggedItemInline
 
@@ -79,17 +74,17 @@ from tag.admin import TaggedItemInline
 @admin.register(Product)
 class ProductAdmin(
     StockHistoryAdminMixin,
+    CatalogueExportMixin,
     TranslatableAdmin,
-    ExportActionMixin,
     SimpleHistoryAdmin,
     BaseModelAdmin,
 ):
     """Parler owns forms/urls (first in the MRO, matching
-    ``BaseTranslatableAdmin``'s contract). ``ExportActionMixin`` only
-    adds CSV/XML export actions (no cooperative-``super()`` methods
-    of its own) and ``SimpleHistoryAdmin`` adds the audit-history
-    view — neither redefines unfold's plumbing, so both sit between
-    parler and ``BaseModelAdmin`` without breaking either chain.
+    ``BaseTranslatableAdmin``'s contract). ``CatalogueExportMixin`` only
+    adds the export actions (no cooperative-``super()`` methods of its
+    own) and ``SimpleHistoryAdmin`` adds the audit-history view without
+    redefining unfold's plumbing, so it sits between parler and
+    ``BaseModelAdmin`` without breaking either chain.
     ``BaseTranslatableAdmin`` cannot express that order (its bases are
     parler then ``BaseModelAdmin``), which is why this one admin lists
     the bases itself.
@@ -202,9 +197,9 @@ class ProductAdmin(
         "mark_no_identifiers",
         "apply_custom_discount",
         "clear_discount",
-        "export_csv",
-        "export_xml",
+        "export_selected",
     ]
+    actions_list = ["export_list"]
     # Per-row quick action: clone a product into a new draft for the
     # catalog team to riff on without leaving the list page.
     actions_row = ["duplicate_product_row"]
@@ -343,13 +338,6 @@ class ProductAdmin(
             },
         ),
     )
-
-    # The cost price never reaches a file an ADMIN can download; what shoppers
-    # saw last is bookkeeping nobody reads.
-    export_exclude_fields = ExportActionMixin.export_exclude_fields | {
-        *COST_PRICE_FIELDS,
-        *OFF_SALE_FIELDS,
-    }
 
     def get_fieldsets(self, request, obj=None):
         """The cost price sits under the price, for the OWNER only.

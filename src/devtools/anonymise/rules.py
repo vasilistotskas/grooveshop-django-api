@@ -479,6 +479,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "usersessions.UserSession": Delete(tenant_only=True),
     "sessions.Session": Delete(tenant_only=True),
     "user.UserDataExport": Delete(),
+    # The files themselves are not in the dump.
+    "product.CatalogueJob": Delete(),
     # A photo's file name can hold its person's name.
     "user.PhotoRemoval": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),
@@ -504,6 +506,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "emails.EmailSuppression": Delete(),
     "emails.EmailSuppressionRemoval": Delete(),
     "emails.EmailInboxNotice": Delete(),
+    "newsletter.CampaignRecipient": Delete(),
     "admin.LogEntry": Delete(),
     # Names of production's files (a customer's photo among them), and since
     # when they are unreferenced there: staging counts its own grace period.

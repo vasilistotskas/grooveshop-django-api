@@ -1,9 +1,9 @@
-"""The three shapes of email type every domain declares.
+"""The shapes of email type every domain declares.
 
 A domain's ``<app>/emails.py`` registers its types through these, so the
 audience, the kind and the resolver that go with each shape are written
 once: mail to a customer (transactional, or marketing the customer can
-decline) and mail to the store's own staff.
+decline), mail to the store's own staff and mail to one member of it.
 """
 
 from __future__ import annotations
@@ -16,6 +16,7 @@ from django_stubs_ext import StrOrPromise
 from emails.gates import Gate
 from emails.recipients import Recipient, platform_operators, store_operators
 from emails.registry import registry
+from emails.status import Status
 from emails.types import (
     Audience,
     EmailType,
@@ -24,6 +25,7 @@ from emails.types import (
     Owner,
     RenderEnv,
 )
+lazy from emails.models import EmailLog
 
 BuildContext = Callable[[Any, RenderEnv], Mapping[str, object]]
 
@@ -45,6 +47,8 @@ def customer_email(
     basis: MarketingBasis | None = None,
     unsubscribes_from: str = "",
     by_topic: bool = False,
+    on_refusal: Callable[[EmailLog, Status], None] | None = None,
+    may_have_left: Callable[[EmailLog], bool] | None = None,
     gates: tuple[Gate, ...] = (),
 ) -> EmailType:
     """Mail to a customer. *required* mail cannot be switched off;
@@ -71,6 +75,8 @@ def customer_email(
             list_id=list_id,
             unsubscribes_from=unsubscribes_from,
             by_topic=by_topic,
+            on_refusal=on_refusal,
+            may_have_left=may_have_left,
         )
     )
 
@@ -116,6 +122,37 @@ def staff_email(
             gates=gates,
             reply_to=reply_to,
             to_store_inboxes=True,
+        )
+    )
+
+
+def staff_member_email(
+    key: str,
+    *,
+    title: StrOrPromise,
+    description: StrOrPromise,
+    templates: str,
+    subject: str,
+    build_context: BuildContext,
+    sample: Callable[[RenderEnv], Any],
+    recipients: Callable[[Any], Sequence[Recipient]],
+    area: str = "team",
+) -> EmailType:
+    """Mail to the one member of the store's staff it is about, not to the
+    store's inboxes. Always switchable."""
+    return registry.register(
+        EmailType(
+            key=key,
+            title=title,
+            description=description,
+            area=area,
+            audience=Audience.STORE_STAFF,
+            kind=Kind.TRANSACTIONAL,
+            templates=templates,
+            subject=subject,
+            build_context=build_context,
+            sample=sample,
+            recipients=recipients,
         )
     )
 

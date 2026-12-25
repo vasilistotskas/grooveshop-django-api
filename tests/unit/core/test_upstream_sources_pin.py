@@ -121,6 +121,7 @@ class FakeGitHub:
         seeds: dict[str, bytes],
         catalogues: dict[str, bytes] | None = None,
         placement: bytes = b"[]\n",
+        templates: bytes = b"[]\n",
         page_address: bytes = b"[]\n",
         data_cases: bytes = b"[]\n",
         upgrade_cases: bytes = b"[]\n",
@@ -133,6 +134,7 @@ class FakeGitHub:
             "catalogue": catalogues or {"default.json": b'{"hash": "h"}\n'},
         }
         self.placement = placement
+        self.templates = templates
         self.page_address = page_address
         self.data_cases = data_cases
         self.upgrade_cases = upgrade_cases
@@ -178,6 +180,11 @@ class FakeGitHub:
                     "path": "placement-cases.json",
                     "type": "blob",
                     "sha": self._blob(self.placement),
+                },
+                {
+                    "path": "template-cases.json",
+                    "type": "blob",
+                    "sha": self._blob(self.templates),
                 },
                 {
                     "path": "page-address-cases.json",
@@ -303,6 +310,7 @@ class TestSyncing:
             "webside.json": b'{"hash": "def"}\n',
         }
         assert local(workspace, "placement").read_bytes() == b"[]\n"
+        assert local(workspace, "templates").read_bytes() == b"[]\n"
         assert local(workspace, "page-address").read_bytes() == b"[]\n"
         assert local(workspace, "data-cases").read_bytes() == b"[]\n"
         assert local(workspace, "contrast-cases").read_bytes() == b"{}\n"
@@ -371,6 +379,10 @@ class TestChecking:
             (
                 {"seeds": {"a.json": b"{}\n"}, "placement": b"[1]\n"},
                 "placement",
+            ),
+            (
+                {"seeds": {"a.json": b"{}\n"}, "templates": b"[1]\n"},
+                "templates",
             ),
             (
                 {"seeds": {"a.json": b"{}\n"}, "page_address": b"[1]\n"},

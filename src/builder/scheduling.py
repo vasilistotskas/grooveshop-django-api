@@ -55,7 +55,12 @@ from builder.services.publishing import (
     validated_drafts,
 )
 from builder.services.releases import published_versions
-from builder.services.review import current_catalogue
+from builder.services.review import (
+    anchor_catalogue,
+    anchor_refusals,
+    anchored_versions,
+    current_catalogue,
+)
 from emails.send import send_email
 from tenant.staff_actors import staff_id
 
@@ -249,9 +254,9 @@ def execute(pk: int, catalogue: storefront.Catalogue | None) -> int | None:
     or ``None`` when there was nothing to do or it failed (recorded on the
     row). Safe to call twice and from two workers.
 
-    *catalogue* is what a link to a page is checked against, read before the
-    release lock (``run_due``). A schedule that needs it and gets none
-    raises ``StorefrontUnavailableError`` and stays pending."""
+    *catalogue* is what a link to a page and a page's anchor are checked
+    against, read before the release lock (``run_due``). A schedule that needs
+    it and gets none raises ``StorefrontUnavailableError`` and stays pending."""
     with transaction.atomic():
         lock_release_sequence()
         schedule = (
@@ -303,6 +308,9 @@ def execute(pk: int, catalogue: storefront.Catalogue | None) -> int | None:
                         versions[schedule.versions[key]].refs, catalogue
                     )
                 ]
+            issues += anchor_refusals(
+                anchored_versions(schedule.versions), catalogue
+            )
         previous = published_versions()
         merged = {**previous, **schedule.versions}
         if not issues and merged == previous:
@@ -344,8 +352,9 @@ def run_due() -> dict[str, int]:
     of its time, each in its own transaction so one failure never holds up
     the others.
 
-    Schedules that name a page are checked against the storefront's
-    catalogue, read once per sweep and before any lock. While the storefront
+    Schedules that name a page, or hold a page frozen before it had an
+    anchor, are checked against the storefront's catalogue, read once per
+    sweep and before any lock. While the storefront
     does not answer, such a schedule stays pending, and so does every later
     one that shares a document with a waiting one: released first, it would
     be replaced by the older one on the next sweep."""
@@ -357,12 +366,18 @@ def run_due() -> dict[str, int]:
         .values_list("pk", "versions")
     )
     catalogue = None
-    if BuilderVersion.objects.filter(
-        pk__in=[pk for _, versions in due for pk in versions.values()],
-        refs__has_key=ReferenceKind.PAGE,
-    ).exists():
-        with suppress(StorefrontUnavailableError):
+    with suppress(StorefrontUnavailableError):
+        if BuilderVersion.objects.filter(
+            pk__in=[pk for _, versions in due for pk in versions.values()],
+            refs__has_key=ReferenceKind.PAGE,
+        ).exists():
             catalogue = current_catalogue()
+        else:
+            catalogue = anchor_catalogue(
+                held
+                for _, versions in due
+                for held in anchored_versions(versions)
+            )
     published = 0
     #: The documents of the schedules that wait.
     waiting: set[str] = set()

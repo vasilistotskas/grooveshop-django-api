@@ -21,6 +21,7 @@ from builder.models import (
 from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
 from tests.utils.builder import TEXT, _schema, document, reviewed_now, section
+from tests.utils.store_settings import switch_store_settings
 
 pytestmark = pytest.mark.django_db
 
@@ -348,8 +349,9 @@ def test_a_feature_switched_off_does_not_stop_the_store(
     gated["feature"] = "newsletter"
     clear_catalogue_cache()
 
-    with mock.patch("core.store_settings.store_setting", return_value=False):
-        run()
+    switch_store_settings(NEWSLETTER_ENABLED=False)
+
+    run()
 
     version = published.versions.get()
     assert version.data["sections"]["a"]["type"] == "offers_preview@2"

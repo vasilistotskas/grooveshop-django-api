@@ -6,6 +6,7 @@
 {% block extra_styles %}
 <style>
     .campaign-body img { max-width: 100% !important; height: auto !important; }
+    .campaign-body a, a.campaign-product { color: {{ THEME.link }}; }
     .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
 
     /* The base layout colours paragraphs, lists and h1-h3 in dark mode; the
@@ -13,7 +14,7 @@
     @media (prefers-color-scheme: dark) {
         .campaign-body { color: #d1d5db; }
         .campaign-body h4, .campaign-body h5, .campaign-body h6 { color: #f9fafb; }
-        .campaign-body a, a.campaign-product { color: #93c5fd; }
+        .campaign-body a, a.campaign-product { color: {{ THEME.link_on_dark }}; }
     }
 </style>
 {% endblock %}

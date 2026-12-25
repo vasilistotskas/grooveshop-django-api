@@ -107,6 +107,17 @@ def test_golden_campaign(language, topic):
     assert_golden(GOLDEN, "newsletter_campaign", language, snapshot(message))
 
 
+def test_building_a_mail_leaves_the_campaign_in_the_readers_language(topic):
+    campaign = campaign_of(topic)
+    for each in (campaign, campaign.topic):
+        each.set_current_language("el")
+
+    assert "Weekly news" in _render(campaign, "en").html
+
+    assert campaign.get_current_language() == "el"
+    assert campaign.topic.get_current_language() == "el"
+
+
 def test_every_link_to_the_store_names_the_campaign_and_no_other_does(topic):
     campaign = campaign_of(
         topic, button_url="https://shop.example/offers?utm_source=x&page=2"

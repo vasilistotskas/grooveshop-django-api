@@ -11,7 +11,7 @@ from datetime import UTC, datetime, time, timedelta
 from django.utils import timezone
 
 from core.store_settings import store_setting
-from newsletter.models import CampaignRecipient
+from newsletter.models import CampaignRecipient, NewsletterCampaign
 
 #: When a campaign goes on after a day's limit, in the store's time.
 GOES_ON_AT = time(10)
@@ -66,6 +66,15 @@ def goes_on_at(now: datetime) -> datetime:
     return datetime.combine(
         local + timedelta(days=1), GOES_ON_AT, tzinfo=local.tzinfo
     )
+
+
+def waits_until(campaign: NewsletterCampaign, now: datetime) -> datetime | None:
+    """When a campaign goes on that has used up the day's mails, the store's
+    limit or the provider's; None when it does not wait for that."""
+    if campaign.status != NewsletterCampaign.Status.SENDING:
+        return None
+    due = campaign.next_batch_at
+    return due if due == goes_on_at(now) else None
 
 
 def days_for(count: int, now: datetime) -> int:

@@ -502,17 +502,18 @@ class TestHowTheyAreFetched:
             plain_product(f"p{number}")
             addresses = [
                 f"https://slow.example.com/{number}.png",
+                f"https://slow.example.com/{number}-side.png",
                 f"https://s{number}.example.org/{number}.png",
             ]
             for place, address in enumerate(addresses):
-                sites.there[address] = picture(size=10 + number * 2 + place)
+                sites.there[address] = picture(size=10 + number * 3 + place)
             rows.append([f"p{number}", " | ".join(addresses)])
 
         this = apply_all(
             uploaded(owner, csv_file(["sku", "images"], *rows)), owner
         )
 
-        assert this.pictures_added == 12
+        assert this.pictures_added == 18
         assert (sites.most, sites.most_of_site) == (4, 2)
 
     @pytest.fixture
@@ -597,6 +598,24 @@ class TestHowTheyAreFetched:
         assert sites.asked.count(A) == 1
         with pytest.raises(NotNow, match="no pictures to try again"):
             imports.go_on_with_pictures(begun.job_id)
+
+    def test_stopped_during_a_download(self, begun, cup, sites, monkeypatch):
+        """What was on its way when someone pressed Stop is not stored."""
+        real = fetching._found
+
+        def stopped_meanwhile(*args):
+            found = real(*args)
+            imports.stop(begun.job_id)
+            return found
+
+        monkeypatch.setattr(fetching, "_found", stopped_meanwhile)
+
+        assert imports.apply_chunk(begun.job_id) is False
+
+        begun.job.refresh_from_db()
+        assert begun.job.status == "STOPPED"
+        assert (sites.asked, of(cup)) == ([A], [])
+        assert begun.pictures.filter(state="WAITING").count() == 3
 
     def test_it_never_counts_as_stalled_while_it_waits(self, begun):
         CatalogueImport.objects.update(resumed=imports.MAX_RESUMES)

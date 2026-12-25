@@ -1,0 +1,10 @@
+kind: improved
+area: customers
+audience: staff
+feature: gift_cards
+el:
+  title: Μαθαίνετε όταν μια δωροκάρτα δεν φτάνει στον παραλήπτη της
+  body: Αν η διεύθυνση του παραλήπτη αρνηθεί το email μιας δωροκάρτας τρεις φορές, το κατάστημα σταματά να δοκιμάζει και σας στέλνει email. Διορθώστε τη διεύθυνση στην κάρτα και φεύγει ξανά το επόμενο πρωί, ή πατήστε «Επαναποστολή email παράδοσης».
+en:
+  title: You are told when a gift card does not reach its recipient
+  body: If the recipient's address refuses a gift card's email three times, the store stops trying and emails you. Correct the address on the card and it is sent the next morning, or press Resend delivery email to send it at once.

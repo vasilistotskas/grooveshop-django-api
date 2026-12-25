@@ -171,6 +171,17 @@ def is_recipient_refused(exc: BaseException) -> bool:
     ) and is_permanent_smtp_failure(exc)
 
 
+def is_unprocessable(exc: BaseException) -> bool:
+    """Whether an HTTP API refused what the request says (422). For a mail
+    that is one of its values, the recipient's address among them, and the
+    same request is refused again."""
+    return (
+        isinstance(exc, requests.HTTPError)
+        and exc.response is not None
+        and exc.response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    )
+
+
 def is_permanent_failure(exc: BaseException) -> bool:
     """Whether ``exc`` carries a verdict that a retry cannot change."""
     return is_permanent_smtp_failure(exc) or is_permanent_http_failure(exc)

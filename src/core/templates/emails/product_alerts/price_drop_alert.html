@@ -4,7 +4,7 @@
 {% block email_title %}{% if prior_price %}{% blocktrans %}Price drop: {{ product_name }}{% endblocktrans %}{% else %}{% blocktrans %}New price: {{ product_name }}{% endblocktrans %}{% endif %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
-<div style="background: linear-gradient(135deg, #059669 0%, rgba(5, 150, 105, 0.15) 100%); padding: 32px 24px; text-align: center; border-radius: 8px; margin-bottom: 24px;">
+<div style="background-color: #047857; background: linear-gradient(135deg, #047857 0%, #065f46 100%); padding: 32px 24px; text-align: center; border-radius: 8px; margin-bottom: 24px;">
     <h2 style="color: white; font-size: 28px; margin: 0 0 12px 0;">{% if prior_price %}{% trans "Price drop!" %}{% else %}{% trans "New price" %}{% endif %}</h2>
     <p style="color: white; font-size: 16px; margin: 0;">{% trans "The price reached your target" %}</p>
 </div>

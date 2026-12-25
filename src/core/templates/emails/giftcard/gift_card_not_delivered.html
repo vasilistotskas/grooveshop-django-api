@@ -1,0 +1,21 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "Gift card not delivered" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% trans "Gift card not delivered" %}</h1>
+<p>{% blocktrans with number=card.pk %}The email with gift card number {{ number }} did not reach its recipient, so they do not have its code.{% endblocktrans %}{% if card.purchase %} {% blocktrans with number=card.purchase.pk %}It was bought with gift card purchase number {{ number }}.{% endblocktrans %}{% endif %}</p>
+
+<div class="email-card">
+    <p><strong>{% trans "Recipient Email" %}:</strong> {{ card.recipient_email }}</p>
+    <p><strong>{% trans "Value" %}:</strong> {{ card.initial_value }}</p>
+    <p><strong>{% trans "Reason" %}:</strong> {% if refusal == 'suppressed' %}{% trans "The address is blocked: an earlier email to it was refused." %}{% elif refusal == 'rejected' %}{% trans "The email provider did not accept the email." %}{% elif refusal == 'failed' %}{% trans "The email provider could not send the email." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}</p>
+</div>
+
+<p>{% if tried_again %}{% trans "The store tries again every morning. If this goes on, contact support." %}{% else %}{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if refusal != 'refused' %} {% trans "If the address is right, contact support." %}{% endif %}{% endif %}</p>
+
+<div class="text-center mt-3 mb-3">
+    <a href="{{ admin_url }}" class="email-button">{% trans "Open it in the admin" %}</a>
+</div>
+{% endblock %}

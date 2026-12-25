@@ -14,16 +14,20 @@ from enum import StrEnum, auto
 from typing import Any
 from uuid import UUID
 
+from django import urls
 from django.utils.translation import gettext, gettext_noop
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
 from core.utils.i18n import get_user_language
+from core.utils.tenant_urls import get_tenant_api_base_url
 from emails.declare import customer_email, staff_email
 from emails.gates import FeatureGate
+from emails.models import EmailLog
 from emails.recipients import Recipient
+from emails.status import Status
 from emails.types import RenderEnv
-from giftcard import receipt_documents
+from giftcard import delivery, receipt_documents
 from giftcard.enum import (
     GiftCardDisputeStatus,
     GiftCardPurchaseStatus,
@@ -47,6 +51,14 @@ class GiftCardWithdrawalAlert:
     again: bool
 
 
+@dataclass(frozen=True, slots=True)
+class GiftCardNotDelivered:
+    """A gift card whose recipient's address refuses its email."""
+
+    card: GiftCard
+    refusal: delivery.Refusal
+
+
 class GiftCardReversalReason(StrEnum):
     """What went wrong with a purchase's payment, and what the amount of its
     :class:`GiftCardReversal` is."""
@@ -57,6 +69,8 @@ class GiftCardReversalReason(StrEnum):
     DISPUTED = auto()
     #: A dispute was won; the amount is what the buyer is still to be paid.
     DISPUTE_WON = auto()
+    #: The provider won a dispute that staff had recorded as lost.
+    WON_AFTER_LOSS = auto()
     #: A refund of the amount failed.
     REFUND_FAILED = auto()
 
@@ -68,6 +82,8 @@ class GiftCardReversal:
     purchase: GiftCardPurchase
     reason: GiftCardReversalReason
     amount: Decimal
+    #: What orders used of its card and have not given back.
+    used: Decimal
 
 
 def _card(card: GiftCard, env: RenderEnv) -> dict[str, Any]:
@@ -76,6 +92,42 @@ def _card(card: GiftCard, env: RenderEnv) -> dict[str, Any]:
         "card": card,
         "balance": card.balance,
     }
+
+
+def _refused(log: EmailLog, reported: Status) -> None:
+    """The provider reported on a card's email. A complaint is no refusal:
+    the recipient has it."""
+    match reported:
+        case Status.BOUNCED:
+            delivery.record_refusal(log.uuid, delivery.Refusal.REFUSED)
+        case Status.PROVIDER_SUPPRESSED:
+            delivery.record_refusal(log.uuid, delivery.Refusal.SUPPRESSED)
+        case Status.FAILED:
+            delivery.record_failure(log.uuid)
+
+
+def _not_delivered(
+    alert: GiftCardNotDelivered, env: RenderEnv
+) -> dict[str, Any]:
+    """Names the card by its number, never by its code."""
+    card = alert.card
+    return {
+        "site": tenant_site_name(),
+        "card": card,
+        "refusal": alert.refusal.value,
+        "tried_again": alert.refusal is delivery.Refusal.FAILED
+        and delivery.is_swept(card),
+        "admin_url": get_tenant_api_base_url()
+        + urls.reverse("admin:giftcard_giftcard_change", args=[card.pk]),
+    }
+
+
+def _sample_not_delivered(env: RenderEnv) -> GiftCardNotDelivered:
+    card = _sample_card(env)
+    card.pk = 34
+    card.recipient_email = "recipient@example.com"
+    card.purchase = _sample_purchase(env)
+    return GiftCardNotDelivered(card, delivery.Refusal.REFUSED)
 
 
 def _purchase(purchase: GiftCardPurchase, env: RenderEnv) -> dict[str, Any]:
@@ -225,6 +277,8 @@ def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
             headline = gettext("Gift card payment disputed")
         case GiftCardReversalReason.DISPUTE_WON:
             headline = gettext("Gift card dispute closed: pay the buyer")
+        case GiftCardReversalReason.WON_AFTER_LOSS:
+            headline = gettext("Gift card dispute won after all")
         case GiftCardReversalReason.LOST:
             headline = gettext(
                 "Gift card spent before its payment was reversed"
@@ -238,6 +292,8 @@ def _reversal(alert: GiftCardReversal, env: RenderEnv) -> dict[str, Any]:
         # What the reason's sentence names; no money when nothing is due.
         "sum": Money(alert.amount, purchase.amount.currency),
         "is_due": alert.amount > 0,
+        "used": Money(alert.used, purchase.amount.currency),
+        "is_used": alert.used > 0,
         "dispute_open": purchase.dispute_status == GiftCardDisputeStatus.OPEN,
         "dispute_lost": purchase.dispute_status == GiftCardDisputeStatus.LOST,
         # Reversed by refunds or a dispute: its card is empty and blocked.
@@ -253,6 +309,7 @@ def _sample_reversal(env: RenderEnv) -> GiftCardReversal:
         ),
         GiftCardReversalReason.LOST,
         Decimal("20.00"),
+        used=Decimal("20.00"),
     )
 
 
@@ -271,6 +328,22 @@ customer_email(
     sample=_sample_card,
     recipients=_card_recipient,
     gates=(_gift_cards,),
+    on_refusal=_refused,
+)
+# Not gated on the gift cards feature: a bounce can be reported after the
+# store switched it off, and this is told once.
+staff_email(
+    "team.giftcard_not_delivered",
+    area="team",
+    title=_("Gift card not delivered"),
+    description=_(
+        "Tells the store's staff that the recipient's address refuses a gift "
+        "card's email, so that they correct it."
+    ),
+    templates=f"{TEMPLATE_DIR}/gift_card_not_delivered",
+    subject=gettext_noop("[{site}] A gift card did not reach its recipient"),
+    build_context=_not_delivered,
+    sample=_sample_not_delivered,
 )
 customer_email(
     "giftcard.purchase_receipt",

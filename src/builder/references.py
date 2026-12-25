@@ -37,6 +37,7 @@ from core.utils.ids import MAX_ID
 from page_config.models import ContentPage
 from product.models.category import ProductCategory
 from product.models.product import Product
+from promotion.models import Promotion
 from user.models.subscription import SubscriptionTopic
 
 # The services import this module (through the validation): resolved on use.
@@ -52,8 +53,8 @@ _MAX_NAME = 64  # a page or content page slug, as ``BuilderReference.target``
 
 def accepts_value(kind: str, value: Any) -> bool:
     """Whether ``value`` has the shape of a ``kind`` reference: a numeric
-    id for products, categories, blog posts and categories and media; a
-    non-empty name otherwise. ``False`` for a kind that is not one."""
+    id for every record but a page and a content page, which are a
+    non-empty name. ``False`` for a kind that is not one."""
     if kind not in ReferenceKind.values:
         return False
     if kind in {
@@ -62,6 +63,7 @@ def accepts_value(kind: str, value: Any) -> bool:
         ReferenceKind.BLOG_CATEGORY,
         ReferenceKind.BLOG_POST,
         ReferenceKind.TOPIC,
+        ReferenceKind.PROMOTION,
         ReferenceKind.MEDIA,
     }:
         return (
@@ -92,6 +94,12 @@ def _blog_posts() -> QuerySet[Any]:
 def _topics() -> QuerySet[Any]:
     """A topic the newsletter form may subscribe a visitor to."""
     return SubscriptionTopic.objects.newsletters()
+
+
+def _promotions() -> QuerySet[Any]:
+    """An offer whose code a page may show. A page names the offer, never a
+    code, so a personal, single-use or switched-off code cannot be on one."""
+    return Promotion.objects.live().with_public_code()
 
 
 def _content_pages() -> QuerySet[Any]:
@@ -142,6 +150,7 @@ VISIBLE: dict[str, Callable[[], QuerySet[Any]]] = {
     ReferenceKind.CONTENT_PAGE: _content_pages,
     ReferenceKind.PAGE: _pages,
     ReferenceKind.TOPIC: _topics,
+    ReferenceKind.PROMOTION: _promotions,
 }
 
 #: The field a kind of reference is named by in the store (everything else

@@ -50,6 +50,7 @@ from order.models.stock_reservation import StockReservation
 from product import signals as product_signals
 from product.models import Product
 from product.models.review import ProductReview
+from product.pricing.service import sync_product_prices
 from promotion.models.redemption import PromotionRedemption
 
 #: Everything a visitor can create while signed in as a shared account.
@@ -409,6 +410,7 @@ def _refresh_restocked(product_ids) -> None:
     """What a save of these products' stock does for the storefront, for
     stock the reset wrote with ``update()``, which sends no ``post_save``.
 
+    The price records learn which of them can be bought again.
     Their search documents are rebuilt (they hold ``stock`` and
     ``in_stock``, so a product sold out and put back stayed filtered out
     of in-stock listings until the 02:00 sync, ~22 hours later), every
@@ -419,6 +421,7 @@ def _refresh_restocked(product_ids) -> None:
     ids = sorted(set(product_ids))
     if not ids:
         return
+    sync_product_prices(ids)
     product_signals.reindex_products_by_pk(ids)
     for code in invalidation.surfaces_invalidated_by(Product):
         invalidation.mark_surface_stale(code)

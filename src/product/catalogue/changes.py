@@ -479,7 +479,10 @@ def save_values(
             )
             product.stock = stock
 
-    if returns:
+    # One that sells out has the new price while nobody can buy it: the price
+    # record must not hold it as offered.
+    stock_first = returns or stock == 0
+    if stock_first:
         move_stock()
     if others:
         product.changed_by_id = staff_id
@@ -492,5 +495,5 @@ def save_values(
             ]
         )
         _write_rows(product, others, specs)
-    if not returns:
+    if not stock_first:
         move_stock()

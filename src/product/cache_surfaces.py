@@ -56,6 +56,9 @@ SURFACES = (
             # ``post_save`` on ``product.Product``) or
             # ``sync_product_prices`` (``mark_surface_stale``).
             "product-price-history",
+            # The offers of a product leave out the ones its recorded price
+            # holds (``promotion.product_offers``), so they follow it.
+            "ProductPromotionList",
             "ProductAttributeViewSet",
             "ProductAttributeValueViewSet",
             "SearchProductViewSet",

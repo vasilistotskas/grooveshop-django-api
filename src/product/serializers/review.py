@@ -8,6 +8,7 @@ from rest_framework import serializers
 
 from core.api.schema import generate_schema_multi_lang
 from core.utils.serializers import TranslatedFieldExtended
+from product import review_answers
 from product import tasks as product_tasks
 from product.emails import alert_product_name
 from product.enum.review import RateEnum, ReviewStatus
@@ -267,7 +268,9 @@ class ProductReviewWriteSerializer(
         emailed once per entry into ``NEW``: on create and on that reset.
 
         Whether to be told of the store's answer is the customer's own
-        choice: from anybody else it is dropped.
+        choice: from anybody else it is dropped. Turning it on is a new
+        consent to that email (``review_answers.renew_consent``), saved with
+        the review or not at all: the view holds the transaction.
         """
         if self.instance is not None and not wrote(
             self.context["request"].user, self.instance
@@ -277,7 +280,14 @@ class ProductReviewWriteSerializer(
         resubmitted = not created and self._owner_changed_the_content()
         if resubmitted:
             kwargs["status"] = ReviewStatus.NEW
+        account = (
+            review_answers.lock_customer(self.context["request"].user.pk)
+            if self._turns_the_notice_on()
+            else None
+        )
         review = super().save(**kwargs)
+        if account is not None:
+            review_answers.renew_consent(account, review)
         if created or resubmitted:
             dispatch_on_commit(
                 product_tasks.send_review_pending_alert,
@@ -287,6 +297,17 @@ class ProductReviewWriteSerializer(
                 },
             )
         return review
+
+    def _turns_the_notice_on(self) -> bool:
+        """Whether the customer asks now to be told of an answer. One that
+        was on already is no new choice, whatever the request repeats; a
+        review they were told of has no more to tell."""
+        if not self.validated_data.get("notify_on_answer"):
+            return False
+        review = self.instance
+        return review is None or (
+            not review.notify_on_answer and review.answer_notified_at is None
+        )
 
     def _owner_changed_the_content(self) -> bool:
         review = self.instance

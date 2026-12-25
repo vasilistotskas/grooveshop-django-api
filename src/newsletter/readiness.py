@@ -4,6 +4,7 @@ page."""
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from django.conf import settings
@@ -46,10 +47,11 @@ def _missing_main_text(campaign: NewsletterCampaign) -> list[str]:
     ]
 
 
-def _missing_translations(campaign: NewsletterCampaign) -> list[str]:
-    """The languages subscribers read that the campaign is not written in:
+def _missing_translations(
+    campaign: NewsletterCampaign, readers: Mapping[str, int]
+) -> list[str]:
+    """The languages *readers* read that the campaign is not written in:
     they get the store's main one."""
-    readers = subscriber_languages(campaign.topic)
     default = store_language()
     problems = []
     for language, count in sorted(readers.items()):
@@ -145,6 +147,24 @@ class Readiness:
 
 def readiness(campaign: NewsletterCampaign) -> Readiness:
     """What the campaign lacks, in the language of the person reading."""
+    return Readiness(
+        blockers=blockers_of(campaign),
+        warnings=warnings_of(campaign, subscriber_languages(campaign.topic)),
+    )
+
+
+def warnings_of(
+    campaign: NewsletterCampaign, readers: Mapping[str, int]
+) -> list[str]:
+    """``Readiness.warnings``, for the topic's *readers* by language
+    (``audience.subscriber_languages``)."""
+    return _missing_translations(campaign, readers) + _product_warnings(
+        campaign
+    )
+
+
+def blockers_of(campaign: NewsletterCampaign) -> list[str]:
+    """``Readiness.blockers``. Reads no subscriber."""
     found = _missing_main_text(campaign)
     identity = legal_identity.merchant_legal_identity()
     if missing := legal_identity.missing_disclosure_fields(identity):
@@ -167,7 +187,4 @@ def readiness(campaign: NewsletterCampaign) -> Readiness:
                 "your domain."
             )
         )
-    return Readiness(
-        blockers=found + _too_long(campaign),
-        warnings=_missing_translations(campaign) + _product_warnings(campaign),
-    )
+    return found + _too_long(campaign)

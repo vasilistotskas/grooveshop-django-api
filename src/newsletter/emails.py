@@ -9,9 +9,11 @@ that topic (``docs/emails/sending.md``).
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from django import urls
 from django.conf import settings
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
 
@@ -23,7 +25,11 @@ from emails.models import EmailLog
 from emails.status import Status
 from emails.types import MarketingBasis, RenderEnv
 from newsletter.mail import campaign_context
-from newsletter.models import NewsletterCampaign, PauseReason
+from newsletter.models import (
+    NewsletterCampaign,
+    NotStartedReason,
+    PauseReason,
+)
 from product.models import Product
 from tenant.credentials import tenant_site_name
 from user.models import SubscriptionTopic
@@ -77,6 +83,14 @@ def _may_have_left(log: EmailLog) -> bool:
     return outcomes.may_have_left(log)
 
 
+def _delivered(log: EmailLog) -> None:
+    outcomes.record_delivery(log)
+
+
+def _unsubscribed(mail_uuid: UUID) -> None:
+    outcomes.record_unsubscribe(mail_uuid)
+
+
 def _sample(env: RenderEnv) -> NewsletterCampaign:
     """A made-up campaign showing the store's own newest products, so its
     owner sees the email with their own."""
@@ -121,6 +135,8 @@ CAMPAIGN = marketing_email(
     recipients=lambda campaign: [],
     on_refusal=_refused,
     may_have_left=_may_have_left,
+    on_delivered=_delivered,
+    on_unsubscribe=_unsubscribed,
     gates=(FeatureGate(feature="newsletter", label=_("Newsletter feature")),),
 )
 
@@ -180,6 +196,50 @@ PAUSE_ADVICE = {
 }
 
 
+NOT_STARTED_KEY = "team.campaign_not_started"
+
+#: What the store can do about each thing that kept a scheduled campaign from
+#: starting. It is a draft again, whatever it was.
+NOT_STARTED_ADVICE = {
+    NotStartedReason.INCOMPLETE: _(
+        "Open the campaign: its page says what is missing. Then send it or "
+        "schedule it again."
+    ),
+    NotStartedReason.STORE_SUSPENDED: _(
+        "Once your store is active again, send the campaign or schedule it "
+        "again."
+    ),
+    NotStartedReason.SWITCHED_OFF: _(
+        "Switch the newsletter and its email on again, then send the campaign "
+        "or schedule it again."
+    ),
+    NotStartedReason.TOPIC_CLOSED: _(
+        "Make the topic active again, with a newsletter or marketing "
+        "category, or choose another one. Then send the campaign or schedule "
+        "it again."
+    ),
+    NotStartedReason.NO_READERS: _(
+        "Choose a topic that has subscribers, then send the campaign or "
+        "schedule it again."
+    ),
+    NotStartedReason.ANOTHER_SENDING: _(
+        "One campaign is sent at a time, and this one waited an hour for the "
+        "other to end. If its text still holds, send it or schedule it again "
+        "once the other has ended."
+    ),
+    NotStartedReason.MISSED: _(
+        "We did not send it late, because its text may no longer hold. If it "
+        "does, send it or schedule it again."
+    ),
+}
+
+
+def _admin_url(campaign: NewsletterCampaign) -> str:
+    return get_tenant_api_base_url() + urls.reverse(
+        "admin:newsletter_newslettercampaign_change", args=[campaign.pk]
+    )
+
+
 def _paused(campaign: NewsletterCampaign, env: RenderEnv) -> dict[str, Any]:
     reason = PauseReason(campaign.pause_reason)
     return {
@@ -187,11 +247,31 @@ def _paused(campaign: NewsletterCampaign, env: RenderEnv) -> dict[str, Any]:
         "campaign": str(campaign),
         "reason": reason.label,
         "what_to_do": PAUSE_ADVICE[reason],
-        "admin_url": get_tenant_api_base_url()
-        + urls.reverse(
-            "admin:newsletter_newslettercampaign_change", args=[campaign.pk]
-        ),
+        "admin_url": _admin_url(campaign),
     }
+
+
+def _not_started(
+    campaign: NewsletterCampaign, env: RenderEnv
+) -> dict[str, Any]:
+    reason = NotStartedReason(campaign.not_started_reason)
+    return {
+        "site": tenant_site_name(),
+        "campaign": str(campaign),
+        "scheduled_for": campaign.scheduled_for,
+        "reason": reason.label,
+        "what_to_do": NOT_STARTED_ADVICE[reason],
+        "admin_url": _admin_url(campaign),
+    }
+
+
+def _not_started_sample(env: RenderEnv) -> NewsletterCampaign:
+    return NewsletterCampaign(
+        pk=1,
+        name="Sample",
+        scheduled_for=timezone.now(),
+        not_started_reason=NotStartedReason.INCOMPLETE,
+    )
 
 
 def _paused_sample(env: RenderEnv) -> NewsletterCampaign:
@@ -211,4 +291,17 @@ staff_email(
     subject=gettext_noop("[{site}] The campaign {campaign} is paused"),
     build_context=_paused,
     sample=_paused_sample,
+)
+
+staff_email(
+    NOT_STARTED_KEY,
+    title=_("A scheduled campaign did not start"),
+    description=_(
+        "Tells your team that a campaign was not sent at its time, why, and "
+        "what to do."
+    ),
+    templates="emails/team/campaign_not_started",
+    subject=gettext_noop("[{site}] The campaign {campaign} did not start"),
+    build_context=_not_started,
+    sample=_not_started_sample,
 )

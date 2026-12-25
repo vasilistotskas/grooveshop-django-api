@@ -46,6 +46,11 @@ CAMPAIGN_MAX_LENGTH = 200
 REFERRER_HOST_MAX_LENGTH = 255
 LANDING_PATH_MAX_LENGTH = 500
 
+#: How the links of a newsletter campaign are tagged (``newsletter.mail``).
+#: Their ``utm_campaign`` starts with the campaign's id and a dash.
+NEWSLETTER_SOURCE = "newsletter"
+NEWSLETTER_MEDIUM = "email"
+
 # GA4's own "Paid Search" / "Paid Social" medium rule, verbatim.
 _PAID_MEDIUM = re.compile(r"^(.*cp.*|ppc|retargeting|paid.*)$")
 

@@ -87,6 +87,11 @@ module (`autodiscover_modules`), then freezes the registry.
   campaign's subscription ends on a bounce or a complaint
   ([`topics.md`](topics.md)); a gift card counts as not delivered on any of the
   others and on a bounce.
+- `on_delivered`: the same, when the provider reports that the recipient's server took
+  the mail.
+- `on_unsubscribe`: called with the uuid of the mail's log row, in the unsubscribe's
+  transaction, when the mail's own link or one-click header is used (a topic mail's
+  token names its mail).
 - `may_have_left`: whether a request with the mail of a `QUEUED` log row may
   have reached the provider though nobody read its answer. An event is applied
   to such a row too. A campaign's batch answers it from its recipient
@@ -217,6 +222,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 |---|---|---|
 | `newsletter.campaign` (`src/newsletter/emails.py`) | a `NewsletterCampaign` ([`newsletter.md`](../newsletter.md)) | **marketing**, `consent`, by topic; `FeatureGate("newsletter")` |
 | `team.campaign_paused` | the `NewsletterCampaign`, to the store's inboxes, when anything but its own team paused it: the reason and what to do | switchable, store staff |
+| `team.campaign_not_started` | the `NewsletterCampaign`, to the store's inboxes, when a scheduled one was not sent at its time: the reason and what to do | switchable, store staff |
 | `user.data_export_ready` | the `UserDataExport` | required (GDPR); `FeatureGate("customer_accounts")` |
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |

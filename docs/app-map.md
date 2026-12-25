@@ -357,7 +357,8 @@ is indexed in Meilisearch.
 
 ### `promotion/`, `giftcard/`, `b2b/`
 
-- `promotion/`: `Promotion`, `PromotionCode`, `PromotionRedemption` and
+- `promotion/`: read [`docs/promotions.md`](promotions.md) before changing what
+  a cart gets. `Promotion`, `PromotionCode`, `PromotionRedemption` and
   `CartPromotionCode`; the rules are evaluated in the `src/promotion/engine/`
   package (`PromotionEngine` in `engine/evaluation.py`, one module per
   seam), and the services that call it are `src/promotion/coupons.py`,
@@ -604,7 +605,7 @@ topic), `CampaignProduct` and `CampaignRecipient`, the campaign mail type
 campaign's states (`src/newsletter/sending.py`) and its batches
 (`src/newsletter/batches.py`), one run of the sender
 (`src/newsletter/delivery.py`) and the day's limit (`src/newsletter/daily.py`), what the provider reports back
-(`src/newsletter/outcomes.py`) and the admin's writing, preview, test and Send pages
+(`src/newsletter/outcomes.py`), what a campaign brought (`src/newsletter/report.py`) and the admin's writing, preview, test and Send pages
 (`src/newsletter/admin.py`). Read
 `docs/newsletter.md`.
 

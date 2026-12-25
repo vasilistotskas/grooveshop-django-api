@@ -16,14 +16,17 @@ from django.db.models import (
     QuerySet,
     Subquery,
     Sum,
+    TextField,
     Value,
     When,
 )
-from django.db.models.functions import Coalesce, Least
+from django.db.models.expressions import Combinable
+from django.db.models.functions import Cast, Coalesce, Concat, Least
 from djmoney.models.fields import MoneyField
 
 from core.managers import OptimizedManager, OptimizedQuerySet
 from core.mixins import SoftDeleteManagerMixin, SoftDeleteQuerySetMixin
+from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
     ORDER_STATUSES_SHIPPING_NOTHING,
@@ -128,6 +131,25 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             Q(status__in=ORDER_STATUSES_SHIPPING_NOTHING)
             | Q(status=OrderStatus.RETURNED)
             | Q(payment_status__in=PAYMENT_STATUSES_KEEPING_NOTHING)
+        )
+
+    def from_campaign(self, campaign_id: int | Combinable) -> Self:
+        """Orders placed in a visit that came from a link of newsletter
+        campaign *campaign_id* (``newsletter.mail.utm_campaign``). The tag is
+        the shopper's to change, so this is a figure, never a proof."""
+        prefix = Concat(
+            Cast(
+                campaign_id
+                if isinstance(campaign_id, Combinable)
+                else Value(campaign_id),
+                TextField(),
+            ),
+            Value("-"),
+        )
+        return self.filter(
+            attribution__source=NEWSLETTER_SOURCE,
+            attribution__medium=NEWSLETTER_MEDIUM,
+            attribution__campaign__startswith=prefix,
         )
 
     def with_purchase_time(self) -> Self:

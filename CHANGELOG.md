@@ -3,6 +3,107 @@
 
 
 
+## v3.354.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(newsletter): a date at the end of a sentence, and a dash for a draft's results ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* fix(newsletter): one query for both campaign alerts, and the privacy text's own wording ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* fix(newsletter): an invalid date confirms no edit, old campaigns show no false zero, and the Send page reads each list once
+
+- A time that is none, posted for a campaign edited since the page was
+  opened, is refused as changed: the page shown again carried the edit as
+  seen. For one that is being sent it says that it has moved on.
+- A campaign started before deliveries and unsubscribes were recorded shows
+  "-" for them, not 0 (counts_results).
+- The Send page read the topic's subscribers three times, and once more for
+  each scheduled campaign. Each topic is read once, and a start no longer
+  reads them for the checks that do not need them.
+- Two starts of a scheduled campaign are raced on two connections. ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* fix(asgi): the warm-up reads only what the store has on (#1391)
+
+A worker's warm-up asked the oldest store for products, reviews, posts and
+comments whatever its switches said. A refused feature logs
+feature_gate:refused, which alerts as a client of ours calling what the
+store does not serve, on every rollout and worker restart.
+
+It now reads the store's features first. The last line counts the reads
+not answered 200, nothing says "done" after the time ran out, and the
+docs say that a read answered with a 500 is an ERROR of django.request. ([`e633c5c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e633c5cb820393767540d155a1cdeaafdb4a0f77))
+
+* fix(product-import): the preview judges a discount in the category its row moves the product to (#1383) ([`5dbbeca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5dbbeca7ba1a2be89487a0e9e27eb60d7c603243))
+
+* fix(product-import): the preview judges a discount in the category its row moves the product to
+
+The warning that a discount will have no earlier price beside it was worked
+out with the promotions of the category the product is in now, while Apply
+uses those of the one its row names. A category the import is still to make
+has the promotions of the nearest one above it. ([`5dbbeca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5dbbeca7ba1a2be89487a0e9e27eb60d7c603243))
+
+* fix(product-import): the preview judges the price of a row that only moves a product to another category ([`5dbbeca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5dbbeca7ba1a2be89487a0e9e27eb60d7c603243))
+
+* fix(indexnow): a page's address follows the builder's new page rule ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
+* fix(product): check one uploaded catalogue file at a time across all stores (#1377)
+
+A check may take 400 MB, and a worker's pod has room for one. The next file waits without a worker, its page says so, and its task comes back. ([`ab57d82`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab57d820936f131d8e08b805bbeb6d082d302b90))
+
+### Chores
+
+* chore(locale): the merged catalogues in their canonical form ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+### Documentation
+
+* docs(indexnow): a renamed page's old address answers a redirect ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
+### Features
+
+* feat(newsletter): schedule a campaign, and see what it brought (#1381) ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* feat(newsletter): schedule a campaign, and see what it brought
+
+A campaign starts by itself at the time picked, after every check of Send, or
+goes back to draft and the store is told: it waits up to an hour for another
+one to end and is never sent later than that. Its page counts who got it, who
+left through its link and the orders that came from its links; who opened or
+clicked is not measured. ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* feat(newsletter): texts, docs and the store's notice for schedules and results ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* feat(indexnow): announce category pages and the page builder's pages (#1373) ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
+* feat(indexnow): announce category pages and the page builder's pages
+
+Only products and posts were announced. A product or blog category is now queued
+when it is made, changed, renamed, moved, hidden or deleted, with the pages of
+the branch that came or went with it, and a page builder release queues the
+pages it changed against the one before it. A renamed product, post or category
+is announced under both addresses, and nothing is while the store feature that
+serves the page is off. ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
+### Performance improvements
+
+* perf(indexnow): a delete of categories reads the store's pages once
+
+It read the whole category table for each category, and queued each page on
+its own. ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
+### Testing
+
+* test(newsletter): the kept totals and the data export hold delivery and unsubscribe ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* test(newsletter): the two-store start patches the check it reads ([`cca0efd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cca0efd39da3c2abd37354faf45c786a795b775e))
+
+* test(indexnow): the two-store test reads the queue without the factory's category ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
+* test(db): the pool watch's tests wait for the pool's connection, not for a clock
+
+The pool makes its connection in a thread of its own, and the fixture's 0.3 s
+wait could run out before it existed on a busy machine. ([`c7f251c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c7f251c136494ee3ca7c2c32d78728daa803520b))
+
 ## v3.353.1 (2026-12-25)
 
 ### Bug fixes

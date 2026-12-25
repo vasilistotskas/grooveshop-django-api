@@ -7,7 +7,10 @@ provider may stop a store's whole account over them, order mail included.
 
 from __future__ import annotations
 
+from uuid import UUID
+
 from django.db import transaction
+from django.utils import timezone
 
 from emails.models import EmailLog
 from emails.status import Status as Reported
@@ -41,6 +44,21 @@ def may_have_left(log: EmailLog) -> bool:
     return CampaignRecipient.objects.filter(
         uuid=log.uuid, attempted_at__isnull=False
     ).exists()
+
+
+def record_delivery(log: EmailLog) -> None:
+    """The recipient's server took *log*'s mail (``EmailType.on_delivered``)."""
+    CampaignRecipient.objects.filter(
+        uuid=log.uuid, delivered_at__isnull=True
+    ).update(delivered_at=timezone.now())
+
+
+def record_unsubscribe(mail_uuid: UUID) -> None:
+    """Somebody unsubscribed through this mail (``EmailType.on_unsubscribe``).
+    Repeating it keeps the first time."""
+    CampaignRecipient.objects.filter(
+        uuid=mail_uuid, unsubscribed_at__isnull=True
+    ).update(unsubscribed_at=timezone.now())
 
 
 def record_refusal(log: EmailLog, reported: Reported) -> None:

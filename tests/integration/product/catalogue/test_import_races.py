@@ -180,7 +180,7 @@ class TestAppliedAsItsWeekEnds:
         assert states(over) == ["APPLIED"]
 
     def test_the_purge_first(self, owner, over, monkeypatch):
-        real, failures, applying = imports.catalogue_report_name, [], []
+        real, failures, applying = purging.catalogue_report_name, [], []
 
         def applied_meanwhile(this):
             applying.append(
@@ -197,7 +197,7 @@ class TestAppliedAsItsWeekEnds:
             assert applying[0].blocked_within(SECONDS)
             return real(this)
 
-        monkeypatch.setattr(imports, "catalogue_report_name", applied_meanwhile)
+        monkeypatch.setattr(purging, "catalogue_report_name", applied_meanwhile)
         assert purging.purge() == {"purged": 1, "stranded": 0}
         applying[0].finish(SECONDS)
 

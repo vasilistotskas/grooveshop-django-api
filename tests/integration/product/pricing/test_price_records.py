@@ -94,7 +94,9 @@ def make_product(vat, category, *, price="100.00", discount="0", **kwargs):
 
 def spells_of(product):
     return list(
-        ProductPriceSpell.objects.filter(product=product).order_by("valid_from")
+        ProductPriceSpell.objects.filter(product=product).order_by(
+            "valid_from", "id"
+        )
     )
 
 

@@ -41,11 +41,12 @@ def from_address_of(email_type: EmailType) -> str:
     of its own when the store named one (``Tenant.newsletter_from_email``, on
     the same verified domain, ``Tenant.clean``): Google asks for one address
     per kind of mail (https://support.google.com/a/answer/81126)."""
-    own = own_sender()
     tenant = bound_tenant()
-    if own and email_type.by_topic and tenant is not None:
-        own = tenant.newsletter_from_email.strip() or own
-    return _named(own)
+    if email_type.by_topic and tenant is not None and own_sender():
+        newsletter = tenant.newsletter_from_email.strip()
+        if newsletter:
+            return _named(newsletter)
+    return from_address()
 
 
 def from_address() -> str:

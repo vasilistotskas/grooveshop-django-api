@@ -115,6 +115,13 @@ has always had there (white on a button, the body's `#333333` for the store's
 name in the header) wherever it reads at 4.5:1, else white, ink or black. A
 hover the text does not read on, or that does not show, is replaced by one that
 does (`hover_of`). The green of the secondary button follows the same rule. The
+footer's link is the primary colour as text: itself where it reads on the
+footer, else moved away from it until it does (`contrast.as_text`), once for the
+light scheme and once for the dark one. A banner's gradient is dark enough for
+its white text from end to end and has its first colour as `background-color`
+before it, since Outlook draws no gradient
+(`tests/integration/core/email/test_email_theme.py` holds every template to it).
+The
 store's sign-in pages and the staff connect pages wear the same colours and the
 same button text (`src/admin/templatetags/store_brand.py`).
 

@@ -184,6 +184,9 @@ _DEFAULT_EMAIL_THEME = {
 #: The body text colour of ``email_base.html``, which the store's name in
 #: the header wears wherever it reads there.
 _EMAIL_TEXT = "#333333"
+#: The footer's ground there, in the light and the dark colour scheme.
+_EMAIL_FOOTER = "#f9fafb"
+_EMAIL_FOOTER_DARK = "#1f2937"
 
 
 def _branded_primary() -> tuple[str, str] | None:
@@ -277,7 +280,9 @@ def tenant_email_theme() -> dict[str, str]:
     (``on_primary``, ``on_secondary``, ``on_header``) by the storefront's
     rule (``builder.contrast.text_on``): a light brand gets dark text, and
     one that white reads on keeps white. A hover the text does not read on
-    is moved until it does (``hover_of``).
+    is moved until it does (``hover_of``). The footer's link is the primary
+    colour as text, moved until it reads on the footer (``link``, and
+    ``link_on_dark`` for a reader in the dark scheme).
 
     The scale holds hex, never a Tailwind colour NAME ("blue", "zinc"),
     so it can go into email CSS without a name→hex table.
@@ -295,6 +300,10 @@ def tenant_email_theme() -> dict[str, str]:
             theme[fill], label, theme[f"{fill}_dark"]
         )
     theme["on_header"] = contrast.text_on(theme["header"], own=_EMAIL_TEXT)
+    theme["link"] = contrast.as_text(theme["primary"], _EMAIL_FOOTER)
+    theme["link_on_dark"] = contrast.as_text(
+        theme["primary"], _EMAIL_FOOTER_DARK
+    )
     return theme
 
 

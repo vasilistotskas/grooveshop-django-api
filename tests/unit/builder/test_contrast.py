@@ -272,3 +272,17 @@ class TestTheTextOnASolidColour:
     )
     def test_the_hover(self, fill, label, own, hover):
         assert contrast.hover_of(fill, label, own) == hover
+
+    @pytest.mark.parametrize(
+        ("color", "ground", "text"),
+        [
+            # It reads: it stays.
+            ("#2563eb", "#f9fafb", "#2563eb"),
+            # Darker on a light ground, lighter on a dark one.
+            ("#7f8a6c", "#f9fafb", "#666e56"),
+            ("#facc15", "#f9fafb", "#8a700c"),
+            ("#0f766e", "#1f2937", "#509b95"),
+        ],
+    )
+    def test_a_colour_as_text(self, color, ground, text):
+        assert contrast.as_text(color, ground) == text

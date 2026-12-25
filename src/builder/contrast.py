@@ -253,6 +253,24 @@ def hover_of(fill: str, label: str, own: str) -> str:
     return _mix(fill, toward, 15)
 
 
+def as_text(color: str, ground: str) -> str:
+    """*color* as text on *ground*: itself where it reads at 4.5:1, else
+    moved away from the ground, by a fifth or as much more as it takes to
+    read. The storefront's ``accentHeadingOn`` (``shared/theme/compile.ts``)
+    moves every accent so; here one that reads keeps its look."""
+    if reads(color, ground):
+        return color
+    toward = BLACK if luminance(ground) > 0.5 else WHITE
+    return next(
+        (
+            moved
+            for percent in range(20, 100)
+            if reads(moved := _mix(color, toward, percent), ground)
+        ),
+        toward,
+    )
+
+
 # sRGB <-> OKLab as CSS Color 4 defines them, with the matrices of its sample
 # code (https://drafts.csswg.org/css-color-4/conversions.js): the storefront's
 # ``shared/utils/oklch.ts``, number for number, so both mix to the same byte.

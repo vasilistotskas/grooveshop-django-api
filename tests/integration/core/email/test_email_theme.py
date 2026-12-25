@@ -23,6 +23,7 @@ Django does before the mail ever leaves — zero client dependency.
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
@@ -109,6 +110,40 @@ class TestNoCssCustomProperties:
         )
 
 
+GRADIENTS = [
+    pytest.param(style, id=f"{path.stem}-{number}")
+    for path in sorted(EMAIL_TEMPLATE_ROOT.rglob("*.html"))
+    for number, style in enumerate(
+        re.findall(
+            r'style="([^"]*linear-gradient[^"]*)"',
+            path.read_text(encoding="utf-8"),
+        )
+    )
+]
+
+
+class TestABannersTextReads:
+    """A gradient under white text ended almost transparent, white on the
+    card's white; and Outlook on Windows and outlook.com draw no gradient,
+    so a banner with nothing else under it was white all over."""
+
+    def test_the_banners_are_found(self):
+        assert len(GRADIENTS) == 9
+
+    @pytest.mark.parametrize("style", GRADIENTS)
+    def test_white_reads_from_end_to_end_and_without_the_gradient(self, style):
+        banner = re.match(
+            r"background-color: (#\w{6}); background: linear-gradient"
+            r"\(135deg, (#\w{6}) 0%, (#\w{6}) 100%\);",
+            style,
+        )
+        assert banner, style
+        solid, start, end = banner.groups()
+        assert solid == start
+        assert contrast.ratio("#ffffff", start) >= 4.5
+        assert contrast.ratio("#ffffff", end) >= 4.5
+
+
 class TestNoLeakedTemplateComments:
     """Django's ``{# … #}`` comment does not span lines.
 
@@ -191,6 +226,9 @@ ORIGINAL_PALETTE = {
     "on_primary": "#ffffff",
     "on_secondary": "#171717",
     "on_header": "#333333",
+    # The blue reads on the footer; it was 2.84:1 on the dark scheme's.
+    "link": "#2563eb",
+    "link_on_dark": "#5e8cf0",
 }
 GREEN = {
     key: value for key, value in ORIGINAL_PALETTE.items() if "secondary" in key
@@ -263,6 +301,8 @@ class TestThemeResolution:
             "on_primary": "#ffffff",
             "header": "#123456",
             "on_header": "#ffffff",
+            "link": "#123456",
+            "link_on_dark": "#7f91a4",
         }
 
     def test_a_sage_brand_gets_dark_text(self, store):
@@ -280,6 +320,8 @@ class TestThemeResolution:
             "on_primary": "#171717",
             "header": FYTEIA_600,
             "on_header": "#171717",
+            "link": "#666e56",
+            "link_on_dark": "#99a189",
         }
 
     @pytest.mark.parametrize(
@@ -297,6 +339,9 @@ class TestThemeResolution:
             ("on_header", "header"),
         ):
             assert contrast.ratio(theme[text], theme[fill]) >= 4.5
+        # The footer's ground in each scheme (``email_base.html``).
+        assert contrast.ratio(theme["link"], "#f9fafb") >= 4.5
+        assert contrast.ratio(theme["link_on_dark"], "#1f2937") >= 4.5
 
     def test_accent_and_status_colours_are_not_read(self, store):
         """What an unchanged store paints depends on its design, which the
@@ -477,5 +522,11 @@ class TestRenderedMailWearsTheStoresColours:
         assert "color: #171717 !important;" in html
         assert "color: #ffffff !important;" not in html
         assert 'font-weight: 700; color: #171717;">' in html
+        links = re.findall(r"\.email-footer a \{\s*color: (#\w{6});", html)
+        assert links == ["#666e56", "#99a189"]
+        grounds = re.findall(
+            r"\.email-footer \{\s*background-color: (#\w{6});", html
+        )
+        assert grounds == ["#f9fafb", "#1f2937"]
         assert ORIGINAL_PALETTE["primary"] not in html
         assert ORIGINAL_PALETTE["header"] not in html

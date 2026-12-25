@@ -256,10 +256,9 @@ the receipt's address; a buyer who was signed in signs in and leaves the email
 empty, because with it the lookup answers the 404 below. The terms are
 `GiftCardPurchase.terms_version`, recorded from the `legalDocuments` the
 purchase request names, the same field, checks and 409 answers as an order's
-(`OrderLegalAcceptanceService.accept`). The field is optional until the
-storefront that sends it is live, and required from the next release on
-(#1336); until then a purchase that names no text records none, and its receipt
-says nothing of terms.
+(`OrderLegalAcceptanceService.accept`). The field is required, as an order's
+is. Purchases made while it was optional have no terms recorded, and their
+receipt says nothing of terms.
 
 The period is the store's own (`max(14, RETURN_WINDOW_DAYS)`, recorded on the
 purchase when it is made), counted from the payment (the card's creation),

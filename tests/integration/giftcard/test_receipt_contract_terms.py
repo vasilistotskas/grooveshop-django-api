@@ -283,9 +283,14 @@ class TestThePurchaseRequest:
             LegalDocumentVersion.objects.in_force("terms", "en")
         )
 
-    def test_a_purchase_that_names_no_text_records_none(self, pay):
-        assert self._post().status_code == status.HTTP_200_OK
-        assert GiftCardPurchase.objects.get().terms_version is None
+    @pytest.mark.parametrize("shown", [{}, {"legalDocuments": None}])
+    def test_a_purchase_that_names_no_text_is_refused(self, pay, shown):
+        response = self._post(**shown)
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert list(response.json()["fields"]) == ["legalDocuments"]
+        assert not GiftCardPurchase.objects.exists()
+        pay.assert_not_called()
 
     def test_a_text_that_changed_refuses_before_anything_is_written(self, pay):
         shown = shown_legal_documents("en")

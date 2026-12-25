@@ -68,6 +68,12 @@ CATALOGUE_IMPORT_MAX_STRINGS = int(
 CATALOGUE_IMPORT_MAX_MEMORY_BYTES = int(
     getenv("CATALOGUE_IMPORT_MAX_MEMORY_BYTES", str(400 * 1024 * 1024))
 )
+# The brands, tags, categories, attributes and values one file may create. Every
+# later import and export reads all of the store's. A file of 20,000 ordinary
+# products needed 4,806.
+CATALOGUE_IMPORT_MAX_NEW_NAMES = int(
+    getenv("CATALOGUE_IMPORT_MAX_NEW_NAMES", "10000")
+)
 CATALOGUE_IMPORT_MAX_ROWS = int(getenv("CATALOGUE_IMPORT_MAX_ROWS", "20000"))
 CATALOGUE_IMPORT_MAX_COLUMNS = int(
     getenv("CATALOGUE_IMPORT_MAX_COLUMNS", "200")

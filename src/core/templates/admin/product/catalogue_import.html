@@ -18,15 +18,19 @@ for itself again.
             {% if job.status == "PENDING" or job.status == "RUNNING" %}
                 {% component "unfold/components/text.html" %}{% blocktrans with done=job.done trimmed %}The file is being read: {{ done }} rows so far. No product changes.{% endblocktrans %}{% endcomponent %}
             {% elif job.status == "APPLYING" %}
-                {% blocktrans asvar progress_title with done=job.done total=this.to_update trimmed %}{{ done }} of {{ total }} products{% endblocktrans %}
+                {% blocktrans asvar progress_title with done=job.done total=this.to_apply trimmed %}{{ done }} of {{ total }} products{% endblocktrans %}
                 {% component "unfold/components/progress.html" with title=progress_title value=percent %}{% endcomponent %}
                 {% component "unfold/components/text.html" with class="mt-4" %}{% trans "You can leave this page: the import goes on." %}{% endcomponent %}
             {% elif job.status == "FAILED" %}
                 {% component "unfold/components/text.html" %}{{ job.get_error_code_display }} {{ this.refusal }}{% endcomponent %}
                 {% if this.applied_at %}{% component "unfold/components/text.html" with class="mt-2" %}{% trans "What was applied before stays." %}{% endcomponent %}{% endif %}
             {% elif job.status == "REVIEW" %}
-                {% if this.to_update %}
-                    {% component "unfold/components/text.html" %}{% blocktrans count counter=this.to_update trimmed %}Nothing has changed yet. The file would change {{ counter }} product.{% plural %}Nothing has changed yet. The file would change {{ counter }} products.{% endblocktrans %}{% endcomponent %}
+                {% if changes_something %}
+                    {% component "unfold/components/text.html" %}
+                        {% trans "Nothing has changed yet." %}
+                        {% if this.to_create %}{% blocktrans count counter=this.to_create trimmed %}The file would create {{ counter }} product.{% plural %}The file would create {{ counter }} products.{% endblocktrans %}{% endif %}
+                        {% if this.to_update %}{% blocktrans count counter=this.to_update trimmed %}The file would change {{ counter }} product.{% plural %}The file would change {{ counter }} products.{% endblocktrans %}{% endif %}
+                    {% endcomponent %}
                 {% else %}
                     {% component "unfold/components/text.html" %}{% trans "The file changes nothing." %}{% endcomponent %}
                 {% endif %}
@@ -35,7 +39,10 @@ for itself again.
             {% elif job.status == "EXPIRED" %}
                 {% component "unfold/components/text.html" %}{% trans "The file was not applied within 7 days, so it was deleted. Upload it again." %}{% endcomponent %}
             {% else %}
-                {% component "unfold/components/text.html" %}{% blocktrans count counter=this.applied trimmed %}{{ counter }} product was changed.{% plural %}{{ counter }} products were changed.{% endblocktrans %}{% endcomponent %}
+                {% component "unfold/components/text.html" %}
+                    {% if this.created %}{% blocktrans count counter=this.created trimmed %}{{ counter }} product was created.{% plural %}{{ counter }} products were created.{% endblocktrans %}{% endif %}
+                    {% if this.applied or not this.created %}{% blocktrans count counter=this.applied trimmed %}{{ counter }} product was changed.{% plural %}{{ counter }} products were changed.{% endblocktrans %}{% endif %}
+                {% endcomponent %}
             {% endif %}
         </div>
     {% endcomponent %}
@@ -55,15 +62,73 @@ for itself again.
         </div>
     {% endif %}
 
-    {% if job.status == "REVIEW" and this.to_update %}
+    {% if named %}
+        {% if this.applied_at %}{% trans "Beside the products" as names_title %}{% else %}{% trans "What the import would also create or rename" as names_title %}{% endif %}
+        {% component "unfold/components/card.html" with title=names_title %}
+            {% if new_names %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% trans names_language as language %}{% blocktrans trimmed %}Each is written as the file has it, as its name in your store's language ({{ language }}).{% endblocktrans %}{% endcomponent %}
+            {% endif %}
+            <div class="overflow-x-auto">
+                <table class="text-left text-sm w-full">
+                    <thead>
+                        <tr class="border-b border-base-200 dark:border-base-800">
+                            <th scope="col" class="px-3 py-2">{% trans "Kind" %}</th>
+                            <th scope="col" class="px-3 py-2">{% trans "Name" %}</th>
+                            <th scope="col" class="px-3 py-2">{% trans "Rows" %}</th>
+                            <th scope="col" class="px-3 py-2">{% trans "Look at" %}</th>
+                            {% if this.applied_at %}<th scope="col" class="px-3 py-2">{% trans "Status" %}</th>{% endif %}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for item in named %}
+                            <tr class="align-top border-b border-base-200 dark:border-base-800">
+                                <td class="px-3 py-2">{{ item.entry.get_kind_display }}</td>
+                                <td class="px-3 py-2">
+                                    <div class="break-words font-medium">{{ item.entry.name }}</div>
+                                    {% for title in item.titles %}
+                                        <div class="break-words">{{ title.heading }}: {% if not title.is_new %}<del>{{ title.before }}</del> → {% endif %}<ins class="no-underline font-semibold">{{ title.after }}</ins></div>
+                                    {% endfor %}
+                                </td>
+                                <td class="px-3 py-2">{{ item.entry.rows }}</td>
+                                <td class="px-3 py-2">
+                                    {% if item.entry.near %}<div class="text-orange-700 dark:text-orange-400">{% blocktrans with near=item.entry.near trimmed %}Close to "{{ near }}". Is it the same?{% endblocktrans %}</div>{% endif %}
+                                    {% if item.entry.is_variant %}<div>{% trans "Shoppers choose a variation by it." %}</div>{% endif %}
+                                    {% if item.without_title %}<div>{% trans "Without a title. Give it one in the variant_group_name columns." %}</div>{% endif %}
+                                </td>
+                                {% if this.applied_at %}<td class="px-3 py-2">{{ item.entry.get_state_display }}</td>{% endif %}
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+            {% if names.paginator.num_pages > 1 %}
+                <nav class="flex gap-4 items-center mt-4 text-sm" aria-label="{% trans 'Pages' %}">
+                    {% if names.has_previous %}<a href="?show={{ shown }}&amp;names={{ names.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
+                    <span>{% blocktrans with number=names.number total=names.paginator.num_pages trimmed %}Page {{ number }} of {{ total }}{% endblocktrans %}</span>
+                    {% if names.has_next %}<a href="?show={{ shown }}&amp;names={{ names.next_page_number }}">{% trans "Next" %}</a>{% endif %}
+                </nav>
+            {% endif %}
+        {% endcomponent %}
+    {% endif %}
+
+    {% if job.status == "REVIEW" and changes_something %}
         {% trans "Apply the changes" as apply_title %}
         {% component "unfold/components/card.html" with title=apply_title %}
+            {% if this.to_create or new_categories %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% if this.publish_new %}{% trans "New products and categories appear in the store at once, but not a product that the file hides." %}{% else %}{% trans "New products and categories stay hidden until you show them." %}{% endif %}{% endcomponent %}
+            {% endif %}
+            {% if sets_stock %}
+                <div role="alert" class="mb-4 px-4 py-3 rounded-default text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400">{% blocktrans count counter=sets_stock trimmed %}The stock of {{ counter }} product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% plural %}The stock of {{ counter }} products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% endblocktrans %}</div>
+            {% endif %}
             {% if this.may_alert %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.may_alert trimmed %}{{ counter }} product drops in price or is back in stock: customers who asked to hear of it get an email.{% plural %}{{ counter }} products drop in price or are back in stock: customers who asked to hear of it get an email.{% endblocktrans %}{% endcomponent %}
             {% endif %}
             {% if needs_owner %}
                 {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
             {% elif may_apply %}
+                {% if this.to_create or named %}
+                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand." %}{% endcomponent %}
+                {% endif %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history." %}{% endcomponent %}
                 <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">
                     {% csrf_token %}
@@ -73,7 +138,7 @@ for itself again.
                             {% blocktrans count counter=this.with_errors trimmed %}Skip the {{ counter }} row with errors{% plural %}Skip the {{ counter }} rows with errors{% endblocktrans %}
                         </label>
                     {% endif %}
-                    {% component "unfold/components/button.html" with submit=1 %}{% blocktrans count counter=this.to_update trimmed %}Change {{ counter }} product{% plural %}Change {{ counter }} products{% endblocktrans %}{% endcomponent %}
+                    {% component "unfold/components/button.html" with submit=1 %}{% if this.to_create %}{% blocktrans count counter=this.to_create trimmed %}Create {{ counter }} product{% plural %}Create {{ counter }} products{% endblocktrans %}{% endif %}{% if this.to_create and this.to_update %} · {% endif %}{% if this.to_update %}{% blocktrans count counter=this.to_update trimmed %}Change {{ counter }} product{% plural %}Change {{ counter }} products{% endblocktrans %}{% endif %}{% if not this.to_apply %}{% trans "Apply" %}{% endif %}{% endcomponent %}
                 </form>
             {% endif %}
         {% endcomponent %}
@@ -100,7 +165,7 @@ for itself again.
                         <div>
                             {% url "admin:product_cataloguejob_not_applied" job.pk as not_applied_url %}
                             {% component "unfold/components/button.html" with href=not_applied_url icon="download" variant="default" %}{% trans "Download what was not applied" %}{% endcomponent %}
-                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans count counter=not_applied trimmed %}{{ counter }} product was not changed, or not in full. Import this file to go on with it.{% plural %}{{ counter }} products were not changed, or not in full. Import this file to go on with them.{% endblocktrans %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans count counter=not_applied trimmed %}{{ counter }} product was not created or changed, or not in full. Import this file to go on with it.{% plural %}{{ counter }} products were not created or changed, or not in full. Import this file to go on with them.{% endblocktrans %}{% endcomponent %}
                         </div>
                     {% endif %}
                     {% if has_before %}
@@ -139,12 +204,13 @@ for itself again.
                                 <td class="px-3 py-2">
                                     <div class="font-medium">{{ item.row.code }}</div>
                                     {% if item.url %}<a href="{{ item.url }}" class="text-primary-600 dark:text-primary-500">{{ item.name|default:item.row.product_id }}</a>{% endif %}
-                                    {% if this.applied_at and item.row.action == "UPDATE" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
+                                    {% if this.applied_at and item.row.action != "ERROR" and item.row.action != "UNCHANGED" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
                                 </td>
                                 <td class="px-3 py-2">
                                     {% for change in item.changes %}
                                         <div class="break-words"><span class="font-medium">{{ change.heading }}:</span>
-                                            {% if change.hidden %}{{ change.hidden }}{% else %}<del>{{ change.before }}</del> → <ins class="no-underline font-semibold">{{ change.after }}</ins>{% endif %}
+                                            {% if change.hidden %}{{ change.hidden }}{% else %}{% if not change.is_new %}<del>{{ change.before }}</del> → {% endif %}<ins class="no-underline font-semibold">{{ change.after }}</ins>{% endif %}
+                                            {% if change.stock_today is not None %}<div{% if item.row.sets_stock %} class="text-red-700 dark:text-red-400"{% endif %}>{% blocktrans with now=change.stock_today trimmed %}Stock today: {{ now }}{% endblocktrans %}</div>{% endif %}
                                         </div>
                                     {% endfor %}
                                 </td>

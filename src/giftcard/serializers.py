@@ -58,13 +58,10 @@ class GiftCardErrorResponseSerializer(serializers.Serializer):
 class GiftCardPurchaseRequestSerializer(ShownLegalDocumentsSerializer):
     """A gift card to buy, and the legal texts its buyer was shown."""
 
-    # Optional until the storefront that sends it is live, then required
-    # (#1336): a purchase that names no text records none
-    # (docs/order/withdrawal.md §7.6).
+    # Declared again for its own words: the parent speaks of an order.
     legal_documents = ShownLegalDocumentSerializer(
         many=True,
         write_only=True,
-        required=False,
         help_text=_(
             "The version of each of the terms of use and the privacy "
             "policy the buyer was shown, each named once. A version that "

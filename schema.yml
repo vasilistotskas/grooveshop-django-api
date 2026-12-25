@@ -45786,6 +45786,7 @@ components:
             * `viva_wallet` - viva_wallet
       required:
       - amount
+      - legalDocuments
       - recipientEmail
     GiftCardPurchaseResponse:
       type: object

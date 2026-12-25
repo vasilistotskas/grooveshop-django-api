@@ -7,7 +7,12 @@ from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
-from product.enum.catalogue import CatalogueRowAction, CatalogueRowState
+from product.enum.catalogue import (
+    CatalogueNameKind,
+    CatalogueNameState,
+    CatalogueRowAction,
+    CatalogueRowState,
+)
 from product.models.catalogue_job import CatalogueJob
 from tenant.staff_actors import StaffActor
 from tenant.storage import TenantPrivateFileSystemStorage
@@ -46,9 +51,26 @@ class CatalogueImport(models.Model):
     refusal = models.TextField(
         _("Why the file was refused"), blank=True, default=""
     )
+    # Chosen at the upload.
+    publish_new = models.BooleanField(
+        _("Show new products in the store"), default=False, db_default=False
+    )
+    create_names = models.BooleanField(
+        _("Create new brands, tags and attribute values"),
+        default=False,
+        db_default=False,
+    )
+    create_structure = models.BooleanField(
+        _("Create new categories and attributes"),
+        default=False,
+        db_default=False,
+    )
     notices = models.JSONField(_("Notices"), default=list)
     rows_total = models.PositiveIntegerField(_("Rows"), default=0)
     # Kept when the rows go with the file.
+    to_create = models.PositiveIntegerField(
+        _("New products"), default=0, db_default=0
+    )
     to_update = models.PositiveIntegerField(_("To change"), default=0)
     unchanged = models.PositiveIntegerField(_("Without a change"), default=0)
     with_errors = models.PositiveIntegerField(_("With errors"), default=0)
@@ -58,6 +80,7 @@ class CatalogueImport(models.Model):
         default=0,
         help_text=_("Products whose price drops or that are back in stock."),
     )
+    created = models.PositiveIntegerField(_("Created"), default=0, db_default=0)
     applied = models.PositiveIntegerField(_("Applied"), default=0)
     partly = models.PositiveIntegerField(_("Changed meanwhile"), default=0)
     failed = models.PositiveIntegerField(_("Failed"), default=0)
@@ -82,6 +105,8 @@ class CatalogueImport(models.Model):
 
     #: The default manager of ``CatalogueImportRow``, narrowed to its rows.
     rows: models.Manager[CatalogueImportRow, CatalogueImportRowQuerySet]
+    #: The same of ``CatalogueImportName``.
+    names: models.Manager[CatalogueImportName, CatalogueImportNameQuerySet]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Catalogue import")
@@ -116,32 +141,47 @@ class CatalogueImport(models.Model):
     @property
     def gone_over(self) -> int:
         """The rows Apply has dealt with, however it went."""
-        return self.applied + self.partly + self.failed
+        return self.created + self.applied + self.partly + self.failed
+
+    @property
+    def to_apply(self) -> int:
+        """The rows Apply has to deal with."""
+        return self.to_create + self.to_update
+
+
+#: The rows that Apply has something to do for.
+_APPLIED_BY = (CatalogueRowAction.CREATE, CatalogueRowAction.UPDATE)
 
 
 class CatalogueImportRowQuerySet(models.QuerySet):
     def waiting(self) -> Self:
         """The rows still to be applied, in the file's order."""
         return self.filter(
-            action=CatalogueRowAction.UPDATE, state=CatalogueRowState.WAITING
+            action__in=_APPLIED_BY,
+            state=CatalogueRowState.WAITING,
         ).order_by("number")
 
     def gone_over(self) -> Self:
         """The rows Apply has dealt with, however it went, in its order."""
         return (
-            self.filter(action=CatalogueRowAction.UPDATE)
+            self.filter(action__in=_APPLIED_BY)
             .exclude(state=CatalogueRowState.WAITING)
             .order_by("number")
         )
 
     def written(self) -> Self:
-        """The rows of which something was changed on the product."""
-        return self.exclude(wrote=[]).order_by("number")
+        """The rows of which something was changed on the product. One that
+        was made had no values before."""
+        return (
+            self.filter(action=CatalogueRowAction.UPDATE)
+            .exclude(wrote=[])
+            .order_by("number")
+        )
 
     def not_written(self) -> Self:
         """The rows of which something was to be changed and was not."""
         return (
-            self.filter(action=CatalogueRowAction.UPDATE)
+            self.filter(action__in=_APPLIED_BY)
             .exclude(state=CatalogueRowState.APPLIED)
             .order_by("number")
         )
@@ -159,7 +199,8 @@ class CatalogueImportRow(models.Model):
     number = models.PositiveIntegerField(_("Row"))
     code = models.CharField(_("Code"), max_length=255, blank=True, default="")
     # Not a relation: the row says what was there, also of a product that is
-    # gone, and a delete of products never waits for it.
+    # gone, and a delete of products never waits for it. Empty for a new
+    # product until it is made.
     product_id = models.BigIntegerField(_("Product"), null=True)
     action = models.CharField(
         _("Action"), max_length=16, choices=CatalogueRowAction.choices
@@ -171,10 +212,17 @@ class CatalogueImportRow(models.Model):
         default=CatalogueRowState.WAITING,
     )
     may_alert = models.BooleanField(_("Can send an alert"), default=False)
+    # The file does not say what the stock was when it was made.
+    sets_stock = models.BooleanField(
+        _("Sets the stock whatever was sold"), default=False, db_default=False
+    )
     # {column: [before, after]}, as cells hold them.
     changes = models.JSONField(_("Changes"), default=dict)
-    # Of the price, its discount and its VAT, what the row leaves as it is
-    # when it changes another of them: {column: value}, as a cell holds it.
+    # {column: before}, of those that name other rows, by their numbers.
+    by_number = models.JSONField(_("Before, by number"), null=True)
+    # When the row changes one of the price, its discount and its VAT, or the
+    # highlights of one language, what it leaves of the others: {column:
+    # value}, as a cell holds it.
     beside = models.JSONField(_("Prices beside the changes"), default=dict)
     # The price with VAT, [before, after], when the row touches it.
     with_vat = models.JSONField(_("Price with VAT"), null=True)
@@ -207,3 +255,58 @@ class CatalogueImportRow(models.Model):
 
     def __str__(self) -> str:
         return f"{self.number}: {self.code}"
+
+
+class CatalogueImportNameQuerySet(models.QuerySet):
+    def waiting(self) -> Self:
+        """The names still to be made, each after what it needs."""
+        return self.filter(state=CatalogueNameState.WAITING).order_by("pk")
+
+
+class CatalogueImportName(models.Model):
+    """A brand, tag, category, attribute, value or group that an uploaded
+    file names and the store does not have, or a group it gives a title."""
+
+    catalogue_import = models.ForeignKey(
+        CatalogueImport,
+        on_delete=models.CASCADE,
+        related_name="names",
+        verbose_name=_("Catalogue import"),
+    )
+    kind = models.CharField(
+        _("Kind"), max_length=16, choices=CatalogueNameKind.choices
+    )
+    # As a cell holds it: a category's whole path, a value with its attribute.
+    name = models.TextField(_("Name"))
+    rows = models.PositiveIntegerField(_("Rows"))
+    # A name the store or the file has that differs only in its accents or
+    # its letter case: most likely what was meant.
+    near = models.TextField(_("Close to"), blank=True, default="")
+    # Of an attribute: products of one group differ by it.
+    is_variant = models.BooleanField(_("Is Variant Axis"), default=False)
+    # Of a group: {language: [before, after]}.
+    titles = models.JSONField(_("Titles"), default=dict, blank=True)
+    state = models.CharField(
+        _("Status"),
+        max_length=16,
+        choices=CatalogueNameState.choices,
+        default=CatalogueNameState.WAITING,
+    )
+    # Not a relation, as ``CatalogueImportRow.product_id``.
+    made_id = models.BigIntegerField(_("Number"), null=True)
+
+    objects = CatalogueImportNameQuerySet.as_manager()
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Name in a catalogue import")
+        verbose_name_plural = _("Names in a catalogue import")
+        ordering = ["pk"]
+        indexes = [
+            models.Index(
+                fields=["catalogue_import", "kind"],
+                name="product_import_name_kind_ix",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.get_kind_display()}: {self.name}"

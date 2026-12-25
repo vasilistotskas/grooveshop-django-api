@@ -309,17 +309,15 @@ class GiftCardViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        terms = None
-        if "legal_documents" in data:
-            try:
-                terms = OrderLegalAcceptanceService.accept(
-                    request, shown=data["legal_documents"]
-                ).terms
-            except (
-                LegalDocumentChangedError,
-                LegalDocumentUnavailableError,
-            ) as error:
-                return legal_document_refusal(error)
+        try:
+            terms = OrderLegalAcceptanceService.accept(
+                request, shown=data["legal_documents"]
+            ).terms
+        except (
+            LegalDocumentChangedError,
+            LegalDocumentUnavailableError,
+        ) as error:
+            return legal_document_refusal(error)
 
         amount = Money(data["amount"], GiftCardService.default_currency())
         purchase = GiftCardPurchase.objects.create(

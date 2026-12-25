@@ -21,6 +21,12 @@ decided in one place:
 - a carrier's pages are listed only while that carrier is active;
 - a badge counts work that is waiting, from one cached query.
 
+The pages of every day (orders, products, reviews, customers) come first,
+under the dashboard. What is off, and the pages opened a few times a year
+(``rare=True``), fold away in the last group of the store's own pages
+(``_fold_away``): still in the menu, still found by the ⌘K palette. A page
+with waiting work is never rare.
+
 Unfold renders one level of sub-navigation: an item with ``items``
 becomes a toggle. A parent left with one child is replaced by that
 child, so nobody opens a menu to find a single link.
@@ -132,7 +138,25 @@ def _count_badge(count: int, variant: str = "default") -> dict[str, Any]:
 
 
 def _off_badge() -> dict[str, Any]:
-    return {"badge": _("Off"), "badge_variant": "default"}
+    return {"badge": _("Off"), "badge_variant": "default", "off": True}
+
+
+def _fold_away(groups: list[Item | None]) -> Item | None:
+    """Take the entries that are off or rare out of *groups* and return them
+    as one folded group, what is rare first."""
+    folded: list[Item | None] = []
+    for group in groups:
+        if group is None:
+            continue
+        entries = group["items"]
+        group["items"] = [
+            item
+            for item in entries
+            if not (item.get("off") or item.get("rare"))
+        ]
+        folded += [item for item in entries if item not in group["items"]]
+    folded.sort(key=lambda item: bool(item and item.get("off")))
+    return _group(_("Rarely used or off"), folded, collapsible=True)
 
 
 def _availability_badge(
@@ -144,8 +168,8 @@ def _availability_badge(
     return _off_badge()
 
 
-def _tool(title: str, icon: str, link: str) -> Item:
-    return {"title": title, "icon": icon, "link": link}
+def _tool(title: str, icon: str, link: str, **extra: Any) -> Item:
+    return {"title": title, "icon": icon, "link": link, **extra}
 
 
 def _link_path(link: Any) -> str:
@@ -220,21 +244,50 @@ def store_sidebar(request: Any) -> list[Item]:
             extra = {**extra, **_off_badge()}
         return _page(request, label, title, icon, **extra)
 
-    sales = _group(
-        _("Sales"),
+    every_day = _group(
+        None,
         [
+            {
+                "title": _("Dashboard"),
+                "icon": "dashboard",
+                "link": reverse("admin:index"),
+            },
             page(
                 "order.Order",
                 _("Orders"),
                 "receipt_long",
                 **_count_badge(counts["pending_orders"], "primary"),
             ),
+            page(
+                "product.Product",
+                _("Products"),
+                "inventory_2",
+                **_count_badge(counts["low_stock"], "warning"),
+            ),
+            page(
+                "product.ProductReview",
+                _("Reviews"),
+                "star_rate",
+                **_count_badge(counts["pending_reviews"]),
+            ),
+            page("user.UserAccount", _("Customers"), "group"),
+        ],
+    )
+
+    sales = _group(
+        _("Sales"),
+        [
             page("order.OrderWithdrawal", _("Withdrawals"), "undo"),
             page("order.Invoice", _("Receipts"), "receipt"),
             page(
                 "order.RetailCredit", _("Credit Documents"), "assignment_return"
             ),
-            page("order.ReturnReceipt", _("Return Receipts"), "move_down"),
+            page(
+                "order.ReturnReceipt",
+                _("Return Receipts"),
+                "move_down",
+                rare=True,
+            ),
             page("cart.Cart", _("Carts"), "shopping_cart"),
             _tool(_("Turnover"), "bar_chart", reverse("admin:turnover"))
             if user.has_perm("order.view_turnover_report")
@@ -249,15 +302,14 @@ def store_sidebar(request: Any) -> list[Item]:
     catalog = _group(
         _("Catalog"),
         [
-            page(
-                "product.Product",
-                _("Products"),
-                "inventory_2",
-                **_count_badge(counts["low_stock"], "warning"),
-            ),
             page("product.ProductCategory", _("Categories"), "category"),
             page("product.Brand", _("Brands"), "verified"),
-            page("product.Manufacturer", _("Manufacturers"), "factory"),
+            page(
+                "product.Manufacturer",
+                _("Manufacturers"),
+                "factory",
+                rare=True,
+            ),
             page("product.CatalogueJob", _("Catalogue files"), "table_view"),
             _menu(
                 _("Attributes"),
@@ -267,6 +319,7 @@ def store_sidebar(request: Any) -> list[Item]:
                     page("product.AttributeValue", _("Attribute Values")),
                     page("product.ProductVariantGroup", _("Variant Groups")),
                 ],
+                rare=True,
                 **_availability_badge(features.state("catalogue")),
             ),
             _menu(
@@ -276,23 +329,17 @@ def store_sidebar(request: Any) -> list[Item]:
                     page("product.ProductImage", _("Product Images")),
                     page("product.ProductCategoryImage", _("Category Images")),
                 ],
+                rare=True,
                 **_availability_badge(features.state("catalogue")),
             ),
-            page("tag.Tag", _("Tags"), "label"),
-            page(
-                "product.ProductReview",
-                _("Reviews"),
-                "star_rate",
-                **_count_badge(counts["pending_reviews"]),
-            ),
+            page("tag.Tag", _("Tags"), "label", rare=True),
         ],
     )
 
     customers = _group(
         _("Customers"),
         [
-            page("user.UserAccount", _("Customers"), "group"),
-            page("user.UserAddress", _("Addresses"), "home"),
+            page("user.UserAddress", _("Addresses"), "home", rare=True),
             page(
                 "contact.Contact",
                 _("Messages"),
@@ -300,7 +347,12 @@ def store_sidebar(request: Any) -> list[Item]:
                 **_count_badge(counts["new_contact_messages"]),
             ),
             page("contact.Feedback", _("Feedback"), "reviews"),
-            page("product.ProductFavourite", _("Favourites"), "favorite"),
+            page(
+                "product.ProductFavourite",
+                _("Favourites"),
+                "favorite",
+                rare=True,
+            ),
             _menu(
                 _("Notifications"),
                 "notifications",
@@ -308,6 +360,7 @@ def store_sidebar(request: Any) -> list[Item]:
                     page("notification.Notification", _("Notifications")),
                     page("notification.NotificationUser", _("Recipients")),
                 ],
+                rare=True,
             ),
             _menu(
                 _("Wholesale"),
@@ -396,11 +449,12 @@ def store_sidebar(request: Any) -> list[Item]:
                 "page_config.LegalDocumentVersion",
                 _("Accepted legal texts"),
                 "gavel",
+                rare=True,
             ),
             # The wording of the storefront itself (buttons, labels, notices),
             # one editor page rather than a model list.
             page("texts.TextOverride", _("Storefront Texts"), "translate"),
-            page("redirects.Redirect", _("Redirects"), "alt_route"),
+            page("redirects.Redirect", _("Redirects"), "alt_route", rare=True),
             # The visual editor lives on the storefront; this signs the
             # person in there with a single-use ticket.
             _tool(
@@ -425,6 +479,7 @@ def store_sidebar(request: Any) -> list[Item]:
                         "builder.BuilderReference", _("Where things are used")
                     ),
                 ],
+                rare=True,
             ),
             _menu(
                 _("Blog"),
@@ -463,7 +518,7 @@ def store_sidebar(request: Any) -> list[Item]:
             ),
             key=lambda p: p.rank,
         )
-        return [page(p.model, str(p.title), p.icon) for p in pages]
+        return [page(p.model, str(p.title), p.icon, rare=p.rare) for p in pages]
 
     shipping = _group(
         _("Shipping"),
@@ -473,6 +528,7 @@ def store_sidebar(request: Any) -> list[Item]:
                 _("Pickup Points"),
                 "location_on",
                 carrier_pages("pickup_points", in_use_only=True),
+                rare=True,
             ),
         ],
     )
@@ -491,7 +547,7 @@ def store_sidebar(request: Any) -> list[Item]:
                 "route",
             ),
             page("shipping.ShippingZone", _("Shipping Zones"), "public"),
-            page("vat.Vat", _("VAT Rates"), "percent"),
+            page("vat.Vat", _("VAT Rates"), "percent", rare=True),
             # Which emails the store sends, with their preview, log and
             # suppression list; one page, not a model list.
             page("emails.EmailSwitch", _("Emails"), "mail"),
@@ -499,10 +555,11 @@ def store_sidebar(request: Any) -> list[Item]:
                 _("Translations"),
                 "translate",
                 reverse("rosetta-file-list-redirect"),
+                rare=True,
             )
             if tenant_scoped_rosetta_access(user)
             else None,
-            _tool(_("Cache"), "cached", reverse("admin:clear-cache"))
+            _tool(_("Cache"), "cached", reverse("admin:clear-cache"), rare=True)
             if user.has_perm("core.purge_cache")
             else None,
         ],
@@ -585,30 +642,19 @@ def store_sidebar(request: Any) -> list[Item]:
         else None
     )
 
-    dashboard = _group(
-        None,
-        [
-            {
-                "title": _("Dashboard"),
-                "icon": "dashboard",
-                "link": reverse("admin:index"),
-            }
-        ],
-    )
+    own = [
+        every_day,
+        sales,
+        catalog,
+        customers,
+        marketing,
+        content,
+        shipping,
+        store_settings,
+    ]
+    rest = _fold_away(own)
     groups = [
-        group
-        for group in (
-            dashboard,
-            sales,
-            catalog,
-            customers,
-            marketing,
-            content,
-            shipping,
-            store_settings,
-            system,
-        )
-        if group
+        group for group in (*own, rest, system) if group and group["items"]
     ]
     _mark_active(request, groups)
     return groups

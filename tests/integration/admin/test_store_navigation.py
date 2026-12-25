@@ -7,6 +7,8 @@ module docstring, plus the site menu that is left to the ops consoles.
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -275,10 +277,7 @@ class TestFeatures:
         )
         assert [str(item["title"]) for item in shipping["items"]] == [
             "ACS Shipments",
-            "ACS vouchers matching no order",
-            "ACS voucher holds",
             "BoxNow Shipments",
-            "Pickup Points",
         ]
         assert menu("Pickup Points") == ["BoxNow Lockers", "ACS Stations"]
         audit = menu("Audit & Logs")
@@ -344,6 +343,111 @@ class TestRoles:
         assert entries["Store Profile"]["link"].endswith(
             f"/tenant/tenant/{tenant.pk}/change/"
         )
+
+
+def _pages(items) -> list[str]:
+    """The page every entry opens, sub-menu entries in place of the menu."""
+    pages: list[str] = []
+    for item in items:
+        if item.get("items"):
+            pages += _pages(item["items"])
+        else:
+            pages.append(resolve(item["link"].split("?")[0]).url_name)
+    return pages
+
+
+#: What each role reached from the menu before its pages were folded away
+#: (django#1416), with every feature on and with every switch off.
+MENU_PAGES = json.loads((Path(__file__).parent / "menu_pages.json").read_text())
+
+
+class TestFoldedAway:
+    """Pages that are off or rare fold away in one group at the end; none of
+    them becomes unreachable."""
+
+    @pytest.fixture
+    def tenant(self, settings_values, carriers):
+        tenant, previous = _bound()
+        yield tenant
+        unbind_store_tenant(previous)
+
+    @pytest.mark.parametrize("switches", ["on", "off"])
+    @pytest.mark.parametrize("role", ["OWNER", "ADMIN", "STAFF"])
+    def test_every_role_reaches_the_pages_it_reached_before(
+        self, tenant, settings_values, switches, role
+    ):
+        if switches == "off":
+            for name in list(settings_values):
+                settings_values[name] = False
+
+        menu = _sidebar(store_staff(tenant, role=TenantMembershipRole[role]))
+        pages = [page for group in menu for page in _pages(group["items"])]
+
+        assert set(MENU_PAGES[f"{switches}/{role}"]) - set(pages) == set()
+        assert len(pages) == len(set(pages))
+
+    def test_the_pages_of_every_day_come_first(self, tenant):
+        first, *_rest = _sidebar(
+            store_staff(tenant, role=TenantMembershipRole.STAFF)
+        )
+
+        assert first["title"] is None
+        assert [str(item["title"]) for item in first["items"]] == [
+            "Dashboard",
+            "Orders",
+            "Products",
+            "Reviews",
+            "Customers",
+        ]
+
+    def test_the_last_group_holds_what_is_rare_then_what_is_off(
+        self, tenant, settings_values
+    ):
+        settings_values["LOYALTY_ENABLED"] = False
+        settings_values["B2B_WHOLESALE_ENABLED"] = False
+
+        *others, last = _sidebar(
+            store_staff(tenant, role=TenantMembershipRole.OWNER)
+        )
+
+        assert str(last["title"]) == "Rarely used or off"
+        assert last["collapsible"] is True
+        assert [str(item["title"]) for item in last["items"]] == [
+            "Return Receipts",
+            "Manufacturers",
+            "Attributes",
+            "Images",
+            "Tags",
+            "Addresses",
+            "Favourites",
+            "Notifications",
+            "Accepted legal texts",
+            "Redirects",
+            "Page builder",
+            "ACS vouchers matching no order",
+            "ACS voucher holds",
+            "Pickup Points",
+            "VAT Rates",
+            "Cache",
+            "Wholesale",
+            "Loyalty Tiers",
+        ]
+        assert not [
+            item["title"]
+            for group in others
+            for item in group["items"]
+            if item.get("badge") == "Off"
+        ]
+
+    def test_a_page_with_a_count_of_waiting_work_is_not_folded(self, tenant):
+        """A count nobody sees is work nobody does."""
+        OrderFactory(num_order_items=0, status=OrderStatus.PENDING)
+        menu = _sidebar(store_staff(tenant, role=TenantMembershipRole.OWNER))
+
+        assert [
+            item["title"] for item in menu[-1]["items"] if "badge" in item
+        ] == ["Attributes", "Images"]
+        assert all(item.get("badge") is None for item in menu[-1]["items"])
 
 
 def test_badges_count_waiting_work(settings_values, carriers):

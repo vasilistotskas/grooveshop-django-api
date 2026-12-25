@@ -64,6 +64,9 @@ class AdminPage:
     # Where it sits among the same section's pages of every carrier:
     # lower first, carriers that tie in the order they registered.
     rank: int = 0
+    # Opened a few times a year: it folds away with the menu's other rare
+    # pages (``admin.navigation``).
+    rare: bool = False
 
 
 @dataclass(frozen=True)

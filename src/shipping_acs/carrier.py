@@ -538,11 +538,13 @@ class AcsCarrier(ShippingCarrierInterface):
                     "shipping_acs.AcsUnrecognisedVoucher",
                     _("ACS vouchers matching no order"),
                     "qr_code",
+                    rare=True,
                 ),
                 AdminPage(
                     "shipping_acs.AcsVoucherHold",
                     _("ACS voucher holds"),
                     "pause_circle",
+                    rare=True,
                 ),
             ),
             pickup_points=(

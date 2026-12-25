@@ -46,6 +46,7 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from product import news
 lazy from product.pricing import service
 
 DISCOUNT_PERCENT_MIN = Decimal("0.0")
@@ -60,6 +61,10 @@ PRICING_DERIVED_FIELDS = (
     "prior_price",
     "reduction_started_at",
 )
+
+#: What shoppers saw last of a product that is off sale: ``product.news``
+#: owns them, as ``product.pricing.service`` does the ones above.
+OFF_SALE_FIELDS = ("off_sale_price", "off_sale_own_price", "off_sale_stock")
 
 
 #: The columns of a product that only the store OWNER may read or write
@@ -270,6 +275,39 @@ class Product(
             "is not reduced."
         ),
     )
+    off_sale_price = models.DecimalField(
+        _("Price When Last On Sale"),
+        max_digits=11,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "What a customer paid as the product went off sale, promotions "
+            "included. Empty while it is on sale."
+        ),
+    )
+    off_sale_own_price = models.DecimalField(
+        _("Own Price When Last On Sale"),
+        max_digits=11,
+        decimal_places=2,
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "The product's price with VAT as it went off sale, without "
+            "promotions. Empty while it is on sale."
+        ),
+    )
+    off_sale_stock = models.PositiveIntegerField(
+        _("Stock When Last On Sale"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "The stock as the product went off sale. Empty while it is on sale."
+        ),
+    )
     # NOT NULL and protected from deletion: a product without a rate would be
     # priced, snapshotted and invoiced at 0%.
     vat = models.ForeignKey(
@@ -350,8 +388,13 @@ class Product(
         history_user_setter=history_user_setter,
         # Derived from price, markdown, VAT and promotions by
         # ``product.pricing.service``; the legal record of prices is
-        # ``ProductPriceSpell``, not this table.
-        excluded_fields=(*PRICING_DERIVED_FIELDS, *COST_PRICE_FIELDS),
+        # ``ProductPriceSpell``, not this table. What shoppers saw last is
+        # bookkeeping of a return to sale (``product.news``).
+        excluded_fields=(
+            *PRICING_DERIVED_FIELDS,
+            *OFF_SALE_FIELDS,
+            *COST_PRICE_FIELDS,
+        ),
     )
 
     points_coefficient = models.DecimalField(
@@ -439,19 +482,32 @@ class Product(
         if update_fields is not None:
             # Read twice below: an iterator would be spent after the first.
             update_fields = kwargs["update_fields"] = list(update_fields)
-        if not service.touches_price(update_fields):
+        prices = service.touches_price(update_fields)
+        if not prices and not news.touches_sale(update_fields):
             super().save(*args, **kwargs)
             return
         with transaction.atomic():
-            plan = service.plan_for_save(self, update_fields)
+            stored = service.stored_product(self)
+            move = news.sale_move(self, stored, update_fields)
+            news.keep_last_seen(self, stored, move)
+            # A return is told at the price recorded with it, so the records
+            # catch up with the promotions running now.
+            plan = (
+                service.plan_for_save(self, stored, update_fields)
+                if prices or move is news.SaleMove.RETURNED
+                else None
+            )
             if update_fields is not None:
                 kwargs["update_fields"] = [
                     *update_fields,
-                    *PRICING_DERIVED_FIELDS,
+                    *(PRICING_DERIVED_FIELDS if plan else ()),
+                    *(OFF_SALE_FIELDS if move else ()),
                 ]
             super().save(*args, **kwargs)
+            if plan is None:
+                return
             service.record_spells([plan])
-            service.signal_lower_price(plan)
+            service.tell_shoppers(plan, stored, move, update_fields)
 
     def clean(self):
         super().clean()

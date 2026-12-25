@@ -349,12 +349,18 @@ def save_changes(
     values, in_the_way = _to_make(product, changes, specs)
     if not values:
         return in_the_way
-    stock_now = product.stock
+    stock_now, was_on_sale = product.stock, product.is_purchasable
     put(product, values, specs)
     # The history row of the save copies the product: its stock changes with
     # ``set_stock``, which writes the one log row of it.
     stock, product.stock = product.stock, stock_now
     moves_stock = values.pop(STOCK, None) is not None
+    # What a product is as it goes back on sale is news to shoppers against
+    # what they saw last (``product.news``), so its stock is there before.
+    returns = product.is_purchasable and not was_on_sale
+    if moves_stock and returns:
+        _set_stock(product, stock, staff_id=staff_id, reason=reason)
+        product.stock = stock
     if values:
         product.changed_by_id = staff_id
         product._change_reason = reason
@@ -369,6 +375,6 @@ def save_changes(
         if "category" in values:
             # A promotion of one of the two categories can end or begin.
             pricing.sync_product_prices([product.pk])
-    if moves_stock:
+    if moves_stock and not returns:
         _set_stock(product, stock, staff_id=staff_id, reason=reason)
     return in_the_way

@@ -9,6 +9,7 @@ from __future__ import annotations
 from agent.actions import (
     blog,
     blog_reads,
+    catalog_products,
     catalog_reads,
     catalog_taxonomy,
     order_reads,
@@ -21,6 +22,7 @@ REGISTRY = Registry(
     (
         *blog.ACTIONS,
         *blog_reads.ACTIONS,
+        *catalog_products.ACTIONS,
         *catalog_reads.ACTIONS,
         *catalog_taxonomy.ACTIONS,
         *order_reads.ACTIONS,

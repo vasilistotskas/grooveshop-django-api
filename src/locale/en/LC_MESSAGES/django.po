@@ -23266,6 +23266,10 @@ msgstr "You're already subscribed to {topic_name}"
 msgid "You're receiving this email because %(user_display)s added your email address to their account on %(SITE_NAME)s."
 msgstr "You're receiving this email because %(user_display)s added your email address to their account on %(SITE_NAME)s."
 
+#, python-format
+msgid "You're receiving this email because somebody is creating an account with your email address on %(SITE_NAME)s. If it was not you, do nothing: without the code no account is made."
+msgstr "You're receiving this email because somebody is creating an account with your email address on %(SITE_NAME)s. If it was not you, do nothing: without the code no account is made."
+
 msgid "You're receiving this email because you or someone else has requested a password reset for your account. It can be safely ignored if you did not request a password reset."
 msgstr "You're receiving this email because you or someone else has requested a password reset for your account. It can be safely ignored if you did not request a password reset."
 

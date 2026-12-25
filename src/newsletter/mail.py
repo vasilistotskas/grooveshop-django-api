@@ -5,7 +5,9 @@ preview, the test and the mail."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Generator, Mapping
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any
 from urllib.parse import (
@@ -43,6 +45,10 @@ from tenant.membership import bound_tenant
 
 class CampaignTextMissing(ValueError):
     """The campaign is not written in the language asked for."""
+
+
+class CouponGone(ValueError):
+    """A coupon of the campaign can no longer be used."""
 
 
 def has_subject(campaign: NewsletterCampaign, language: str) -> bool:
@@ -225,15 +231,24 @@ def _card(
 
 
 def _coupon(block: Block, reading: _Reading) -> dict[str, Any] | None:
-    """The offer's name and code. No price: what a code takes off is the
+    """The offer's name, code and conditions. No price: what a code takes off is the
     basket's to say (``docs/newsletter.md``)."""
     coupon = coupon_of(block.settings["promotion"])
+    now = timezone.now()
+    if _BATCH.get() is not None and (
+        coupon is None or not coupon.holds(now, now)
+    ):
+        raise CouponGone(f"Offer {block.settings['promotion']}")
     if coupon is None:
         return None
     return {
         "name": coupon.name(reading.language),
         "code": coupon.code,
         "last_day": coupon.last_day,
+        "conditions": coupon.conditions(),
+        "terms_url": reading.links.page(
+            get_tenant_frontend_url("/offers", language=reading.language)
+        ),
     }
 
 
@@ -275,10 +290,38 @@ def _shown(
     return shown
 
 
+#: What the mails of the batch being built share, by campaign and language.
+_BATCH: ContextVar[dict[tuple[int, str], dict[str, Any]] | None] = ContextVar(
+    "newsletter_batch", default=None
+)
+
+
+@contextmanager
+def one_batch() -> Generator[None]:
+    """The mails built inside are one batch. What a campaign holds is read
+    once for each language, since only the unsubscribe link differs between
+    its readers; and a coupon that can no longer be used stops the batch
+    (:class:`CouponGone`), where a preview goes on without it."""
+    token = _BATCH.set({})
+    try:
+        yield
+    finally:
+        _BATCH.reset(token)
+
+
 def campaign_context(
     campaign: NewsletterCampaign, env: RenderEnv
 ) -> dict[str, Any]:
-    language = env.language
+    batch = _BATCH.get()
+    if batch is None:
+        return _read(campaign, env.language)
+    key = (campaign.pk, env.language)
+    if key not in batch:
+        batch[key] = _read(campaign, env.language)
+    return batch[key]
+
+
+def _read(campaign: NewsletterCampaign, language: str) -> dict[str, Any]:
     if not has_text(campaign, language):
         raise CampaignTextMissing(
             f"Campaign {campaign.pk} is not written in {language!r}."

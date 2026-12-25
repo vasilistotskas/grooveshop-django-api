@@ -757,6 +757,7 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         form = self.get_form(request, campaign)(
             request.POST, instance=campaign or NewsletterCampaign()
         )
+        form.is_preview = True
         # A name not given yet is no reason to show nothing.
         form.is_valid()
         if "content_editor" in form.errors:

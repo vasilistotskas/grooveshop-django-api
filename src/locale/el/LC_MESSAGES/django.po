@@ -8016,6 +8016,10 @@ msgstr "Υποσέλιδο"
 msgid "Footer text"
 msgstr "Κείμενο υποσέλιδου"
 
+#, python-format
+msgid "For %(count)d or more of its products"
+msgstr "Για %(count)d ή περισσότερα από τα προϊόντα της"
+
 msgid "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
 msgstr "Για 7 ημέρες μπορείτε να αναιρέσετε την εισαγωγή από αυτή τη σελίδα: ό,τι δεν άλλαξε κανείς στο μεταξύ επιστρέφει και οι πωλήσεις μένουν υπολογισμένες. Μια προηγούμενη τιμή που φαινόταν διαγραμμένη δίπλα σε μια έκπτωση μπορεί να μην επιστρέψει μαζί: προκύπτει από το ιστορικό τιμών."
 
@@ -8038,6 +8042,10 @@ msgstr "Για δήλωση που δεν ισχύει. Η κάρτα μπορε
 
 msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice. While the payment is disputed, do not pay the buyer: their bank may return the same money."
 msgstr "Για χρήματα που επιστράφηκαν εκτός του παρόχου πληρωμών. Δεν πληρώνει τίποτα και αδειάζει την κάρτα. Μην το χρησιμοποιήσετε για επιστροφή που έγινε από τον πίνακα του παρόχου: εκείνη κλείνει τη δήλωση μόνη της και, αν την καταγράψετε και εδώ, μετράει δύο φορές. Όσο η πληρωμή αμφισβητείται, μην πληρώσετε τον αγοραστή: η τράπεζά του μπορεί να του επιστρέψει τα ίδια χρήματα."
+
+#, python-format
+msgid "For orders of %(amount)s or more"
+msgstr "Για παραγγελίες από %(amount)s"
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "Για ειδοποιήσεις price_drop: ενεργοποιείται όταν η τιμή του προϊόντος πέσει στο ή κάτω από αυτή την τιμή. Αγνοείται για ειδοποιήσεις επαναδιαθεσιμότητας."
@@ -12303,6 +12311,9 @@ msgstr "Την τιμή κόστους τη βλέπει μόνο ιδιοκτή
 msgid "Only for a customer's first order."
 msgstr "Μόνο για την πρώτη παραγγελία ενός πελάτη."
 
+msgid "Only for a first order"
+msgstr "Μόνο για πρώτη παραγγελία"
+
 msgid "Only for a manufacturer outside the European Union."
 msgstr "Μόνο για κατασκευαστή εκτός Ευρωπαϊκής Ένωσης."
 
@@ -16388,6 +16399,9 @@ msgstr "Δείτε την απάντηση"
 msgid "See the comment in the admin"
 msgstr "Δείτε το σχόλιο στη διαχείριση"
 
+msgid "See the offer's terms"
+msgstr "Δείτε τους όρους της προσφοράς"
+
 msgid "See what an order can move to"
 msgstr "Δείτε πού μπορεί να περάσει μια παραγγελία"
 
@@ -18664,6 +18678,9 @@ msgstr "Η καμπάνια ακυρώθηκε"
 msgid "The campaign was changed since you opened the page. Look at it again before you send it."
 msgstr "Η καμπάνια άλλαξε από τότε που ανοίξατε τη σελίδα. Δείτε την ξανά πριν τη στείλετε."
 
+msgid "The campaign was saved after you opened this page, by somebody else or in another tab. Nothing was saved now. Copy what you wrote, open the campaign again and write it there."
+msgstr "Η καμπάνια αποθηκεύτηκε αφού ανοίξατε αυτή τη σελίδα, από κάποιον άλλο ή σε άλλη καρτέλα. Δεν αποθηκεύτηκε τίποτα τώρα. Αντιγράψτε όσα γράψατε, ανοίξτε ξανά την καμπάνια και γράψτε τα εκεί."
+
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθεί για πληρωμή. Το υπόλοιπό της διατηρείται."
 
@@ -18931,6 +18948,9 @@ msgstr "Το έγγραφο είναι μεγαλύτερο από %(limit)s KB.
 
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "Η αναθεώρηση του πρόχειρου που περιέχει η τρέχουσα δημοσίευση, κενή όταν δεν είναι γνωστή (μετά από επαναφορά, πριν από την πρώτη δημοσίευση). Ένα πρόχειρο με άλλη αναθεώρηση έχει αλλαγές που δεν έχουν δημοσιευτεί."
+
+msgid "The email cannot be built now. A product in it may have no price yet."
+msgstr "Το email δεν μπορεί να φτιαχτεί τώρα. Ίσως κάποιο προϊόν του δεν έχει ακόμη τιμή."
 
 msgid "The email provider could not send the email."
 msgstr "Ο πάροχος email δεν μπόρεσε να στείλει το email."
@@ -19725,6 +19745,10 @@ msgstr "Το άτομο αρνήθηκε τα email marketing εκεί όπου 
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "Το σημείο παραλαβής δεν μπορεί να ελεγχθεί αυτή τη στιγμή. Δοκιμάστε ξανά σε λίγο."
 
+#, python-format
+msgid "The picture of block %(position)d is gone from the store's files. Upload it again."
+msgstr "Η εικόνα του τμήματος %(position)d δεν υπάρχει πια στα αρχεία του καταστήματος. Ανεβάστε την ξανά."
+
 msgid "The picture was not uploaded."
 msgstr "Η εικόνα δεν ανέβηκε."
 
@@ -19777,6 +19801,9 @@ msgstr "Οι πόντοι που θα κέρδιζε ο συνδεδεμένος
 
 msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 msgstr "Τα κείμενα του άρθρου ανά κωδικό γλώσσας: τίτλος, υπότιτλος (το απόσπασμα), κείμενο (HTML) και τα πεδία SEO."
+
+msgid "The preview could not be drawn. Try again."
+msgstr "Η προεπισκόπηση δεν εμφανίστηκε. Δοκιμάστε ξανά."
 
 msgid "The price and the price with VAT do not agree. Change one of them and leave the other empty."
 msgstr "Η τιμή και η τιμή με ΦΠΑ δεν συμφωνούν. Αλλάξτε μία από τις δύο και αφήστε την άλλη κενή."

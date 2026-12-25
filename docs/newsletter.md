@@ -61,7 +61,14 @@ history. Translated: `subject` and `preheader`.
 **Until the next release** the old columns (`body`, `button_label`, `button_url`) and the
 `CampaignProduct` table stay in the database, out of Django's state
 (`newsletter/0010` to `0012`), for the pods still serving. An edit such a pod saves after
-the migration is lost. Rolling back shows a campaign as it was before the blocks.
+the migration is lost.
+
+**While the release with the blocks rolls out, and after a rollback past it, send
+nothing.** An older pod reads the old columns: it sends a campaign as it was before its
+last edits, and pauses one made only of blocks. Before either, pause what is being sent and
+put scheduled campaigns back to draft; go on when every pod knows the blocks. A campaign
+that had left the draft when the migration ran, with no words for its button in one of its
+languages, keeps the button as a link in its text, or that language could not be mailed.
 
 STAFF write drafts; `newsletter.send_campaign` reaches ADMIN and OWNER only, by
 the role rules (`tenant.auth_backends`: STAFF get no custom permission).
@@ -85,7 +92,9 @@ answers none.
   it was read. A price that changes between the draft and the send is the new one, and a
   campaign sent over several days shows each day's. The old price is `prior_price`, shown
   only when a reduction may be announced ([`product-pricing.md`](product-pricing.md)).
-- **A coupon** (`src/newsletter/coupons.py`): the offer's name, its code and its last day.
+- **A coupon** (`src/newsletter/coupons.py`): the offer's name, its code, its last day, its
+  conditions in one line (least amount, least products, first order only) and a link to the
+  offers page, where all its terms are. With the store's offers switched off there is none.
   Only one any shopper may be told of (`Promotion.objects.with_public_code`, the rule of the
   offers page). It never shows a price: what the code takes off is the basket's to say, and a
   code open to everybody is a price reduction under article 6a of Directive 98/6/EC.
@@ -101,6 +110,11 @@ answers none.
   legal identity (`tenant.legal_identity`), its contact address and
   **Unsubscribe**, which opens the storefront's confirm page (Law 3471/2006
   art. 11(4)). The headers carry the one-click unsubscribe (RFC 8058).
+
+**A batch reads once** (`newsletter.mail.one_batch`). What a campaign holds is read once for
+each language of the batch: its readers' mails differ only in the unsubscribe link. A price
+that changes while a batch is built shows from the next one. A coupon that stopped by then
+stops the batch, and the campaign is paused before anybody is mailed.
 
 **One renderer.** `emails.render` draws the preview, the test and the mail. There is no
 archive page; one would call it with no recipient, and would show the prices of the day it
@@ -358,6 +372,8 @@ included, and send themselves a test.
   one card for each, with that type's own fields in the language of the page's tab. The page
   posts them in the order they stand; what is written in the other languages is kept. Up,
   Down and Remove are buttons, and dragging does the same. The preview beside them draws what
-  the page holds, saved or not (`draft_preview_view`).
+  the page holds, saved or not (`draft_preview_view`). A page opened before somebody
+  else's save is refused (`content-seen`, the campaign's `updated_at`): its blocks would
+  take the place of theirs. A picture whose file is gone blocks the send, not a copy.
 - **Start from** (`src/newsletter/starts.py`) on a new campaign: news, new products or an
   offer, with the short texts written and the rest left to fill in.

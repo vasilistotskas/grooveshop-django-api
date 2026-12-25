@@ -1,7 +1,8 @@
 {% load i18n %}
 {# The blocks of a campaign's message (newsletter.editor). static/admin/js/newsletter_blocks.js adds, moves and removes them and draws the preview. #}
-<div data-blocks-editor data-preview-url="{{ preview_url }}" data-language="{{ language }}" class="blocks-editor">
-    <input type="hidden" name="{{ present }}" value="1">
+<div data-blocks-editor data-preview-url="{{ preview_url }}" data-language="{{ language }}" data-preview-failed="{% trans 'The preview could not be drawn. Try again.' %}" class="blocks-editor">
+    <input type="hidden" name="{{ present }}" value="1" data-blocks-present>
+    <input type="hidden" name="{{ seen_name }}" value="{{ seen }}">
     <div class="flex flex-col gap-4">
         <ol data-blocks class="flex flex-col gap-4" x-data x-sort x-sort:config="window.newsletterBlocks.sorting">
             {% for form in editor.forms %}{% include "admin/newsletter/block.html" %}{% endfor %}

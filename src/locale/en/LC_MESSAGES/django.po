@@ -8010,6 +8010,10 @@ msgstr "Footer"
 msgid "Footer text"
 msgstr "Footer text"
 
+#, python-format
+msgid "For %(count)d or more of its products"
+msgstr "For %(count)d or more of its products"
+
 msgid "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
 msgstr "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
 
@@ -8032,6 +8036,10 @@ msgstr "For a statement that does not count. The card can be used again."
 
 msgid "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice. While the payment is disputed, do not pay the buyer: their bank may return the same money."
 msgstr "For money paid back outside your payment provider. Pays nothing, and empties the card. Do not use it for a refund made in your provider's dashboard: that one closes the statement by itself, and recording it here counts it twice. While the payment is disputed, do not pay the buyer: their bank may return the same money."
+
+#, python-format
+msgid "For orders of %(amount)s or more"
+msgstr "For orders of %(amount)s or more"
 
 msgid "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
 msgstr "For price_drop alerts: trigger when the product's price falls to or below this value. Ignored for restock alerts."
@@ -12295,6 +12303,9 @@ msgstr "Only an owner sees the cost price."
 msgid "Only for a customer's first order."
 msgstr "Only for a customer's first order."
 
+msgid "Only for a first order"
+msgstr "Only for a first order"
+
 msgid "Only for a manufacturer outside the European Union."
 msgstr "Only for a manufacturer outside the European Union."
 
@@ -16379,6 +16390,9 @@ msgstr "See the answer"
 msgid "See the comment in the admin"
 msgstr "See the comment in the admin"
 
+msgid "See the offer's terms"
+msgstr "See the offer's terms"
+
 msgid "See what an order can move to"
 msgstr "See what an order can move to"
 
@@ -18660,6 +18674,9 @@ msgstr "The campaign was cancelled"
 msgid "The campaign was changed since you opened the page. Look at it again before you send it."
 msgstr "The campaign was changed since you opened the page. Look at it again before you send it."
 
+msgid "The campaign was saved after you opened this page, by somebody else or in another tab. Nothing was saved now. Copy what you wrote, open the campaign again and write it there."
+msgstr "The campaign was saved after you opened this page, by somebody else or in another tab. Nothing was saved now. Copy what you wrote, open the campaign again and write it there."
+
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "The card can no longer be used to pay. Its balance is kept."
 
@@ -18927,6 +18944,9 @@ msgstr "The document is larger than %(limit)s KB."
 
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
+
+msgid "The email cannot be built now. A product in it may have no price yet."
+msgstr "The email cannot be built now. A product in it may have no price yet."
 
 msgid "The email provider could not send the email."
 msgstr "The email provider could not send the email."
@@ -19721,6 +19741,10 @@ msgstr "The person refused marketing email where the store took this address: at
 msgid "The pickup point cannot be checked right now. Try again in a moment."
 msgstr "The pickup point cannot be checked right now. Try again in a moment."
 
+#, python-format
+msgid "The picture of block %(position)d is gone from the store's files. Upload it again."
+msgstr "The picture of block %(position)d is gone from the store's files. Upload it again."
+
 msgid "The picture was not uploaded."
 msgstr "The picture was not uploaded."
 
@@ -19773,6 +19797,9 @@ msgstr "The points the signed-in customer would earn per product, for every list
 
 msgid "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
 msgstr "The post's texts by language code: title, subtitle (the excerpt), body (HTML) and the SEO fields."
+
+msgid "The preview could not be drawn. Try again."
+msgstr "The preview could not be drawn. Try again."
 
 msgid "The price and the price with VAT do not agree. Change one of them and leave the other empty."
 msgstr "The price and the price with VAT do not agree. Change one of them and leave the other empty."

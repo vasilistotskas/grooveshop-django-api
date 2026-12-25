@@ -28,6 +28,8 @@ https://shop.example/products/700002/earbuds-700002?utm_source=newsletter&utm_me
 Ανοιξιάτικη
 Κωδικός: SPRING10
 Ισχύει έως 31/12/2026.
+Για παραγγελίες από 50,00 € · Μόνο για πρώτη παραγγελία.
+Δείτε τους όρους της προσφοράς: https://shop.example/offers?utm_source=newsletter&utm_medium=email&utm_campaign=42-spring-offers
 
 Στο κατάστημα: https://shop.example/offers?utm_source=newsletter&utm_medium=email&utm_campaign=42-spring-offers
 

@@ -340,7 +340,7 @@
     
 <style>
     .campaign-body img { max-width: 100% !important; height: auto !important; }
-    .campaign-body a, .campaign-alt a, a.campaign-product { color: #2563eb; }
+    .campaign-body a, .campaign-alt a, .campaign-coupon a, a.campaign-product { color: #2563eb; }
     .campaign-body ul, .campaign-body ol { margin: 0 0 16px 24px; }
 
     /* Sizes are inline, for programs that drop this block; colours are here,
@@ -355,7 +355,7 @@
     @media (prefers-color-scheme: dark) {
         .campaign-body { color: #d1d5db; }
         .campaign-body h4, .campaign-body h5, .campaign-body h6 { color: #f9fafb; }
-        .campaign-body a, .campaign-alt a, a.campaign-product { color: #5e8cf0; }
+        .campaign-body a, .campaign-alt a, .campaign-coupon a, a.campaign-product { color: #5e8cf0; }
         .campaign-alt, .campaign-grid td { color: #d1d5db; }
         .campaign-coupon { background-color: #1f2937; border-color: #6b7280; color: #d1d5db; }
         .campaign-coupon strong, .campaign-code { color: #f9fafb; }
@@ -446,7 +446,9 @@
         <td align="center" class="campaign-coupon" style="padding: 20px; font-size: 16px; line-height: 1.5; border-radius: 8px;">
             <strong>Spring offer</strong><br>
             Code: <span class="campaign-code" style="font-size: 24px; font-weight: 700; letter-spacing: 2px;">SPRING10</span><br>
-            Valid until Dec. 31, 2026.
+            Valid until Dec. 31, 2026.<br>
+            <span style="font-size: 14px;">For orders of €50.00 or more · Only for a first order.</span><br>
+            <a href="https://shop.example/en/offers?utm_source=newsletter&amp;utm_medium=email&amp;utm_campaign=42-spring-offers" style="font-size: 14px;">See the offer's terms</a>
         </td>
     </tr>
 </table>

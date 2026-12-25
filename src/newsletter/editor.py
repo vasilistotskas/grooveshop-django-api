@@ -35,14 +35,16 @@ from newsletter.blocks import (
     clean_content,
     new_block,
 )
+from newsletter.coupons import showable_offers
 from product.models import Product, ProductImage
-from promotion.models import Promotion
 from tenant.storage import TenantFileSystemStorage
 
 #: Posted once for each block, in order.
 ORDER = "content-block"
 #: Posted with the editor, so that a form without it changes no block.
 PRESENT = "content-editor"
+#: Posted with it: the ``updated_at`` of the campaign the page shows.
+SEEN = "content-seen"
 _POSTED = re.compile(r"^([A-Za-z0-9_-]{1,32}):([a-z_]+)$")
 #: Stands for a new block's id in the copies the page adds.
 NEW_ID = "__new__"
@@ -221,12 +223,7 @@ class CouponForm(BlockForm):
 def _offers(chosen: int | None) -> list[tuple[int | str, str]]:
     """The offers with a public code, those that start later too. The one
     *chosen* stays, or a save would drop it unseen."""
-    offers = (
-        Promotion.objects.filter(is_active=True)
-        .with_public_code()
-        .with_translations()
-        .order_by("-pk")
-    )
+    offers = showable_offers().order_by("-pk")
     names: dict[int, str] = {
         offer.pk: offer.safe_translation_getter("name", any_language=True)
         or offer.slug
@@ -341,6 +338,7 @@ class EditorWidget(forms.Widget):
 
     editor: BlocksEditor
     preview_url: str = ""
+    seen: str = ""
 
     class Media:
         js = ("admin/js/newsletter_blocks.js",)
@@ -367,6 +365,8 @@ class EditorWidget(forms.Widget):
                 "preview_url": self.preview_url,
                 "order": ORDER,
                 "present": PRESENT,
+                "seen_name": SEEN,
+                "seen": self.seen,
                 "language": self.editor.language or get_language(),
             },
         )

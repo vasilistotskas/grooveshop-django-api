@@ -283,6 +283,18 @@ def clean_content(content: Any) -> dict[str, Any]:
     return {"blocks": cleaned}
 
 
+def gone_pictures(content: Mapping[str, Any]) -> list[int]:
+    """The places of the picture blocks whose file is no longer there."""
+    storage = TenantFileSystemStorage()
+    return [
+        position
+        for position, block in enumerate(blocks_of(content), start=1)
+        if block.type.name == "picture"
+        and not block.is_empty
+        and not storage.exists(block.settings["image"])
+    ]
+
+
 def validate_content(content: Any) -> None:
     clean_content(content)
 
@@ -346,6 +358,10 @@ def _measured(values: dict[str, Any]) -> dict[str, Any]:
     # The editor's upload answers with the file's address.
     name = media_name(image) or image
     size = natural_size_of(name, storage)
+    if size is None and {"width", "height"} <= values.keys():
+        # Measured when it was chosen, and gone from the storage since: that
+        # is ``gone_pictures`` to say, or the campaign could not be copied.
+        return {**values, "image": name}
     if size is None:
         raise ValidationError(
             gettext("The picture's file cannot be read. Upload it again."),

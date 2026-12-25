@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from django.utils.translation import gettext
 
 from emails.preview import SAMPLE_RECIPIENT, Preview
@@ -12,6 +14,8 @@ from newsletter.blocks import blocks_of
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import CampaignTextMissing, has_subject
 from newsletter.models import NewsletterCampaign
+
+logger = logging.getLogger(__name__)
 
 
 def preview_campaign(
@@ -28,6 +32,22 @@ def preview_campaign(
         rendered = render(CAMPAIGN, campaign, env)
     except CampaignTextMissing:
         return Preview(subject="", html="", text="", error=missing)
+    except Exception:
+        # The page must say so, not fail: a product that has no price yet.
+        logger.exception(
+            "Campaign %s cannot be previewed",
+            campaign.pk,
+            extra={"campaign_id": campaign.pk},
+        )
+        return Preview(
+            subject="",
+            html="",
+            text="",
+            error=gettext(
+                "The email cannot be built now. A product in it may have no "
+                "price yet."
+            ),
+        )
     return Preview(
         subject=rendered.subject, html=rendered.html, text=rendered.text
     )

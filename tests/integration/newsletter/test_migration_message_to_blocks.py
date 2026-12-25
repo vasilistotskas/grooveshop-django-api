@@ -14,6 +14,7 @@ from emails.render import render
 from emails.types import RenderEnv
 from newsletter.blocks import clean_content
 from newsletter.emails import CAMPAIGN
+from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign
 from tests.integration.newsletter.conftest import campaign_of, shown_product
 
@@ -112,6 +113,69 @@ def test_text_products_and_button_become_blocks_in_that_order(before, topic):
         for part in ("<p>Hi</p>", "700002", "700001", "/offers", ">See<")
     ]
     assert places == sorted(places)
+
+
+@pytest.mark.parametrize("status", ["SCHEDULED", "SENDING", "PAUSED"])
+def test_one_that_has_left_the_draft_is_still_written_in_each_language(
+    before, topic, status
+):
+    """Its English mail had no button, for want of the words. It cannot be
+    edited, so as a block with a text missing it would stop there for good."""
+    campaign = _written_before(
+        before,
+        topic,
+        button_url="https://shop.example/offers?a=1&b=2",
+        texts={
+            "el": ("<p>Γεια</p>", "Δείτε <τα>"),
+            "en": ("<p>Hi</p>", ""),
+        },
+    )
+    NewsletterCampaign.objects.filter(pk=campaign.pk).update(status=status)
+
+    migration.to_blocks(before, None)
+
+    campaign = NewsletterCampaign.objects.get(pk=campaign.pk)
+    [block] = campaign.content["blocks"]
+    assert block["type"] == "text@1"
+    assert block["texts"] == {
+        "el": {
+            "body": "<p>Γεια</p>"
+            '<p><a href="https://shop.example/offers?a=1&amp;b=2" '
+            'rel="noopener noreferrer">Δείτε &lt;τα&gt;</a></p>'
+        },
+        "en": {"body": "<p>Hi</p>"},
+    }
+    assert clean_content(campaign.content) == campaign.content
+    assert (has_text(campaign, "el"), has_text(campaign, "en")) == (True, True)
+
+
+@pytest.mark.parametrize(
+    ("status", "english", "written"),
+    [
+        # Its page names the block, and somebody can fill it in.
+        ("DRAFT", "", (True, False)),
+        ("SENDING", "See", (True, True)),
+    ],
+)
+def test_a_draft_and_a_button_with_all_its_words_keep_the_block(
+    before, topic, status, english, written
+):
+    campaign = _written_before(
+        before,
+        topic,
+        button_url="https://shop.example/offers",
+        texts={"el": ("<p>Γεια</p>", "Δείτε"), "en": ("<p>Hi</p>", english)},
+    )
+    NewsletterCampaign.objects.filter(pk=campaign.pk).update(status=status)
+
+    migration.to_blocks(before, None)
+
+    campaign = NewsletterCampaign.objects.get(pk=campaign.pk)
+    assert [each["type"] for each in campaign.content["blocks"]] == [
+        "text@1",
+        "button@1",
+    ]
+    assert (has_text(campaign, "el"), has_text(campaign, "en")) == written
 
 
 def test_what_the_mail_did_not_show_makes_no_block(before, topic):

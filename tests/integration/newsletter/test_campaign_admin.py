@@ -31,6 +31,7 @@ from tests.integration.newsletter.conftest import (
     campaign_of,
     legal_details,
     order,
+    seen_now,
     show_products,
     started,
     subscriber,
@@ -75,6 +76,7 @@ def _form(topic, *, blocks=(), **fields):
         "subject": "Θέμα",
         "preheader": "",
         "content-editor": "1",
+        "content-seen": seen_now(topic),
         "content-block": [f"{block_id}:{name}" for block_id, name, _ in blocks],
         **fields,
     }

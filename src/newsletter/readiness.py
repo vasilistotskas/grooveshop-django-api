@@ -22,7 +22,12 @@ from emails.sender import own_sender
 from emails.types import RenderEnv
 from newsletter import daily
 from newsletter.audience import Audience
-from newsletter.blocks import blocks_of, lacking, products_of
+from newsletter.blocks import (
+    blocks_of,
+    gone_pictures,
+    lacking,
+    products_of,
+)
 from newsletter.coupons import shown_coupons
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import has_subject, has_text
@@ -165,7 +170,8 @@ def _nobody_meets(audience: Audience) -> list[str]:
 
 
 def _empty_blocks(campaign: NewsletterCampaign) -> list[str]:
-    """The blocks whose picture, link, products or coupon is not chosen."""
+    """The blocks whose picture, link, products or coupon is not chosen, or
+    whose picture is no longer there."""
     return [
         gettext(
             "Block %(position)d (%(title)s) is empty. Fill it in, or remove it."
@@ -173,6 +179,13 @@ def _empty_blocks(campaign: NewsletterCampaign) -> list[str]:
         % {"position": position, "title": block.type.title}
         for position, block in enumerate(blocks_of(campaign.content), start=1)
         if block.is_empty
+    ] + [
+        gettext(
+            "The picture of block %(position)d is gone from the store's "
+            "files. Upload it again."
+        )
+        % {"position": position}
+        for position in gone_pictures(campaign.content)
     ]
 
 

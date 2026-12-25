@@ -12,7 +12,10 @@ from unittest.mock import patch
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone, translation
+from djmoney.money import Money
 from PIL import Image
 
 from emails.recipients import Recipient
@@ -26,9 +29,10 @@ from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign, PauseReason
 from newsletter.readiness import blockers_of
 from newsletter.starts import STARTS, start_content
+from product.models import Product, ProductImage
 from promotion.enum import PromotionTrigger
 from promotion.factories import PromotionCodeFactory, PromotionFactory
-from promotion.models import Promotion
+from promotion.models import Promotion, PromotionCode
 from tenant.storage import TenantFileSystemStorage
 from tests.integration.newsletter.conftest import (
     campaign_of,
@@ -37,10 +41,12 @@ from tests.integration.newsletter.conftest import (
     started,
     subscriber,
 )
+from tests.integration.newsletter.provider import run, state
 from tests.utils.golden import assert_golden
+from tests.utils.store_settings import switch_store_settings
 from user.models.subscription import SubscriptionTopic
 
-pytestmark = pytest.mark.django_db
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("offers_on")]
 
 GOLDEN = Path(__file__).parent / "golden"
 
@@ -75,6 +81,7 @@ def picture():
 
 
 def coupon(code="SPRING10", **fields) -> Promotion:
+    """An offer anyone may use."""
     offer = PromotionFactory(
         **{"trigger": PromotionTrigger.CODE, "is_active": True, **fields}
     )
@@ -97,6 +104,8 @@ def _whole(topic, picture) -> NewsletterCampaign:
     offer = coupon(
         ends_at=datetime(2026, 12, 31, 22, tzinfo=UTC),
         starts_at=None,
+        min_subtotal=Money(50, "EUR"),
+        first_order_only=True,
     )
     campaign.content = {
         "blocks": [
@@ -357,11 +366,51 @@ class TestCoupon:
             CAMPAIGN, self._campaign(topic, offer), _env()
         ).text.split("====")[0]
 
-        assert text.strip().splitlines()[-3:] == [
+        tag = (
+            f"utm_campaign={NewsletterCampaign.objects.get().pk}-spring-offers"
+        )
+        assert text.strip().splitlines()[-4:] == [
             "Spring offer",
             "Code: SPRING10",
             "Valid until Jan. 31, 2027.",
+            (
+                "See the offer's terms: https://shop.example/en/offers"
+                f"?utm_source=newsletter&utm_medium=email&{tag}"
+            ),
         ]
+
+    @pytest.mark.parametrize(
+        ("fields", "line"),
+        [
+            (
+                {
+                    "min_subtotal": Money("50.00", "EUR"),
+                    "min_quantity": 3,
+                    "first_order_only": True,
+                },
+                (
+                    "For orders of €50.00 or more · For 3 or more of its products "
+                    "· Only for a first order."
+                ),
+            ),
+            ({"min_quantity": 1}, None),
+        ],
+    )
+    def test_its_conditions_are_one_line_when_it_has_any(
+        self, topic, fields, line
+    ):
+        campaign = self._campaign(topic, coupon(**fields))
+
+        text = render(CAMPAIGN, campaign, _env()).text
+
+        assert (line in text) if line else ("For " not in text)
+
+    def test_a_store_with_its_offers_off_has_no_coupon(self, topic):
+        campaign = self._campaign(topic, coupon())
+        switch_store_settings(PROMOTIONS_ENABLED=False)
+
+        assert len(self._blockers(campaign)) == 1
+        assert "SPRING10" not in render(CAMPAIGN, campaign, _env()).html
 
     @pytest.mark.parametrize(
         "change",
@@ -431,6 +480,79 @@ class TestCoupon:
 
         assert sending.obstacle(campaign) == PauseReason.COUPON
 
+    def test_one_switched_off_while_the_batch_is_built_mails_nobody(
+        self, topic, sender, resend
+    ):
+        subscriber(topic, "ada@example.test")
+        offer = coupon()
+        campaign = started(
+            topic,
+            sender,
+            content={
+                "blocks": [
+                    new_block("coupon", settings={"promotion": offer.pk})
+                ]
+            },
+        )
+        Promotion.objects.filter(pk=offer.pk).update(is_active=False)
+
+        # The run had looked before it was switched off.
+        with patch("newsletter.sending.obstacle", return_value=None):
+            assert run(campaign) == "paused: COUPON"
+
+        assert resend.requests == []
+        assert state(campaign) == ("PAUSED", "COUPON")
+
+
+def test_a_batch_reads_products_and_coupons_once_for_each_language(
+    topic, sender, resend
+):
+    """Whatever the number of its readers. The mails are the same as those
+    built one by one."""
+    offer = coupon()
+    product = shown_product(campaign_of(topic), 700_001)
+    blocks = [
+        new_block("products", settings={"products": [product.pk]}),
+        new_block("coupon", settings={"promotion": offer.pk}),
+    ]
+    reads = {}
+    for readers in (2, 10):
+        for number in range(readers):
+            subscriber(
+                topic,
+                f"r{readers}-{number}@example.test",
+                language=("el", "en")[number % 2],
+            )
+        campaign = started(topic, sender, content={"blocks": blocks})
+        with CaptureQueriesContext(connection) as queries:
+            assert run(campaign) == "batch sent"
+        statements = [each["sql"] for each in queries.captured_queries]
+        reads[readers] = {
+            table: sum(f'FROM "{table}"' in sql for sql in statements)
+            for table in (
+                Product._meta.db_table,
+                ProductImage._meta.db_table,
+                PromotionCode._meta.db_table,
+            )
+        }
+        NewsletterCampaign.objects.update(status="SENT")
+
+    # The run looks at the coupon once more before it builds anything.
+    assert (
+        reads[2]
+        == reads[10]
+        == {
+            Product._meta.db_table: 2,
+            ProductImage._meta.db_table: 2,
+            PromotionCode._meta.db_table: 3,
+        }
+    )
+    [_first, (_key, messages)] = resend.requests
+    english = next(each for each in messages if "Spring offer" in each["html"])
+    alone = render(CAMPAIGN, campaign, _env("en")).html
+    cut = "You receive this email"
+    assert english["html"].split(cut)[0] == alone.split(cut)[0]
+
 
 @pytest.mark.parametrize("name", STARTS)
 def test_a_starting_point_is_a_document_with_the_same_ids_each_time(name):
@@ -447,6 +569,33 @@ def test_an_unfilled_block_blocks_the_send_by_its_place(topic):
     found = blockers_of(campaign, audience_of(campaign), starts=timezone.now())
 
     assert "Block 1 (Picture) is empty. Fill it in, or remove it." in found
+
+
+def test_a_picture_gone_from_the_files_blocks_the_send_and_not_the_copy(
+    topic, sender, picture
+):
+    campaign = campaign_of(
+        topic,
+        content={
+            "blocks": [
+                new_block(
+                    "picture",
+                    settings={"image": picture},
+                    texts=_both("alt", "Μια ταινία", "A band"),
+                )
+            ]
+        },
+    )
+    TenantFileSystemStorage().delete(picture)
+
+    copy = sending.duplicate(campaign, staff=sender)
+
+    assert copy.content == campaign.content
+    found = blockers_of(copy, audience_of(copy), starts=timezone.now())
+    assert (
+        "The picture of block 1 is gone from the store's files. Upload it "
+        "again."
+    ) in found
 
 
 def test_two_layouts_show_the_same_products(topic):

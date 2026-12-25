@@ -11,6 +11,7 @@ from newsletter.models import NewsletterCampaign
 from tenant.enum import TenantMembershipRole
 from tests.integration.newsletter.conftest import (
     campaign_of,
+    seen_now,
     shown_product,
     started,
     subscriber,
@@ -43,6 +44,7 @@ def _post(topic, *blocks, **fields):
         "subject": "Subject",
         "preheader": "",
         "content-editor": "1",
+        "content-seen": seen_now(topic),
         "content-block": [f"{block_id}:{name}" for block_id, name, _ in blocks],
         **fields,
     }
@@ -88,6 +90,37 @@ def test_a_save_keeps_the_order_posted_and_the_other_language(client, campaign):
         ("a", {"el": {"text": "Ένα"}, "en": {"text": "First"}}),
         ("c", {"en": {"text": "New"}}),
     ]
+
+
+def test_a_page_opened_before_somebody_elses_save_is_refused(client, campaign):
+    """Ada adds a block and saves; Bob saves the page he had open."""
+    opened = client.get(url("change", campaign.pk) + "?language=en")
+    seen = seen_now(campaign.topic)
+    assert f'name="content-seen" value="{seen}"' in opened.content.decode()
+    ada = _post(
+        campaign.topic,
+        ("a", "heading", {"text": "One"}),
+        ("b", "line", {}),
+        ("n", "heading", {"text": "Ada's"}),
+    )
+    bob = _post(campaign.topic, ("a", "heading", {"text": "Bob's"}))
+    address = url("change", campaign.pk) + "?language=en"
+    assert client.post(address, ada).status_code == 302
+    after_ada = _shape(campaign)
+
+    for _press in range(2):
+        page = client.post(address, bob)
+        form = page.context["adminform"].form
+        [error] = form.non_field_errors()
+        assert "saved after you opened this page" in error
+        # What Bob wrote is still on his page, and so is what he had seen.
+        html = page.content.decode()
+        assert "Bob&#x27;s" in html
+        assert f'name="content-seen" value="{seen}"' in html
+    del bob["content-seen"]
+    assert client.post(address, bob).status_code == 200
+
+    assert _shape(campaign) == after_ada
 
 
 def test_a_block_left_out_is_removed_and_a_form_without_them_changes_none(
@@ -148,6 +181,7 @@ def test_a_link_a_mail_may_not_hold_names_its_block(client, campaign):
     assert error.startswith("Block 1 (Button): ")
 
 
+@pytest.mark.usefixtures("offers_on")
 def test_only_offers_with_a_public_code_can_be_picked(client, topic):
     public, personal = coupon("PUBLIC1"), coupon("MINE1")
     personal.codes.update(assigned_to_email="ada@example.test")
@@ -258,6 +292,36 @@ class TestDraftPreview:
             f'data-preview-url="{url("draft_preview")}?language={language}'
             f'&amp;campaign={campaign.pk}"'
         ) in page
+
+    def test_a_product_with_no_price_yet_is_said_and_not_a_failure(
+        self, client, topic, caplog
+    ):
+        product = shown_product(campaign_of(topic), 700_001)
+        type(product).objects.filter(pk=product.pk).update(effective_price=None)
+
+        answer = self._ask(
+            client,
+            topic,
+            ("p", "products", {"products": [product.pk], "per_row": "1"}),
+        )
+
+        assert answer == {
+            "html": "",
+            "note": "The email cannot be built now. A product in it may have "
+            "no price yet.",
+        }
+
+    def test_an_older_page_is_still_previewed(self, client, campaign):
+        """Only a save is refused."""
+        answer = self._ask(
+            client,
+            campaign.topic,
+            ("a", "heading", {"text": "Older"}),
+            campaign=campaign,
+            **{"content-seen": "2020-01-01T00:00:00+00:00"},
+        )
+
+        assert "Older" in answer["html"]
 
     def test_is_for_whoever_may_write_the_campaign(self, client, topic, sender):
         subscriber(topic, "ada@example.test")

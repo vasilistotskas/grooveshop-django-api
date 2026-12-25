@@ -18,7 +18,7 @@ from unfold.widgets import (
 )
 
 from core.utils.i18n import active_language_code
-from newsletter.editor import BlocksEditor, EditorWidget
+from newsletter.editor import SEEN, BlocksEditor, EditorWidget
 from newsletter.models import NewsletterCampaign
 from newsletter.part import Part
 from newsletter.starts import start_content
@@ -122,6 +122,8 @@ class CampaignForm(TranslatableModelForm):
     preview_url = ""
     #: What a new campaign starts from (``newsletter.starts``).
     starting_point = ""
+    #: Whether the page only asks what it would look like, and saves nothing.
+    is_preview = False
 
     content_editor = forms.Field(
         label=_("Blocks"), required=False, widget=EditorWidget
@@ -152,6 +154,33 @@ class CampaignForm(TranslatableModelForm):
         assert isinstance(widget, EditorWidget)
         widget.editor = self.editor
         widget.preview_url = self.preview_url
+        # What was posted stays, so that a second press is refused as well.
+        widget.seen = (
+            self.data.get(SEEN, "")
+            if self.is_bound
+            else self.instance.updated_at.isoformat()
+            if self.instance.pk
+            else ""
+        )
+
+    def _clean_seen(self) -> None:
+        """Refuse a page opened before somebody else's save: its blocks would
+        take the place of theirs. The admin reads the campaign under its lock
+        (``changeform_view``), so two saves at once are told apart too."""
+        if (
+            self.editor.is_posted
+            and self.instance.pk is not None
+            and self.data.get(SEEN) != self.instance.updated_at.isoformat()
+        ):
+            raise ValidationError(
+                gettext(
+                    "The campaign was saved after you opened this page, by "
+                    "somebody else or in another tab. Nothing was saved now. "
+                    "Copy what you wrote, open the campaign again and write "
+                    "it there."
+                ),
+                code="changed",
+            )
 
     def _clean_blocks(self) -> None:
         if not self.editor.is_valid():
@@ -168,6 +197,8 @@ class CampaignForm(TranslatableModelForm):
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or self.cleaned_data
         self._clean_blocks()
+        if not self.is_preview:
+            self._clean_seen()
         picked = {
             condition: cleaned.get(name)
             for condition, name in PART_FIELDS.items()

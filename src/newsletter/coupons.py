@@ -10,10 +10,15 @@ from typing import Any
 
 from django.db.models import Prefetch
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from newsletter.blocks import blocks_of
-from promotion.managers.promotion import publishable_code_q
+from promotion.managers.promotion import (
+    PromotionQuerySet,
+    publishable_code_q,
+)
 from promotion.models import Promotion, PromotionCode
+from tenant.features import feature_on
 
 
 @dataclass(frozen=True, slots=True)
@@ -40,6 +45,24 @@ class Coupon:
         last = self.offer.ends_at - timedelta(microseconds=1)
         return timezone.localtime(last).date()
 
+    def conditions(self) -> list[str]:
+        """What the basket needs for it, each in a few words, in the active
+        language."""
+        found = []
+        if self.offer.min_subtotal is not None:
+            found.append(
+                gettext("For orders of %(amount)s or more")
+                % {"amount": self.offer.min_subtotal}
+            )
+        if (count := self.offer.min_quantity or 1) > 1:
+            found.append(
+                gettext("For %(count)d or more of its products")
+                % {"count": count}
+            )
+        if self.offer.first_order_only:
+            found.append(gettext("Only for a first order"))
+        return found
+
     def holds(self, start: datetime, end: datetime) -> bool:
         """Whether it can be used from *start* to *end*."""
         starts, ends = self.offer.starts_at, self.offer.ends_at
@@ -48,11 +71,23 @@ class Coupon:
         )
 
 
-def coupon_of(promotion_id: int) -> Coupon | None:
-    offer = (
-        Promotion.objects.filter(pk=promotion_id, is_active=True)
+def showable_offers() -> PromotionQuerySet:
+    """The offers a campaign may show, those that start later or ended too:
+    none while the store has its offers switched off, when the checkout takes
+    no code and there is no offers page."""
+    if not feature_on("promotions"):
+        return Promotion.objects.none()
+    return (
+        Promotion.objects.filter(is_active=True)
         .with_public_code()
         .with_translations()
+    )
+
+
+def coupon_of(promotion_id: int) -> Coupon | None:
+    offer = (
+        showable_offers()
+        .filter(pk=promotion_id)
         .prefetch_related(
             Prefetch(
                 "codes",

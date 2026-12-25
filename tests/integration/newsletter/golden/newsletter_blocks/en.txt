@@ -28,6 +28,8 @@ Prices on March 14, 2026.
 Spring offer
 Code: SPRING10
 Valid until Dec. 31, 2026.
+For orders of €50.00 or more · Only for a first order.
+See the offer's terms: https://shop.example/en/offers?utm_source=newsletter&utm_medium=email&utm_campaign=42-spring-offers
 
 To the store: https://shop.example/offers?utm_source=newsletter&utm_medium=email&utm_campaign=42-spring-offers
 

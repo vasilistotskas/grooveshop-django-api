@@ -6,9 +6,18 @@ Written through ``update``, so nothing else of the campaign moves: not its
 blocks is left alone, so a second run changes nothing. An edit the release
 still serving makes afterwards is not carried over; a campaign it is sending
 goes on from the old columns, which stay until the next release.
+
+A language with a text and no words for the button was mailed without the
+button. As blocks it would not be written at all, and a campaign that has left
+the draft cannot be edited: one being sent would stop for good. So there the
+button becomes a link at the end of the text, in each language that has its
+words. A draft keeps the block, and its page names what is missing.
 """
 
 from django.db import migrations
+from django.utils.html import format_html
+
+CONFIRMED = ("SCHEDULED", "SENDING", "PAUSED")
 
 
 def _texts(translations, field, name):
@@ -42,7 +51,21 @@ def to_blocks(apps, schema_editor):
             )
         )
         blocks = []
-        if body := _texts(translations, "body", "body"):
+        body = _texts(translations, "body", "body")
+        label = _texts(translations, "button_label", "label")
+        if (
+            campaign.status in CONFIRMED
+            and campaign.button_url
+            and not body.keys() <= label.keys()
+        ):
+            for language in body.keys() & label.keys():
+                body[language]["body"] += format_html(
+                    '<p><a href="{}" rel="noopener noreferrer">{}</a></p>',
+                    campaign.button_url,
+                    label[language]["label"],
+                )
+            label = {}
+        if body:
             blocks.append(_block(1, "text", {}, body))
         if products:
             blocks.append(
@@ -50,7 +73,6 @@ def to_blocks(apps, schema_editor):
                     2, "products", {"products": products[:12], "per_row": 1}, {}
                 )
             )
-        label = _texts(translations, "button_label", "label")
         if campaign.button_url and label:
             blocks.append(
                 _block(3, "button", {"url": campaign.button_url}, label)

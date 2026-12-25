@@ -168,6 +168,21 @@ def show_products(campaign, *products, per_row=1) -> None:
     campaign.save()
 
 
+@pytest.fixture
+def offers_on(store):
+    """The store has offers: its plan allows them and it switched them on.
+    First of all, since that moves every price."""
+    store.promotions_enabled = True
+    store.save()
+    switch_store_settings(PROMOTIONS_ENABLED=True)
+
+
+def seen_now(topic) -> str:
+    """What the page of the topic's newest campaign carries, opened now."""
+    newest = topic.campaigns.order_by("pk").last()
+    return newest.updated_at.isoformat() if newest else ""
+
+
 def shown_product(
     campaign, product_id: int, *, reduced_from: str | None = None, **fields
 ):

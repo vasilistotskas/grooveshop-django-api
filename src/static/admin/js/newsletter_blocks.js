@@ -50,6 +50,15 @@
 
     const cards = () => [...list.querySelectorAll(":scope > [data-block]")];
 
+    /** Adding, moving and removing are changes no field tells of: one of the
+     * form's says it, for the preview and for the admin's warning about
+     * leaving unsaved changes. */
+    function touched() {
+      root
+        .querySelector("[data-blocks-present]")
+        .dispatchEvent(new Event("input", { bubbles: true }));
+    }
+
     function changed() {
       root.querySelector("[data-blocks-empty]").hidden = cards().length > 0;
       window.clearTimeout(timer);
@@ -69,7 +78,7 @@
       );
       (first || card.querySelector("button")).focus();
       status.textContent = status.dataset.added;
-      changed();
+      touched();
     }
 
     function move(card, direction, button) {
@@ -82,7 +91,7 @@
       startEditors(card);
       button.focus();
       status.textContent = `${status.dataset.moved} ${to + 1}`;
-      changed();
+      touched();
     }
 
     function remove(card) {
@@ -95,7 +104,7 @@
         : root.querySelector("[data-add]");
       focus.focus();
       status.textContent = status.dataset.removed;
-      changed();
+      touched();
     }
 
     async function upload(input) {
@@ -134,7 +143,7 @@
         answer.location;
       shown.src = answer.location;
       shown.hidden = false;
-      changed();
+      touched();
     }
 
     async function preview() {
@@ -148,8 +157,12 @@
         body: new FormData(form),
       }).catch(() => null);
       // A later question has an answer of its own.
-      if (mine !== asked || !response || !response.ok) return;
-      const answer = await response.json();
+      if (mine !== asked) return;
+      // An old picture of the mail must not pass for the one asked for.
+      const answer =
+        response && response.ok
+          ? await response.json()
+          : { html: "", note: root.dataset.previewFailed };
       root.querySelector("[data-preview-note]").textContent = answer.note;
       frame.hidden = !answer.html;
       frame.srcdoc = answer.html;
@@ -176,7 +189,7 @@
         event.editor.on("input change ExecCommand", changed);
       });
     }
-    list.addEventListener("blocks:moved", changed);
+    list.addEventListener("blocks:moved", touched);
     preview();
   }
 

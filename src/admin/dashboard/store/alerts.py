@@ -190,9 +190,9 @@ class StoreAlerts(DashboardWidget):
         if not self.request.user.has_perm(PUBLISH_PERMISSION):
             return []
         failed = list(
-            BuilderScheduledPublish.objects.failed_unacknowledged().order_by(
-                "-scheduled_for"
-            )[:5]
+            BuilderScheduledPublish.objects.all()
+            .failed_unacknowledged()
+            .order_by("-scheduled_for")[:5]
         )
         if not failed:
             return []

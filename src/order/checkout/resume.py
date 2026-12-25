@@ -60,13 +60,16 @@ def checkout_fingerprint(
 ) -> str:
     """One opaque value for a checkout: equal for the same checkout made
     again, different when anything the shopper chose changed."""
+    # Both callers quote with a pay way and a delivery, so the row is there.
+    amount_due = quote.amount_due
+    assert amount_due is not None
     return _hmac(
         {
             "cart": quote.cart_digest,
             # Never ``str(Money)``: it is written in the active language.
             "amount_due": [
-                str(quote.amount_due.amount),
-                str(quote.amount_due.currency),
+                str(amount_due.amount),
+                str(amount_due.currency),
             ],
             "pay_way": pay_way.pk,
             "loyalty_points": loyalty_points or 0,

@@ -1,10 +1,13 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 
 from order.enum.payment_transaction import (
@@ -12,6 +15,7 @@ from order.enum.payment_transaction import (
     PaymentFeeSource,
     PaymentTransactionKind,
 )
+lazy from order.models.chargeback_decision import ChargebackDecision
 
 
 class PaymentTransaction(models.Model):
@@ -121,6 +125,12 @@ class PaymentTransaction(models.Model):
         help_text=_("The reason given for a refund."),
     )
     created_at = models.DateTimeField(_("Created At"), auto_now_add=True)
+
+    refunds: RelatedManager[PaymentTransaction]
+    #: A chargeback's decision, when staff took one.
+    decision: ChargebackDecision
+    #: Annotated by ``PaymentLedger.balances``.
+    already_returned: Decimal
 
     class Meta(TypedModelMeta):
         verbose_name = _("Payment Transaction")

@@ -35,6 +35,9 @@ class PromotionRedemptionQuerySet(OptimizedQuerySet):
 class PromotionRedemptionManager(OptimizedManager):
     queryset_class = PromotionRedemptionQuerySet
 
+    def get_queryset(self) -> PromotionRedemptionQuerySet:
+        return PromotionRedemptionQuerySet(self.model, using=self._db)
+
     def counted(
         self, *, without: Collection[int]
     ) -> PromotionRedemptionQuerySet:

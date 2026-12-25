@@ -155,6 +155,7 @@ def _line_refunds(order: Order) -> dict[int, list[_LineRefund]]:
     refunds: dict[int, dict[UUID, _LineRefund]] = defaultdict(dict)
     for row in rows:
         attempt = row.refund_attempt
+        assert row.item_id is not None
         refund = refunds[row.item_id].setdefault(
             attempt.request_id,
             _LineRefund(

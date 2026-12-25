@@ -13,6 +13,8 @@ is three filters over the same rows.
 
 from __future__ import annotations
 
+from typing import Self
+
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator, RegexValidator
@@ -49,6 +51,7 @@ from tenant.models.tenant_rules import (
     validate_google_ads,
     validate_legal_documents_for_new_locales,
     validate_meta_pixel_id,
+    validate_newsletter_sender,
     validate_openai_pixel_id,
     validate_resend_credentials,
     validate_schema_name,
@@ -84,17 +87,30 @@ class TenantQuerySet(models.QuerySet):
     #: ``Tenant.is_suspended`` is the same rule read off one row.
     _ACTIVE = models.Q(is_active=True, suspended_at__isnull=True)
 
-    def stores(self) -> TenantQuerySet:
+    def stores(self) -> Self:
         """Every store, active or suspended: each row but the platform's."""
         return self.exclude(schema_name=get_public_schema_name())
 
-    def active(self) -> TenantQuerySet:
+    def active(self) -> Self:
         """The stores that are neither suspended nor switched off."""
         return self.stores().filter(self._ACTIVE)
 
-    def unavailable(self) -> TenantQuerySet:
+    def unavailable(self) -> Self:
         """The stores ``active`` leaves out: suspended or switched off."""
         return self.stores().exclude(self._ACTIVE)
+
+
+class TenantManager(models.Manager["Tenant", TenantQuerySet]):
+    _queryset_class = TenantQuerySet
+
+    def stores(self) -> TenantQuerySet:
+        return self.get_queryset().stores()
+
+    def active(self) -> TenantQuerySet:
+        return self.get_queryset().active()
+
+    def unavailable(self) -> TenantQuerySet:
+        return self.get_queryset().unavailable()
 
 
 # A name made only of what ``str.strip()`` removes (every ``str.isspace()``
@@ -877,6 +893,18 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
             "every message from this store fail DMARC and land in spam."
         ),
     )
+    newsletter_from_email = models.EmailField(
+        _("Newsletter From Email"),
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The sender address of your newsletter campaigns, e.g. "
+            "news@your-domain.gr, on the same domain as From Email. Empty "
+            "means From Email. Mail programs prefer a newsletter that does "
+            "not share its address with order emails."
+        ),
+    )
     resend_api_key = EncryptedCharField(
         _("Resend API key"),
         max_length=255,
@@ -1341,7 +1369,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
 
     auto_create_schema = True
 
-    objects = TenantQuerySet.as_manager()
+    objects: TenantManager = TenantManager()
 
     def save(self, *args, **kwargs):
         """Bump ``cache_generation`` in the same UPDATE as the write.
@@ -1452,6 +1480,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
         validate_box_now_partner_id(self)
         validate_cloudflare_credentials(self)
         validate_resend_credentials(self)
+        validate_newsletter_sender(self)
         validate_ai_profile(self)
 
     @property

@@ -64,3 +64,9 @@ class PointsTransactionQuerySet(OptimizedQuerySet):
 
 class PointsTransactionManager(OptimizedManager):
     queryset_class = PointsTransactionQuerySet
+
+    def get_queryset(self) -> PointsTransactionQuerySet:
+        return PointsTransactionQuerySet(self.model, using=self._db)
+
+    def for_list(self) -> PointsTransactionQuerySet:
+        return self.get_queryset().for_list()

@@ -341,6 +341,12 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_email_logs",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "queue-due-campaigns": {
+            # What starts a campaign's next day, and what finds a run whose
+            # message or worker was lost.
+            "task": "tenant.tasks.fanout_queue_due_campaigns",
+            "schedule": SCHEDULE_PRESETS["every_minute"],
+        },
         "purge-expired-campaign-recipients": {
             "task": "tenant.tasks.fanout_purge_expired_campaign_recipients",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),

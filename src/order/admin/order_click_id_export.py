@@ -61,8 +61,8 @@ class OrderClickIdExportMixin:
         if over_export_limit(request, queryset):
             return None
         orders = (
-            Order.objects.filter(pk__in=queryset.order_by().values("pk"))
-            .with_purchase_time()
+            Order.objects.with_purchase_time()
+            .filter(pk__in=queryset.order_by().values("pk"))
             .order_by("purchase_time", "pk")
         )
         rows = []

@@ -39,7 +39,6 @@ from datetime import datetime, timedelta
 from django import db
 from django.conf import settings
 from django.db import transaction
-from django.db.models import QuerySet
 from django.utils import timezone
 
 from cart import notice_log
@@ -67,6 +66,7 @@ from emails.registry import registry
 from emails.status import NOT_SENT
 from order.models.order import Order
 from user.services.subscription import has_confirmed_newsletter
+lazy from cart.models.checkout_visit import CheckoutVisitQuerySet
 
 
 @dataclass(frozen=True, slots=True)
@@ -89,7 +89,7 @@ class ConsentNotice:
             reminded_for(self.visit.told_hours) / timedelta(days=1)
         )
 
-    def consent(self) -> QuerySet[CheckoutVisit]:
+    def consent(self) -> CheckoutVisitQuerySet:
         """The visit while it holds this very consent: none once the guest
         ordered, took it back or gave another address."""
         return CheckoutVisit.objects.filter(

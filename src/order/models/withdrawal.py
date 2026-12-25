@@ -18,6 +18,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 
 from core.models import TimeStampMixinModel, UUIDModel
 from order.enum.withdrawal import (
@@ -82,6 +83,8 @@ class OrderWithdrawal(TimeStampMixinModel, UUIDModel):
         default="",
         help_text=_("For the store's staff only; never shown to the customer."),
     )
+
+    items: RelatedManager[OrderWithdrawalItem]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Order withdrawal")

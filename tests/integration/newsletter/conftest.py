@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -20,13 +20,18 @@ from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models import Product
 from product.models.image import ProductImage
+from tenant.enum import TenantMembershipRole
+from tests.integration.newsletter.provider import ADA, BOB, CY, Resend
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
     store_tenant,
     unbind_store_tenant,
 )
-from tests.utils.store_settings import switch_store_settings
+from tests.utils.store_settings import (
+    set_store_setting_int,
+    switch_store_settings,
+)
 from user.factories.subscription import (
     SubscriptionTopicFactory,
     UserSubscriptionFactory,
@@ -61,6 +66,22 @@ def store(settings):
         yield row
     unbind_store_tenant(previous)
     mail.outbox.clear()
+
+
+@pytest.fixture(autouse=True)
+def queued():
+    """The runs of the sender that were queued: ``(campaign, step)`` and the
+    delay. The suite runs a task where it is queued, so without this Send
+    would send the whole campaign before it returns."""
+    runs: list[tuple[list[int], float]] = []
+
+    def record(*, args, countdown, **options):
+        runs.append((args, countdown))
+
+    with patch(
+        "newsletter.tasks.send_campaign_batch.apply_async", side_effect=record
+    ):
+        yield runs
 
 
 @pytest.fixture
@@ -160,7 +181,7 @@ def sender(store):
     store.from_email = "news@acme.example"
     store.from_email_verified = True
     store.save()
-    return store_staff(store, "OWNER")
+    return store_staff(store, TenantMembershipRole.OWNER)
 
 
 def subscriber(topic, email: str, **fields):
@@ -196,3 +217,36 @@ def outcomes(campaign) -> dict[str, str]:
             campaign=campaign
         ).select_related("subscription__user")
     }
+
+
+@pytest.fixture
+def clock():
+    """The time, moved by hand: 14 March 2026, 12:00 in Athens."""
+
+    class Clock:
+        now = datetime(2026, 3, 14, 10, 0, tzinfo=UTC)
+
+    with (
+        patch("django.utils.timezone.now", lambda: Clock.now),
+        patch(
+            "django.utils.timezone.localdate",
+            lambda *args: timezone.localtime(Clock.now).date(),
+        ),
+    ):
+        yield Clock
+
+
+@pytest.fixture
+def resend(settings, store, sender, clock):
+    settings.EMAIL_TRANSPORT = "resend"
+    store.resend_api_key = "re_store"
+    store.save()
+    set_store_setting_int("NEWSLETTER_DAILY_LIMIT", 0)
+    provider = Resend()
+    with patch("emails.resend.requests.post", provider.post):
+        yield provider
+
+
+@pytest.fixture
+def three(topic):
+    return [subscriber(topic, address) for address in (ADA, BOB, CY)]

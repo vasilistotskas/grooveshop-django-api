@@ -25,6 +25,7 @@ from __future__ import annotations
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
+from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Max, Min
@@ -41,6 +42,9 @@ SkipReason = CampaignRecipient.SkipReason
 #: (https://resend.com/docs/dashboard/emails/idempotency-keys): past that a
 #: repeat would be a second mail. An hour is left for clocks and queues.
 UNCERTAIN_FOR = timedelta(hours=23)
+
+#: No request that a recipient was in can have reached the provider.
+NOT_ATTEMPTED = {"attempted_at": None, "first_attempt_at": None}
 
 
 def _pending(campaign_id: int):
@@ -79,10 +83,24 @@ class Batch:
         """Whether an earlier request for it may have gone out."""
         return any(row.attempted_at is not None for row in self.rows)
 
+    @property
+    def _last_attempt(self) -> datetime | None:
+        """When the last request that may have been taken left."""
+        return max(
+            (row.attempted_at for row in self.rows if row.attempted_at),
+            default=None,
+        )
+
+    def _in_every_attempt(self) -> list[CampaignRecipient]:
+        """The recipients no request of the batch left out: whichever was
+        taken, it was with them."""
+        last = self._last_attempt
+        return [row for row in self.rows if row.attempted_at == last]
+
     def expired(self, now: datetime) -> bool:
         return any(
-            row.attempted_at is not None
-            and now - row.attempted_at >= UNCERTAIN_FOR
+            row.first_attempt_at is not None
+            and now - row.first_attempt_at >= UNCERTAIN_FOR
             for row in self.rows
         )
 
@@ -139,15 +157,22 @@ class Batch:
                 [pk for pk, why in skipped.items() if why == reason],
                 status=Status.SKIPPED,
                 skip_reason=reason,
-                attempted_at=None,
+                **NOT_ATTEMPTED,
             )
 
     def attempt(self, now: datetime) -> None:
         """Say that a request is about to leave. Saved before it does, so a
-        worker that dies meanwhile leaves the batch uncertain. The time of
-        the first request whose answer is not known stands."""
+        worker that dies meanwhile leaves the batch uncertain. Any request
+        may be the one that is taken, so the mail counts on the day of the
+        last it was in; the first one's time stands beside it, for
+        :meth:`expired`. Who is left out of a request falls behind the others
+        for good (:meth:`_in_every_attempt`)."""
         _settle(
-            [row.pk for row in self.rows if row.attempted_at is None],
+            [row.pk for row in self.rows if row.first_attempt_at is None],
+            first_attempt_at=now,
+        )
+        _settle(
+            [row.pk for row in self._in_every_attempt() if row.pk in self.to],
             attempted_at=now,
         )
 
@@ -166,22 +191,33 @@ class Batch:
         _settle(
             [pk for pk, why in self.left_out.items() if why is None],
             batch=None,
-            attempted_at=None,
+            **NOT_ATTEMPTED,
         )
 
-    def went_out_before(self) -> None:
-        """The provider had taken an earlier request under this key: with
-        everybody it was built for, those left out now included."""
-        _settle([row.pk for row in self.rows], status=Status.SENT)
+    @transaction.atomic
+    def went_out_before(self) -> list[UUID]:
+        """The provider had taken an earlier request under this key, and does
+        not say which. Whoever was in all of them got it, those left out only
+        now included; one an earlier request left out may not have. Returns
+        the uuids of those who got it."""
+        got_it = self._in_every_attempt()
+        _settle([row.pk for row in got_it], status=Status.SENT)
+        self.give_up()
+        return [row.uuid for row in got_it]
 
     def not_taken(self) -> None:
         """The provider refused this request. That says nothing about an
-        earlier one, so an uncertain batch stays as it is."""
-        if not self.uncertain:
+        earlier one, so an uncertain batch is as it was before."""
+        if self.uncertain:
+            _settle(
+                [row.pk for row in self._in_every_attempt()],
+                attempted_at=self._last_attempt,
+            )
+        else:
             _settle(
                 [row.pk for row in self.rows],
                 batch=_last_number(self.campaign.pk) + 1,
-                attempted_at=None,
+                **NOT_ATTEMPTED,
             )
 
     @transaction.atomic
@@ -194,11 +230,11 @@ class Batch:
             self.give_up()
             return False
         if len(self.rows) == 1:
-            _settle([self.rows[0].pk], status=Status.FAILED, attempted_at=None)
+            _settle([self.rows[0].pk], status=Status.FAILED, **NOT_ATTEMPTED)
             return True
         free = _last_number(self.campaign.pk) + 1
         for number, row in enumerate(self.rows, start=free):
-            _settle([row.pk], batch=number, attempted_at=None)
+            _settle([row.pk], batch=number, **NOT_ATTEMPTED)
         return False
 
     def give_up(self) -> None:
@@ -229,8 +265,9 @@ def next_batch(campaign: NewsletterCampaign, size: int) -> Batch | None:
     a new one of the recipients who wait. None when nobody does.
 
     An open batch larger than *size* (the day's limit was lowered) puts the
-    rest back to wait. An uncertain one never changes size: its messages
-    count towards the limit already.
+    rest back to wait. An uncertain one never changes size, because its key
+    names one request: its run waits for a day with room for all of it
+    (``newsletter.daily.takes_repeat``).
     """
     batch = open_batch(campaign)
     if batch is not None:

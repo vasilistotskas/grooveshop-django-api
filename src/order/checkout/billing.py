@@ -14,6 +14,7 @@ from collections.abc import Mapping
 from typing import Any, cast
 
 from django.core.exceptions import ValidationError
+from django.db.models import Field
 from django.utils.translation import gettext_lazy as _
 from rest_framework.exceptions import ErrorDetail
 from rest_framework.exceptions import ValidationError as DRFValidationError
@@ -198,8 +199,10 @@ def invoice_details(
 def _field_refuses(field: str, value: str) -> ValidationError | None:
     """What the ``Order`` field *field* refuses of *value*, as its own
     validators say it, or ``None``."""
+    model_field = Order._meta.get_field(field)
+    assert isinstance(model_field, Field)
     try:
-        Order._meta.get_field(field).run_validators(value)
+        model_field.run_validators(value)
     except ValidationError as exc:
         return exc
     return None

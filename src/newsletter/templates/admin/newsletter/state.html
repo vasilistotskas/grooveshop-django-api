@@ -15,3 +15,11 @@
         </ul>
     {% endcomponent %}
 {% endif %}
+{% if progress %}
+    {% trans "Recipients" as progress_title %}
+    {% component "unfold/components/card.html" with title=progress_title class="mb-4" %}
+        <ul class="list-disc pl-5 text-sm">
+            {% for label, count in progress.lines %}<li>{{ label }}: {{ count }}</li>{% endfor %}
+        </ul>
+    {% endcomponent %}
+{% endif %}

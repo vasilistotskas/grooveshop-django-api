@@ -11,12 +11,13 @@ with its reason (:func:`pause_for`), and only Continue starts it again.
 
 Each of them reads the row under its lock, so two people, or a person and the
 sender, never act on what the other is changing. ``newsletter.batches`` says
-who is in a request; neither talks to the mail provider.
+who is in a request, and ``newsletter.delivery`` runs the sender, which these
+queue.
 """
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from enum import StrEnum
 from typing import Any
 
@@ -37,11 +38,16 @@ from newsletter.models import (
     PauseReason,
 )
 from newsletter.readiness import readiness
+from tenant import celery as tenant_celery
+from tenant import legal_identity
 from tenant.membership import bound_tenant
 from user.models import SubscriptionTopic
+lazy from newsletter import tasks
 
 Status = NewsletterCampaign.Status
 
+#: A run due later than this waits for the sweep, not in the broker.
+QUEUED_WITHIN = timedelta(seconds=10)
 #: Rows written in one statement when a campaign starts.
 WRITE_BATCH = 1000
 
@@ -94,6 +100,11 @@ def obstacle(campaign: NewsletterCampaign) -> PauseReason | None:
         # Never from the platform's shared address: one store's complaints
         # would hurt every store's order mail.
         return PauseReason.NO_DOMAIN
+    if legal_identity.missing_disclosure_fields(
+        legal_identity.merchant_legal_identity()
+    ):
+        # The mail names the sender with what they are now.
+        return PauseReason.LEGAL_DETAILS
     topic = campaign.topic
     if (
         not topic.is_active
@@ -101,6 +112,28 @@ def obstacle(campaign: NewsletterCampaign) -> PauseReason | None:
     ):
         return PauseReason.TOPIC_CLOSED
     return None
+
+
+def _another_is_sending() -> str:
+    return gettext(
+        "Another campaign is being sent. Wait until it ends, or pause it."
+    )
+
+
+def refusals(campaign: NewsletterCampaign) -> list[str]:
+    """What :func:`start` would refuse the campaign for now, for the page
+    that asks for the second click."""
+    found = list(readiness(campaign).blockers)
+    reason = obstacle(campaign)
+    if reason is not None and reason not in (
+        PauseReason.NO_DOMAIN,
+        PauseReason.LEGAL_DETAILS,
+    ):
+        # Those two are among the blockers, with what to do about them.
+        found.append(str(reason.label))
+    if NewsletterCampaign.objects.filter(status=Status.SENDING).exists():
+        found.append(_another_is_sending())
+    return found
 
 
 def _refuse_obstacle(campaign: NewsletterCampaign) -> None:
@@ -112,6 +145,14 @@ def _save(campaign: NewsletterCampaign, *fields: str) -> None:
     campaign.save(update_fields=[*fields, "updated_at"])
 
 
+def _queue(campaign_id: int, step: int, *, delay: float = 0) -> None:
+    """Queue run *step* of the sender, in *delay* seconds. A message that is
+    lost is made up for by the sweep (``tasks.queue_due_campaigns``)."""
+    tenant_celery.dispatch_on_commit(
+        tasks.send_campaign_batch, [campaign_id, step], countdown=delay
+    )
+
+
 def _begin(campaign: NewsletterCampaign, *fields: str) -> None:
     """Make *campaign* the one the store is sending, due at once."""
     campaign.status = Status.SENDING
@@ -120,14 +161,11 @@ def _begin(campaign: NewsletterCampaign, *fields: str) -> None:
     try:
         with transaction.atomic():
             _save(campaign, "status", "step", "next_batch_at", *fields)
+            _queue(campaign.pk, campaign.step)
     except IntegrityError:
         # The constraint decides, so two that start at once cannot both.
         raise SendRefused(
-            Refusal.ANOTHER_SENDING,
-            gettext(
-                "Another campaign is being sent. Wait until it ends, or "
-                "pause it."
-            ),
+            Refusal.ANOTHER_SENDING, _another_is_sending()
         ) from None
 
 
@@ -161,7 +199,7 @@ def start(
     if not readers:
         raise SendRefused(
             Refusal.NO_READERS,
-            gettext("The topic has no confirmed subscribers."),
+            gettext("The topic has no subscribers who may get it."),
         )
     written = {
         language
@@ -201,12 +239,15 @@ def pause(campaign_id: int) -> NewsletterCampaign:
 
 @transaction.atomic
 def pause_for(campaign_id: int, reason: PauseReason) -> bool:
-    """Pause a campaign that cannot, or must not, go on; whether it was
-    being sent."""
+    """Pause a campaign that cannot, or must not, go on, and tell the store;
+    whether it was being sent."""
     campaign = _locked(campaign_id)
     if campaign.status != Status.SENDING:
         return False
     _pause(campaign, reason)
+    tenant_celery.dispatch_on_commit(
+        tasks.tell_campaign_paused, [campaign.pk, campaign.step]
+    )
     return True
 
 
@@ -241,17 +282,24 @@ def cancel(campaign_id: int) -> NewsletterCampaign:
     campaign.step += 1
     campaign.next_batch_at = timezone.now()
     _save(campaign, "status", "pause_reason", "step", "next_batch_at")
+    _queue(campaign.pk, campaign.step)
     return campaign
 
 
 def advance(campaign: NewsletterCampaign, due: datetime) -> bool:
     """End this run of the sender and say when the next is due; False when
-    the campaign is no longer being sent, so there is no next."""
-    return bool(
-        NewsletterCampaign.objects.filter(
-            pk=campaign.pk, status=Status.SENDING, step=campaign.step
-        ).update(step=campaign.step + 1, next_batch_at=due)
-    )
+    the campaign is no longer being sent, so there is no next. One due within
+    :data:`QUEUED_WITHIN` is queued here, a later one by the sweep."""
+    step = campaign.step + 1
+    moved = NewsletterCampaign.objects.filter(
+        pk=campaign.pk, status=Status.SENDING, step=campaign.step
+    ).update(step=step, next_batch_at=due)
+    if not moved:
+        return False
+    wait = max(due - timezone.now(), timedelta(0))
+    if wait <= QUEUED_WITHIN:
+        _queue(campaign.pk, step, delay=wait.total_seconds())
+    return True
 
 
 @transaction.atomic

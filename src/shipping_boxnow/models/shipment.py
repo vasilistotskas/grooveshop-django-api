@@ -5,17 +5,19 @@ from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 
 from core.fields.url import WebURLField
 from core.history import ChangeOnlyHistoricalRecords
 from core.models import TimeStampMixinModel, UUIDModel
-from shipping.querysets import ShipmentQuerySet
+from shipping.querysets import ShipmentManager
 from shipping_boxnow.enum.compartment_size import BoxNowCompartmentSize
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.enum.payment_mode import BoxNowPaymentMode
 from tenant.staff_actors import history_user_getter, history_user_setter
+lazy from shipping_boxnow.models.parcel_event import BoxNowParcelEvent
 
 TERMINAL_STATES = frozenset(
     {
@@ -211,7 +213,10 @@ class BoxNowShipment(UUIDModel, TimeStampMixinModel):
         history_user_setter=history_user_setter,
     )
 
-    objects = ShipmentQuerySet.as_manager()
+    objects: ShipmentManager[BoxNowShipment] = ShipmentManager()
+    events: RelatedManager[BoxNowParcelEvent]
+    #: What the next history row says of its save (simple-history).
+    _change_reason: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("BoxNow Shipment")

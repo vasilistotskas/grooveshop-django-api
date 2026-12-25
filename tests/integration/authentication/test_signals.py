@@ -1,6 +1,7 @@
 from unittest.mock import ANY, Mock, patch
 
 from allauth.socialaccount.models import SocialAccount, SocialLogin
+from django.conf import settings
 from django.db import connection
 from django.test import TestCase
 
@@ -31,6 +32,7 @@ class PopulateProfileTest(TestCase):
                 "user_id": self.user.pk,
                 "picture_url": (
                     "https://graph.facebook.com/"
+                    f"{settings.META_GRAPH_API_VERSION}/"
                     f"{self.sociallogin.account.uid}/picture?type=large"
                 ),
             },

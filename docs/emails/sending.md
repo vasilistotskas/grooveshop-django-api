@@ -393,7 +393,7 @@ whether the person proved that the new address is theirs:
 | The change | What goes along | By |
 |---|---|---|
 | An account's email moves to an address the account verified (allauth's change of email, once its code is answered) | every row of the old address | `subscription.carry_opt_outs` |
-| Any other: a sign-up's address corrected before its code is answered (`POST /_allauth/app/v1/account/email`), an account's edited by a superuser, an order's edited by its buyer or by staff | only `*without_consent`, and only when that order or account recorded such a refusal itself | `subscription.carry_refusal` |
+| Any other: the address of an account that proved none yet, corrected before its code is answered (`POST /_allauth/app/v1/account/email`), an account's edited by a superuser, an order's edited by its buyer or by staff | only `*without_consent`, and only when that order or account recorded such a refusal itself | `subscription.carry_refusal` |
 
 - **Recorded itself** is a column of the order and of the account,
   `recorded_marketing_refusal`. `subscription.refuse_marketing_without_consent`
@@ -423,8 +423,11 @@ whether the person proved that the new address is theirs:
   order, the API's `PUT`/`PATCH` and the admin form, read it under its row lock.
   A save of the whole row, of either, leaves the column as the row holds it.
 - A queryset `update()` carries nothing: erasing a person's data uses it.
-- A sign-up corrected to an address that has an account carries nothing: allauth
-  changes nothing then, and answers the same.
+- An unproven account corrected to an address that has an account carries nothing:
+  allauth changes nothing then, and answers the same.
+- A sign-up whose address is corrected carries nothing: its account is made when its
+  code is entered ([`allauth-schema.md`](../allauth-schema.md)), and its refusal is
+  recorded then, for the address it has then.
 
 ### Lock order
 
@@ -464,9 +467,9 @@ transaction: an order that is refused or rolled back records nothing.
 - A repeated checkout that is answered with its unpaid order records the refusal
   it carries. A repeat of an agent checkout is answered before its body is read:
   the call that placed the order recorded what it said.
-- A sign-up with an address that has an account records nothing, whether that
-  account was ever verified or not, and its answer is the one of a new address:
-  allauth never hands such a form to `signup`.
+- A sign-up records its refusal when its account is made, which for one that needs a
+  code is when the code is entered. One that is never finished, or whose address has
+  an account, records nothing.
 - Anyone can type any address. A refusal only stops mail, so that is accepted,
   and no answer says whether an address refused before.
 - **The header** is for a sign-up through a provider, which usually needs no form:
@@ -596,7 +599,8 @@ cannot switch a sign-in code, a reset link or a security notice off. Their
 templates are `src/core/templates/emails/{account,mfa,social}/<name>.{html,txt}`;
 the security notices share `emails/base/security_notice.{html,txt}` and the
 plain-text footer `emails/base/account_message.txt`. The two sign-up
-confirmations share one template pair (`email_confirmation`).
+confirmations share one template pair (`email_confirmation`), which names the
+account when there is one: a sign-up's mail goes out before its account is made.
 
 What crosses the queue is `AllauthMail`: the address, the language, the
 account's pk and the context keys the templates read

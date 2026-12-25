@@ -31,6 +31,7 @@ from rest_framework import status
 
 from core.middleware.allauth_ratelimit import AllAuthRateLimitMiddleware
 from tenant.serializers import TenantConfigSerializer
+from tests.utils.kept_signups import end_waits
 from tests.utils.routes import routes
 from tests.utils.staff import store_tenant
 from user.code_resend import NewCodeNewTimeMixin
@@ -119,7 +120,7 @@ class TestEmailVerificationResend:
 
     @staticmethod
     def _end_cooldown():
-        cache.clear()
+        end_waits()
 
     def test_resend_inside_the_cooldown_is_a_429(self, client):
         token = self._signup(client)
@@ -240,11 +241,11 @@ class TestCooldownIsPublished:
         assert field.read_only is False
 
 
-def _customer():
-    """A customer who signs in with ``PASSWORD`` and a verified address."""
+def _customer(verified=True):
+    """A customer who signs in with ``PASSWORD``."""
     user = UserAccountFactory(plain_password=PASSWORD)
     EmailAddress.objects.create(
-        user=user, email=user.email, verified=True, primary=True
+        user=user, email=user.email, verified=verified, primary=True
     )
     return user
 
@@ -299,7 +300,7 @@ class TestANewCodeLivesItsFullTime:
     def _later(clock, seconds=LATE):
         clock.at += seconds
         # The cooldown and the per-IP counters live in Redis, on its clock.
-        cache.clear()
+        end_waits()
 
     def test_a_sign_in_code(self, client, clock):
         user = UserAccountFactory()
@@ -350,6 +351,34 @@ class TestANewCodeLivesItsFullTime:
             self._later(clock)
             resent = _post(client, "/auth/email/verify/resend", token=token)
             assert resent.status_code == status.HTTP_200_OK
+        self._later(clock)
+
+        response = _post(
+            client,
+            "/auth/email/verify",
+            {"key": _code_from_last_mail()},
+            token=token,
+        )
+        assert response.status_code == status.HTTP_200_OK, response.content
+
+    @pytest.mark.parametrize("corrected", [False, True])
+    def test_a_verification_code_of_an_account_that_exists(
+        self, client, clock, corrected
+    ):
+        """One from before, or made by staff, that never proved its address."""
+        user = _customer(verified=False)
+        token = _sign_in(client, user).json()["meta"]["session_token"]
+        address = "corrected@example.com" if corrected else user.email
+        for _ in range(2):
+            self._later(clock)
+            if corrected:
+                sent = _post(
+                    client, "/account/email", {"email": address}, token=token
+                )
+                address = f"again.{address}"
+            else:
+                sent = _post(client, "/auth/email/verify/resend", token=token)
+            assert sent.status_code == status.HTTP_200_OK, sent.content
         self._later(clock)
 
         response = _post(

@@ -52,10 +52,7 @@ NOTICE = {
 
 #: allauth's template prefix, then the flow's own context.
 CASES: dict[str, dict[str, object]] = {
-    "account/email/email_confirmation_signup": {
-        "user": True,
-        "activate_url": f"{SHOP}/account/verify-email/golden-key",
-    },
+    "account/email/email_confirmation_signup": {"code": "123456"},
     "account/email/email_confirmation": {"user": True, "code": "123456"},
     "account/email/password_reset_key": {
         "user": True,

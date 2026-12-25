@@ -16160,11 +16160,11 @@ msgstr "Στέλνει ξανά στον παραλήπτη το email παρά�
 msgid "Sent"
 msgstr "Απεστάλη"
 
-msgid "Sent after sign-up to confirm the address, with a link or a code."
-msgstr "Αποστέλλεται μετά την εγγραφή για να επιβεβαιωθεί η διεύθυνση, με σύνδεσμο ή κωδικό."
-
 msgid "Sent at"
 msgstr "Στάλθηκε στις"
+
+msgid "Sent at sign-up with a code. The account is made when it is entered."
+msgstr "Στέλνεται στην εγγραφή με έναν κωδικό. Ο λογαριασμός δημιουργείται όταν γραφτεί ο κωδικός."
 
 msgid "Sent by"
 msgstr "Στάλθηκε από"
@@ -22968,6 +22968,10 @@ msgstr "Είστε ήδη εγγεγραμμένος/η στο {topic_name}"
 msgid "You're receiving this email because %(user_display)s added your email address to their account on %(SITE_NAME)s."
 msgstr "Λαμβάνετε αυτό το email επειδή ο χρήστης %(user_display)s πρόσθεσε τη διεύθυνση email σας στον λογαριασμό του στο %(SITE_NAME)s."
 
+#, python-format
+msgid "You're receiving this email because somebody is creating an account with your email address on %(SITE_NAME)s. If it was not you, do nothing: without the code no account is made."
+msgstr "Λαμβάνετε αυτό το email επειδή κάποιος δημιουργεί λογαριασμό στο %(SITE_NAME)s με τη διεύθυνση email σας. Αν δεν είστε εσείς, μην κάνετε τίποτα: χωρίς τον κωδικό δεν δημιουργείται λογαριασμός."
+
 msgid "You're receiving this email because you or someone else has requested a password reset for your account. It can be safely ignored if you did not request a password reset."
 msgstr "Λαμβάνετε αυτό το email επειδή εσείς ή κάποιος άλλος ζήτησε επαναφορά του κωδικού πρόσβασης του λογαριασμού σας. Μπορείτε να το αγνοήσετε με ασφάλεια αν δεν ζητήσατε επαναφορά κωδικού πρόσβασης."
 
@@ -25470,6 +25474,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Sender address for outbound email from this tenant (e.g. 'no-reply@myshop.com'). Empty falls back to settings.DEFAULT_FROM_EMAIL."
 #~ msgstr "Διεύθυνση αποστολέα για εξερχόμενα email από αυτό το κατάστημα (π.χ. 'no-reply@myshop.com'). Κενό → χρησιμοποιείται η τιμή settings.DEFAULT_FROM_EMAIL."
+
+#~ msgid "Sent after sign-up to confirm the address, with a link or a code."
+#~ msgstr "Αποστέλλεται μετά την εγγραφή για να επιβεβαιωθεί η διεύθυνση, με σύνδεσμο ή κωδικό."
 
 #~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
 #~ msgstr "Αποστέλλεται μία φορά σε συνδεδεμένο πελάτη που δέσμευσε απόθεμα και δεν ολοκλήρωσε την παραγγελία."

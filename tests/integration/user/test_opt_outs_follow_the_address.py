@@ -40,6 +40,7 @@ from order.factories.order import OrderFactory
 from tests.utils.admin_forms import submit_change_page
 from tests.utils.concurrency import Worker, in_thread
 from tests.utils.emails import open_email_gates  # noqa: F401
+from tests.utils.kept_signups import enter_code
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -111,67 +112,79 @@ REFUSED_AT_CHECKOUT = [(MARKETING_WITHOUT_CONSENT, Source.CHECKOUT, [])]
 
 
 class TestTheSignUpAddressIsCorrected:
-    def _sign_up(self, **extra) -> str:
+    """The account is made when the code is entered, and the refusal is
+    recorded with it: for the address it has then, and for no other."""
+
+    def _corrected(self, **extra) -> None:
         signed_up = _call(
-            "signup",
-            {"email": TYPED, "password": PASSWORD, **extra},
+            "signup", {"email": TYPED, "password": PASSWORD, **extra}
         )
         assert signed_up.status_code == status.HTTP_401_UNAUTHORIZED, (
             signed_up.json()
         )
-        mail.outbox.clear()
-        return signed_up.json()["meta"]["session_token"]
-
-    def test_the_refusal_holds_for_the_corrected_address(self):
-        session = self._sign_up(marketing_opt_out=True)
-
+        session = signed_up.json()["meta"]["session_token"]
         corrected = _call("manage_email", {"email": RIGHT}, token=session)
-
         assert corrected.status_code == status.HTTP_200_OK, corrected.json()
-        assert rows(RIGHT) == REFUSED
-        verified = _call(
-            "verify_email",
-            {"key": _code_to(RIGHT)},
-            token=session,
-        )
-        assert verified.status_code == status.HTTP_200_OK, verified.json()
+        assert rows(RIGHT) == []
+        assert enter_code(signed_up, RIGHT).status_code == status.HTTP_200_OK
         assert UserAccount.objects.get().email == RIGHT
+
+    def test_the_refusal_is_the_corrected_addresss(self):
+        self._corrected(marketing_opt_out=True)
+
         assert rows(RIGHT) == REFUSED
-        assert rows(TYPED) == REFUSED
+        assert rows(TYPED) == []
 
     def test_a_sign_up_that_refused_nothing_leaves_nothing(self):
-        session = self._sign_up()
+        self._corrected()
 
-        corrected = _call("manage_email", {"email": RIGHT}, token=session)
-
-        assert corrected.status_code == status.HTTP_200_OK, corrected.json()
-        assert UserAccount.objects.get().email == RIGHT
         assert not EmailOptOut.objects.exists()
 
     @pytest.mark.parametrize(
-        ("extra", "carried"),
-        [({"marketing_opt_out": True}, REFUSED_AT_CHECKOUT), ({}, [])],
+        ("extra", "recorded"),
+        [({"marketing_opt_out": True}, REFUSED), ({}, [])],
         ids=["refuses", "silent"],
     )
-    def test_at_an_address_that_refused_before(self, extra, carried):
-        """The row of the address keeps its first date and source; whether
-        this sign-up refused is known from the account."""
+    def test_what_the_typed_address_refused_before_stays_its_own(
+        self, extra, recorded
+    ):
         _refuse(TYPED, MARKETING_WITHOUT_CONSENT, Source.CHECKOUT)
-        session = self._sign_up(**extra)
 
+        self._corrected(**extra)
+
+        assert rows(TYPED) == REFUSED_AT_CHECKOUT
+        assert rows(RIGHT) == recorded
+
+
+class TestAnUnprovenAccountCorrectsItsAddress:
+    """An account from before, or made by staff, before its first sign-in."""
+
+    @pytest.fixture
+    def session(self) -> str:
+        account = UserAccountFactory(
+            email=TYPED, num_addresses=0, plain_password=PASSWORD
+        )
+        EmailAddress.objects.create(
+            user=account, email=TYPED, verified=False, primary=True
+        )
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
+        response = _call("login", {"email": TYPED, "password": PASSWORD})
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        return response.json()["meta"]["session_token"]
+
+    def test_the_refusal_holds_for_the_corrected_address(self, session):
         corrected = _call("manage_email", {"email": RIGHT}, token=session)
 
         assert corrected.status_code == status.HTTP_200_OK, corrected.json()
-        assert rows(TYPED) == REFUSED_AT_CHECKOUT
-        assert rows(RIGHT) == carried
+        assert rows(RIGHT) == REFUSED
+        assert rows(TYPED) == REFUSED
 
-    def test_an_address_that_has_an_account_is_left_alone(self):
+    def test_an_address_that_has_an_account_is_left_alone(self, session):
         """allauth then changes nothing and answers the same."""
         owner = UserAccountFactory(email=RIGHT, num_addresses=0)
         EmailAddress.objects.create(
             user=owner, email=RIGHT, verified=True, primary=True
         )
-        session = self._sign_up(marketing_opt_out=True)
 
         corrected = _call("manage_email", {"email": RIGHT}, token=session)
 

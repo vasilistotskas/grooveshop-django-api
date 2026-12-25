@@ -12,7 +12,7 @@ from allauth.headless.mfa.inputs import CreateWebAuthnInput
 from allauth.headless.mfa.views import SignupWebAuthnView
 from django.http import HttpRequest, HttpResponseBase
 
-from user.kept_signup import StoreSignupWebAuthnInput
+from user.signup_views import StoreSignupWebAuthnInput
 
 
 class StoreSignupWebAuthnView(SignupWebAuthnView):

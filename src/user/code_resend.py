@@ -16,6 +16,9 @@ here (``urls``), ahead of allauth's own, with :class:`NewCodeNewTimeMixin`
 (``user.login_code`` holds the sign-in code's page). What bounds a process is
 still allauth's: the resends and changes it allows and the wrong attempts,
 which a new code does not reset.
+
+The code of a sign-up is not in the session; ``user.kept_signup`` gives it a new
+one's time itself.
 """
 
 from __future__ import annotations
@@ -35,7 +38,6 @@ from allauth.account.views import (
     ConfirmReauthenticationCodeView as ConfirmReauthenticationCodePage,
 )
 from allauth.headless.account.views import (
-    ResendEmailVerificationCodeView,
     ResendLoginCodeView,
     ResendReauthenticationCodeView,
 )
@@ -43,7 +45,11 @@ from django.contrib.sessions.backends.base import SessionBase
 from django.http import HttpRequest, HttpResponseBase
 from django.views import View
 
-from user.signup_address import SignupAddressPage, SignupAddressView
+from user.signup_views import (
+    SignupAddressView,
+    SignupCodePage,
+    SignupResendView,
+)
 
 #: The stage a sign-in waits in for each of the codes. A reauthentication has
 #: none: its customer is signed in.
@@ -112,7 +118,7 @@ class StoreResendLoginCodeView(NewCodeNewTimeMixin, ResendLoginCodeView):
 
 
 class StoreResendEmailVerificationCodeView(
-    NewCodeNewTimeMixin, ResendEmailVerificationCodeView
+    NewCodeNewTimeMixin, SignupResendView
 ):
     pass
 
@@ -128,7 +134,7 @@ class StoreManageEmailView(NewCodeNewTimeMixin, SignupAddressView):
 
 
 class StoreConfirmEmailVerificationCodePage(
-    NewCodeNewTimeMixin, SignupAddressPage
+    NewCodeNewTimeMixin, SignupCodePage
 ):
     pass
 

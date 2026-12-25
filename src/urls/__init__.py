@@ -48,7 +48,6 @@ from user.code_resend import (
     StoreResendLoginCodeView,
     StoreResendReauthenticationCodeView,
 )
-from user.kept_signup import StoreProviderSignupView, StoreSignupView
 from user.login_code import (
     StoreConfirmLoginCodePage,
     StoreConfirmLoginCodeView,
@@ -56,6 +55,12 @@ from user.login_code import (
 )
 from user.passkey_signup import StoreSignupWebAuthnView
 from user.phone_route import StoreManagePhoneView
+from user.signup_views import (
+    SignupCodeView,
+    StoreProviderSignupView,
+    StoreProviderTokenView,
+    StoreSignupView,
+)
 
 app_name = "core"
 
@@ -133,7 +138,7 @@ _customer_identity_root_patterns = [
         StoreManagePhoneView.as_api_view(client="app"),
         name="manage_phone",
     ),
-    # A sign-up kept until its address is corrected (``user.kept_signup``).
+    # A sign-up is kept until its code is entered (``user.kept_signup``).
     path(
         "_allauth/app/v1/auth/signup",
         StoreSignupView.as_api_view(client="app"),
@@ -143,6 +148,16 @@ _customer_identity_root_patterns = [
         "_allauth/app/v1/auth/provider/signup",
         StoreProviderSignupView.as_api_view(client="app"),
         name="provider_signup",
+    ),
+    path(
+        "_allauth/app/v1/auth/provider/token",
+        StoreProviderTokenView.as_api_view(client="app"),
+        name="provider_token",
+    ),
+    path(
+        "_allauth/app/v1/auth/email/verify",
+        SignupCodeView.as_api_view(client="app"),
+        name="verify_email",
     ),
     path(
         "_allauth/app/v1/auth/webauthn/signup",

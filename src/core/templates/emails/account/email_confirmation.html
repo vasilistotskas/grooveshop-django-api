@@ -5,10 +5,10 @@
 {% block email_title %}{% trans "Please confirm your email address" %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
-{% user_display user as user_display %}
+{% if user %}{% user_display user as user_display %}{% endif %}
 <h1>{% trans "Confirm your email address" %}</h1>
 
-<p>{% blocktrans %}You're receiving this email because {{ user_display }} added your email address to their account on {{ SITE_NAME }}.{% endblocktrans %}</p>
+<p>{% if user %}{% blocktrans %}You're receiving this email because {{ user_display }} added your email address to their account on {{ SITE_NAME }}.{% endblocktrans %}{% else %}{% blocktrans %}You're receiving this email because somebody is creating an account with your email address on {{ SITE_NAME }}. If it was not you, do nothing: without the code no account is made.{% endblocktrans %}{% endif %}</p>
 
 {% if code %}
 <p>{% trans "Your email verification code is listed below. Please enter it in your open browser window." %}</p>

@@ -9,7 +9,7 @@ from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpRequest
+from django.http import HttpRequest, HttpResponseRedirect
 from django.utils.http import url_has_allowed_host_and_scheme
 lazy from allauth.socialaccount.models import SocialAccount
 
@@ -26,10 +26,6 @@ from user.signup_form import record_marketing_refusal
 lazy from user import kept_signup, tasks
 
 logger = logging.getLogger(__name__)
-
-
-#: On the request: the provider's sign-in that is signing up by itself.
-_PROVIDER_SIGNUP = "_grooveshop_provider_signup"
 
 
 class UserAccountAdapter(DefaultAccountAdapter):
@@ -87,14 +83,6 @@ class UserAccountAdapter(DefaultAccountAdapter):
         dispatch_on_commit(
             tasks.send_allauth_email_task, kwargs=mail.task_kwargs(type_key)
         )
-
-    def respond_email_verification_sent(self, request, user):
-        """A provider's sign-up that needed no form and made no account is
-        kept like one that did (``user.kept_signup``)."""
-        sociallogin = getattr(request, _PROVIDER_SIGNUP, None)
-        if user is None and sociallogin is not None:
-            kept_signup.keep(request, sociallogin=sociallogin)
-        return super().respond_email_verification_sent(request, user)
 
     def send_password_reset_mail(self, user, email, context):
         """Send a reset link only to an address that may open the account.
@@ -157,11 +145,20 @@ class SocialAccountAdapter(DefaultSocialAccountAdapter):
     # behaviour without weakening MFA enforcement.
 
     def is_auto_signup_allowed(self, request, sociallogin):
-        """allauth asks as it begins a sign-up with what the provider gave."""
+        """allauth asks as it begins a sign-up with what the provider gave.
+        One whose address needs a code is kept here (``user.kept_signup``) and
+        goes no further."""
         allowed = super().is_auto_signup_allowed(request, sociallogin)
-        if allowed:
-            setattr(request, _PROVIDER_SIGNUP, sociallogin)
-        return allowed
+        email = kept_signup.address_to_prove(sociallogin) if allowed else None
+        if email is None:
+            return allowed
+        response = kept_signup.begin(
+            request, email=email, sociallogin=sociallogin
+        )
+        if sociallogin.is_headless:
+            # Back to the storefront, which asks where the sign-in stands.
+            response = HttpResponseRedirect(sociallogin.state["next"])
+        raise kept_signup.SignupKept(response)
 
     def save_user(self, request, sociallogin, form=None):
         """Save a provider's new account and hand it the guest data of the

@@ -8,7 +8,8 @@ account it lands on:
   The guest orders and newsletter rows placed with the new address follow
   only when the account's own signed-in session added that address and
   proves it now (an address added in the account's settings).
-- **An account with no proven address** goes to the mailbox owner. When the
+- **An account with no proven address** (one from before sign-ups waited for their
+  code, ``user.kept_signup``, or made by staff) goes to the mailbox owner. When the
   session that proves it also made the account (its signup), nothing
   changes. Otherwise every way in that existed before the proof ends: the
   password, provider links, authenticators (TOTP, passkeys, recovery codes),

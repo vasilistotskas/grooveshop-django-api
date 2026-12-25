@@ -6,9 +6,10 @@ form; headless or on its own pages) on this one, and calls ``signup`` as it
 saves the account, in the request's transaction (``urls._atomic``). A
 provider's sign-up that needs no form answers in a header instead
 (``MARKETING_OPT_OUT_HEADER``), which ``user.adapter`` reads as it saves the
-account. allauth never saves a sign-up for an address that has an account
-(``BaseSignupForm.try_save``): what is asked here is then kept with it until
-its address is corrected (``user.kept_signup``), and the answer is the same.
+account. The form is read at the sign-up; ``signup``'s work is done when the
+account is made (``user.kept_signup``), which for a sign-up that needs a code is
+when the code is entered. An address that has an account makes none, and what
+was asked here goes with the kept sign-up.
 """
 
 from __future__ import annotations

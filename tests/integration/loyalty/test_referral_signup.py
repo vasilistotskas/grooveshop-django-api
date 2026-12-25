@@ -1,7 +1,7 @@
 """The code of the link a new shopper opened, kept at their signup.
 
-It arrives in the ``X-Referral-Code`` header of the request that makes the
-account, whichever way the account is made, and it never stops a signup.
+It arrives in the ``X-Referral-Code`` header of the sign-up, whichever way they
+sign up, is recorded with the account, and never stops a signup.
 """
 
 from __future__ import annotations
@@ -18,6 +18,7 @@ from rest_framework import status
 
 from loyalty import referrals
 from loyalty.models import Referral, ReferralCode
+from tests.utils.kept_signups import enter_code
 from tests.utils.referrals import invited, referrals_on, shopper
 from tests.utils.signed_out import signed_out_request
 from user.models.account import UserAccount
@@ -78,11 +79,12 @@ def test_a_signup_with_a_code_is_kept(referrer):
     response = _sign_up(referrals.code_for(referrer))
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    enter_code(response, NEW)
     assert _referrer_of(NEW) == referrer.pk
 
 
 def test_a_code_typed_in_small_letters_and_with_spaces_is_the_same(referrer):
-    _sign_up(f" {referrals.code_for(referrer).lower()} ")
+    enter_code(_sign_up(f" {referrals.code_for(referrer).lower()} "), NEW)
 
     assert _referrer_of(NEW) == referrer.pk
 
@@ -94,6 +96,7 @@ def test_a_signup_without_a_known_code_goes_on(referrer, code):
     response = _sign_up(code)
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert enter_code(response, NEW).status_code == status.HTTP_200_OK
     assert UserAccount.objects.filter(email=NEW).exists()
     assert not Referral.objects.exists()
 
@@ -111,6 +114,7 @@ def test_a_failure_to_keep_the_code_does_not_stop_the_signup(
     response = _sign_up(code)
 
     assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert enter_code(response, NEW).status_code == status.HTTP_200_OK
     assert UserAccount.objects.filter(email=NEW).exists()
 
 
@@ -167,8 +171,8 @@ class TestOtherWaysToSignUp:
         assert _referrer_of(NEW) == referrer.pk
 
     def test_a_provider_that_gives_no_address(self, referrer, google):
-        """The visitor types one, and that second request makes the
-        account."""
+        """The visitor types one, and that second request is the
+        sign-up."""
         pending = google(None)
         assert pending.status_code == status.HTTP_401_UNAUTHORIZED
 
@@ -180,6 +184,7 @@ class TestOtherWaysToSignUp:
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        enter_code(pending, NEW)
         assert _referrer_of(NEW) == referrer.pk
 
     def test_a_passkey(self, referrer):
@@ -190,6 +195,7 @@ class TestOtherWaysToSignUp:
         )
 
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        enter_code(response, NEW)
         assert _referrer_of(NEW) == referrer.pk
 
 
@@ -202,7 +208,7 @@ def test_nothing_is_kept_while_the_friend_would_earn_nothing(
     code = referrals.code_for(referrer)
     referrals_on(referrer=referrers, friend=0)
 
-    _sign_up(code)
+    enter_code(_sign_up(code), NEW)
 
     assert not Referral.objects.exists()
 
@@ -222,9 +228,15 @@ def test_a_taken_address_answers_the_same_with_a_code(referrer):
 
 
 class TestProvenInAnotherSession:
-    """An address proven by another session than the one that signed up
-    hands the account over (``user.services.mailbox_proof``), and the
-    referral of the signup with it."""
+    """An account that exists with an address nobody proved: a session that
+    proves it takes the account over (``user.services.mailbox_proof``), and
+    the referral recorded with it ends."""
+
+    @staticmethod
+    def _unproven(referrer) -> None:
+        friend = shopper(NEW)
+        EmailAddress.objects.filter(user=friend).update(verified=False)
+        invited(friend, referrer)
 
     def _prove(self, code: str | None):
         """Sign in with the code the mailbox gets, in a browser of its
@@ -246,22 +258,21 @@ class TestProvenInAnotherSession:
         assert response.status_code == status.HTTP_200_OK, response.json()
 
     def test_the_friends_own_link_counts(self, referrer):
-        code = referrals.code_for(referrer)
-        _sign_up(code)
+        self._unproven(referrer)
 
-        self._prove(code)
+        self._prove(referrals.code_for(referrer))
 
         assert _referrer_of(NEW) == referrer.pk
 
     def test_the_code_of_whoever_signed_up_does_not(self, referrer):
-        _sign_up(referrals.code_for(shopper("squatter@example.com")))
+        self._unproven(shopper("squatter@example.com"))
 
         self._prove(referrals.code_for(referrer))
 
         assert _referrer_of(NEW) == referrer.pk
 
     def test_without_a_code_nobody_invited_them(self, referrer):
-        _sign_up(referrals.code_for(referrer))
+        self._unproven(referrer)
 
         self._prove(None)
 

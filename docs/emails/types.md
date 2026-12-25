@@ -189,6 +189,7 @@ Declared in `src/user/emails.py` and `src/cart/emails.py`:
 | Key | About | Requirement / gates |
 |---|---|---|
 | `newsletter.campaign` (`src/newsletter/emails.py`) | a `NewsletterCampaign` ([`newsletter.md`](../newsletter.md)) | **marketing**, `consent`, by topic; `FeatureGate("newsletter")` |
+| `team.campaign_paused` | the `NewsletterCampaign`, to the store's inboxes, when anything but its own team paused it: the reason and what to do | switchable, store staff |
 | `user.data_export_ready` | the `UserDataExport` | required (GDPR); `FeatureGate("customer_accounts")` |
 | `newsletter.confirmation` | the `UserSubscription` (a guest row too) | required (double opt-in); `FeatureGate("newsletter")` |
 | `newsletter.already_subscribed` | the `UserSubscription` (a guest row too) | required (the answer to the visitor's own form submission); `FeatureGate("newsletter")` |

@@ -212,11 +212,17 @@ NOT_PERSONAL_FIELDS: dict[str, str] = {
     "tenant.Tenant.from_email": (
         "the store's sender address, tied to its SPF/DKIM domain"
     ),
+    "tenant.Tenant.newsletter_from_email": (
+        "the store's newsletter sender address, on that same domain"
+    ),
     "tenant.HistoricalTenant.contact_email": (
         "the store's published contact mailbox, shown on its storefront"
     ),
     "tenant.HistoricalTenant.from_email": (
         "the store's sender address, tied to its SPF/DKIM domain"
+    ),
+    "tenant.HistoricalTenant.newsletter_from_email": (
+        "the store's newsletter sender address, on that same domain"
     ),
     "product.Manufacturer.email": (
         "a business contact recorded to be shown on the product pages"

@@ -5,9 +5,6 @@ from __future__ import annotations
 
 from decimal import ROUND_CEILING, Decimal
 
-from django.conf import settings
-from djmoney.money import Money
-
 from promotion.engine.results import (
     NEW_LINE_PK,
     NearMissEntry,
@@ -17,9 +14,12 @@ from promotion.engine.results import (
 from promotion.engine.scope import matching_items
 from promotion.enum import CouponRejectionReason
 from promotion.models import Promotion
+lazy from cart.models import Cart
 
 
-def teaser_cost(entry: NearMissEntry, cart_items) -> Decimal | None:
+def teaser_cost(
+    entry: NearMissEntry, cart_items, *, cart: Cart
+) -> Decimal | None:
     """What following ``entry`` adds to the cart, in money.
 
     The value of the lines ``items_after_teaser`` adds — the
@@ -27,7 +27,7 @@ def teaser_cost(entry: NearMissEntry, cart_items) -> Decimal | None:
     a units teaser ("2 more items") can be weighed against an amount
     one. ``None`` when there is nothing to build on.
     """
-    future_items = items_after_teaser(entry, cart_items)
+    future_items = items_after_teaser(entry, cart_items, cart=cart)
     if future_items is None:
         return None
     return sum(
@@ -35,19 +35,22 @@ def teaser_cost(entry: NearMissEntry, cart_items) -> Decimal | None:
     ) - sum((item.total_price.amount for item in cart_items), Decimal(0))
 
 
-def items_after_teaser(entry: NearMissEntry, cart_items) -> list | None:
+def items_after_teaser(
+    entry: NearMissEntry, cart_items, *, cart: Cart
+) -> list | None:
     """The cart lines once the teaser's advice is followed.
 
     Units go onto the cheapest line the promotion counts — the
     conservative reading, since a buy-X-get-Y discounts its cheapest
     units — and a missing reward arrives as one new line of its
-    cheapest sellable product. ``None`` when there is nothing to
-    build on.
+    cheapest sellable product, at the price ``cart`` gives it. ``None``
+    when there is nothing to build on.
     """
     if entry.reward_products:
+        prices = cart.unit_prices_of(entry.reward_products)
         reward = min(
             entry.reward_products,
-            key=lambda product: product.final_price.amount,
+            key=lambda product: prices[product.pk].amount,
         )
         return [
             *cart_items,
@@ -55,9 +58,7 @@ def items_after_teaser(entry: NearMissEntry, cart_items) -> list | None:
                 pk=NEW_LINE_PK,
                 product=reward,
                 quantity=entry.remaining_quantity or 1,
-                final_price=Money(
-                    reward.final_price.amount, settings.DEFAULT_CURRENCY
-                ),
+                final_price=prices[reward.pk],
             ),
         ]
 
@@ -164,7 +165,7 @@ def bxgy_shortfall(promotion: Promotion, cart_items) -> NearMissEntry | None:
     if any(item.product_id in reward_ids for item in cart_items):
         return None
     sellable = sorted(
-        (p for p in rewards if p.active and p.stock > 0),
+        (p for p in rewards if p.is_purchasable and p.stock > 0),
         key=lambda product: product.pk,
     )
     if not sellable:

@@ -17,6 +17,7 @@ from rest_framework import serializers
 
 from product.managers.product import main_image_prefetch
 from promotion.enum import CouponRejectionReason
+from promotion.serializers import PromotionProductRefSerializer
 from shipping.enum import FreeShippingSource, ShippingKind
 from shipping.interfaces import providers_by_field_rank
 
@@ -270,6 +271,45 @@ class QuotePayWayOptionSerializer(serializers.Serializer):
     )
 
 
+class QuoteCheckoutOfferSerializer(serializers.Serializer):
+    """The product the checkout offers to add (``CheckoutOffer``). It is
+    not in the cart: a client shows it and adds one unit only when the
+    shopper asks for it."""
+
+    promotion_id = serializers.IntegerField(source="promotion.id")
+    name = serializers.SerializerMethodField(
+        help_text=_("The promotion's name in the request's language.")
+    )
+    product = PromotionProductRefSerializer()
+    price = serializers.DecimalField(
+        source="price.amount",
+        help_text=_(
+            "What this shopper would pay today for one unit alone in the "
+            "cart, automatic promotions taken off, VAT included."
+        ),
+        max_digits=11,
+        decimal_places=2,
+    )
+    offer_price = serializers.DecimalField(
+        source="offer_price.amount",
+        help_text=_(
+            "What the products of this cart cost more once one unit is "
+            "added, VAT included: the next quote's itemsSubtotal less "
+            "discountTotal rises by exactly this. Delivery and the pay-way "
+            "fee are not in it."
+        ),
+        max_digits=11,
+        decimal_places=2,
+    )
+
+    @extend_schema_field(serializers.CharField())
+    def get_name(self, offer) -> str:
+        return (
+            offer.promotion.safe_translation_getter("name", any_language=True)
+            or ""
+        )
+
+
 class CheckoutQuoteSerializer(serializers.Serializer):
     """What checkout charges for a cart, row by row.
 
@@ -409,7 +449,8 @@ class CheckoutQuoteSerializer(serializers.Serializer):
 
 class CartQuoteSerializer(CheckoutQuoteSerializer):
     """The body of ``POST /cart/quote``: the quote, and what each
-    delivery and pay way on offer would cost this cart."""
+    delivery and pay way on offer would cost this cart, and the product
+    the checkout offers to add."""
 
     shipping_options = serializers.SerializerMethodField(
         help_text=_(
@@ -424,6 +465,20 @@ class CartQuoteSerializer(CheckoutQuoteSerializer):
             "charged."
         ),
     )
+    checkout_offer = serializers.SerializerMethodField(
+        help_text=_(
+            "A product the shopper may add at a better price because of "
+            "what the cart holds. Null when the store shows none in its "
+            "checkout, or none applies."
+        ),
+    )
+
+    @extend_schema_field(QuoteCheckoutOfferSerializer(allow_null=True))
+    def get_checkout_offer(self, quote) -> dict | None:
+        offer = self.context["checkout_offer"]
+        if offer is None:
+            return None
+        return QuoteCheckoutOfferSerializer(offer).data
 
     @extend_schema_field(
         QuoteShippingOptionSerializer(many=True, allow_null=True)

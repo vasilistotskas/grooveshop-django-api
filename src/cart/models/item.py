@@ -106,10 +106,7 @@ class CartItem(TimeStampMixinModel, UUIDModel):
 
     @property
     def final_price(self) -> Money:
-        resolved = self._b2b_resolved()
-        if resolved is not None:
-            return resolved.final
-        return Money(self.product.final_price.amount, settings.DEFAULT_CURRENCY)
+        return self.cart.unit_price_of(self.product)
 
     @property
     def discount_value(self) -> Money:

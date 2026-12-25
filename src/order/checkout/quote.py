@@ -42,7 +42,7 @@ from order.exceptions import (
 )
 from order.payments.unpaid_orders import ReplaceableOrders
 from promotion.engine.evaluation import PromotionEngine
-from promotion.engine.results import CartDiscountResult
+from promotion.engine.results import CartDiscountResult, SimulatedLine
 lazy from pay_way.models import PayWay
 lazy from shipping.rates import ShippingRates
 
@@ -234,7 +234,8 @@ class OrderQuoteService:
 
     @staticmethod
     def priced_lines(
-        items: Iterable[CartItem], promotion: CartDiscountResult
+        items: Iterable[CartItem | SimulatedLine],
+        promotion: CartDiscountResult,
     ) -> tuple[QuoteLine, ...]:
         """The cart's lines (``items``, one read of the cart) at the
         prices checkout charges, each with the promotion money

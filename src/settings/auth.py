@@ -147,15 +147,17 @@ SOCIALACCOUNT_PROVIDERS = {
 }
 SOCIALACCOUNT_FORMS = {
     "disconnect": "allauth.socialaccount.forms.DisconnectForm",
-    "signup": "allauth.socialaccount.forms.SignupForm",
+    "signup": "user.signup_views.StoreProviderSignupPageForm",
 }
 
 # A sign-in code goes only to an address that may open the account, and
 # signs in only while it still may (``user.login_code``). This form is the
 # request on allauth's own page; the headless request and confirm views and
-# the page's confirm view are mounted in ``urls``.
+# the page's confirm view are mounted in ``urls``. The sign-up form keeps the
+# sign-up until its code is entered (``user.kept_signup``).
 ACCOUNT_FORMS = {
     "request_login_code": "user.login_code.StoreRequestLoginCodeForm",
+    "signup": "user.signup_views.StoreSignupPageForm",
 }
 ACCOUNT_CHANGE_EMAIL = getenv("ACCOUNT_CHANGE_EMAIL", "True") == "True"
 ACCOUNT_USER_MODEL_USERNAME_FIELD = "username"
@@ -185,7 +187,13 @@ ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND = 3
 ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_CHANGE = 2
 # How many wrong codes an address takes in a day, by what the code is for
 # (``user.code_attempts``). Beside allauth's attempts per code, above.
-CODE_ATTEMPTS_PER_DAY = {"sign_in": 20}
+CODE_ATTEMPTS_PER_DAY = {
+    "sign_in": 20,
+    "prove_address": 15,
+    "reauthenticate": 20,
+}
+# How many mails sign-ups send to one address in a day.
+SIGN_UP_MAILS_PER_DAY = 10
 # Minimum gap between two verification mails to one address. Under
 # verification-by-code allauth answers a resend inside it with a 429 (its
 # default is 1/10s/key), so the storefront's "resend in 0:30" timer mirrors

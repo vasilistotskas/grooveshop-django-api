@@ -1,5 +1,5 @@
 """A daily limit on code attempts, per address and purpose
-(``user.code_attempts``)."""
+(``user.code_attempts``): the count, and the sign-in code."""
 
 from __future__ import annotations
 
@@ -24,7 +24,6 @@ from tests.integration.user.test_allauth_response_contract import (
     assert_documented,
     document,  # noqa: F401
 )
-from user import code_attempts
 from user.code_attempts import CodeAttempts
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
@@ -50,7 +49,11 @@ USED_UP = {
 
 @pytest.fixture(autouse=True)
 def _limit(settings):
-    settings.CODE_ATTEMPTS_PER_DAY = {"sign_in": LIMIT, "another": LIMIT}
+    settings.CODE_ATTEMPTS_PER_DAY = {
+        "sign_in": LIMIT,
+        "prove_address": LIMIT,
+        "reauthenticate": LIMIT,
+    }
 
 
 @pytest.fixture
@@ -106,7 +109,12 @@ def _use_up(email, times=LIMIT) -> None:
 
 
 def test_the_limit_of_a_day():
-    assert auth_settings.CODE_ATTEMPTS_PER_DAY == {"sign_in": 20}
+    assert auth_settings.CODE_ATTEMPTS_PER_DAY == {
+        "sign_in": 20,
+        "prove_address": 15,
+        "reauthenticate": 20,
+    }
+    assert auth_settings.SIGN_UP_MAILS_PER_DAY == 10
 
 
 @pytest.mark.parametrize("email", [CUSTOMER, NOBODY])
@@ -158,7 +166,7 @@ class TestTheSignInCode:
 
     def test_on_the_page(self, customer, email):
         with translation.override("el"):
-            in_greek = str(code_attempts.USED_UP)
+            in_greek = str(CodeAttempts("sign_in", email).text)
         browser = Client()
         page = reverse("account_confirm_login_code")
         browser.post(reverse("account_request_login_code"), {"email": email})
@@ -171,7 +179,9 @@ class TestTheSignInCode:
             response = browser.post(page, body)
 
             assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
-            assert in_greek in response.content.decode()
+            html = response.content.decode()
+            assert in_greek in html
+            assert 'name="code"' in html
         assert mail.outbox == []
         _end_waits()
         asked = Client().post(
@@ -255,8 +265,10 @@ class TestTheCount:
     def test_each_purpose_has_its_own(self):
         _use_up(CUSTOMER)
 
-        assert CodeAttempts("sign_in", CUSTOMER).used_up()
-        assert not CodeAttempts("another", CUSTOMER).used_up()
+        assert [
+            CodeAttempts(purpose, CUSTOMER).used_up()
+            for purpose in ("sign_in", "prove_address", "reauthenticate")
+        ] == [True, False, False]
 
     def test_each_store_has_its_own(self):
         _use_up(CUSTOMER)
@@ -266,7 +278,7 @@ class TestTheCount:
 
     def test_lasts_a_day_from_the_first(self):
         _use_up(CUSTOMER)
-        [key] = cache.keys("*code_attempts*")
+        [key] = cache.keys("*daily_limit*")
         redis = cache._cache.get_client()
         assert 86_390 < redis.ttl(key) <= 86_400
         redis.expire(key, 100)
@@ -290,7 +302,7 @@ class TestTheCount:
 
         [record] = caplog.records
         assert record.levelname == "WARNING"
-        assert record.purpose == "sign_in"
+        assert record.limit == "code_attempts:sign_in"
         assert CUSTOMER not in json.dumps(vars(record), default=str)
 
     def test_that_cannot_be_kept_refuses(self, customer, monkeypatch):

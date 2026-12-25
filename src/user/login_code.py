@@ -38,13 +38,10 @@ from allauth.headless.account.views import (
 )
 from allauth.headless.internal.restkit import inputs
 from allauth.headless.internal.restkit.response import ErrorResponse
-from django.contrib import messages
-from django.core.exceptions import ValidationError
-from django.http import HttpRequest, HttpResponse
-from rest_framework import status
 
-from user.code_attempts import USED_UP, USED_UP_CODE, used_up_response
-from user.code_resend import NewCodeNewTimeMixin, sign_in_attempts
+from user.code_attempts import SIGN_IN, CodeAttempts
+from user.code_resend import NewCodeNewTimeMixin
+from user.counted_codes import CountedCodeMixin, CountedCodePageMixin
 from user.services import mailbox_proof
 lazy from user.models.account import UserAccount
 
@@ -62,8 +59,9 @@ class StoreRequestLoginCodeForm(RequestLoginCodeForm):
                 ),
                 email,
             )
-        if sign_in_attempts(email).used_up():
-            raise ValidationError(USED_UP, code=USED_UP_CODE)
+        attempts = CodeAttempts(SIGN_IN, email)
+        if attempts.used_up():
+            raise attempts.error()
         return email
 
 
@@ -78,8 +76,8 @@ class StoreRequestLoginCodeView(RequestLoginCodeView):
         self,
         input: inputs.Input,  # noqa: A002
     ) -> ErrorResponse:
-        if input.has_error("email", USED_UP_CODE):
-            return used_up_response(self.request)
+        if input.has_error("email", CodeAttempts.code):
+            CodeAttempts(SIGN_IN, input.data["email"]).refuse(self.request)
         return super().handle_invalid_input(input)
 
 
@@ -107,8 +105,9 @@ class StoreConfirmLoginCodeInput(StoreConfirmLoginCodeForm, inputs.Input):
     pass
 
 
-class StoreConfirmLoginCodeView(ConfirmLoginCodeView):
+class StoreConfirmLoginCodeView(CountedCodeMixin, ConfirmLoginCodeView):
     input_class = StoreConfirmLoginCodeInput
+    code_purpose = SIGN_IN
 
     def get_input_kwargs(self) -> dict:
         return {
@@ -117,18 +116,12 @@ class StoreConfirmLoginCodeView(ConfirmLoginCodeView):
             "email": self.process.state.get("email"),
         }
 
-    def handle_input(self, data) -> ErrorResponse | None:
-        attempts = sign_in_attempts(self.process.state["email"])
-        if not attempts.take():
-            return used_up_response(self.request)
-        refusal = super().handle_input(data)
-        if refusal is None:
-            attempts.give_back()
-        return refusal
 
-
-class StoreConfirmLoginCodePage(NewCodeNewTimeMixin, ConfirmLoginCodePage):
+class StoreConfirmLoginCodePage(
+    NewCodeNewTimeMixin, CountedCodePageMixin, ConfirmLoginCodePage
+):
     form_class = StoreConfirmLoginCodeForm
+    code_purpose = SIGN_IN
 
     def get_form_kwargs(self) -> dict:
         kwargs = super().get_form_kwargs()
@@ -136,32 +129,3 @@ class StoreConfirmLoginCodePage(NewCodeNewTimeMixin, ConfirmLoginCodePage):
             kwargs["user"] = self._process.user
             kwargs["email"] = self._process.state.get("email")
         return kwargs
-
-    def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
-        attempts = sign_in_attempts(self._process.state["email"])
-        refused = (
-            attempts.used_up()
-            if self._action == "resend"
-            else not attempts.take()
-        )
-        if refused:
-            return self._used_up()
-        return super().post(request, *args, **kwargs)
-
-    def _verify_form_valid(self, form) -> HttpResponse:
-        sign_in_attempts(self._process.state["email"]).give_back()
-        return super()._verify_form_valid(form)
-
-    def _used_up(self) -> HttpResponse:
-        """The page again, with an empty form: what was entered is not looked
-        at."""
-        get_adapter().add_message(
-            self.request, messages.ERROR, message=str(USED_UP)
-        )
-        kwargs = self.get_form_kwargs()
-        for entered in ("data", "files"):
-            kwargs.pop(entered, None)
-        return self.render_to_response(
-            self.get_context_data(form=self.get_form_class()(**kwargs)),
-            status=status.HTTP_429_TOO_MANY_REQUESTS,
-        )

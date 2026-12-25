@@ -1,0 +1,10 @@
+kind: improved
+area: customers
+audience: staff
+feature: null
+el:
+  title: Λογαριασμοί πελατών μόνο με επιβεβαιωμένο email
+  body: Ο λογαριασμός ενός νέου πελάτη δημιουργείται πια όταν γράψει τον κωδικό που του στέλνουμε στο email του. Η λίστα των πελατών δεν γεμίζει με εγγραφές που δεν ολοκληρώθηκαν. Όσοι λογαριασμοί υπάρχουν ήδη μένουν όπως είναι.
+en:
+  title: Customer accounts only with a confirmed email
+  body: A new customer's account is now created when they enter the code we send to their email. The customer list no longer fills with sign-ups that were never finished. Accounts that already exist stay as they are.

@@ -29,7 +29,10 @@ from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
 from product.models.product import Product
 from promotion.admin import PromotionAdmin
-from promotion.factories.promotion import PromotionFactory
+from promotion.factories.promotion import (
+    PromotionCodeFactory,
+    PromotionFactory,
+)
 from promotion.models import Promotion
 from tag.admin import TagAdmin
 from tag.factories import TagFactory
@@ -146,6 +149,8 @@ class TestBulkActionsMarkTheSurfaceStale:
     )
     def test_promotion_actions(self, purged, action, start, end):
         promotion = PromotionFactory(is_active=start)
+        # A coupon promotion needs a code before it is switched on.
+        PromotionCodeFactory(promotion=promotion)
         _pending_codes(connection.schema_name).clear()
         purged.reset()
 

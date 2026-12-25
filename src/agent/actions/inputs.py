@@ -124,6 +124,17 @@ class _TextsByLanguage(serializers.Serializer):
         return super().to_internal_value(data)
 
 
+class LabelledChoiceField(serializers.ChoiceField):
+    """A choice of some of an enum's values: ``labels`` names every value,
+    so the approval page can name the one a row holds now."""
+
+    def __init__(
+        self, *, labels: Mapping[str, StrOrPromise], **kwargs: Any
+    ) -> None:
+        super().__init__(**kwargs)
+        self.labels = labels
+
+
 def locked[M: Model](queryset: QuerySet[M], chosen: M, name: str) -> M:
     """*chosen*, the object the input field *name* named, read again from
     *queryset* under a row lock: it may have changed or gone since the

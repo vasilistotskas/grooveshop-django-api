@@ -352,7 +352,6 @@ META_CAPI_EVENT_LOG_RETENTION_DAYS = int(
 # extra_settings.Setting is the master kill switch — flipping it False
 # stops the Celery dispatcher from posting to Meta without any code
 # changes (lets ops shut traffic off during an incident).
-META_CAPI_API_VERSION = getenv("META_CAPI_API_VERSION", "v22.0")
 # Optional Meta-issued code that flags every event as a test event.
 # Set during integration testing so events surface under "Test Events"
 # in Events Manager instead of polluting prod attribution. Empty in

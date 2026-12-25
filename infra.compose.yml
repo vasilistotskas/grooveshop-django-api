@@ -1,7 +1,7 @@
 services:
   db:
     container_name: postgresql_db
-    image: postgres:18.7-alpine3.23
+    image: postgres:18.7-alpine3.25
     # PG18 consumes more lock-table entries than 17 for the same
     # parallel DDL (xdist suite errored with out-of-shared-memory at
     # defaults; shm-size alone did NOT fix it — max_locks did).
@@ -48,7 +48,7 @@ services:
   # databases again. No named volume, for the same reason.
   test_db:
     container_name: grooveshop_test_db
-    image: postgres:18.7-alpine3.23
+    image: postgres:18.7-alpine3.25
     command: >-
       postgres
       -c max_locks_per_transaction=256
@@ -110,7 +110,7 @@ services:
 
   rabbitmq:
     container_name: rabbitmq
-    image: rabbitmq:4.4.1-management
+    image: rabbitmq:4.4.2-management
     restart: no
     environment:
       - RABBITMQ_DEFAULT_USER=guest
@@ -129,7 +129,7 @@ services:
 
   meilisearch:
     container_name: meilisearch
-    image: getmeili/meilisearch:v1.60.1
+    image: getmeili/meilisearch:v1.60.2
     env_file:
       - ./docker/meilisearch/.env
     environment:
@@ -153,10 +153,10 @@ services:
 
   redisinsight:
     container_name: redisinsight
-    image: redislabs/redisinsight:latest
+    image: redis/redisinsight:latest
     restart: no
     ports:
-      - '13333:8001'
+      - '13333:5540'
     depends_on:
       - redis
     networks:

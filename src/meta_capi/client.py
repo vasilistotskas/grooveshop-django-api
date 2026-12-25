@@ -105,7 +105,7 @@ class MetaCapiClient:
         # (used in tests and admin actions) still win.
         self.pixel_id = pixel_id or tenant_meta_pixel_id()
         self.access_token = access_token or tenant_meta_capi_access_token()
-        self.api_version = api_version or settings.META_CAPI_API_VERSION
+        self.api_version = api_version or settings.META_GRAPH_API_VERSION
         # Empty string means "no test code" — production posture.
         self.test_event_code = (
             test_event_code

@@ -45,7 +45,7 @@ env:
   # no Actions secrets), and those runs failed at settings import.
   # Meilisearch's production mode wants at least 16 bytes.
   MEILI_MASTER_KEY: ci-throwaway-meilisearch-key
-  UV_VERSION: '0.13.17'
+  UV_VERSION: '0.14.0'
   FORCE_COLOR: 1
 
 jobs:
@@ -133,6 +133,7 @@ jobs:
         # 2026-03 supply-chain incident, so tags are not trusted.
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
+          version: v0.77.0
           scan-type: fs
           scan-ref: .
           severity: HIGH,CRITICAL
@@ -300,7 +301,7 @@ jobs:
         ports:
           - 6379:6379
       meilisearch:
-        image: getmeili/meilisearch:v1.60.1
+        image: getmeili/meilisearch:v1.60.2
         ports:
           - 7700:7700
         env:
@@ -327,7 +328,7 @@ jobs:
             -p 5432:5432 \
             --shm-size=512m \
             --mount type=tmpfs,destination=/var/lib/postgresql \
-            postgres:18.7-alpine3.23 \
+            postgres:18.7-alpine3.25 \
             -c max_locks_per_transaction=256 -c max_connections=200
           for _ in $(seq 1 30); do
             docker exec ci-postgres pg_isready -U postgres && exit 0
@@ -477,7 +478,7 @@ jobs:
         ports:
           - 6379:6379
       meilisearch:
-        image: getmeili/meilisearch:v1.60.1
+        image: getmeili/meilisearch:v1.60.2
         ports:
           - 7700:7700
         env:
@@ -506,7 +507,7 @@ jobs:
             -p 5432:5432 \
             --shm-size=512m \
             --mount type=tmpfs,destination=/var/lib/postgresql \
-            postgres:18.7-alpine3.23 \
+            postgres:18.7-alpine3.25 \
             -c max_locks_per_transaction=256 -c max_connections=200
           for _ in $(seq 1 30); do
             docker exec ci-postgres pg_isready -U postgres && exit 0
@@ -731,7 +732,7 @@ jobs:
             -p 5432:5432 \
             --shm-size=512m \
             --mount type=tmpfs,destination=/var/lib/postgresql \
-            postgres:18.7-alpine3.23 \
+            postgres:18.7-alpine3.25 \
             -c max_locks_per_transaction=256 -c max_connections=200
           for _ in $(seq 1 30); do
             docker exec ci-postgres pg_isready -U postgres && exit 0

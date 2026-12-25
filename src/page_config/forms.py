@@ -13,7 +13,6 @@ import json
 from typing import Any
 
 from django import forms
-from django.contrib.admin import helpers
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableModelForm
@@ -82,12 +81,10 @@ def newest_legal_revision() -> int:
     return max(update.revision for update in LEGAL_TEXT_UPDATES)
 
 
-class ContentPageActionForm(ActionForm, helpers.ActionForm):
+class ContentPageActionForm(ActionForm):
     """The list's actions, with the newest legal text update there was when
     the list was opened: "reviewed" says so of the updates its reader could
     see, not of one a release brought since.
-
-    Unfold's form is not Django's, whose type ``ModelAdmin.action_form`` has.
     """
 
     newest_legal_revision = forms.IntegerField(

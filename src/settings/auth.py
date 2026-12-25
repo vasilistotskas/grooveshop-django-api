@@ -98,6 +98,17 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.ScryptPasswordHasher",
 ]
 
+# The one version of Meta's Graph API this service calls: the Facebook
+# sign-in (allauth builds its addresses from ``VERSION`` below), the avatar
+# of a new account and the Conversions API (``meta_capi.client``). It is the
+# version the installed ``facebook-business`` speaks, which
+# ``tests/unit/meta_capi/test_graph_api_version.py`` holds it to, so it moves
+# with that package and never by environment. Meta answers a call to an ended
+# version as the oldest one still served, and says which in the
+# ``facebook-api-version`` header:
+# https://developers.facebook.com/docs/graph-api/changelog/versions/
+META_GRAPH_API_VERSION = "v27.0"
+
 SOCIALACCOUNT_ADAPTER = "tenant.allauth_adapter.TenantSocialAccountAdapter"
 SOCIALACCOUNT_STORE_TOKENS = True
 SOCIALACCOUNT_QUERY_EMAIL = True
@@ -130,8 +141,7 @@ SOCIALACCOUNT_PROVIDERS = {
             "email",
             "public_profile",
         ],
-        "VERSION": "v20.0",
-        "GRAPH_API_URL": "https://graph.facebook.com/v20.0",
+        "VERSION": META_GRAPH_API_VERSION,
         "FIELDS": [
             "id",
             "email",

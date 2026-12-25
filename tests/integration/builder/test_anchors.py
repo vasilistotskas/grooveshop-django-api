@@ -39,6 +39,7 @@ from tests.utils.builder import (
     reviewed_now,
     section,
 )
+from tests.utils.real_catalogues import payload as real_payload
 
 pytestmark = pytest.mark.django_db
 
@@ -136,6 +137,37 @@ class TestDrafts:
         publish(admin)
         assert restored.versions.count() == 3
         assert first.data == document(("a", text("one")))
+
+    def test_a_restored_product_page_records_the_product_and_its_part(
+        self, admin, catalogue, features_on
+    ):
+        """The product goes first, and holds a part of its own."""
+        key = "template:product"
+        old = save(admin, "one", 0, key=key)
+        drafts.create_checkpoint(admin, key=key)
+        real = real_payload("default")
+        catalogue.blocks += [
+            block
+            for block in real["blocks"]
+            if block["type"] in {"product_main", "element_group"}
+        ]
+        catalogue.template_defaults = {
+            "product": real["templateDefaults"]["product"]
+        }
+        catalogue.hash = "with-the-product"
+        clear_catalogue_cache()
+
+        restored = drafts.restore_version(
+            admin, key=key, number=1, expected_revision=old.draft_revision
+        )
+
+        recorded = restored.versions.get(kind=VersionKind.RESTORE)
+        assert recorded.data["order"] == ["product_main", "a"]
+        assert recorded.block_types == [
+            "banner@1",
+            "element_group@1",
+            "product_main@1",
+        ]
 
     def test_a_discarded_draft_gains_it_and_is_not_the_published_one(
         self, admin, old

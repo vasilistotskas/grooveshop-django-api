@@ -26,7 +26,7 @@ from tests.utils.builder import document, hero, reviewed_now, section
 pytestmark = pytest.mark.django_db
 
 HOME = "template:home"
-ABOUT = "page:about"
+ABOUT = "page:our-story"
 HEADER = "group:header"
 
 

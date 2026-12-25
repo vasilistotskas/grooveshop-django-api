@@ -41,8 +41,9 @@ A save takes whole numbers from 0 to 2,147,483,647, what the column holds
 2. **The signup.** The storefront keeps the code until the account is made and
    its address proven, and sends it as the `X-Referral-Code` header with every
    request that can do either (the paths are under `/_allauth/app/v1/`):
-   - making the account: `POST` of `auth/signup`, `auth/webauthn/signup`,
-     `auth/provider/token` and `auth/provider/signup`, read on allauth's
+   - the sign-up: `POST` of `auth/signup`, `auth/webauthn/signup`,
+     `auth/provider/token` and `auth/provider/signup`. It is kept with the sign-up
+     until its code is entered (`user.kept_signup`) and read on allauth's
      `user_signed_up` (`loyalty.signals.record_referral_at_signup`);
    - proving the address: `POST` of `auth/email/verify`, `auth/code/confirm`
      and `auth/password/reset`, read only in the case of step 3.
@@ -54,9 +55,8 @@ A save takes whole numbers from 0 to 2,147,483,647, what the column holds
    account with no proven address whose address another session proves
    (`user.services.mailbox_proof`): the row of the signup is deleted, because
    somebody else may have made it, and the code the proving request carries takes
-   its place. A friend who signs up in one browser and opens the email in another
-   is still their referrer's; without a code in the second request nobody invited
-   them.
+   its place; without a code in that request nobody invited them. Every account a
+   sign-up makes has a proven address, so this is about accounts from before.
 4. **The reward.** `process_order_points` runs when an order completes and calls
    `referrals.settle`. The decision is one `ReferralReward` row, written in the
    transaction that writes the points. Its `referral` column is unique, so the

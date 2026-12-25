@@ -12,13 +12,9 @@ keeps the new account's id in the session, and
 answers ``meta.signed_up`` once, on the first answer of that session in
 which that account is signed in, and drops the mark.
 
-Never on the answer to the sign-up request itself: with
-``ACCOUNT_PREVENT_ENUMERATION`` (allauth's default, on here) a sign-up with
-an address that already has an account answers exactly like a real one
-(``allauth.account.internal.flows.signup.prevent_enumeration``), and a mark
-there would tell the two apart. A signed-in answer means the person has
-verified the address or come through the provider, so it tells nothing
-they do not already know. The mark rides the session, so the browser
+Never on the answer to a sign-up that needs a code: its account is made when
+the code is entered (``user.kept_signup``), and that answer carries the mark.
+The mark rides the session, so the browser
 redirect flow of a provider signup, which creates the account in the
 callback and answers with a redirect, reports it on the next answer.
 """

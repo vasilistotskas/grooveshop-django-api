@@ -14,7 +14,6 @@ from allauth.account.models import EmailAddress
 from allauth.mfa.models import Authenticator
 from allauth.socialaccount.models import SocialAccount
 from django.core import mail
-from django.core.cache import cache
 from rest_framework import status
 
 from order.factories.order import OrderFactory
@@ -33,9 +32,10 @@ from tests.integration.user.test_mailbox_proof import (
     _pending_flows,
     _signed_in,
     _unproven_account,
+    _unproven_provider_account,
     _verify_pending_email,
 )
-from user.models.account import UserAccount
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -61,12 +61,7 @@ def test_a_password_sign_in_goes_on_past_the_handover():
 def test_a_reset_finishing_a_provider_sign_in_keeps_its_link(
     monkeypatch, settings
 ):
-    signed_up = _google(
-        monkeypatch, settings, "mailbox-owner", MAILBOX, verified=False
-    )
-    assert _pending_flows(signed_up) == ["verify_email"]
-    account = UserAccount.objects.get(email=MAILBOX)
-    cache.clear()  # a later visit: the sign-in rate limit has passed
+    account = _unproven_provider_account("mailbox-owner")
     pending = _google(
         monkeypatch, settings, "mailbox-owner", MAILBOX, verified=False
     )
@@ -117,25 +112,25 @@ def test_a_reset_finishes_after_a_code_was_asked_for_an_unknown_address():
 
 
 def test_a_first_sign_in_by_code_removes_its_signups_password():
-    """allauth's rule, in the signup's own session too: a code asked for
-    proves the address alone, not who chose the password."""
-    mail.outbox.clear()
-    created = _call(
-        "post", "/auth/signup", {"email": MAILBOX, "password": PASSWORD}
+    """allauth's rule: a code asked for proves the address alone, not who
+    chose the password."""
+    account = UserAccountFactory(
+        email=MAILBOX, num_addresses=0, plain_password=PASSWORD
     )
-    token = created.json()["meta"]["session_token"]
-    mail.outbox.clear()
-    requested = _call(
-        "post", "/auth/code/request", {"email": MAILBOX}, token=token
+    EmailAddress.objects.create(
+        user=account, email=MAILBOX, verified=False, primary=True
     )
+    assert account.has_usable_password()
+    mail.outbox.clear()
+    requested = _call("post", "/auth/code/request", {"email": MAILBOX})
 
     confirmed = _call(
         "post",
         "/auth/code/confirm",
         {"code": _code_in(_code_mail_to(MAILBOX))},
-        token=requested.json()["meta"].get("session_token", token),
+        token=requested.json()["meta"]["session_token"],
     )
 
     assert confirmed.status_code == status.HTTP_200_OK
-    account = UserAccount.objects.get(email=MAILBOX)
+    account.refresh_from_db()
     assert not account.has_usable_password()

@@ -68,30 +68,25 @@ class RequiredDefaultTranslationMixin:
 
 
 def is_valid_unit(
-    unit_to_validate: str, measurement: type[MeasureBase | BidimensionalMeasure]
+    unit_to_validate: Any, measurement: type[MeasureBase | BidimensionalMeasure]
 ) -> bool:
+    if not isinstance(unit_to_validate, str):
+        return False
     if issubclass(measurement, BidimensionalMeasure):
-        if "__" in unit_to_validate:
-            primary_unit, reference_unit = unit_to_validate.split("__")
-            primary = measurement.PRIMARY_DIMENSION
-            primary_units = primary.get_units() if primary is not None else {}
-            reference = measurement.REFERENCE_DIMENSION
-            reference_units = (
-                reference.get_units() if reference is not None else {}
-            )
-            return (
-                primary_unit in primary_units
-                and reference_unit in reference_units
-            )
-        else:
-            # Handle special cases like "mph", "kph" that don't use the "__" format
-            # These are common in bidimensional measures but need special handling
-            # This is a simplified approach - in a full implementation we might check against known aliases
-            special_units = ["mph", "kph", "mps", "fps"]
-            return unit_to_validate in special_units
-    elif hasattr(measurement, "get_units"):
-        return unit_to_validate in measurement.get_units()
-    return False
+        if unit_to_validate in measurement.ALIAS:
+            return True
+        primary_unit, _separator, reference_unit = unit_to_validate.partition(
+            "__"
+        )
+        primary = measurement.PRIMARY_DIMENSION
+        reference = measurement.REFERENCE_DIMENSION
+        return (
+            primary is not None
+            and reference is not None
+            and primary_unit in primary.get_units()
+            and reference_unit in reference.get_units()
+        )
+    return unit_to_validate in measurement.get_units()
 
 
 def _valid_units(
@@ -100,15 +95,15 @@ def _valid_units(
     """The units a refusal names: a two-dimensional measure has too many
     pairs to list, so it names the form and the aliases."""
     if issubclass(measurement, BidimensionalMeasure):
-        return "<unit>__<unit>, mph, kph, mps, fps"
+        return ", ".join(("<unit>__<unit>", *measurement.ALIAS))
     return ", ".join(measurement.get_units())
 
 
-def is_valid_decimal(value_to_validate: str) -> bool:
+def is_valid_decimal(value_to_validate: Any) -> bool:
     try:
         decimal.Decimal(value_to_validate)
         return True
-    except decimal.InvalidOperation:
+    except decimal.InvalidOperation, TypeError, ValueError:
         return False
 
 

@@ -130,6 +130,59 @@ class MeasurementSerializerFieldTest(TestCase):
             speed_field.to_internal_value({"unit": "nope", "value": 1})
         self.assertEqual(cm.exception.detail[0].code, "invalid_unit")
 
+    def test_a_unit_that_is_not_one_is_a_validation_error(self):
+        for measure, unit in (
+            (Speed, "mi__hr__sec"),
+            (Speed, "mi__"),
+            (Speed, "__"),
+            (Speed, "fps"),
+            (Speed, "mps"),
+            (Speed, ""),
+            (Speed, None),
+            (Speed, 5),
+            (Speed, ["mph"]),
+            (Weight, None),
+            (Weight, 5),
+            (Weight, ["kg"]),
+            (Weight, {"kg": 1}),
+        ):
+            field = MeasurementSerializerField(measurement=measure)
+            with (
+                self.subTest(measure=measure.__name__, unit=unit),
+                self.assertRaises(ValidationError) as cm,
+            ):
+                field.to_internal_value({"unit": unit, "value": 1})
+            self.assertEqual(cm.exception.detail[0].code, "invalid_unit")
+
+    def test_every_alias_of_a_two_dimensional_measure_is_taken(self):
+        field = MeasurementSerializerField(measurement=Speed)
+        for alias, pair in Speed.ALIAS.items():
+            with self.subTest(alias=alias):
+                self.assertEqual(
+                    field.to_internal_value({"unit": alias, "value": 60}),
+                    field.to_internal_value({"unit": pair, "value": 60}),
+                )
+
+    def test_a_refusal_names_the_aliases_the_measure_has(self):
+        field = MeasurementSerializerField(measurement=Speed)
+        with self.assertRaises(ValidationError) as cm:
+            field.to_internal_value({"unit": "fps", "value": 1})
+        self.assertIn(
+            "Valid units are: <unit>__<unit>, mph, kph.",
+            str(cm.exception.detail[0]),
+        )
+
+    def test_a_value_that_is_no_number_is_a_validation_error(self):
+        for value in (None, [], [1], {"a": 1}):
+            with (
+                self.subTest(value=value),
+                self.assertRaises(ValidationError) as cm,
+            ):
+                self.weight_measurement_field.to_internal_value(
+                    {"unit": "kg", "value": value}
+                )
+            self.assertEqual(cm.exception.detail[0].code, "invalid_value")
+
     def test_integration_with_serializer(self):
         class SampleModel:
             def __init__(self, weight):

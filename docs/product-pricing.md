@@ -309,7 +309,7 @@ order until it commits. For the products whose announcement it corrects it
 leaves one `sync_price_records` in `DeferredDispatch`
 ([`docs/deferred-dispatch.md`](deferred-dispatch.md)), due 15 minutes later:
 the release then serving reindexes them and purges their pages.
-`0092_spells_sold_out` does the same with the time sold out, from the `stock`
+`0093_spells_sold_out` does the same with the time sold out, from the `stock`
 every history row holds, and also leaves a price run: the release still serving
 records no sell-out. Both are `src/product/migration_helpers.py:
 mark_time_off_sale`. What neither can know is older than the history, which

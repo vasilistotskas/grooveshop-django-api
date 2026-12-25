@@ -1,4 +1,4 @@
-"""``0091_spells_off_sale`` and ``0092_spells_sold_out`` through the real
+"""``0091_spells_off_sale`` and ``0093_spells_sold_out`` through the real
 ``MigrationExecutor``.
 
 Rows are written with the historical models before each (every spell still
@@ -276,8 +276,8 @@ class TestOffSaleMigration(RunsTheMigration):
 class TestSoldOutMigration(RunsTheMigration):
     __test__ = True
 
-    BEFORE = ("product", "0091_spells_off_sale")
-    AFTER = ("product", "0092_spells_sold_out")
+    BEFORE = ("product", "0092_review_answer")
+    AFTER = ("product", "0093_spells_sold_out")
 
     def test_a_reduction_from_a_price_nobody_could_buy_at_is_withdrawn(self):
         # In stock at 12.40; sold out 50 days ago, raised two days later;

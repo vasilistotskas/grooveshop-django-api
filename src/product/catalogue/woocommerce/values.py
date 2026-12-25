@@ -9,8 +9,9 @@ from decimal import Decimal
 from html import unescape
 from typing import Any
 
+import nh3
 from django.utils import timezone
-from django.utils.html import linebreaks, strip_tags
+from django.utils.html import linebreaks
 
 from core.utils.sanitize import lost_content, sanitize_html
 from product.catalogue import cells
@@ -30,7 +31,6 @@ _BLOCK = (
 _BLOCK_OPENS = re.compile(rf"(<(?:{_BLOCK})[\s/>])", re.IGNORECASE)
 _BLOCK_ENDS = re.compile(rf"(</(?:{_BLOCK})>|<hr[^>]*>)", re.IGNORECASE)
 _IN_A_BLOCK = re.compile(rf"</?(?:{_BLOCK})[\s/>]", re.IGNORECASE)
-_COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 _EMPTY_LINES = re.compile(r"\n\s*\n")
 
 _SHORTCODE = re.compile(r"\[(/?)([a-zA-Z][\w-]*)((?:\s[^\[\]]*)?)/?\]")
@@ -81,7 +81,7 @@ def moment(cell: str) -> datetime | None:
 
 def name(cell: str) -> str:
     """A name, which can hold markup and entities."""
-    return cells.tidy(unescape(strip_tags(cell)))
+    return cells.tidy(unescape(nh3.clean(cell, tags=set())))
 
 
 def _as_typed(cell: str) -> str:
@@ -127,9 +127,9 @@ def description(parts: Sequence[str]) -> tuple[str, list[str], list[str]]:
     """The texts *parts* as one of ours; the shortcodes and the markup that
     were left out of it."""
     typed = "\n\n".join(filter(None, map(_as_typed, parts)))
-    html, codes = _without_shortcodes(_COMMENT.sub("", typed))
+    html, codes = _without_shortcodes(typed)
     lost = lost_content(html)
-    if lost:
-        # A frame that lost its address shows nothing.
-        html = sanitize_html(html).replace("<iframe></iframe>", "")
+    # As a save does. After it every tag has its end, which the patterns here
+    # need: they would look for it to the end of the text, from each tag.
+    html = sanitize_html(html).replace("<iframe></iframe>", "")
     return _in_paragraphs(html), codes, lost

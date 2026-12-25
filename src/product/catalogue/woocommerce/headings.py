@@ -126,21 +126,23 @@ _MEASURE = re.compile(r"(\S+) \(([^()]+)\)")
 
 #: The columns of an attribute, each with its number.
 _ATTRIBUTES = (
-    ("name", re.compile(r"attribute (\d+) name|όνομα ιδιότητας (\d+)")),
+    ("name", re.compile(r"attribute (\d{1,4}) name|όνομα ιδιότητας (\d{1,4})")),
     (
         "values",
-        re.compile(r"attribute (\d+) value\(s\)|τιμή\(ές\) ιδιότητας (\d+)"),
+        re.compile(
+            r"attribute (\d{1,4}) value\(s\)|τιμή\(ές\) ιδιότητας (\d{1,4})"
+        ),
     ),
     (
         "other",
         re.compile(
-            r"attribute (\d+) (?:visible|global|default)"
-            r"|ιδιότητα (\d+) (?:ορατή|καθολική|προεπιλεγμένη)"
+            r"attribute (\d{1,4}) (?:visible|global|default)"
+            r"|ιδιότητα (\d{1,4}) (?:ορατή|καθολική|προεπιλεγμένη)"
         ),
     ),
 )
 _DOWNLOAD = re.compile(
-    r"download \d+ (?:id|name|url)|(?:λήψη|μεταφόρτωση) \d+ (?:id|ονόματος|url)"
+    r"download \d{1,4} (?:id|name|url)|(?:λήψη|μεταφόρτωση) \d{1,4} (?:id|ονόματος|url)"
 )
 #: A field of another plugin, whose name only that plugin explains.
 _META = "meta: "

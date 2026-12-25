@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import time
 from decimal import Decimal
 from pathlib import Path
 
@@ -65,6 +66,12 @@ def test_a_unit_nobody_knows_is_an_unknown_column():
     found = read_headings(["weight (stone)"])
 
     assert (found.units, found.unknown) == ({}, [0])
+
+
+def test_a_number_no_attribute_has():
+    found = read_headings([f"attribute {'9' * 5_000} name"])
+
+    assert (found.attributes, found.unknown) == ([], [0])
 
 
 def test_the_columns_that_other_plugins_add():
@@ -203,3 +210,14 @@ def test_markup_that_cannot_be_published():
 
     assert html == "<p>a</p>"
     assert lost == ["<iframe src>", "<script>"]
+
+
+@pytest.mark.parametrize("piece", ["<!--", "<img ", "<hr", "<p", "[a ", "\n "])
+def test_a_text_that_never_ends_what_it_begins_takes_no_time(piece):
+    """One check runs at a time, for every store."""
+    started = time.monotonic()
+
+    values.description([piece * 200_000])
+    values.name(piece * 200_000)
+
+    assert time.monotonic() - started < 10

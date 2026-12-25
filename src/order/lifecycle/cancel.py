@@ -22,6 +22,7 @@ from order.enum.status import (
 from order.exceptions import (
     DisputeOpenError,
     OrderCancellationError,
+    OrderMovedError,
     OrderNotCancelableError,
     PaymentError,
     StockReservationError,
@@ -56,6 +57,7 @@ class OrderCancellation:
         *,
         customer_initiated: bool = True,
         shipment_already_canceled: bool = False,
+        only_as_given: bool = False,
     ) -> tuple[Order, dict[str, Any] | None]:
         """Cancel an order: stock back, status CANCELED, voucher, refund.
 
@@ -63,6 +65,11 @@ class OrderCancellation:
         shipment's own (:meth:`cancel_for_dead_shipment`): the courier is
         not asked at all, before or after, and the order records
         :data:`SHIPMENT_ALREADY_CANCELED`.
+
+        ``only_as_given`` is for a cancel somebody agreed to after being told
+        what it does to *order* as it is given here: one whose status or
+        payment has moved by the time its row is locked raises
+        :class:`OrderMovedError` and nothing changes.
 
         ``customer_initiated`` is the caller's call, taken from what it
         already knows (the cancel endpoint: the requester is not store
@@ -108,6 +115,7 @@ class OrderCancellation:
                 reason,
                 canceled_by,
                 shipment_cancel=shipment_cancel,
+                only_as_given=only_as_given,
             )
         except Exception:
             # The note is for a cancel that asked the courier, got the
@@ -241,10 +249,17 @@ class OrderCancellation:
         canceled_by: int | None,
         *,
         shipment_cancel: dict[str, Any] | None,
+        only_as_given: bool,
     ) -> Order:
+        given = (order.status, order.payment_status)
         # Lock the order row to prevent concurrent cancellation requests
         # from both restoring stock
         order = Order.objects.select_for_update().get(id=order.id)
+        if only_as_given and given != (order.status, order.payment_status):
+            raise OrderMovedError(
+                order_id=order.id,
+                reason=str(_("It changed while you were being asked.")),
+            )
 
         if not order.can_be_canceled:
             error_message = _(

@@ -201,7 +201,9 @@ class TestMarkingAnOrderRefunded:
     def test_the_admin_action_says_which_payment_to_refund_first(self):
         order, _charge = _paid_order(status=OrderStatus.RETURNED)
         admin = OrderAdmin(Order, AdminSite())
-        request = RequestFactory().post("/admin/order/order/")
+        request = RequestFactory().post(
+            "/admin/order/order/", {CONFIRMED: as_shown(order)}
+        )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}
         request._messages = FallbackStorage(request)
@@ -287,7 +289,9 @@ class TestAPaidOrderTheLedgerNeverRecorded:
     def test_the_admin_says_to_refund_it_first(self):
         order = self._unrecorded()
         admin = OrderAdmin(Order, AdminSite())
-        request = RequestFactory().post("/admin/order/order/")
+        request = RequestFactory().post(
+            "/admin/order/order/", {CONFIRMED: as_shown(order)}
+        )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}
         request._messages = FallbackStorage(request)

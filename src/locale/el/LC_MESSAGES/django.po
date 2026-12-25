@@ -4469,6 +4469,10 @@ msgstr "Επιλέξτε τουλάχιστον ένα προϊόν."
 msgid "Choose at least one thing the app may view."
 msgstr "Επιλέξτε τουλάχιστον ένα πράγμα που μπορεί να βλέπει η εφαρμογή."
 
+#, python-format
+msgid "Choose at most %(most)d orders at a time."
+msgstr "Επιλέξτε έως %(most)d παραγγελίες κάθε φορά."
+
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Επιλέξτε γραμμές προς επιστροφή ή εισάγετε ποσό καλής θελήσεως, όχι και τα δύο."
 
@@ -9935,6 +9939,9 @@ msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβ�
 
 msgid "Issuing receipts through myDATA"
 msgstr "Έκδοση αποδείξεων μέσω myDATA"
+
+msgid "It changed while you were being asked."
+msgstr "Άλλαξε όσο ήταν ανοιχτή η ερώτηση."
 
 msgid "It changes the prices shoppers see."
 msgstr "Αλλάζει τις τιμές που βλέπουν οι πελάτες."

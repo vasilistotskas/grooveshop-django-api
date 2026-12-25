@@ -13,12 +13,14 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from djmoney.money import Money
 
+from order.admin import bulk_question
 from order.admin.bulk_question import CONFIRMED, as_shown
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
+from order.signals import order_canceled
 from pay_way.factories import PayWayFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.viva import FakeVivaApi
@@ -195,14 +197,51 @@ def test_an_order_paid_meanwhile_is_left(client):
     assert _statuses(order) == [OrderStatus.PENDING]
 
 
+def test_an_order_paid_while_the_batch_runs_is_left(client):
+    """The first order's cancel waits on a provider; the second is paid
+    meanwhile, after the page's answer was checked."""
+    orders = [_order(), _order()]
+
+    def pay_the_others(sender, order, **kwargs):
+        Order.objects.filter(
+            pk__in=[o.pk for o in orders if o.pk != order.pk]
+        ).update(payment_status=PaymentStatus.COMPLETED)
+
+    order_canceled.connect(pay_the_others)
+    try:
+        response = _run(client, "mark_as_canceled", *orders, confirmed=True)
+    finally:
+        order_canceled.disconnect(pay_the_others)
+
+    assert sorted(_statuses(*orders)) == [
+        OrderStatus.CANCELED,
+        OrderStatus.PENDING,
+    ]
+    said = [str(m) for m in get_messages(response.wsgi_request)]
+    assert any("It changed while you were being asked." in m for m in said)
+
+
+def test_too_many_orders_are_not_asked_about(client, monkeypatch):
+    monkeypatch.setattr(bulk_question, "MOST_ORDERS", 1)
+    orders = [_order(), _order()]
+
+    response = _run(client, "mark_as_canceled", *orders)
+
+    assert _statuses(*orders) == [OrderStatus.PENDING] * 2
+    assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        "Choose at most 1 orders at a time."
+    ]
+
+
 def test_with_nothing_to_change_the_action_says_why_at_once(client):
     order = _order(OrderStatus.COMPLETED)
 
     response = _run(client, "mark_as_canceled", order)
 
     assert response.status_code == 302
-    [message] = [str(m) for m in get_messages(response.wsgi_request)]
-    assert message.startswith(f"Order {order.pk} skipped")
+    assert [str(m) for m in get_messages(response.wsgi_request)] == [
+        f"Order {order.pk} skipped: It is “Completed”."
+    ]
 
 
 class TestWhatACancelGives:

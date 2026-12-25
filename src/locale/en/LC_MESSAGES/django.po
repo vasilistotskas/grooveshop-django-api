@@ -4461,6 +4461,10 @@ msgstr "Choose at least one item."
 msgid "Choose at least one thing the app may view."
 msgstr "Choose at least one thing the app may view."
 
+#, python-format
+msgid "Choose at most %(most)d orders at a time."
+msgstr "Choose at most %(most)d orders at a time."
+
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Choose lines to refund, or enter a goodwill amount, not both."
 
@@ -9926,6 +9930,9 @@ msgstr "Issues today's ACS pickup list now, without waiting for the daily run. A
 
 msgid "Issuing receipts through myDATA"
 msgstr "Issuing receipts through myDATA"
+
+msgid "It changed while you were being asked."
+msgstr "It changed while you were being asked."
 
 msgid "It changes the prices shoppers see."
 msgstr "It changes the prices shoppers see."

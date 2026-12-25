@@ -191,6 +191,8 @@ class TestImportPrices:
             ("0,125", None),
             ("1234.567", None),
             ("1.234,567", None),
+            ("1000000000", None),
+            ("-100000000000000000000000000.00", None),
         ],
     )
     def test_a_price_is_read_as_everywhere_in_the_admin(

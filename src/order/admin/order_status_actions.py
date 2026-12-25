@@ -110,10 +110,9 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         )
         if isinstance(answer, HttpResponse):
             return answer
-        queryset = answer
         self._bulk_update_status(
             request,
-            queryset,
+            answer,
             OrderStatus.RETURNED,
             _("Order %(order_id)s marked as returned"),
         )
@@ -135,16 +134,15 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         )
         if isinstance(answer, HttpResponse):
             return answer
-        queryset = answer
         self._bulk_update_status(
             request,
-            queryset,
+            answer,
             OrderStatus.REFUNDED,
             _("Order %(order_id)s marked as refunded"),
         )
 
     def _bulk_update_status(
-        self, request, queryset, target_status, success_message
+        self, request, orders, target_status, success_message
     ):
         # No outer ``transaction.atomic``: ``update_order_status`` is atomic
         # per row, so a batch-wide rollback would undo successful updates
@@ -154,7 +152,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # transition — catching only ``ValueError`` let that bubble to a 500
         # and roll back the whole batch (G0245). Mirrors ``mark_as_canceled``.
 
-        for order in queryset:
+        for order in orders:
             try:
                 OrderLifecycleService.update_order_status(order, target_status)
                 self.message_user(
@@ -217,12 +215,13 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         )
         if isinstance(answer, HttpResponse):
             return answer
-        queryset = answer
 
-        for order in queryset:
+        for order in answer:
             try:
+                # A batch waits on a payment provider and a courier for each
+                # order, so a later one can be paid meanwhile.
                 canceled, refund_info = OrderCancellation.cancel_order(
-                    order, customer_initiated=False
+                    order, customer_initiated=False, only_as_given=True
                 )
                 self.message_user(
                     request,

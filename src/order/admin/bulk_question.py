@@ -7,7 +7,8 @@ leaves as they are. The page posts the same action again with
 :data:`CONFIRMED` and only the orders it said would change.
 
 Nothing here decides what happens. The action's own service checks each order
-again under its lock.
+again under its lock, and the cancel also that the order is still as it was
+asked about (``only_as_given``).
 
 An answer is about what the page said. It carries each order as the page
 showed it, and one whose status or payment has moved since is named and left
@@ -39,6 +40,10 @@ from order.payments.stored_value import StoredValues
 
 #: Posted once per order the page said would change, as :func:`as_shown`.
 CONFIRMED = "_confirmed"
+
+#: How many orders one question is about: a page nobody reads asks nothing,
+#: and its answer has to fit ``DATA_UPLOAD_MAX_NUMBER_FIELDS``.
+MOST_ORDERS = 500
 
 
 def as_shown(order: Order) -> str:
@@ -206,12 +211,20 @@ def ask_first(
     request: HttpRequest,
     queryset: QuerySet[Order],
     question: Question,
-) -> TemplateResponse | QuerySet[Order]:
+) -> TemplateResponse | list[Order]:
     """The page that asks, or the orders the change may run on: those the
-    answered page was right about, or all of them when the change applies to
-    none and the action has only to say why."""
+    answered page was right about. None, with the reason said, when the
+    change applies to no order or there are too many to ask about."""
     if CONFIRMED in request.POST:
         return _still_as_shown(model_admin, request, queryset)
+    if queryset.count() > MOST_ORDERS:
+        model_admin.message_user(
+            request,
+            _("Choose at most %(most)d orders at a time.")
+            % {"most": MOST_ORDERS},
+            level="warning",
+        )
+        return []
     changes, stays = [], []
     for order in queryset:
         if why := question.stays(order):
@@ -219,7 +232,14 @@ def ask_first(
         else:
             changes.append((order, as_shown(order), question.gets(order)))
     if not changes:
-        return queryset
+        for order, why in stays:
+            model_admin.message_user(
+                request,
+                _("Order %(order_id)s skipped: %(reason)s")
+                % {"order_id": order.pk, "reason": why},
+                level="warning",
+            )
+        return []
     return TemplateResponse(
         request,
         "admin/order/bulk_question.html",
@@ -243,14 +263,14 @@ def _still_as_shown(
     model_admin: admin.ModelAdmin,
     request: HttpRequest,
     queryset: QuerySet[Order],
-) -> QuerySet[Order]:
+) -> list[Order]:
     """The orders that are as the page showed them; the others are named.
 
     The page posts back to the list as it was filtered, so an order that no
     longer matches the filter is not in *queryset* any more: it is found by
     the answer that asks for it."""
     answers = request.POST.getlist(CONFIRMED)
-    now = {as_shown(order): order.pk for order in queryset}
+    now = {as_shown(order): order for order in queryset}
     moved = [each.partition(":")[0] for each in answers if each not in now]
     if moved:
         model_admin.message_user(
@@ -265,6 +285,6 @@ def _still_as_shown(
             % {"orders": ", ".join(f"#{pk}" for pk in moved if pk.isdecimal())},
             level="warning",
         )
-    return queryset.filter(
-        pk__in=[now[each] for each in answers if each in now]
-    )
+    # These very instances: read again, one that moved since would pass for
+    # the one that was asked about.
+    return [now[each] for each in answers if each in now]

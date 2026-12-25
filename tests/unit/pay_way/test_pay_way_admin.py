@@ -7,8 +7,8 @@ from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import RequestFactory, TestCase
 from django.utils.translation import gettext
-from unfold.contrib.filters.admin import RangeNumericFilter
 
+from admin.filters import NumberRangeFilter
 from pay_way.admin import (
     PAYMENT_TYPE_VARIANT,
     PaymentTypeFilter,
@@ -24,7 +24,7 @@ User = get_user_model()
 
 
 class MoneyRangeFiltersTestCase(TestCase):
-    """``cost`` and ``free_threshold`` filter through Unfold's field range
+    """``cost`` and ``free_threshold`` filter through the admin's typed range
     filter (``?cost_from=``/``?cost_to=``), not hand-written subclasses."""
 
     def setUp(self):
@@ -43,7 +43,7 @@ class MoneyRangeFiltersTestCase(TestCase):
         )
 
     def _filtered(self, field: str, params: dict) -> list:
-        range_filter = RangeNumericFilter(
+        range_filter = NumberRangeFilter(
             PayWay._meta.get_field(field),
             self.request,
             dict(params),
@@ -63,8 +63,8 @@ class MoneyRangeFiltersTestCase(TestCase):
 
     def test_the_admin_wires_both(self):
         list_filter = PayWayAdmin(PayWay, AdminSite()).list_filter
-        self.assertIn(("cost", RangeNumericFilter), list_filter)
-        self.assertIn(("free_threshold", RangeNumericFilter), list_filter)
+        self.assertIn(("cost", NumberRangeFilter), list_filter)
+        self.assertIn(("free_threshold", NumberRangeFilter), list_filter)
 
 
 class PaymentTypeFilterTestCase(TestCase):
@@ -205,7 +205,7 @@ class PayWayAdminTestCase(TestCase):
     def test_list_filter(self):
         self.assertIn("active", self.admin.list_filter)
         self.assertIn(PaymentTypeFilter, self.admin.list_filter)
-        self.assertIn(("cost", RangeNumericFilter), self.admin.list_filter)
+        self.assertIn(("cost", NumberRangeFilter), self.admin.list_filter)
 
     def test_search_fields(self):
         expected_fields = [
@@ -420,7 +420,7 @@ class PayWayAdminIntegrationTestCase(TestCase):
         request.user = self.superuser
 
         self.assertIn(PaymentTypeFilter, self.admin.list_filter)
-        self.assertIn(("cost", RangeNumericFilter), self.admin.list_filter)
+        self.assertIn(("cost", NumberRangeFilter), self.admin.list_filter)
 
     def test_admin_display_methods_integration(self):
         display_methods = [

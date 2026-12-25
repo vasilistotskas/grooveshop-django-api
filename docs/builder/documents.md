@@ -93,8 +93,8 @@ catalogue's `templateDefaults` and `templateAccepts`: "A page's anchor"). The ca
 `reservedSegments` lists the first path segments no custom page can take
 (the storefront's routes, its locales, the gateway's paths and every page
 type a static route renders) and `pageSlugPattern` the shape of one that
-can: with `templates` they decide whether a new page has an address
-(`Catalogue.serves_page`, "What a save checks").
+can: with `templates` they decide whether a store may make a page
+(`Catalogue.takes_page`, "What a save checks").
 `templatesWithoutAddress` lists those of `templates` no route renders by itself
 (a template every blog post draws): no link can name one (see "References, not
 copies"). The key is required, so a storefront that does not state it is
@@ -165,8 +165,9 @@ read.
 
 ## A page's anchor
 
-The contact page's form, the feedback form and the withdrawal the law asks
-every store to offer are sections of their pages like any other: each is its
+The product on its page, the contact page's form, the feedback form and the
+withdrawal the law asks every store to offer are sections of their pages like
+any other: each is its
 page's **anchor**, its working part (`src/builder/anchors.py`). A stored
 document of the page holds it **exactly once, at the top level and shown**.
 The catalogue says which:
@@ -185,7 +186,9 @@ it) is refused when it is read. The three keys are optional, because the
 storefront that serves while this release goes live has none of them; then no
 page has an anchor and nothing below applies.
 
-`page:contact` is drawn on the contact page too, before `template:contact`
+A store cannot make a page under a page type's name (`page:contact`,
+`page:product`: "What a save checks"). One stored before the name was a page
+type is drawn on that page, before the template
 (`published._page_document_key`), so the rule holds for both keys
 (`Catalogue.anchor_of`), and the anchor may be placed in both.
 
@@ -212,8 +215,11 @@ new anchor before the storefront that has it goes live. Once the stored pages
 are upgraded (below), no version lacks it.
 
 A page stored before it had an anchor gains it from the persist run below:
-`with_anchor` puts the default document's anchor after the page's sections,
-where the storefront draws it for such a page (`withPageAnchor`).
+`with_anchor` puts the default document's anchor where the storefront draws it
+for such a page (`withPageAnchor`): before the page's sections where the default
+opens with it and goes on (the product, then its reviews), after them otherwise
+(a form). If the document has taken the anchor's id, the anchor gets the next
+free one, and the ids of its static parts follow it.
 `tests/fixtures/builder/template-cases.json` (the storefront's, copied and
 pinned) holds the cases of both rules, for the storefront's `drawn` and Django's
 `stored` or `refused` (`tests/unit/builder/test_anchors.py`).
@@ -238,12 +244,13 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   `too_many_sections`, `too_many_blocks`, `max_depth_exceeded`;
 - the page's address, on the **first save** of a `page:<slug>` (a new page, or
   a deleted one brought back; a stored page is edited whatever the catalogue
-  says now): `page_address_not_served` when no address of the storefront shows
-  the page, naming why. The slug must be one of the catalogue's `templates`
-  (that page type's own route), or one lowercase segment of letters, digits and
-  hyphens (the catalogue's `pageSlugPattern`; the key pattern also takes `_`)
-  that is not in `reservedSegments`. `tests/unit/builder/test_page_address_parity.py` runs
-  `Catalogue.serves_page` over the storefront's `page-address-cases.json`, which
+  says now): `page_address_not_served` when the page would have no address of
+  its own, naming why. The slug must be one lowercase segment of letters, digits
+  and hyphens (the catalogue's `pageSlugPattern`; the key pattern also takes `_`)
+  that is neither in `reservedSegments` nor one of `templates`: a page under a
+  page type's name would be read in place of the template, whose edits would not
+  show. `tests/unit/builder/test_page_address_parity.py` runs
+  `Catalogue.takes_page` over the storefront's `page-address-cases.json`, which
   its own `isCustomPageSlug` is held to, so the two rules cannot drift; the
   reserved list is read from the catalogue, never copied;
 - the catalogue: `invalid_block_type`, `unknown_block_type`,

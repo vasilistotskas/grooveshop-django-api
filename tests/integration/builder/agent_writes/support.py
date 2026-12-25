@@ -24,7 +24,7 @@ from tests.utils.builder import document, hero
 HOME = "template:home"
 
 
-PAGE = "page:about"
+PAGE = "page:our-story"
 
 
 DOMAIN = "builder-agent.example"

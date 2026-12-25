@@ -137,14 +137,20 @@ def _apply_draft(
 
 
 def _refuse_unserved_page(key: str, catalogue: storefront.Catalogue) -> None:
-    """A page whose key no address of the storefront serves would be created,
-    edited and published and never shown (``Catalogue.serves_page``): refused
-    with why, before it exists. A page already stored is left as it is."""
+    """A page whose key has no address of its own (``Catalogue.takes_page``)
+    would be created, edited and published and never shown, or shown in place
+    of the storefront's page of that name: refused with why, before it exists.
+    A page already stored is left as it is."""
     slug = key.partition(":")[2]
-    if catalogue.serves_page(slug):
+    if catalogue.takes_page(slug):
         return
     message = (
         _(
+            "%(slug)s is one of the storefront's own pages. Edit that page "
+            "instead of making another with its name."
+        )
+        if slug in catalogue.templates
+        else _(
             "No address serves the page key %(slug)s: it is a name the "
             "storefront already uses. Choose another."
         )

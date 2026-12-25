@@ -479,6 +479,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "usersessions.UserSession": Delete(tenant_only=True),
     "sessions.Session": Delete(tenant_only=True),
     "user.UserDataExport": Delete(),
+    # The files themselves are not in the dump.
+    "product.CatalogueJob": Delete(),
     # A photo's file name can hold its person's name.
     "user.PhotoRemoval": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),

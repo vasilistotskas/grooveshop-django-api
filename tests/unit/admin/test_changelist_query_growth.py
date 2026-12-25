@@ -413,6 +413,16 @@ BUILDERS: dict[str, Callable[[], object]] = {
         agent_client="Growth app",
         agent_client_id=_uid(),
     ),
+    "product.CatalogueJob": lambda: __import__(
+        "product.models", fromlist=["CatalogueJob"]
+    ).CatalogueJob.objects.create(
+        kind="EXPORT",
+        file_format="CSV",
+        language="el",
+        with_cost_price=False,
+        product_ids=[1, 2],
+        requested_by_id=1,
+    ),
     "extra_settings.Setting": lambda: __import__(
         "extra_settings.models", fromlist=["Setting"]
     ).Setting.objects.create(

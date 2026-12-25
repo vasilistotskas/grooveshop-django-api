@@ -137,12 +137,11 @@ def backfill_price_spells(apps, schema_editor):
                 if not spells or spells[-1].price != gross:
                     if spells:
                         spells[-1] = PriceSpell(
-                            spells[-1].price, spells[-1].valid_from, at
+                            spells[-1].price, spells[-1].valid_from, at, True
                         )
-                    spells.append(PriceSpell(gross, at, None))
+                    spells.append(PriceSpell(gross, at, None, True))
                 episode = evaluate_reduction(
                     spells=spells,
-                    first_offered_at=spells[0].valid_from,
                     is_reduction=is_reduction,
                     episode=episode,
                     now=at,

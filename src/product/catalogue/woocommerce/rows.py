@@ -4,7 +4,6 @@ on the way said on each."""
 from __future__ import annotations
 
 import re
-from collections import Counter
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime
@@ -180,7 +179,7 @@ class _Row:
                 _("This cannot be published and is left out: %(markup)s.")
                 % {"markup": ", ".join(lost)},
             )
-        sites = Counter(
+        sites = dict.fromkeys(
             match[2]
             for match in _PICTURE.finditer(html)
             if media_name(match[1]) is None
@@ -189,10 +188,10 @@ class _Row:
             self.warn(
                 column,
                 _(
-                    "The text shows %(count)d pictures of %(sites)s. They stay "
-                    "there, so they are gone when that site closes."
+                    "The pictures in the text stay on %(sites)s, so they are "
+                    "gone when that site closes."
                 )
-                % {"count": sites.total(), "sites": ", ".join(sites)},
+                % {"sites": ", ".join(sites)},
             )
         return html
 
@@ -527,8 +526,8 @@ def _remarks(gathered: Gathered) -> Iterator[StrOrPromise]:
     groups = {id(parent) for parent in gathered.parents.values()}
     if groups:
         yield _(
-            "%(count)d variable products become variant groups, and each of "
-            "their variations a product."
+            "Variable products that become variant groups: %(count)d. Each of "
+            "their variations is a product."
         ) % {"count": len(groups)}
     counted = gathered.not_taken
     others = {*headings.meta, *headings.unknown}

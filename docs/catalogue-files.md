@@ -3,7 +3,7 @@
 Staff export the store's products to an Excel or a CSV file, change it in a
 spreadsheet and import it again. An import changes products the store has and
 creates new ones, with their categories, brands, attributes, variant groups,
-tags and pictures.
+tags and pictures. It also reads the export of a WooCommerce shop as it is.
 
 | Where | What |
 |---|---|
@@ -14,6 +14,8 @@ tags and pictures.
 | `src/product/catalogue/files.py` | the XLSX and the CSV |
 | `src/product/catalogue/jobs.py` | the life of an export |
 | `src/product/catalogue/reading.py` | an uploaded file as rows of cells, or why it is refused |
+| `src/product/catalogue/sources.py` | the file as rows of our columns, whoever wrote it |
+| `src/product/catalogue/woocommerce/` | WooCommerce's export: its headings, its cells, what the whole file shows, its rows as ours |
 | `src/product/catalogue/checking.py` | what a row would do and what is wrong with it (`checked.py` is the row once checked) |
 | `src/product/catalogue/related.py` | the same for the columns that name other rows of the store |
 | `src/product/catalogue/notices.py` | what there is to say of an uploaded file as a whole |
@@ -26,6 +28,7 @@ tags and pictures.
 | `src/product/catalogue/imports.py` | the life of an import |
 | `src/product/catalogue/pictures.py` | what a row says of a product's pictures, and what is wrong with it |
 | `src/product/catalogue/fetching.py` | fetching the pictures, after the rows |
+| `src/product/catalogue/purging.py` | what goes when an import's week is over |
 | `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
 | `src/product/catalogue/undoing.py` | the undo of an import: what a row gives back, removes or leaves |
 | `src/product/catalogue/undoing_names.py` | the names and the titles of groups that an undo takes back |
@@ -33,6 +36,7 @@ tags and pictures.
 | `src/product/catalogue/uses.py` | what in the store uses a row, from every relation that points at it |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
+| `src/product/admin/catalogue_questions.py` | the form that asks what another shop's file does not say |
 | `src/product/admin/catalogue_import.py` | the page of an import and of its undo: the preview, Apply, Stop, Undo, the downloads |
 
 ## The columns
@@ -163,7 +167,7 @@ after and each name the import would create, and Apply is a button on that page.
 
 The file, its report and its rows go 7 days after the upload, or after Apply; the job,
 its counts and the names it made stay. Nothing can be downloaded from that moment,
-whenever the nightly `imports.purge` deletes it. The purge and Apply take the same lock
+whenever the nightly `purging.purge` deletes it. The purge and Apply take the same lock
 on the import and read it again under it, so an import applied as its week ends keeps
 its file.
 
@@ -316,6 +320,64 @@ The page names the columns that are not known, a file that another store exporte
 file that was applied already within a week. It also says what was taken for
 granted: that a file without a Products sheet has more than one, and that a CSV was
 read as cp1253, which is what any other old encoding would be read as too.
+
+### The export of a WooCommerce shop
+
+A shop that moves here uploads what WooCommerce's own **Products → Export** wrote.
+`sources.opened` recognises it and hands on a `Table` with our columns, so what follows (the
+checks, the names, the pictures, Apply, the undo, the files an import gives back) never knows
+where a file came from. The facts are from WooCommerce's exporter
+(`includes/export/class-wc-product-csv-exporter.php`), read at 11.4 and 11.5-dev, and from
+real exports, `tests/fixtures/woocommerce`.
+
+**It is one when** the first row has `Type`, `ID` or `SKU`, and two headings that only
+WooCommerce writes (`headings.is_export`). WooCommerce translates its headings to the
+language of who exports, and leaves in English those without a translation: a column is found
+by its English or its Greek name, one table in `headings.py`. In another language the file is
+one with unknown columns: export it again with the WordPress profile in English or Greek.
+
+**What the file does not say is asked, never guessed.** The first check stops at the status
+ASKING with `questions` (the tax classes found, with the number of products of each; the
+attributes, when it has no brands), and the page shows them with nothing chosen: whether the
+prices are with VAT, the rate of each tax class and of the products without tax, the language
+of the texts, the attribute that is the brand. `imports.answer` keeps the `answers` and queues
+the check again. An import that waits for answers holds up no other, and goes after its week
+like one that waits for Apply.
+
+The file is read twice, as a variation can stand before the product it takes from.
+
+| In the file | Here |
+|---|---|
+| `simple` | a product |
+| `variable` | a variant group with its name; no product |
+| `variation` | a product of that group. What it leaves empty is its variable product's: texts, category, brand, tags, pictures, weight, sizes, tax class `parent`, and the attributes that no variation chooses by |
+| `grouped`, `external`, `virtual`, `downloadable`, a plugin's type, a variable product without variations in the file | a row "Not imported" (LEFT_OUT) with the reason. It is no error: Apply goes past it |
+| `ID` | `external_reference` `woo:<id>`, only where the product has none (`Table.only_fills`): the link to an ERP stays |
+| `Published` | 1 leaves `active` alone: a new product follows the choice of the upload. Else hidden, and so are the variations of a product that is |
+| `Regular price` | `price_gross` or `price`, by the answer. WooCommerce writes no mark for thousands, so `1,250` is 1.25 and nothing is unsure |
+| `Sale price` and its dates | `discount_percent` while the sale is on, else 0. We have no end date and round to a hundredth of a percent: both are said |
+| `Stock` | the number; below 0 is 0. Empty is not counted there: the stock is left alone, and a new product starts with 0. **A variation that shares the stock of its product has an empty cell too**: with a number on the variable product each variation gets it, with a warning to share it out |
+| `Categories`, `Brands` | the first of the deepest paths; for a brand its last name. Others that are not above it are named |
+| `Description` | the short one first. `\n` is a line break, and the paragraphs are made as WordPress makes them when it shows a text. Shortcodes and markup we do not publish are left out and named; pictures of the old shop are named |
+| `Images` | the first `CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW`; the pictures that variations share are fetched once |
+| `GTIN, UPC, EAN, or ISBN` | `gtin` when it is valid, else a warning |
+| `Weight (..)`, `Length (..)` | in kilograms and centimetres, by the unit in the heading |
+| `Cost of goods` | `cost_price`, for an owner. With one on the variation and one on its product none is taken: the file does not say whether they add up |
+
+Every other column that has something in it is named on the page with the number of its rows:
+those we have no place for (upsells, purchase note, shipping class ...) and those of other
+plugins (`Meta: ...`).
+
+The same file again changes nothing. Two shops moved into one store share the numbers
+`woo:<id>`: where the SKUs differ, the rows are errors; a product without a SKU is found by
+its number alone, so look at what the preview says of it.
+
+**Another shop system** gets a package beside `woocommerce/`, a value in `CatalogueSource` and
+a branch in `sources.opened`; the step that asks is there.
+
+While the first release with it rolls out, a worker of the release before can take such a
+file. It refuses it or reads the few columns it knows, and shows it before anything changes:
+upload it again once the rollout has ended.
 
 ### What a row means
 

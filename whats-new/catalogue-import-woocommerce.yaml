@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: admin
+feature: null
+el:
+  title: Μεταφέρετε τα προϊόντα σας από το WooCommerce
+  body: Ανεβάστε την εξαγωγή προϊόντων του WooCommerce όπως είναι στην «Εισαγωγή από αρχείο». Σας ρωτάμε όσα δεν λέει, όπως τον ΦΠΑ, και πριν αλλάξει κάτι βλέπετε κάθε προϊόν και ό,τι δεν μεταφέρεται, με τον λόγο.
+en:
+  title: Move your products from WooCommerce
+  body: 'Upload the product export of WooCommerce as it is in "Import from file". You are asked what it does not say, such as the VAT, and before anything changes you see every product and what is not taken over, with the reason.'

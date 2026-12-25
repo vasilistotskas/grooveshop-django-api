@@ -102,10 +102,9 @@ msgstr "Η εφαρμογή %(client_name)s θέλει πρόσβαση στο �
 msgid "%(client_name)s wants to read the %(store)s admin as you (%(role)s). It can only view, never change anything."
 msgstr "Η εφαρμογή %(client_name)s ζητά να διαβάζει τη διαχείριση του %(store)s ως εσείς (%(role)s). Μπορεί μόνο να βλέπει, ποτέ να αλλάζει κάτι."
 
-#, fuzzy, python-format
-#| msgid "%(code)s on cart %(cart)s"
+#, python-format
 msgid "%(code)s is not taken over: %(why)s"
-msgstr "%(code)s στο καλάθι %(cart)s"
+msgstr "Το %(code)s δεν μεταφέρεται: %(why)s"
 
 #, python-format
 msgid "%(code)s on cart %(cart)s"
@@ -396,10 +395,6 @@ msgid "%(count)d tag was deactivated."
 msgid_plural "%(count)d tags were deactivated."
 msgstr[0] "%(count)d ετικέτα απενεργοποιήθηκε."
 msgstr[1] "%(count)d ετικέτες απενεργοποιήθηκαν."
-
-#, python-format
-msgid "%(count)d variable products become variant groups, and each of their variations a product."
-msgstr ""
 
 #, python-format
 msgid "%(count)s active product has no manufacturer. If the European product safety rules cover it, set the manufacturer on its brand or on the product. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered."
@@ -1258,10 +1253,9 @@ msgstr "Χρειάζεται όνομα."
 msgid "A new order has just been placed on %(site_name)s. Review the details below and follow up if needed."
 msgstr "Μόλις καταχωρήθηκε νέα παραγγελία στο %(site_name)s. Δείτε τα στοιχεία παρακάτω και προχωρήστε όπου χρειάζεται."
 
-#, fuzzy, python-format
-#| msgid "The product's name in the request's language."
+#, python-format
 msgid "A new product needs a name in %(language)s."
-msgstr "Το όνομα του προϊόντος στη γλώσσα του αιτήματος."
+msgstr "Ένα νέο προϊόν χρειάζεται όνομα στα %(language)s."
 
 msgid "A new security key has been added."
 msgstr "Προστέθηκε νέο κλειδί ασφαλείας."
@@ -1329,11 +1323,11 @@ msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s
 msgstr "Τιμή %(price)s χωρίς ΦΠΑ σημαίνει %(expected)s για τον πελάτη με ΦΠΑ %(vat)s%% και την έκπτωση %(discount)s%% του προϊόντος, όχι %(final)s."
 
 msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
-msgstr ""
+msgstr "Μια εξαγωγή προϊόντων του WooCommerce ανεβαίνει όπως είναι. Μετά σας ρωτάμε όσα δεν λέει, όπως αν οι τιμές της είναι με ΦΠΑ."
 
 #, python-format
 msgid "A product has one brand here. Left out: %(names)s."
-msgstr ""
+msgstr "Εδώ ένα προϊόν έχει μία μάρκα. Μένουν έξω: %(names)s."
 
 #, python-format
 msgid "A product has the code %(code)s: a spreadsheet may have changed the zeros it starts with. Write the code as it is there."
@@ -1344,7 +1338,7 @@ msgstr "Το προϊόν βρίσκεται από το SKU του ή από τ
 
 #, python-format
 msgid "A product is in one category here. Left out: %(names)s."
-msgstr ""
+msgstr "Εδώ ένα προϊόν ανήκει σε μία κατηγορία. Μένουν έξω: %(names)s."
 
 msgid "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
 msgstr "Ένα προϊόν που ο αγοραστής μπορεί να προσθέσει σε καλύτερη τιμή, χάρη σε όσα έχει το καλάθι. Null όταν το κατάστημα δεν δείχνει κανένα στο ταμείο του ή δεν ισχύει κανένα."
@@ -2540,10 +2534,8 @@ msgstr "Απάντηση στην κριτική"
 msgid "Answer to a review"
 msgstr "Απάντηση σε κριτική"
 
-#, fuzzy
-#| msgid "Answer"
 msgid "Answers"
-msgstr "Απάντηση"
+msgstr "Απαντήσεις"
 
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Απαντά στις ερωτήσεις που γράφετε στον βοηθό αγορών του καταστήματος: λαμβάνει τα μηνύματα που γράφετε σε αυτόν."
@@ -3281,7 +3273,7 @@ msgid "Bonus Points"
 msgstr "Bonus πόντοι"
 
 msgid "Both the variation and its product have a cost, and the file does not say whether they add up. Write the cost yourself."
-msgstr ""
+msgstr "Κόστος έχει και η παραλλαγή και το προϊόν της, και το αρχείο δεν λέει αν προστίθενται. Γράψτε εσείς το κόστος."
 
 msgid "Bought together"
 msgstr "Αγοράζονται μαζί"
@@ -4373,7 +4365,7 @@ msgid "Checksum"
 msgstr "Άθροισμα ελέγχου"
 
 msgid "Choose"
-msgstr ""
+msgstr "Επιλέξτε"
 
 msgid "Choose a new password"
 msgstr "Επιλέξτε νέο κωδικό πρόσβασης"
@@ -9463,10 +9455,10 @@ msgstr "Βελτιώθηκε"
 
 #, python-format
 msgid "In WooCommerce the shopper chooses %(names)s at the order. Here each choice is a product of its own."
-msgstr ""
+msgstr "Στο WooCommerce ο πελάτης επιλέγει %(names)s στην παραγγελία. Εδώ κάθε επιλογή είναι ξεχωριστό προϊόν."
 
 msgid "In WooCommerce: Settings, Tax, Prices entered with tax."
-msgstr ""
+msgstr "Στο WooCommerce: Ρυθμίσεις, Φόρος, «Οι τιμές εισάγονται με φόρο»."
 
 #, python-format
 msgid "In case you forgot, your username is %(username)s."
@@ -9842,13 +9834,13 @@ msgstr "Πηγαίνει σε όσους είναι συνδρομητές ότ�
 
 #, python-format
 msgid "It has %(count)d pictures. The first %(most)d are taken."
-msgstr ""
+msgstr "Έχει %(count)d εικόνες. Μεταφέρονται οι πρώτες %(most)d."
 
 msgid "It is a file to download, and your store sends goods."
-msgstr ""
+msgstr "Είναι αρχείο για λήψη, και το κατάστημά σας στέλνει προϊόντα."
 
 msgid "It is a service, and your store sends goods."
-msgstr ""
+msgstr "Είναι υπηρεσία, και το κατάστημά σας στέλνει προϊόντα."
 
 #, python-format
 msgid "It is in use: %(what)s."
@@ -9860,10 +9852,8 @@ msgstr "Δεν στέλνεται στην ώρα της και μπορείτε
 msgid "It is paid on delivery, and not collected yet."
 msgstr "Πληρώνεται με αντικαταβολή και δεν έχει εισπραχθεί ακόμη."
 
-#, fuzzy
-#| msgid "An absolute https URL on another site."
 msgid "It is sold on another site."
-msgstr "Απόλυτο https URL σε άλλον ιστότοπο."
+msgstr "Πωλείται σε άλλον ιστότοπο."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα σας περιμένουν ακόμη στο καλάθι σας."
@@ -9872,7 +9862,7 @@ msgid "It needs more memory than an import may take. Import what is left in part
 msgstr "Χρειάζεται περισσότερη μνήμη από όση επιτρέπεται σε μια εισαγωγή. Κάντε εισαγωγή όσων μένουν σε μέρη."
 
 msgid "It only groups other products, and has no price or stock of its own."
-msgstr ""
+msgstr "Απλώς ομαδοποιεί άλλα προϊόντα και δεν έχει δική του τιμή ή απόθεμα."
 
 msgid "It stays hidden from readers until you approve it."
 msgstr "Παραμένει κρυμμένο από τους αναγνώστες μέχρι να το εγκρίνετε."
@@ -9941,7 +9931,7 @@ msgid "Its topic no longer takes campaigns"
 msgstr "Το θέμα της δεν δέχεται πια καμπάνιες"
 
 msgid "Its variable product is not in the file, so what all the variations share is missing: texts, category, brand and pictures."
-msgstr ""
+msgstr "Το μεταβλητό της προϊόν δεν είναι στο αρχείο, οπότε λείπουν όσα είναι κοινά σε όλες τις παραλλαγές: κείμενα, κατηγορία, μάρκα και εικόνες."
 
 msgid "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since."
 msgstr "Κρατήστε μαζί τις στήλες stock και stock_exported, ή παραλείψτε και τις δύο. Όποιο απόθεμα αφήσετε όπως ήταν κρατά τις πωλήσεις μετά την εξαγωγή. Όποιο αλλάξετε γίνεται ο αριθμός που γράψατε, ό,τι κι αν πουλήθηκε από τότε."
@@ -11829,7 +11819,7 @@ msgstr[0] "Καμία δεν στέλνεται αφού περάσει %(days)s
 msgstr[1] "Καμία δεν στέλνεται αφού περάσουν %(days)s ημέρες από την τελευταία επίσκεψη στην ολοκλήρωση αγοράς, και τότε το κατάστημα διαγράφει τη διεύθυνση που κράτησε για αυτές."
 
 msgid "None of its variations is in the file, and they are what is sold."
-msgstr ""
+msgstr "Καμία από τις παραλλαγές του δεν είναι στο αρχείο, και αυτές είναι που πωλούνται."
 
 msgid "Normal Priority"
 msgstr "Κανονική προτεραιότητα"
@@ -11886,10 +11876,8 @@ msgstr "Δεν αφορά δήλωση υπαναχώρησης"
 msgid "Not found."
 msgstr "Δεν βρέθηκε."
 
-#, fuzzy
-#| msgid "Not printed"
 msgid "Not imported"
-msgstr "Δεν εκτυπώθηκε"
+msgstr "Δεν εισάγονται"
 
 msgid "Not in Use"
 msgstr "Δεν χρησιμοποιείται"
@@ -14402,10 +14390,9 @@ msgstr "Προϊόντα χωρίς κατασκευαστή"
 msgid "Products written"
 msgstr "Προϊόντα που γράφτηκαν"
 
-#, fuzzy, python-format
-#| msgid "Product not found."
+#, python-format
 msgid "Products: %(count)d."
-msgstr "Το προϊόν δεν βρέθηκε."
+msgstr "Προϊόντα: %(count)d."
 
 msgid "Profile"
 msgstr "Προφίλ"
@@ -14670,10 +14657,8 @@ msgid "Question"
 msgstr "Ερώτηση"
 
 # Email Template Translations
-#, fuzzy
-#| msgid "Questions?"
 msgid "Questions"
-msgstr "Ερωτήσεις;"
+msgstr "Ερωτήσεις"
 
 #, python-format
 msgid "Questions or already renewed? Reply to this email or contact us at %(email)s."
@@ -17003,10 +16988,8 @@ msgstr "Κατάστημα"
 msgid "Shop kind"
 msgstr "Είδος καταστήματος"
 
-#, fuzzy
-#| msgid "system"
 msgid "Shop system"
-msgstr "σύστημα"
+msgstr "Σύστημα καταστήματος"
 
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Αγοραστής στον οποίο ανήκε η κράτηση (κενό σε άλλες περιπτώσεις)"
@@ -18582,10 +18565,8 @@ msgstr "Η απάντηση αφαιρέθηκε."
 msgid "The answer was saved."
 msgstr "Η απάντηση αποθηκεύτηκε."
 
-#, fuzzy
-#| msgid "Shared attributes, tags and brand"
 msgid "The attribute that is the brand"
-msgstr "Κοινά χαρακτηριστικά, ετικέτες και μάρκα"
+msgstr "Το χαρακτηριστικό που είναι η μάρκα"
 
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "Ο κωδικός της τράπεζας για τη μεταφορά. Μία μεταφορά δεν μπορεί να πληρώσει δύο παραγγελίες."
@@ -19044,10 +19025,8 @@ msgstr "Το αρχείο έχει περισσότερα από %(limit)d πρ�
 msgid "The file has more than one sheet. Only the first is read: %(name)s."
 msgstr "Το αρχείο έχει περισσότερα από ένα φύλλα. Διαβάζεται μόνο το πρώτο: %(name)s."
 
-#, fuzzy
-#| msgid "The file has no products."
 msgid "The file has no brands of its own."
-msgstr "Το αρχείο δεν έχει προϊόντα."
+msgstr "Το αρχείο δεν έχει στήλη με μάρκες."
 
 msgid "The file has no column that can be imported."
 msgstr "Το αρχείο δεν έχει καμία στήλη που να εισάγεται."
@@ -19309,10 +19288,8 @@ msgstr "Το ``document.referrer`` της σελίδας προσγείωσης.
 msgid "The language of the file's instructions and the email."
 msgstr "Η γλώσσα των οδηγιών του αρχείου και του email."
 
-#, fuzzy
-#| msgid "The language you write the answer in."
 msgid "The language of the texts"
-msgstr "Η γλώσσα στην οποία γράφετε την απάντηση."
+msgstr "Η γλώσσα των κειμένων"
 
 msgid "The language the guest agreed in; the email uses it."
 msgstr "Η γλώσσα στην οποία συμφώνησε ο επισκέπτης· σε αυτή γράφεται το email."
@@ -19734,6 +19711,10 @@ msgid "The picture is too large to be worked on."
 msgstr "Η εικόνα είναι πολύ μεγάλη για επεξεργασία."
 
 #, python-format
+msgid "The pictures in the text stay on %(sites)s, so they are gone when that site closes."
+msgstr "Οι εικόνες μέσα στο κείμενο μένουν στο %(sites)s, οπότε θα χαθούν όταν κλείσει εκείνος ο ιστότοπος."
+
+#, python-format
 msgid "The pictures of one import are together at most %(limit)d MB."
 msgstr "Οι εικόνες μιας εισαγωγής είναι όλες μαζί έως %(limit)d MB."
 
@@ -19818,15 +19799,12 @@ msgstr "Η τιμή με ΦΠΑ: όσα πληρώνει ο πελάτης."
 msgid "The price without VAT is kept to the cent, so shoppers will see %(shown)s and not %(given)s."
 msgstr "Η τιμή χωρίς ΦΠΑ κρατιέται με δύο δεκαδικά, οπότε οι αγοραστές θα βλέπουν %(shown)s και όχι %(given)s."
 
-#, fuzzy
-#| msgid "Check the file"
 msgid "The prices in the file"
-msgstr "Έλεγχος του αρχείου"
+msgstr "Οι τιμές στο αρχείο"
 
-#, fuzzy, python-format
-#| msgid "The product's name in the address of its page."
+#, python-format
 msgid "The product has %(now)s here, and keeps it."
-msgstr "Το όνομα του προϊόντος στη διεύθυνση της σελίδας του."
+msgstr "Το προϊόν έχει εδώ %(now)s και το κρατά."
 
 msgid "The product is available again!"
 msgstr "Το προϊόν είναι ξανά διαθέσιμο!"
@@ -20103,25 +20081,23 @@ msgstr "Η εκτέλεση καταγράφεται ως αποτυχία. Δι
 
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
-msgstr ""
+msgstr "Στο WooCommerce η προσφορά λήγει στις %(date)s. Εδώ μια έκπτωση δεν έχει ημερομηνίες: αφαιρέστε την εσείς τότε."
 
-#, fuzzy, python-format
-#| msgid "The same product is in rows %(rows)s."
+#, python-format
 msgid "The sale price is not taken over: %(why)s"
-msgstr "Το ίδιο προϊόν βρίσκεται στις γραμμές %(rows)s."
+msgstr "Η τιμή προσφοράς δεν μεταφέρεται: %(why)s"
 
 #, python-format
 msgid "The sale price is not taken over: it starts on %(date)s, and a discount here has no dates."
-msgstr ""
+msgstr "Η τιμή προσφοράς δεν μεταφέρεται: ξεκινά στις %(date)s, και εδώ μια έκπτωση δεν έχει ημερομηνίες."
 
 #, python-format
 msgid "The sale price is not taken over: its date %(date)s cannot be read."
-msgstr ""
+msgstr "Η τιμή προσφοράς δεν μεταφέρεται: η ημερομηνία της %(date)s δεν διαβάζεται."
 
-#, fuzzy, python-format
-#| msgid "The price without VAT is kept to the cent, so shoppers will see %(shown)s and not %(given)s."
+#, python-format
 msgid "The sale price with VAT was %(wanted)s. With a discount of %(percent)s%% shoppers will see %(shown)s."
-msgstr "Η τιμή χωρίς ΦΠΑ κρατιέται με δύο δεκαδικά, οπότε οι αγοραστές θα βλέπουν %(shown)s και όχι %(given)s."
+msgstr "Η τιμή προσφοράς με ΦΠΑ ήταν %(wanted)s. Με έκπτωση %(percent)s%% οι πελάτες θα βλέπουν %(shown)s."
 
 msgid "The same address is there twice."
 msgstr "Η ίδια διεύθυνση υπάρχει δύο φορές."
@@ -20406,10 +20382,6 @@ msgstr "Το κείμενο πρέπει να κρατά τα ίδια σημε�
 msgid "The text search engines show under the title."
 msgstr "Το κείμενο που δείχνουν οι μηχανές αναζήτησης κάτω από τον τίτλο."
 
-#, python-format
-msgid "The text shows %(count)d pictures of %(sites)s. They stay there, so they are gone when that site closes."
-msgstr ""
-
 msgid "The texts to change, by language code. A text left out stays as it is; a language the category lacks is added."
 msgstr "Τα κείμενα που αλλάζουν, ανά κωδικό γλώσσας. Ένα κείμενο που λείπει μένει ως έχει· μια γλώσσα που λείπει από την κατηγορία προστίθεται."
 
@@ -20651,10 +20623,9 @@ msgstr "Αυτές οι διευθύνσεις δεν υπάρχουν."
 msgid "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 msgstr "Αυτές οι αλλαγές δεν δημοσιεύτηκαν στην ώρα τους και οι ζωντανές σελίδες σου δεν άλλαξαν. Άνοιξε μία για να δεις γιατί."
 
-#, fuzzy, python-format
-#| msgid "Columns that are not known: %(columns)s."
+#, python-format
 msgid "These columns are of other plugins and are not taken over: %(columns)s."
-msgstr "Στήλες που δεν αναγνωρίζονται: %(columns)s."
+msgstr "Αυτές οι στήλες είναι άλλων πρόσθετων και δεν μεταφέρονται: %(columns)s."
 
 msgid "These orders have shipped but their receipt is issued only once the refund it waits for is settled. Resolve that refund (Record refund outcome, or refund the same amount again) so the receipt can be issued."
 msgstr "Αυτές οι παραγγελίες έχουν αποσταλεί αλλά η απόδειξή τους εκδίδεται μόνο όταν ολοκληρωθεί η επιστροφή που περιμένει. Επιλύστε την (Καταγραφή αποτελέσματος επιστροφής ή νέα επιστροφή του ίδιου ποσού) ώστε να εκδοθεί η απόδειξη."
@@ -20664,7 +20635,7 @@ msgstr "Αυτές οι παραγγελίες επιστράφηκαν για �
 
 #, python-format
 msgid "These parts of the text are made by WordPress and are left out: %(names)s."
-msgstr ""
+msgstr "Αυτά τα μέρη του κειμένου τα φτιάχνει το WordPress και μένουν έξω: %(names)s."
 
 msgid "These refunds stopped before the value went back onto the customer's gift cards and points. They hold their money and block the order's receipt and any new refund until finished: refund the same amount again on the order."
 msgstr "Αυτές οι επιστροφές σταμάτησαν πριν η αξία επιστρέψει στις δωροκάρτες και τους πόντους του πελάτη. Κρατούν τα χρήματά τους και μπλοκάρουν την απόδειξη της παραγγελίας και κάθε νέα επιστροφή μέχρι να ολοκληρωθούν: επιστρέψτε ξανά το ίδιο ποσό στην παραγγελία."
@@ -20729,10 +20700,9 @@ msgstr "Αυτό δεν μπορεί να αλλάξει μετά την υπο�
 msgid "This cannot be emptied."
 msgstr "Δεν μπορεί να μείνει κενό."
 
-#, fuzzy, python-format
-#| msgid "This content contains markup that cannot be published and would be removed: %(markup)s."
+#, python-format
 msgid "This cannot be published and is left out: %(markup)s."
-msgstr "Το περιεχόμενο περιέχει κώδικα που δεν μπορεί να δημοσιευτεί και θα αφαιρεθεί: %(markup)s."
+msgstr "Αυτό δεν μπορεί να δημοσιευτεί και μένει έξω: %(markup)s."
 
 msgid "This change was already made."
 msgstr "Αυτή η αλλαγή έχει ήδη γίνει."
@@ -20834,10 +20804,8 @@ msgstr "Αυτή η εισαγωγή άλλαξε τιμές κόστους, ο�
 msgid "This import changes cost prices, so only an owner can apply it."
 msgstr "Αυτή η εισαγωγή αλλάζει τιμές κόστους, οπότε μπορεί να την εφαρμόσει μόνο ιδιοκτήτης."
 
-#, fuzzy
-#| msgid "This import is not waiting to be applied."
 msgid "This import does not wait for answers."
-msgstr "Αυτή η εισαγωγή δεν περιμένει εφαρμογή."
+msgstr "Αυτή η εισαγωγή δεν περιμένει απαντήσεις."
 
 msgid "This import is not being applied."
 msgstr "Αυτή η εισαγωγή δεν εφαρμόζεται τώρα."
@@ -20853,10 +20821,10 @@ msgstr "Αυτός είναι ένας μοναδικός σύνδεσμος λ�
 
 #, python-format
 msgid "This is a product export of %(source)s. It does not say all that your store needs, so answer these first. No product changes."
-msgstr ""
+msgstr "Αυτή είναι μια εξαγωγή προϊόντων του %(source)s. Δεν λέει όλα όσα χρειάζεται το κατάστημά σας, οπότε απαντήστε πρώτα σε αυτά. Κανένα προϊόν δεν αλλάζει."
 
 msgid "This is a product export of WooCommerce."
-msgstr ""
+msgstr "Αυτή είναι μια εξαγωγή προϊόντων του WooCommerce."
 
 #, python-format
 msgid "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
@@ -22189,24 +22157,18 @@ msgstr "ΦΠΑ που περιέχεται στο total_price αφού αφαι�
 msgid "VAT number (ΑΦΜ)"
 msgstr "ΑΦΜ"
 
-#, fuzzy
-#| msgid "The product whose page the visitor opened."
 msgid "VAT of the products whose tax the file does not say"
-msgstr "Το προϊόν του οποίου τη σελίδα άνοιξε ο επισκέπτης."
+msgstr "ΦΠΑ των προϊόντων που το αρχείο δεν λέει τον φόρο τους"
 
-#, fuzzy
-#| msgid "The id of the product to change."
 msgid "VAT of the products without tax"
-msgstr "Το αναγνωριστικό του προϊόντος που θα αλλάξει."
+msgstr "ΦΠΑ των προϊόντων χωρίς φόρο"
 
-#, fuzzy
-#| msgid "ID of the tag to assign"
 msgid "VAT of the standard tax class"
-msgstr "ID ετικέτας προς ανάθεση"
+msgstr "ΦΠΑ της κανονικής κατηγορίας φόρου"
 
 #, python-format
 msgid "VAT of the tax class \"%(name)s\""
-msgstr ""
+msgstr "ΦΠΑ της κατηγορίας φόρου «%(name)s»"
 
 msgid "VAT percentage this line was sold at, fixed when the line was created. Invoices and myDATA use it, never the product's current VAT."
 msgstr "Ποσοστό ΦΠΑ με το οποίο πουλήθηκε η γραμμή, καθορισμένο κατά τη δημιουργία της. Τιμολόγια και myDATA χρησιμοποιούν αυτό, ποτέ το τρέχον ΦΠΑ του προϊόντος."
@@ -22323,6 +22285,10 @@ msgstr "Αξία των προϊόντων τους"
 
 msgid "Values"
 msgstr "Τιμές"
+
+#, python-format
+msgid "Variable products that become variant groups: %(count)d. Each of their variations is a product."
+msgstr "Μεταβλητά προϊόντα που γίνονται ομάδες παραλλαγών: %(count)d. Κάθε παραλλαγή τους είναι ένα προϊόν."
 
 msgid "Variant Group"
 msgstr "Ομάδα παραλλαγών"
@@ -22625,10 +22591,8 @@ msgstr "Περιμένουν τη σειρά τους"
 msgid "Waiting for wholesale prices"
 msgstr "Περιμένουν τιμές χονδρικής"
 
-#, fuzzy
-#| msgid "Waiting for your review"
 msgid "Waiting for your answers"
-msgstr "Περιμένει τον έλεγχό σας"
+msgstr "Περιμένει τις απαντήσεις σας"
 
 msgid "Waiting for your review"
 msgstr "Περιμένει τον έλεγχό σας"
@@ -22874,10 +22838,8 @@ msgstr "Για τι δόθηκε η συγκατάθεση"
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "Το ποσό που οφείλει ο πελάτης για την παραγγελία, καθορισμένο κατά τη δημιουργία: προϊόντα και έξτρα, μείον κάθε έκπτωση. Δεν είναι το ποσό που εισπράχθηκε· αυτό βρίσκεται στο καθολικό πληρωμών."
 
-#, fuzzy
-#| msgid "The code does not exist"
 msgid "What the file does not say"
-msgstr "Ο κωδικός δεν υπάρχει"
+msgstr "Όσα δεν λέει το αρχείο"
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "Το μέρος του συνόλου που εξοφλούν οι δωροκάρτες· είναι πληρωμή και εφαρμόζονται τελευταίες."
@@ -23355,10 +23317,8 @@ msgstr "Παράθυρο"
 msgid "Wishlist"
 msgstr "Λίστα επιθυμιών"
 
-#, fuzzy
-#| msgid "Price with VAT"
 msgid "With VAT"
-msgstr "Τιμή με ΦΠΑ"
+msgstr "Με ΦΠΑ"
 
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "Με ΦΠΑ και πριν από την έκπτωση. Προκύπτει από την τιμή."
@@ -23460,10 +23420,8 @@ msgstr "Αποσύρθηκε στις"
 msgid "Without GTIN and MPN"
 msgstr "Χωρίς GTIN και MPN"
 
-#, fuzzy
-#| msgid "Price without VAT"
 msgid "Without VAT"
-msgstr "Τιμή χωρίς ΦΠΑ"
+msgstr "Χωρίς ΦΠΑ"
 
 msgid "Without VAT and before the discount."
 msgstr "Χωρίς ΦΠΑ και πριν από την έκπτωση."
@@ -23482,17 +23440,17 @@ msgstr "Κερδήθηκε"
 
 #, python-format
 msgid "WooCommerce counts %(stock)s for all the variations together. Here each of them gets this number: share it among them."
-msgstr ""
+msgstr "Το WooCommerce μετρά %(stock)s για όλες τις παραλλαγές μαζί. Εδώ κάθε μία παίρνει αυτόν τον αριθμό: μοιράστε τον ανάμεσά τους."
 
 msgid "WooCommerce does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
-msgstr ""
+msgstr "Το WooCommerce δεν μετρά το απόθεμα αυτού του προϊόντος, ενώ το κατάστημά σας το μετρά πάντα. Ένα νέο προϊόν ξεκινά με 0: γράψτε πόσα έχετε."
 
 msgid "WooCommerce does not show it in all its lists. Your store shows a product both in the lists and in the search, or hides it."
-msgstr ""
+msgstr "Το WooCommerce δεν το δείχνει σε όλες τις λίστες του. Το κατάστημά σας δείχνει ένα προϊόν και στις λίστες και στην αναζήτηση, ή το κρύβει."
 
 #, python-format
 msgid "WooCommerce has %(stock)s. The stock here becomes 0."
-msgstr ""
+msgstr "Το WooCommerce έχει %(stock)s. Εδώ το απόθεμα γίνεται 0."
 
 msgid "Working hours"
 msgstr "Ωράριο λειτουργίας"
@@ -24130,16 +24088,15 @@ msgid "Your store has no %(number)s here."
 msgstr "Το κατάστημά σας δεν έχει εδώ το %(number)s."
 
 msgid "Your store has no VAT rates. Add them first, then come back to this page."
-msgstr ""
+msgstr "Το κατάστημά σας δεν έχει συντελεστές ΦΠΑ. Προσθέστε τους πρώτα και επιστρέψτε σε αυτή τη σελίδα."
 
 #, python-format
 msgid "Your store has no place for this, so it is not taken over: %(columns)s."
-msgstr ""
+msgstr "Το κατάστημά σας δεν έχει θέση για αυτά, οπότε δεν μεταφέρονται: %(columns)s."
 
-#, fuzzy, python-format
-#| msgid "Your store has no such VAT rate."
+#, python-format
 msgid "Your store has no products of the type \"%(type)s\"."
-msgstr "Το κατάστημά σας δεν έχει τέτοιον συντελεστή ΦΠΑ."
+msgstr "Το κατάστημά σας δεν έχει προϊόντα του τύπου «%(type)s»."
 
 msgid "Your store has no such VAT rate."
 msgstr "Το κατάστημά σας δεν έχει τέτοιον συντελεστή ΦΠΑ."

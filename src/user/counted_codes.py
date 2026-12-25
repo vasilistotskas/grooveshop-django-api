@@ -1,5 +1,6 @@
 """Views where a mailed code is entered, counted over a day
-(``user.code_attempts``): the headless API's and allauth's pages."""
+(``user.code_attempts``): the headless API's and allauth's pages. An empty
+entry is not an attempt, for the day's count or for allauth's of the code."""
 
 from __future__ import annotations
 
@@ -7,6 +8,8 @@ from typing import Any
 
 from allauth.account.adapter import get_adapter
 from allauth.headless.base.views import APIView
+from allauth.headless.internal.restkit import inputs
+from allauth.headless.internal.restkit.response import ErrorResponse
 from django.contrib import messages
 from django.http import HttpRequest, HttpResponse
 from django.views.generic.edit import FormView
@@ -19,6 +22,7 @@ class CountedCodeMixin(APIView):
     """``self.process`` is allauth's pending code by the time input is read."""
 
     code_purpose: str
+    code_field = "code"
     process: Any
 
     def _attempts(self) -> CodeAttempts:
@@ -32,6 +36,15 @@ class CountedCodeMixin(APIView):
         if refusal is None:
             attempts.give_back()
         return refusal
+
+    def handle_invalid_input(
+        self,
+        input: inputs.Input,  # noqa: A002
+    ) -> ErrorResponse:
+        if input.has_error(self.code_field, "required"):
+            self._attempts().give_back()
+            return APIView.handle_invalid_input(self, input)
+        return super().handle_invalid_input(input)
 
 
 class CountedCodePageMixin(FormView):
@@ -56,6 +69,12 @@ class CountedCodePageMixin(FormView):
         if self._action == "verify":
             self._attempts().give_back()
         return super().form_valid(form)
+
+    def form_invalid(self, form) -> HttpResponse:
+        if self._action == "verify" and form.has_error("code", "required"):
+            self._attempts().give_back()
+            return FormView.form_invalid(self, form)
+        return super().form_invalid(form)
 
     def _used_up(self, attempts: CodeAttempts) -> HttpResponse:
         """The page again, with an empty form: what was entered is not looked

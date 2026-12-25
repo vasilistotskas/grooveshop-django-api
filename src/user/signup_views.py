@@ -59,7 +59,6 @@ from django.http import (
     HttpResponseRedirect,
 )
 from django.views.generic.edit import FormView
-from rest_framework import status
 
 from user import kept_signup
 from user.code_attempts import PROVE_ADDRESS, CodeAttempts
@@ -137,6 +136,7 @@ class SignupCodeView(CountedCodeMixin, VerifyEmailView):
 
     input_class = StoreVerifyEmailInput
     code_purpose = PROVE_ADDRESS
+    code_field = "key"
 
     def handle(self, request: HttpRequest, *args, **kwargs) -> HttpResponseBase:
         signup = KeptSignup.resume(request)
@@ -152,13 +152,12 @@ class SignupCodeView(CountedCodeMixin, VerifyEmailView):
 
     def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
         """allauth answers whether the code of a header is right."""
-        attempts = self._attempts()
-        if not attempts.take():
-            return attempts.response(request)
-        response = super().get(request, *args, **kwargs)
-        if response.status_code == status.HTTP_200_OK:
-            attempts.give_back()
-        return response
+        refusal = self.handle_input(
+            {"key": request.headers.get("x-email-verification-key", "")}
+        )
+        if refusal is not None:
+            return refusal
+        return super().get(request, *args, **kwargs)
 
     def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
         if isinstance(self.process, KeptSignup):

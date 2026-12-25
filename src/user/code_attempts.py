@@ -19,7 +19,8 @@ What they share:
 * The keys are strict (``core.cache_backend``): with Redis unreachable the call
   answers 503. They hold the address as a hash, and are the store's own.
 
-``user.counted_codes`` has the views; ``user.adapter`` refuses the mails.
+``user.counted_codes`` has the views; ``user.adapter`` refuses the mails; the
+command ``clear_address_limits`` lifts the limits of one address.
 """
 
 from __future__ import annotations
@@ -82,6 +83,10 @@ class _DailyLimit:
 
     def used_up(self) -> bool:
         return django_cache.cache.get(self._key, 0) >= self._limit
+
+    def clear(self) -> bool:
+        """Begin the day again; False when nothing was counted."""
+        return django_cache.cache.delete(self._key)
 
     def error(self) -> ValidationError:
         return ValidationError(self.text, code=self.code)
@@ -154,3 +159,16 @@ class SignUpMails(_DailyLimit):
                 "last one, or try again tomorrow."
             ),
         )
+
+
+def clear_limits(address: str) -> list[str]:
+    """Lift every daily limit of the address in this store. The names of those
+    that had a count."""
+    limits = {
+        **{
+            purpose: CodeAttempts(purpose, address)
+            for purpose in settings.CODE_ATTEMPTS_PER_DAY
+        },
+        "sign_up_mails": SignUpMails(address),
+    }
+    return [name for name, limit in limits.items() if limit.clear()]

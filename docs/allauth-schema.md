@@ -158,7 +158,7 @@ allauth's, per process: a new code does not reset them.
 
 Beside allauth's attempts per code, an address takes a number of wrong codes in a
 day, across codes, sessions and callers (`src/user/code_attempts.py`,
-`CODE_ATTEMPTS_PER_DAY`). A right code is not counted. Each purpose has its own
+`CODE_ATTEMPTS_PER_DAY`). A right code is not counted, nor an empty entry. Each purpose has its own
 count:
 
 | Purpose | The codes | Past the limit, 429 |
@@ -177,6 +177,17 @@ count:
   password, a passkey or a provider meanwhile, and a password reset works.
 * One `WARNING` a day per address and limit says so in the log, with a hash of the
   address.
+
+**To lift the limits of one address** before the day ends, for a customer who asks,
+in the store they shop at:
+
+```bash
+python manage.py clear_address_limits customer@example.com --tenant <schema>
+```
+
+It clears the three counts of codes and that of the sign-up mails, and names those
+that had one. A sign-up address has no account, so this is a command and not an
+action on the customer's page in the admin.
 
 `RateLimitResponse` declares the optional `errors` for it; the per-IP limits of
 `src/core/middleware/allauth_ratelimit.py` answer with the same shape and the code

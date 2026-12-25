@@ -7,13 +7,17 @@ import json
 import logging
 import re
 from concurrent.futures import ThreadPoolExecutor
+from inspect import getsource, unwrap
+from io import StringIO
 
 import pytest
+from allauth.account import app_settings
 from allauth.account.models import EmailAddress
 from django.core import mail
 from django.core.cache import cache
+from django.core.management import CommandError, call_command
 from django.test import Client
-from django.urls import reverse
+from django.urls import get_resolver, resolve, reverse
 from django.utils import translation
 from django_tenants.utils import schema_context
 from rest_framework import status
@@ -24,7 +28,9 @@ from tests.integration.user.test_allauth_response_contract import (
     assert_documented,
     document,  # noqa: F401
 )
-from user.code_attempts import CodeAttempts
+from tests.utils.routes import routes
+from user.code_attempts import CodeAttempts, SignUpMails
+from user.counted_codes import CountedCodeMixin, CountedCodePageMixin
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
 
@@ -241,6 +247,47 @@ class TestARightCode:
         assert "_auth_user_id" not in browser.session
 
 
+class TestAnEmptyEntry:
+    """No attempt, for the day's count or for allauth's of the code."""
+
+    @pytest.mark.parametrize("body", [{}, {"code": ""}, {"code": "  "}])
+    def test_is_not_counted(self, customer, body):
+        token = _ask(CUSTOMER)
+        code = _code()
+
+        for _ in range(LIMIT + 1):
+            response = _call("/auth/code/confirm", body, token)
+            assert response.status_code == status.HTTP_400_BAD_REQUEST
+            assert [e["code"] for e in response.json()["errors"]] == [
+                "required"
+            ]
+
+        assert cache.keys("*daily_limit*") == []
+        assert _enter(token, code).status_code == status.HTTP_200_OK
+
+    def test_nor_on_the_page(self, customer):
+        browser = Client()
+        mail.outbox.clear()
+        browser.post(reverse("account_request_login_code"), {"email": CUSTOMER})
+        code = _code()
+        page = reverse("account_confirm_login_code")
+
+        for _ in range(LIMIT + 1):
+            response = browser.post(page, {"code": " "})
+            assert response.status_code == status.HTTP_200_OK
+            assert response.context["form"].has_error("code", "required")
+
+        assert cache.keys("*daily_limit*") == []
+        browser.post(page, {"code": code})
+        assert browser.session["_auth_user_id"] == str(customer.pk)
+
+    def test_past_the_limit_is_answered_like_any_other(self, customer):
+        token = _ask(CUSTOMER)
+        _use_up(CUSTOMER)
+
+        assert _enter(token, "").json() == USED_UP
+
+
 class TestTheCustomerMeanwhile:
     def test_signs_in_another_way(self, customer):
         _use_up(CUSTOMER)
@@ -334,3 +381,86 @@ def test_the_answer_is_documented(document, customer):  # noqa: F811
     ):
         assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
         assert_documented(document, path, "post", response)
+
+
+def _judges_a_code(callback) -> bool:
+    """Whether the view, by allauth's own source, counts a wrong code against
+    a process that has one."""
+    view = unwrap(callback)
+    view_class = getattr(view, "view_class", None)
+    return any(
+        ".record_invalid_attempt(" in getsource(source)
+        for source in (view_class.__mro__ if view_class else (view,))
+        if source.__module__.startswith("allauth.")
+    )
+
+
+def test_every_route_that_takes_a_code_counts_it():
+    """The routes are found by what allauth's views call, so one that an
+    upgrade adds or moves is here too. A password is reset by a link, and no
+    store sends a code to a phone."""
+    counted = {
+        route: issubclass(
+            unwrap(resolve(f"/{route}").func).view_class,
+            (CountedCodeMixin, CountedCodePageMixin),
+        )
+        for route, callback in routes(get_resolver().url_patterns)
+        if _judges_a_code(callback)
+    }
+
+    assert counted == {
+        "_allauth/app/v1/auth/code/confirm": True,
+        "_allauth/app/v1/auth/email/verify": True,
+        "_allauth/app/v1/auth/reauthenticate/code/confirm": True,
+        "accounts/login/code/confirm/": True,
+        "accounts/confirm-email/": True,
+        "accounts/reauthenticate/code/confirm/": True,
+        "_allauth/app/v1/auth/password/reset": False,
+        "_allauth/app/v1/auth/phone/verify": False,
+    }
+    assert not app_settings.PASSWORD_RESET_BY_CODE_ENABLED
+
+
+class TestTheCommandThatLiftsThem:
+    def _run(self, email=CUSTOMER, **options) -> str:
+        out = StringIO()
+        call_command("clear_address_limits", email, stdout=out, **options)
+        return out.getvalue()
+
+    def test_lifts_every_limit_of_the_address_in_the_store(self):
+        def counts(email):
+            return [
+                *(
+                    CodeAttempts(purpose, email)
+                    for purpose in (
+                        "sign_in",
+                        "prove_address",
+                        "reauthenticate",
+                    )
+                ),
+                SignUpMails(email),
+            ]
+
+        _use_up(CUSTOMER)
+        with schema_context("webside"):
+            for limit in (*counts(CUSTOMER), *counts(NOBODY)):
+                limit.take()
+            assert len(cache.keys("*daily_limit*")) == 8
+
+        out = self._run(f" {CUSTOMER.upper()} ", tenant="webside")
+
+        assert (
+            "Cleared: sign_in, prove_address, reauthenticate, sign_up_mails"
+            in out
+        )
+        with schema_context("webside"):
+            assert len(cache.keys("*daily_limit*")) == 4
+            assert not any(limit.clear() for limit in counts(CUSTOMER))
+        assert CodeAttempts("sign_in", CUSTOMER).used_up()
+
+    def test_says_when_there_was_none(self):
+        assert "Nothing was counted" in self._run(tenant="webside")
+
+    def test_asks_which_store(self):
+        with pytest.raises(CommandError, match="--tenant"):
+            self._run()

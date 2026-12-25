@@ -117,8 +117,9 @@ class Pictures:
     def __init__(self, *, replace: bool, refetch: bool) -> None:
         self._replace = replace
         self._refetch = refetch
-        #: How many the file asks to be stored.
-        self.wanted = 0
+        #: The addresses the file wants something new from. The variations of
+        #: a product share theirs, and what is fetched once counts once.
+        self.wanted: set[str] = set()
 
     def read(
         self, row: Checked, product: Product | None, values: dict[str, Any]
@@ -148,7 +149,7 @@ class Pictures:
             return
         if not self._put_changes(row, pictures, images, is_new=product is None):
             return
-        self.wanted += len(wanted)
+        self.wanted.update(each.address for each in wanted)
         row.pictures = pictures
         row.pictures_seen = seen(images)
         for place, each in enumerate(pictures, start=1):

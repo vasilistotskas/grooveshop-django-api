@@ -17,6 +17,8 @@ class CatalogueJobStatus(models.TextChoices):
     # An import's own: checked and waiting for a person, being written to the
     # products, written, and ended by hand on the way.
     REVIEW = "REVIEW", _("Waiting for your review")
+    # Before the check can go on: the file does not say all that it needs.
+    ASKING = "ASKING", _("Waiting for your answers")
     APPLYING = "APPLYING", _("Applying")
     DONE = "DONE", _("Applied")
     STOPPED = "STOPPED", _("Stopped")
@@ -25,6 +27,12 @@ class CatalogueJobStatus(models.TextChoices):
 class CatalogueFileFormat(models.TextChoices):
     XLSX = "XLSX", _("Excel (XLSX)")
     CSV = "CSV", _("CSV")
+
+
+class CatalogueSource(models.TextChoices):
+    """Another shop system whose own product export an import can read."""
+
+    WOOCOMMERCE = "WOOCOMMERCE", "WooCommerce"
 
 
 class CatalogueJobError(models.TextChoices):
@@ -44,6 +52,8 @@ class CatalogueRowAction(models.TextChoices):
     UPDATE = "UPDATE", _("Changes")
     UNCHANGED = "UNCHANGED", _("No change")
     ERROR = "ERROR", _("Error")
+    # A row of another shop system's file that is no product here.
+    LEFT_OUT = "LEFT_OUT", _("Not imported")
     # An undo's alone: a product the import made.
     DELETE = "DELETE", _("Is removed")
 

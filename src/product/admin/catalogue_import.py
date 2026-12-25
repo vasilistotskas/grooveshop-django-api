@@ -32,6 +32,7 @@ from django.utils.translation import gettext_lazy as _
 from django.views.decorators.http import require_POST
 
 from core.utils.i18n import store_language
+from product.admin.catalogue_questions import CatalogueQuestionsForm
 from product.catalogue import cells, given_back, imports
 from product.catalogue.cells import Stored
 from product.catalogue.changes import STOCK
@@ -78,12 +79,19 @@ _HEADINGS = {column.key: column.heading for column in COLUMNS}
 SHOWN = {
     "errors": (Q(action=CatalogueRowAction.ERROR), _("Errors")),
     "warnings": (
-        ~Q(problems=[]) & ~Q(action=CatalogueRowAction.ERROR),
+        ~Q(problems=[])
+        & ~Q(
+            action__in=(CatalogueRowAction.ERROR, CatalogueRowAction.LEFT_OUT)
+        ),
         _("Warnings"),
     ),
     "new": (Q(action=CatalogueRowAction.CREATE), _("New products")),
     "changes": (Q(action=CatalogueRowAction.UPDATE), _("Changes")),
     "removed": (Q(action=CatalogueRowAction.DELETE), _("Removed products")),
+    "left_out": (
+        Q(action=CatalogueRowAction.LEFT_OUT),
+        _("Not imported"),
+    ),
     "left": (
         Q(state__in=(CatalogueRowState.PARTLY, CatalogueRowState.FAILED)),
         _("Not applied in full"),
@@ -160,6 +168,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                 name=f"product_cataloguejob_{name}",
             )
             for name, method in (
+                ("answer", require_POST(self.answer_view)),
                 ("apply", require_POST(self.apply_view)),
                 ("stop", require_POST(self.stop_view)),
                 ("undo", require_POST(self.undo_view)),
@@ -174,6 +183,26 @@ class CatalogueImportPage(admin.ModelAdmin):
         return HttpResponseRedirect(
             urls.reverse("admin:product_cataloguejob_change", args=[pk])
         )
+
+    def answer_view(self, request: HttpRequest, pk: int) -> HttpResponse:
+        """Let the check go on with what the file does not say."""
+        this = self._import_or_404(request, pk)
+        if this.questions is None:
+            raise Http404
+        form = CatalogueQuestionsForm(this, request.POST)
+        if not form.is_valid():
+            return self.import_page(request, pk, form)
+        try:
+            with transaction.atomic():
+                imports.answer(
+                    pk,
+                    form.answers(),
+                    create_structure=form.cleaned_data["create_structure"],
+                )
+                tenant_celery.dispatch_on_commit(check_catalogue_import, [pk])
+        except imports.NotNow as refused:
+            messages.error(request, refused.why)
+        return self._page(pk)
 
     def apply_view(self, request: HttpRequest, pk: int) -> HttpResponse:
         self._import_or_404(request, pk)
@@ -269,9 +298,18 @@ class CatalogueImportPage(admin.ModelAdmin):
         file.seek(0)
         return self._xlsx(file, f"{pk}-not-applied")
 
-    def import_page(self, request: HttpRequest, pk: int) -> HttpResponse:
+    def import_page(
+        self,
+        request: HttpRequest,
+        pk: int,
+        questions: CatalogueQuestionsForm | None = None,
+    ) -> HttpResponse:
         this = self._import_or_404(request, pk)
         job = this.job
+        if job.status != CatalogueJobStatus.ASKING:
+            questions = None
+        elif questions is None:
+            questions = CatalogueQuestionsForm(this)
         may_see_cost = self._may_see_cost(request)
         tabs = self._tabs(this)
         shown = request.GET.get("show")
@@ -297,6 +335,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                 "original": job,
                 "job": job,
                 "this": this,
+                "questions": questions,
                 "percent": self._percent(this),
                 "counts": self._counts(this),
                 "tabs": tabs,
@@ -422,6 +461,11 @@ class CatalogueImportPage(admin.ModelAdmin):
             (_("Without a change"), this.unchanged, "info"),
             (_("With warnings"), this.with_warnings, "warning"),
             (_("With errors"), this.with_errors, "danger"),
+            *(
+                [(_("Not imported"), this.left_out, "info")]
+                if this.left_out
+                else []
+            ),
         ]
         if this.is_undo:
             checked = [
@@ -461,6 +505,7 @@ class CatalogueImportPage(admin.ModelAdmin):
             "new": this.to_create,
             "changes": this.to_update,
             "removed": this.to_delete,
+            "left_out": this.left_out,
             "pictures": this.pictures_failed
             if this.applied_at is not None
             else 0,

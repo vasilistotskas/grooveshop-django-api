@@ -43,7 +43,9 @@ from product.catalogue.files import (
     read_csv_text,
     read_xlsx_text,
 )
+from product.catalogue.woocommerce import headings as woocommerce
 from product.enum.catalogue import CatalogueFileFormat
+lazy from product.catalogue.checked import Problem
 
 #: How an Excel file older than 2007 starts, and one with a password.
 _OLE = b"\xd0\xcf\x11\xe0"
@@ -116,17 +118,33 @@ PROBLEM = "problem"
 
 
 @dataclass(frozen=True)
+class Line:
+    """A row of a file. What another shop system wrote was made one of ours
+    on the way, and *told* is what there is to say of that."""
+
+    #: The row's number in the file.
+    number: int
+    cells: Sequence[Any]
+    told: Sequence[Problem] = ()
+    #: What it calls its product, when that is none here, as *told* says.
+    left_out: str = ""
+    #: Whether it says that there is none left, and not how many.
+    is_sold_out: bool = False
+
+
+@dataclass(frozen=True)
 class Table:
     """The products of a file. *rows* can be read once."""
 
     #: The headings, lower case, ``""`` for a column without one.
     keys: list[str]
-    #: (the row's number in the file, its cells).
-    rows: Iterator[tuple[int, Sequence[Any]]]
+    rows: Iterator[Line]
     #: The ``_meta`` sheet of a file we wrote.
     meta: dict[str, Any] = field(default_factory=dict)
     #: What was taken for granted to read the file, for who uploaded it.
     remarks: Sequence[StrOrPromise] = field(default_factory=list)
+    #: The columns that only fill an empty value.
+    only_fills: frozenset[str] = frozenset()
 
 
 def file_format(start: bytes) -> CatalogueFileFormat:
@@ -199,8 +217,8 @@ def _table(
 
 def _limited(
     rows: Iterator[tuple[int, Sequence[Any]]],
-) -> Iterator[tuple[int, Sequence[Any]]]:
-    for count, row in enumerate(rows, start=1):
+) -> Iterator[Line]:
+    for count, (number, row) in enumerate(rows, start=1):
         if count > settings.CATALOGUE_IMPORT_MAX_ROWS:
             raise FileRefused(
                 _(
@@ -209,7 +227,7 @@ def _limited(
                 )
                 % {"limit": settings.CATALOGUE_IMPORT_MAX_ROWS}
             )
-        yield row
+        yield Line(number, row)
 
 
 def _encoding(path: Path) -> str:
@@ -251,17 +269,24 @@ def _csv(path: Path, encoding: str) -> Iterator[list[str]]:
     def lines(separator: str, *, strict: bool) -> Iterator[list[str]]:
         return csv.reader(narrow(separator), delimiter=separator, strict=strict)
 
-    def known(separator: str) -> int:
-        """The columns we know in the first row that is not blank."""
+    def headings(separator: str) -> list[str]:
+        """The first row that is not blank."""
         for line in lines(separator, strict=False):
             if not all(map(_is_blank, line)):
-                return len(KEYS & set(map(_heading, line)))
-        return 0
+                return [_heading(cell) for cell in line]
+        return []
+
+    def known(separator: str) -> int:
+        first = headings(separator)
+        return max(len(KEYS & set(first)), woocommerce.known(first))
 
     try:
         separator = max(_SEPARATORS, key=known)
+        # What marks a formula there is not what does here, and its own
+        # reader takes it away.
+        ours = not woocommerce.is_export(headings(separator))
         for line in lines(separator, strict=True):
-            yield [read_csv_text(cell) for cell in line]
+            yield [read_csv_text(cell) for cell in line] if ours else line
     except csv.Error as error:
         raise FileRefused(_UNREADABLE) from error
 

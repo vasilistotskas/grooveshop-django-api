@@ -87,7 +87,7 @@ def test_the_preview_says_how_many_and_from_where(as_admin, owner, cup, sites):
 
     shown = text(as_admin.get(page(this)))
 
-    assert "2 pictures are fetched after the products." in shown
+    assert "2 pictures come after the products." in shown
     assert "Pictures are fetched from: img.example.com (2)." in shown
     assert "The old pictures of a product go" not in shown
     assert AGAIN not in shown

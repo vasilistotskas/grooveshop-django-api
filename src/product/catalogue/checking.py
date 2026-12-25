@@ -36,7 +36,7 @@ from product.catalogue.checked import CLEAR, Checked
 from product.catalogue.columns import COLUMNS, price_with_vat
 from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
 from product.catalogue.pictures import IMAGES, Pictures
-from product.catalogue.reading import FORMULA_WITHOUT_RESULT
+from product.catalogue.reading import FORMULA_WITHOUT_RESULT, Line
 from product.catalogue.related import (
     TITLES,
     Related,
@@ -133,8 +133,10 @@ class Checker:
         publish_new: bool,
         from_another_store: bool,
         pictures: Pictures,
+        only_fills: frozenset[str],
     ) -> None:
         self._keys = keys
+        self._only_fills = only_fills
         self.pictures = pictures
         self._rates = rates
         self._publish_new = publish_new
@@ -588,6 +590,15 @@ class Checker:
     ) -> None:
         """Leave a stock nobody changed in the file as it is now."""
         exported, given = values.pop(EXPORTED, None), values.get(STOCK)
+        if row.is_sold_out and product.stock > 0:
+            row.warning(
+                STOCK,
+                _(
+                    "It is out of stock in the file, which does not count it. "
+                    "Here it stays at %(now)s and on sale."
+                )
+                % {"now": product.stock},
+            )
         if given in (None, CLEAR):
             return
         if exported == given:
@@ -694,10 +705,22 @@ class Checker:
             ),
         )
 
-    def check(
-        self, lines: Sequence[tuple[int, Sequence[Any]]]
-    ) -> list[Checked]:
-        read = [(row, self._values(row, line)) for row, line in _rows(lines)]
+    def check(self, lines: Sequence[Line]) -> list[Checked]:
+        rows = [
+            Checked(
+                line.number,
+                code=line.left_out,
+                problems=list(line.told),
+                is_left_out=bool(line.left_out),
+                is_sold_out=line.is_sold_out,
+            )
+            for line in lines
+        ]
+        read = [
+            (row, self._values(row, line.cells))
+            for row, line in zip(rows, lines, strict=True)
+            if not row.is_left_out
+        ]
         products = self._find(read)
         changed: list[tuple[Checked, Product]] = []
         seen: set[int] = set()
@@ -713,7 +736,7 @@ class Checker:
                 if self._check_product(row, product, values):
                     changed.append((row, product))
         self._prices(changed)
-        return [row for row, _values in read]
+        return rows
 
     def _check_product(
         self, row: Checked, product: Product, values: dict[str, Any]
@@ -724,6 +747,7 @@ class Checker:
         was_on_sale = product.is_purchasable
         gross = _gross_of(product)
         values.pop(SKU, None)
+        self._leave_what_is_filled(row, product, values)
         says_exported = values.get(EXPORTED) not in (None, CLEAR)
         self._price(row, product, values)
         self._stock(row, product, values)
@@ -753,6 +777,19 @@ class Checker:
             product, before if was_on_sale else None, was_out=was_out
         )
         return True
+
+    def _leave_what_is_filled(
+        self, row: Checked, product: Product, values: dict[str, Any]
+    ) -> None:
+        for key in self._only_fills & values.keys():
+            now = FIELDS[key].of(product)
+            if now and values[key] != now:
+                row.warning(
+                    key,
+                    _("The product has %(now)s here, and keeps it.")
+                    % {"now": now},
+                )
+                del values[key]
 
     def _check_new(self, row: Checked, values: dict[str, Any]) -> None:
         self._price(row, None, values)
@@ -807,12 +844,6 @@ class Checker:
 def _gross_of(product: Product) -> Stored:
     gross = price_with_vat(product.price.amount, product.vat.value)
     return stored(cells.MONEY.write(gross))
-
-
-def _rows(
-    lines: Sequence[tuple[int, Sequence[Any]]],
-) -> list[tuple[Checked, Sequence[Any]]]:
-    return [(Checked(number), line) for number, line in lines]
 
 
 def _can_be_news(

@@ -148,7 +148,9 @@ def _write_names(
 
 
 def count_checked(this: CatalogueImport) -> None:
-    warned = ~Q(problems=[]) & ~Q(action=CatalogueRowAction.ERROR)
+    warned = ~Q(problems=[]) & ~Q(
+        action__in=(CatalogueRowAction.ERROR, CatalogueRowAction.LEFT_OUT)
+    )
     counts = this.rows.aggregate(
         to_create=Count("pk", filter=Q(action=CatalogueRowAction.CREATE)),
         to_update=Count("pk", filter=Q(action=CatalogueRowAction.UPDATE)),
@@ -156,6 +158,7 @@ def count_checked(this: CatalogueImport) -> None:
         unchanged=Count("pk", filter=Q(action=CatalogueRowAction.UNCHANGED)),
         with_errors=Count("pk", filter=Q(action=CatalogueRowAction.ERROR)),
         with_warnings=Count("pk", filter=warned),
+        left_out=Count("pk", filter=Q(action=CatalogueRowAction.LEFT_OUT)),
         may_alert=Count(
             "pk", filter=Q(action=CatalogueRowAction.UPDATE, may_alert=True)
         ),

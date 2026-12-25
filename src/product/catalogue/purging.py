@@ -79,7 +79,8 @@ def _purge(import_id: int) -> bool:
     this.names.filter(state=CatalogueNameState.WAITING).delete()
     CatalogueImport.objects.filter(pk=this.pk).update(report="")
     CatalogueJob.objects.filter(
-        pk=this.job_id, status=CatalogueJobStatus.REVIEW
+        pk=this.job_id,
+        status__in=(CatalogueJobStatus.REVIEW, CatalogueJobStatus.ASKING),
     ).update(status=CatalogueJobStatus.EXPIRED)
     CatalogueJob.objects.filter(pk=this.job_id).update(file="")
     return True

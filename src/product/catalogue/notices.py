@@ -7,6 +7,7 @@ from datetime import timedelta
 from typing import Any
 
 from django import db
+from django.db.models import Count
 from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -107,7 +108,12 @@ def notices_of_pictures(this: CatalogueImport) -> list[dict[str, Any]]:
         state=CataloguePictureState.WAITING, image_id=None
     ).exclude(row__action=CatalogueRowAction.ERROR)
     sites = Counter(
-        addresses.exclude(site="").values_list("site", flat=True).iterator()
+        dict(
+            addresses.exclude(site="")
+            .order_by()
+            .values_list("site")
+            .annotate(files=Count("address", distinct=True))
+        )
     )
     this.pictures_total = addresses.count()
     if not sites:

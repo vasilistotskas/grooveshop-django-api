@@ -98,6 +98,10 @@ msgid "%(client_name)s wants to read the %(store)s admin as you (%(role)s). It c
 msgstr "%(client_name)s wants to read the %(store)s admin as you (%(role)s). It can only view, never change anything."
 
 #, python-format
+msgid "%(code)s is not taken over: %(why)s"
+msgstr "%(code)s is not taken over: %(why)s"
+
+#, python-format
 msgid "%(code)s on cart %(cart)s"
 msgstr "%(code)s on cart %(cart)s"
 
@@ -476,10 +480,10 @@ msgstr[0] "%(counter)s payout row for the COD payment date %(date)s could not be
 msgstr[1] "%(counter)s payout rows for the COD payment date %(date)s could not be tied to an order:"
 
 #, python-format
-msgid "%(counter)s picture is fetched after the products."
-msgid_plural "%(counter)s pictures are fetched after the products."
-msgstr[0] "%(counter)s picture is fetched after the products."
-msgstr[1] "%(counter)s pictures are fetched after the products."
+msgid "%(counter)s picture comes after the products."
+msgid_plural "%(counter)s pictures come after the products."
+msgstr[0] "%(counter)s picture comes after the products."
+msgstr[1] "%(counter)s pictures come after the products."
 
 #, python-format
 msgid "%(counter)s product drops in price or is back in stock: customers who asked to hear of it get an email."
@@ -1256,6 +1260,10 @@ msgstr "A name is required."
 msgid "A new order has just been placed on %(site_name)s. Review the details below and follow up if needed."
 msgstr "A new order has just been placed on %(site_name)s. Review the details below and follow up if needed."
 
+#, python-format
+msgid "A new product needs a name in %(language)s."
+msgstr "A new product needs a name in %(language)s."
+
 msgid "A new security key has been added."
 msgstr "A new security key has been added."
 
@@ -1324,12 +1332,23 @@ msgstr "A preview can carry at most %(limit)s documents."
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 
+msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
+msgstr "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
+
+#, python-format
+msgid "A product has one brand here. Left out: %(names)s."
+msgstr "A product has one brand here. Left out: %(names)s."
+
 #, python-format
 msgid "A product has the code %(code)s: a spreadsheet may have changed the zeros it starts with. Write the code as it is there."
 msgstr "A product has the code %(code)s: a spreadsheet may have changed the zeros it starts with. Write the code as it is there."
 
 msgid "A product is found by its SKU, or by its external reference."
 msgstr "A product is found by its SKU, or by its external reference."
+
+#, python-format
+msgid "A product is in one category here. Left out: %(names)s."
+msgstr "A product is in one category here. Left out: %(names)s."
 
 msgid "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
 msgstr "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
@@ -2549,6 +2568,9 @@ msgstr "Answer the review"
 msgid "Answer to a review"
 msgstr "Answer to a review"
 
+msgid "Answers"
+msgstr "Answers"
+
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 
@@ -3300,6 +3322,9 @@ msgstr "Bonus"
 
 msgid "Bonus Points"
 msgstr "Bonus Points"
+
+msgid "Both the variation and its product have a cost, and the file does not say whether they add up. Write the cost yourself."
+msgstr "Both the variation and its product have a cost, and the file does not say whether they add up. Write the cost yourself."
 
 msgid "Bought from the category"
 msgstr "Bought from the category"
@@ -4378,6 +4403,9 @@ msgstr "Checkpoint_Location_Description."
 
 msgid "Checksum"
 msgstr "Checksum"
+
+msgid "Choose"
+msgstr "Choose"
 
 msgid "Choose a new password"
 msgstr "Choose a new password"
@@ -9508,6 +9536,13 @@ msgid "Improved"
 msgstr "Improved"
 
 #, python-format
+msgid "In WooCommerce the shopper chooses %(names)s at the order. Here each choice is a product of its own."
+msgstr "In WooCommerce the shopper chooses %(names)s at the order. Here each choice is a product of its own."
+
+msgid "In WooCommerce: Settings, Tax, Prices entered with tax."
+msgstr "In WooCommerce: Settings, Tax, Prices entered with tax."
+
+#, python-format
 msgid "In case you forgot, your username is %(username)s."
 msgstr "In case you forgot, your username is %(username)s."
 
@@ -9880,20 +9915,40 @@ msgid "It goes to whoever is subscribed when it starts, with the prices of that 
 msgstr "It goes to whoever is subscribed when it starts, with the prices of that moment."
 
 #, python-format
+msgid "It has %(count)d pictures. The first %(most)d are taken."
+msgstr "It has %(count)d pictures. The first %(most)d are taken."
+
+msgid "It is a file to download, and your store sends goods."
+msgstr "It is a file to download, and your store sends goods."
+
+msgid "It is a service, and your store sends goods."
+msgstr "It is a service, and your store sends goods."
+
+#, python-format
 msgid "It is in use: %(what)s."
 msgstr "It is in use: %(what)s."
 
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "It is not sent at its time, and you can edit it again."
 
+#, python-format
+msgid "It is out of stock in the file, which does not count it. Here it stays at %(now)s and on sale."
+msgstr "It is out of stock in the file, which does not count it. Here it stays at %(now)s and on sale."
+
 msgid "It is paid on delivery, and not collected yet."
 msgstr "It is paid on delivery, and not collected yet."
+
+msgid "It is sold on another site."
+msgstr "It is sold on another site."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 
 msgid "It needs more memory than an import may take. Import what is left in parts."
 msgstr "It needs more memory than an import may take. Import what is left in parts."
+
+msgid "It only groups other products, and has no price or stock of its own."
+msgstr "It only groups other products, and has no price or stock of its own."
 
 msgid "It stays hidden from readers until you approve it."
 msgstr "It stays hidden from readers until you approve it."
@@ -9968,6 +10023,9 @@ msgstr "Its time passed while our system was down"
 
 msgid "Its topic no longer takes campaigns"
 msgstr "Its topic no longer takes campaigns"
+
+msgid "Its variable product is not in the file, so what all the variations share is missing: texts, category, brand and pictures."
+msgstr "Its variable product is not in the file, so what all the variations share is missing: texts, category, brand and pictures."
 
 msgid "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since."
 msgstr "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since."
@@ -11902,6 +11960,12 @@ msgid_plural "None is sent later than %(days)s days after the last visit to the 
 msgstr[0] "None is sent later than %(days)s day after the last visit to the checkout, and the store then deletes the address it kept for them."
 msgstr[1] "None is sent later than %(days)s days after the last visit to the checkout, and the store then deletes the address it kept for them."
 
+msgid "None of its variations can be imported. Each has its reason in its row."
+msgstr "None of its variations can be imported. Each has its reason in its row."
+
+msgid "None of its variations is in the file, and they are what is sold."
+msgstr "None of its variations is in the file, and they are what is sold."
+
 msgid "Normal Priority"
 msgstr "Normal Priority"
 
@@ -11957,6 +12021,9 @@ msgstr "Not for a withdrawal statement"
 
 msgid "Not found."
 msgstr "Not found."
+
+msgid "Not imported"
+msgstr "Not imported"
 
 msgid "Not in Use"
 msgstr "Not in Use"
@@ -14504,6 +14571,10 @@ msgstr "Products without a manufacturer"
 msgid "Products written"
 msgstr "Products written"
 
+#, python-format
+msgid "Products: %(count)d."
+msgstr "Products: %(count)d."
+
 msgid "Profile"
 msgstr "Profile"
 
@@ -14765,6 +14836,10 @@ msgstr "Query"
 # Email Template Translations
 msgid "Question"
 msgstr "Question"
+
+# Email Template Translations
+msgid "Questions"
+msgstr "Questions"
 
 #, python-format
 msgid "Questions or already renewed? Reply to this email or contact us at %(email)s."
@@ -17112,6 +17187,9 @@ msgstr "Shop"
 msgid "Shop kind"
 msgstr "Shop kind"
 
+msgid "Shop system"
+msgstr "Shop system"
+
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Shopper whose reservation this was (null otherwise)"
 
@@ -18707,6 +18785,9 @@ msgstr "The answer was removed."
 msgid "The answer was saved."
 msgstr "The answer was saved."
 
+msgid "The attribute that is the brand"
+msgstr "The attribute that is the brand"
+
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "The bank's id for the transfer. One transfer cannot pay two orders."
 
@@ -19185,6 +19266,9 @@ msgstr "The file has more than %(limit)d products. Upload it in parts."
 msgid "The file has more than one sheet. Only the first is read: %(name)s."
 msgstr "The file has more than one sheet. Only the first is read: %(name)s."
 
+msgid "The file has no brands of its own."
+msgstr "The file has no brands of its own."
+
 msgid "The file has no column that can be imported."
 msgstr "The file has no column that can be imported."
 
@@ -19453,6 +19537,9 @@ msgstr "The landing page's ``document.referrer``. Only its host is kept, and not
 
 msgid "The language of the file's instructions and the email."
 msgstr "The language of the file's instructions and the email."
+
+msgid "The language of the texts"
+msgstr "The language of the texts"
 
 msgid "The language the guest agreed in; the email uses it."
 msgstr "The language the guest agreed in; the email uses it."
@@ -19886,6 +19973,10 @@ msgstr "The picture was not uploaded."
 msgid "The picture's file cannot be read. Upload it again."
 msgstr "The picture's file cannot be read. Upload it again."
 
+#, python-format
+msgid "The pictures in the text stay on %(sites)s, so they are gone when that site closes."
+msgstr "The pictures in the text stay on %(sites)s, so they are gone when that site closes."
+
 msgid "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
 msgstr "The place of the inside-the-article section must sit between paragraphs, not inside a list, table or quote."
 
@@ -19969,6 +20060,13 @@ msgstr "The price with VAT: what a shopper pays."
 #, python-format
 msgid "The price without VAT is kept to the cent, so shoppers will see %(shown)s and not %(given)s."
 msgstr "The price without VAT is kept to the cent, so shoppers will see %(shown)s and not %(given)s."
+
+msgid "The prices in the file"
+msgstr "The prices in the file"
+
+#, python-format
+msgid "The product has %(now)s here, and keeps it."
+msgstr "The product has %(now)s here, and keeps it."
 
 msgid "The product is available again!"
 msgstr "The product is available again!"
@@ -20242,6 +20340,29 @@ msgstr "The row has no SKU and no external reference."
 
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "The run is recorded as a failure. Fix the component, then check the next scheduled run."
+
+#, python-format
+msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
+msgstr "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
+
+msgid "The sale price is 0, so shoppers get the product for free."
+msgstr "The sale price is 0, so shoppers get the product for free."
+
+#, python-format
+msgid "The sale price is not taken over: %(why)s"
+msgstr "The sale price is not taken over: %(why)s"
+
+#, python-format
+msgid "The sale price is not taken over: it starts on %(date)s, and a discount here has no dates."
+msgstr "The sale price is not taken over: it starts on %(date)s, and a discount here has no dates."
+
+#, python-format
+msgid "The sale price is not taken over: its date %(date)s cannot be read."
+msgstr "The sale price is not taken over: its date %(date)s cannot be read."
+
+#, python-format
+msgid "The sale price with VAT was %(wanted)s. With a discount of %(percent)s%% shoppers will see %(shown)s."
+msgstr "The sale price with VAT was %(wanted)s. With a discount of %(percent)s%% shoppers will see %(shown)s."
 
 msgid "The same address is there twice."
 msgstr "The same address is there twice."
@@ -20769,11 +20890,19 @@ msgstr "These addresses do not exist."
 msgid "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 msgstr "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 
+#, python-format
+msgid "These columns are of other plugins and are not taken over: %(columns)s."
+msgstr "These columns are of other plugins and are not taken over: %(columns)s."
+
 msgid "These orders have shipped but their receipt is issued only once the refund it waits for is settled. Resolve that refund (Record refund outcome, or refund the same amount again) so the receipt can be issued."
 msgstr "These orders have shipped but their receipt is issued only once the refund it waits for is settled. Resolve that refund (Record refund outcome, or refund the same amount again) so the receipt can be issued."
 
 msgid "These orders were refunded more than their receipt holds. No credit document can be issued for the part past the receipt: check each order's history, then use Acknowledge receipt differences on the order to clear it."
 msgstr "These orders were refunded more than their receipt holds. No credit document can be issued for the part past the receipt: check each order's history, then use Acknowledge receipt differences on the order to clear it."
+
+#, python-format
+msgid "These parts of the text are made by WordPress and are left out: %(names)s."
+msgstr "These parts of the text are made by WordPress and are left out: %(names)s."
 
 msgid "These refunds stopped before the value went back onto the customer's gift cards and points. They hold their money and block the order's receipt and any new refund until finished: refund the same amount again on the order."
 msgstr "These refunds stopped before the value went back onto the customer's gift cards and points. They hold their money and block the order's receipt and any new refund until finished: refund the same amount again on the order."
@@ -20837,6 +20966,10 @@ msgstr "This can't change once the order is placed: the shipping cost and VAT we
 
 msgid "This cannot be emptied."
 msgstr "This cannot be emptied."
+
+#, python-format
+msgid "This cannot be published and is left out: %(markup)s."
+msgstr "This cannot be published and is left out: %(markup)s."
 
 msgid "This change was already made."
 msgstr "This change was already made."
@@ -20938,6 +21071,9 @@ msgstr "This import changed cost prices, so only an owner can undo it."
 msgid "This import changes cost prices, so only an owner can apply it."
 msgstr "This import changes cost prices, so only an owner can apply it."
 
+msgid "This import does not wait for answers."
+msgstr "This import does not wait for answers."
+
 msgid "This import is not being applied."
 msgstr "This import is not being applied."
 
@@ -20949,6 +21085,13 @@ msgstr "This is a box the store fills in, so copying its text is not enough. Cop
 
 msgid "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
 msgstr "This is a one-off download link. Save the file somewhere safe — we don't keep a copy after the link expires."
+
+#, python-format
+msgid "This is a product export of %(source)s. It does not say all that your store needs, so answer these first. No product changes."
+msgstr "This is a product export of %(source)s. It does not say all that your store needs, so answer these first. No product changes."
+
+msgid "This is a product export of WooCommerce."
+msgstr "This is a product export of WooCommerce."
 
 #, python-format
 msgid "This is a test of an address your store's alerts go to (%(settings)s). A member of your team sent it from the store profile, through the same path as your alerts."
@@ -22311,6 +22454,19 @@ msgstr "VAT contained in total_price once promotion_discount is taken off. A pri
 msgid "VAT number (ΑΦΜ)"
 msgstr "VAT number (ΑΦΜ)"
 
+msgid "VAT of the products whose tax the file does not say"
+msgstr "VAT of the products whose tax the file does not say"
+
+msgid "VAT of the products without tax"
+msgstr "VAT of the products without tax"
+
+msgid "VAT of the standard tax class"
+msgstr "VAT of the standard tax class"
+
+#, python-format
+msgid "VAT of the tax class \"%(name)s\""
+msgstr "VAT of the tax class \"%(name)s\""
+
 msgid "VAT percentage this line was sold at, fixed when the line was created. Invoices and myDATA use it, never the product's current VAT."
 msgstr "VAT percentage this line was sold at, fixed when the line was created. Invoices and myDATA use it, never the product's current VAT."
 
@@ -22430,6 +22586,10 @@ msgstr "Value of their products"
 
 msgid "Values"
 msgstr "Values"
+
+#, python-format
+msgid "Variable products that become variant groups: %(count)d. Each of their variations is a product."
+msgstr "Variable products that become variant groups: %(count)d. Each of their variations is a product."
 
 msgid "Variant Group"
 msgstr "Variant Group"
@@ -22732,6 +22892,9 @@ msgstr "Waiting for their turn"
 msgid "Waiting for wholesale prices"
 msgstr "Waiting for wholesale prices"
 
+msgid "Waiting for your answers"
+msgstr "Waiting for your answers"
+
 msgid "Waiting for your review"
 msgstr "Waiting for your review"
 
@@ -22978,6 +23141,9 @@ msgstr "What the consent is for"
 
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
+
+msgid "What the file does not say"
+msgstr "What the file does not say"
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "What the gift cards settle of the total; they are payment, applied last."
@@ -23464,6 +23630,9 @@ msgstr "Window"
 msgid "Wishlist"
 msgstr "Wishlist"
 
+msgid "With VAT"
+msgstr "With VAT"
+
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "With VAT and before the discount. It follows from the price."
 
@@ -23567,6 +23736,9 @@ msgstr "Withdrawn At"
 msgid "Without GTIN and MPN"
 msgstr "Without GTIN and MPN"
 
+msgid "Without VAT"
+msgstr "Without VAT"
+
 msgid "Without VAT and before the discount."
 msgstr "Without VAT and before the discount."
 
@@ -23581,6 +23753,20 @@ msgstr "Without a title. Give it one in the variant_group_name columns."
 
 msgid "Won"
 msgstr "Won"
+
+#, python-format
+msgid "WooCommerce counts %(stock)s for all the variations together. Here each of them gets this number: share it among them."
+msgstr "WooCommerce counts %(stock)s for all the variations together. Here each of them gets this number: share it among them."
+
+msgid "WooCommerce does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
+msgstr "WooCommerce does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
+
+msgid "WooCommerce does not show it in all its lists. Your store shows a product both in the lists and in the search, or hides it."
+msgstr "WooCommerce does not show it in all its lists. Your store shows a product both in the lists and in the search, or hides it."
+
+#, python-format
+msgid "WooCommerce has %(stock)s. The stock here becomes 0."
+msgstr "WooCommerce has %(stock)s. The stock here becomes 0."
 
 msgid "Words on it"
 msgstr "Words on it"
@@ -24223,6 +24409,17 @@ msgstr "Your store has no \"%(name)s\". Create it, or upload the file again and 
 #, python-format
 msgid "Your store has no %(number)s here."
 msgstr "Your store has no %(number)s here."
+
+msgid "Your store has no VAT rates. Add them first, then come back to this page."
+msgstr "Your store has no VAT rates. Add them first, then come back to this page."
+
+#, python-format
+msgid "Your store has no place for this, so it is not taken over: %(columns)s."
+msgstr "Your store has no place for this, so it is not taken over: %(columns)s."
+
+#, python-format
+msgid "Your store has no products of the type \"%(type)s\"."
+msgstr "Your store has no products of the type \"%(type)s\"."
 
 msgid "Your store has no such VAT rate."
 msgstr "Your store has no such VAT rate."
@@ -25019,9 +25216,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 #~ msgstr "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 
-#~ msgid "An absolute https URL on another site."
-#~ msgstr "An absolute https URL on another site."
-
 #~ msgid "An error occurred while fetching payment status."
 #~ msgstr "An error occurred while fetching payment status."
 
@@ -25581,6 +25775,10 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr "No product has this external reference."
 
 #, python-format
+#~ msgid "Not imported yet: %(columns)s."
+#~ msgstr "Not imported yet: %(columns)s."
+
+#, python-format
 #~ msgid "Nothing has changed yet. The file would change %(counter)s product."
 #~ msgid_plural "Nothing has changed yet. The file would change %(counter)s products."
 #~ msgstr[0] "Nothing has changed yet. The file would change %(counter)s product."
@@ -25876,6 +26074,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Shows the seller's details"
 #~ msgstr "Shows the seller's details"
+
+#~ msgid "Size of the pictures (bytes)"
+#~ msgstr "Size of the pictures (bytes)"
 
 #~ msgid "Slot"
 #~ msgstr "Slot"

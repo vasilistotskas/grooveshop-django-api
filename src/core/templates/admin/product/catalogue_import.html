@@ -30,6 +30,8 @@ for itself again.
             {% elif job.status == "FAILED" %}
                 {% component "unfold/components/text.html" %}{{ job.get_error_code_display }} {{ this.refusal }}{% endcomponent %}
                 {% if this.applied_at %}{% component "unfold/components/text.html" with class="mt-2" %}{% trans "What was applied before stays." %}{% endcomponent %}{% endif %}
+            {% elif job.status == "ASKING" %}
+                {% component "unfold/components/text.html" %}{% blocktrans with source=this.get_source_display trimmed %}This is a product export of {{ source }}. It does not say all that your store needs, so answer these first. No product changes.{% endblocktrans %}{% endcomponent %}
             {% elif job.status == "REVIEW" %}
                 {% if changes_something %}
                     {% component "unfold/components/text.html" %}
@@ -56,6 +58,19 @@ for itself again.
     {% for notice in this.notices %}
         <div role="alert" class="px-4 py-3 rounded-default text-sm {% if notice.serious %}bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400{% else %}bg-blue-100 text-blue-700 dark:bg-blue-500/20 dark:text-blue-400{% endif %}">{{ notice.text }}</div>
     {% endfor %}
+
+    {% if questions %}
+        {% trans "What the file does not say" as questions_title %}
+        {% component "unfold/components/card.html" with title=questions_title %}
+            <form method="post" action="{% url 'admin:product_cataloguejob_answer' job.pk %}" class="max-w-2xl">
+                {% csrf_token %}
+                {% for field in questions %}
+                    {% include "unfold/helpers/field.html" %}
+                {% endfor %}
+                {% component "unfold/components/button.html" with submit=1 %}{% trans "Check the file" %}{% endcomponent %}
+            </form>
+        {% endcomponent %}
+    {% endif %}
 
     {% include "admin/product/catalogue_counts.html" %}
 
@@ -118,7 +133,7 @@ for itself again.
                 <div role="alert" class="mb-4 px-4 py-3 rounded-default text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400">{% blocktrans count counter=sets_stock trimmed %}The stock of {{ counter }} product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% plural %}The stock of {{ counter }} products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% endblocktrans %}</div>
             {% endif %}
             {% if this.pictures_total %}
-                {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.pictures_total trimmed %}{{ counter }} picture is fetched after the products.{% plural %}{{ counter }} pictures are fetched after the products.{% endblocktrans %} {% if this.replace_pictures %}{% trans "The old pictures of a product go once all its new ones are stored." %}{% endif %}{% endcomponent %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.pictures_total trimmed %}{{ counter }} picture comes after the products.{% plural %}{{ counter }} pictures come after the products.{% endblocktrans %} {% if this.replace_pictures %}{% trans "The old pictures of a product go once all its new ones are stored." %}{% endif %}{% endcomponent %}
             {% endif %}
             {% if this.may_alert %}
                 {% component "unfold/components/text.html" with class="mb-4" %}{% blocktrans count counter=this.may_alert trimmed %}{{ counter }} product drops in price or is back in stock: customers who asked to hear of it get an email.{% plural %}{{ counter }} products drop in price or are back in stock: customers who asked to hear of it get an email.{% endblocktrans %}{% endcomponent %}

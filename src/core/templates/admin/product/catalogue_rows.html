@@ -24,7 +24,7 @@
                             <td class="px-3 py-2">
                                 <div class="font-medium">{{ item.row.code }}</div>
                                 {% if item.url %}<a href="{{ item.url }}" class="text-primary-600 dark:text-primary-500">{{ item.name|default:item.row.product_id }}</a>{% endif %}
-                                {% if this.applied_at and item.row.action != "ERROR" and item.row.action != "UNCHANGED" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
+                                {% if this.applied_at and item.row.action != "ERROR" and item.row.action != "UNCHANGED" and item.row.action != "LEFT_OUT" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
                             </td>
                             <td class="px-3 py-2">
                                 {% for change in item.changes %}

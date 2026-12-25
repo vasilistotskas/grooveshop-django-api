@@ -3,7 +3,7 @@
 Staff export the store's products to an Excel or a CSV file, change it in a
 spreadsheet and import it again. An import changes products the store has and
 creates new ones, with their categories, brands, attributes, variant groups,
-tags and pictures.
+tags and pictures. It also reads the export of a WooCommerce shop as it is.
 
 | Where | What |
 |---|---|
@@ -14,6 +14,8 @@ tags and pictures.
 | `src/product/catalogue/files.py` | the XLSX and the CSV |
 | `src/product/catalogue/jobs.py` | the life of an export |
 | `src/product/catalogue/reading.py` | an uploaded file as rows of cells, or why it is refused |
+| `src/product/catalogue/sources.py` | the file as rows of our columns, whoever wrote it |
+| `src/product/catalogue/woocommerce/` | WooCommerce's export: its headings, its cells, what the whole file shows, its rows as ours |
 | `src/product/catalogue/checking.py` | what a row would do and what is wrong with it (`checked.py` is the row once checked) |
 | `src/product/catalogue/related.py` | the same for the columns that name other rows of the store |
 | `src/product/catalogue/notices.py` | what there is to say of an uploaded file as a whole |
@@ -36,6 +38,7 @@ tags and pictures.
 | `src/product/catalogue/uses.py` | what in the store uses a row, from every relation that points at it |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
+| `src/product/admin/catalogue_questions.py` | the form that asks what another shop's file does not say |
 | `src/product/admin/catalogue_import.py` | the page of an import and of its undo: the preview, Apply, Stop, Undo, the downloads |
 
 ## The columns
@@ -320,6 +323,13 @@ The page names the columns that are not known, a file that another store exporte
 file that was applied already within a week. It also says what was taken for
 granted: that a file without a Products sheet has more than one, and that a CSV was
 read as cp1253, which is what any other old encoding would be read as too.
+
+### The export of a WooCommerce shop
+
+It is read as it is: `sources.opened` recognises it and hands on rows of our columns, so
+nothing after it knows where a file came from. What the file does not say, such as the VAT
+of its prices, is asked on the page, never guessed. See
+[`catalogue-woocommerce.md`](catalogue-woocommerce.md).
 
 ### What a row means
 

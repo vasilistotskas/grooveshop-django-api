@@ -52,6 +52,10 @@ class Checked:
     #: another name when the value is put back.
     by_number: dict[str, Stored] = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
+    #: Whether what the row has is no product here.
+    is_left_out: bool = False
+    #: ``reading.Line.is_sold_out``.
+    is_sold_out: bool = False
     #: The pictures it names, when they change something.
     pictures: list[Picture] = field(default_factory=list)
     #: ``pictures.seen`` of the product, with those.
@@ -89,6 +93,8 @@ class Checked:
 
     @property
     def action(self) -> CatalogueRowAction:
+        if self.is_left_out:
+            return CatalogueRowAction.LEFT_OUT
         if any(problem.blocks for problem in self.problems):
             return CatalogueRowAction.ERROR
         if self.is_new:

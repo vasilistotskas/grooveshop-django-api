@@ -15,7 +15,7 @@ from indexnow.service import send_pending
     retry_jitter=True,
 )
 def submit_pending_urls() -> dict[str, int]:
-    """Tell search engines which product and blog pages of this store
+    """Tell search engines which pages of this store
     changed since the last run, in one IndexNow POST (``indexnow.service``).
     """
     submission = send_pending()

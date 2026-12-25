@@ -82,6 +82,18 @@ class TestTheRequest:
             ]
         )
 
+    def test_the_home_page_is_the_host_and_the_language(
+        self, indexnow_on, post
+    ):
+        queue(["/"])
+
+        send_pending()
+
+        assert post.call_args.kwargs["json"]["urlList"] == [
+            f"https://{STORE_HOST}",
+            f"https://{STORE_HOST}/en",
+        ]
+
     def test_a_store_that_serves_one_language_sends_one_url_per_page(
         self, indexnow_on, post
     ):

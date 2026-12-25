@@ -3,7 +3,7 @@ from django.utils.translation import gettext_lazy as _
 
 
 class IndexNowConfig(AppConfig):
-    """IndexNow: queues a published product or blog post that changed and sends
+    """IndexNow: queues the storefront pages that changed and sends
     one batch per store to search engines.
 
     Models and entry points: ``docs/app-map.md``. Read ``docs/indexnow.md``.
@@ -14,4 +14,4 @@ class IndexNowConfig(AppConfig):
     verbose_name = _("IndexNow")
 
     def ready(self) -> None:
-        from . import signals  # noqa: F401  — register receivers
+        from . import categories, releases, signals  # noqa: F401  — register receivers

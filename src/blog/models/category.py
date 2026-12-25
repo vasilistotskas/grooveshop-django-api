@@ -137,6 +137,12 @@ class BlogCategory(
             self.slug = unique_slugify(config)
         super().save(*args, **kwargs)
 
+    @property
+    def storefront_path(self) -> str:
+        """The category page's path on the storefront, without a locale
+        prefix — ``core.utils.tenant_urls`` adds the host and prefix."""
+        return f"/blog/category/{self.id}/{self.slug}"
+
     def get_ordering_queryset(self):
         return BlogCategory.objects.filter(parent=self.parent).get_descendants(
             include_self=True

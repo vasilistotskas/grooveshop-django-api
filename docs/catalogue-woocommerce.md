@@ -19,7 +19,8 @@ one with unknown columns: export it again with the WordPress profile in English 
 ASKING with `questions` (the tax classes found, with the number of products of each; the
 attributes, when it has no brands), and the page shows them with nothing chosen: whether the
 prices are with VAT, the rate of each tax class and of the products without tax, the language
-of the texts, the attribute that is the brand. `imports.answer` keeps the `answers` and queues
+of the texts, the attribute that is the brand, or that none is. Whether categories and attributes may be
+created starts as it was chosen at the upload. `imports.answer` keeps the `answers` and queues
 the check again. An import that waits for answers holds up no other, and goes after its week
 like one that waits for Apply.
 
@@ -35,10 +36,10 @@ The file is read twice, as a variation can stand before the product it takes fro
 | `Published` | 1 leaves `active` alone: a new product follows the choice of the upload. Else hidden, and so are the variations of a product that is |
 | `Regular price` | `price_gross` or `price`, by the answer. WooCommerce writes no mark for thousands, so `1,250` is 1.25 and nothing is unsure |
 | `Sale price` and its dates | `discount_percent` while the sale is on, else 0. We have no end date and round to a hundredth of a percent: both are said |
-| `Stock` | the number; below 0 is 0. Empty is not counted there: the stock is left alone, and a new product starts with 0. **A variation that shares the stock of its product has an empty cell too**: with a number on the variable product each variation gets it, with a warning to share it out |
+| `Stock` | the number; below 0 is 0. Empty is not counted there: the stock is left alone, and a new product starts with 0; one that is out of stock there and has some here is said. **A variation that shares the stock of its product has an empty cell too**: with a number on the variable product each variation gets it, with a warning to share it out |
 | `Categories`, `Brands` | the first of the deepest paths; for a brand its last name. Others that are not above it are named |
 | `Description` | the short one first. `\n` is a line break, and the paragraphs are made as WordPress makes them when it shows a text. Shortcodes and markup we do not publish are left out and named; pictures of the old shop are named |
-| `Images` | the first `CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW`; the pictures that variations share are fetched once |
+| `Images` | the first `CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW`; the pictures that variations share are fetched once, count once, and fail together |
 | `GTIN, UPC, EAN, or ISBN` | `gtin` when it is valid, else a warning |
 | `Weight (..)`, `Length (..)` | in kilograms and centimetres, by the unit in the heading |
 | `Cost of goods` | `cost_price`, for an owner. With one on the variation and one on its product none is taken: the file does not say whether they add up |

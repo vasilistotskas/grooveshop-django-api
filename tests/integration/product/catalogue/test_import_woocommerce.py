@@ -499,13 +499,17 @@ class TestWhatIsNoProductHere:
         [
             (
                 "variation, virtual",
-                "None of its variations can be imported. Each has its reason "
-                "in its row.",
+                (
+                    "None of its variations can be imported. Each has its reason "
+                    "in its row."
+                ),
             ),
             (
                 "simple",
-                "None of its variations is in the file, and they are what is "
-                "sold.",
+                (
+                    "None of its variations is in the file, and they are what is "
+                    "sold."
+                ),
             ),
         ],
     )
@@ -625,8 +629,10 @@ class TestStock:
         assert (
             warned(row, "stock")
             == [
-                "It is out of stock in the file, which does not count it. Here it "
-                "stays at 7 and on sale."
+                (
+                    "It is out of stock in the file, which does not count it. Here it "
+                    "stays at 7 and on sale."
+                )
             ][:said_of_it]
         )
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from unittest import mock
 
 import pytest
@@ -31,7 +32,7 @@ GIVEN = {
     "vat_1": "13.0",
     "vat_2": "0.0",
     "language": "el",
-    "brand_attribute": "Μάρκα",
+    "brand_attribute": "attribute:Μάρκα",
     "create_structure": "on",
 }
 
@@ -76,8 +77,20 @@ def test_it_asks_with_nothing_chosen(as_admin, this):
     assert "VAT of the products without tax" in shown
     assert "A new product needs a name in Greek." in shown
     assert '<option value="24.0">24%</option>' in shown
-    assert '<option value="24.0" selected' not in shown
-    assert '<option value="" selected>Choose</option>' in shown
+    fields = re.findall(r'<select name="(\w+)".*?</select>', shown)
+    assert sorted(fields) == [
+        "brand_attribute",
+        "language",
+        "prices_with_vat",
+        "vat_0",
+        "vat_1",
+        "vat_2",
+    ]
+    for each in re.finditer(r'<select name="\w+".*?</select>', shown):
+        # The first, which a browser shows, is no answer.
+        [first, *others] = re.findall(r"<option[^>]*>[^<]*", each[0])
+        assert first == '<option value="" selected>Choose'
+        assert not any("selected" in other for other in others)
     assert page(this, "apply") not in shown
 
 
@@ -109,7 +122,17 @@ def test_the_answers_let_the_check_go_on(
     assert "New products" in text(as_admin.get(page(this)))
 
 
-@pytest.mark.parametrize("left_out", ["prices_with_vat", "vat_1", "language"])
+@pytest.mark.parametrize(
+    "left_out",
+    [
+        "prices_with_vat",
+        "vat_0",
+        "vat_1",
+        "vat_2",
+        "language",
+        "brand_attribute",
+    ],
+)
 def test_each_has_to_be_answered(as_admin, this, queued, left_out):
     response = as_admin.post(page(this, "answer"), GIVEN | {left_out: ""})
 
@@ -117,6 +140,26 @@ def test_each_has_to_be_answered(as_admin, this, queued, left_out):
     assert "This field is required." in text(response)
     assert status(this) == "ASKING"
     queued.assert_not_called()
+
+
+def test_no_attribute_is_the_brand(as_admin, this):
+    as_admin.post(page(this, "answer"), GIVEN | {"brand_attribute": "none"})
+
+    this.refresh_from_db()
+    assert this.answers["brand_attribute"] == ""
+
+
+@pytest.mark.parametrize("chosen", [True, False])
+def test_what_may_be_created_starts_as_it_was_at_the_upload(
+    as_admin, owner, chosen
+):
+    rates()
+    this = asked(owner, of_woocommerce({}), create_structure=chosen)
+
+    shown = text(as_admin.get(page(this)))
+
+    [switch] = re.findall(r'<input[^>]*name="create_structure"[^>]*>', shown)
+    assert (" checked" in switch) is chosen
 
 
 def test_a_rate_the_store_does_not_have(as_admin, this, queued):

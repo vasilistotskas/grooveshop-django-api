@@ -165,14 +165,14 @@ read.
 
 ## A page's anchor
 
-The product on its page, the list of products on the products page and on every
-category's, the results of the search, the article on a post's page, the lists
-of the blog and of its categories, the author on theirs, the contact page's
-form, the feedback form and the withdrawal the law asks every store to offer are
-sections of their pages like any other: each is its page's **anchor**, its
-working part
-(`src/builder/anchors.py`). A stored
-document of the page holds it **exactly once, at the top level and shown**.
+Every page of the storefront that does something has a **working part**, its
+**anchor** (`src/builder/anchors.py`), which is a section like any other: the
+product on its page, the lists of products, of the search and of the blog, the
+article, the offers, the purchase of a gift card, the text on the page of a text
+of the store (its terms and its privacy policy among them), the message that a
+mail's or a payment's address opens, the contact form, the withdrawal the law
+asks every store to offer. The catalogue has the whole list. A stored document
+of the page holds its anchor **exactly once, at the top level and shown**.
 The catalogue says which:
 
 - `anchorOf` on a block: the page types whose anchor it is, one or several
@@ -181,17 +181,19 @@ The catalogue says which:
 - `templateDefaults`: the document of each such page as a store that saved none
   has it (`Catalogue.template_defaults`), which holds the anchor.
 - `templatesAnchorFirst`: the pages a missing anchor is added to first
-  (`Catalogue.templates_anchor_first`): the product and the post. On the others
-  it goes last.
+  (`Catalogue.templates_anchor_first`): the product, the post, a text of the
+  store, a message and the 404. On the others it goes last.
 - `templateAccepts`: the sections a page takes besides its anchor, by page; one
-  that is not listed takes every section placement lets in. No storefront states
-  it yet: it comes with the pages that take a short list.
+  that is not listed takes every section placement lets in. `message` is listed:
+  its address holds a key, so it takes only sections that show the store's own
+  words and promises. Any other is `section_not_accepted`. The storefront draws
+  the message above them whatever the stored order, so no order is refused.
 
 A catalogue that contradicts this (two anchors on one page, a default without
 it, a page without an anchor in `templatesAnchorFirst`) is refused when it is
 read. The keys are optional. Without `anchorOf` no page has an anchor and
-nothing below applies. Without `templatesAnchorFirst`, as in the storefront
-that serves while this release goes live, no anchor is added to a page that has
+nothing below applies. Without `templatesAnchorFirst` (a storefront from before
+it) no anchor is added to a page that has
 sections: a guess would move them to the other side of it. A restore or a
 discard that needs one is `503 storefront_unavailable`, and
 `persist_block_upgrades` stops the store with nothing written.

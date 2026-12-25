@@ -286,21 +286,6 @@ class Catalogue:
             and slug not in self.templates
         )
 
-    def page_address(self, slug: str) -> str | None:
-        """The address of ``page:<slug>`` and ``template:<slug>``, without a
-        locale: ``/`` for the home page, ``/<slug>`` for any other, ``None``
-        for a template that lays out the pages of other records and for a
-        slug nothing serves. The storefront's ``staticLayoutPath`` and its
-        custom pages."""
-        served = (
-            slug not in self.templates_without_address
-            if slug in self.templates
-            else self.takes_page(slug)
-        )
-        if not served:
-            return None
-        return "/" if slug == "home" else f"/{slug}"
-
     def has_page_slug_shape(self, slug: str) -> bool:
         return self.page_slug.fullmatch(slug) is not None
 
@@ -513,8 +498,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
         if declares_data and raw_limits is None:
             raise ValueError("data is declared without dataLimits")
         _check_static_types(blocks)
-        # Absent from a storefront that has no anchors. ``templatesAnchorFirst``
-        # is absent from the one that serves when this release goes live.
+        # Absent from a storefront that has no anchors.
         template_defaults = {
             str(name): dict(document)
             for name, document in (

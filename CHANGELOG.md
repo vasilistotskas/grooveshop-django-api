@@ -3,6 +3,169 @@
 
 
 
+## v3.361.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(indexnow): a page type is announced only when it is named, at its own address and while its feature is on
+
+What was not listed was announced: a page kept out of search engines, one of a feature that is off, and the blog's categories at an address that only redirects. A page type that comes with a pin now fails a test until someone says which it is. With the tests of the stores' texts and messages. ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+### Features
+
+* feat(builder): the pin for the offers, gift cards, loyalty, texts, messages and 404 pages, and IndexNow names what it announces (#1403) ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+* feat(builder): the pin for the offers, gift cards, loyalty, texts, messages and 404 pages
+
+At the branch of storefront #875 until it is on main. ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+* feat(builder): the pins are at the storefront's main
+
+The lock file alone: the catalogues did not change since the branch of #875. ([`2fb3734`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2fb373403d5bbef1ede4246c359551f34f1a8639))
+
+## v3.360.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(newsletter): a date at the end of a sentence, and a dash for a draft's results ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): one query for both campaign alerts, and the privacy text's own wording ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): an invalid date confirms no edit, old campaigns show no false zero, and the Send page reads each list once
+
+- A time that is none, posted for a campaign edited since the page was
+  opened, is refused as changed: the page shown again carried the edit as
+  seen. For one that is being sent it says that it has moved on.
+- A campaign started before deliveries and unsubscribes were recorded shows
+  "-" for them, not 0 (counts_results).
+- The Send page read the topic's subscribers three times, and once more for
+  each scheduled campaign. Each topic is read once, and a start no longer
+  reads them for the checks that do not need them.
+- Two starts of a scheduled campaign are raced on two connections. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): whoever refused marketing they did not ask for is not chosen by their purchases
+
+A subscriber who ticks "I do not want emails about similar products and
+offers" at the checkout or the sign-up meets no condition on purchases, "never
+bought" included, and one who does so after Send is left out of what still
+waits. The newsletter they asked for goes on.
+
+- The buyers are read in two plain queries and joined in Python: as one query
+  with an OR it timed out on a big store and took the campaign's page with it.
+- The privacy policy gives the choice a section of its own, with the right to
+  object in its own paragraph.
+- The warning on categories names everything GDPR article 9 protects.
+- A data export says which conditions a person was chosen by.
+- The docs say what a rollback, or an older pod, does to such a campaign. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): who stopped all marketing is not chosen by their purchases either
+
+Subscribing to a newsletter again lifts that refusal for the newsletter alone,
+so it still ends the choosing by orders. The multi-tenant test's stand-in for
+the blockers takes the audience they are now asked with. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): the live preview of a campaign with no topic yet, and a blocked picture's link in the dark ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): a campaign being sent survives its move to blocks, and what the review of the blocks found
+
+- A campaign that had left the draft with no words for its button in one of
+  its languages keeps the button as a link in its text. As a block that
+  language could not be mailed, and the campaign would stop for good.
+- A page opened before somebody else's save is refused, instead of taking the
+  place of their blocks.
+- Adding, moving and removing a block count as unsaved changes.
+- A batch reads the campaign's products and coupons once for each language,
+  and a coupon switched off by then pauses it before anybody is mailed.
+- A coupon shows its conditions in one line and links to the offers page.
+  With the store's offers switched off there is none.
+- A picture gone from the store's files blocks the send, not a copy.
+- A product with no price yet is said beside the preview, not a failure.
+- The docs say to send nothing while the release with the blocks rolls out. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): a product a campaign shows counts as in use
+
+The undo of a catalogue import removes for good a product nothing points at.
+Blocks name products by number, which it cannot see, so the campaign keeps
+them as a relation too, written from the blocks on every save.
+
+A coupon reads the store's features through their module, and the guard on mail
+templates knows a newsletter's blocks as parts of one. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* fix(newsletter): a button's link is no text of its own, and what the second look at the blocks found
+
+- An emptied text of a scheduled campaign gets no link to its button: it was
+  not mailed in that language, and still is not.
+- The docs and the migration say that an older pod cannot delete a draft that
+  shows products while this rolls out.
+- The preview's flag on the campaign form did nothing and is gone.
+- The golden mail's offer is made before its products: saving it prices every
+  product anew. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+### Chores
+
+* chore(locale): the merged catalogues in their canonical form ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+### Features
+
+* feat(newsletter): build a campaign from blocks (#1395) ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* feat(newsletter): schedule a campaign, and see what it brought
+
+A campaign starts by itself at the time picked, after every check of Send, or
+goes back to draft and the store is told: it waits up to an hour for another
+one to end and is never sent later than that. Its page counts who got it, who
+left through its link and the orders that came from its links; who opened or
+clicked is not measured. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* feat(newsletter): texts, docs and the store's notice for schedules and results ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* feat(newsletter): send a campaign to a part of its topic
+
+A campaign can be narrowed to those of its topic's subscribers who read a
+language, have or have never bought, last bought on or after or before a day,
+or bought from a category and those below it. All of them have to hold, and
+nobody outside the topic is ever added.
+
+A purchase is an order that stands, matched by mailbox: the address on the
+order or its account's. The campaign's page and the Send page count each
+condition and all together. A condition nobody meets, or a category deleted
+since, blocks the send; the deleted one stays named until somebody changes it.
+A schedule reads the conditions again when it starts.
+
+The privacy policy says that a newsletter may go to some of its subscribers,
+chosen by their purchases, on which basis and how to object (revision 15). A
+store with its own text is shown the passage to add. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* feat(newsletter): build a campaign from blocks
+
+A campaign's message is a list of blocks in the order the store puts them:
+heading, text, picture, button, products (one or two in a row), coupon and
+line. It is one JSON document on the campaign, checked on every write against a
+closed registry of versioned types, with the texts of each language in it.
+
+- The admin page edits each block with its own fields, moves them by buttons
+  or by dragging, and draws the mail of what it holds beside them. A new
+  campaign can start from news, new products or an offer.
+- One reading and one renderer serve the preview, the test and the mail.
+  Prices are read when each mail is built.
+- A coupon is an offer any shopper may be told of. One that is off, used up or
+  does not last until the last day of sending blocks the send, and one that
+  stops meanwhile pauses the campaign.
+- A language with a text missing is not sent half written.
+
+The text, button and products of today's campaigns become blocks; their old
+columns leave Django's state and are dropped in the next release. ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+### Testing
+
+* test(newsletter): the kept totals and the data export hold delivery and unsubscribe ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* test(newsletter): the two-store start patches the check it reads ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* test(newsletter): the two-store start's stand-in for the blockers takes whatever they are asked with ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
+* test(newsletter): a campaign alone makes a product count as in use ([`ab75aea`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ab75aea8c79bf789f26c72b3f1b18da70c3b863b))
+
 ## v3.359.1 (2026-12-25)
 
 ### Bug fixes

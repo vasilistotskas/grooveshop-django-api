@@ -87,9 +87,10 @@ def test_the_blocks_that_carry_a_link_say_so():
 
 
 @pytest.mark.parametrize("design", DESIGNS)
-def test_a_record_s_templates_have_no_address(design):
+def test_the_templates_no_link_can_name(design):
     """Named by the storefront, never here: the page of a post, an author, a
-    product or a category draws them."""
+    product, a category or a text draws them, or an address no link holds (a
+    message's, a missing page's)."""
     found = catalogue(design)
 
     assert found.templates_without_address == {
@@ -97,6 +98,9 @@ def test_a_record_s_templates_have_no_address(design):
         "blog-category",
         "blog-post",
         "blog-post-middle",
+        "content-page",
+        "message",
+        "not-found",
         "product",
         "products-category",
     }

@@ -20345,6 +20345,9 @@ msgstr "Η γραμμή δεν έχει ούτε SKU ούτε εξωτερική
 msgid "The run is recorded as a failure. Fix the component, then check the next scheduled run."
 msgstr "Η εκτέλεση καταγράφεται ως αποτυχία. Διορθώστε το στοιχείο και ελέγξτε την επόμενη προγραμματισμένη εκτέλεση."
 
+msgid "The same address is there twice."
+msgstr "Η ίδια διεύθυνση υπάρχει δύο φορές."
+
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
 msgstr "Στο WooCommerce η προσφορά λήγει στις %(date)s. Εδώ μια έκπτωση δεν έχει ημερομηνίες: αφαιρέστε την εσείς τότε."

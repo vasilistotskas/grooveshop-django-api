@@ -92,10 +92,11 @@ download.
 3. The staff member who asked gets `team.catalogue_file_ready`: the page's
    link, never the file.
 
-A chunk costs the same queries whatever it holds; what products share is read
-once per file. The row decides at each step whether the work goes on, so a task
-delivered twice stores one file, and a job the sweep gave up on is not finished
-later.
+A chunk costs the same queries whatever it holds. What products share is read
+once per file, and again only when a chunk has a category, an attribute value or
+a tag added since. The row decides at each step whether the work goes on, so a
+task delivered twice stores one file, and a job the sweep gave up on is not
+finished later, by a retry either.
 
 A worker of the release before the first one with exports does not know the
 task and drops its message, so a job made while that release rolls out waits until
@@ -104,7 +105,7 @@ the nightly sweep fails it: export again.
 `product.tasks.cleanup_catalogue_files` runs every night in every store,
 suspended ones too. It deletes the files past `jobs.FILE_TTL` (7 days), keeping
 the rows, and fails a job not touched for `jobs.STUCK_AFTER`. A file it cannot
-delete keeps its row as it was, for the next night.
+delete, or whose volume is away, keeps its row as it was, for the next night.
 
 ## An import
 

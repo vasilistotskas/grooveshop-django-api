@@ -132,6 +132,10 @@ no store the command reaches holds, given to `--restore` or `--delete`, exits
   work, a version rewritten since belongs to a later run (restore that one
   first). One such row and nothing of the store is restored, the rows are
   named, and the command exits 1.
+- A run that gave pages their anchor is not put back while the storefront that
+  serves needs it there: the command names the pages, writes nothing and
+  exits 1. Put the older storefront back first
+  ([documents](documents.md), "A page's anchor").
 - `--leave-changed-rows` restores the rest of the run all the same and leaves
   those rows as they are, their backups kept. The store then holds both
   shapes, which the storefront reads, and the command still exits 1.

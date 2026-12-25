@@ -31,6 +31,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext as _
 
 from builder import contrast, data_sources, pointers, references
+from builder.anchors import anchor_issues
 from builder.errors import (
     InvalidCatalogueError,
     Issue,
@@ -45,6 +46,7 @@ from builder.storefront import (
     BlockDefinition,
     Catalogue,
     Spec,
+    page_type_of,
     static_child_id,
 )
 from core.fields.rich_text import validate_rich_text
@@ -136,8 +138,16 @@ class _Walk:
     #: Each feature asked about, so a document asks once per feature.
     features: dict[str, bool] = field(default_factory=dict)
 
-    def add(self, path: str, code: str, message: str) -> None:
-        self.issues.append(Issue(path=path, code=code, message=message))
+    def add(
+        self,
+        path: str,
+        code: str,
+        message: str,
+        params: dict[str, str] | None = None,
+    ) -> None:
+        self.issues.append(
+            Issue(path=path, code=code, message=message, params=params)
+        )
 
 
 def _is_permutation(order: Any, keys: Any) -> bool:
@@ -157,7 +167,8 @@ def _placement_allowed(
     A block restricted to groups lives only in those groups, and the theme
     is the group ``theme``; a block restricted to templates lives only in
     those (a page is the template ``page``); a block that names neither
-    goes in any template or page.
+    goes in any template or page. A page's anchor goes on that page under
+    either of its keys (``Catalogue.anchor_of``).
     """
     name = key.partition(":")[2]
     if kind is DocumentKind.THEME:
@@ -165,6 +176,8 @@ def _placement_allowed(
     if kind is DocumentKind.GROUP:
         return name in (definition.groups or ())
     template = "page" if kind is DocumentKind.PAGE else name
+    if name in definition.anchor_of:
+        return True
     if definition.templates is not None:
         return template in definition.templates
     return definition.groups is None
@@ -413,6 +426,19 @@ def _check_placement(
             _("%(type)s cannot be used in this document.")
             % {"type": definition.type},
         )
+    elif depth == 1 and not walk.catalogue.accepts_section(
+        walk.key, definition.type
+    ):
+        params = {
+            "type": definition.type,
+            "template": page_type_of(walk.key) or "",
+        }
+        walk.add(
+            f"{where}/type",
+            "section_not_accepted",
+            _("This page does not take a %(type)s section.") % params,
+            params,
+        )
     if parent is not None:
         slot = (
             _static_slot(parent, parent_id, node_id)
@@ -622,7 +648,10 @@ def _check_root(walk: _Walk, data: dict[str, Any]) -> None:
 
 
 def _check_per_type_limits(walk: _Walk) -> None:
+    anchor = walk.catalogue.anchor_of(walk.key)
     for type_name, wheres in walk.per_type.items():
+        if anchor is not None and type_name == anchor.type:
+            continue  # ``anchor_issues`` says it, as ``anchor_repeated``
         definition = walk.catalogue.get(type_name)
         limit = definition.max_per_template if definition else None
         if limit is not None and len(wheres) > limit:
@@ -824,6 +853,7 @@ def validate_document(
             parent_id=None,
             levels_allowed=_section_levels(walk, section, definition_levels),
         )
+    walk.issues += anchor_issues(key, cleaned, catalogue)
     _check_per_type_limits(walk)
     limits = walk.catalogue.data_limits
     if limits is not None and walk.queries > limits.max_queries_per_document:

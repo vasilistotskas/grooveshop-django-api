@@ -691,6 +691,20 @@ def _switch_off_settings(
         context.report.switched_off[schema.name] += switched
 
 
+def _lift_session_limits() -> None:
+    """Let the CURRENT transaction run and compute for as long as it needs.
+
+    Every session ends a statement after 30 s and a transaction idle for 10 s
+    (``src/settings/database.py``), which protects the tables a request locks. This
+    run computes between its queries for longer than that, and nothing else
+    uses the scratch database it works on. ``SET LOCAL`` ends with the
+    transaction, so the connection keeps its limits for whatever comes next.
+    """
+    with connection.cursor() as cursor:
+        cursor.execute("SET LOCAL idle_in_transaction_session_timeout = 0")
+        cursor.execute("SET LOCAL statement_timeout = 0")
+
+
 def _tenant_schemas() -> list[str]:
     public = get_public_schema_name()
     with schema_context(public):
@@ -741,6 +755,7 @@ def anonymise_database() -> Report:
     context = _Context()
     tenants = _tenant_schemas()
     with transaction.atomic():
+        _lift_session_limits()
         _assert_no_unknown_schema([public, *tenants])
         schemas: list[_Schema] = []
         for name in (public, *tenants):

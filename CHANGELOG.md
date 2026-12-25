@@ -3,6 +3,86 @@
 
 
 
+## v3.345.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(database): a session gives up on a lost database server after a minute (#1350) ([`6aab8cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6aab8cd72277d183f9d4d4b71f7f9f27bfff81e6))
+
+* fix(database): a session gives up on a lost database server after a minute
+
+Requests, tasks, the migration job and pg_dump waited for as long as Linux
+resends a query (over 15 minutes) when the database's node disappeared.
+Every client session now has TCP keepalives and tcp_user_timeout, made from
+the three DB_TCP_KEEPALIVES settings. The pool watch's probe takes them from
+its connection parameters like any other session. ([`6aab8cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6aab8cd72277d183f9d4d4b71f7f9f27bfff81e6))
+
+* fix(database): pg_dump connects with DB_SSLMODE as every other session does ([`6aab8cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6aab8cd72277d183f9d4d4b71f7f9f27bfff81e6))
+
+* fix(gift-cards): a refund made before the statement closes it, and a won dispute's alert allows for money already paid ([`bd65adf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bd65adfc717243e4b8172d9835334d25eb3a96a0))
+
+* fix(gift-cards): the receipt says what opens the purchase online, and the public settings say whether the withdrawal form asks of gift cards ([`bd65adf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bd65adfc717243e4b8172d9835334d25eb3a96a0))
+
+* fix(gift-cards): the public settings answer on the platform host, which has no purchases ([`bd65adf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bd65adfc717243e4b8172d9835334d25eb3a96a0))
+
+* fix(product): no character spoils an exported XLSX, and what a CSV loses is said
+
+U+FFFE and U+FFFF made a file nothing opens, and a text such as _x0041_ was read
+as another character. The multi-tenant lane ends every test in the default
+language: a page opened in English left it active for the tests after it. ([`cf08ad2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf08ad218e7835f0cfd70c8e5e491f2c9c7872fa))
+
+* fix(product): keep a zero cost price and clean up after a failed catalogue export
+
+A recorded cost of zero was written as a blank cell, which reads as unknown.
+A file the sweep deleted between the check and the open answers as past its
+week. A long run of apostrophes is matched once, not from each of them.
+openpyxl's temporary sheet files are removed when an export fails. ([`cf08ad2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf08ad218e7835f0cfd70c8e5e491f2c9c7872fa))
+
+* fix(product): keep a catalogue export's names, count and rows right when the store changes meanwhile
+
+A category, attribute value or tag added while the file is written is in it,
+and an empty name in the store's language gives way to another language's.
+The count of a ready file is that of the copy that wrote it. A retry leaves a
+job the sweep gave up on, and a file whose volume is away keeps its row until
+it can be deleted. The What's New title no longer promises every detail. ([`cf08ad2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf08ad218e7835f0cfd70c8e5e491f2c9c7872fa))
+
+* fix(product): price-drop messages name the price the shop shows (#1337) ([`b005946`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b005946b12ecd9c1ac82dc25106e9ff2ccd29d79))
+
+* fix(product): price-drop messages name the price the shop shows ([`b005946`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b005946b12ecd9c1ac82dc25106e9ff2ccd29d79))
+
+* fix(product): a price message names only the recorded prior price ([`b005946`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b005946b12ecd9c1ac82dc25106e9ff2ccd29d79))
+
+### Documentation
+
+* docs(database): what a session cut from a lost server leaves behind ([`6aab8cd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6aab8cd72277d183f9d4d4b71f7f9f27bfff81e6))
+
+### Features
+
+* feat(gift-cards): the receipt of a gift card carries the withdrawal terms, the model form and the terms accepted (#1338) ([`bd65adf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bd65adfc717243e4b8172d9835334d25eb3a96a0))
+
+* feat(gift-cards): the receipt of a gift card carries the withdrawal terms, the model form and the terms accepted ([`bd65adf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bd65adfc717243e4b8172d9835334d25eb3a96a0))
+
+* feat(product): export the catalogue to XLSX or CSV, in a file that can be imported again (#1334) ([`cf08ad2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf08ad218e7835f0cfd70c8e5e491f2c9c7872fa))
+
+* feat(product): export the catalogue to XLSX or CSV, in the background
+
+Two actions of the product list export the selected products, or all the list
+shows, as a CatalogueJob: a page with the progress, an email and a download for
+seven days. One list of columns writes the file and can read it back. The cost
+price is in it only when an owner asks, and then only an owner downloads it.
+They replace the CSV and XML actions there, which wrote at most 10,000 rows
+inside the request. ([`cf08ad2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf08ad218e7835f0cfd70c8e5e491f2c9c7872fa))
+
+### Refactoring
+
+* refactor(user): the gift card sections of the data export come from one function ([`bd65adf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bd65adfc717243e4b8172d9835334d25eb3a96a0))
+
+### Testing
+
+* test(product): a reduction under one percent names no old price ([`b005946`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b005946b12ecd9c1ac82dc25106e9ff2ccd29d79))
+
+* test(product): the accounts test calls the price message with the new price alone ([`b005946`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b005946b12ecd9c1ac82dc25106e9ff2ccd29d79))
+
 ## v3.344.0 (2026-12-25)
 
 ### Bug fixes

@@ -128,7 +128,9 @@ after and each name the import would create, and Apply is a button on that page.
    shows (a code twice, the variant groups) is settled after the last row, and
    the names to create become `CatalogueImportName` rows. Nothing else is
    written. It ends in REVIEW, or in FAILED with the reason when the whole file is
-   refused.
+   refused. One file is checked at a time over all stores (see Memory): the next stays
+   PENDING, its page says that it waits for its turn, and its task ends and comes back
+   after `TURN_AGAIN_AFTER`, so that no worker process stands waiting.
 3. **Apply** (`imports.start_applying`, from the page): refused while there are
    errors, unless "Skip the rows with errors" is ticked.
 4. `apply_catalogue_import` first makes the names (`making.make_names`), then
@@ -219,6 +221,16 @@ Python raises `MemoryError`, and the import is refused in words. Without it the 
 would kill every worker of the pod, and the task would be delivered again. It is a limit on the
 worker's own process, which has one task at a time; a child process would have to start
 Django again, or be forked beside the threads of the connection pool, for the same limit.
+
+The limit is one process's, and a pod runs four beside each other, so **one file is
+checked at a time, whichever store's it is**: `_check` runs while its session holds the
+advisory lock `imports.CHECK_TURN`, whose name has no store in it. The lock ends with the
+session, so a worker that dies leaves it free, and the task's soft time limit is the
+longest a check can hold it. Who waits is served in no order: the first to ask once it is
+free. A waiting import counts as moving, so `resume_catalogue_imports` never gives up on
+it. Apply does not take a turn: it reads no file, and only a store with very many names
+comes near the ceiling. A queue with a worker of its own would hold its memory all day,
+and would still need the lock during a rollout, when two of its pods run (django#1357).
 
 Measured, each file read in a new process: 20,000 products with every text, a height, a
 formula and two links in each row, as Excel saves them, add 82 MB. What a sheet has
@@ -324,8 +336,11 @@ and a new category are one entry of the price records, however many of them a ro
 Anything else that changes a product by these columns uses it too.
 
 The preview warns of a discount no earlier price can stand beside yet, on a row that
-changes the price or shows the product again. One that is hidden is judged as if it
-were shown now: a price it had while hidden never counts.
+changes the price or shows the product again. A new category changes it too, as in a
+save (`pricing.touches_price`): a promotion can cover it. One that is hidden is judged as if it
+were shown now: a price it had while hidden never counts. Each is judged with the
+promotions of the category its row moves it to; for a category the import is to make,
+those of the nearest one above it.
 
 `changes.create_product` makes a new product the same way: hidden unless `active` says
 otherwise, its stock through `set_stock`. A row that fails leaves no product.

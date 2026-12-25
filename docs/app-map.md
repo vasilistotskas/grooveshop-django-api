@@ -236,7 +236,7 @@ writes the admin's actions call (the bulk discount, the duplicate as draft);
 `Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 `src/product/catalogue/` writes the catalogue to a file, and creates and
-changes products from one.
+changes products from one, and takes such an import back.
 Read `docs/product-pricing.md`, `docs/api/products.md` and
 `docs/catalogue-files.md`.
 

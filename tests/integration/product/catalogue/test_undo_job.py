@@ -372,7 +372,7 @@ class TestAtTheSameMoment:
         product("mug", brand=None)
         other = product("other", brand=None)
         this = apply_all(
-            uploaded(owner, "sku;brand\nmug;New\n".encode()), owner
+            uploaded(owner, b"sku;brand\nmug;New\n"), owner
         )
         undo = undo_of(this, owner)
         start(undo, owner)

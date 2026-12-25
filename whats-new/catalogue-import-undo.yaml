@@ -1,0 +1,10 @@
+kind: new
+area: catalog
+audience: admin
+feature: null
+el:
+  title: Αναιρέστε μια εισαγωγή προϊόντων
+  body: Για 7 ημέρες μετά από μια εισαγωγή από αρχείο μπορείτε να την αναιρέσετε από τη σελίδα της. Πρώτα βλέπετε τι θα αλλάξει. Ό,τι άλλαξε κάποιος στο μεταξύ μένει, οι πωλήσεις μένουν υπολογισμένες και όσα προϊόντα έχουν παραγγελθεί κρύβονται αντί να αφαιρεθούν.
+en:
+  title: Undo a product import
+  body: For 7 days after an import from a file you can undo it from its page. You first see what would change. What someone changed since stays, sales stay counted, and products that were ordered are hidden instead of removed.

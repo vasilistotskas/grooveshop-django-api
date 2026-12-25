@@ -180,6 +180,10 @@ msgid "%(count)d more lines are wrong."
 msgstr "%(count)d more lines are wrong."
 
 #, python-format
+msgid "%(count)d more were sold than there were before the import, so the stock becomes 0."
+msgstr "%(count)d more were sold than there were before the import, so the stock becomes 0."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d order was left out: it has no ad click ID."
@@ -496,6 +500,12 @@ msgid "%(counter)s product was not created or changed, or not in full. Import th
 msgid_plural "%(counter)s products were not created or changed, or not in full. Import this file to go on with them."
 msgstr[0] "%(counter)s product was not created or changed, or not in full. Import this file to go on with it."
 msgstr[1] "%(counter)s products were not created or changed, or not in full. Import this file to go on with them."
+
+#, python-format
+msgid "%(counter)s product was removed."
+msgid_plural "%(counter)s products were removed."
+msgstr[0] "%(counter)s product was removed."
+msgstr[1] "%(counter)s products were removed."
 
 #, python-format
 msgid "%(counter)s product. You can download the file until %(until)s."
@@ -919,6 +929,10 @@ msgstr "%(value)s%% VAT"
 #, python-format
 msgid "%(value)s%% is not a myDATA-recognised VAT rate. Allowed rates: %(allowed)s."
 msgstr "%(value)s%% is not a myDATA-recognised VAT rate. Allowed rates: %(allowed)s."
+
+#, python-format
+msgid "%(why)s It was hidden instead."
+msgstr "%(why)s It was hidden instead."
 
 #, python-format
 msgid "%(xp)d XP"
@@ -1455,6 +1469,9 @@ msgstr "A valid postcode shown to shoppers, e.g. 151 24."
 
 msgid "A valid ΑΦΜ is required when requesting an invoice (document_type=INVOICE)."
 msgstr "A valid ΑΦΜ is required when requesting an invoice (document_type=INVOICE)."
+
+msgid "A value goes back only if nobody changed it since the import. What stays as it is has a warning below."
+msgstr "A value goes back only if nobody changed it since the import. What stays as it is has a warning below."
 
 #, python-format
 msgid "A verified %(carrier)s webhook could not be applied."
@@ -2366,6 +2383,12 @@ msgstr "An order is canceled through its cancel action, which releases its stock
 msgid "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 msgstr "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 
+msgid "An undo cannot be undone."
+msgstr "An undo cannot be undone."
+
+msgid "An undo removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
+msgstr "An undo removes what the import creates, as long as nothing uses it and nobody changed it since. A product that was ordered is hidden instead."
+
 #, python-format
 msgid "An unexpected error occurred during XML export: %s"
 msgstr "An unexpected error occurred during XML export: %s"
@@ -2392,6 +2415,9 @@ msgstr "Another import is being checked or applied. Try again when it has ended.
 #, python-format
 msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 msgstr "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
+
+msgid "Another product has the value from before now."
+msgstr "Another product has the value from before now."
 
 msgid "Another product has this SKU, reference or address now."
 msgstr "Another product has this SKU, reference or address now."
@@ -5135,6 +5161,9 @@ msgstr "Customer's orders"
 msgid "Customers"
 msgstr "Customers"
 
+msgid "Customers get no message about prices or stock that go back."
+msgstr "Customers get no message about prices or stock that go back."
+
 msgid "Customers' names, emails, orders and messages it reads are sent to the app's provider. Approve only an app your store has agreed to use."
 msgstr "Customers' names, emails, orders and messages it reads are sent to the app's provider. Approve only an app your store has agreed to use."
 
@@ -7812,6 +7841,9 @@ msgstr "Footer"
 msgid "Footer text"
 msgstr "Footer text"
 
+msgid "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
+msgstr "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
+
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 
@@ -9211,10 +9243,6 @@ msgstr "Import prices"
 msgid "Import products from a file"
 msgstr "Import products from a file"
 
-#, python-format
-msgid "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
-msgstr "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
-
 #, python-brace-format
 msgid "Imported: {created} created, {updated} updated."
 msgstr "Imported: {created} created, {updated} updated."
@@ -9507,6 +9535,9 @@ msgstr "Is Variant Axis"
 msgid "Is active"
 msgstr "Is active"
 
+msgid "Is removed"
+msgstr "Is removed"
+
 msgid "Issue"
 msgstr "Issue"
 
@@ -9588,6 +9619,10 @@ msgid_plural "It goes out over %(days)s days: the store sends up to %(limit)s ne
 msgstr[0] "It goes out on %(days)s day: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
 msgstr[1] "It goes out over %(days)s days: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
 
+#, python-format
+msgid "It is in use: %(what)s."
+msgstr "It is in use: %(what)s."
+
 msgid "It is paid on delivery, and not collected yet."
 msgstr "It is paid on delivery, and not collected yet."
 
@@ -9605,6 +9640,12 @@ msgstr "It stays hidden from shoppers until you approve it."
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "It stays hidden while a category above it is hidden."
+
+#, python-format
+msgid "It would remove %(counter)s product."
+msgid_plural "It would remove %(counter)s products."
+msgstr[0] "It would remove %(counter)s product."
+msgstr[1] "It would remove %(counter)s products."
 
 #, python-format
 msgid "Item #%(id)s"
@@ -11268,9 +11309,6 @@ msgstr "No author"
 
 msgid "No business profile yet."
 msgstr "No business profile yet."
-
-msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history."
-msgstr "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history."
 
 msgid "No carrier shipment found for this order."
 msgstr "No carrier shipment found for this order."
@@ -13729,6 +13767,9 @@ msgstr "Price-drop alerts are not enabled for this product."
 msgid "Prices beside the changes"
 msgstr "Prices beside the changes"
 
+msgid "Prices go back from now on. The days with the prices of the import stay in the price history, so the earlier price shown beside a discount can differ from what it was before."
+msgstr "Prices go back from now on. The days with the prices of the import stay in the price history, so the earlier price shown beside a discount can differ from what it was before."
+
 #, python-format
 msgid "Prices on %(date)s."
 msgstr "Prices on %(date)s."
@@ -14991,6 +15032,12 @@ msgid "Reminders about your cart"
 msgstr "Reminders about your cart"
 
 #, python-format
+msgid "Remove %(counter)s product"
+msgid_plural "Remove %(counter)s products"
+msgstr[0] "Remove %(counter)s product"
+msgstr[1] "Remove %(counter)s products"
+
+#, python-format
 msgid "Remove %(locale)s: the default locale's line is Store Description."
 msgstr "Remove %(locale)s: the default locale's line is Store Description."
 
@@ -15023,6 +15070,9 @@ msgstr "Removed at"
 
 msgid "Removed by staff"
 msgstr "Removed by staff"
+
+msgid "Removed products"
+msgstr "Removed products"
 
 msgid "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
 msgstr "Removes the signed-in account's like from the comment. If the comment is not liked, the call succeeds and changes nothing."
@@ -15674,6 +15724,9 @@ msgstr "Sale"
 msgid "Sales"
 msgstr "Sales"
 
+msgid "Sales since the import stay counted: the stock goes back by what the import added or took away."
+msgstr "Sales since the import stay counted: the stock goes back by what the import added or took away."
+
 msgid "Same cart"
 msgstr "Same cart"
 
@@ -15918,6 +15971,9 @@ msgstr "See the comment in the admin"
 
 msgid "See what an order can move to"
 msgstr "See what an order can move to"
+
+msgid "See what an undo would change"
+msgstr "See what an undo would change"
 
 msgid "Seed product"
 msgstr "Seed product"
@@ -16802,8 +16858,14 @@ msgstr "Some texts are longer than an Excel cell can hold, so their cells are em
 msgid "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 msgstr "Someone asked to reset the password of your staff account. Open the link below to choose a new one. It works once and expires in %(valid_minutes)s minutes."
 
+msgid "Someone changed it after the import."
+msgstr "Someone changed it after the import."
+
 msgid "Someone changed this after the check, so it was left as it is."
 msgstr "Someone changed this after the check, so it was left as it is."
+
+msgid "Someone changed this after the import, so it stays as it is."
+msgstr "Someone changed this after the import, so it stays as it is."
 
 msgid "Someone else changed the brand guide since you opened it."
 msgstr "Someone else changed the brand guide since you opened it."
@@ -16823,6 +16885,9 @@ msgstr "Something this row names was deleted a moment ago."
 
 msgid "Something went wrong and the import ended."
 msgstr "Something went wrong and the import ended."
+
+msgid "Something went wrong and the undo ended. What it changed before stays. For the rest, start a new undo from the page of the import."
+msgstr "Something went wrong and the undo ended. What it changed before stays. For the rest, start a new undo from the page of the import."
 
 msgid "Something went wrong while the file was written."
 msgstr "Something went wrong while the file was written."
@@ -16999,6 +17064,9 @@ msgstr "Status Updated At"
 msgid "Stay connected until you disconnect"
 msgstr "Stay connected until you disconnect"
 
+msgid "Stays."
+msgstr "Stays."
+
 msgid "Step"
 msgstr "Step"
 
@@ -17068,6 +17136,9 @@ msgstr "Stock calculation error: For {operation}, stock_after must equal stock_b
 
 msgid "Stock cannot be negative."
 msgstr "Stock cannot be negative."
+
+msgid "Stock given back by the undo of a catalogue import"
+msgstr "Stock given back by the undo of a catalogue import"
 
 msgid "Stock history"
 msgstr "Stock history"
@@ -17907,6 +17978,9 @@ msgstr "The '%(field)s' field is required for the default language (%(lang)s)."
 
 msgid "The 50 most recent movements"
 msgstr "The 50 most recent movements"
+
+msgid "The 7 days in which this import could be undone are over."
+msgstr "The 7 days in which this import could be undone are over."
 
 msgid "The ACS voucher was cancelled."
 msgstr "The ACS voucher was cancelled."
@@ -18864,6 +18938,9 @@ msgstr "The movement indication the receipt was sent to myDATA with: dispatch da
 msgid "The name shoppers see."
 msgstr "The name shoppers see."
 
+msgid "The name stays, as the product has other texts in this language."
+msgstr "The name stays, as the product has other texts in this language."
+
 #, python-format
 msgid "The new address of %(source)s would be too long."
 msgstr "The new address of %(source)s would be too long."
@@ -19189,6 +19266,9 @@ msgstr "The product the shopper is looking at."
 
 msgid "The product was deleted after the check."
 msgstr "The product was deleted after the check."
+
+msgid "The product was deleted after the import."
+msgstr "The product was deleted after the import."
 
 msgid "The product was returned or not delivered"
 msgstr "The product was returned or not delivered"
@@ -19526,6 +19606,9 @@ msgstr[1] "The stock of %(counter)s products will be set to the number in the fi
 msgid "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 msgstr "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 
+msgid "The stock was set again after the import, so it stays."
+msgstr "The stock was set again after the import, so it stays."
+
 msgid "The stock when this file was made. Leave this column as it is. A stock you do not change keeps the sales since then. One you change is set to your number, whatever was sold since."
 msgstr "The stock when this file was made. Leave this column as it is. A stock you do not change keeps the sales since then. One you change is set to your number, whatever was sold since."
 
@@ -19693,6 +19776,9 @@ msgstr "The time needs a timezone."
 msgid "The time to pay for this order has run out. Place a new order from your cart."
 msgstr "The time to pay for this order has run out. Place a new order from your cart."
 
+msgid "The title goes back"
+msgstr "The title goes back"
+
 msgid "The title in Google Shopping, when it is not the name."
 msgstr "The title in Google Shopping, when it is not the name."
 
@@ -19716,6 +19802,15 @@ msgstr "The total the buyer was shown: ``expectedTotal`` of ``POST /cart/quote``
 
 msgid "The type must look like name@version."
 msgstr "The type must look like name@version."
+
+msgid "The undo was stopped. What it changed before stays. For the rest, start a new undo from the page of the import."
+msgstr "The undo was stopped. What it changed before stays. For the rest, start a new undo from the page of the import."
+
+#, python-format
+msgid "The undo would change %(counter)s product."
+msgid_plural "The undo would change %(counter)s products."
+msgstr[0] "The undo would change %(counter)s product."
+msgstr[1] "The undo would change %(counter)s products."
 
 msgid "The units in stock now, not a change to add."
 msgstr "The units in stock now, not a change to add."
@@ -19876,6 +19971,12 @@ msgstr "There is no such text."
 msgid "There is no such version."
 msgstr "There is no such version."
 
+msgid "There is nothing left to undo."
+msgstr "There is nothing left to undo."
+
+msgid "There is nothing to change."
+msgstr "There is nothing to change."
+
 msgid "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 msgstr "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 
@@ -20029,6 +20130,12 @@ msgstr "This id is used twice."
 
 msgid "This image is used by a published page."
 msgstr "This image is used by a published page."
+
+msgid "This import can no longer be undone."
+msgstr "This import can no longer be undone."
+
+msgid "This import changed cost prices, so only an owner can undo it."
+msgstr "This import changed cost prices, so only an owner can undo it."
 
 msgid "This import changes cost prices, so only an owner can apply it."
 msgstr "This import changes cost prices, so only an owner can apply it."
@@ -20525,12 +20632,19 @@ msgstr "To product"
 msgid "To refund"
 msgstr "To refund"
 
+msgid "To remove"
+msgstr "To remove"
+
 #, python-format
 msgid "To renew, reply to this email or contact us at %(email)s. As soon as the renewal is recorded, everything continues as normal."
 msgstr "To renew, reply to this email or contact us at %(email)s. As soon as the renewal is recorded, everything continues as normal."
 
 msgid "To stores"
 msgstr "To stores"
+
+#, python-format
+msgid "To the page of %(import)s"
+msgstr "To the page of %(import)s"
 
 msgid "To the platform's operators"
 msgstr "To the platform's operators"
@@ -20838,6 +20952,18 @@ msgstr "Understated"
 
 msgid "Understated acknowledged at"
 msgstr "Understated acknowledged at"
+
+msgid "Undo of an import"
+msgstr "Undo of an import"
+
+msgid "Undo the import"
+msgstr "Undo the import"
+
+msgid "Undo this import"
+msgstr "Undo this import"
+
+msgid "Undoes"
+msgstr "Undoes"
 
 msgid "Unexpected failure"
 msgstr "Unexpected failure"
@@ -21912,6 +22038,9 @@ msgstr "What each picture shows, with | between them, in the order of the pictur
 msgid "What happened"
 msgstr "What happened"
 
+msgid "What happens"
+msgstr "What happens"
+
 msgid "What is enforced"
 msgstr "What is enforced"
 
@@ -21926,6 +22055,9 @@ msgstr "What is kept."
 
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
+
+msgid "What is removed cannot be brought back. You can import the file again."
+msgstr "What is removed cannot be brought back. You can import the file again."
 
 msgid "What it gives."
 msgstr "What it gives."
@@ -21975,9 +22107,6 @@ msgstr "What the customer owes for the order, fixed at creation: lines and extra
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "What the gift cards settle of the total; they are payment, applied last."
 
-msgid "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
-msgstr "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
-
 msgid "What the import would also create or rename"
 msgstr "What the import would also create or rename"
 
@@ -22014,8 +22143,16 @@ msgstr "What the store sold, without VAT, shipping and fees included, in the per
 msgid "What the street line does not hold: a flat, a floor, a building. Optional free text, printed under the street and given to the courier."
 msgstr "What the street line does not hold: a flat, a floor, a building. Optional free text, printed under the street and given to the courier."
 
+#, python-format
+msgid "What the undo would change is being worked out: %(done)s products so far. No product changes."
+msgstr "What the undo would change is being worked out: %(done)s products so far. No product changes."
+
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
+
+#, python-format
+msgid "What this import changed, as it was before. Import the file to put back only some of it. You can download it until %(until)s."
+msgstr "What this import changed, as it was before. Import the file to put back only some of it. You can download it until %(until)s."
 
 msgid "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
 msgstr "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
@@ -22025,6 +22162,9 @@ msgstr "What to do"
 
 msgid "What was applied before stays."
 msgstr "What was applied before stays."
+
+msgid "What was here before the import is no longer in your store."
+msgstr "What was here before the import is no longer in your store."
 
 msgid "What was to be refunded when the statement was sent."
 msgstr "What was to be refunded when the statement was sent."
@@ -22377,6 +22517,9 @@ msgstr "Why it is paused"
 msgid "Why it is rejected"
 msgstr "Why it is rejected"
 
+msgid "Why it stays"
+msgstr "Why it stays"
+
 msgid "Why it was not paid"
 msgstr "Why it was not paid"
 
@@ -22704,6 +22847,9 @@ msgstr "You can leave this page. An email tells you when the file is ready."
 msgid "You can leave this page: the import goes on."
 msgstr "You can leave this page: the import goes on."
 
+msgid "You can leave this page: the undo goes on."
+msgstr "You can leave this page: the undo goes on."
+
 msgid "You can only delete your own account."
 msgstr "You can only delete your own account."
 
@@ -22718,6 +22864,10 @@ msgstr "You can track your package using the tracking number above on the carrie
 
 msgid "You can track your shipment with the voucher number on the ACS Courier website."
 msgstr "You can track your shipment with the voucher number on the ACS Courier website."
+
+#, python-format
+msgid "You can undo this import until %(until)s. First you see what would change, and nothing changes before you agree."
+msgstr "You can undo this import until %(until)s. First you see what would change, and nothing changes before you agree."
 
 msgid "You can update your details from your account page and submit the application again — it will be reviewed anew."
 msgstr "You can update your details from your account page and submit the application again — it will be reviewed anew."
@@ -24263,6 +24413,10 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Image Gallery"
 #~ msgstr "Image Gallery"
 
+#, python-format
+#~ msgid "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
+#~ msgstr "Import this file to put back what this import changed. You can download it until %(until)s. First you see every change, as with any file."
+
 #~ msgid "In Stock (>0)"
 #~ msgstr "In Stock (>0)"
 
@@ -25015,6 +25169,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "What Is Microlearning"
 #~ msgstr "What Is Microlearning"
+
+#~ msgid "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
+#~ msgstr "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "When the download link stops working."

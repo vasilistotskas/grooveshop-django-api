@@ -374,7 +374,7 @@ caller:
   `release-reservations` treats a consumed id as a no-op.
 
   **Setting an absolute stock (`StockManager.set_stock`).** A writer that knows
-  the number it wants rather than a delta (the catalogue import) calls
+  the number it wants rather than a delta (the catalogue import, its undo) calls
   `set_stock(product_id, quantity, reason_code=StockLogReason.CATALOGUE_IMPORT,
   reason=..., performed_by=...)`. It locks the product row, saves the new stock
   under the `"StockManager: set_stock"` change reason (so the stock-save signal

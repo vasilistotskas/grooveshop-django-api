@@ -530,7 +530,10 @@ class Product(
                 # A sale that takes the last unit stays a save of ``stock``
                 # for the caches, unless what the page shows changed.
                 shown = plan is not None and (
-                    prices or move or plan.differs_from(stored)
+                    prices
+                    or move
+                    or stored is None
+                    or plan.differs_from(stored)
                 )
                 kwargs["update_fields"] = [
                     *update_fields,

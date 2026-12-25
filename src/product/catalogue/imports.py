@@ -417,7 +417,7 @@ def _read(this: CatalogueImport) -> None:
         if not total:
             raise FileRefused(_("The file has no products."))
         most = settings.CATALOGUE_IMPORT_MAX_PICTURES
-        if checker.pictures.wanted > most:
+        if len(checker.pictures.wanted) > most:
             raise FileRefused(
                 _(
                     "The file has more than %(limit)d new pictures. Import it "

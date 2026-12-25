@@ -11,7 +11,12 @@ from django.core.files.storage import default_storage
 from django.utils import timezone
 from openpyxl import load_workbook
 
-from product.catalogue import imports, purging
+from core.net.safe_fetch import (
+    FetchBusyError,
+    FetchStatusError,
+    FetchTemporaryError,
+)
+from product.catalogue import fetching, imports, pauses, purging
 from product.catalogue.imports import NotNow
 from product.factories.product import ProductFactory
 from product.models import (
@@ -29,7 +34,7 @@ from tests.integration.product.catalogue.shops import (
     rates,
     table_of,
 )
-from tests.integration.product.catalogue.sites import A, B, of, picture
+from tests.integration.product.catalogue.sites import A, B, C, of, picture
 from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
@@ -489,6 +494,30 @@ class TestWhatIsNoProductHere:
 
         assert rows_of(this)[0].code == code
 
+    @pytest.mark.parametrize(
+        ("type_of", "why"),
+        [
+            (
+                "variation, virtual",
+                "None of its variations can be imported. Each has its reason "
+                "in its row.",
+            ),
+            (
+                "simple",
+                "None of its variations is in the file, and they are what is "
+                "sold.",
+            ),
+        ],
+    )
+    def test_a_product_none_of_whose_variations_is_one(
+        self, owner, type_of, why
+    ):
+        first, *_others = rows_of(
+            answered(owner, of_woocommerce(PARENT, CHILD | {"Type": type_of}))
+        )
+
+        assert told(first) == [("", why)]
+
 
 def _day(days: int) -> str:
     return f"{timezone.localtime() + timedelta(days=days):%Y-%m-%d %H:%M:%S}"
@@ -546,6 +575,14 @@ class TestSales:
             "shoppers will see 999.94."
         )
 
+    def test_a_product_that_is_given_away(self, owner):
+        row = one(owner, {"Regular price": "10", "Sale price": "0"})
+
+        assert after(row)["discount_percent"] == "100"
+        assert warned(row, "discount_percent")[0] == (
+            "The sale price is 0, so shoppers get the product for free."
+        )
+
     def test_a_sale_that_is_over_ends_here_too(self, owner):
         ProductFactory(sku="P", mpn="", price=10, discount_percent=20)
 
@@ -577,6 +614,21 @@ class TestStock:
         row = one(owner, {"Stock": "", "In stock?": "0"})
 
         assert warned(row, "stock") == []
+
+    @pytest.mark.parametrize(("here", "said_of_it"), [(7, 1), (0, 0)])
+    def test_one_that_is_out_there_and_not_here(self, owner, here, said_of_it):
+        ProductFactory(sku="P", mpn="", stock=here)
+
+        row = one(owner, {"SKU": "P", "Stock": "", "In stock?": "0"})
+
+        assert "stock" not in row.changes
+        assert (
+            warned(row, "stock")
+            == [
+                "It is out of stock in the file, which does not count it. Here it "
+                "stays at 7 and on sale."
+            ][:said_of_it]
+        )
 
     def test_below_zero(self, owner):
         ProductFactory(sku="P", mpn="", stock=7)
@@ -713,6 +765,68 @@ def test_the_rows_with_errors_come_back_in_our_columns(owner):
         create_structure=True,
     )
     assert (again.source, again.to_create, again.with_errors) == ("", 1, 0)
+
+
+def _shirts(count: int, images: str) -> bytes:
+    return of_woocommerce(
+        PARENT | {"Images": images},
+        *(CHILD | {"Name": f"Tee - {number}"} for number in range(count)),
+    )
+
+
+def test_what_is_fetched_once_counts_once(owner, sites, settings):
+    settings.CATALOGUE_IMPORT_MAX_PICTURES = 2
+
+    this = answered(owner, _shirts(5, f"{A}, {B}"))
+
+    assert (this.job.status, this.to_create) == ("REVIEW", 5)
+    assert "Pictures are fetched from: img.example.com (2)." in said(this)
+
+    over = answered(owner, _shirts(5, f"{A}, {B}, {C}"))
+    assert over.refusal == (
+        "The file has more than 2 new pictures. Import it in parts."
+    )
+
+
+@pytest.mark.parametrize(
+    ("found", "asked_for"),
+    [
+        (FetchStatusError(404, "x"), 1),
+        (b"no picture", 1),
+        (FetchTemporaryError("x"), fetching.MAX_TRIES),
+        (FetchBusyError("x"), fetching.MAX_BUSY),
+    ],
+)
+def test_a_shared_picture_that_fails_is_asked_for_as_one(
+    owner, sites, monkeypatch, found, asked_for
+):
+    monkeypatch.setattr(pauses, "PAUSES", (timedelta(0),) * 4)
+    sites.there[A] = found
+
+    this = apply_all(answered(owner, _shirts(6, f"{A}, {B}")), owner)
+
+    assert sites.asked.count(A) == asked_for
+    assert (this.pictures_failed, this.pictures_added) == (6, 6)
+    [why] = set(
+        this.pictures.filter(state="FAILED").values_list("why", flat=True)
+    )
+    assert why
+
+
+def test_a_failure_of_one_product_is_not_the_others(owner, sites, monkeypatch):
+    real, failed = fetching._store, []
+
+    def fails_once(*args):
+        if not failed:
+            failed.append(1)
+            raise IndexError
+        return real(*args)
+
+    monkeypatch.setattr(fetching, "_store", fails_once)
+
+    this = apply_all(answered(owner, _shirts(3, A)), owner)
+
+    assert (this.pictures_failed, this.pictures_added) == (1, 2)
 
 
 def test_the_files_of_shared_pictures_are_there(owner, sites):

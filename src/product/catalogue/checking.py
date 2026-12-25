@@ -590,6 +590,15 @@ class Checker:
     ) -> None:
         """Leave a stock nobody changed in the file as it is now."""
         exported, given = values.pop(EXPORTED, None), values.get(STOCK)
+        if row.is_sold_out and product.stock > 0:
+            row.warning(
+                STOCK,
+                _(
+                    "It is out of stock in the file, which does not count it. "
+                    "Here it stays at %(now)s and on sale."
+                )
+                % {"now": product.stock},
+            )
         if given in (None, CLEAR):
             return
         if exported == given:
@@ -698,6 +707,7 @@ class Checker:
                 code=line.left_out,
                 problems=list(line.told),
                 is_left_out=bool(line.left_out),
+                is_sold_out=line.is_sold_out,
             )
             for line in lines
         ]

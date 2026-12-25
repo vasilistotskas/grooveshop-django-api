@@ -82,6 +82,8 @@ class _Row:
         self._is_variation = row.kind == VARIATION
         self.parent = gathered.parent_of(row) if self._is_variation else None
         self.told: list[Problem] = []
+        #: Out of stock, and nobody counts it there.
+        self.is_sold_out = False
 
     def warn(self, column: str, why: StrOrPromise) -> None:
         self.told.append(Problem(column, str(why), blocks=False))
@@ -262,6 +264,11 @@ class _Row:
         percent = (100 * (regular - sale) / regular).quantize(
             _CENT, rounding=ROUND_HALF_UP
         )
+        if sale == 0:
+            self.warn(
+                "discount_percent",
+                _("The sale price is 0, so shoppers get the product for free."),
+            )
         self._say_what_is_shown(regular, sale, percent)
         return percent
 
@@ -334,7 +341,9 @@ class _Row:
                 % {"stock": number_format(given)},
             )
             return Decimal(0)
-        if given is None and self.row["in_stock"] != "0":
+        if given is None and self.row["in_stock"] == "0":
+            self.is_sold_out = True
+        elif given is None:
             self.warn(
                 "stock",
                 _(
@@ -579,7 +588,12 @@ def adapted(
             elif row.kind != VARIABLE:
                 read = _Row(row, gathered, answers, now)
                 found = [column(read) for column in columns.values()]
-                yield Line(line.number, found, told=read.told)
+                yield Line(
+                    line.number,
+                    found,
+                    told=read.told,
+                    is_sold_out=read.is_sold_out,
+                )
 
     return Table(
         keys=list(columns),

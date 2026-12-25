@@ -19,6 +19,8 @@ from product.models.catalogue_import import CatalogueImport
 from vat.models import Vat
 
 _CHOOSE = ("", _("Choose"))
+#: The answers to which attribute is the brand: none, or one by its name.
+_NO_BRAND, _NAMED = "none", "attribute:"
 
 
 def _of_tax(tax: str) -> str:
@@ -46,14 +48,12 @@ class CatalogueQuestionsForm(forms.Form):
     )
     brand_attribute = forms.ChoiceField(
         label=_("The attribute that is the brand"),
-        required=False,
         widget=UnfoldAdminSelectWidget,
         help_text=_("The file has no brands of its own."),
     )
     create_structure = forms.BooleanField(
         label=_("Create new categories and attributes"),
         required=False,
-        initial=True,
         widget=UnfoldBooleanSwitchWidget,
         help_text=_(
             "Otherwise a row that names one your store does not have is an "
@@ -62,7 +62,10 @@ class CatalogueQuestionsForm(forms.Form):
     )
 
     def __init__(self, this: CatalogueImport, data: Any = None) -> None:
-        super().__init__(data)
+        # As it was chosen at the upload, where the file was not read yet.
+        super().__init__(
+            data, initial={"create_structure": this.create_structure}
+        )
         assert this.questions is not None
         languages = dict(settings.LANGUAGES)
         self._set_choices(
@@ -79,7 +82,11 @@ class CatalogueQuestionsForm(forms.Form):
         if attributes:
             self._set_choices(
                 "brand_attribute",
-                [("", _("None")), *((name, name) for name in attributes)],
+                [
+                    _CHOOSE,
+                    (_NO_BRAND, _("None")),
+                    *((f"{_NAMED}{name}", name) for name in attributes),
+                ],
             )
         else:
             del self.fields["brand_attribute"]
@@ -119,5 +126,7 @@ class CatalogueQuestionsForm(forms.Form):
             "prices_with_vat": given["prices_with_vat"] == "1",
             "vat": {tax: given[name] for name, tax in self._taxes.items()},
             "language": given["language"],
-            "brand_attribute": given.get("brand_attribute", ""),
+            "brand_attribute": given.get("brand_attribute", _NO_BRAND)
+            .removeprefix(_NO_BRAND)
+            .removeprefix(_NAMED),
         }

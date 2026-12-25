@@ -54,6 +54,8 @@ class Checked:
     problems: list[Problem] = field(default_factory=list)
     #: Whether what the row has is no product here.
     is_left_out: bool = False
+    #: ``reading.Line.is_sold_out``.
+    is_sold_out: bool = False
     #: The pictures it names, when they change something.
     pictures: list[Picture] = field(default_factory=list)
     #: ``pictures.seen`` of the product, with those.

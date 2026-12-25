@@ -30,6 +30,9 @@ _NO_PRODUCT: dict[str, StrOrPromise] = {
 _NO_VARIATIONS = _(
     "None of its variations is in the file, and they are what is sold."
 )
+_NONE_IMPORTED = _(
+    "None of its variations can be imported. Each has its reason in its row."
+)
 
 #: The tax of a row, as the answers name it: a class by its name
 #: (``class:reduced-rate``; the standard one has none), no tax, or a file that
@@ -129,6 +132,8 @@ class Gathered:
     attributes: Counter[str] = field(default_factory=Counter)
     not_taken: Counter[int] = field(default_factory=Counter)
     has_brands: bool = False
+    #: What ``Parent`` says on the variations that are no products here.
+    _left_out_of: set[str] = field(default_factory=set)
 
     def parent_of(self, row: Record) -> Record | None:
         return self.parents.get(row["parent"])
@@ -145,7 +150,11 @@ class Gathered:
         if row.kind == VARIABLE and self._chosen_by.keys().isdisjoint(
             row.names
         ):
-            return _NO_VARIATIONS
+            return (
+                _NO_VARIATIONS
+                if self._left_out_of.isdisjoint(row.names)
+                else _NONE_IMPORTED
+            )
         return ""
 
     def tax_of(self, row: Record) -> str:
@@ -186,6 +195,8 @@ def gather(table: Table) -> Gathered:
     for line in table.rows:
         row = record(found.headings, line.cells)
         if not row.kind:
+            if VARIATION in row.types:
+                found._left_out_of.add(row["parent"])
             continue
         found._add(row, line.cells)
         if row.kind == VARIABLE:

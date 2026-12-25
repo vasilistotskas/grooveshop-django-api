@@ -128,6 +128,8 @@ class Line:
     told: Sequence[Problem] = ()
     #: What it calls its product, when that is none here, as *told* says.
     left_out: str = ""
+    #: Whether it says that there is none left, and not how many.
+    is_sold_out: bool = False
 
 
 @dataclass(frozen=True)

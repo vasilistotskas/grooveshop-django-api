@@ -89,6 +89,16 @@ def review_to_read(data: dict[str, Any]) -> list[str]:
             _("The customer wrote: %(comment)s") % {"comment": comment}
             for comment in comments
         ),
+        *(
+            # Approving shows it again, to a review its customer may have
+            # changed since.
+            [
+                _("The store's answer, shown with it: %(answer)s")
+                % {"answer": review.store_answer.text}
+            ]
+            if review.store_answer
+            else []
+        ),
     ]
 
 

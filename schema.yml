@@ -56407,8 +56407,8 @@ components:
           minimum: -1000000000
           exclusiveMaximum: true
           exclusiveMinimum: true
-          description: Τι κοστίζει σήμερα μία μονάδα σε αυτόν τον αγοραστή χωρίς την
-            προσφορά, με ΦΠΑ.
+          description: Τι θα πλήρωνε σήμερα αυτός ο αγοραστής για μία μονάδα μόνη
+            της στο καλάθι, αφού αφαιρεθούν οι αυτόματες προσφορές, με ΦΠΑ.
         offerPrice:
           type: number
           format: double

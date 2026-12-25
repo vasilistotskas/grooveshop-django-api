@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from decimal import Decimal
 from typing import Any, cast
 
@@ -160,6 +160,14 @@ class Cart(TimeStampMixinModel, UUIDModel):
         if context is not None:
             return context.price_for(product).final
         return Money(product.final_price.amount, settings.DEFAULT_CURRENCY)
+
+    def unit_prices_of(self, products: Collection[Product]) -> dict[int, Money]:
+        """:meth:`unit_price_of` of several products, by product id, their
+        group prices read in one query."""
+        context = getattr(self, "_b2b_pricing", None)
+        if context is not None:
+            context.resolve_all(products)
+        return {product.pk: self.unit_price_of(product) for product in products}
 
     @property
     def total_price(self) -> Money:

@@ -47,9 +47,10 @@ def items_after_teaser(
     when there is nothing to build on.
     """
     if entry.reward_products:
+        prices = cart.unit_prices_of(entry.reward_products)
         reward = min(
             entry.reward_products,
-            key=lambda product: cart.unit_price_of(product).amount,
+            key=lambda product: prices[product.pk].amount,
         )
         return [
             *cart_items,
@@ -57,7 +58,7 @@ def items_after_teaser(
                 pk=NEW_LINE_PK,
                 product=reward,
                 quantity=entry.remaining_quantity or 1,
-                final_price=cart.unit_price_of(reward),
+                final_price=prices[reward.pk],
             ),
         ]
 

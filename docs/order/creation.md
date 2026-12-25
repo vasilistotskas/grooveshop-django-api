@@ -184,15 +184,19 @@ caller:
     - `offerPrice` is what the products total rises by: the quote's lines
       plus one unit go through the same engine, `priced_lines` and
       `threshold_value`, so the next quote rises by exactly that, an offer
-      that does not combine with it included. `price` is what the product
-      sells at alone today (markdown, wholesale price and the promotions
-      that need nothing from the basket taken off). VAT is in both;
-      delivery, the pay-way fee, points and gift cards are in neither.
+      that does not combine with it included. `price` is what this shopper
+      would pay today for one unit alone in a cart
+      (`PromotionEngine.evaluate_single_unit`: markdown, wholesale price and
+      the automatic promotions such a cart gets, order-wide ones too). VAT
+      is in both; delivery, the pay-way fee, points and gift cards are in
+      neither.
     - Null when the price could not be kept: `offerPrice` is not below
-      `price`, or below 0; a coupon blocks the order; the offer has a limit
-      per customer and neither an account nor an email is known; no unit is
-      free of other checkouts' reservations; the chosen delivery would
-      refuse the bigger parcel (`ShippingQuote.takes_parcel`).
+      `price`, or below 0; a coupon blocks the order, now or once the
+      product is added; the offer has a limit per customer and neither an
+      account nor an email is known; no unit is free of other checkouts'
+      reservations; the chosen delivery would refuse the bigger parcel
+      (`ShippingQuote.takes_parcel`). An offer that fails gives way to the
+      next, up to `MAX_OFFERS_PRICED` priced.
     - It is in no total, digest or order. The client adds the product only
       when the shopper asks for it, never beforehand (Directive 2011/83/EU,
       art. 22). It is a conditional offer, not a price reduction with a

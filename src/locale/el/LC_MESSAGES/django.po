@@ -20559,9 +20559,6 @@ msgstr "Τι έκανε τη δήλωση «Επιστράφηκαν τα χρή
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα, χωρίς ΦΠΑ. Αντιγράφεται σε κάθε γραμμή παραγγελίας όταν πουλιέται, οπότε μια μεταγενέστερη αλλαγή δεν αλλάζει ποτέ μια περασμένη πώληση. Κενό σημαίνει άγνωστο: η αναφορά κέρδους καταγράφει τέτοιες πωλήσεις ως πωλήσεις χωρίς κόστος, δεν τις μετράει ποτέ ως δωρεάν."
 
-msgid "What one unit costs this shopper today without the offer, VAT included."
-msgstr "Τι κοστίζει σήμερα μία μονάδα σε αυτόν τον αγοραστή χωρίς την προσφορά, με ΦΠΑ."
-
 msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 msgstr "Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``, εκτός από τα ``total_changed``, ``cart_changed``, ``legal_document_changed`` και ``payment_in_progress``, των οποίων το ``error.type`` είναι ``invalid_order_data``."
 
@@ -20618,6 +20615,9 @@ msgstr "Ό,τι δεν περιέχει η γραμμή της οδού: δια�
 
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλη της ACS, διευθετήθηκε σε κατάστημα ACS, ...). Φυλάσσεται στο voucher."
+
+msgid "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
+msgstr "Τι θα πλήρωνε σήμερα αυτός ο αγοραστής για μία μονάδα μόνη της στο καλάθι, αφού αφαιρεθούν οι αυτόματες προσφορές, με ΦΠΑ."
 
 msgid "What to do"
 msgstr "Τι να κάνετε"

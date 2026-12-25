@@ -20556,9 +20556,6 @@ msgstr "What made the statement refunded: its settled refunds, or staff confirmi
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 
-msgid "What one unit costs this shopper today without the offer, VAT included."
-msgstr "What one unit costs this shopper today without the offer, VAT included."
-
 msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 msgstr "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 
@@ -20615,6 +20612,9 @@ msgstr "What the street line does not hold: a flat, a floor, a building. Optiona
 
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
+
+msgid "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
+msgstr "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
 
 msgid "What to do"
 msgstr "What to do"

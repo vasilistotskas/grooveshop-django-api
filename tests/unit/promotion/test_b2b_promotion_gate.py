@@ -11,8 +11,11 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from b2b.factories import CustomerGroupFactory
+from b2b.models import PriceListItem
 from b2b.services import B2BPricingContext, B2BPricingService
 from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import (
@@ -183,3 +186,40 @@ class TestB2BPromotionGate:
                 prices={},
             )
             assert PromotionEngine.evaluate(cart).near_miss == []
+
+    def test_a_pool_of_rewards_is_priced_in_one_lookup(
+        self, enable_promotions, make_cart
+    ):
+        cart, [bought, *rewards] = make_cart([(40, 1)] + [(10, 1)] * 6)
+        cart.items.exclude(product=bought).delete()
+        teased = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.BXGY,
+            buy_quantity=1,
+            get_quantity=1,
+            get_discount_percent=Decimal(50),
+            target_scope=TargetScope.PRODUCTS,
+        )
+        teased.products.set([bought])
+        teased.get_products.set(rewards)
+        _bind(cart)
+
+        def _get(key, default=None):
+            return {
+                "B2B_ALLOW_PROMOTIONS": True,
+                "PROMOTIONS_ENABLED": True,
+            }.get(key, default)
+
+        with (
+            patch("extra_settings.models.Setting.get", side_effect=_get),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            [entry] = PromotionEngine.evaluate(cart).near_miss
+
+        assert len(entry.reward_products) == 6
+        lookups = [
+            query
+            for query in queries
+            if PriceListItem._meta.db_table in query["sql"]
+        ]
+        assert len(lookups) == 1

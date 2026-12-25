@@ -207,22 +207,30 @@ class PromotionEngine:
         return sum((entry.amount.amount for entry in chosen), Decimal(0))
 
     @classmethod
-    def evaluate_single_unit(cls, product) -> CartDiscountResult:
+    def evaluate_single_unit(
+        cls,
+        product,
+        unit_price: Money,
+        *,
+        user,
+        email: str,
+        replaceable: ReplaceableOrders,
+    ) -> CartDiscountResult:
         """What a cart holding one ``product`` and nothing else gets.
 
-        For a shopper not known yet and no code applied: the automatic
-        promotions only, through the classification, stacking and clamp
-        :meth:`evaluate` charges a cart with, over a one-line cart priced
-        as a cart line is (``product.final_price``). The discount, the
-        free shipping and the gifts it grants are the ones checkout
-        would grant that cart, so a product page can quote that cart's
-        shipping. ``first_order_only`` promotions are left out, as for
-        any anonymous cart (``check_eligibility``).
+        No code is applied: the automatic promotions only, through the
+        classification, stacking and clamp :meth:`evaluate` charges a cart
+        with, over one line at ``unit_price`` (``Cart.unit_price_of``, or
+        ``product.final_price`` where there is no cart). The discount, the
+        free shipping and the gifts it grants are the ones checkout would
+        grant that cart. For a shopper not known yet (no ``user``, no
+        ``email``) ``first_order_only`` promotions are left out, as for any
+        anonymous cart (``check_eligibility``).
         """
         result = CartDiscountResult()
         if not cls.is_enabled():
             return result
-        line = SimulatedLine(NEW_LINE_PK, product, 1, product.final_price)
+        line = SimulatedLine(NEW_LINE_PK, product, 1, unit_price)
         items = [line]
         currency = settings.DEFAULT_CURRENCY
         monetary, free_shipping = cls.classify(
@@ -230,9 +238,9 @@ class PromotionEngine:
             cart_items=items,
             items_total=line.total_price.amount,
             currency=currency,
-            user=None,
-            email="",
-            replaceable=ReplaceableOrders(None),
+            user=user,
+            email=email,
+            replaceable=replaceable,
             result=result,
         )
         chosen = clamp(resolve_stacking(monetary, result), items, currency)

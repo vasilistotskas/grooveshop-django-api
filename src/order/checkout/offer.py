@@ -33,16 +33,19 @@ from promotion.engine.results import (
     SimulatedLine,
 )
 from promotion.models import Promotion
-from promotion.offers import load_price_reducing_promotions
+
+# How many offers are priced before the checkout shows none. Pricing one runs
+# the engine twice, on every quote.
+MAX_OFFERS_PRICED = 3
 
 
 @dataclass(frozen=True, slots=True)
 class CheckoutOffer:
     """One unit of ``product``, offered by ``promotion``.
 
-    ``price`` is what a unit costs this shopper today without the offer:
-    markdown, wholesale price and the promotions that need nothing from
-    the basket included, so it is never a price nobody pays.
+    ``price`` is what this shopper would pay today for one unit alone in a
+    cart: markdown, wholesale price and every automatic promotion such a
+    cart gets taken off, so it is never a price nobody pays.
     ``offer_price`` is what the products of the order cost more once it is
     added. Both hold VAT; delivery, the pay-way fee, points and gift cards
     are in neither.
@@ -64,7 +67,7 @@ class CheckoutOfferService:
         ``cart``, ``user`` and ``email`` are the ones ``quote`` was made
         with. Of several offers the promotion with the lowest priority
         number is shown, the older first among equals; one that fails a
-        check gives way to the next.
+        check gives way to the next, up to ``MAX_OFFERS_PRICED`` priced.
         """
         if not store_settings.store_setting("CHECKOUT_OFFER_ENABLED"):
             return None
@@ -72,24 +75,41 @@ class CheckoutOfferService:
         # prices change with it.
         if quote.blocking_coupon is not None:
             return None
-        for entry in sorted(
-            quote.promotion.near_miss,
+        entries = sorted(
+            (
+                entry
+                for entry in quote.promotion.near_miss
+                if cls._adds_one_product(entry)
+                and cls._limit_can_be_judged(entry, user=user, email=email)
+            ),
             key=lambda entry: (entry.promotion.priority, entry.promotion.pk),
-        ):
-            if not cls._adds_one_product(entry):
-                continue
-            if (
-                entry.promotion.usage_limit_per_customer is not None
-                and user is None
-                and not email
-            ):
-                # The limit cannot be judged yet: the price could be
-                # taken back once the email is typed.
-                continue
+        )
+        if not entries:
+            return None
+        stock = StockReservations.get_available_stocks(
+            {entry.reward_products[0].pk for entry in entries},
+            exclude_session_id=str(cart.uuid),
+        )
+        in_stock = [
+            entry
+            for entry in entries
+            if stock.get(entry.reward_products[0].pk, 0) >= 1
+        ]
+        for entry in in_stock[:MAX_OFFERS_PRICED]:
             offer = cls._priced(cart, quote, entry, user=user, email=email)
             if offer is not None:
                 return offer
         return None
+
+    @staticmethod
+    def _limit_can_be_judged(entry: NearMissEntry, *, user, email: str) -> bool:
+        """A limit per customer needs to know the customer: a price shown
+        before the email is typed could be taken back by it."""
+        return (
+            entry.promotion.usage_limit_per_customer is None
+            or user is not None
+            or bool(email)
+        )
 
     @staticmethod
     def _adds_one_product(entry: NearMissEntry) -> bool:
@@ -108,14 +128,6 @@ class CheckoutOfferService:
         """The entry's product at its two prices, or ``None`` when adding
         it would not cost less than today, or could not be ordered."""
         [product] = entry.reward_products
-        if (
-            StockReservations.get_available_stock(
-                product.pk, exclude_session_id=str(cart.uuid)
-            )
-            < 1
-        ):
-            return None
-
         unit_price = cart.unit_price_of(product)
         items = [
             *(
@@ -133,6 +145,10 @@ class CheckoutOfferService:
             items=items,
             replaceable=quote.replaceable,
         )
+        # A coupon idle now can start to block with the product in the cart
+        # (one for two units of it): the order would be refused.
+        if promotion.blocking_rejections:
+            return None
         lines = OrderQuoteService.priced_lines(items, promotion)
         # Not the offer's own line alone: adding the product can end an
         # offer that does not combine with this one, or widen another.
@@ -143,12 +159,15 @@ class CheckoutOfferService:
             )
             - quote.free_threshold_value
         )
-        price = Money(
-            unit_price.amount
-            - PromotionEngine.single_unit_discount(
-                load_price_reducing_promotions(), product, unit_price
-            ),
-            unit_price.currency,
+        price = threshold_value(
+            unit_price,
+            PromotionEngine.evaluate_single_unit(
+                product,
+                unit_price,
+                user=user,
+                email=email,
+                replaceable=quote.replaceable,
+            ).discount_total,
         )
         if not 0 <= offer_price.amount < price.amount:
             return None

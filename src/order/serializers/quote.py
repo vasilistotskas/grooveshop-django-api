@@ -284,8 +284,8 @@ class QuoteCheckoutOfferSerializer(serializers.Serializer):
     price = serializers.DecimalField(
         source="price.amount",
         help_text=_(
-            "What one unit costs this shopper today without the offer, VAT "
-            "included."
+            "What this shopper would pay today for one unit alone in the "
+            "cart, automatic promotions taken off, VAT included."
         ),
         max_digits=11,
         decimal_places=2,

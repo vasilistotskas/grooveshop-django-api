@@ -3,19 +3,25 @@ offers to add, and the price adding it really costs (storefront#677)."""
 
 from __future__ import annotations
 
+import random
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from django.db import connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
 from measurement.measures import Weight
 
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
+from cart.models import Cart, CartItem
 from giftcard.factories import GiftCardFactory
+from order.checkout.offer import MAX_OFFERS_PRICED, CheckoutOfferService
+from order.checkout.quote import OrderQuoteService
 from order.checkout.shipping_quote import ShippingQuote
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PickupPointUnfitError
@@ -24,7 +30,12 @@ from order.models.stock_reservation import StockReservation
 from product.factories import ProductCategoryFactory
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories import PromotionCodeFactory, PromotionFactory
-from promotion.models import CartPromotionCode, PromotionRedemption
+from promotion.models import (
+    CartPromotionCode,
+    Promotion,
+    PromotionCode,
+    PromotionRedemption,
+)
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import get_provider
 from tests.utils.checkout_quote import (
@@ -418,6 +429,26 @@ class TestThePriceShownIsThePriceCharged:
 
         _assert_charged_as_shown(shop.checkout, shop.reward, ("10.00", "9.00"))
 
+    def test_with_equal_prices_the_tie_breaks_as_it_will_when_charged(self):
+        """The bought and the added product both cost 10.00 and three
+        promotions combine, so which of the two each one lands on decides
+        the total: the added line is the newest row."""
+        checkout = _checkout(Decimal("10.00"))
+        reward = _product(REWARD_PRICE)
+        pair = _promotion(checkout.product, stackable=True)
+        pair.products.add(reward)
+        off = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.FIXED_AMOUNT,
+            benefit_value=Decimal(8),
+            target_scope=TargetScope.PRODUCTS,
+            stackable=True,
+        )
+        off.products.set([checkout.product])
+        _promotion(checkout.product, reward, stackable=True)
+
+        _assert_charged_as_shown(checkout, reward, ("10.00", "3.00"))
+
     def test_not_offered_when_adding_it_makes_the_products_cheaper(self):
         """Adding it also reaches 15.00 off from 30.00: no price of the
         product says that."""
@@ -457,6 +488,19 @@ class TestThePriceShownIsThePriceCharged:
         everybody.categories.set([category])
 
         _assert_charged_as_shown(shop.checkout, shop.reward, ("8.00", "3.00"))
+
+    def test_an_order_wide_offer_for_everybody_is_in_todays_price(self):
+        """10% off every order: alone in a cart the product costs 9.00."""
+        shop = _offered(stackable=True)
+        PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.PERCENTAGE,
+            benefit_value=Decimal(10),
+            target_scope=TargetScope.ORDER,
+            stackable=True,
+        )
+
+        _assert_charged_as_shown(shop.checkout, shop.reward, ("9.00", "4.00"))
 
     def test_not_offered_when_it_is_no_cheaper_than_today(self):
         """5.00 off the added product ends 5.00 off the bought one: the
@@ -546,6 +590,75 @@ class TestThePriceShownIsThePriceCharged:
         assert quote["blockingCoupon"]["code"] == code.code
         assert quote["checkoutOffer"] is None
 
+    def test_none_when_adding_it_makes_a_coupon_block_the_order(self):
+        """A coupon for two units of the product does nothing now and
+        refuses the order once one unit is in the cart."""
+        shop = _offered(stackable=True)
+        coupon = PromotionFactory(
+            trigger=PromotionTrigger.CODE,
+            target_scope=TargetScope.PRODUCTS,
+            min_quantity=2,
+        )
+        coupon.products.set([shop.reward])
+        CartPromotionCode.objects.create(
+            cart=shop.checkout.cart,
+            code=PromotionCodeFactory(promotion=coupon),
+        )
+
+        quote = _quote(shop.checkout)
+
+        assert quote["blockingCoupon"] is None
+        assert quote["checkoutOffer"] is None
+        assert _add(shop.checkout, shop.reward).status_code == 201
+        assert _quote(shop.checkout)["blockingCoupon"] is not None
+
+
+class TestWhatItCosts:
+    """The offer is looked for on every quote of an open checkout."""
+
+    @staticmethod
+    def _offers(checkout, count, **promotion):
+        rewards = [_product(REWARD_PRICE) for _ in range(count)]
+        for reward in rewards:
+            _promotion(checkout.product, reward, **promotion)
+        return rewards
+
+    @staticmethod
+    def _stock_lookups(checkout) -> int:
+        with CaptureQueriesContext(connection) as queries:
+            assert _offer(checkout) is None
+        table = StockReservation._meta.db_table
+        return sum(table in query["sql"] for query in queries)
+
+    def test_the_stock_of_every_candidate_is_one_query(self):
+        checkout = _checkout()
+        for reward in self._offers(checkout, 8):
+            _held_by_another_checkout(reward, reward.stock)
+
+        assert self._stock_lookups(checkout) == 1
+
+    def test_only_so_many_are_priced(self):
+        """Each of eight offers ends a 5.00 discount to give 5.00, so none
+        is shown; only the first ones are priced to learn it."""
+        checkout = _checkout()
+        other = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.FIXED_AMOUNT,
+            benefit_value=Decimal(5),
+            target_scope=TargetScope.PRODUCTS,
+            min_subtotal=Money(15, "EUR"),
+            stackable=False,
+        )
+        other.products.set([checkout.product])
+        self._offers(checkout, 8, stackable=False)
+
+        with patch.object(
+            CheckoutOfferService, "_priced", wraps=CheckoutOfferService._priced
+        ) as priced:
+            assert _offer(checkout) is None
+
+        assert priced.call_count == MAX_OFFERS_PRICED
+
 
 class TestADeliveryThatCannotTakeIt:
     """One press never turns a checkout that works into a refused one."""
@@ -596,6 +709,124 @@ class TestADeliveryThatCannotTakeIt:
             side_effect=_one_product,
         ):
             assert _offer(shop.checkout, **_choices(shop.checkout)) is None
+
+
+class TestRandomCarts:
+    """Every offer against the quote after adding its product.
+
+    Prices repeat on purpose: with equal ones the engine's tie-breaks
+    decide where a discount lands. Plain rows, no factory: the texts it
+    would write are never read here and cost most of the time."""
+
+    CARTS = 60
+    PRICES = ("10.00", "10.00", "10.00", "10.00", "7.77", "3.33")
+
+    @staticmethod
+    def _random_promotion(rng, products, *, coupon=False):
+        kind = rng.choice(["percent", "fixed", "pair", "pair"])
+        scoped = kind == "pair" or rng.random() < 0.6
+        terms = {
+            "percent": {
+                "benefit_type": BenefitType.PERCENTAGE,
+                "benefit_value": Decimal(rng.choice([7, 10, 33])),
+            },
+            "fixed": {
+                "benefit_type": BenefitType.FIXED_AMOUNT,
+                "benefit_value": Decimal(rng.choice(["2.50", "8.00"])),
+            },
+            "pair": {
+                "benefit_type": BenefitType.BXGY,
+                "buy_quantity": 1,
+                "get_quantity": 1,
+                "get_discount_percent": Decimal(50),
+            },
+        }[kind]
+        promotion = Promotion.objects.create(
+            is_active=True,
+            trigger=PromotionTrigger.CODE
+            if coupon
+            else PromotionTrigger.AUTOMATIC,
+            target_scope=TargetScope.PRODUCTS if scoped else TargetScope.ORDER,
+            min_subtotal=Money(rng.choice([8, 15, 30]), "EUR")
+            if rng.random() < 0.3
+            else None,
+            min_quantity=2 if rng.random() < 0.3 else None,
+            stackable=rng.random() < 0.9,
+            priority=rng.randrange(3),
+            **terms,
+        )
+        if scoped:
+            promotion.products.set(rng.sample(products, 2))
+        return promotion
+
+    @staticmethod
+    def _quoted(cart):
+        quote = OrderQuoteService.quote(cart, user=None, email=EMAIL)
+        return quote, quote.free_threshold_value.amount
+
+    def test_the_next_quote_agrees(self):
+        rng = random.Random(1342)
+        products = [_product(Decimal(price)) for price in self.PRICES]
+        shown = coupons_met = 0
+        for number in range(self.CARTS):
+            with transaction.atomic():
+                *bought, reward = rng.sample(products, rng.choice([2, 3]))
+                cart = Cart.objects.create()
+                for product in bought:
+                    CartItem.objects.create(
+                        cart=cart, product=product, quantity=rng.choice([1, 2])
+                    )
+                offered = Promotion.objects.create(
+                    is_active=True,
+                    trigger=PromotionTrigger.AUTOMATIC,
+                    benefit_type=BenefitType.BXGY,
+                    buy_quantity=1,
+                    get_quantity=1,
+                    get_discount_percent=Decimal(50),
+                    target_scope=TargetScope.PRODUCTS,
+                    stackable=rng.random() < 0.9,
+                )
+                offered.products.set([bought[0]])
+                offered.get_products.set([reward])
+                for _ in range(rng.choice([1, 2, 3])):
+                    self._random_promotion(rng, products)
+                if rng.random() < 0.4:
+                    code = PromotionCode.objects.create(
+                        code="RANDOM",
+                        promotion=self._random_promotion(
+                            rng, products, coupon=True
+                        ),
+                    )
+                    CartPromotionCode.objects.create(cart=cart, code=code)
+
+                before, total = self._quoted(cart)
+                offer = CheckoutOfferService.for_quote(
+                    cart, before, user=None, email=EMAIL
+                )
+                if offer is not None:
+                    shown += 1
+                    coupons_met += cart.applied_codes.exists()
+                    alone = Cart.objects.create()
+                    CartItem.objects.create(
+                        cart=alone, product=offer.product, quantity=1
+                    )
+                    CartItem.objects.create(
+                        cart=cart, product=offer.product, quantity=1
+                    )
+                    after, new_total = self._quoted(cart)
+                    assert (
+                        offer.offer_price.amount,
+                        offer.price.amount,
+                        after.blocking_coupon,
+                    ) == (
+                        new_total - total,
+                        self._quoted(alone)[1],
+                        None,
+                    ), f"cart {number}"
+                transaction.set_rollback(True)
+        # Enough of them to mean something.
+        assert shown >= 30
+        assert coupons_met >= 5
 
 
 def _held_by_another_checkout(product, quantity):

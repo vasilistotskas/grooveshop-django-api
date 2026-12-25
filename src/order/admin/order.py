@@ -579,7 +579,13 @@ class OrderAdmin(
         """The page's buttons that fit the order: the steps it takes now,
         and the voucher's download once its carrier issued one."""
         actions = super().get_actions_detail(request, object_id)
-        order = self.get_object(request, object_id)
+        # Not ``get_object``: the page reads its object once, under the locks
+        # a save takes first (``shipping.admin_locks``).
+        order = (
+            Order.objects.select_related("pay_way", "shipping_provider")
+            .filter(pk=object_id)
+            .first()
+        )
         if order is None:
             return actions
         actions = self._fitting_steps(order, actions)

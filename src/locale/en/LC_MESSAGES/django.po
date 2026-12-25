@@ -21394,7 +21394,6 @@ msgstr "This order is no longer open for payment."
 msgid "This order is not configured for online payments."
 msgstr "This order is not configured for online payments."
 
-#| msgid_plural "%(count)d orders were left out: their online payment has not been completed."
 msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
 msgstr "This order is not to be sent: its online payment was canceled and nothing was collected."
 

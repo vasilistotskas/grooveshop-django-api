@@ -21398,7 +21398,6 @@ msgstr "Αυτή η παραγγελία δεν δέχεται πλέον πλη
 msgid "This order is not configured for online payments."
 msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμένη για online πληρωμές."
 
-#| msgid_plural "%(count)d orders were left out: their online payment has not been completed."
 msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
 msgstr "Αυτή η παραγγελία δεν στέλνεται: η ηλεκτρονική πληρωμή της ακυρώθηκε και δεν εισπράχθηκε τίποτα."
 

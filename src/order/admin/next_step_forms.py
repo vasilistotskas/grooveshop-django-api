@@ -6,11 +6,10 @@ from __future__ import annotations
 import json
 from typing import Any, ClassVar
 
-from django import forms
+from django import forms, urls
 from django.contrib.admin.templatetags.admin_urls import admin_urlname
 from django.core.exceptions import ValidationError
 from django.shortcuts import get_object_or_404
-from django.urls import reverse
 from django.utils.safestring import SafeString
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -211,7 +210,7 @@ class ShipOrderForm(NextStepForm):
                 "voucher_carrier": names.get(
                     self.live.carrier, self.live.carrier
                 ),
-                "shipment_url": reverse(
+                "shipment_url": urls.reverse(
                     admin_urlname(
                         self.live.shipment._meta, SafeString("change")
                     ),

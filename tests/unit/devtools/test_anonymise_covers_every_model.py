@@ -33,7 +33,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from phonenumber_field.modelfields import PhoneNumberField
 
-from devtools.anonymise import rules
+from devtools.anonymise import exemptions, rules
 from tests.unit.user.test_erasure_covers_every_user_relation import (
     _handled_model_names,
 )
@@ -96,8 +96,10 @@ def test_every_model_is_scrubbed_deleted_or_declared_not_personal():
 
 def test_no_decision_names_a_model_that_is_gone_or_is_made_twice():
     labels = {model._meta.label for model in apps.get_models()}
-    stale = sorted((set(rules.REGISTRY) | set(rules.NOT_PERSONAL)) - labels)
-    twice = sorted(set(rules.REGISTRY) & set(rules.NOT_PERSONAL))
+    stale = sorted(
+        (set(rules.REGISTRY) | set(exemptions.NOT_PERSONAL)) - labels
+    )
+    twice = sorted(set(rules.REGISTRY) & set(exemptions.NOT_PERSONAL))
     wipe_apps = {model._meta.app_label for model in apps.get_models()}
     wipe_names = {
         f"{app}.{name}"
@@ -148,13 +150,13 @@ def test_every_personal_looking_field_is_scrubbed_or_explained():
             if (
                 _is_personal_looking(field)
                 and field.name not in scrubbed
-                and label not in rules.NOT_PERSONAL_FIELDS
+                and label not in exemptions.NOT_PERSONAL_FIELDS
             ):
                 undecided.append(label)
 
     assert not undecided, (
         "These fields look personal but are neither scrubbed nor named in "
-        "`rules.NOT_PERSONAL_FIELDS` with a reason:\n  "
+        "`exemptions.NOT_PERSONAL_FIELDS` with a reason:\n  "
         + "\n  ".join(sorted(undecided))
     )
 
@@ -200,15 +202,15 @@ def test_every_column_beside_personal_data_is_decided():
             for field in model._meta.concrete_fields
             if _can_name_or_open(field)
             and field.name not in rule.handled_fields()
-            and f"{label}.{field.name}" not in rules.KEPT_COLUMNS
-            and f"{label}.{field.name}" not in rules.NOT_PERSONAL_FIELDS
+            and f"{label}.{field.name}" not in exemptions.KEPT_COLUMNS
+            and f"{label}.{field.name}" not in exemptions.NOT_PERSONAL_FIELDS
         )
 
     assert not undecided, (
         "These columns belong to a model that holds personal data. Give each "
         "a `Kind` in its `Scrub` (`REFERENCE` if it can carry an order, cart "
         "or gift-card id, `UUID` if whoever holds it can open the record), or "
-        "name it in `rules.KEPT_COLUMNS` with the reason it holds nothing "
+        "name it in `exemptions.KEPT_COLUMNS` with the reason it holds nothing "
         "personal:\n  " + "\n  ".join(sorted(undecided))
     )
 
@@ -264,7 +266,7 @@ def test_no_column_is_both_scrubbed_and_kept():
         if isinstance(rule, rules.Scrub)
         for name in rule.handled_fields()
         if f"{label}.{name}"
-        in {**rules.KEPT_COLUMNS, **rules.NOT_PERSONAL_FIELDS}
+        in {**exemptions.KEPT_COLUMNS, **exemptions.NOT_PERSONAL_FIELDS}
     )
 
     assert not both, f"Scrubbed AND declared kept: {both}"
@@ -283,7 +285,7 @@ def test_every_setting_that_names_the_store_is_known_to_the_scan():
         )
     }
 
-    assert names_the_store == set(rules.STORE_IDENTITY_SETTINGS)
+    assert names_the_store == set(exemptions.STORE_IDENTITY_SETTINGS)
 
 
 def test_no_field_exemption_outlives_its_field():
@@ -293,7 +295,8 @@ def test_no_field_exemption_outlives_its_field():
         for field in model._meta.concrete_fields
     }
     stale = sorted(
-        (set(rules.NOT_PERSONAL_FIELDS) | set(rules.KEPT_COLUMNS)) - live
+        (set(exemptions.NOT_PERSONAL_FIELDS) | set(exemptions.KEPT_COLUMNS))
+        - live
     )
 
     assert not stale, f"These fields are gone; drop their exemptions: {stale}"
@@ -303,9 +306,9 @@ def test_no_field_exemption_outlives_its_field():
     ("label", "reason"),
     sorted(
         {
-            **rules.NOT_PERSONAL,
-            **rules.NOT_PERSONAL_FIELDS,
-            **rules.KEPT_COLUMNS,
+            **exemptions.NOT_PERSONAL,
+            **exemptions.NOT_PERSONAL_FIELDS,
+            **exemptions.KEPT_COLUMNS,
         }.items()
     ),
 )

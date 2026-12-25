@@ -8,7 +8,7 @@ has the operator side).
 
 Staging keeps more than identities alone (orders, products, stock, amounts), and
 **every** customer identity is replaced. The rule: what is kept is named, with
-its reason, in `src/devtools/anonymise/rules.py`, and everything else goes. Two kinds
+its reason, in `src/devtools/anonymise/exemptions.py`, and everything else goes. Two kinds
 of account keep signing in: in `public`, the operators (staff, superusers and
 store members), and in a store schema, the shared demo logins, of which only
 the address and the password stay.
@@ -161,7 +161,8 @@ dependency and is absent from the deployed image).
 Three layers, each failing differently.
 
 1. **`src/devtools/anonymise/rules.py`** resolves every model to a `Scrub`, a
-   `Delete`, or a `NOT_PERSONAL` entry with a reason.
+   `Delete`, or a `NOT_PERSONAL` entry with a reason
+   (`exemptions.py`, which holds every reason something is kept).
 2. **Guard tests** (`tests/unit/devtools/test_anonymise_covers_every_model.py`)
    fail CI when a model has no decision, when a field that looks personal (an
    e-mail, phone or IP field, or a name-shaped column) is neither scrubbed nor

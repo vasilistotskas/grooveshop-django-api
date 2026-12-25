@@ -6,8 +6,8 @@ schema inside ONE transaction:
 1. read every schema once, before anything changes: the identities that
    must keep working (platform staff, each store's shared demo logins),
    every original the run will replace, and every value staging keeps on
-   purpose (``rules.NOT_PERSONAL_FIELDS``,
-   ``rules.STORE_IDENTITY_SETTINGS``, what ``rules.Scrub`` keeps of those
+   purpose (``exemptions.NOT_PERSONAL_FIELDS``,
+   ``exemptions.STORE_IDENTITY_SETTINGS``, what ``rules.Scrub`` keeps of those
    accounts);
 2. apply every ``Scrub`` and ``Delete`` of ``rules.REGISTRY`` to the
    schemas its model lives in, replacing every original wherever a rule
@@ -42,7 +42,14 @@ from extra_settings.models import Setting
 
 from core.utils.json_paths import JsonPath, drop_paths
 from core.utils.redaction import redact, redaction_texts
-from devtools.anonymise import credentials, fakes, redaction, rules, scan
+from devtools.anonymise import (
+    credentials,
+    exemptions,
+    fakes,
+    redaction,
+    rules,
+    scan,
+)
 from devtools.anonymise.guard import require_staging
 from devtools.anonymise.rules import F, Kind
 from order.models import Order
@@ -489,7 +496,7 @@ def _learn_rows(
 def _kept_column_values(schema: str, public: str) -> set[str]:
     """What the columns declared kept hold in the CURRENT schema."""
     found: set[str] = set()
-    for label in rules.NOT_PERSONAL_FIELDS:
+    for label in exemptions.NOT_PERSONAL_FIELDS:
         model_label, column = label.rsplit(".", 1)
         model = apps.get_model(model_label)
         if _in_schema(model, schema, public):
@@ -497,7 +504,7 @@ def _kept_column_values(schema: str, public: str) -> set[str]:
             found.update(str(v) for v in values.distinct() if _present(v))
     if _in_schema(Setting, schema, public):
         settings = Setting._base_manager.filter(
-            name__in=rules.STORE_IDENTITY_SETTINGS
+            name__in=exemptions.STORE_IDENTITY_SETTINGS
         )
         found.update(str(s.value) for s in settings if _present(s.value))
     return found

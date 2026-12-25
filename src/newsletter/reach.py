@@ -4,6 +4,7 @@ and which others may be in its way."""
 from __future__ import annotations
 
 from collections import Counter
+from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime
 
@@ -12,7 +13,7 @@ from django.utils import timezone
 
 from core.utils.i18n import store_language
 from newsletter import daily
-from newsletter.audience import readers, subscriber_languages
+from newsletter.audience import readers
 from newsletter.mail import has_text
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 
@@ -23,12 +24,15 @@ class LanguageReach:
     count: int
 
 
-def reach(campaign: NewsletterCampaign) -> list[LanguageReach]:
-    """How many will get the campaign in each language, if it is sent now:
-    who reads one it has no text in gets the store's main one."""
+def reach(
+    campaign: NewsletterCampaign, by_language: Mapping[str, int]
+) -> list[LanguageReach]:
+    """How many of its topic's readers (``audience.subscriber_languages``)
+    will get the campaign in each language, if it is sent now: who reads one
+    it has no text in gets the store's main one."""
     default = store_language()
     counts: Counter[str] = Counter()
-    for language, count in subscriber_languages(campaign.topic).items():
+    for language, count in by_language.items():
         counts[language if has_text(campaign, language) else default] += count
     names = dict(settings.LANGUAGES)
     return [
@@ -48,12 +52,14 @@ class Ahead:
     days: int
 
 
-def ahead_of(campaign: NewsletterCampaign) -> list[Ahead]:
+def ahead_of(campaign: NewsletterCampaign, own_readers: int) -> list[Ahead]:
     """The one being sent and the scheduled ones, for whoever picks a time:
-    one campaign is sent at a time."""
+    one campaign is sent at a time. A topic's list can be long and is read
+    once, the campaign's own not at all: it has *own_readers*."""
     Status = NewsletterCampaign.Status
     now = timezone.now()
     found = []
+    counts = {campaign.topic_id: own_readers}
     for other in (
         NewsletterCampaign.objects.filter(
             status__in=(Status.SENDING, Status.SCHEDULED)
@@ -69,8 +75,8 @@ def ahead_of(campaign: NewsletterCampaign) -> list[Ahead]:
             found.insert(0, Ahead(str(other), None, daily.days_for(left, now)))
         else:
             starts = other.scheduled_for or now
-            left = len(readers(other.topic))
-            found.append(
-                Ahead(str(other), starts, daily.days_for(left, starts))
-            )
+            if other.topic_id not in counts:
+                counts[other.topic_id] = len(readers(other.topic))
+            days = daily.days_for(counts[other.topic_id], starts)
+            found.append(Ahead(str(other), starts, days))
     return found

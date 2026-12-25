@@ -4864,6 +4864,9 @@ msgstr "Country code"
 msgid "Country must be a 2-letter ISO code (e.g. GR)."
 msgstr "Country must be a 2-letter ISO code (e.g. GR)."
 
+msgid "Counts deliveries and unsubscribes"
+msgstr "Counts deliveries and unsubscribes"
+
 msgid "Coupon Codes"
 msgstr "Coupon Codes"
 
@@ -11673,6 +11676,9 @@ msgstr "Not as described"
 
 msgid "Not checked"
 msgstr "Not checked"
+
+msgid "Not counted yet when this campaign was sent."
+msgstr "Not counted yet when this campaign was sent."
 
 msgid "Not delivered or lost in transit"
 msgstr "Not delivered or lost in transit"
@@ -24223,9 +24229,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 #~ msgstr "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
-
-#~ msgid "Already unsubscribed"
-#~ msgstr "Already unsubscribed"
 
 #~ msgid "An absolute https URL on another site."
 #~ msgstr "An absolute https URL on another site."

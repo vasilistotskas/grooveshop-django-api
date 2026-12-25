@@ -4869,6 +4869,9 @@ msgstr "Κωδικός χώρας"
 msgid "Country must be a 2-letter ISO code (e.g. GR)."
 msgstr "Η χώρα πρέπει να είναι διψήφιος κωδικός ISO (π.χ. GR)."
 
+msgid "Counts deliveries and unsubscribes"
+msgstr "Μετρά παραδόσεις και απεγγραφές"
+
 msgid "Coupon Codes"
 msgstr "Κωδικοί κουπονιών"
 
@@ -11681,6 +11684,9 @@ msgstr "Δεν ανταποκρίνεται στην περιγραφή"
 
 msgid "Not checked"
 msgstr "Δεν έχει ελεγχθεί"
+
+msgid "Not counted yet when this campaign was sent."
+msgstr "Δεν μετριόταν ακόμη όταν στάλθηκε αυτή η καμπάνια."
 
 msgid "Not delivered or lost in transit"
 msgstr "Δεν παραδόθηκε ή χάθηκε στη μεταφορά"
@@ -24335,9 +24341,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Allow AI-agent platforms to complete Stripe payments server-side with SharedPaymentTokens on this store. Requires the tenant's Stripe account to be enrolled in Stripe Agentic Commerce."
 #~ msgstr "Επιτρέπει σε πλατφόρμες AI agent να ολοκληρώνουν πληρωμές Stripe server-side με SharedPaymentTokens σε αυτό το κατάστημα. Απαιτεί ο λογαριασμός Stripe του καταστήματος να είναι εγγεγραμμένος στο Stripe Agentic Commerce."
-
-#~ msgid "Already unsubscribed"
-#~ msgstr "Ήδη έχει γίνει απεγγραφή"
 
 #~ msgid "American Countries"
 #~ msgstr "Αμερικανικές χώρες"

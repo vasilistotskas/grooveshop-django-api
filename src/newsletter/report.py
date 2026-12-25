@@ -113,13 +113,14 @@ class Report:
     waiting: int
     #: The email provider took it.
     sent: int
-    #: The recipient's own mail server took it.
-    delivered: int
+    #: The recipient's own mail server took it. None, as ``unsubscribed``,
+    #: for a campaign that does not count it (``counts_results``).
+    delivered: int | None
     failed: int
     unknown: int
     bounced: int
     complained: int
-    unsubscribed: int
+    unsubscribed: int | None
     skipped: int
     #: Why, and how many, for each reason there is.
     skipped_by: list[tuple[StrOrPromise, int]] = field(default_factory=list)
@@ -135,6 +136,7 @@ def report(campaign: NewsletterCampaign) -> Report | None:
         for key, count in counts.items()
         if key not in (DELIVERED, UNSUBSCRIBED)
     }
+    counted = campaign.counts_results
     skipped_by = [
         (reason.label, states[f"{Status.SKIPPED}:{reason}"])
         for reason in CampaignRecipient.SkipReason
@@ -144,12 +146,12 @@ def report(campaign: NewsletterCampaign) -> Report | None:
         recipients=sum(states.values()),
         waiting=states.get(Status.PENDING, 0),
         sent=sum(states.get(status, 0) for status in _TAKEN),
-        delivered=counts.get(DELIVERED, 0),
+        delivered=counts.get(DELIVERED, 0) if counted else None,
         failed=states.get(Status.FAILED, 0),
         unknown=states.get(Status.UNKNOWN, 0),
         bounced=states.get(Status.BOUNCED, 0),
         complained=states.get(Status.COMPLAINED, 0),
-        unsubscribed=counts.get(UNSUBSCRIBED, 0),
+        unsubscribed=counts.get(UNSUBSCRIBED, 0) if counted else None,
         skipped=sum(count for _reason, count in skipped_by),
         skipped_by=skipped_by,
     )
@@ -158,7 +160,8 @@ def report(campaign: NewsletterCampaign) -> Report | None:
 @dataclass(frozen=True, slots=True)
 class Line:
     label: StrOrPromise
-    count: int
+    #: None for what was not counted.
+    count: int | None
     note: StrOrPromise = ""
 
 
@@ -181,6 +184,7 @@ def lines(found: Report) -> list[Line]:
         found.unknown,
         _("The email provider never answered. They are not written to again."),
     )
+    not_counted = _("Not counted yet when this campaign was sent.")
     return [
         Line(_("Recipients"), found.recipients),
         *(line for line in (waiting,) if line.count),
@@ -188,14 +192,18 @@ def lines(found: Report) -> list[Line]:
         Line(
             _("Delivered"),
             found.delivered,
-            _("The recipient's mail server took them."),
+            _("The recipient's mail server took them.")
+            if found.delivered is not None
+            else not_counted,
         ),
         Line(_("Bounced"), found.bounced, _("These addresses do not exist.")),
         Line(_("Marked as spam"), found.complained),
         Line(
             _("Unsubscribed"),
             found.unsubscribed,
-            _("Through the link in this campaign."),
+            _("Through the link in this campaign.")
+            if found.unsubscribed is not None
+            else not_counted,
         ),
         *(line for line in (skipped, failed, unknown) if line.count),
     ]

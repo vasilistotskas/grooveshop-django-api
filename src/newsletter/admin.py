@@ -40,6 +40,7 @@ from admin.responses import hx_redirect
 from core.utils.i18n import active_language_code
 from emails import testsend
 from newsletter import daily, sending
+from newsletter.audience import subscriber_languages
 from newsletter.emails import CAMPAIGN, NOT_STARTED_ADVICE
 from newsletter.mail import CampaignTextMissing
 from newsletter.models import (
@@ -50,7 +51,7 @@ from newsletter.models import (
 )
 from newsletter.preview import preview_campaign
 from newsletter.reach import ahead_of, reach
-from newsletter.readiness import Readiness, readiness
+from newsletter.readiness import Readiness, readiness, warnings_of
 from newsletter.report import lines, orders, report, with_results
 
 logger = logging.getLogger(__name__)
@@ -235,7 +236,10 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         if obj.started_at is None:
             return "-"
         found = report(obj) if obj.totals else None
-        return found.delivered if found else obj.result_delivered
+        delivered = found.delivered if found else obj.result_delivered
+        if delivered is None or not obj.counts_results:
+            return "-"
+        return delivered
 
     @display(description=_("Orders"))
     def orders_display(self, obj) -> int | str:
@@ -561,8 +565,8 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         campaign: NewsletterCampaign,
         form: ScheduleForm,
     ) -> HttpResponse:
-        languages = reach(campaign)
-        total = sum(each.count for each in languages)
+        readers = subscriber_languages(campaign.topic)
+        total = readers.total()
         return TemplateResponse(
             request,
             "admin/newsletter/send.html",
@@ -573,13 +577,13 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 "campaign": campaign,
                 "readiness": Readiness(
                     blockers=sending.refusals(campaign),
-                    warnings=readiness(campaign).warnings,
+                    warnings=warnings_of(campaign, readers),
                 ),
-                "languages": languages,
+                "languages": reach(campaign, readers),
                 "total": total,
                 "days": daily.days_for(total, timezone.now()),
                 "limit": daily.limit(),
-                "ahead": ahead_of(campaign),
+                "ahead": ahead_of(campaign, total),
                 "another_is_sending": sending.another_is_sending(),
                 "schedule_form": form,
                 "schedule_url": self._reverse("schedule", campaign.pk),
@@ -611,20 +615,17 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         if seen is None:
             raise Http404
         form = ScheduleForm(request.POST)
-        if form.is_valid():
-            try:
+        try:
+            # The page is shown again with a new ``seen``: only to whoever
+            # saw the campaign as it is.
+            sending.check_confirmed(campaign, seen)
+            if form.is_valid():
                 sending.schedule(
                     pk,
                     staff=request.user,
                     seen=seen,
                     when=form.cleaned_data["when"],
                 )
-            except sending.SendRefused as refused:
-                if refused.refusal != sending.Refusal.TOO_SOON:
-                    messages.error(request, refused.message)
-                    return redirect(self._reverse("change", pk))
-                form.add_error("when", refused.message)
-            else:
                 messages.success(
                     request,
                     gettext("On %(when)s the campaign starts by itself.")
@@ -635,6 +636,11 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                     },
                 )
                 return redirect(self._reverse("change", pk))
+        except sending.SendRefused as refused:
+            if refused.refusal != sending.Refusal.TOO_SOON:
+                messages.error(request, refused.message)
+                return redirect(self._reverse("change", pk))
+            form.add_error("when", refused.message)
         # What was picked stays, with what is wrong with it.
         return self._send_page(request, campaign, form)
 

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from datetime import timedelta
 from decimal import Decimal
 
@@ -49,7 +50,9 @@ def _english():
 
 def _seeded(topic) -> NewsletterCampaign:
     """A campaign that ended in every way at once."""
-    campaign = campaign_of(topic, status="SENT", started_at=timezone.now())
+    campaign = campaign_of(
+        topic, status="SENT", started_at=timezone.now(), counts_results=True
+    )
     now = timezone.now()
     rows = [
         ("SENT", "", True, False),
@@ -115,6 +118,58 @@ def test_the_numbers_outlive_the_recipients(topic):
     assert report.report(campaign) == EXPECTED
 
 
+@pytest.mark.parametrize("purged", [False, True])
+def test_one_started_before_we_recorded_them_shows_no_zero(
+    store, topic, purged
+):
+    set_store_setting_int("EMAIL_LOG_RETENTION_DAYS", 30)
+    campaign = campaign_of(
+        topic,
+        status="SENT",
+        started_at=timezone.now(),
+        finished_at=timezone.now() - timedelta(days=31),
+    )
+    CampaignRecipient.objects.create(
+        campaign=campaign, address_hash="1", language="el", status="SENT"
+    )
+    if purged:
+        purge_expired_campaign_recipients()
+        campaign.refresh_from_db()
+        assert campaign.totals
+    client, _user = staff_client(store, TenantMembershipRole.OWNER)
+
+    page = client.get(
+        reverse(
+            "admin:newsletter_newslettercampaign_change", args=[campaign.pk]
+        )
+    )
+    assert {
+        str(line.label): (line.count, str(line.note))
+        for line in page.context["report"]
+        if line.label in ("Sent", "Delivered", "Unsubscribed")
+    } == {
+        "Sent": (1, "The email provider took them."),
+        "Delivered": (None, "Not counted yet when this campaign was sent."),
+        "Unsubscribed": (None, "Not counted yet when this campaign was sent."),
+    }
+    assert "None" not in _cells(page)
+    assert _cells(page).count("-") == 2
+
+    listed = client.get(
+        reverse("admin:newsletter_newslettercampaign_changelist")
+    )
+    [row] = listed.context["cl"].result_list
+    shown = listed.context["cl"].model_admin
+    assert (shown.sent_display(row), shown.delivered_display(row)) == (1, "-")
+
+
+def _cells(page) -> list[str]:
+    """The numbers of the campaign's page."""
+    return re.findall(
+        r'<td class="text-right[^>]*>([^<]*)</td>', page.content.decode()
+    )
+
+
 def test_a_campaign_nobody_sent_has_no_report(topic):
     assert report.report(campaign_of(topic)) is None
 
@@ -162,7 +217,7 @@ class TestWhatTheMailTells:
         link = message["headers"]["List-Unsubscribe"].strip("<>")
         return optout.read_token(link.rsplit("/", 1)[-1])
 
-    def _counts(self, campaign) -> tuple[int, int, int]:
+    def _counts(self, campaign) -> tuple[int, int | None, int | None]:
         found = report.report(campaign)
         assert found is not None
         return found.sent, found.delivered, found.unsubscribed

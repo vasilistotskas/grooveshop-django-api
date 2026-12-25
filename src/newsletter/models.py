@@ -151,6 +151,14 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
     next_batch_at = models.DateTimeField(
         _("Next batch at"), null=True, blank=True, editable=False
     )
+    #: Whether its mails say if they arrived and who left through them: not
+    #: those of a campaign started before we recorded it.
+    counts_results = models.BooleanField(
+        _("Counts deliveries and unsubscribes"),
+        default=False,
+        db_default=False,
+        editable=False,
+    )
     #: How many recipients ended in each way, written before their rows are
     #: deleted (``newsletter.tasks``).
     totals = models.JSONField(
@@ -198,7 +206,12 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
         history_user_getter=history_user_getter,
         history_user_setter=history_user_setter,
         # The sender's own bookkeeping, not something a person changed.
-        excluded_fields=["step", "next_batch_at", "totals"],
+        excluded_fields=[
+            "step",
+            "next_batch_at",
+            "counts_results",
+            "totals",
+        ],
     )
 
     class Meta(TypedModelMeta):

@@ -33,7 +33,7 @@
             {% for line in report %}
                 <tr>
                     <th scope="row" class="text-left font-normal pr-6 py-1 align-top">{{ line.label }}</th>
-                    <td class="text-right font-semibold pr-6 py-1 align-top">{{ line.count }}</td>
+                    <td class="text-right font-semibold pr-6 py-1 align-top">{{ line.count|default_if_none:"-" }}</td>
                     <td class="py-1 align-top">{{ line.note }}</td>
                 </tr>
             {% endfor %}

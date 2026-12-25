@@ -200,7 +200,7 @@ in the list:
 | Number | Read from |
 |---|---|
 | Sent | the provider took it, bounced and complained ones included; also one whose answer was lost and that the provider says arrived |
-| Delivered | `CampaignRecipient.delivered_at`: the provider's `email.delivered` (`EmailType.on_delivered`). Over SMTP there is none |
+| Delivered | `CampaignRecipient.delivered_at`: the provider's `email.delivered` (`EmailType.on_delivered`). Over SMTP there is none. "-", as Unsubscribed, for a campaign started before we recorded them (`NewsletterCampaign.counts_results`) |
 | Unsubscribed | `CampaignRecipient.unsubscribed_at`: this mail's own link or one-click header, "stop all" from it included (`EmailType.on_unsubscribe`; the token names its mail, `m`). Who leaves another way is not counted |
 | Orders, and the value of their products | `OrderQuerySet.purchased().from_campaign(id)`: orders whose recorded visit came from its links, paid or handed over and not undone since. The value is their goods' `OrderVatLine` rows: with VAT, after discounts, no shipping; a part refund is not taken off |
 
@@ -233,7 +233,8 @@ included, and send themselves a test.
 - **Send** (`newsletter.send_campaign`: ADMIN and OWNER) opens a page with how
   many get it in each language, over how many days, and what is missing; a second
   click starts it. It carries the campaign's `updated_at`, so one edited since is
-  refused. The same page has **Schedule the sending**; **Back to draft** undoes it.
+  refused, also with a date that is not valid. A topic's subscribers are read once for
+  the page, however many campaigns are scheduled. The same page has **Schedule the sending**; **Back to draft** undoes it.
   **Pause**, **Continue** and **Cancel** act between two batches;
   **Duplicate** makes a new draft.
 - A campaign that left the draft is read-only and cannot be deleted; its page

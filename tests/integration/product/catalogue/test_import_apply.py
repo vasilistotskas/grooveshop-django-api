@@ -30,6 +30,7 @@ from product.models import (
     ProductPriceSpell,
     ProductTranslation,
 )
+from product.signals import product_back_in_stock
 from product.tasks import (
     apply_catalogue_import,
     check_catalogue_import,
@@ -214,6 +215,42 @@ def test_a_price_leaves_the_records_an_edit_by_hand_leaves(owner):
 
     assert records("by-file") == records("by-hand")
     assert records("by-file")[1] is not None
+
+
+class TestBackOnSale:
+    """What shoppers are told, by the table in ``docs/product-pricing.md``:
+    against what they saw last, however many saves an import takes."""
+
+    @pytest.fixture
+    def told(self):
+        told: list[int] = []
+
+        def tell(sender, instance, **kwargs) -> None:
+            told.append(instance.stock)
+
+        product_back_in_stock.connect(tell, weak=False)
+        yield told
+        product_back_in_stock.disconnect(tell)
+
+    @pytest.mark.parametrize(("last_seen", "stocks"), [(0, [4]), (3, [])])
+    def test_with_a_new_stock(self, owner, mug, told, last_seen, stocks):
+        Product.objects.filter(pk=mug.pk).update(active=True, stock=last_seen)
+        mug.refresh_from_db()
+        mug.active = False
+        mug.save()
+        Product.objects.filter(pk=mug.pk).update(stock=0)
+
+        apply_all(
+            uploaded(
+                owner, csv_file(["sku", "active", "stock"], ["mug", 1, 4])
+            ),
+            owner,
+        )
+
+        mug.refresh_from_db()
+        assert (mug.active, mug.stock, told) == (True, 4, stocks)
+        assert list(mug.history.values_list("stock", flat=True)[:2]) == [4, 4]
+        assert StockLog.objects.count() == 1
 
 
 class TestChangedMeanwhile:

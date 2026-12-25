@@ -3,6 +3,50 @@
 
 
 
+## v3.346.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(gift-cards): the expiry reminder waits for the delivery, and log lines name a card by its id (#1356) ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+* fix(gift-cards): a paid card that was not sent is sent by the daily sweep
+
+A card bought for immediate delivery had one attempt, the task queued at
+its payment. When that sent nothing (gift cards were off, the mail failed
+for good, the task was lost) nothing looked for the card again.
+
+GiftCardQuerySet.due_for_delivery is now the one rule of which cards are
+due, for the purchase, a rejected withdrawal and the sweep. ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+* fix(gift-cards): a delivery date the card would not live to see is refused
+
+The daily sweep never sends an expired card, so one scheduled past its
+validity was paid for and lost. The purchase API and the admin form refuse
+a delivery date later than a day before the expiry and say the latest one. ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+* fix(gift-cards): no email carries a card's code while its payment is in dispute
+
+GiftCardQuerySet.mailable is the one rule of whose code may be mailed:
+never a card that is blocked, expired or empty, that has no recipient, or
+whose payment is in dispute. The delivery task reads it again when it runs,
+and the sweep, the admin's resend and the expiry reminder go through it.
+The resend tells staff when a card cannot be sent. ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+* fix(gift-cards): log lines name a card by its id ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+* fix(gift-cards): the expiry reminder is for a card its recipient was sent
+
+A card waiting for its delivery date, or one staff issued and have not
+sent, is reminded of only after it is delivered. ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+### Chores
+
+* chore(i18n): the resend's refusal in Greek and English ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
+### Documentation
+
+* docs(gift-cards): a card not sent while gift cards are off is sent once they are on ([`c101de3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c101de39fdc17b214bbaf73f01693d2a4549e045))
+
 ## v3.346.0 (2026-12-25)
 
 ### Bug fixes

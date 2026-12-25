@@ -224,24 +224,35 @@ def save_changes(
     keys, in_the_way = _to_make(product, changes)
     if not keys:
         return in_the_way
-    stock = product.stock
+    stock_now, was_on_sale = product.stock, product.is_purchasable
     put(product, changes, keys)
     # The history row of the save copies the product: its stock changes with
     # ``set_stock``, which writes the one log row of it.
-    stock, product.stock = product.stock, stock
-    fields = [
-        name for key in keys if key != STOCK for name in FIELDS[key].saves
-    ]
+    stock, product.stock = product.stock, stock_now
+
+    def move_stock() -> None:
+        if STOCK in keys:
+            StockManager.set_stock(
+                product.pk,
+                stock,
+                reason_code=StockLogReason.CATALOGUE_IMPORT,
+                reason=reason,
+                performed_by=None if staff_id is None else StaffRef(staff_id),
+            )
+
+    # What a product is as it goes back on sale is news to shoppers against
+    # what they saw last (``product.news``), so its stock is there before.
+    returns = product.is_purchasable and not was_on_sale
+    if returns:
+        move_stock()
+        product.stock = stock
     if any(key != STOCK for key in keys):
         product.changed_by_id = staff_id
         product._change_reason = reason
+        fields = [
+            name for key in keys if key != STOCK for name in FIELDS[key].saves
+        ]
         product.save(update_fields=[*fields, "changed_by_id", "updated_at"])
-    if STOCK in keys:
-        StockManager.set_stock(
-            product.pk,
-            stock,
-            reason_code=StockLogReason.CATALOGUE_IMPORT,
-            reason=reason,
-            performed_by=None if staff_id is None else StaffRef(staff_id),
-        )
+    if not returns:
+        move_stock()
     return in_the_way

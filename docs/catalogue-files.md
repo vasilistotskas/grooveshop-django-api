@@ -239,7 +239,8 @@ longer what the preview showed is left as it is and the row says "Changed
 meanwhile"; the price, its discount and its VAT stand or fall together. It saves
 only what changed, with `Product.save` (so the price records of
 [`product-pricing.md`](product-pricing.md), the history with "catalogue import
-#N" and the alerts are those of an edit by hand) and `StockManager.set_stock` (one
+#N" and the alerts are those of an edit by hand; a product that goes back on sale
+gets its stock first, as shoppers are told against what they saw last) and `StockManager.set_stock` (one
 stock log row). Anything else that changes a product by these columns uses it too.
 
 ## Who

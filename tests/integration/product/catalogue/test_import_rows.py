@@ -638,3 +638,32 @@ def test_back_in_stock_can_send_an_alert(owner, mug):
     Product.objects.filter(pk=mug.pk).update(stock=0)
 
     assert row(owner, stock=1).may_alert is True
+
+
+@pytest.mark.parametrize(
+    ("last_seen", "cells", "alerts"),
+    [
+        # Nobody can open it, and it does not return.
+        ((12.4, 0), {"price": 9, "stock": 9}, False),
+        ((12.4, 5), {"active": 1}, False),
+        ((12.4, 5), {"active": 1, "price": 9}, True),
+        ((9.92, 5), {"active": 1, "price": 9}, False),
+        ((12.4, 0), {"active": 1}, True),
+        # It was sold out only while nobody saw it.
+        ((12.4, 5), {"active": 1, "stock": 9}, False),
+        # A new one, never on sale before.
+        ((None, None), {"active": 1, "price": 9}, False),
+    ],
+)
+def test_what_can_send_an_alert_of_a_product_off_sale(
+    owner, mug, last_seen, cells, alerts
+):
+    price, stock = last_seen
+    Product.objects.filter(pk=mug.pk).update(
+        active=False,
+        off_sale_price=price,
+        off_sale_own_price=price,
+        off_sale_stock=stock,
+    )
+
+    assert row(owner, **cells).may_alert is alerts

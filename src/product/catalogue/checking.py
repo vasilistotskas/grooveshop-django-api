@@ -655,7 +655,7 @@ class Checker:
                         "This is less than one percent. For 15 percent write 15."
                     ),
                 )
-            was_out = product.stock == 0
+            was_on_sale, was_out = product.is_purchasable, product.stock == 0
             if not row.changes or not self._whole(row, product):
                 continue
             if not row.changes.keys().isdisjoint((PRICE, "vat")):
@@ -664,8 +664,8 @@ class Checker:
                     stored(cells.MONEY.write(gross)),
                     stored(cells.MONEY.write(after)),
                 )
-            row.alerts = product.final_price.amount < before or (
-                was_out and product.stock > 0
+            row.alerts = _can_be_news(
+                product, before if was_on_sale else None, was_out=was_out
             )
             changed.append((row, product))
         self._prices(changed)
@@ -676,6 +676,23 @@ def _rows(
     lines: Sequence[tuple[int, Sequence[Any]]],
 ) -> list[tuple[Checked, Sequence[Any]]]:
     return [(Checked(number), line) for number, line in lines]
+
+
+def _can_be_news(
+    product: Product, price_before: Decimal | None, *, was_out: bool
+) -> bool:
+    """Whether shoppers can be told of *product* as the row leaves it, by the
+    rule of ``product.news``: only while it is on sale, and when it returns
+    against what they saw last. *price_before* is ``None`` when it returns.
+    A promotion can still keep a price from being lower."""
+    if not product.is_purchasable:
+        return False
+    if price_before is None:
+        price_before = product.off_sale_own_price
+        was_out = product.off_sale_stock == 0
+    return (
+        price_before is not None and product.final_price.amount < price_before
+    ) or (was_out and product.stock > 0)
 
 
 def _as_a_number(code: str) -> str | None:

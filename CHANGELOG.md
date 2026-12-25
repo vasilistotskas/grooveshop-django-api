@@ -3,6 +3,34 @@
 
 
 
+## v3.365.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(admin): money fields take a comma, a bulk cancel asks first, and a campaign can be written on every screen (#1418) ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* fix(admin): the campaign's subject has a box, editors fit the form, the save bar covers no field ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* fix(admin): ask about every unclear number, name the orders that moved, say who gets no email ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* fix(admin): the cancel checks an order again under its lock, at most 500 at once, and a price list refuses a number no price holds ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+### Documentation
+
+* docs(admin): what's new, catalogues and the reference for the admin changes ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* docs(admin): the weight example in grams ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+### Features
+
+* feat(admin): decimal and money fields take a comma and a point, and refuse what is two numbers ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* feat(order): ask before a bulk cancel, return or refund, and say when the customer was not told ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+### Refactoring
+
+* refactor(admin): name the typed number box apart from Django's NumberInput ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
 ## v3.364.2 (2026-12-25)
 
 ### Bug fixes

@@ -209,6 +209,13 @@ def test_unvalidated_save_still_normalises():
     )
 
 
+def test_the_editor_is_as_wide_as_its_form():
+    """960 px pushed the product, category, blog, page and payment forms
+    past the right edge of a phone and a tablet."""
+    assert settings.TINYMCE_DEFAULT_CONFIG["width"] == "100%"
+    assert settings.TINYMCE_DEFAULT_CONFIG["promotion"] is False
+
+
 def test_faq_items_are_saved_closed():
     """The sanitiser allows ``<details>`` but not its ``open`` attribute:
     the editor serialises every FAQ item collapsed, so a reader sees the

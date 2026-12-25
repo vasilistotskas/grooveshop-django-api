@@ -467,7 +467,13 @@ TINYMCE_DEFAULT_CONFIG = {
     "license_key": "gpl",
     "theme": "silver",
     "height": 500,
-    "width": 960,
+    # The form's own width. A fixed one pushed the whole form past the right
+    # edge of a phone or a tablet, every other field with it.
+    "width": "100%",
+    # The editor's advert for its paid version ("Get all features"). In a
+    # narrow window it also squeezed the menus into a column, which left a
+    # campaign's text no room at all.
+    "promotion": False,
     "menubar": "file edit view insert format tools table help",
     "plugins": "advlist,autolink,lists,link,image,charmap,preview,anchor,"
     "searchreplace,visualblocks,code,fullscreen,insertdatetime,media,table,"

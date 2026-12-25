@@ -5,11 +5,12 @@ from __future__ import annotations
 import io
 import json
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from PIL import Image
+from PIL import ExifTags, Image, ImageFile
 from rest_framework import serializers
 
 from core import uploads
@@ -216,3 +217,88 @@ class TestStoredImageProblem:
         problem = stored_image_problem(self.write(tmp_path, "a.png", b"nope"))
 
         assert problem == "not an image the media service can read"
+
+
+def jpeg(scans: int, *, position: bool = False) -> bytes:
+    """A JPEG of that many scans: a progressive one with its last scan's
+    header again and again."""
+    photo = Image.effect_noise((64, 64), 50).convert("RGB")
+    exif = Image.Exif()
+    if position:
+        exif[ExifTags.IFD.GPSInfo] = {1: "N", 2: (37.0, 58.0, 0.0)}
+    content = io.BytesIO()
+    photo.save(content, "JPEG", progressive=True, exif=exif)
+    whole = content.getvalue()
+    last = whole.rindex(b"\xff\xda")
+    length = int.from_bytes(whole[last + 2 : last + 4], "big")
+    more = scans - whole.count(b"\xff\xda")
+    header = whole[last : last + 2 + length]
+    return whole[:-2] + header * more + whole[-2:]
+
+
+class TestAJpegOfManyScans:
+    @pytest.mark.parametrize("position", [False, True])
+    def test_it_is_refused_before_anything_decodes_it(self, position):
+        content = jpeg(101, position=position)
+
+        with (
+            mock.patch.object(uploads, "normalise") as decoded,
+            pytest.raises(ValidationError) as caught,
+        ):
+            uploads.prepare_servable_image(upload(content))
+
+        assert caught.value.code == "too_many_scans"
+        decoded.assert_not_called()
+
+    def test_the_rule_alone_refuses_it_too(self):
+        with pytest.raises(ValidationError) as caught:
+            uploads.validate_servable_image(upload(jpeg(101)))
+
+        assert caught.value.code == "too_many_scans"
+
+    def test_as_many_as_allowed(self):
+        file, source = uploads.prepare_servable_image(upload(jpeg(100)))
+
+        assert source.format == "jpeg"
+        assert file.tell() == 0
+
+    def test_the_two_bytes_elsewhere_in_a_file_are_no_scan(self):
+        """Such as in a film that a phone puts behind the photo."""
+        content = jpeg(10) + b"\xff\xda\x12\x34" * 500
+
+        _file, source = uploads.prepare_servable_image(upload(content))
+
+        assert source.format == "jpeg"
+
+
+@pytest.mark.parametrize("kind", ["JPEG", "AVIF"])
+def test_a_file_cut_off_past_its_header_is_no_image(
+    kind, settings, monkeypatch
+):
+    """It opens, and decoding it fails."""
+    # WeasyPrint turns it on for the whole process when it is imported.
+    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", False)
+    settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
+    content = io.BytesIO()
+    Image.effect_noise((400, 400), 90).convert("RGB").save(content, kind)
+    whole = content.getvalue()
+
+    with pytest.raises(ValidationError) as caught:
+        uploads.prepare_servable_image(upload(whole[: len(whole) // 2]))
+
+    assert caught.value.code == "invalid_image"
+
+
+def test_what_the_avif_decoder_raises_is_no_image():
+    """``RuntimeError``, for most of what it cannot decode."""
+    with (
+        mock.patch.object(
+            uploads,
+            "normalise",
+            side_effect=RuntimeError("Pixel allocation failed: Out of memory"),
+        ),
+        pytest.raises(ValidationError) as caught,
+    ):
+        uploads.prepare_servable_image(upload(raster("AVIF")))
+
+    assert caught.value.code == "invalid_image"

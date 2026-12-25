@@ -10,6 +10,7 @@ moved.
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 
 from django import db
 from django.db.models.signals import post_save
@@ -18,12 +19,34 @@ from builder import storefront
 from builder.models import BuilderRelease, DocumentKind, kind_of_key
 from indexnow.service import is_announced, is_enabled, queue_changed
 
-#: The pages the storefront keeps out of search engines (``robots: false`` of
-#: its routes); its catalogue does not say so.
-NOT_INDEXED = frozenset({"feedback", "withdrawal"})
 
-#: The pages that answer 404 while a store feature is off.
-FEATURES = {"blog": "blog", "products": "catalogue"}
+@dataclass(frozen=True, slots=True)
+class TemplatePage:
+    """Where a page type is shown, and the store features it needs: it answers
+    404 while one of them is off."""
+
+    address: str
+    features: tuple[str, ...] = ()
+
+
+#: The page types that are announced. A page type that is not here is not: one
+#: that lays out other records' pages has no address, and the storefront keeps
+#: some out of search engines (``robots: false`` of ``/feedback``,
+#: ``/gift-cards``, ``/search`` and ``/withdrawal``). Its catalogue says neither
+#: that nor the features and the address (storefront #888).
+ANNOUNCED = {
+    "about": TemplatePage("/about"),
+    "blog": TemplatePage("/blog", ("blog",)),
+    "blog-categories": TemplatePage("/blog/categories", ("blog",)),
+    "contact": TemplatePage("/contact"),
+    "home": TemplatePage("/"),
+    "loyalty-program": TemplatePage("/loyalty-program", ("loyalty",)),
+    "offers": TemplatePage("/offers", ("promotions",)),
+    "products": TemplatePage("/products", ("catalogue",)),
+    "vision": TemplatePage("/vision"),
+    "what-is-microlearning": TemplatePage("/what-is-microlearning"),
+    "why-microlearning": TemplatePage("/why-microlearning"),
+}
 
 
 def _pages(versions: Mapping[str, int]) -> dict[str, int]:
@@ -38,6 +61,20 @@ def _pages(versions: Mapping[str, int]) -> dict[str, int]:
         ):
             pages[name] = version
     return pages
+
+
+def _announced_address(
+    name: str, catalogue: storefront.Catalogue
+) -> str | None:
+    """The address search engines are told of page *name* under, without a
+    locale, or ``None`` for a page they are not told of."""
+    if (page := ANNOUNCED.get(name)) is not None:
+        return (
+            page.address
+            if all(is_announced(feature) for feature in page.features)
+            else None
+        )
+    return f"/{name}" if catalogue.takes_page(name) else None
 
 
 def _queue_released(
@@ -63,9 +100,8 @@ def _queue_released(
     queue_changed(
         *(
             address
-            for name in sorted(changed - NOT_INDEXED)
-            if (address := catalogue.page_address(name)) is not None
-            and (name not in FEATURES or is_announced(FEATURES[name]))
+            for name in sorted(changed)
+            if (address := _announced_address(name, catalogue)) is not None
         )
     )
 

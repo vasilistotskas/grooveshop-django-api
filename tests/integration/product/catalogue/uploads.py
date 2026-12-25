@@ -52,6 +52,8 @@ def requested(user, content: bytes, **choices: Any) -> CatalogueJob:
             "publish_new": False,
             "create_names": True,
             "create_structure": False,
+            "replace_pictures": False,
+            "refetch_pictures": False,
             **choices,
         },
     )
@@ -76,13 +78,22 @@ def problems(row: CatalogueImportRow) -> list[tuple[str, str]]:
     ]
 
 
+def apply_the_rest(this: CatalogueImport) -> None:
+    """Every chunk that is left, those of the pictures too."""
+    more = True
+    while more:
+        try:
+            more = imports.apply_chunk(this.job_id)
+        except imports.NotItsTurn:
+            continue
+
+
 def apply_all(this: CatalogueImport, user, *, skip_errors: bool = False):
     """Apply *this* as its page does, chunk after chunk."""
     imports.start_applying(
         this.job_id, user, skip_errors=skip_errors, may_set_cost=True
     )
-    while imports.apply_chunk(this.job_id):
-        pass
+    apply_the_rest(this)
     this = CatalogueImport.objects.select_related("job").get(pk=this.pk)
     return this
 

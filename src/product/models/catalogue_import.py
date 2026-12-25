@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Self
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
@@ -11,6 +12,7 @@ from product.enum.catalogue import (
     CatalogueJobStatus,
     CatalogueNameKind,
     CatalogueNameState,
+    CataloguePictureState,
     CatalogueRowAction,
     CatalogueRowState,
 )
@@ -86,6 +88,12 @@ class CatalogueImport(models.Model):
         default=False,
         db_default=False,
     )
+    replace_pictures = models.BooleanField(
+        _("Replace the pictures of a product"), default=False, db_default=False
+    )
+    refetch_pictures = models.BooleanField(
+        _("Fetch the pictures again"), default=False, db_default=False
+    )
     notices = models.JSONField(_("Notices"), default=list)
     rows_total = models.PositiveIntegerField(_("Rows"), default=0)
     # Kept when the rows go with the file.
@@ -109,6 +117,25 @@ class CatalogueImport(models.Model):
     deleted = models.PositiveIntegerField(_("Removed"), default=0, db_default=0)
     partly = models.PositiveIntegerField(_("Changed meanwhile"), default=0)
     failed = models.PositiveIntegerField(_("Failed"), default=0)
+    # The pictures: to be fetched or taken over, those that came, and those
+    # that did not.
+    pictures_total = models.PositiveIntegerField(
+        _("Pictures"), default=0, db_default=0
+    )
+    pictures_added = models.PositiveIntegerField(
+        _("Pictures added"), default=0, db_default=0
+    )
+    pictures_failed = models.PositiveIntegerField(
+        _("Pictures that failed"), default=0, db_default=0
+    )
+    # All that came, also of pictures that failed or were there already.
+    pictures_bytes = models.PositiveBigIntegerField(
+        _("Downloaded for the pictures (bytes)"), default=0, db_default=0
+    )
+    # The sites that get a pause (``product.catalogue.pauses``).
+    sites = models.JSONField(
+        _("Sites that do not answer"), default=dict, db_default={}
+    )
     report = models.FileField(
         _("Report"),
         upload_to=catalogue_report_name,
@@ -131,6 +158,10 @@ class CatalogueImport(models.Model):
     objects = CatalogueImportQuerySet.as_manager()
     #: The default manager of ``CatalogueImportRow``, narrowed to its rows.
     rows: models.Manager[CatalogueImportRow, CatalogueImportRowQuerySet]
+    #: Its pictures, over all rows.
+    pictures: models.Manager[
+        CatalogueImportPicture, CatalogueImportPictureQuerySet
+    ]
     #: The same of ``CatalogueImportName``.
     names: models.Manager[CatalogueImportName, CatalogueImportNameQuerySet]
 
@@ -185,6 +216,25 @@ class CatalogueImport(models.Model):
         )
 
     @property
+    def can_go_on_with_pictures(self) -> bool:
+        """Whether pictures are left that failed or that a stop left, on an
+        import that has nothing else to do and was not taken back; or whether
+        a stop came before those of a product were put in their places. Once
+        it downloaded all that one may, only files of the store can come."""
+        left = self.pictures.all().left()
+        if self.pictures_bytes >= settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES:
+            left = left.filter(site="")
+        return (
+            not self.is_undo
+            and self.can_give_back
+            and not self.rows.all().waiting().exists()
+            and not CatalogueImport.objects.filter(
+                undoes=self, applied_at__isnull=False
+            ).exists()
+            and (left.exists() or self.rows.all().not_arranged().exists())
+        )
+
+    @property
     def gone_over(self) -> int:
         """The rows Apply has dealt with, however it went."""
         return (
@@ -200,6 +250,12 @@ class CatalogueImport(models.Model):
         """The rows Apply has to deal with."""
         return self.to_create + self.to_update + self.to_delete
 
+
+#: The columns of a file that are about its pictures.
+PICTURE_COLUMNS = (
+    "images",
+    *(f"image_alt_{code}" for code, _name in settings.LANGUAGES),
+)
 
 #: The rows that Apply has something to do for.
 _APPLIED_BY = (
@@ -226,11 +282,11 @@ class CatalogueImportRowQuerySet(models.QuerySet):
         )
 
     def written(self) -> Self:
-        """The rows of which something was changed on the product. One that
-        was made had no values before."""
+        """The rows of which a value of the product was changed. One that was
+        made had no values before, and a picture is no value."""
         return (
             self.filter(action=CatalogueRowAction.UPDATE)
-            .exclude(wrote=[])
+            .exclude(wrote__contained_by=list(PICTURE_COLUMNS))
             .order_by("number")
         )
 
@@ -239,6 +295,14 @@ class CatalogueImportRowQuerySet(models.QuerySet):
         return self.filter(
             Q(action=CatalogueRowAction.CREATE, product_id__isnull=False)
             | (Q(action=CatalogueRowAction.UPDATE) & ~Q(wrote=[]))
+        )
+
+    def not_arranged(self) -> Self:
+        """The rows that were applied, whose pictures are not in their
+        places."""
+        return self.filter(
+            pictures_wait=True,
+            state__in=(CatalogueRowState.APPLIED, CatalogueRowState.PARTLY),
         )
 
     def not_written(self) -> Self:
@@ -297,12 +361,27 @@ class CatalogueImportRow(models.Model):
     wrote_by_number = models.JSONField(
         _("Written, by number"), default=dict, db_default={}
     )
+    # From the check until its pictures are in their places.
+    pictures_wait = models.BooleanField(
+        _("Pictures to do"), default=False, db_default=False
+    )
+    # The pictures of the product at the check: {"main": id, "images": {id:
+    # {"image": its file, "alts": {language: text}}}}. One that is another by
+    # now, or that is not here, is somebody else's.
+    pictures_seen = models.JSONField(_("Pictures at the check"), null=True)
+    # What the pictures of the product were like before, and what the import
+    # made of them (``arranging.before_of``).
+    pictures_before = models.JSONField(_("Pictures from before"), null=True)
     # The columns of ``changes`` that Apply left as they were.
     left = models.JSONField(_("Left as they were"), default=list)
     # [{"column", "text", "blocks"}], in the language of who uploaded it.
     problems = models.JSONField(_("Problems"), default=list)
 
     objects = CatalogueImportRowQuerySet.as_manager()
+    #: The default manager of ``CatalogueImportPicture``, narrowed to its own.
+    pictures: models.Manager[
+        CatalogueImportPicture, CatalogueImportPictureQuerySet
+    ]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Row of a catalogue import")
@@ -323,6 +402,98 @@ class CatalogueImportRow(models.Model):
 
     def __str__(self) -> str:
         return f"{self.number}: {self.code}"
+
+
+class CatalogueImportPictureQuerySet(models.QuerySet):
+    def waiting(self) -> Self:
+        """The pictures still to be dealt with, those tried before last and
+        those whose site was busy behind them. Not of a row that was not
+        applied."""
+        return self.filter(
+            state=CataloguePictureState.WAITING,
+            row__state__in=(
+                CatalogueRowState.APPLIED,
+                CatalogueRowState.PARTLY,
+            ),
+        ).order_by("busy", "tries", "pk")
+
+    def left(self) -> Self:
+        """The pictures that did not come, for whatever reason."""
+        return self.filter(
+            state__in=(
+                CataloguePictureState.WAITING,
+                CataloguePictureState.FAILED,
+            ),
+            row__state__in=(
+                CatalogueRowState.APPLIED,
+                CatalogueRowState.PARTLY,
+            ),
+        )
+
+
+class CatalogueImportPicture(models.Model):
+    """A picture that a row of an uploaded file names by its address."""
+
+    catalogue_import = models.ForeignKey(
+        CatalogueImport,
+        on_delete=models.CASCADE,
+        related_name="pictures",
+        verbose_name=_("Catalogue import"),
+    )
+    row = models.ForeignKey(
+        CatalogueImportRow,
+        on_delete=models.CASCADE,
+        related_name="pictures",
+        verbose_name=_("Row"),
+    )
+    place = models.PositiveSmallIntegerField(_("Place"))
+    address = models.TextField(_("Address"))
+    # Where it is fetched from; empty for a file the store has.
+    site = models.CharField(
+        _("Site"), max_length=255, blank=True, default="", db_default=""
+    )
+    # {language: text}, those the row gives.
+    alts = models.JSONField(_("Alt Text"), default=dict)
+    # {language: text} from before, of those the import changed.
+    alts_before = models.JSONField(_("Alt text from before"), default=dict)
+    state = models.CharField(
+        _("Status"),
+        max_length=16,
+        choices=CataloguePictureState.choices,
+        default=CataloguePictureState.WAITING,
+    )
+    tries = models.PositiveSmallIntegerField(_("Tries"), default=0)
+    # How often its site said that it is busy when it was asked for.
+    busy = models.PositiveSmallIntegerField(
+        _("Times the site was busy"), default=0
+    )
+    # In the language of who uploaded the file.
+    why = models.TextField(
+        _("Why it failed"), blank=True, default="", db_default=""
+    )
+    # Not a relation, as ``CatalogueImportRow.product_id``.
+    image_id = models.BigIntegerField(_("Product Image"), null=True)
+
+    objects = CatalogueImportPictureQuerySet.as_manager()
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Picture of a catalogue import")
+        verbose_name_plural = _("Pictures of a catalogue import")
+        ordering = ["row", "place"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["row", "place"], name="product_import_picture_place"
+            )
+        ]
+        indexes = [
+            models.Index(
+                fields=["catalogue_import", "state", "busy", "tries"],
+                name="product_import_picture_todo_ix",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.row_id}: {self.place}"
 
 
 class CatalogueImportNameQuerySet(models.QuerySet):

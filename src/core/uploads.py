@@ -59,6 +59,14 @@ RASTER_MIME: Mapping[str, str] = {
 }
 SVG = "svg"
 
+#: The scans a JPEG may have. A decoder goes over the whole image for each, so
+#: a small file with very many keeps it at work for minutes, the media service
+#: too. A progressive photo has about ten; Pillow 13.0 has no limit of its own.
+MAX_JPEG_SCANS = 100
+#: The header of a scan: its marker, its length, and the one to four parts of
+#: the colour it is of. The data of a scan never has the marker's two bytes.
+_JPEG_SCAN = re.compile(rb"\xff\xda\x00[\x08\x0a\x0c\x0e][\x01-\x04]")
+
 _BYTES_PER_MB = 1024 * 1024
 
 
@@ -132,6 +140,27 @@ def _identify(file: IO[bytes]) -> tuple[str, Image.Image] | None:
     return format_name, image
 
 
+#: What Pillow raises for a file it cannot decode; its AVIF decoder has
+#: ``RuntimeError`` for most of what can be wrong.
+UNREADABLE = (OSError, SyntaxError, ValueError, RuntimeError)
+
+
+def _refuse_many_scans(file: IO[bytes], format_name: str) -> None:
+    """Refuse a JPEG that takes too long to decode. Before anything decodes
+    it; the file is left where it ends."""
+    if format_name != "jpeg":
+        return
+    file.seek(0)
+    if len(_JPEG_SCAN.findall(file.read())) > MAX_JPEG_SCANS:
+        raise _refuse(
+            _(
+                "The image is saved in too many steps. Save it again as a "
+                "simple JPEG."
+            ),
+            "too_many_scans",
+        )
+
+
 def _format_list(formats: Collection[str]) -> str:
     return ", ".join(name.upper() for name in formats)
 
@@ -152,7 +181,7 @@ def validate_servable_image(
     - a raster is within the pixel budget.
 
     ``ValidationError`` codes: ``invalid_image``, ``unsupported_image_type``,
-    ``file_too_large``, ``image_too_large``, and the SVG codes of
+    ``file_too_large``, ``image_too_large``, ``too_many_scans``, and the SVG codes of
     :func:`is_safe_svg`. The file is rewound.
     """
     limits = image_limits()
@@ -185,6 +214,8 @@ def validate_servable_image(
                     % {"limit": limits.max_pixels // 1_000_000},
                     "image_too_large",
                 )
+            _refuse_many_scans(file, format_name)
+            file.seek(0)
             image.verify()
             file.seek(0)
             with Image.open(file) as reopened:
@@ -195,7 +226,7 @@ def validate_servable_image(
             % {"limit": limits.max_pixels // 1_000_000},
             "image_too_large",
         ) from exc
-    except (OSError, SyntaxError, ValueError) as exc:
+    except UNREADABLE as exc:
         raise _refuse(
             _("The file is not a valid image."), "invalid_image"
         ) from exc
@@ -241,18 +272,26 @@ def prepare_servable_image(
             # Not closed: Pillow would close the upload's own file with it.
             format_name, _opened = identified
             if format_name in allowed:
+                _refuse_many_scans(file, format_name)
                 file.seek(0)
-                replaced = normalise(
-                    file,
-                    getattr(file, "name", "") or "image",
-                    getattr(file, "content_type", "") or "",
-                    Rules(
-                        max_bytes=limits.max_file_bytes[format_name],
-                        max_pixels=limits.max_pixels,
-                        max_edge=settings.UPLOAD_IMAGE_MAX_EDGE,
-                        quality=settings.UPLOAD_IMAGE_QUALITY,
-                    ),
+                rules = Rules(
+                    max_bytes=limits.max_file_bytes[format_name],
+                    max_pixels=limits.max_pixels,
+                    max_edge=settings.UPLOAD_IMAGE_MAX_EDGE,
+                    quality=settings.UPLOAD_IMAGE_QUALITY,
                 )
+                try:
+                    replaced = normalise(
+                        file,
+                        getattr(file, "name", "") or "image",
+                        getattr(file, "content_type", "") or "",
+                        rules,
+                    )
+                except UNREADABLE as exc:
+                    # Cut off, or damaged past its header.
+                    raise _refuse(
+                        _("The file is not a valid image."), "invalid_image"
+                    ) from exc
                 if replaced is not None:
                     file = replaced
         file.seek(0)

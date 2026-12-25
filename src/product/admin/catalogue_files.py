@@ -106,6 +106,26 @@ class ImportCatalogueForm(forms.Form):
         ),
     )
 
+    replace_pictures = forms.BooleanField(
+        label=_("Replace the pictures of a product"),
+        required=False,
+        widget=UnfoldBooleanSwitchWidget,
+        help_text=_(
+            "Otherwise the pictures of the file are added to those a product "
+            "has. The old ones go only after all the new ones of the product "
+            "are stored."
+        ),
+    )
+    refetch_pictures = forms.BooleanField(
+        label=_("Fetch the pictures again"),
+        required=False,
+        widget=UnfoldBooleanSwitchWidget,
+        help_text=_(
+            "When a picture was changed at its address. Otherwise one that a "
+            "product has from the same address is not fetched."
+        ),
+    )
+
     def clean_file(self) -> UploadedFile:
         upload = self.cleaned_data["file"]
         if upload.size > settings.CATALOGUE_IMPORT_MAX_BYTES:
@@ -153,6 +173,8 @@ class CatalogueFilesMixin(admin.ModelAdmin):
                         publish_new=form.cleaned_data["publish_new"],
                         create_names=form.cleaned_data["create_names"],
                         create_structure=form.cleaned_data["create_structure"],
+                        replace_pictures=form.cleaned_data["replace_pictures"],
+                        refetch_pictures=form.cleaned_data["refetch_pictures"],
                     )
                     tenant_celery.dispatch_on_commit(
                         check_catalogue_import, [job.pk]

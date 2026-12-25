@@ -5,6 +5,7 @@ from .brand import Brand
 from .catalogue_import import (
     CatalogueImport,
     CatalogueImportName,
+    CatalogueImportPicture,
     CatalogueImportRow,
 )
 from .catalogue_job import CatalogueJob
@@ -29,6 +30,7 @@ __all__ = [
     "Brand",
     "CatalogueImport",
     "CatalogueImportName",
+    "CatalogueImportPicture",
     "CatalogueImportRow",
     "CatalogueJob",
     "Manufacturer",

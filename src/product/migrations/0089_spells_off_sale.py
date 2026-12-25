@@ -11,21 +11,31 @@ for a year, longer than the spells have existed for a product saved since.
 * A reduction announced now by a product that was off sale at any time is
   replayed from its start through ``evaluate_reduction``, the function the
   live code uses, so an earlier price nobody was offered is not named any
-  longer.
+  longer. The products it corrects are reindexed and their pages purged once
+  the new release serves: ``product.tasks.sync_price_records`` waits in
+  ``DeferredDispatch``, the queue in the database, which the sweep publishes.
 
-What it cannot know: the time before a product's oldest history row, when
-that is not its creation, and a change made past ``save()``, which leaves no
-row. The first counts as on sale, as before; the second is dated now.
+What it cannot know: the time before a product's oldest history row (with
+none left, its whole record), and a change made past ``save()``, which leaves
+no row. The first takes the state that row, or the product today, has: a
+price nobody may have been offered is not named. The second is dated now.
 
-Idempotent: a spell already cut has nothing left to cut. The reverse is a
-no-op: 0088's reverse drops the column, and the parts are a true record.
+The products are locked, a batch at a time in pk order as every writer of
+several takes them, until the migration commits, so a save of the release
+still serving waits. One that had planned a new price before is then refused
+by the one-current-spell constraint and rolls back. One that changes no price
+writes back the announcement it had read: the few milliseconds between its
+plan and its UPDATE are the one gap left.
+
+The reverse is a no-op: 0088's reverse drops the column, and the parts are a
+true record.
 """
 
 from collections import defaultdict
 from datetime import timedelta
 from itertools import pairwise
 
-from django.db import migrations
+from django.db import connection, migrations
 from django.utils import timezone
 
 from product.pricing.evaluation import (
@@ -35,20 +45,20 @@ from product.pricing.evaluation import (
 )
 
 BATCH = 500
-HISTORY_CREATE = "+"
 HISTORY_DELETE = "-"
+#: By then the pods and workers of the new release have replaced the old.
+AFTER_THE_DEPLOY = timedelta(minutes=15)
 #: One save dates its spell a moment before its history row.
 SAME_SAVE = timedelta(seconds=5)
 
 
 def _changes(rows, spells):
-    """When being on sale was last known to change: (from, on_sale), the
-    first of them open-ended backwards."""
-    known = []
-    for at, history_type, on_sale in rows:
-        if not known:
-            before = on_sale if history_type == HISTORY_CREATE else True
-            known.append((spells[0].valid_from, before))
+    """When being on sale changed: (from, on_sale), the first of them from
+    the start of the record."""
+    known = [(spells[0].valid_from, rows[0][1])]
+    for at, on_sale in rows:
+        if on_sale == known[-1][1]:
+            continue
         began = [
             spell.valid_from
             for spell in spells
@@ -102,28 +112,29 @@ def mark_off_sale(apps, schema_editor):
     Historical = apps.get_model("product", "HistoricalProduct")
     Spell = apps.get_model("product", "ProductPriceSpell")
 
-    now = timezone.now()
+    corrected = []
     product_ids = list(
         Product.objects.order_by("pk").values_list("pk", flat=True)
     )
     for start in range(0, len(product_ids), BATCH):
         chunk = product_ids[start : start + BATCH]
+        products = {
+            product.pk: product
+            for product in Product.objects.select_for_update()
+            .filter(pk__in=chunk)
+            .order_by("pk")
+            .only("active", "is_deleted", "prior_price", "reduction_started_at")
+        }
+        # Read once the locks are held: no history row of the batch is later.
+        now = timezone.now()
         states = defaultdict(list)
-        for pk, at, history_type, active, is_deleted in (
+        for pk, at, active, is_deleted in (
             Historical.objects.filter(id__in=chunk)
             .exclude(history_type=HISTORY_DELETE)
             .order_by("id", "history_date", "history_id")
-            .values_list(
-                "id", "history_date", "history_type", "active", "is_deleted"
-            )
+            .values_list("id", "history_date", "active", "is_deleted")
         ):
-            states[pk].append((at, history_type, active and not is_deleted))
-        products = {
-            product.pk: product
-            for product in Product.objects.filter(pk__in=chunk).only(
-                "active", "is_deleted", "prior_price", "reduction_started_at"
-            )
-        }
+            states[pk].append((at, active and not is_deleted))
         spells = defaultdict(list)
         for spell in Spell.objects.filter(product_id__in=chunk).order_by(
             "product_id", "valid_from", "id"
@@ -131,13 +142,12 @@ def mark_off_sale(apps, schema_editor):
             spells[spell.product_id].append(spell)
 
         cut, added, repriced = [], [], []
-        for pk in chunk:
-            product = products[pk]
+        for pk, product in products.items():
             rows = [
                 *states[pk],
-                (now, None, product.active and not product.is_deleted),
+                (now, product.active and not product.is_deleted),
             ]
-            if not spells[pk] or all(on for _at, _type, on in rows):
+            if not spells[pk] or all(on for _at, on in rows):
                 continue
             changes = _changes(rows, spells[pk])
             record = []
@@ -175,10 +185,22 @@ def mark_off_sale(apps, schema_editor):
         Product.objects.bulk_update(
             repriced, ["prior_price", "reduction_started_at"]
         )
+        corrected += [product.pk for product in repriced]
+    if corrected:
+        apps.get_model("tenant", "DeferredDispatch").objects.create(
+            task_name="product.tasks.sync_price_records",
+            kwargs={"product_ids": corrected},
+            headers={"_schema_name": connection.schema_name},
+            schema_name=connection.schema_name,
+            next_attempt_at=timezone.now() + AFTER_THE_DEPLOY,
+        )
 
 
 class Migration(migrations.Migration):
-    dependencies = [("product", "0088_price_spell_on_sale")]
+    dependencies = [
+        ("product", "0088_price_spell_on_sale"),
+        ("tenant", "0068_deferred_dispatch"),
+    ]
 
     operations = [
         migrations.RunPython(

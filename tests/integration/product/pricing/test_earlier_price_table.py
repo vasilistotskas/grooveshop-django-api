@@ -199,6 +199,16 @@ def _(shop):
     shop.back()
 
 
+@case("reduced-off-raised-and-back", "9.92", "12.40", "20", "nothing")
+def _(shop):
+    _reduced(shop)
+    started = shop.product.reduction_started_at
+    shop.off(price=Decimal("20.00"), discount_percent=Decimal(0))
+    shop.days(5)
+    shop.back(price=Decimal("10.00"), discount_percent=Decimal(20))
+    assert shop.product.reduction_started_at == started
+
+
 @case("reduced-off-30-days", "9.92", "none", "none", "nothing")
 def _(shop):
     _reduced(shop)

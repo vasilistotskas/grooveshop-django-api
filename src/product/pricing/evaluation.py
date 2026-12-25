@@ -1,8 +1,9 @@
 """Decide whether a price reduction may be announced, and against what.
 
-Pure: no ORM, no clock, no settings. ``product.pricing.service`` loads the
-spells and persists the verdict; this module only holds the rule, so it
-can be tested against every case in the statute without a database.
+Pure: no ORM and no clock. ``product.pricing.service`` loads the spells and
+persists the verdict; this module only holds the rule, so it can be tested
+against every case in the statute without a database. Days are the store's
+(``settings.TIME_ZONE``).
 
 The rule (Omnibus, as transposed in Greece and Cyprus, strictest of both):
 
@@ -11,7 +12,9 @@ The rule (Omnibus, as transposed in Greece and Cyprus, strictest of both):
 * the announced percentage is computed from that prior price;
 * a price counts only while the product was on sale: nobody was offered
   the others. The 30 days are then 30 days ON SALE, counted back over any
-  time off sale, and the reference is the lowest price of all of them;
+  time off sale, and the reference is the lowest price of all of them,
+  from the start of the first of those days: a price that ended that
+  morning counts, whatever the hour the reduction starts at;
 * a product on sale for less than 30 days in all, or at no moment of the
   30 days before the reduction, announces nothing;
 * a reduction starts when shoppers can buy at it, never off sale;
@@ -29,6 +32,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
+
+from django.utils import timezone
 
 from product.pricing.constants import (
     PROGRESSIVE_REDUCTION_WINDOW,
@@ -99,11 +104,16 @@ def evaluate_reduction(
     starts now is anchored against history that does not yet contain its
     own price.
     """
-    if not is_reduction or not spells:
+    if not spells:
         return None
-    if episode is not None and _chain_holds(episode, spells, now):
+    on_sale = spells[-1].on_sale
+    if (
+        episode is not None
+        and (is_reduction or not on_sale)
+        and _chain_holds(episode, spells, now)
+    ):
         return episode
-    return _anchor(spells, now) if spells[-1].on_sale else None
+    return _anchor(spells, now) if is_reduction and on_sale else None
 
 
 def _chain_holds(
@@ -112,10 +122,14 @@ def _chain_holds(
     """Whether the reduction shoppers saw begin is still the same one.
 
     Only the prices they were offered are compared. A price the product had
-    off sale changes nothing by itself: the one it returns at does.
+    off sale changes nothing: the one it returns at decides.
     """
     current = spells[-1]
-    if episode.prior_price is not None and current.price >= episode.prior_price:
+    if (
+        current.on_sale
+        and episode.prior_price is not None
+        and current.price >= episode.prior_price
+    ):
         return False
     seen: PriceSpell | None = None
     off_sale_since: datetime | None = None
@@ -158,7 +172,8 @@ def _offered_before(
     spells: Sequence[PriceSpell], start: datetime
 ) -> list[Decimal] | None:
     """The prices of the reference period of a reduction starting at
-    ``start``: the shortest one before it that holds 30 days on sale.
+    ``start``: the shortest one before it that holds 30 days on sale, from
+    the start of its first day.
 
     ``None`` when there is none, or when the product was not on sale at
     any moment of the 30 days before ``start``: a price from before them
@@ -167,14 +182,25 @@ def _offered_before(
     """
     prices: list[Decimal] = []
     on_sale = timedelta(0)
+    period_start: datetime | None = None
     for spell in reversed(spells):
         if not spell.on_sale or spell.valid_from >= start:
             continue
         until = min(spell.valid_to or start, start)
         if not prices and until <= start - REFERENCE_WINDOW:
             return None
+        if period_start is not None and until <= period_start:
+            break
         prices.append(spell.price)
         on_sale += until - spell.valid_from
-        if on_sale >= REFERENCE_WINDOW:
-            return prices
-    return None
+        if period_start is None and on_sale >= REFERENCE_WINDOW:
+            period_start = _day_start(
+                spell.valid_from + (on_sale - REFERENCE_WINDOW)
+            )
+    return prices if period_start is not None else None
+
+
+def _day_start(moment: datetime) -> datetime:
+    return timezone.localtime(moment).replace(
+        hour=0, minute=0, second=0, microsecond=0
+    )

@@ -109,6 +109,35 @@ class TestReference:
         assert evaluate(spells, episode=episode) == episode
 
 
+class TestWholeDays:
+    """The reference period starts with its first day, in Athens."""
+
+    #: 1 June, 01:30 in Athens: 31 May, 22:30 UTC.
+    start = datetime(2026, 5, 31, 22, 30, tzinfo=UTC)
+    #: The 30 days before it reach back to 2 May, 01:30 in Athens.
+    first_day = datetime(2026, 5, 1, 21, 0, tzinfo=UTC)
+
+    @pytest.mark.parametrize(
+        ("ended", "prior"),
+        [
+            (timedelta(minutes=1), Decimal(70)),
+            (timedelta(0), Decimal(100)),
+            (timedelta(minutes=-1), Decimal(100)),
+        ],
+    )
+    def test_a_price_of_its_first_day_counts(self, ended, prior):
+        change = self.first_day + ended
+        spells = [
+            PriceSpell(Decimal(70), day(-300), change, True),
+            PriceSpell(Decimal(100), change, self.start, True),
+            PriceSpell(Decimal(60), self.start, None, True),
+        ]
+
+        assert evaluate(spells, now=self.start) == ReductionEpisode(
+            self.start, prior
+        )
+
+
 class TestYoungProducts:
     def test_a_product_on_sale_for_under_30_days_announces_nothing(self):
         spells = [spell("100", -10, 0), spell("80", 0)]
@@ -283,8 +312,8 @@ class TestOffSale:
 
     def test_a_price_before_the_30_days_on_sale_is_ignored(self):
         spells = [
-            spell("90", -90, -40),
-            spell("100", -40, -10),
+            spell("90", -90, -41),
+            spell("100", -41, -10),
             hidden("100", -10, 0),
             spell("80", 0),
         ]
@@ -347,6 +376,23 @@ class TestReductionOverTimeOffSale:
         spells = [*self.before, spell("80", -50, -5), hidden("80", -5)]
 
         assert evaluate(spells, episode=self.episode) == self.episode
+
+    @pytest.mark.parametrize("price", ["85", "100", "300", "40"])
+    @pytest.mark.parametrize("is_reduction", [True, False])
+    def test_what_happens_off_sale_changes_nothing(self, price, is_reduction):
+        off = [
+            *self.before,
+            spell("80", -50, -5),
+            hidden("80", -5, -3),
+            hidden(price, -3),
+        ]
+        back = [*off[:-1], hidden(price, -3, 0), spell("80", 0)]
+
+        assert (
+            evaluate(off, episode=self.episode, is_reduction=is_reduction)
+            == self.episode
+        )
+        assert evaluate(back, episode=self.episode) == self.episode
 
     @pytest.mark.parametrize("days_off", [30, 45])
     def test_30_days_off_sale_end_it(self, days_off):

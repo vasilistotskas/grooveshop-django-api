@@ -7,6 +7,7 @@ from django.utils import timezone, translation
 from djmoney.money import Money
 
 from core import celery_app
+from core.cache.invalidation import mark_surface_stale
 from core.db.locks import held_across_calls
 from core.monitored_task import MonitoredTask
 from core.retry import (
@@ -560,12 +561,15 @@ def purge_unconfirmed_guest_alerts() -> dict:
     retry_jitter=True,
 )
 def sync_price_records(product_ids: list[int]) -> dict[str, int]:
-    """Re-record the consumer price of ``product_ids``, then reindex them.
+    """Re-record the consumer price of ``product_ids``, reindex them and
+    purge their pages.
 
-    Queued when something that is not a Product save moves their price:
-    a VAT rate changed or was deleted.
+    Queued when something that is not a Product save moves what they show: a
+    VAT rate changed or was deleted, or a migration corrected their earlier
+    price (``product`` 0089), which leaves nothing to re-record.
     """
     documents = offer_sync.refresh_products(product_ids)
+    mark_surface_stale("products")
     return {"products": len(product_ids), "documents": documents}
 
 

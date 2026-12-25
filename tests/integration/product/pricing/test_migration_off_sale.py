@@ -13,7 +13,9 @@ from decimal import Decimal
 
 from django.db import connection
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 
+from product.tasks import sync_price_records
 from tests.utils.migrations import migrate_to
 
 BEFORE = ("product", "0088_price_spell_on_sale")
@@ -83,7 +85,14 @@ class TestOffSaleMigration(TestCase):
         with connection.cursor() as cursor:
             cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
-        after = migrate_to(AFTER)
+        with CaptureQueriesContext(connection) as queries:
+            after = migrate_to(AFTER)
+        self.queries = [query["sql"] for query in queries]
+        self.queued = list(
+            after.get_model("tenant", "DeferredDispatch").objects.values(
+                "task_name", "kwargs", "headers", "schema_name", "options"
+            )
+        )
         product = after.get_model("product", "Product").objects.get(
             pk=product.pk
         )
@@ -127,6 +136,28 @@ class TestOffSaleMigration(TestCase):
         ]
         assert product.prior_price is None
         assert product.reduction_started_at == ago(10)
+        # Search and the storefront's pages follow once the release serves.
+        assert self.queued == [
+            {
+                "task_name": sync_price_records.name,
+                "kwargs": {"product_ids": [product.pk]},
+                "headers": {"_schema_name": connection.schema_name},
+                "schema_name": connection.schema_name,
+                "options": {},
+            }
+        ]
+
+    def test_the_products_are_locked_in_pk_order_first(self):
+        self._run(spells=[("12.40", 100, None)], history=[])
+
+        [lock] = [sql for sql in self.queries if "FOR UPDATE" in sql]
+        assert 'ORDER BY "product_product"."id" ASC' in lock
+        first_spells = next(
+            index
+            for index, sql in enumerate(self.queries)
+            if sql.startswith("SELECT") and "product_productpricespell" in sql
+        )
+        assert self.queries.index(lock) < first_spells
 
     def test_a_short_time_off_sale_leaves_the_last_price_seen(self):
         _record, product = self._run(
@@ -181,6 +212,21 @@ class TestOffSaleMigration(TestCase):
         ]
         assert product.prior_price is None
 
+    def test_a_product_hidden_before_its_oldest_row_was_never_offered(self):
+        for history in ([], [(300, "~", False, False)]):
+            with self.subTest(history=history):
+                record, _product = self._run(
+                    spells=[("12.40", 400, 200), ("24.80", 200, None)],
+                    history=history,
+                    active=False,
+                )
+
+                assert record == [
+                    ("12.40", ago(400), ago(200), False),
+                    ("24.80", ago(200), None, False),
+                ]
+                assert self.queued == []
+
     def test_a_product_always_on_sale_is_left_alone(self):
         # The oldest row left is no creation: nothing says it was off sale.
         spells = [("12.40", 100, 10), ("9.92", 10, None)]
@@ -196,6 +242,7 @@ class TestOffSaleMigration(TestCase):
             ("9.92", ago(10), None, True),
         ]
         assert product.prior_price == Decimal("12.40")
+        assert self.queued == []
 
     def test_a_change_that_left_no_history_is_dated_now(self):
         record, _product = self._run(

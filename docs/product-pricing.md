@@ -18,7 +18,10 @@ exists:
   deleted): nobody was offered the others. Time off sale does not count
   towards the 30 days either, so they reach back over it to 30 days on sale,
   and the reference is the lowest price of all of them (Commission notice
-  2021/C 526/02, section 4.2);
+  2021/C 526/02, section 4.2). They count from the start of their first day in
+  the store's time zone (`TIME_ZONE`), so a price that ended that morning
+  counts, whatever the hour the reduction starts at: a lower earlier price is
+  always allowed (section 2.1);
 - a product on sale for less than 30 days in all announces nothing, and
   neither does one that was not on sale at any moment of the 30 days before
   the reduction: the price it had before that is not "the lowest price in the
@@ -58,9 +61,11 @@ A promotion counts as a price reduction only when it needs nothing from the
 basket: automatic, scoped to products or categories, a percentage or fixed
 amount, with no minimum quantity or subtotal, no first-order restriction and
 no per-customer limit (`promotion.offers.price_reducing_promotions`).
-Conditional promotions, buy-X-get-Y, gifts, free shipping and code promotions
-are deals on a basket, not a price a product is offered at, and record
-nothing. The amount is computed by the cart's own rules over a one-line cart
+Conditional promotions, buy-X-get-Y, gifts and free shipping are deals on a
+basket, not a price a product is offered at, and record nothing. A code
+records nothing either, although one shown to every shopper is a price
+reduction by the Commission notice (section 2.3): an open gap (#1366). The
+amount is computed by the cart's own rules over a one-line cart
 (`PromotionEngine.single_unit_discount`: scope, exclusions, ceiling, stacking,
 clamp), so a listing and the cart agree to the cent. A fixed amount is taken
 off one unit.
@@ -75,13 +80,15 @@ It returns the episode in force or `None`:
   promotion lowering the price;
 - a new episode starts at `now`, if the product is on sale: the reference is
   the minimum price of the on-sale spells, counted back from the start until
-  they hold 30 days; none if they never do, or if the latest of them ended 30
+  they hold 30 days, and to the start of that day; none if they never do, or if the latest of them ended 30
   days before the start or earlier; no episode if the price is not below that
   minimum;
 - an episode in force holds while every change of the price **shoppers saw**
   since its start was a drop, each within 60 days of the start and not after
   time off sale, the product was never off sale for 30 days, and the price
-  stays below the reference. Otherwise it ends and a new one is anchored;
+  stays below the reference. Otherwise it ends and a new one is anchored. What
+  the price does while the product is off sale changes nothing: the one it
+  returns at decides;
 - `announced_discount_percent(prior, current)` is the floor of the drop from
   the prior price.
 
@@ -111,6 +118,7 @@ favourites notification the case ends with; a promotion sends none.
 | `reduced-off-and-back` | a 20% markdown runs for 10 days; off sale for 5; back | 9.92 | 12.40 | 20 | nothing |
 | `reduced-off-and-back-lower` | the same, back with a 40% markdown | 7.44 | 9.92 | 25 | from 9.92 to 7.44 |
 | `reduced-off-cut-and-back` | the same, the save that takes it off sale sets the 40% | 7.44 | 9.92 | 25 | from 9.92 to 7.44 |
+| `reduced-off-raised-and-back` | the same; meanwhile the markdown is removed and the price raised to 20.00 (24.80), and both are put back | 9.92 | 12.40 | 20 | nothing |
 | `reduced-off-30-days` | a 20% markdown runs for 10 days; off sale for 30; back | 9.92 | none | none | nothing |
 | `reduced-while-off-sale` | off sale; a 20% markdown 2 days later; back after 8 more | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
 | `deleted-raised-and-restored` | deleted, price to 20.00 (24.80), 40 days later a 60% markdown, restored | 9.92 | none | none | now 9.92 |
@@ -261,9 +269,13 @@ live model code. What it cannot know:
 before they recorded it (0088 adds the column): it cuts a spell where
 `HistoricalProduct` says the product went on or off sale, so the parts cover
 the spell they came from, and replays a reduction such a product announces
-through `evaluate_reduction`. The time before the oldest history row counts as
-on sale, unless that row is the product's creation. The search documents of
-the products it corrects follow with the nightly index sync.
+through `evaluate_reduction`. The time before the oldest history row takes the
+state of that row, and with no row left the state the product has today, so a
+price nobody may have been offered is not named. It locks the products in pk
+order until it commits. For the products whose announcement it corrects it
+leaves one `sync_price_records` in `DeferredDispatch`
+([`docs/deferred-dispatch.md`](deferred-dispatch.md)), due 15 minutes later:
+the release then serving reindexes them and purges their pages.
 
 ## API
 

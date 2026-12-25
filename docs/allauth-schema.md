@@ -124,8 +124,8 @@ for an address with an account and for one without.
 
 An address takes `CODE_ATTEMPTS_PER_DAY` wrong codes in a day
 (`src/user/code_attempts.py`), across codes, sessions and callers, beside allauth's
-attempts per code. A right code is not counted, and each purpose has its own count.
-Today it covers the sign-in code. Past the limit:
+attempts per code. A right code is not counted, and each purpose, a key of the
+setting, has its own count. Past the limit of the sign-in code (`sign_in`):
 
 * `POST .../auth/code/confirm`, `.../auth/code/request` and `.../auth/code/resend`
   answer 429 with the error `code_attempts_used_up`, for an address with an account

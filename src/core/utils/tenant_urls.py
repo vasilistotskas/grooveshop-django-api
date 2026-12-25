@@ -436,26 +436,39 @@ def get_tenant_assets_base_url() -> str:
 #: route-prefixes constant).
 MEDIA_STREAM_IMAGE_PREFIX = "media_stream-image"
 
-#: Rendition settings for product thumbnails in customer emails:
+#: Rendition settings for pictures in customer emails, a product thumbnail at
 #: 128x128 px (2x retina for a 64x64 CSS px list row, an exact step on
-#: media-stream's width ladder), contained uncropped on white, JPEG for
+#: media-stream's width ladder): contained uncropped on white, JPEG for
 #: universal email client support (never AVIF or WebP). media-stream reads
 #: a colour only with its leading ``#`` (a bare hex falls back to white), so
 #: the ``#`` is percent-encoded in the path segment.
 EMAIL_PRODUCT_THUMBNAIL_SIZE = 128
-EMAIL_PRODUCT_THUMBNAIL_FIT = "contain"
-EMAIL_PRODUCT_THUMBNAIL_POSITION = "center"
-EMAIL_PRODUCT_THUMBNAIL_BACKGROUND = "#FFFFFF"
-EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD = 0
-EMAIL_PRODUCT_THUMBNAIL_QUALITY = 85
-EMAIL_PRODUCT_THUMBNAIL_FORMAT = "jpeg"
+EMAIL_IMAGE_FIT = "contain"
+EMAIL_IMAGE_POSITION = "center"
+EMAIL_IMAGE_BACKGROUND = "#FFFFFF"
+EMAIL_IMAGE_TRIM_THRESHOLD = 0
+EMAIL_IMAGE_QUALITY = 85
+EMAIL_IMAGE_FORMAT = "jpeg"
 
 
 def email_product_thumbnail_url(
-    image_path: str, *, assets_base_url: str
+    image_path: str,
+    *,
+    assets_base_url: str,
+    size: int = EMAIL_PRODUCT_THUMBNAIL_SIZE,
 ) -> str | None:
-    """Return the absolute media-stream thumbnail URL of *image_path* for a
-    customer email, or ``None`` when *image_path* is empty.
+    """:func:`email_image_url` of a product's photo, a square of *size*."""
+    return email_image_url(
+        image_path, width=size, height=size, assets_base_url=assets_base_url
+    )
+
+
+def email_image_url(
+    image_path: str, *, width: int, height: int, assets_base_url: str
+) -> str | None:
+    """Return the absolute media-stream URL of *image_path*, contained in
+    *width* by *height* pixels, for a customer email, or ``None`` when
+    *image_path* is empty.
 
     *assets_base_url* is the host the URL is built on, from
     :func:`get_tenant_assets_base_url` (the store's own ``assets*`` domain
@@ -473,12 +486,12 @@ def email_product_thumbnail_url(
     )
     return (
         f"{assets_base_url}/{MEDIA_STREAM_IMAGE_PREFIX}/"
-        f"{encoded_path}/{EMAIL_PRODUCT_THUMBNAIL_SIZE}/"
-        f"{EMAIL_PRODUCT_THUMBNAIL_SIZE}/{EMAIL_PRODUCT_THUMBNAIL_FIT}/"
-        f"{EMAIL_PRODUCT_THUMBNAIL_POSITION}/"
-        f"{quote(EMAIL_PRODUCT_THUMBNAIL_BACKGROUND, safe='')}/"
-        f"{EMAIL_PRODUCT_THUMBNAIL_TRIM_THRESHOLD}/"
-        f"{EMAIL_PRODUCT_THUMBNAIL_QUALITY}.{EMAIL_PRODUCT_THUMBNAIL_FORMAT}"
+        f"{encoded_path}/{width}/"
+        f"{height}/{EMAIL_IMAGE_FIT}/"
+        f"{EMAIL_IMAGE_POSITION}/"
+        f"{quote(EMAIL_IMAGE_BACKGROUND, safe='')}/"
+        f"{EMAIL_IMAGE_TRIM_THRESHOLD}/"
+        f"{EMAIL_IMAGE_QUALITY}.{EMAIL_IMAGE_FORMAT}"
     )
 
 

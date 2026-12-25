@@ -12,6 +12,7 @@ from django.core import mail
 from django.core.exceptions import ValidationError
 from django.db.models import ProtectedError
 from django.urls import reverse
+from django.utils import translation
 from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
@@ -150,10 +151,9 @@ def test_the_text_part_keeps_each_links_address(topic):
 
 
 def test_an_image_of_the_body_is_absolute_and_not_tagged(topic):
-    campaign = campaign_of(topic)
-    campaign.set_current_language("en")
-    campaign.body = '<p><img src="/media/a.png" alt="A"></p>'
-    campaign.save()
+    campaign = campaign_of(
+        topic, body='<p><img src="/media/a.png" alt="A"></p>'
+    )
 
     html = _render(campaign).html
 
@@ -194,31 +194,31 @@ def test_the_one_click_link_of_the_sent_mail_ends_the_subscription(topic):
 
 
 @pytest.mark.parametrize(
-    ("body", "code"),
+    ("body", "problem"),
     [
         (
             '<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>',
-            "campaign_embed",
+            "cannot play an embedded video",
         ),
-        ('<p><img src="https://a.example/a.png"></p>', "campaign_image_alt"),
+        (
+            '<p><img src="https://a.example/a.png"></p>',
+            "needs alternative text",
+        ),
         (
             '<p><img src="https://a.example/a.png" alt=" "></p>',
-            "campaign_image_alt",
+            "needs alternative text",
         ),
     ],
 )
 def test_a_body_a_mail_program_cannot_show_is_refused_on_save(
-    topic, body, code
+    topic, body, problem
 ):
-    campaign = campaign_of(topic)
-    campaign.set_current_language("en")
-    campaign.body = body
+    with translation.override("en"), pytest.raises(ValidationError) as refused:
+        campaign_of(topic, body=body)
 
-    with pytest.raises(ValidationError) as refused:
-        campaign.save()
-
-    [error] = refused.value.error_dict["body"]
-    assert error.code == code
+    [message] = refused.value.messages
+    assert message.startswith("Block 1 (Text): ")
+    assert problem in message
 
 
 @pytest.mark.parametrize(
@@ -266,24 +266,20 @@ def test_a_campaign_is_never_sent_for_another_topics_subscription(topic):
 
 @pytest.mark.parametrize("body", ["<p></p>", "<p>&nbsp;</p>", "  "])
 def test_an_emptied_body_is_no_text(topic, body):
-    campaign = campaign_of(topic, languages=("en",))
-    campaign.set_current_language("en")
-    campaign.body = body
-    campaign.save()
+    campaign = campaign_of(topic, languages=("en",), body=body)
 
     with pytest.raises(CampaignTextMissing):
         _render(campaign)
 
 
 def test_the_text_part_leaves_out_what_the_html_hides(topic):
-    campaign = campaign_of(topic, languages=("en",))
-    campaign.set_current_language("en")
-    campaign.body = (
-        '<p>Shown</p><p hidden>Hidden <a href="/x">link</a></p>'
+    campaign = campaign_of(
+        topic,
+        languages=("en",),
+        body='<p>Shown</p><p hidden>Hidden <a href="/x">link</a></p>'
         "<details><summary>Question</summary>Answer</details>"
-        "<section>One</section><section>Two</section>"
+        "<section>One</section><section>Two</section>",
     )
-    campaign.save()
 
     text = _render(campaign).text
 

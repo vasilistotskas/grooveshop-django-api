@@ -34,10 +34,10 @@ from core.utils.translations import parler_options
 from emails.send import is_type_on
 from emails.sender import own_sender
 from newsletter import audience, batches
+from newsletter.coupons import all_hold
 from newsletter.emails import CAMPAIGN
 from newsletter.mail import has_text
 from newsletter.models import (
-    CampaignProduct,
     CampaignRecipient,
     NewsletterCampaign,
     NotStartedReason,
@@ -124,6 +124,11 @@ def obstacle(campaign: NewsletterCampaign) -> PauseReason | None:
         or topic.category not in SubscriptionTopic.CAMPAIGN_CATEGORIES
     ):
         return PauseReason.TOPIC_CLOSED
+    if campaign.status in (Status.SENDING, Status.PAUSED) and not all_hold(
+        campaign.content, timezone.now()
+    ):
+        # Before it starts, the page says which and why (``readiness``).
+        return PauseReason.COUPON
     return None
 
 
@@ -142,7 +147,7 @@ def refusals(
 ) -> list[str]:
     """What :func:`start` and :func:`schedule` would both refuse the campaign
     for now, for the page that asks for the second click."""
-    found = blockers_of(campaign, goes_to)
+    found = blockers_of(campaign, goes_to, starts=timezone.now())
     reason = obstacle(campaign)
     if reason is not None and reason not in (
         PauseReason.NO_DOMAIN,
@@ -200,7 +205,7 @@ def start(
     gets the store's main one. Raises :class:`SendRefused`.
     """
     campaign = _confirmed_draft(campaign_id, seen)
-    readers = _checked_readers(campaign)
+    readers = _checked_readers(campaign, starts=timezone.now())
     campaign.sent_by = staff
     # A draft may keep the time at which it did not start.
     campaign.scheduled_for = None
@@ -230,10 +235,12 @@ def check_confirmed(campaign: NewsletterCampaign, seen: datetime) -> None:
         )
 
 
-def _checked_readers(campaign: NewsletterCampaign) -> list[audience.Reader]:
-    """Who gets it now, once nothing keeps it from being sent."""
+def _checked_readers(
+    campaign: NewsletterCampaign, *, starts: datetime
+) -> list[audience.Reader]:
+    """Who gets it now, once nothing keeps it from being sent at *starts*."""
     found = audience.audience_of(campaign)
-    if blockers := blockers_of(campaign, found):
+    if blockers := blockers_of(campaign, found, starts=starts):
         raise SendRefused(Refusal.NOT_READY, " ".join(blockers))
     _refuse_obstacle(campaign)
     if not found.readers:
@@ -295,7 +302,7 @@ def schedule(
             Refusal.TOO_SOON,
             gettext("Choose a time at least 5 minutes from now."),
         )
-    _checked_readers(campaign)
+    _checked_readers(campaign, starts=when)
     campaign.status = Status.SCHEDULED
     campaign.scheduled_for = when
     campaign.not_started_reason = ""
@@ -358,7 +365,7 @@ def start_scheduled(campaign_id: int) -> str:
         return _not_started(campaign, NotStartedReason.MISSED)
     try:
         with transaction.atomic():
-            _launch(campaign, _checked_readers(campaign))
+            _launch(campaign, _checked_readers(campaign, starts=now))
     except SendRefused as refused:
         if refused.refusal == Refusal.ANOTHER_SENDING:
             # It started a moment ago: the next sweep waits for it.
@@ -485,13 +492,12 @@ def finish(campaign_id: int) -> bool:
 def duplicate(
     campaign: NewsletterCampaign, *, staff: Any
 ) -> NewsletterCampaign:
-    """A new draft with the campaign's texts, products, topic and
-    conditions."""
+    """A new draft with the campaign's message, topic and conditions."""
     copy = NewsletterCampaign(
         name=campaign.name,
         topic=campaign.topic,
         part=campaign.part,
-        button_url=campaign.button_url,
+        content=campaign.content,
     )
     copy.created_by = staff
     texts = parler_options(campaign).root_model
@@ -500,8 +506,4 @@ def duplicate(
         for name in parler_options(campaign).get_translated_fields():
             setattr(copy, name, getattr(text, name))
     copy.save()
-    for line in campaign.campaign_products.order_by("sort_order", "pk"):
-        CampaignProduct.objects.create(
-            campaign=copy, product_id=line.product_id
-        )
     return copy

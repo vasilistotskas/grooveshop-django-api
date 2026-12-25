@@ -96,11 +96,13 @@ class TestNoCssCustomProperties:
         confirmation email is a thin include of the (themed)
         add-email confirmation template, mirroring allauth's own
         ``email_confirmation_signup_message.txt`` convention.
+
+        A newsletter's blocks are parts too: its own template includes them.
         """
         orphans = []
         for root in SWEPT_ROOTS:
             for path in root.rglob("*.html"):
-                if path.parent.name == "base":
+                if path.parent.name in ("base", "blocks"):
                     continue
                 text = path.read_text(encoding="utf-8")
                 if "{% extends" not in text and "{% include" not in text:

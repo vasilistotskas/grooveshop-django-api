@@ -359,10 +359,7 @@ the whole node: `hero_carousel` 3 to 4 makes one `hero_slide` of each picture of
 its flat lists (`artworks`, `mobileArtworks`, `link`).
 
 A step may be here before a storefront serves its version. It does nothing until
-then: a node is brought to the version the live catalogue states, never past it,
-so the command leaves a `hero_carousel@3` as it is while the storefront serves
-version 3. `AHEAD_OF_THE_PIN` in `tests/unit/builder/test_block_upgrades.py` names
-such steps, and fails once the pinned cases reach them.
+then: a node is brought to the version the live catalogue states, never past it.
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

@@ -290,8 +290,9 @@ class BlogCommentWriteSerializer(
     post = PrimaryKeyRelatedField(queryset=BlogPost.objects.all())
     # ``parent`` is also DRF's ``Field.parent`` (the owning serializer), so
     # the declared field needs its own annotation; the stubs type a related
-    # field's constructor as ``RelatedField | ManyRelatedField``.
-    parent: RelatedField | ManyRelatedField = PrimaryKeyRelatedField(
+    # field's constructor as ``RelatedField | ManyRelatedField``. It overrides
+    # nothing: DRF takes a declared field off the class.
+    parent: RelatedField | ManyRelatedField = PrimaryKeyRelatedField(  # ty: ignore[incompatible-attribute-override]
         queryset=BlogComment.objects.all(), required=False, allow_null=True
     )
     translations = TranslatedFieldsFieldExtend(shared_model=BlogComment)

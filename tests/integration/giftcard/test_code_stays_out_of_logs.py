@@ -10,6 +10,7 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 
+from giftcard import disputes
 from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCard, GiftCardTransaction
@@ -52,7 +53,7 @@ def test_a_payment_reversed(caplog):
     assert card is not None
 
     with caplog.at_level(logging.DEBUG):
-        GiftCardService.lose_dispute(purchase, "dp_1")
+        disputes.lose_dispute(purchase, "dp_1")
 
     _assert_named_by_id(
         caplog,

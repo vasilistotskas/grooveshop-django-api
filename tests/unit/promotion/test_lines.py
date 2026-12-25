@@ -306,3 +306,45 @@ def test_the_order_of_the_lines_changes_no_total():
             _off(settle_lines(backwards, cart.claims), line)
             for line in cart.values
         )
+
+
+def _amount(limit: int, *lines: int) -> LineClaim:
+    return LineClaim(
+        dict.fromkeys(lines, Decimal("12.40")),
+        Decimal(limit),
+        combines=True,
+        whole_order=False,
+    )
+
+
+@pytest.mark.parametrize(
+    ("claims", "shares"),
+    [
+        (
+            [_amount(10, 1, 2), _amount(10, 1)],
+            [{1: "2.40", 2: "7.60"}, {1: "10.00"}],
+        ),
+        (
+            [_amount(10, 1), _amount(10, 1, 2)],
+            [{1: "10.00"}, {1: "2.40", 2: "7.60"}],
+        ),
+        # The last one has only line 1 to go to: the second leaves it for
+        # line 2, and the first line 2 for line 3.
+        (
+            [_amount(12, 2, 3), _amount(12, 1, 2), _amount(12, 1)],
+            [
+                {2: "0.80", 3: "11.20"},
+                {1: "0.40", 2: "11.60"},
+                {1: "12.00"},
+            ],
+        ),
+    ],
+    ids=["shared-first", "shared-last", "two-steps"],
+)
+def test_combining_amounts_give_all_they_can_in_any_order(claims, shares):
+    values = dict.fromkeys((1, 2, 3), Decimal("12.40"))
+
+    assert settle_lines(values, claims) == [
+        {line: Decimal(amount) for line, amount in row.items()}
+        for row in shares
+    ]

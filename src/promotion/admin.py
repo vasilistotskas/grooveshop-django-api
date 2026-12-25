@@ -94,7 +94,8 @@ class GenerateCodesForm(BaseDialogForm):
         initial=100,
         widget=UnfoldAdminIntegerFieldWidget,
     )
-    prefix: forms.CharField = forms.CharField(
+    # Not ``prefix``: a Django form has an attribute of that name.
+    code_prefix = forms.CharField(
         label=_("Prefix"),
         max_length=12,
         required=False,
@@ -117,8 +118,8 @@ class GenerateCodesForm(BaseDialogForm):
         help_text=_("Empty for unlimited; 1 for single-use codes"),
     )
 
-    def clean_prefix(self):
-        return (self.cleaned_data.get("prefix") or "").strip().upper()
+    def clean_code_prefix(self):
+        return (self.cleaned_data.get("code_prefix") or "").strip().upper()
 
 
 class PromotionAdminForm(TranslatableModelForm):
@@ -394,7 +395,7 @@ class PromotionAdmin(BaseTranslatableAdmin):
         created = _create_codes(
             promotion,
             data["count"],
-            prefix=data["prefix"],
+            prefix=data["code_prefix"],
             length=data["length"],
             usage_limit=data.get("usage_limit"),
         )

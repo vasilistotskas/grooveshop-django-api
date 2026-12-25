@@ -30,7 +30,7 @@ from tests.utils.builder import (
 pytestmark = pytest.mark.django_db
 
 HOME = "template:home"
-ABOUT = "page:about"
+ABOUT = "page:our-story"
 
 
 def draft_url(key: str) -> str:
@@ -116,7 +116,7 @@ class TestPublishingOneVersion:
         }
         assert changed == {HOME}
         assert read()["page"]["sections"]["h"]["settings"]["title"] == "Old"
-        assert read("about")["page"]["key"] == ABOUT
+        assert read("our-story")["page"]["key"] == ABOUT
 
     def test_the_draft_is_left_alone(self, history):
         before = BuilderDocument.objects.get(key=HOME)

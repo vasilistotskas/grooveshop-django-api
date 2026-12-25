@@ -20,7 +20,7 @@ from promotion.engine.eligibility import (
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import CartDiscountResult, EarnedPromotion
 from promotion.engine.scope import attach_category_scopes
-from promotion.engine.stacking import settle
+from promotion.engine.stacking import settle, settle_codes
 from promotion.engine.teasers import bxgy_shortfall, worthless_code_reason
 from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
 from promotion.managers.promotion import publishable_code_q
@@ -116,11 +116,10 @@ class CouponPickerService:
             user=user,
             email=email,
         )
-        # Only the total matters for the baseline: the automatic set
-        # has no coupon codes in it, so the losers it throws out are
-        # never rows this picker offers.
-        baseline_total, _baseline_losers = cls._settled_total(
-            baseline_earned, cart_items, currency
+        # Settled once: every code below is weighed against it.
+        baseline = CartDiscountResult()
+        baseline.applied = settle(
+            baseline_earned, cart_items, currency, baseline
         )
 
         attach_category_scopes([code.promotion for code in codes])
@@ -134,7 +133,7 @@ class CouponPickerService:
                 email=email,
                 replaceable=replaceable,
                 baseline_earned=baseline_earned,
-                baseline_total=baseline_total,
+                baseline=baseline,
                 baseline_shipping=baseline_shipping,
                 attached=attached,
             )
@@ -244,27 +243,6 @@ class CouponPickerService:
             result=CartDiscountResult(),
         )
 
-    @staticmethod
-    def _settled_total(
-        earned: list[EarnedPromotion],
-        cart_items,
-        currency: str,
-    ) -> tuple[Decimal, set[str]]:
-        """What this set takes off the cart, and which codes it refuses.
-
-        Both halves matter. The total is what the cart would actually
-        show; the losing codes are what ``CouponService.apply`` REFUSES
-        — it raises on any rejection the evaluation produces,
-        COMBINATION_DISALLOWED included — so a picker that reported
-        only the total would offer an enabled button for a code the
-        very next request rejects with a 400.
-        """
-        scratch = CartDiscountResult()
-        scratch.applied = settle(earned, cart_items, currency, scratch)
-        return scratch.discount_total.amount, {
-            rejected_code for rejected_code, _reason in scratch.rejected
-        }
-
     @classmethod
     def _option(
         cls,
@@ -277,7 +255,7 @@ class CouponPickerService:
         email: str,
         replaceable: ReplaceableOrders,
         baseline_earned: list[EarnedPromotion],
-        baseline_total: Decimal,
+        baseline: CartDiscountResult,
         baseline_shipping: bool,
         attached: set[str],
     ) -> CouponOption:
@@ -360,10 +338,15 @@ class CouponPickerService:
             )
 
         entry = EarnedPromotion(promotion, code, claim)
-        total_with, losers = cls._settled_total(
-            [*baseline_earned, entry], cart_items, currency
+        with_code = CartDiscountResult()
+        with_code.applied = settle_codes(
+            [*baseline_earned, entry],
+            baseline.applied,
+            cart_items,
+            currency,
+            with_code,
         )
-        if code.code in losers:
+        if with_code.rejected:
             # The cart costs no less with this coupon than without it.
             # ``CouponService.apply`` raises on this rejection, so the
             # row has to be disabled and say why — an enabled button
@@ -382,9 +365,7 @@ class CouponPickerService:
             promotion=promotion,
             code=code,
             reason=None,
-            amount=Money(
-                max(Decimal(0), total_with - baseline_total), currency
-            ),
+            amount=with_code.discount_total - baseline.discount_total,
             free_shipping=False,
             applied=applied,
         )

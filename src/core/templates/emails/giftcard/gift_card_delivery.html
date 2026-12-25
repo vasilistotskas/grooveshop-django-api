@@ -4,7 +4,7 @@
 {% block email_title %}{% trans "You received a gift card!" %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
-<div style="background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%); padding: 32px 24px; text-align: center; border-radius: 8px; margin-bottom: 24px;">
+<div style="background-color: #7c3aed; background: linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%); padding: 32px 24px; text-align: center; border-radius: 8px; margin-bottom: 24px;">
     <h2 style="color: white; font-size: 28px; margin: 0 0 12px 0;">🎁 {% trans "You received a gift card!" %}</h2>
     {% if card.sender_name %}
     <p style="color: white; font-size: 16px; margin: 0;">{% blocktrans with sender=card.sender_name %}From {{ sender }}{% endblocktrans %}</p>

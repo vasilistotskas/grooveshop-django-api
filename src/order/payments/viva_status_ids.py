@@ -3,6 +3,8 @@ response-code tables this system decides on
 (developer.viva.com/integration-reference/response-codes/).
 """
 
+from order.enum.dispute import DisputeReading
+
 #: Viva ``StatusId`` of a transaction that completed successfully. A
 #: refund is a transaction of its own and carries this status too; ``R``
 #: ("fully or partially refunded") belongs to the ORIGINAL payment.
@@ -51,13 +53,35 @@ VIVA_DISPUTE_OPEN_STATUS_IDS: frozenset[str] = frozenset({"M", "MA", "MI"})
 VIVA_DISPUTE_LOST_STATUS_ID = "ML"
 #: ``MW``: "Dispute Won".
 VIVA_DISPUTE_WON_STATUS_ID = "MW"
+#: ``R``: refunded in full or in part. The status of the ORIGINAL payment.
+VIVA_STATUS_REFUNDED = "R"
+#: What a payment reads as that nobody disputes (any more): a dispute we still
+#: hold open has closed without a report of it.
+VIVA_UNDISPUTED_STATUS_IDS: frozenset[str] = frozenset(
+    {VIVA_STATUS_FINISHED, VIVA_STATUS_REFUNDED}
+)
+
+
+def dispute_reading(status_id: str) -> DisputeReading:
+    """What a payment's ``StatusId`` says of a dispute of it."""
+    if status_id in VIVA_DISPUTE_OPEN_STATUS_IDS:
+        return DisputeReading.OPEN
+    if status_id == VIVA_DISPUTE_LOST_STATUS_ID:
+        return DisputeReading.LOST
+    if status_id == VIVA_DISPUTE_WON_STATUS_ID:
+        return DisputeReading.WON
+    if status_id in VIVA_UNDISPUTED_STATUS_IDS:
+        return DisputeReading.NONE
+    return DisputeReading.UNREADABLE
+
+
 #: ``StatusId`` of a payment that took the money, whatever happened to it
 #: since (developer.viva.com/integration-reference/response-codes/,
 #: StatusId table): finished, ``R`` refunded in full or in part (the
 #: original's status, not the refund's), or disputed at any stage, ``MS``
 #: (Suspected Dispute) included.
 VIVA_MONEY_TAKEN_STATUS_IDS: frozenset[str] = frozenset(
-    {VIVA_STATUS_FINISHED, "R", "MS"}
+    {VIVA_STATUS_FINISHED, VIVA_STATUS_REFUNDED, "MS"}
     | VIVA_DISPUTE_OPEN_STATUS_IDS
     | {VIVA_DISPUTE_LOST_STATUS_ID, VIVA_DISPUTE_WON_STATUS_ID}
 )

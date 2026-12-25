@@ -4,7 +4,7 @@ The one writer of ``ProductPriceSpell`` and of the columns derived from
 it (``Product.effective_price``, ``prior_price``, ``reduction_started_at``).
 Every path that can move a product's public price goes through here:
 
-* ``Product.save`` (price, markdown, VAT, going on or off sale) —
+* ``Product.save`` (price, markdown, VAT, category, going on or off sale) —
   ``plan_for_save`` / ``record_spells``, so the derived columns ride the
   same UPDATE;
 * a ``Vat`` rate change — ``product.tasks.sync_price_records``;
@@ -49,9 +49,18 @@ lazy from product import signals as product_signals
 
 logger = logging.getLogger(__name__)
 
-#: Product fields whose change can move the consumer price.
+#: Product fields whose change can move the consumer price. A promotion can
+#: cover the category.
 PRICE_FIELDS = frozenset(
-    {"price", "price_currency", "discount_percent", "vat", "vat_id"}
+    {
+        "price",
+        "price_currency",
+        "discount_percent",
+        "vat",
+        "vat_id",
+        "category",
+        "category_id",
+    }
 )
 
 #: Products locked and rewritten per transaction by the bulk paths.

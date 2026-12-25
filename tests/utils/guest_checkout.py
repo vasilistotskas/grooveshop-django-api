@@ -68,7 +68,12 @@ class GuestCheckout:
         )
 
     def order(self, **choices) -> Order:
-        return CheckoutService.create_order_from_cart(**self.request(**choices))
+        return self.order_of(self.request(**choices))
+
+    @staticmethod
+    def order_of(request: dict) -> Order:
+        """The order of a :meth:`request` built earlier, sent now."""
+        return CheckoutService.create_order_from_cart(**request)
 
     def reserve(self) -> list:
         """What the storefront does before every order."""

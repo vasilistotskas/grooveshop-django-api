@@ -278,12 +278,14 @@ dispatch of its own, with an id of its own.
   by the purchase, a rejected withdrawal, the admin's resend and the daily
   sweep, reads `delivered_at` and sends under a lock on the card. It skips a
   card that may not be mailed (`GiftCardQuerySet.mailable`: blocked, expired,
-  empty, without a recipient, or its payment in dispute), whatever queued it.
+  empty, without a recipient, or on hold for a dispute), whatever queued it.
   Every day the sweep queues the cards that are due and not sent
   (`GiftCardQuerySet.due_for_delivery`: mailable, and either bought or given a
   delivery date, which has come), so a delivery that sent nothing because gift
   cards were off, the mail failed or the task was lost is made again. A card
-  staff issued without a date is not due: they send it with the resend.
+  staff issued without a date is not due: they send it with the resend. A card
+  whose address refused it three times in a row is no longer due either, and
+  staff are told ([`docs/emails/types.md`](emails/types.md)).
 
 ## One sweep at a time
 

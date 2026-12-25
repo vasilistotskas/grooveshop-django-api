@@ -13,6 +13,7 @@ from django.core import mail
 from django.db import transaction
 from django.utils import timezone
 
+from giftcard import disputes
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.models import GiftCard, GiftCardPurchase
@@ -114,7 +115,7 @@ def test_an_unpaid_purchase_for_oneself_loses_the_recipient_too(account):
 def test_a_canceled_purchase_loses_whom_it_was_for(account):
     purchase = _purchase(buyer=account)
     GiftCardService.complete_purchase(purchase)
-    GiftCardService.lose_dispute(purchase, "dp_1")
+    disputes.lose_dispute(purchase, "dp_1")
     purchase.refresh_from_db()
     assert purchase.status == GiftCardPurchaseStatus.CANCELED
 
@@ -122,6 +123,22 @@ def test_a_canceled_purchase_loses_whom_it_was_for(account):
 
     purchase.refresh_from_db()
     assert _details(purchase) == (True, False, False, False, "")
+
+
+def test_what_staff_wrote_of_a_dispute_is_cleared(account):
+    purchase = _purchase(buyer=account)
+    GiftCardService.complete_purchase(purchase)
+    disputes.open_dispute(purchase, "dp_1")
+    purchase.disputes.update(close_reason="Maria called", closed_by_id=7)
+
+    anonymise_and_delete_user(account)
+
+    dispute = purchase.disputes.get()
+    assert (dispute.dispute_id, dispute.close_reason, dispute.closed_by_id) == (
+        "dp_1",
+        "",
+        7,
+    )
 
 
 def test_a_payment_after_the_erasure_names_nobody_who_left(account):

@@ -178,7 +178,8 @@ ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 300
 # and a pending email verification can be pointed at a corrected address
 # (``POST .../account/email``) at most ``..._SUPPORTS_CHANGE`` times — the
 # typo at signup would otherwise strand the visitor on a code that is going
-# to someone else's inbox. Both are allauth's own quotas, not custom views.
+# to someone else's inbox. Both are allauth's own quotas. Each new code lives
+# its full time (``user.code_resend``).
 ACCOUNT_LOGIN_BY_CODE_SUPPORTS_RESEND = 3
 ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND = 3
 ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_CHANGE = 2

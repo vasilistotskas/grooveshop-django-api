@@ -4,8 +4,10 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
-from django.db.models import Model
+from django.db.models import CharField, Model
 from django.utils.text import slugify
+
+from core.greeklish import greek_to_greeklish
 
 
 def default_random_string_generator(size: int = 5) -> str:
@@ -26,13 +28,24 @@ class SlugifyConfig:
     )
 
 
+def _cut(slug: str, length: int) -> str:
+    return slug[:length].rstrip("-")
+
+
 def unique_slugify(config: SlugifyConfig) -> str:
-    base_slug = slugify(getattr(config.instance, config.title_field, ""))
+    """Give the instance a free slug made from its title, and return it. It
+    fits its field: a Greek letter can be two Latin ones ("ξ" is "ks")."""
+    ModelClass: type[Model] = type(config.instance)
+    slug_field = ModelClass._meta.get_field(config.slug_field)
+    assert isinstance(slug_field, CharField) and slug_field.max_length
+    longest = slug_field.max_length
+    # ``slugify`` drops what is not ASCII: "Κούπα 12" would be "12".
+    title = getattr(config.instance, config.title_field, None) or ""
+    base_slug = slugify(greek_to_greeklish(title))
     if base_slug == config.invalid_slug or not base_slug:
         base_slug = f"{config.invalid_slug}-{config.random_string_generator(config.size)}"
 
-    ModelClass: type[Model] = type(config.instance)
-    slug = base_slug
+    slug = _cut(base_slug, longest)
     attempt = 0
 
     while attempt < config.max_attempts:
@@ -41,7 +54,8 @@ def unique_slugify(config: SlugifyConfig) -> str:
             setattr(config.instance, config.slug_field, slug)
             return slug
 
-        slug = f"{base_slug}-{config.random_string_generator(config.size)}"
+        ending = f"-{config.random_string_generator(config.size)}"
+        slug = _cut(base_slug, longest - len(ending)) + ending
         attempt += 1
 
     raise ValidationError(

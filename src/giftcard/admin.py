@@ -5,9 +5,10 @@ from decimal import Decimal
 from django import forms
 from django.contrib import admin, messages
 from django.db import transaction
-from django.db.models import Prefetch, Sum
+from django.db.models import Prefetch, QuerySet, Sum
 from django.http import Http404, HttpRequest, HttpResponse
 from django.urls import reverse
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from unfold.contrib.filters.admin import (
@@ -22,6 +23,8 @@ from unfold.forms import BaseDialogForm
 from unfold.sections import TableSection
 from unfold.widgets import (
     UnfoldAdminDecimalFieldWidget,
+    UnfoldAdminRadioSelectWidget,
+    UnfoldAdminSelectWidget,
     UnfoldAdminTextInputWidget,
 )
 
@@ -30,14 +33,16 @@ from admin.datasets import RelatedDatasetAdmin
 from admin.displays import change_link, choice_label, money
 from admin.export import ExportActionMixin
 from admin.responses import hx_redirect
-from giftcard import tasks
+from giftcard import delivery, disputes, staff_limits, tasks
 from giftcard.enum import (
+    GiftCardDisputeStatus,
     GiftCardStatus,
     GiftCardTransactionKind,
     GiftCardWithdrawalStatus,
 )
 from giftcard.models import (
     GiftCard,
+    GiftCardDispute,
     GiftCardPurchase,
     GiftCardTransaction,
     GiftCardWithdrawal,
@@ -47,6 +52,7 @@ from giftcard.withdrawals import (
     GiftCardWithdrawalService,
     GiftCardWithdrawalStatusError,
 )
+from order.enum.dispute import DisputeReading
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -78,10 +84,10 @@ def _check_issue_limit(request, amount: Decimal) -> None:
     total is read under the staff member's lock, which the surrounding
     transaction (the admin's changeform, or the adjustment) holds until the
     row is written."""
-    if GiftCardService.over_staff_limit(request.user, amount):
+    if staff_limits.over_staff_limit(request.user, amount):
         _refuse_over_limit(request, amount)
         raise forms.ValidationError(_over_limit_message())
-    if GiftCardService.over_daily_limit(request.user, amount):
+    if staff_limits.over_daily_limit(request.user, amount):
         _refuse_over_limit(request, amount)
         raise forms.ValidationError(_over_daily_limit_message())
 
@@ -92,11 +98,11 @@ def _above_limit_note(user, amount: Decimal) -> str:
     (``created_by``) and in the admin log. Read under the lock
     :func:`_check_issue_limit` took, before the row is written."""
     note = ""
-    limit = GiftCardService.staff_issue_limit()
+    limit = staff_limits.issue_limit()
     if limit > 0 and amount > limit:
         note += f" [above the staff limit of {limit}, authorised by the owner]"
-    daily = GiftCardService.staff_daily_limit()
-    if GiftCardService.exceeds_daily_limit(user, amount):
+    daily = staff_limits.daily_limit()
+    if staff_limits.exceeds_daily_limit(user, amount):
         note += (
             f" [above the staff daily limit of {daily}, authorised by "
             "the owner]"
@@ -203,7 +209,7 @@ class GiftCardAdmin(BaseModelAdmin):
     )
     search_fields = ("code", "recipient_email", "issued_to__email")
     autocomplete_fields = ("issued_to",)
-    list_select_related = ("issued_to",)
+    list_select_related = ("issued_to", "purchase")
     list_sections = [TransactionsTableSection]
     change_form_datasets = [LedgerDataset]
     readonly_fields = (
@@ -211,7 +217,10 @@ class GiftCardAdmin(BaseModelAdmin):
         "code",
         "source",
         "purchase",
+        "hold",
         "delivered_at",
+        "delivery_refusals",
+        "delivery_failures",
         "created_at",
         "updated_at",
     )
@@ -228,6 +237,7 @@ class GiftCardAdmin(BaseModelAdmin):
                     "code",
                     "initial_value",
                     "status",
+                    "hold",
                     "expires_at",
                     "source",
                     "purchase",
@@ -246,6 +256,8 @@ class GiftCardAdmin(BaseModelAdmin):
                     "message",
                     "deliver_at",
                     "delivered_at",
+                    "delivery_refusals",
+                    "delivery_failures",
                 ),
             },
         ),
@@ -273,6 +285,8 @@ class GiftCardAdmin(BaseModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if change:
+            if "recipient_email" in form.changed_data:
+                delivery.forget(obj)
             super().save_model(request, obj, form, change)
             return
         # Admin-issued card: route through the service so the code and
@@ -323,12 +337,25 @@ class GiftCardAdmin(BaseModelAdmin):
         label={
             GiftCardStatus.ACTIVE: "success",
             GiftCardStatus.DISABLED: "danger",
+            GiftCardDisputeStatus.OPEN: "warning",
         },
     )
     def status_label(self, obj):
         if obj.status == GiftCardStatus.ACTIVE and obj.is_expired:
             return GiftCardStatus.DISABLED, _("Expired")
+        if obj.status == GiftCardStatus.ACTIVE and obj.is_on_hold:
+            return GiftCardDisputeStatus.OPEN, _("On hold")
         return obj.status, obj.get_status_display()
+
+    @display(description=_("On hold"))
+    def hold(self, obj):
+        if not obj.is_on_hold:
+            return None
+        return _(
+            "The payment that bought this card is in dispute, so the card "
+            "cannot be used to pay. If you win the dispute it works again; "
+            "if you lose it, the card is voided."
+        )
 
     @action(
         description=_("Adjust balance"),
@@ -363,14 +390,14 @@ class GiftCardAdmin(BaseModelAdmin):
                     ),
                     messages.ERROR,
                 )
-            elif amount > 0 and GiftCardService.over_staff_limit(
+            elif amount > 0 and staff_limits.over_staff_limit(
                 request.user, amount
             ):
                 _refuse_over_limit(request, amount)
                 self.message_user(
                     request, _over_limit_message(), messages.ERROR
                 )
-            elif amount > 0 and GiftCardService.over_daily_limit(
+            elif amount > 0 and staff_limits.over_daily_limit(
                 request.user, amount
             ):
                 _refuse_over_limit(request, amount)
@@ -451,8 +478,9 @@ class GiftCardAdmin(BaseModelAdmin):
     def resend_delivery(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        if GiftCard.objects.mailable().filter(pk=object_id).exists():
-            GiftCard.objects.filter(pk=object_id).update(delivered_at=None)
+        card = GiftCard.objects.mailable().filter(pk=object_id).first()
+        if card is not None:
+            delivery.start_again(card)
             dispatch_on_commit(tasks.deliver_gift_card_email, [object_id])
             self.message_user(
                 request, _("Delivery email queued."), messages.SUCCESS
@@ -507,6 +535,90 @@ class GiftCardTransactionAdmin(ExportActionMixin, BaseModelAdmin):
         return False
 
 
+class DisputeChoiceField(forms.ModelChoiceField):
+    """An open dispute, with what its provider says of it."""
+
+    def __init__(
+        self,
+        queryset: QuerySet[GiftCardDispute],
+        readings: dict[int, DisputeReading],
+    ):
+        self.readings = readings
+        super().__init__(
+            queryset,
+            label=_("Dispute"),
+            empty_label=None,
+            widget=UnfoldAdminSelectWidget,
+        )
+
+    def label_from_instance(self, obj):
+        return gettext("%(dispute)s, your payment provider says: %(state)s") % {
+            "dispute": obj.dispute_id,
+            "state": self.readings[obj.pk].label,
+        }
+
+
+class CloseDisputeForm(BaseDialogForm):
+    """How an open dispute ended, for a provider's report that never came. It
+    asks the provider first and shows what it says."""
+
+    dispute = DisputeChoiceField(GiftCardDispute.objects.none(), {})
+    outcome = forms.ChoiceField(
+        label=_("How it ended"),
+        choices=[
+            (
+                GiftCardDisputeStatus.WON,
+                _("In the store's favour: the card can be used again"),
+            ),
+            (
+                GiftCardDisputeStatus.LOST,
+                _("Against the store: the card is voided for good"),
+            ),
+        ],
+        widget=UnfoldAdminRadioSelectWidget,
+    )
+    reason = forms.CharField(
+        label=_("Reason"),
+        max_length=255,
+        widget=UnfoldAdminTextInputWidget,
+        help_text=_("Kept with the dispute, for your team."),
+    )
+
+    def __init__(self, request, object_id=None, *args, **kwargs):
+        super().__init__(request, object_id, *args, **kwargs)
+        still_open = GiftCardDispute.objects.filter(
+            purchase_id=object_id, status=GiftCardDisputeStatus.OPEN
+        ).select_related("purchase")
+        # Asked once for each request: the dialog shows it, and the save
+        # judges by it.
+        self.readings = {
+            dispute.pk: disputes.read_from_provider(dispute)
+            for dispute in still_open
+        }
+        self.fields["dispute"] = DisputeChoiceField(still_open, self.readings)
+
+
+class DisputeDatasetAdmin(RelatedDatasetAdmin):
+    parent_field = "purchase"
+    list_display = (
+        "dispute_id",
+        "status",
+        "opened_at",
+        "closed_at",
+        "closed_by",
+        "close_reason",
+        "provider_said",
+    )
+    staff_actor_fields = ("closed_by",)
+
+
+class DisputeDataset(BaseDataset):
+    model = GiftCardDispute
+    model_admin = DisputeDatasetAdmin
+    title = _("Payment disputes")
+    tab = True
+
+
 @admin.register(GiftCardPurchase)
 class GiftCardPurchaseAdmin(BaseModelAdmin):
     list_display = (
@@ -515,11 +627,16 @@ class GiftCardPurchaseAdmin(BaseModelAdmin):
         "buyer_email",
         "recipient_email",
         "status",
+        "payment_dispute",
         "created_at",
     )
+    readonly_fields = ("payment_dispute", "disputed_at", "used_value")
+    change_form_datasets = [DisputeDataset]
+    actions_detail = ["close_dispute"]
     date_hierarchy = "created_at"
     list_filter = (
         "status",
+        "dispute_status",
         ("created_at", RangeDateTimeFilter),
     )
     search_fields = ("uuid", "buyer_email", "recipient_email", "payment_id")
@@ -534,6 +651,75 @@ class GiftCardPurchaseAdmin(BaseModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    @display(description=_("Payment dispute"))
+    def payment_dispute(self, obj):
+        return obj.get_dispute_status_display() or None
+
+    @display(description=_("Used on orders"), formatting="price")
+    def used_value(self, obj):
+        """What a dispute lost would cost the store."""
+        return money(GiftCardWithdrawalService.facts(obj).used)
+
+    def has_close_dispute_permission(self, request, object_id=None):
+        """Whoever may refund an order, while a dispute stands open. Nothing
+        else of a purchase is edited here."""
+        return (
+            object_id is not None
+            and request.user.has_perm("order.change_order")
+            and GiftCardDispute.objects.filter(
+                purchase_id=object_id, status=GiftCardDisputeStatus.OPEN
+            ).exists()
+        )
+
+    @action(
+        description=_("Close the dispute"),
+        permissions=["close_dispute"],
+        icon="gavel",
+        dialog=ActionDialog(
+            title=_("Close the dispute"),
+            description=_(
+                "Only when the dispute has ended and this page still shows it "
+                "open: normally your payment provider's report closes it by "
+                "itself. Check its dashboard first. If the dispute is not "
+                "over and you release the card, what is spent from it can be "
+                "lost."
+            ),
+            form_class=CloseDisputeForm,
+        ),
+    )
+    def close_dispute(
+        self, request: HttpRequest, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        dispute = form.cleaned_data["dispute"]
+        outcome = GiftCardDisputeStatus(form.cleaned_data["outcome"])
+        said = form.readings[dispute.pk]
+        try:
+            with transaction.atomic():
+                disputes.close_by_staff(
+                    dispute,
+                    outcome=outcome,
+                    reason=form.cleaned_data["reason"],
+                    provider_said=said,
+                    user=request.user,
+                )
+                # Not the reason: it can name the buyer, and this log is not
+                # erased with them.
+                note = (
+                    f"Closed payment dispute {dispute.dispute_id} as "
+                    f"{outcome}; the provider said: {said}"
+                )
+                purchase = dispute.purchase
+                self.log_change(request, purchase, note)
+                for card in purchase.gift_cards.all():
+                    self.log_change(request, card, note)
+        except disputes.GiftCardDisputeError as error:
+            messages.error(request, str(error.message))
+        else:
+            messages.success(request, _("The dispute is closed."))
+        return hx_redirect(
+            reverse("admin:giftcard_giftcardpurchase_change", args=[object_id])
+        )
 
 
 class RejectGiftCardWithdrawalForm(BaseDialogForm):
@@ -639,7 +825,7 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
     @display(description=_("Used on orders"), formatting="price")
     def used_value(self, obj):
         facts = GiftCardWithdrawalService.facts(obj.purchase)
-        return money(facts.spent - facts.returned)
+        return money(facts.used)
 
     @display(description=_("Removed by staff"), formatting="price")
     def removed_by_staff(self, obj):

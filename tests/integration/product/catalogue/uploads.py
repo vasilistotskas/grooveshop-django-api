@@ -10,7 +10,7 @@ from django.core.files.base import ContentFile
 from openpyxl import Workbook
 
 from product.catalogue import imports
-from product.models import CatalogueImport, CatalogueImportRow
+from product.models import CatalogueImport, CatalogueImportRow, CatalogueJob
 
 
 def csv_file(
@@ -40,16 +40,26 @@ def saved(workbook: Workbook) -> bytes:
     return content.getvalue()
 
 
-def uploaded(
-    user, content: bytes, *, may_set_cost: bool = False
-) -> CatalogueImport:
-    """The import of *content*, checked."""
-    job = imports.request_import(
+def requested(user, content: bytes, **choices: Any) -> CatalogueJob:
+    """The import of *content*, not checked yet. The choices are those the
+    upload page starts with."""
+    return imports.request_import(
         user,
         ContentFile(content, name="upload"),
-        may_set_cost=may_set_cost,
-        language="en",
+        **{
+            "may_set_cost": False,
+            "language": "en",
+            "publish_new": False,
+            "create_names": True,
+            "create_structure": False,
+            **choices,
+        },
     )
+
+
+def uploaded(user, content: bytes, **choices: Any) -> CatalogueImport:
+    """The import of *content*, checked."""
+    job = requested(user, content, **choices)
     assert imports.check(job.pk) is True
     return CatalogueImport.objects.select_related("job").get(job=job)
 

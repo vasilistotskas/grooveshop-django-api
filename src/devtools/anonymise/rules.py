@@ -475,6 +475,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
         },
     ),
     "giftcard.GiftCardTransaction": _scrub_all(description=Kind.TEXT),
+    "giftcard.GiftCardDispute": _scrub_all(close_reason=Kind.FREE_TEXT),
     "giftcard.GiftCardWithdrawal": _scrub_all(
         full_name=Kind.FULL_NAME,
         email=Kind.EMAIL,
@@ -558,6 +559,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "product.CatalogueJob": Delete(),
     "product.CatalogueImport": Delete(),
     "product.CatalogueImportRow": Delete(),
+    "product.CatalogueImportName": Delete(),
     # A photo's file name can hold its person's name.
     "user.PhotoRemoval": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),

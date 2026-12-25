@@ -156,9 +156,9 @@ price.
 
 | Path | How it records | Source |
 |---|---|---|
-| `Product.save()` touching price, markdown or VAT, or taking the product on or off sale | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; takes no lock of its own (constraint-guarded) | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
+| `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), or taking the product on or off sale | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; takes no lock of its own (constraint-guarded) | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
 | The admin's "Apply custom discount" and "Clear discount" bulk actions | save each product in pk order (never `update()`), so the save path above runs for every row | `src/product/services.py: ProductService.set_discount, clear_discount` |
-| A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes` |
+| A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes`, `create_product` |
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
 | An unconditional automatic promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
@@ -293,8 +293,13 @@ live model code. What it cannot know:
 - automatic promotions (`Promotion` has no history): one already running is
   picked up by the next nightly sweep, with its start recorded then.
 
-`product` `0090_spells_off_sale` marks the time off sale in the spells written
-before they recorded it (0089 adds the column): it cuts a spell where
+A release that changes which promotions a price counts records every product's
+price again by itself: its migration (`tenant.migration_helpers.queue_price_run`,
+first in `promotion` `0010_price_run`) leaves one `reevaluate_price_episodes` per
+store in `DeferredDispatch`, due 15 minutes later.
+
+`product` `0091_spells_off_sale` marks the time off sale in the spells written
+before they recorded it (0090 adds the column): it cuts a spell where
 `HistoricalProduct` says the product went on or off sale, so the parts cover
 the spell they came from, and replays a reduction such a product announces
 through `evaluate_reduction`. The time before the oldest history row takes the

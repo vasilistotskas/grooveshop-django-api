@@ -23,6 +23,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 from djmoney.money import Money
 
+from giftcard import staff_limits
 from giftcard.factories import GiftCardFactory
 from giftcard.models import (
     GiftCard,
@@ -71,7 +72,7 @@ def _issue(user, amount):
 
 
 def _added(user) -> Decimal:
-    return GiftCardService.issued_by_in_last_day(user)
+    return staff_limits.issued_by_in_last_day(user)
 
 
 class TestTheDailyTotal:
@@ -235,10 +236,8 @@ def test_two_requests_cannot_both_pass_on_the_same_total():
         try:
             barrier.wait()
             with transaction.atomic():
-                GiftCardService.lock_staff_issuing(staff)
-                refused = GiftCardService.exceeds_daily_limit(
-                    staff, Decimal(600)
-                )
+                staff_limits.lock_staff_issuing(staff)
+                refused = staff_limits.exceeds_daily_limit(staff, Decimal(600))
                 # The window between reading the total and writing the row.
                 time.sleep(0.5)
                 if not refused:
@@ -257,4 +256,4 @@ def test_two_requests_cannot_both_pass_on_the_same_total():
             thread.join()
 
     assert sorted(outcomes) == [False, True]
-    assert GiftCardService.issued_by_in_last_day(staff) == Decimal("600.00")
+    assert staff_limits.issued_by_in_last_day(staff) == Decimal("600.00")

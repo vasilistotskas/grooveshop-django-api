@@ -45631,6 +45631,11 @@ components:
           - $ref: '#/components/schemas/GiftCardStatusEnum'
           readOnly: true
           title: Κατάσταση
+        onHold:
+          type: boolean
+          description: Η πληρωμή με την οποία αγοράστηκε η κάρτα είναι σε αμφισβήτηση,
+            οπότε η κάρτα δεν μπορεί να πληρώσει μέχρι να κερδηθεί η αμφισβήτηση.
+            Το υπόλοιπό της διατηρείται.
         expiresAt:
           type: string
           format: date-time
@@ -45718,6 +45723,15 @@ components:
           nullable: true
         isRedeemable:
           type: boolean
+        reason:
+          type: string
+          description: 'Γιατί η κάρτα δεν μπορεί να πληρώσει, μόνο όταν το isRedeemable
+            είναι false: gift_card_on_hold (η πληρωμή με την οποία αγοράστηκε είναι
+            σε αμφισβήτηση· το υπόλοιπο διατηρείται) ή gift_card_not_redeemable. Το
+            ταμείο αρνείται την κάρτα με την ίδια τιμή.'
+        detail:
+          type: string
+          description: Ο λόγος ως πρόταση για εμφάνιση στον πελάτη.
       required:
       - balance
       - code
@@ -45800,6 +45814,7 @@ components:
             * `viva_wallet` - viva_wallet
       required:
       - amount
+      - legalDocuments
       - recipientEmail
     GiftCardPurchaseResponse:
       type: object

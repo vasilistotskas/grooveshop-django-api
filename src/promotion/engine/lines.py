@@ -336,12 +336,6 @@ class _Split:
         amounts = [
             index for index in used if self.claims[index].limit is not None
         ]
-        # What a line still lacks of its floor comes from the only amount that
-        # covers it first, and then from the rest in order.
-        lacks = {
-            line: max(ZERO, self.floor[line] - (self.values[line] - left[line]))
-            for line in left
-        }
         given: dict[int, Shares] = {
             index: {
                 line: ZERO
@@ -350,50 +344,96 @@ class _Split:
             }
             for index in amounts
         }
-        covering = {
-            line: sum(line in given[index] for index in amounts)
+        # What a line still lacks of its floor comes first. Every amount then
+        # gives the rest by what it covers of each.
+        lacks = {
+            line: max(ZERO, self.floor[line] - (self.values[line] - left[line]))
             for line in left
         }
-        for only_here in (True, False):
-            for index in amounts:
-                claim = self.claims[index]
-                assert claim.limit is not None
-                wanted = {
-                    line: min(
-                        lacks[line],
-                        claim.wants[line] - given[index][line],
-                        left[line],
-                    )
-                    if only_here == (covering[line] == 1)
-                    else ZERO
-                    for line in given[index]
-                }
-                more = allocate_capped(
-                    claim.limit - sum(given[index].values(), ZERO),
-                    wanted,
-                    wanted,
-                )
-                for line, amount in more.items():
-                    given[index][line] += amount
-                    left[line] -= amount
-                    lacks[line] -= amount
+        lacked = dict(lacks)
+        self._give(given, lacks)
+        for line, amount in lacks.items():
+            left[line] -= lacked[line] - amount
+        self._give(given, left)
         for index in amounts:
-            claim = self.claims[index]
-            assert claim.limit is not None
-            had = given[index]
-            room = {
-                line: min(claim.wants[line], left[line] + had[line])
-                for line in had
-            }
-            more = _spread(
-                claim.limit - sum(had.values(), ZERO), claim, room, had
-            )
-            shares[index] = _add(had, more)
-            for line, amount in more.items():
-                left[line] -= amount
+            shares[index] = given[index]
         return all(
             self.values[line] - left[line] >= self.floor[line] for line in left
         )
+
+    def _give(
+        self, given: Mapping[int, Shares], room: dict[int, Decimal]
+    ) -> None:
+        """Put on the lines all the amounts of *given* can within *room*,
+        each in turn. What one cannot place goes where another gave, which
+        gives as much elsewhere; no line loses any of what it has."""
+        for index, had in given.items():
+            claim = self.claims[index]
+            more = _spread(
+                self._rest(given, index),
+                claim,
+                {
+                    line: min(claim.wants[line], room[line] + had[line])
+                    for line in had
+                },
+                had,
+            )
+            for line, amount in more.items():
+                had[line] += amount
+                room[line] -= amount
+        for index in given:
+            while self._rest(given, index) > 0 and self._pass_on(
+                index, given, room
+            ):
+                pass
+
+    def _rest(self, given: Mapping[int, Shares], index: int) -> Decimal:
+        limit = self.claims[index].limit
+        assert limit is not None
+        return limit - sum(given[index].values(), ZERO)
+
+    def _pass_on(
+        self,
+        giver: int,
+        given: Mapping[int, Shares],
+        room: dict[int, Decimal],
+    ) -> bool:
+        """Let *giver* give more through the fewest others: it takes over what
+        one of them gave a line, which gives that to a next line, up to one
+        with *room*. Whether there was such a way."""
+        #: Amount -> (who takes over from it, on which line).
+        came: dict[int, tuple[int, int] | None] = {giver: None}
+        queue = [giver]
+        for index in queue:
+            for line, amount in given[index].items():
+                spare = self.claims[index].wants[line] - amount
+                if spare <= 0:
+                    continue
+                if room[line] <= 0:
+                    for other in given:
+                        if other not in came and given[other].get(line, ZERO):
+                            came[other] = (index, line)
+                            queue.append(other)
+                    continue
+                steps = []
+                at = index
+                moved = min(spare, room[line], self._rest(given, giver))
+                while (step := came[at]) is not None:
+                    taker, over = step
+                    moved = min(
+                        moved,
+                        given[at][over],
+                        self.claims[taker].wants[over] - given[taker][over],
+                    )
+                    steps.append((at, taker, over))
+                    at = taker
+                room[line] -= moved
+                given[index][line] += moved
+                for loser, taker, over in steps:
+                    given[loser][over] -= moved
+                    given[taker][over] += moved
+                return True
+        return False
 
 
 def _spread(

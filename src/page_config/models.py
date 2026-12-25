@@ -197,7 +197,7 @@ class ContentPageTranslation(  # ty: ignore[incompatible-method-override]
         verbose_name = _("Content Page Translation")
         verbose_name_plural = _("Content Page Translations")
 
-    class MeiliMeta:
+    class MeiliMeta(IndexMixin.MeiliMeta):
         displayed_fields = ("id", "slug", "title", "body", "language_code")
         searchable_fields = (
             "title",

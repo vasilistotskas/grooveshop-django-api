@@ -423,6 +423,8 @@ class Product(
     objects: ProductManager = ProductManager()
     #: The name in the current language, a translated field.
     name: str
+    #: What the next history row says of its save (simple-history).
+    _change_reason: str
     images: RelatedManager[ProductImage]
     product_attributes: RelatedManager[ProductAttribute]
     favourited_by: RelatedManager[ProductFavourite]

@@ -12,7 +12,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from meili.batching import _collector
-from product.catalogue import imports
+from product.catalogue import imports, locks
 from product.catalogue.imports import NotNow
 from product.models import CatalogueImport, CatalogueJob, Product
 from tests.integration.product.catalogue.test_import_apply import (
@@ -35,7 +35,7 @@ SECONDS = 10
 
 @pytest.mark.django_db(transaction=True)
 def test_a_product_that_stays_locked(owner, monkeypatch):
-    monkeypatch.setattr(imports, "LOCK_WAIT_MS", 200)
+    monkeypatch.setattr(locks, "LOCK_WAIT_MS", 200)
     for sku in "abc":
         product(sku)
     this = uploaded(owner, file_of(*(line(sku, mpn="M") for sku in "abc")))

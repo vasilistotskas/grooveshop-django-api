@@ -17405,6 +17405,9 @@ msgstr "Η κάρτα δεν μπορεί πια να χρησιμοποιηθε
 msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
 msgstr "Η κάρτα ακυρώνεται αυτόματα αν χαθεί η αμφισβήτηση· σκεφτείτε να την απενεργοποιήσετε τώρα."
 
+msgid "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
+msgstr "Η κάρτα δεν στάλθηκε: είναι μπλοκαρισμένη, έχει λήξει ή είναι άδεια, δεν έχει email παραλήπτη ή η πληρωμή της αμφισβητείται."
+
 msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
 msgstr "Η κάρτα ακυρώθηκε όταν επιστράφηκε ολόκληρη η αγορά, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
 

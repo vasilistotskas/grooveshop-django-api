@@ -249,10 +249,13 @@ def test_staff_are_told_a_disputed_card_was_not_sent():
     card.refresh_from_db()
     GiftCardService.open_dispute(card.purchase, "dp_1")
 
-    assert _resend(card) == [
+    told = _resend(card)
+
+    refusal = (
         "The card was not sent: it is blocked, expired or empty, it has no "
         "recipient email, or its payment is in dispute."
-    ]
+    )
+    assert told == [refusal]
     assert _sent_to_friend() == 0
     sent_at = card.delivered_at
     card.refresh_from_db()

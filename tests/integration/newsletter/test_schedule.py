@@ -9,13 +9,19 @@ from unittest.mock import patch
 import pytest
 from django.core import mail
 from django.forms import ValidationError
+from django.test import RequestFactory
 
+from admin.dashboard.store.alerts import StoreAlerts
 from emails.models import EmailSwitch
 from emails.send import send_email
 from newsletter import sending
 from newsletter.admin import ScheduleForm
-from newsletter.emails import NOT_STARTED_KEY
-from newsletter.models import CampaignRecipient, NewsletterCampaign
+from newsletter.emails import NOT_STARTED_ADVICE, NOT_STARTED_KEY
+from newsletter.models import (
+    CampaignRecipient,
+    NewsletterCampaign,
+    NotStartedReason,
+)
 from newsletter.sending import Refusal, SendRefused
 from newsletter.tasks import queue_due_campaigns, tell_campaign_not_started
 from tests.integration.newsletter.conftest import (
@@ -348,3 +354,19 @@ class TestTheStoresTime:
             form.fields["when"].clean(typed)
         assert refused.value.code == "ambiguous_timezone"
         assert not form.is_valid()
+
+
+def test_the_dashboard_says_what_did_not_start(topic, sender):
+    """Until somebody edits, sends or schedules it."""
+    campaign_of(topic, name="Untouched")
+    campaign_of(topic, name="Summer", not_started_reason="MISSED")
+    request = RequestFactory().get("/admin/")
+    request.user = sender
+
+    alerts = StoreAlerts(request).get_context_data()["alerts"]
+
+    [found] = [each for each in alerts if each["icon"] == "event_busy"]
+    advice = str(NOT_STARTED_ADVICE[NotStartedReason.MISSED])
+    assert "Summer" in str(found["title"])
+    assert advice in str(found)
+    assert "?status__exact=DRAFT" in str(found)

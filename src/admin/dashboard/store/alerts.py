@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from django.db.models import Max, Min
+from django.db.models import Max, Min, Q
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from unfold.components import register_component
@@ -87,62 +87,57 @@ class StoreAlerts(DashboardWidget):
         if self.request.user.has_perm("emails.view_emailsuppression"):
             alerts += self._suppressed_inboxes()
         if self.request.user.has_perm("newsletter.send_campaign"):
-            alerts += self._paused_campaigns()
-            alerts += self._unstarted_campaigns()
+            alerts += self._stopped_campaigns()
         if self.request.user.has_perm("product.change_product"):
             alerts += self._products_without_manufacturer()
         return {"alerts": alerts}
 
-    def _paused_campaigns(self) -> list[dict[str, Any]]:
-        """The campaigns something other than the store's team paused. The
-        mail about it (``team.campaign_paused``) does not arrive when the
-        provider refuses the store's mail, so it is said here too."""
+    def _stopped_campaigns(self) -> list[dict[str, Any]]:
+        """The campaigns something other than the store's team paused, and the
+        scheduled ones that did not start and nobody has touched since. The
+        mail about them (``team.campaign_paused``,
+        ``team.campaign_not_started``) does not arrive when the provider
+        refuses the store's mail, so it is said here too."""
         campaigns = changelist_link(
-            self.request,
-            "newsletter.NewsletterCampaign",
-            f"status__exact={NewsletterCampaign.Status.PAUSED}",
+            self.request, "newsletter.NewsletterCampaign"
         )
         if campaigns is None:
             return []
-        return [
-            alert(
-                "warning",
-                "pause_circle",
-                _("The campaign %(campaign)s is paused")
-                % {"campaign": campaign},
-                f"{campaign.get_pause_reason_display()}. "
-                f"{PAUSE_ADVICE[PauseReason(campaign.pause_reason)]}",
-                link=(campaigns, _("Open the campaigns")),
-            )
-            for campaign in NewsletterCampaign.objects.filter(
-                status=NewsletterCampaign.Status.PAUSED
-            ).exclude(pause_reason=PauseReason.STAFF)
-        ]
-
-    def _unstarted_campaigns(self) -> list[dict[str, Any]]:
-        """The scheduled campaigns that did not start and nobody has touched
-        since. Said here too, as :meth:`_paused_campaigns`."""
-        campaigns = changelist_link(
-            self.request,
-            "newsletter.NewsletterCampaign",
-            f"status__exact={NewsletterCampaign.Status.DRAFT}",
+        paused = Q(status=NewsletterCampaign.Status.PAUSED) & ~Q(
+            pause_reason=PauseReason.STAFF
         )
-        if campaigns is None:
-            return []
-        return [
-            alert(
-                "warning",
-                "event_busy",
-                _("The campaign %(campaign)s did not start")
-                % {"campaign": campaign},
-                f"{campaign.get_not_started_reason_display()}. "
-                f"{NOT_STARTED_ADVICE[NotStartedReason(campaign.not_started_reason)]}",
-                link=(campaigns, _("Open the campaigns")),
+        unstarted = Q(status=NewsletterCampaign.Status.DRAFT) & ~Q(
+            not_started_reason=""
+        )
+        alerts = []
+        for campaign in NewsletterCampaign.objects.filter(paused | unstarted):
+            if campaign.status == NewsletterCampaign.Status.PAUSED:
+                icon, title = (
+                    "pause_circle",
+                    _("The campaign %(campaign)s is paused"),
+                )
+                reason = PauseReason(campaign.pause_reason)
+                advice = PAUSE_ADVICE[reason]
+            else:
+                icon, title = (
+                    "event_busy",
+                    _("The campaign %(campaign)s did not start"),
+                )
+                reason = NotStartedReason(campaign.not_started_reason)
+                advice = NOT_STARTED_ADVICE[reason]
+            alerts.append(
+                alert(
+                    "warning",
+                    icon,
+                    title % {"campaign": campaign},
+                    f"{reason.label}. {advice}",
+                    link=(
+                        f"{campaigns}?status__exact={campaign.status}",
+                        _("Open the campaigns"),
+                    ),
+                )
             )
-            for campaign in NewsletterCampaign.objects.filter(
-                status=NewsletterCampaign.Status.DRAFT
-            ).exclude(not_started_reason="")
-        ]
+        return alerts
 
     def _products_without_manufacturer(self) -> list[dict[str, Any]]:
         """Products on sale whose page cannot say who makes them.

@@ -3,6 +3,30 @@
 
 
 
+## v3.359.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): the earlier price leaves out the time a product was sold out (#1397) ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+* fix(product): the earlier price leaves out the time a product was sold out ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+* fix(product): a stock save with no stored row ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+* fix(product): a price saved while the last units sell is not refused, and a product's offers follow its price ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+### Chores
+
+* chore(product): the sold-out migration follows main's 0092 ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+### Documentation
+
+* docs: the README compiles the catalogues before the tests ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+### Performance improvements
+
+* perf(product): the price record reads the stored stock in the sale's one query ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
 ## v3.359.0 (2026-12-25)
 
 ### Bug fixes

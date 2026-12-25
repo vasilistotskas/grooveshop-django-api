@@ -38,7 +38,7 @@ import phonenumbers
 from django.conf import settings
 from django.db import connection
 
-from core.utils.redaction import phone_spans
+from core.utils.redaction import phone_spans, with_plain_spaces
 from devtools.anonymise.redaction import EMAIL_RE
 
 _IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
@@ -54,6 +54,9 @@ _SCANNED_TYPES = (
     "uuid",
     "ARRAY",
 )
+_JSON_TYPES = frozenset({"json", "jsonb"})
+#: A backslash with what it escapes, so an escaped backslash is read whole.
+_JSON_ESCAPE_RE = re.compile(r"\\(.)")
 _TOKEN_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]{5,}")
 #: A UUID, also one glued to a prefix (``offline_<uuid>``) or written
 #: without its dashes.
@@ -64,6 +67,7 @@ UUID_RE = re.compile(
 )
 # A shorter national number is too common a string to fail a refresh over.
 _MIN_PHONE_DIGITS = 8
+_NOT_DIGIT_RE = re.compile(r"\D+")
 _MIN_NAME_LENGTH = 7
 _MIN_NAME_PART = 3
 _CHUNK = 2000
@@ -82,6 +86,7 @@ def national_numbers(text: str) -> set[str]:
     """The national numbers ``text`` can be read as, parsed in each served
     region, so ``+30 69…`` and ``69…`` are one number and so are
     ``+357 99 123456``, ``99123456`` and ``35799123456``."""
+    text = with_plain_spaces(text)
     found: set[str] = set()
     for region in settings.PHONENUMBER_SERVED_REGIONS:
         try:
@@ -92,6 +97,16 @@ def national_numbers(text: str) -> set[str]:
         if len(national) >= _MIN_PHONE_DIGITS:
             found.add(national)
     return found
+
+
+def _holds_any(text: str, endings: set[str]) -> bool:
+    """Whether the digits of ``text``, whatever stands between them, hold one
+    of ``endings`` (each ``_MIN_PHONE_DIGITS`` long)."""
+    digits = _NOT_DIGIT_RE.sub("", text)
+    return any(
+        digits[start : start + _MIN_PHONE_DIGITS] in endings
+        for start in range(len(digits) - _MIN_PHONE_DIGITS + 1)
+    )
 
 
 @dataclass
@@ -144,15 +159,23 @@ class Canaries:
         generated one are the same string) and for what staging keeps. Each
         value is read as the scan reads a column, so an address, a number
         or a name inside a longer value ("ΑΦΟΙ Παππά, info@…") counts too.
+
+        libphonenumber is asked only about a value holding the last digits of
+        a replaced number: there are several values for each row, nearly all
+        names and ids, and asking about each took most of this method's time.
+        One missed that way is still searched for, so it can only refuse a
+        run, never hide a leak.
         """
         rest = copy.deepcopy(self)
+        endings = {phone[-_MIN_PHONE_DIGITS:] for phone in self.phones}
         for value in values:
             rest.emails -= {m.casefold() for m in EMAIL_RE.findall(value)}
             rest.ips -= set(_IPV4_RE.findall(value))
             rest.tokens.discard(value.strip().casefold())
-            for start, end in phone_spans(value):
-                rest.phones -= national_numbers(value[start:end])
-            rest.phones -= national_numbers(value)
+            if _holds_any(value, endings):
+                for start, end in phone_spans(value):
+                    rest.phones -= national_numbers(value[start:end])
+                rest.phones -= national_numbers(value)
             words = [_normalise_word(w) for w in _WORD_RE.findall(value)]
             for first, second in pairwise(words):
                 rest.names -= {f"{first} {second}", f"{second} {first}"}
@@ -257,6 +280,19 @@ def _columns(schema: str) -> dict[str, list[tuple[str, str]]]:
     return columns
 
 
+def _readable(value: str, data_type: str) -> str:
+    """A column's text as a person reads it.
+
+    JSON writes a line break or a tab as a backslash and a letter, and that
+    letter would join the word after it: ``\\nmaria@…`` is no address of maria.
+    """
+    if data_type not in _JSON_TYPES:
+        return value
+    return _JSON_ESCAPE_RE.sub(
+        lambda match: " " if match[1] in "bfnrt" else match[0], value
+    )
+
+
 def scan_schema(schema: str, canaries: Canaries) -> Counter[str]:
     """Search every scanned column of ``schema``; ``{where: hits}``."""
     results: Counter[str] = Counter()
@@ -268,10 +304,13 @@ def scan_schema(schema: str, canaries: Canaries) -> Counter[str]:
             cursor.execute(sql)
             while rows := cursor.fetchmany(_CHUNK):
                 for row in rows:
-                    for (column, _), value in zip(columns, row, strict=True):
+                    for (column, data_type), value in zip(
+                        columns, row, strict=True
+                    ):
                         if not value:
                             continue
-                        for kind, count in _hits(value, canaries).items():
+                        text = _readable(value, data_type)
+                        for kind, count in _hits(text, canaries).items():
                             results[f"{schema}.{table}.{column} ({kind})"] += (
                                 count
                             )

@@ -1,0 +1,13 @@
+kind: new
+area: sales
+audience: staff
+feature: staff_ai_access
+guide: /admin/getting-started/ai-apps
+requires:
+  - grooveshop-agent-gateway#309
+el:
+  title: Οι εφαρμογές AI προτείνουν αλλαγή κατάστασης και αριθμό αποστολής
+  body: Η εφαρμογή AI σας προτείνει να προχωρήσει μια παραγγελία ή να προστεθεί αριθμός αποστολής. Γίνεται μόνο όταν το εγκρίνει άτομο με τον κατάλληλο ρόλο, βλέποντας τι θα λάβει ο πελάτης. Ακυρώσεις και επιστροφές χρημάτων μένουν στο διαχειριστικό.
+en:
+  title: AI apps can propose order status moves and tracking numbers
+  body: Your AI app can propose moving an order forward or adding a tracking number. It happens only when a person with the right role approves it, seeing what reaches the customer. Cancellations and refunds stay in the admin.

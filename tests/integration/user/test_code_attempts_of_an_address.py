@@ -264,6 +264,28 @@ class TestPastTheLimit:
         assert _refused(_log_in(UNPROVEN))
         assert mail.outbox == []
 
+    @pytest.mark.parametrize("email", [NEW, HELD])
+    def test_an_unproven_account_corrects_to_no_such_address(self, email):
+        _account(UNPROVEN, verified=False)
+        token = _token(_log_in(UNPROVEN))
+        _use_up(email)
+        mail.outbox.clear()
+
+        assert _refused(_call("/account/email", {"email": email}, token))
+        assert mail.outbox == []
+
+    @pytest.mark.parametrize("email", [NEW, HELD])
+    def test_nor_has_its_code_sent_again(self, email):
+        _account(UNPROVEN, verified=False)
+        token = _token(_log_in(UNPROVEN))
+        corrected = _call("/account/email", {"email": email}, token)
+        assert corrected.status_code == status.HTTP_200_OK
+        _use_up(email)
+        mail.outbox.clear()
+
+        assert _refused(_call("/auth/email/verify/resend", token=token))
+        assert mail.outbox == []
+
     def test_a_customer_signs_in_as_ever(self):
         _account(CUSTOMER)
         _use_up(CUSTOMER)

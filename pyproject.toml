@@ -528,6 +528,7 @@ exclude = [
 include = [
     "src/asgi/**",
     "src/b2b/**",
+    "src/blog/**",
     "src/cart/**",
     "src/contact/**",
     "src/country/**",

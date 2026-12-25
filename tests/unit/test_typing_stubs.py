@@ -19,6 +19,13 @@ TYPINGS = Path(settings.BASE_DIR) / "typings"
 #: each list in file order. A class is its header, ``class <name>(...):`` over
 #: an ellipsis, then one ``<name>: <statement>`` for each statement of its body.
 COPIES = {
+    "django-stubs/forms/models.pyi": (
+        "django-stubs",
+        [],
+        [
+            "ModelForm: def _get_validation_exclusions(self) -> set[str]:\n    ..."
+        ],
+    ),
     "django-stubs/db/__init__.pyi": (
         "django-stubs",
         [

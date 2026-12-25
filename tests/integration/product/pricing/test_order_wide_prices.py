@@ -252,14 +252,14 @@ def test_a_run_killed_after_its_prices_leaves_them_to_be_reindexed(
     class Killed(BaseException):
         pass
 
-    def killed(**kwargs):
+    def killed(schema_name):
         raise Killed
 
     _ten_off_the_order()
     offer_sync.settle_marks(offer_sync.claim_pending())
     Product.objects.update(effective_price=Decimal("12.40"))
     with monkeypatch.context() as patched:
-        patched.setattr(offer_sync, "queue_refresh", killed)
+        patched.setattr(offer_sync, "_schedule", killed)
         with pytest.raises(Killed):
             offer_sync.refresh_catalogue()
 

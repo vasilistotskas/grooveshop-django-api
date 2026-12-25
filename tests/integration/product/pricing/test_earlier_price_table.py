@@ -499,7 +499,7 @@ class TestEveryProductIsRepriced:
         assert self._prices() == {Decimal("12.40")}
 
     def test_only_the_moved_ones_are_reindexed(self, two, monkeypatch):
-        """A batch at a time, each reindexed once it is recorded."""
+        """Recorded a batch at a time, and reindexed together after."""
         monkeypatch.setattr(offer_sync, "BATCH_SIZE", 1)
         ids = list(Product.objects.order_by("pk").values_list("pk", flat=True))
         with patch("product.signals.reindex_products_by_pk") as reindex:
@@ -511,7 +511,7 @@ class TestEveryProductIsRepriced:
             promotion.save()
             again = [call.args[0] for call in reindex.call_args_list]
 
-        assert [ids_ for ids_ in moved if ids_] == [{ids[0]}, {ids[1]}]
+        assert [ids_ for ids_ in moved if ids_] == [set(ids)]
         assert [ids_ for ids_ in again if ids_] == []
 
 

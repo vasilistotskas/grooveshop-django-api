@@ -223,8 +223,11 @@ def refresh_catalogue() -> int:
                 product_ids[start : start + BATCH_SIZE]
             )
             _add_marks({_PENDING_PRODUCTS_KEY: [str(pk) for pk in changed]})
-        queue_refresh(product_ids=changed)
         moved += len(changed)
+    if moved:
+        # Once, at the end: a run started before this one has settled its
+        # marks would go over the whole catalogue again.
+        _schedule(connection.schema_name)
     return moved
 
 

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import uuid
 from contextlib import contextmanager
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import ANY, Mock, patch
 
@@ -45,6 +45,7 @@ MINE_URL = reverse("giftcard:giftcard-mine")
 def _gift_cards(enabled: bool = True):
     values = {
         "GIFT_CARDS_ENABLED": enabled,
+        "GIFT_CARD_VALIDITY_DAYS": 1825,
         "GIFT_CARD_MIN_AMOUNT": 10,
         "GIFT_CARD_MAX_AMOUNT": 500,
     }
@@ -54,6 +55,10 @@ def _gift_cards(enabled: bool = True):
 
     with patch("extra_settings.models.Setting.get", side_effect=_get):
         yield
+
+
+def _at(now: datetime):
+    return patch("giftcard.services.timezone.now", return_value=now)
 
 
 @contextmanager
@@ -229,6 +234,54 @@ class TestPurchaseRefusals:
             "code": "gift_card_invalid_amount",
         }
         assert not GiftCardPurchase.objects.exists()
+
+    def test_a_delivery_date_the_card_would_not_live_to_see_is_refused(self):
+        """Valid for 1825 days, until 24/12/2031 12:00 in Athens; the last
+        daily sweep sure to come before that is a day earlier."""
+        with (
+            _gift_cards(),
+            _at(datetime(2026, 12, 25, 10, tzinfo=UTC)),
+        ):
+            response = _client().post(
+                PURCHASE_URL,
+                _purchase_body(
+                    buyer_email="b@example.com",
+                    deliver_at="2031-12-23T10:00:01Z",
+                ),
+                format="json",
+            )
+
+        assert response.status_code == 400
+        assert response.json() == {
+            "detail": (
+                "The gift card would expire before it is delivered. "
+                "Choose a delivery date up to 12/23/2031 noon."
+            ),
+            "reason": "gift_card_delivery_after_expiry",
+            "code": "gift_card_delivery_after_expiry",
+        }
+        assert not GiftCardPurchase.objects.exists()
+
+    def test_the_last_delivery_date_is_taken(self):
+        provider = Mock()
+        provider.process_payment.return_value = (False, {})
+        with (
+            _gift_cards(),
+            _stripe(provider),
+            _at(datetime(2026, 12, 25, 10, tzinfo=UTC)),
+        ):
+            _client().post(
+                PURCHASE_URL,
+                _purchase_body(
+                    buyer_email="b@example.com",
+                    deliver_at="2031-12-23T10:00:00Z",
+                ),
+                format="json",
+            )
+
+        assert GiftCardPurchase.objects.get().deliver_at == datetime(
+            2031, 12, 23, 10, tzinfo=UTC
+        )
 
     def test_provider_without_tenant_credentials_is_refused(self):
         provider = Mock()

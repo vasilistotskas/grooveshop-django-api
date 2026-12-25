@@ -167,6 +167,12 @@ These invariants need more than a table row. Each ends with its anchor.
   (`GiftCardService.lock_staff_issuing`), so two parallel requests cannot both
   pass
   - Anchor: `src/giftcard/services.py`, `src/giftcard/admin.py`
+- A gift card's delivery date is at least a day before the card expires
+  (`GiftCardService.validate_delivery_date`): the sweep that sends it is daily,
+  and an expired card is never sent. The purchase API answers 400
+  (`gift_card_delivery_after_expiry`); the admin form refuses a save that sets
+  either date so, until the card is delivered
+  - Anchor: `src/giftcard/services.py`, `src/giftcard/admin.py`
 - `order_refunded` always carries `amount`, and the gift-card redemption and
   the spent points go back only as the value of a refund beyond the provider's
   money (`refund_order`, value-based, [§7.2](refunds.md)) or on a cancel, never

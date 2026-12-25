@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: staff
+feature: gift_cards
+el:
+  title: Ημερομηνία παράδοσης μέσα στην ισχύ της δωροκάρτας
+  body: Μια δωροκάρτα δεν μπορεί πια να προγραμματιστεί να σταλεί μετά τη λήξη της, ούτε από το κατάστημα ούτε από τη διαχείριση. Το μήνυμα γράφει μέχρι πότε μπορεί να σταλεί.
+en:
+  title: A gift card's delivery date falls within its validity
+  body: A gift card can no longer be scheduled for delivery after it expires, whether bought in the store or issued in the admin. The message says how late the delivery date can be.

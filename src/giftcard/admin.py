@@ -560,7 +560,7 @@ class CloseDisputeForm(BaseDialogForm):
     """How an open dispute ended, for a provider's report that never came. It
     asks the provider first and shows what it says."""
 
-    dispute = forms.ModelChoiceField(queryset=GiftCardDispute.objects.none())
+    dispute = DisputeChoiceField(GiftCardDispute.objects.none(), {})
     outcome = forms.ChoiceField(
         label=_("How it ended"),
         choices=[

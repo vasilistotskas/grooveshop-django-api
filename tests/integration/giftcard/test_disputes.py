@@ -86,37 +86,51 @@ OPENED = disputes.open_dispute
 WINS = disputes.win_dispute
 LOSES = disputes.lose_dispute
 
-#: reports in the order they arrive, and what the card pays after each
+#: reports in the order they arrive, and what the card pays after each, and
+#: how the purchase stands in the end
 ORDERS = {
     "one after the other, the first one's notice late": (
         [(OPENED, "a"), (WINS, "a"), (OPENED, "b"), (OPENED, "a"), (WINS, "b")],
         [HELD, 50, HELD, HELD, 50],
+        "WON",
     ),
     "two at once, the later won first": (
         [(OPENED, "a"), (OPENED, "b"), (WINS, "b"), (WINS, "a")],
         [HELD, HELD, HELD, 50],
+        "WON",
     ),
     "two at once, the earlier won first": (
         [(OPENED, "a"), (OPENED, "b"), (WINS, "a"), (WINS, "b")],
         [HELD, HELD, HELD, 50],
+        "WON",
     ),
     "two at once, one lost": (
         [(OPENED, "a"), (OPENED, "b"), (LOSES, "b"), (WINS, "a")],
         [HELD, HELD, VOID, VOID],
+        "LOST",
     ),
-    "won before it was opened": ([(WINS, "a"), (OPENED, "a")], [50, 50]),
-    "lost before it was opened": ([(LOSES, "a"), (OPENED, "a")], [VOID, VOID]),
-    "won twice": ([(OPENED, "a"), (WINS, "a"), (WINS, "a")], [HELD, 50, 50]),
+    "won before it was opened": ([(WINS, "a"), (OPENED, "a")], [50, 50], "WON"),
+    "lost before it was opened": (
+        [(LOSES, "a"), (OPENED, "a")],
+        [VOID, VOID],
+        "LOST",
+    ),
+    "won twice": (
+        [(OPENED, "a"), (WINS, "a"), (WINS, "a")],
+        [HELD, 50, 50],
+        "WON",
+    ),
     "a win reported, then a loss": (
         [(OPENED, "a"), (WINS, "a"), (LOSES, "a")],
         [HELD, 50, VOID],
+        "LOST",
     ),
 }
 
 
 @pytest.mark.parametrize("name", ORDERS, ids=list(ORDERS))
 def test_the_card_pays_only_while_no_dispute_is_open(name):
-    reports, pays = ORDERS[name]
+    reports, pays, stands = ORDERS[name]
     purchase, card = _bought()
 
     seen = []
@@ -125,7 +139,8 @@ def test_the_card_pays_only_while_no_dispute_is_open(name):
         report(purchase, dispute_id)
         seen.append(_pays(card))
 
-    assert seen == pays
+    purchase.refresh_from_db()
+    assert (seen, purchase.dispute_status) == (pays, stands)
 
 
 def test_the_hold_of_two_disputes_is_one_and_gives_back_all_of_it():
@@ -288,7 +303,8 @@ def _says(reading):
 
 def _stripe_keys():
     return patch(
-        "tenant.credentials.stripe_credentials", return_value=CREDENTIALS
+        "order.payments.stripe_provider.tenant_credentials",
+        SimpleNamespace(stripe_credentials=lambda: CREDENTIALS),
     )
 
 
@@ -385,9 +401,7 @@ def test_the_dialog_shows_what_the_provider_says():
 
 def test_the_purchase_page_offers_it_and_shows_the_disputes():
     purchase, _card = _bought()
-    url = reverse(
-        "admin:giftcard_giftcardpurchase_change", args=[purchase.pk]
-    )
+    url = reverse("admin:giftcard_giftcardpurchase_change", args=[purchase.pk])
     assert _dialog(purchase) not in _admin().get(url).content.decode()
 
     disputes.open_dispute(purchase, "dp_shown")

@@ -143,11 +143,13 @@ def declined_among(hashes: Iterable[str], email_type: EmailType) -> set[str]:
 
 def refused_without_consent(hashes: Iterable[str]) -> set[str]:
     """The addresses, by their hashes, that refused the marketing nobody asked
-    them about (``MARKETING_WITHOUT_CONSENT``): a type turned back on since is
-    that type's alone."""
+    them about: that alone (``MARKETING_WITHOUT_CONSENT``) or all of it
+    (``EVERY_MARKETING_TYPE``). A type turned back on since, such as a
+    newsletter subscribed to again, is that type's alone."""
     return set(
         EmailOptOut.objects.filter(
-            address_hash__in=list(hashes), type_key=MARKETING_WITHOUT_CONSENT
+            address_hash__in=list(hashes),
+            type_key__in=(MARKETING_WITHOUT_CONSENT, EVERY_MARKETING_TYPE),
         ).values_list("address_hash", flat=True)
     )
 

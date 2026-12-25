@@ -148,9 +148,19 @@ def phone_spans(
     return spans
 
 
+def first_contact_detail(text: str) -> str | None:
+    """The first email address in ``text``, else its first phone number, as
+    written; ``None`` with neither."""
+    if email := _EMAIL_ADDRESS.search(text):
+        return email.group()
+    for start, end in phone_spans(text):
+        return text[start:end]
+    return None
+
+
 def contains_contact_details(text: str) -> bool:
     """Whether ``text`` contains an email address or a phone number."""
-    return bool(_EMAIL_ADDRESS.search(text) or phone_spans(text))
+    return first_contact_detail(text) is not None
 
 
 def _replace_phones(text: str, replacement: str) -> str:

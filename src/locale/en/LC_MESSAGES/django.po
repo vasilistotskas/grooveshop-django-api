@@ -2369,6 +2369,10 @@ msgstr "An address cannot contain spaces or backslashes."
 msgid "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 msgstr "An animated image cannot be resized or have its location removed. Upload a smaller or a still image."
 
+#, python-format
+msgid "An answer has at most %(limit)d characters; this has %(size)d."
+msgstr "An answer has at most %(limit)d characters; this has %(size)d."
+
 msgid "An article can have only one place for the inside-the-article section. Remove the extra ones."
 msgstr "An article can have only one place for the inside-the-article section. Remove the extra ones."
 
@@ -2478,6 +2482,19 @@ msgstr "Another refund of this order is waiting for %(blockers)s to be settled, 
 msgid "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 msgstr "Another zone already covers the whole of this country. Choose the regions this zone covers instead."
 
+msgid "Answer"
+msgstr "Answer"
+
+#, python-format
+msgid "Answer from %(site_name)s"
+msgstr "Answer from %(site_name)s"
+
+msgid "Answer the review"
+msgstr "Answer the review"
+
+msgid "Answer to a review"
+msgstr "Answer to a review"
+
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 
@@ -2558,6 +2575,9 @@ msgstr "Approve selected reviews"
 
 msgid "Approve the review"
 msgstr "Approve the review"
+
+msgid "Approve the review first: only an approved one is answered."
+msgstr "Approve the review first: only an approved one is answered."
 
 msgid "Approve this change"
 msgstr "Approve this change"
@@ -5955,6 +5975,9 @@ msgstr "Edit storefront"
 msgid "Edited"
 msgstr "Edited"
 
+msgid "Edited at"
+msgstr "Edited at"
+
 msgid "Effective Cost"
 msgstr "Effective Cost"
 
@@ -6416,6 +6439,9 @@ msgstr "Every type@version used, for the catalogue usage gate."
 
 msgid "Everybody"
 msgstr "Everybody"
+
+msgid "Everybody reads it on the product page, signed with the store's name. No links, email addresses or phone numbers, and nothing about the customer's order."
+msgstr "Everybody reads it on the product page, signed with the store's name. No links, email addresses or phone numbers, and nothing about the customer's order."
 
 msgid "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
 msgstr "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
@@ -8999,6 +9025,9 @@ msgstr "Highlights"
 msgid "History"
 msgstr "History"
 
+msgid "History of the answer"
+msgstr "History of the answer"
+
 msgid "Home"
 msgstr "Home"
 
@@ -9213,6 +9242,9 @@ msgstr "Id of the platform staff member who last saved this guide (public schema
 
 msgid "Id of the platform staff member who last saved this text (public schema, not a store user). Read it through ``updated_by_staff``."
 msgstr "Id of the platform staff member who last saved this text (public schema, not a store user). Read it through ``updated_by_staff``."
+
+msgid "Id of the platform staff member who last wrote this answer (public schema, not a store user). Read it through ``written_by_staff``."
+msgstr "Id of the platform staff member who last wrote this answer (public schema, not a store user). Read it through ``written_by_staff``."
 
 msgid "Id of the platform staff member who made the change (public schema, not a store user). Read it through ``performed_by_staff``."
 msgstr "Id of the platform staff member who made the change (public schema, not a store user). Read it through ``performed_by_staff``."
@@ -11510,6 +11542,9 @@ msgstr "No address serves the page key %(slug)s: it is a name the storefront alr
 #, python-format
 msgid "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
 msgstr "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
+
+msgid "No answer yet"
+msgstr "No answer yet"
 
 msgid "No attributed orders in this period. Orders are attributed from the visit that placed them."
 msgstr "No attributed orders in this period. Orders are attributed from the visit that placed them."
@@ -15338,6 +15373,9 @@ msgstr "Remove featured mark from selected posts"
 msgid "Remove from cart"
 msgstr "Remove from cart"
 
+msgid "Remove the answer"
+msgstr "Remove the answer"
+
 msgid "Remove the applied coupon code from the cart"
 msgstr "Remove the applied coupon code from the cart"
 
@@ -15814,6 +15852,12 @@ msgstr "Review Information"
 msgid "Review Rating"
 msgstr "Review Rating"
 
+msgid "Review answer"
+msgstr "Review answer"
+
+msgid "Review answers"
+msgstr "Review answers"
+
 #, python-format
 msgid "Review by %(user)s on %(product)s: %(comment)s"
 msgstr "Review by %(user)s on %(product)s: %(comment)s"
@@ -16258,6 +16302,9 @@ msgstr "Security key added"
 msgid "Security key removed"
 msgstr "Security key removed"
 
+msgid "See the answer"
+msgstr "See the answer"
+
 msgid "See the comment in the admin"
 msgstr "See the comment in the admin"
 
@@ -16432,6 +16479,9 @@ msgstr "Sent once to a customer who asked to hear when a product is available ag
 
 msgid "Sent once to a customer who asked to hear when a product reaches their target price."
 msgstr "Sent once to a customer who asked to hear when a product reaches their target price."
+
+msgid "Sent once to a customer who asked, on their review, to be told when the store answers it."
+msgstr "Sent once to a customer who asked, on their review, to be told when the store answers it."
 
 msgid "Sent once to a guest who ticked the box for reminders at the checkout and left without ordering, before any reminder. It says that this consent was given and has a link that withdraws it. The law asks for it, so it cannot be switched off while the store sends reminders."
 msgstr "Sent once to a guest who ticked the box for reminders at the checkout and left without ordering, before any reminder. It says that this consent was given and has a link that withdraws it. The law asks for it, so it cannot be switched off while the store sends reminders."
@@ -16893,6 +16943,9 @@ msgstr "Shopper whose reservation this was (null otherwise)"
 msgid "Shoppers choose a variation by it."
 msgstr "Shoppers choose a variation by it."
 
+msgid "Shoppers no longer see it. Its text stays in the history on this page."
+msgstr "Shoppers no longer see it. Its text stays in the history on this page."
+
 msgid "Shoppers read the platform's wording. Your old wording is no longer used."
 msgstr "Shoppers read the platform's wording. Your old wording is no longer used."
 
@@ -16940,6 +16993,9 @@ msgstr "Show or hide a product category"
 
 msgid "Show the orders"
 msgstr "Show the orders"
+
+msgid "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
+msgstr "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Shown on the page of every product of this brand, unless the product names another manufacturer."
@@ -17985,6 +18041,9 @@ msgstr "Tax office (ΔΟΥ) is required."
 msgid "Team"
 msgstr "Team"
 
+msgid "Tell the customer of an answer"
+msgstr "Tell the customer of an answer"
+
 msgid "Tells a store's owner that the plan term ends soon, before the grace period starts."
 msgstr "Tells a store's owner that the plan term ends soon, before the grace period starts."
 
@@ -18413,6 +18472,20 @@ msgstr "The amount due in minor units (cents): 1999 for 19.99."
 msgid "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
 msgstr "The answer did not come from ACS itself, so ACS refused nothing about the order. Press “Issue ACS voucher now” on the order's ACS shipment to send the request again."
 
+#, python-format
+msgid "The answer has a link: \"%(link)s\". Take it out, or put a space after the full stop if it is none."
+msgstr "The answer has a link: \"%(link)s\". Take it out, or put a space after the full stop if it is none."
+
+#, python-format
+msgid "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
+msgstr "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
+
+msgid "The answer was removed."
+msgstr "The answer was removed."
+
+msgid "The answer was saved."
+msgstr "The answer was saved."
+
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "The bank's id for the transfer. One transfer cannot pay two orders."
 
@@ -18667,6 +18740,9 @@ msgstr "The courier's name."
 
 msgid "The courier's tracking number."
 msgstr "The courier's tracking number."
+
+msgid "The customer asked to be told, by email and in their account, when the store answers this review. Only they can turn it on."
+msgstr "The customer asked to be told, by email and in their account, when the store answers this review. Only they can turn it on."
 
 msgid "The customer can be given the order's loyalty points, and a referral reward waiting for their first order can be paid."
 msgstr "The customer can be given the order's loyalty points, and a referral reward waiting for their first order can be paid."
@@ -19142,6 +19218,9 @@ msgstr "The language the guest agreed in; the email uses it."
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
+
+msgid "The language you write the answer in."
+msgstr "The language you write the answer in."
 
 msgid "The last day a statement can be sent."
 msgstr "The last day a statement can be sent."
@@ -19871,6 +19950,9 @@ msgstr "The return receipt of order #%(order_id)s was canceled in myDATA. Only y
 msgid "The returned units were restocked."
 msgstr "The returned units were restocked."
 
+msgid "The review no longer exists."
+msgstr "The review no longer exists."
+
 msgid "The review summary parameters are not valid."
 msgstr "The review summary parameters are not valid."
 
@@ -20010,6 +20092,9 @@ msgstr "The stock when this file was made. Leave this column as it is. A stock y
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 
+msgid "The store answered your review"
+msgstr "The store answered your review"
+
 msgid "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 msgstr "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 
@@ -20041,6 +20126,16 @@ msgstr "The store tries again every morning. If this goes on, contact support."
 #, python-format
 msgid "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
 msgstr "The store was created but these defaults did not seed: %(steps)s. It is usable, but check the server log — a missing Meilisearch index makes EVERY search on this store return an error until the nightly sync repairs it."
+
+msgid "The store's answer"
+msgstr "The store's answer"
+
+msgid "The store's answer, null while there is none or the review is not approved."
+msgstr "The store's answer, null while there is none or the review is not approved."
+
+#, python-format
+msgid "The store's answer, shown with it: %(answer)s"
+msgstr "The store's answer, shown with it: %(answer)s"
 
 msgid "The store's legal details are incomplete"
 msgstr "The store's legal details are incomplete"
@@ -21061,6 +21156,9 @@ msgstr "Token hash"
 msgid "Told at"
 msgstr "Told at"
 
+msgid "Told of an answer at"
+msgstr "Told of an answer at"
+
 msgid "Told of the consent at"
 msgstr "Told of the consent at"
 
@@ -21436,6 +21534,10 @@ msgstr "Unknown field: %(name)s."
 
 msgid "Unknown gift card code."
 msgstr "Unknown gift card code."
+
+#, python-format
+msgid "Unknown language: %(language)s."
+msgstr "Unknown language: %(language)s."
 
 msgid "Unknown property."
 msgstr "Unknown property."
@@ -22625,6 +22727,9 @@ msgstr "When it ends (ISO 8601 with its offset)."
 msgid "When it starts (ISO 8601 with its offset)."
 msgstr "When it starts (ISO 8601 with its offset)."
 
+msgid "When its text last changed; empty until it does."
+msgstr "When its text last changed; empty until it does."
+
 msgid "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
 msgstr "When myDATA closed the movement of the parcel's receipt (ConfirmDeliveryReturn), or answered that it is closed already."
 
@@ -22660,6 +22765,9 @@ msgstr "When the cancel of this receipt stopped for staff: myDATA shows it neith
 
 msgid "When the current confirmation link was issued. The link expires a week later."
 msgstr "When the current confirmation link was issued. The link expires a week later."
+
+msgid "When the customer was told that the store answered. Once per review: an edit, or an answer written again, tells nobody."
+msgstr "When the customer was told that the store answered. Once per review: an edit, or an answer written again, tells nobody."
 
 msgid "When the customer was told the parcel is out for delivery. ACS's shipment_status is a snapshot of the parcel's current leg, not a monotonic sequence: a parcel loaded on a vehicle (4), returned to the depot at end of shift (3) and loaded again next morning (4) re-enters OUT_FOR_DELIVERY, and the notification fired on every edge. Set once, under the same lock as the state change."
 msgstr "When the customer was told the parcel is out for delivery. ACS's shipment_status is a snapshot of the parcel's current leg, not a monotonic sequence: a parcel loaded on a vehicle (4), returned to the depot at end of shift (3) and loaded again next morning (4) re-enters OUT_FOR_DELIVERY, and the notification fired on every edge. Set once, under the same lock as the state change."
@@ -22858,6 +22966,9 @@ msgstr "Whether this tenant's Viva credentials are live (demo otherwise). There 
 
 msgid "Whether this topic is currently available for subscription"
 msgstr "Whether this topic is currently available for subscription"
+
+msgid "Whether you asked to be told when the store answers; null on somebody else's review."
+msgstr "Whether you asked to be told when the store answers; null on somebody else's review."
 
 msgid "Which BoxNow environment this tenant's keys belong to: production when on, stage when off. BoxNow stage and production keys only work against their own API, so set this to match the keys entered here. There is NO platform fallback: off means stage."
 msgstr "Which BoxNow environment this tenant's keys belong to: production when on, stage when off. BoxNow stage and production keys only work against their own API, so set this to match the keys entered here. There is NO platform fallback: off means stage."
@@ -23106,6 +23217,9 @@ msgstr "Write a review"
 msgid "Write a whole number."
 msgstr "Write a whole number."
 
+msgid "Write an answer."
+msgstr "Write an answer."
+
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 
@@ -23141,6 +23255,9 @@ msgstr "Writes an adjustment row on the customer's points ledger; it cannot be u
 
 msgid "Written"
 msgstr "Written"
+
+msgid "Written by (staff)"
+msgstr "Written by (staff)"
 
 msgid "Wrong item sent"
 msgstr "Wrong item sent"
@@ -23314,6 +23431,9 @@ msgstr "You do not have permission to manage this resource."
 
 msgid "You do not have permission to perform this action."
 msgstr "You do not have permission to perform this action."
+
+msgid "You get this email once, because you asked on your review to be told when the store answers it."
+msgstr "You get this email once, because you asked on your review to be told when the store answers it."
 
 msgid "You have already reviewed this product."
 msgstr "You have already reviewed this product."
@@ -23807,6 +23927,10 @@ msgstr "[{site}] ACS: {n} voucher(s) matching no order"
 #, python-brace-format
 msgid "[{site}] ALERT: Scheduled Database Backup Failed"
 msgstr "[{site}] ALERT: Scheduled Database Backup Failed"
+
+#, python-brace-format
+msgid "[{site}] An answer to your review: {product_name}"
+msgstr "[{site}] An answer to your review: {product_name}"
 
 #, python-brace-format
 msgid "[{site}] Blog comment waiting for approval: {post_title}"
@@ -24817,10 +24941,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Header and mobile links hang off the menu directly."
 #~ msgstr "Header and mobile links hang off the menu directly."
-
-#, python-format
-#~ msgid "Hello from %(site_name)s!"
-#~ msgstr "Hello from %(site_name)s!"
 
 #~ msgid "Hero Banner"
 #~ msgstr "Hero Banner"

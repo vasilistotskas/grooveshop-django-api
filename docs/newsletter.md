@@ -144,7 +144,8 @@ readers above and never beyond them. `{}` is the whole topic.
   customer, and so is one who wrote another address on an order.
 - *An address on two rows* is one reader, by the account's row, whose language counts.
 - *Whoever refused marketing they did not consent to* (`MARKETING_WITHOUT_CONSENT`:
-  the box at the checkout or the sign-up) meets no condition on purchases, "never
+  the box at the checkout or the sign-up), or all marketing (`EVERY_MARKETING_TYPE`)
+  and subscribed to the newsletter again since, meets no condition on purchases, "never
   bought" included: article 21(2) and (3) of the GDPR end the choosing with the
   marketing it is for. They still get what goes to the whole topic or by language. A
   refusal after Send holds for whoever still waits (`audience.check`).

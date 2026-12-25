@@ -295,8 +295,8 @@ live model code. What it cannot know:
 
 A release that changes which promotions a price counts records every product's
 price again by itself: its migration (`tenant.migration_helpers.queue_price_run`,
-first in `promotion` `0010_price_run`) leaves one `reevaluate_price_episodes` per
-store in `DeferredDispatch`, due 15 minutes later.
+used by `promotion` `0010_price_run` and `0011_price_run`) leaves one
+`reevaluate_price_episodes` per store in `DeferredDispatch`, due 15 minutes later.
 
 `product` `0091_spells_off_sale` marks the time off sale in the spells written
 before they recorded it (0090 adds the column): it cuts a spell where

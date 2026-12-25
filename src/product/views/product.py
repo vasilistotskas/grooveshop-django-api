@@ -441,7 +441,7 @@ class ProductViewSet(BaseModelViewSet):
         pagination_class=None,
     )
     def images(self, request, pk=None):
-        product = get_object_or_404(Product, pk=pk)
+        product = get_object_or_404(self._visible_products(), pk=pk)
         # ``for_detail`` prefetches the image and product translations the
         # serializer reads and orders by ``sort_order``: one query each,
         # however many images the product has.
@@ -459,7 +459,7 @@ class ProductViewSet(BaseModelViewSet):
         pagination_class=None,
     )
     def tags(self, request, pk=None):
-        product = get_object_or_404(Product, pk=pk)
+        product = get_object_or_404(self._visible_products(), pk=pk)
         # Prefetch tags with translations to avoid N+1 queries
         tags = [
             tagged_item.tag
@@ -481,12 +481,7 @@ class ProductViewSet(BaseModelViewSet):
         pagination_class=None,
     )
     def price_history(self, request, pk=None):
-        # Scoped like the detail route: soft-deleted and unreleased
-        # products are unreachable for anyone but store staff.
-        products = Product.objects.exclude_deleted()
-        if not is_store_staff(request.user):
-            products = products.active()
-        product = get_object_or_404(products, pk=pk)
+        product = get_object_or_404(self._visible_products(), pk=pk)
 
         payload = {
             "currency": settings.DEFAULT_CURRENCY,
@@ -504,7 +499,7 @@ class ProductViewSet(BaseModelViewSet):
         pagination_class=None,
     )
     def variants(self, request, pk=None):
-        product = get_object_or_404(Product, pk=pk)
+        product = get_object_or_404(self._visible_products(), pk=pk)
 
         # Sibling variants share a variant_group. An ungrouped product is its
         # own (single) variant. Only active, non-deleted siblings are surfaced

@@ -45,6 +45,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import ImproperlyConfigured
+from django.db.models.fields.files import FieldFile
 from django.utils.translation import get_language
 from django_stubs_ext import StrOrPromise
 from rest_framework import serializers
@@ -135,7 +136,7 @@ type Effects = Callable[[dict[str, Any]], Iterable[StrOrPromise]]
 #: What a change puts before shoppers that they do not see yet: a label
 #: and the value, as it is stored now.
 type Publishes = Callable[
-    [dict[str, Any]], Iterable[tuple[StrOrPromise, StrOrPromise]]
+    [dict[str, Any]], Iterable[tuple[StrOrPromise, StrOrPromise | FieldFile]]
 ]
 
 

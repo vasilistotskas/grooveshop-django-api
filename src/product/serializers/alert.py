@@ -5,6 +5,7 @@ from djmoney.contrib.django_rest_framework import MoneyField
 from rest_framework import serializers
 
 from product.models.alert import ProductAlert, ProductAlertKind
+from product.models.product import Product
 
 
 class ProductAlertSerializer(serializers.ModelSerializer[ProductAlert]):
@@ -49,6 +50,8 @@ class ProductAlertSerializer(serializers.ModelSerializer[ProductAlert]):
             "created_at",
             "updated_at",
         )
+        # The alert's emails name the product, so only one shoppers can open.
+        extra_kwargs = {"product": {"queryset": Product.objects.active()}}
         # Suppress the auto-generated UniqueTogetherValidators derived
         # from the model's `(kind, product, user)` and `(kind, product,
         # email)` constraints. Those validators have a side-effect of

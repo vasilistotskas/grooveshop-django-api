@@ -63,11 +63,13 @@ REVIEW_ALERT_COMMENT_CHARS = 300
 @dataclass(frozen=True, slots=True)
 class PriceDrop:
     """What a price-drop email is about: the alert, the price that reached
-    its target, and the old price it may name (``announced_prior_price``)."""
+    its target, the old price it may name (``announced_prior_price``) and
+    whether a promotion is in it."""
 
     alert: ProductAlert
     new_price: Decimal
     prior_price: Decimal | None
+    offer: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -127,6 +129,7 @@ def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
             if drop.prior_price is None
             else Money(drop.prior_price, currency)
         ),
+        "offer": drop.offer,
         "target_price": target,
     }
 
@@ -310,6 +313,7 @@ marketing_email(
         alert=_sample_alert(env, "price_drop"),
         new_price=Decimal("25.50"),
         prior_price=Decimal("34.90"),
+        offer=True,
     ),
     recipients=lambda drop: _recipient_of(drop.alert),
     list_id="product-price-drop-alerts",

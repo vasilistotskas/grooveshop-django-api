@@ -54,16 +54,29 @@ from promotion.enum import (
 )
 from promotion.models import Promotion
 
+#: What makes a promotion an offer on products, live or not.
+_ON_PRODUCTS = Q(
+    trigger=PromotionTrigger.AUTOMATIC,
+    target_scope__in=(TargetScope.PRODUCTS, TargetScope.CATEGORIES),
+)
+
+#: What makes it lower a product's price in itself, live or not
+#: (``price_reducing_promotions``).
+REDUCES_PRICE = _ON_PRODUCTS & Q(
+    benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
+    min_quantity__isnull=True,
+    min_subtotal__isnull=True,
+    first_order_only=False,
+    usage_limit_per_customer__isnull=True,
+)
+
 
 def live_offer_promotions():
     """Promotions that can make a product count as on offer right now."""
     return (
         Promotion.objects.live()
         .publicly_listable()
-        .filter(
-            trigger=PromotionTrigger.AUTOMATIC,
-            target_scope__in=(TargetScope.PRODUCTS, TargetScope.CATEGORIES),
-        )
+        .filter(_ON_PRODUCTS)
         .exclude(benefit_type=BenefitType.FREE_SHIPPING)
     )
 
@@ -78,13 +91,7 @@ def price_reducing_promotions():
     on a basket, not a price the product is offered at, so it neither
     moves the price a listing shows nor is a reduction to announce.
     """
-    return live_offer_promotions().filter(
-        benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
-        min_quantity__isnull=True,
-        min_subtotal__isnull=True,
-        first_order_only=False,
-        usage_limit_per_customer__isnull=True,
-    )
+    return live_offer_promotions().filter(REDUCES_PRICE)
 
 
 def load_price_reducing_promotions() -> list[Promotion]:

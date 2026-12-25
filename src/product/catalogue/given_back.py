@@ -227,8 +227,8 @@ def _write(
         ).iterator()
         for key in keys_of(row)
     }
-    if groups and GROUP in used:
-        used.update(*groups.titles.values())
+    if groups and (GROUP in used or _in_a_titled_group(rows, groups)):
+        used.update({GROUP}, *groups.titles.values())
     keys = [
         column.key
         for column in COLUMNS
@@ -237,7 +237,7 @@ def _write(
     stock = [checking.EXPORTED] if STOCK in used else []
     with write_only_workbook() as workbook:
         sheet = _products(workbook, [PROBLEM, checking.SKU, *keys, *stock])
-        for row, sku in _with_sku(rows):
+        for row, sku, group_id in _with_product(rows):
             given: dict[str, Cell] = {}
             remarks: list[str] = []
             for key in keys_of(row):
@@ -250,6 +250,11 @@ def _write(
                     remarks.append(f"{key}: {remark}")
             if STOCK in given:
                 given[checking.EXPORTED] = row.changes[STOCK][1 - value]
+            if groups and GROUP not in given and group_id is not None:
+                # The row leaves its product where it is.
+                stays = _number(group_id)
+                if stays in groups.titles:
+                    given[GROUP] = stays
             if groups and (tie := given.get(GROUP)):
                 name = cells.NAME_OR_NUMBER.read(tie)
                 if (made := groups.made.get(str(name))) is not None:
@@ -273,22 +278,37 @@ def _write(
         workbook.save(to)
 
 
-def _with_sku(
+def _number(group_id: int) -> str:
+    return str(cells.NAME_OR_NUMBER.write(Ref(group_id)))
+
+
+def _in_a_titled_group(rows: Any, groups: _Groups) -> bool:
+    """Whether a product of *rows* is in a group of the store whose title was
+    to change."""
+    names = map(cells.NAME_OR_NUMBER.read, groups.titles)
+    return Product.objects.filter(
+        pk__in=rows.values("product_id"),
+        variant_group__in=[each.id for each in names if isinstance(each, Ref)],
+    ).exists()
+
+
+def _with_product(
     rows: Any,
-) -> Iterator[tuple[CatalogueImportRow, str | None]]:
-    """Each row with the SKU its product has now. A new product has the one
-    of its row, or none and goes by its reference."""
+) -> Iterator[tuple[CatalogueImportRow, str | None, int | None]]:
+    """Each row with the SKU and the variant group its product has now. A new
+    product has the SKU of its row, or none and goes by its reference."""
     for chunk in batched(rows.iterator(chunk_size=_CHUNK), _CHUNK):
-        skus = dict(
-            Product.objects.filter(
+        now = {
+            pk: (sku, group_id)
+            for pk, sku, group_id in Product.objects.filter(
                 pk__in=[row.product_id for row in chunk]
-            ).values_list("pk", "sku")
-        )
+            ).values_list("pk", "sku", "variant_group_id")
+        }
         for row in chunk:
             if row.action == CatalogueRowAction.CREATE:
-                yield row, row.changes.get(checking.SKU, (None, None))[1]
+                yield row, row.changes.get(checking.SKU, (None, None))[1], None
             else:
-                yield row, skus.get(row.product_id, row.code)
+                yield row, *now.get(row.product_id, (row.code, None))
 
 
 def _to_set(key: str, kept: Stored, now: Stored) -> tuple[Cell, str]:

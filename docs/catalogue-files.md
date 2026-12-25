@@ -182,6 +182,8 @@ of the import's own columns:
 - **what was not applied** (`write_not_applied`): the rows left when it was stopped
   or failed, those that failed, and the columns someone had changed meanwhile. A row
   tied to a group the import made names it by its number, so that the rest joins it.
+  A group's new title that was not given is on each of its rows here; one whose rows
+  change nothing else is not in the file.
 
 The check itself writes **the rows with errors** (`write_errors`), as they were
 uploaded. None of the three has a row that was applied and needs nothing: importing
@@ -239,7 +241,8 @@ read as cp1253, which is what any other old encoding would be read as too.
 - **An unknown code is a new product.** It needs a name in the store's language, a
   price (`price` or `price_gross`) and a VAT rate the store has. A code of digits
   that a product has with more or fewer zeros before it is an error, never a second
-  product. The same new code in two rows is an error of both.
+  product. The same new code in two rows is an error of both, also when only the zeros
+  before it differ.
 - A new product and a new category are hidden, unless "Show new products in the
   store" was ticked at the upload; `active` = 0 hides a product all the same. The
   address is made from the name when `slug` is empty.

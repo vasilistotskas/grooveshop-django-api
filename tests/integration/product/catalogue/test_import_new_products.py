@@ -16,7 +16,7 @@ from djmoney.money import Money
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
 from product.catalogue import imports, making
-from product.enum.catalogue import CatalogueFileFormat
+from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
 from product.models import (
     Attribute,
@@ -192,7 +192,8 @@ class TestARowOfANewProduct:
         )
 
     @pytest.mark.parametrize(
-        ("there", "given"), [("00123", 123), ("123", "00123")]
+        ("there", "given"),
+        [("00123", 123), ("123", "00123"), ("0", "00"), ("000", 0)],
     )
     def test_a_code_but_for_its_zeros_is_no_second_product(
         self, owner, there, given
@@ -203,6 +204,55 @@ class TestARowOfANewProduct:
 
         assert problems(found) == [("sku", "error")]
         assert f"A product has the code {there}:" in found.problems[0]["text"]
+
+    @pytest.mark.parametrize("column", ["sku", "external_reference"])
+    def test_a_new_code_in_two_rows_but_for_its_zeros(
+        self, owner, monkeypatch, column
+    ):
+        monkeypatch.setattr(imports, "CHECK_CHUNK", 1)
+        content = csv_file(
+            [column, *NEEDED],
+            *([code, *NEEDED.values()] for code in ("00123", "123", "124")),
+        )
+
+        found = rows_of(uploaded(owner, content))
+
+        assert [problems(each) for each in found] == [
+            [(column, "error")],
+            [(column, "error")],
+            [],
+        ]
+        assert found[0].problems[0]["text"] == (
+            "Rows 2, 3 have the same code but for the zeros it starts with, "
+            "which a spreadsheet may have changed."
+        )
+
+    def test_two_products_may_be_given_such_references(self, owner):
+        """Only a new product can be one the store was to have already."""
+        for sku in ("mug", "cup"):
+            ProductFactory(sku=sku)
+        content = xlsx_file(
+            ["sku", "external_reference"], ["mug", "00123"], ["cup", "123"]
+        )
+
+        assert [
+            each.problems for each in rows_of(uploaded(owner, content))
+        ] == [
+            [],
+            [],
+        ]
+
+    def test_a_new_product_and_a_reference_given_to_another(self, owner):
+        ProductFactory(sku="mug")
+        content = xlsx_file(
+            ["sku", "external_reference", *NEEDED],
+            ["mug", "00123", None, None, None],
+            ["cup", "123", *NEEDED.values()],
+        )
+
+        assert [
+            problems(each) for each in rows_of(uploaded(owner, content))
+        ] == [[("external_reference", "error")]] * 2
 
     @pytest.mark.parametrize("column", ["sku", "external_reference"])
     def test_a_new_code_in_two_rows(self, owner, monkeypatch, column):
@@ -440,6 +490,14 @@ class TestWhatIsWritten:
             job = requested(owner, content, create_structure=True)
             with CaptureQueriesContext(connection) as captured:
                 imports.check(job.pk)
+            job.refresh_from_db()
+            assert job.status == CatalogueJobStatus.REVIEW
+            assert [
+                each.action
+                for each in CatalogueImportRow.objects.filter(
+                    catalogue_import__job=job
+                )
+            ] == ["CREATE"] * count
             return len(captured)
 
         queries(1)

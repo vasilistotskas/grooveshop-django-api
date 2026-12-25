@@ -222,7 +222,13 @@ class TestWhatThePageSays:
         ("publish_new", "said"),
         [
             (False, "New products and categories stay hidden until"),
-            (True, "New products and categories appear in the store at once."),
+            (
+                True,
+                (
+                    "New products and categories appear in the store at once, "
+                    "but not a product that the file hides."
+                ),
+            ),
         ],
     )
     def test_a_new_category_of_products_there_are(

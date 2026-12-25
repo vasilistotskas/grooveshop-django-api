@@ -5,9 +5,11 @@ from __future__ import annotations
 
 from decimal import Decimal
 from typing import Any
+from unittest import mock
 
 import pytest
 
+from product.catalogue import imports
 from product.factories.product import ProductFactory
 from product.models import (
     Brand,
@@ -797,6 +799,46 @@ class TestMeanwhile:
 
         mug.refresh_from_db()
         assert (this.partly, mug.category_id) == (1, by_hand.pk)
+
+    @pytest.mark.parametrize("column", ["tags", "attributes"])
+    def test_one_made_and_given_to_it_during_the_chunk_stays(
+        self, owner, mug, column
+    ):
+        """The names are read once for the 200 products of a chunk."""
+        product("cup", mpn="")
+        colour = attribute("Χρώμα")
+        value(colour, "Μπλε")
+        tag("νέα")
+        cell = {"tags": "νέα", "attributes": "Χρώμα: Μπλε"}[column]
+        this = uploaded(
+            owner,
+            xlsx_file(
+                ["sku", "mpn", column], ["cup", "M", cell], ["mug", "M", cell]
+            ),
+        )
+        real, given = imports.save_changes, []
+
+        def and_staff_edit_the_next(product_id, *args, **kwargs):
+            saved = real(product_id, *args, **kwargs)
+            if not given:
+                if column == "tags":
+                    given.append(tag("του χεριού"))
+                    mug.tags.create(tag=given[0])
+                else:
+                    given.append(value(colour, "Κόκκινο"))
+                    mug.product_attributes.create(attribute_value=given[0])
+            return saved
+
+        with mock.patch.object(
+            imports, "save_changes", and_staff_edit_the_next
+        ):
+            this = apply_all(this, owner)
+
+        assert (this.applied, this.partly) == (1, 1)
+        held = mug.tag_ids if column == "tags" else values_of(mug)
+        assert set(held) == {given[0].pk}
+        mug.refresh_from_db()
+        assert mug.mpn == "M"
 
     def test_a_category_that_was_deleted(self, owner, mug):
         home = category("Α")

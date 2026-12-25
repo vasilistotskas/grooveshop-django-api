@@ -481,6 +481,16 @@ def _settle(this: CatalogueImport, checker: checking.Checker) -> None:
                 gettext("Rows %(rows)s have the same value here.")
                 % {"rows": ", ".join(map(str, numbers))},
             )
+    for column, numbers in checker.alike_but_for_zeros():
+        add(
+            numbers,
+            column,
+            gettext(
+                "Rows %(rows)s have the same code but for the zeros it starts "
+                "with, which a spreadsheet may have changed."
+            )
+            % {"rows": ", ".join(map(str, numbers))},
+        )
     for pair in checking.taken(checker.given):
         add(
             checker.given[pair],
@@ -786,12 +796,16 @@ def _apply_row(this: CatalogueImport, row_id: int, known: Known) -> bool:
             this.job_id,
         )
         failed = _("Something went wrong with this product.")
-    _fail_row(row_id, str(failed))
-    return True
+    return _fail_row(this, row_id, str(failed))
 
 
 @transaction.atomic
-def _fail_row(row_id: int, why: str) -> None:
+def _fail_row(this: CatalogueImport, row_id: int, why: str) -> bool:
+    """Say on a row why it failed. Returns ``False``, nothing said, when the
+    import has ended since: its rows are counted, and this one was not
+    applied."""
+    if not locks.goes_on(this):
+        return False
     row = (
         CatalogueImportRow.objects.all()
         .waiting()
@@ -799,11 +813,11 @@ def _fail_row(row_id: int, why: str) -> None:
         .filter(pk=row_id)
         .first()
     )
-    if row is None:
-        return
-    row.state = CatalogueRowState.FAILED
-    row.problems.append(_as_json(Problem("", why, blocks=True)))
-    row.save(update_fields=["state", "problems"])
+    if row is not None:
+        row.state = CatalogueRowState.FAILED
+        row.problems.append(_as_json(Problem("", why, blocks=True)))
+        row.save(update_fields=["state", "problems"])
+    return True
 
 
 def _count_applied(this: CatalogueImport) -> None:

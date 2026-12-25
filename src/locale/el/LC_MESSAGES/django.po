@@ -2345,8 +2345,8 @@ msgstr "Ένα email δεν μπορεί να αναπαραγάγει ενσω�
 msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 msgstr "Ένας τύπος email, * για κάθε τύπο email marketing ή *without_consent για κάθε τύπο email marketing που στέλνεται χωρίς τη συγκατάθεση του παραλήπτη."
 
-msgid "An empty cell changes nothing. Write #CLEAR to empty one."
-msgstr "Ένα κενό κελί δεν αλλάζει τίποτα. Γράψτε #CLEAR για να αδειάσετε ένα στοιχείο."
+msgid "An empty cell changes nothing. Write #CLEAR to empty a value. What a product cannot be without, such as its price, cannot be emptied."
+msgstr "Ένα κενό κελί δεν αλλάζει τίποτα. Γράψτε #CLEAR για να αδειάσετε μια τιμή. Ό,τι χρειάζεται κάθε προϊόν, όπως η τιμή πώλησης, δεν αδειάζει."
 
 msgid "An error occurred while processing your request."
 msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία του αιτήματός σας."
@@ -11156,8 +11156,8 @@ msgstr "Νέο προϊόν"
 msgid "New products"
 msgstr "Νέα προϊόντα"
 
-msgid "New products and categories appear in the store at once."
-msgstr "Τα νέα προϊόντα και οι νέες κατηγορίες εμφανίζονται αμέσως στο κατάστημα."
+msgid "New products and categories appear in the store at once, but not a product that the file hides."
+msgstr "Τα νέα προϊόντα και οι νέες κατηγορίες εμφανίζονται αμέσως στο κατάστημα, όχι όμως ένα προϊόν που το αρχείο το κρύβει."
 
 msgid "New products and categories stay hidden until you show them."
 msgstr "Τα νέα προϊόντα και οι νέες κατηγορίες μένουν κρυφά μέχρι να τα εμφανίσετε."
@@ -15570,6 +15570,10 @@ msgstr "Γραμμές"
 #, python-format
 msgid "Rows %(rows)s give the same variant group different titles."
 msgstr "Οι γραμμές %(rows)s δίνουν διαφορετικούς τίτλους στην ίδια ομάδα παραλλαγών."
+
+#, python-format
+msgid "Rows %(rows)s have the same code but for the zeros it starts with, which a spreadsheet may have changed."
+msgstr "Οι γραμμές %(rows)s έχουν τον ίδιο κωδικό, με διαφορά μόνο στα μηδενικά της αρχής, που μπορεί να τα άλλαξε ένα υπολογιστικό φύλλο."
 
 #, python-format
 msgid "Rows %(rows)s have the same value here."

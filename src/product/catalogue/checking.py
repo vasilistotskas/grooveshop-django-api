@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Iterator, Mapping, Sequence
 from datetime import date, time, timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Context, Decimal
 from typing import Any, NamedTuple
@@ -146,6 +146,19 @@ class Checker:
         self.named: dict[int, list[int]] = defaultdict(list)
         #: (column, value) to the rows that give it, for what is unique.
         self.given: dict[tuple[str, str], list[int]] = defaultdict(list)
+        self._new_rows: set[int] = set()
+
+    def alike_but_for_zeros(self) -> Iterator[tuple[str, list[int]]]:
+        """The column and the rows of each code that the file gives with more
+        and with fewer zeros before it, one of them to a new product."""
+        written: dict[tuple[str, str], list[list[int]]] = defaultdict(list)
+        for (column, value), numbers in self.given.items():
+            if column in CODES and _is_digits(value):
+                written[column, value.lstrip("0")].append(numbers)
+        for (column, _bare), found in written.items():
+            numbers = sorted({number for each in found for number in each})
+            if len(found) > 1 and not self._new_rows.isdisjoint(numbers):
+                yield column, numbers
 
     # -- cells ----------------------------------------------------------
 
@@ -368,6 +381,7 @@ class Checker:
             )
             return
         row.is_new = True
+        self._new_rows.add(row.number)
         for code in codes:
             self.given[code, values[code]].append(row.number)
 
@@ -839,14 +853,14 @@ class Twin(NamedTuple):
     is_deleted: bool
 
 
+def _is_digits(code: str) -> bool:
+    return code.isascii() and code.isdigit()
+
+
 def _but_for_zeros(code: str, given: Iterable[str]) -> dict[str, list[Twin]]:
     """Of the codes *given*, those of digits alone that a product has with
     more or fewer zeros before them, and how it has them."""
-    bare = {
-        value: value.lstrip("0")
-        for value in given
-        if value.isascii() and value.isdigit() and value.strip("0")
-    }
+    bare = {value: value.lstrip("0") for value in given if _is_digits(value)}
     if not bare:
         return {}
     held: dict[str, list[Twin]] = defaultdict(list)

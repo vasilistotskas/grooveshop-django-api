@@ -2339,8 +2339,8 @@ msgstr "An email cannot play an embedded video or sound. Add a link to it instea
 msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 msgstr "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 
-msgid "An empty cell changes nothing. Write #CLEAR to empty one."
-msgstr "An empty cell changes nothing. Write #CLEAR to empty one."
+msgid "An empty cell changes nothing. Write #CLEAR to empty a value. What a product cannot be without, such as its price, cannot be emptied."
+msgstr "An empty cell changes nothing. Write #CLEAR to empty a value. What a product cannot be without, such as its price, cannot be emptied."
 
 msgid "An error occurred while processing your request."
 msgstr "An error occurred while processing your request."
@@ -11146,8 +11146,8 @@ msgstr "New product"
 msgid "New products"
 msgstr "New products"
 
-msgid "New products and categories appear in the store at once."
-msgstr "New products and categories appear in the store at once."
+msgid "New products and categories appear in the store at once, but not a product that the file hides."
+msgstr "New products and categories appear in the store at once, but not a product that the file hides."
 
 msgid "New products and categories stay hidden until you show them."
 msgstr "New products and categories stay hidden until you show them."
@@ -15561,6 +15561,10 @@ msgstr "Rows"
 #, python-format
 msgid "Rows %(rows)s give the same variant group different titles."
 msgstr "Rows %(rows)s give the same variant group different titles."
+
+#, python-format
+msgid "Rows %(rows)s have the same code but for the zeros it starts with, which a spreadsheet may have changed."
+msgstr "Rows %(rows)s have the same code but for the zeros it starts with, which a spreadsheet may have changed."
 
 #, python-format
 msgid "Rows %(rows)s have the same value here."

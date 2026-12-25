@@ -15,7 +15,13 @@ from openpyxl import load_workbook
 
 from product.catalogue import given_back, imports, locks, making
 from product.enum.catalogue import CatalogueJobStatus
-from product.models import Brand, CatalogueImport, CatalogueJob, Product
+from product.models import (
+    Brand,
+    CatalogueImport,
+    CatalogueJob,
+    Product,
+    ProductVariantGroup,
+)
 from tag.models.tag import Tag
 from tests.integration.product.catalogue.files import cells_of, export
 from tests.integration.product.catalogue.store import (
@@ -200,6 +206,36 @@ class TestGoingOn:
         [made] = {each.variant_group for each in Product.objects.all()}
         made.set_current_language("el")
         assert made.name == "Τίτλος"
+
+    def test_a_title_of_the_group_it_is_in(self, owner):
+        """The row says nothing new of the group but its title."""
+        held = group("Παλιός")
+        product("mug", mpn="", variant_group=held)
+        product("cup", mpn="", variant_group=group("Άλλος"))
+        content = csv_file(
+            ["sku", "variant_group_name_el", "mpn"],
+            ["mug", "Νέος", "M"],
+            ["cup", "", "C"],
+        )
+        this = uploaded(owner, content)
+        start(this, owner)
+        imports.stop(this.job_id)
+
+        rest = written(given_back.write_not_applied, this)
+
+        assert sheet_of(rest) == [
+            {
+                "sku": "mug",
+                "variant_group": f"#{held.pk}",
+                "variant_group_name_el": "Νέος",
+                "mpn": "M",
+            },
+            {"sku": "cup", "mpn": "C"},
+        ]
+        apply_all(uploaded(owner, rest), owner)
+        titled = ProductVariantGroup.objects.get(pk=held.pk)
+        titled.set_current_language("el")
+        assert titled.name == "Νέος"
 
     def test_a_reference_is_not_written_as_a_sku(self, owner):
         this = uploaded(

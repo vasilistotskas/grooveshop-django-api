@@ -416,6 +416,39 @@ class TestARowThatFails:
         )
 
     @pytest.mark.parametrize(
+        "ended",
+        [
+            imports.stop,
+            lambda job_id: imports.end(job_id, CatalogueJobError.TIMED_OUT),
+        ],
+    )
+    def test_one_that_fails_as_the_import_ends_is_left_waiting(
+        self, owner, three, ended
+    ):
+        """What the import counted as it ended stays true."""
+        imports.start_applying(
+            three.job_id, owner, skip_errors=False, may_set_cost=False
+        )
+        real = imports._fail_row
+
+        def ended_first(*args):
+            ended(three.job_id)
+            return real(*args)
+
+        with (
+            mock.patch.object(
+                imports, "save_changes", side_effect=ValidationError("no")
+            ),
+            mock.patch.object(imports, "_fail_row", ended_first),
+        ):
+            assert imports.apply_chunk(three.job_id) is False
+
+        three.refresh_from_db()
+        assert (three.gone_over, three.failed) == (0, 0)
+        assert states(three) == ["WAITING"] * 3
+        assert [each.problems for each in rows_of(three)] == [[]] * 3
+
+    @pytest.mark.parametrize(
         "error", [SoftTimeLimitExceeded, OperationalError, ConnectionError]
     )
     def test_what_is_not_about_the_row_is_not_its_failure(

@@ -34,7 +34,9 @@ from product.catalogue.cells import (
 )
 from product.catalogue.columns import COLUMNS
 from product.catalogue.relations import (
+    ATTRIBUTES,
     HIGHLIGHTS,
+    TAGS,
     Known,
     Relation,
     drop_empty_highlights,
@@ -389,6 +391,9 @@ def save_changes(
     )
     if product is None:
         raise ProductGone
+    if not changes.keys().isdisjoint((TAGS, ATTRIBUTES)):
+        # One that staff made since the names were read, and gave it.
+        known.shared.follow([product])
     specs = {**FIELDS, **known.relations}
     values, left = _to_make(product, changes, beside, specs)
     saved = Saved(wrote=list(values), left=left)

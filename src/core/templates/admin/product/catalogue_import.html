@@ -115,7 +115,7 @@ for itself again.
         {% trans "Apply the changes" as apply_title %}
         {% component "unfold/components/card.html" with title=apply_title %}
             {% if this.to_create or new_categories %}
-                {% component "unfold/components/text.html" with class="mb-4" %}{% if this.publish_new %}{% trans "New products and categories appear in the store at once." %}{% else %}{% trans "New products and categories stay hidden until you show them." %}{% endif %}{% endcomponent %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% if this.publish_new %}{% trans "New products and categories appear in the store at once, but not a product that the file hides." %}{% else %}{% trans "New products and categories stay hidden until you show them." %}{% endif %}{% endcomponent %}
             {% endif %}
             {% if sets_stock %}
                 <div role="alert" class="mb-4 px-4 py-3 rounded-default text-sm bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-400">{% blocktrans count counter=sets_stock trimmed %}The stock of {{ counter }} product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% plural %}The stock of {{ counter }} products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number.{% endblocktrans %}</div>

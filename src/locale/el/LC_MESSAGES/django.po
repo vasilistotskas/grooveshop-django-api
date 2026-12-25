@@ -18480,6 +18480,9 @@ msgstr "Το αρχείο είναι πολύ μεγάλο για να διαβ�
 msgid "The file of this import was deleted."
 msgstr "Το αρχείο αυτής της εισαγωγής διαγράφηκε."
 
+msgid "The file waits for its turn: one file is checked at a time. You can leave this page, the check starts by itself. No product changes."
+msgstr "Το αρχείο περιμένει τη σειρά του: ελέγχεται ένα αρχείο κάθε φορά. Μπορείτε να φύγετε από αυτή τη σελίδα, ο έλεγχος ξεκινά μόνος του. Κανένα προϊόν δεν αλλάζει."
+
 msgid "The file was not applied within 7 days, so it was deleted. Upload it again."
 msgstr "Το αρχείο δεν εφαρμόστηκε μέσα σε 7 ημέρες, οπότε διαγράφηκε. Ανεβάστε το ξανά."
 

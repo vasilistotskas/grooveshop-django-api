@@ -730,12 +730,22 @@ def _import_step(
     retry_jitter=True,
 )
 def check_catalogue_import(job_id: int) -> dict:
-    """Read an uploaded file and write what each row would change. No product
-    is touched."""
-    return {
-        "job_id": job_id,
-        "checked": _import_step(job_id, catalogue_imports.check),
-    }
+    """Read an uploaded file and write what each row would change, or come
+    back later while another file is read. No product is touched."""
+    try:
+        checked = _import_step(
+            job_id,
+            catalogue_imports.check,
+            goes_on_after=(catalogue_imports.NotItsTurn,),
+        )
+    except catalogue_imports.NotItsTurn:
+        dispatch_on_commit(
+            check_catalogue_import,
+            [job_id],
+            countdown=catalogue_imports.TURN_AGAIN_AFTER.total_seconds(),
+        )
+        checked = False
+    return {"job_id": job_id, "checked": checked}
 
 
 @celery_app.task(

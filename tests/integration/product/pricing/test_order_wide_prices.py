@@ -244,7 +244,7 @@ def test_only_products_on_offer_themselves_are_listed_as_on_offer(products):
 
 
 def test_a_run_killed_after_its_prices_leaves_them_to_be_reindexed(
-    products, monkeypatch
+    products, monkeypatch, django_capture_on_commit_callbacks
 ):
     """The next run finds the prices in line, so it could not tell which
     ones the search still has wrong."""
@@ -267,9 +267,17 @@ def test_a_run_killed_after_its_prices_leaves_them_to_be_reindexed(
         Decimal("11.16")
     }
     assert offer_sync.refresh_catalogue() == 0
-    assert offer_sync.claim_pending().product_ids() == {
-        product.pk for product in products
-    }
+
+    reindexed: set[int] = set()
+    monkeypatch.setattr(
+        offer_sync.product_signals,
+        "reindex_products_by_pk",
+        lambda ids: reindexed.update(ids) or 0,
+    )
+    with django_capture_on_commit_callbacks(execute=True):
+        offer_sync.refresh_window_changes()
+
+    assert reindexed == {product.pk for product in products}
 
 
 def test_a_run_settles_only_the_catalogue_marks_it_claimed(

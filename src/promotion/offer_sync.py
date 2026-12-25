@@ -111,13 +111,7 @@ def _enqueue(schema_name: str, marks: dict[str, list[str]]) -> None:
     try:
         with schema_context(schema_name):
             _add_marks(marks)
-            # One task per window: the flag is cleared when it starts.
-            if cache.add(_SCHEDULED_KEY, True, timeout=_SCHEDULED_TIMEOUT):
-                dispatch_on_commit(
-                    reindex_offer_products_task,
-                    countdown=REINDEX_DELAY_SECONDS,
-                    schema_name=schema_name,
-                )
+            _schedule(schema_name)
     except Exception:
         # Runs in an on_commit hook: an exception has no caller, and the
         # write that triggered it already succeeded. The nightly syncs
@@ -126,6 +120,16 @@ def _enqueue(schema_name: str, marks: dict[str, list[str]]) -> None:
             "Offer refresh could not be queued for schema=%s; on_offer "
             "and promotion prices stay stale until the next nightly sync",
             schema_name,
+        )
+
+
+def _schedule(schema_name: str) -> None:
+    """One task per window: the flag is cleared when it starts."""
+    if cache.add(_SCHEDULED_KEY, True, timeout=_SCHEDULED_TIMEOUT):
+        dispatch_on_commit(
+            reindex_offer_products_task,
+            countdown=REINDEX_DELAY_SECONDS,
+            schema_name=schema_name,
         )
 
 
@@ -204,7 +208,8 @@ def refresh_catalogue() -> int:
     price moved to be reindexed. Returns how many did.
 
     A batch at a time, each marked before its prices commit: a run killed
-    right after them leaves the marks to the next one, which would find the
+    right after them leaves the marks to the window sweep's next run
+    (:func:`refresh_window_changes`). Another catalogue run would find the
     prices in line and the products unmoved. A product already in line costs
     one comparison and writes nothing.
     """
@@ -233,6 +238,9 @@ def refresh_window_changes(now: datetime | None = None) -> set[int]:
     instead of skipping it.
     """
     now = now or timezone.now()
+    if cache.has_key(_PENDING_PRODUCTS_KEY):
+        # Queued a moment ago, or left by a run that was killed.
+        _schedule(connection.schema_name)
     cursor = sweep_start(WINDOW_SWEEP_NAME, now, FIRST_WINDOW)
     crossed = list(
         Promotion.objects.filter(is_active=True)

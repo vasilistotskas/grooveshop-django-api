@@ -118,3 +118,19 @@ def test_the_reason_reaches_the_carrier_service(
 
     assert response.status_code == 200
     carrier.assert_called_once_with(shipment, reason="Wrong address")
+
+
+@pytest.mark.parametrize(
+    ("route", "factory", "number_field", "cancel"), CANCELS
+)
+def test_a_reason_over_500_characters_is_a_400(
+    route, factory, number_field, cancel
+):
+    with patch(cancel) as carrier:
+        _, response = _staff_cancel(
+            route, factory, number_field, {"reason": "x" * 501}
+        )
+
+    assert response.status_code == 400
+    assert response.json()["fields"]["reason"][0]["code"] == "max_length"
+    carrier.assert_not_called()

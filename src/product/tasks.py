@@ -2,6 +2,7 @@ import logging
 from collections.abc import Callable
 from decimal import Decimal
 
+from celery.exceptions import SoftTimeLimitExceeded
 from django.conf import settings
 from django.db import connection
 from django.utils import timezone, translation
@@ -703,12 +704,17 @@ def cleanup_catalogue_files() -> dict:
     return {**catalogue_jobs.sweep(), "imports": catalogue_imports.purge()}
 
 
-def _import_step(job_id: int, step: Callable[[int], bool]) -> bool:
-    """One step of an import. A failure that a retry can end leaves the
-    import at work; any other ends it."""
+def _import_step(
+    job_id: int,
+    step: Callable[[int], bool],
+    *,
+    goes_on_after: tuple[type[Exception], ...] = (),
+) -> bool:
+    """One step of an import. A failure that a retry can end, or one that the
+    step *goes_on_after*, leaves the import at work; any other ends it."""
     try:
         return step(job_id)
-    except TRANSIENT_ERRORS:
+    except (*TRANSIENT_ERRORS, *goes_on_after):
         raise
     except Exception:
         catalogue_imports.end(job_id, CatalogueJobError.UNEXPECTED)
@@ -742,7 +748,13 @@ def check_catalogue_import(job_id: int) -> dict:
 def apply_catalogue_import(job_id: int) -> dict:
     """Apply the next rows of an import a person approved, then queue the
     rest."""
-    more = _import_step(job_id, catalogue_imports.apply_chunk)
+    more = _import_step(
+        job_id,
+        catalogue_imports.apply_chunk,
+        # What was written stays, and ``resume_catalogue_imports`` queues the
+        # rest. A check would start over and take as long again.
+        goes_on_after=(SoftTimeLimitExceeded,),
+    )
     if more:
         dispatch_on_commit(apply_catalogue_import, [job_id])
     return {"job_id": job_id, "more": more}

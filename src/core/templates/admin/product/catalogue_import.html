@@ -85,11 +85,11 @@ for itself again.
     {% endif %}
 
     {% if not needs_owner %}
-        {% if this.report or has_before or not_applied %}
+        {% if this.has_report or has_before or not_applied %}
             {% trans "Files" as files_title %}
             {% component "unfold/components/card.html" with title=files_title %}
                 <div class="flex flex-col gap-6 items-start">
-                    {% if this.report %}
+                    {% if this.has_report %}
                         <div>
                             {% url "admin:product_cataloguejob_report" job.pk as report_url %}
                             {% component "unfold/components/button.html" with href=report_url icon="download" variant="default" %}{% trans "Download the rows with errors" %}{% endcomponent %}

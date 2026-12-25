@@ -301,6 +301,26 @@ class TestPrices:
 
         assert found.changes == {"price": ["10", "20"], "vat": ["24", "13"]}
 
+    @pytest.mark.parametrize("cells", [{}, {"price": 20}])
+    def test_a_price_with_vat_at_a_rate_the_store_does_not_have(
+        self, owner, mug, cells
+    ):
+        """Minus a hundred per cent would divide by nothing, and one row is
+        no reason to end the import."""
+        ProductFactory(sku="cup", mpn="", num_images=0)
+        content = xlsx_file(
+            ["sku", "price_gross", "vat", "mpn", *cells],
+            ["mug", 24.8, -100, None, *cells.values()],
+            ["cup", None, None, "M"],
+        )
+
+        wrong, right = rows_of(uploaded(owner, content))
+
+        assert wrong.action == "ERROR"
+        assert text_of(wrong) == "Your store has no such VAT rate."
+        assert problems(wrong) == [("vat", "error")]
+        assert (right.action, right.changes) == ("UPDATE", {"mpn": [None, "M"]})
+
     def test_one_that_no_net_gives_back_says_so(self, owner, mug):
         # 8.06 gives 9.99 and 8.07 gives 10.01: nothing gives 10.00.
         found = row(owner, price_gross=10)

@@ -128,17 +128,22 @@ a button on that page.
    done is on the rows: a worker that died, a message delivered twice or a deploy
    in the middle goes on at the first row that is not.
    The products of a chunk whose worker died are indexed for the search by the
-   next one: the job's `done` is only counted once a chunk's documents are queued.
+   next one: the job's `done` is only counted once a chunk's documents are queued,
+   and an advisory lock lets one copy of the task apply an import at a time, as
+   another cannot tell what the first still holds.
    `resume_catalogue_imports` (every five minutes) queues again an import that
-   did not move for `STALLED_AFTER`, and ends it after `MAX_RESUMES` times.
+   did not move for `STALLED_AFTER`, one whose task ran out of time included, and
+   ends it after `MAX_RESUMES` times in which no row was gone over.
    A row that fails, whatever the reason, fails alone; a product another
    transaction holds is waited for `LOCK_WAIT_MS`. Only what is not about the row
    (the database, the broker, the task's time limit) stops the chunk.
 5. **Stop** ends it after the product it is at: it waits for that row, and each row
    asks first whether the import still goes on. What was applied stays.
 
-The file, its report and its rows go 7 days after the upload, or after Apply
-(`imports.purge`); the job and its counts stay.
+The file, its report and its rows go 7 days after the upload, or after Apply; the job
+and its counts stay. Nothing can be downloaded from that moment, whenever the nightly
+`imports.purge` deletes it. The purge and Apply take the same lock on the import and
+read it again under it, so an import applied as its week ends keeps its file.
 
 ### What it gives back
 
@@ -147,7 +152,8 @@ No button takes an import back, and importing the original export does not do it
 hold what each value was, so once an import has ended its page offers, as XLSX files
 of the import's own columns:
 
-- **the values from before** (`write_before`): only what the import wrote, with
+- **the values from before** (`write_before`): only what the import wrote (`wrote` on
+  the row: a value someone had set to the same meanwhile is not in it), with
   `#CLEAR` for what was empty and the stock it set as `stock_exported`, so a sale
   since then is warned of. A file cannot put back a name that was empty, a text longer
   than an Excel cell holds, or a value an import takes for something a spreadsheet did
@@ -168,8 +174,9 @@ spreadsheet lost (a date, a formula without a result) is empty in it.
 XLSX (the Products sheet, else the first one) or CSV. A CSV is read by its
 byte-order mark, else as UTF-8, else as cp1253, which is what a Greek Excel
 saves; its separator is the one of `;`, `,` and tab that gives the most known
-columns. Limits: `CATALOGUE_IMPORT_MAX_BYTES`, `_MAX_UNPACKED_BYTES`, `_MAX_ROWS`,
-`_MAX_COLUMNS`, and those for the memory of the worker all stores share.
+columns in the first row that is not blank. Limits: `CATALOGUE_IMPORT_MAX_BYTES`,
+`_MAX_UNPACKED_BYTES`, `_MAX_ROWS`, `_MAX_COLUMNS` (without the `problem` column of the
+files an import gives back), and those for the memory of the worker all stores share.
 
 **Memory.** openpyxl reads the package and the cells of a row; `reading._each` hands it
 one row at a time and drops everything else in a sheet as it is parsed. openpyxl
@@ -236,7 +243,9 @@ read as cp1253, which is what any other old encoding would be read as too.
 
 `changes.save_changes` locks the product and compares again. A column that is no
 longer what the preview showed is left as it is and the row says "Changed
-meanwhile"; the price, its discount and its VAT stand or fall together. It saves
+meanwhile". The price, its discount and its VAT stand or fall together, also with those
+of the three that the row does not change (`beside` on the row): a discount approved
+beside a price of 10 does not go on one of 30. It saves
 only what changed, with `Product.save` (so the price records of
 [`product-pricing.md`](product-pricing.md), the history with "catalogue import
 #N" and the alerts are those of an edit by hand; a product that goes back on sale

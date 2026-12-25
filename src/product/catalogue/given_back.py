@@ -38,12 +38,10 @@ from product.catalogue.files import (
     xlsx_cell,
     xlsx_text,
 )
+from product.catalogue.reading import PROBLEM
 from product.enum.catalogue import CatalogueRowAction, CatalogueRowState
 from product.models.catalogue_import import CatalogueImport, CatalogueImportRow
 from product.models.product import Product
-
-#: The heading of what is to be known of a row. An import does not read it.
-PROBLEM = "problem"
 
 _CHUNK = 500
 
@@ -141,7 +139,7 @@ def write_before(this: CatalogueImport, to: IO[bytes]) -> None:
     _write(
         this.rows.written(),
         to,
-        lambda row: [key for key in row.changes if key not in row.left],
+        lambda row: row.wrote,
         value=0,
     )
 
@@ -168,7 +166,7 @@ def _write(rows: Any, to: IO[bytes], keys_of: Any, *, value: int) -> None:
     warned of."""
     used = {
         key
-        for row in rows.only("changes", "left", "state").iterator()
+        for row in rows.only("changes", "wrote", "left", "state").iterator()
         for key in keys_of(row)
     }
     keys = [column.key for column in COLUMNS if column.key in used]

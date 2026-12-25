@@ -284,11 +284,34 @@ class TestWhatIsOfferedOnceApplied:
         sheet = load_workbook(io.BytesIO(b"".join(response.streaming_content)))
         assert sheet["Products"]["C2"].value == "#CLEAR"
 
+    def test_nothing_after_the_day_it_says(self, as_admin, owner, mug):
+        """The purge is at night, and can fail."""
+        this = uploaded(
+            owner,
+            csv_file(
+                ["sku", "mpn", "stock"], ["mug", "M", 9], ["nope", "M", 1]
+            ),
+        )
+        Product.objects.filter(pk=mug.pk).update(mpn="by hand")
+        this = apply_all(this, owner, skip_errors=True)
+        assert self.names(as_admin, this) == {"report", "before", "not_applied"}
+
         CatalogueJob.objects.filter(pk=this.job_id).update(
             expires_at=timezone.now()
         )
-        imports.purge()
         assert self.names(as_admin, this) == set()
+
+        assert imports.purge() == {"purged": 1, "stranded": 0}
+        assert self.names(as_admin, this) == set()
+
+    def test_no_values_from_before_when_nothing_was_written(
+        self, as_admin, owner, mug
+    ):
+        this = uploaded(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
+        Product.objects.filter(pk=mug.pk).update(mpn="by hand")
+        this = apply_all(this, owner)
+
+        assert (this.partly, self.names(as_admin, this)) == (1, {"not_applied"})
 
     def test_what_was_not_applied(self, as_admin, owner, mug):
         this = uploaded(

@@ -95,13 +95,19 @@ class CatalogueImport(models.Model):
         return str(self.job)
 
     @property
+    def has_report(self) -> bool:
+        """Whether the rows with errors can be downloaded."""
+        return bool(self.report) and self.job.is_within_expiry
+
+    @property
     def can_give_back(self) -> bool:
         """Whether its rows still hold what an import that ended changed, and
-        what it did not."""
+        what it did not, for who downloads it."""
         return (
             self.applied_at is not None
             and not self.is_busy
             and bool(self.job.file)
+            and self.job.is_within_expiry
         )
 
     @property
@@ -126,10 +132,8 @@ class CatalogueImportRowQuerySet(models.QuerySet):
         )
 
     def written(self) -> Self:
-        """The rows whose product was changed, all of it or in part."""
-        return self.filter(
-            state__in=(CatalogueRowState.APPLIED, CatalogueRowState.PARTLY)
-        ).order_by("number")
+        """The rows of which something was changed on the product."""
+        return self.exclude(wrote=[]).order_by("number")
 
     def not_written(self) -> Self:
         """The rows of which something was to be changed and was not."""
@@ -166,8 +170,14 @@ class CatalogueImportRow(models.Model):
     may_alert = models.BooleanField(_("Can send an alert"), default=False)
     # {column: [before, after]}, as cells hold them.
     changes = models.JSONField(_("Changes"), default=dict)
+    # Of the price, its discount and its VAT, what the row leaves as it is
+    # when it changes another of them: {column: value}, as a cell holds it.
+    beside = models.JSONField(_("Prices beside the changes"), default=dict)
     # The price with VAT, [before, after], when the row touches it.
     with_vat = models.JSONField(_("Price with VAT"), null=True)
+    # The columns of ``changes`` that Apply wrote. One that someone had set
+    # to the same value is neither here nor in ``left``.
+    wrote = models.JSONField(_("Written"), default=list)
     # The columns of ``changes`` that Apply left as they were.
     left = models.JSONField(_("Left as they were"), default=list)
     # [{"column", "text", "blocks"}], in the language of who uploaded it.

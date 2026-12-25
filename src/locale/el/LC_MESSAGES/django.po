@@ -13578,6 +13578,9 @@ msgstr "Ειδοποιήσεις πτώσης τιμής"
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Οι ειδοποιήσεις πτώσης τιμής δεν είναι ενεργοποιημένες για αυτό το προϊόν."
 
+msgid "Prices beside the changes"
+msgstr "Τιμές δίπλα στις αλλαγές"
+
 #, python-format
 msgid "Prices on %(date)s."
 msgstr "Τιμές στις %(date)s."
@@ -22275,6 +22278,9 @@ msgstr "Καταχωρεί μια γραμμή ADJUST στο καθολικό �
 
 msgid "Writes an adjustment row on the customer's points ledger; it cannot be undone, only offset by another adjustment."
 msgstr "Καταχωρεί μια εγγραφή προσαρμογής στο καθολικό πόντων του πελάτη· δεν μπορεί να αναιρεθεί, μόνο να αντισταθμιστεί με άλλη προσαρμογή."
+
+msgid "Written"
+msgstr "Γράφτηκαν"
 
 msgid "Wrong item sent"
 msgstr "Στάλθηκε λάθος προϊόν"

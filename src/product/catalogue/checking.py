@@ -28,6 +28,7 @@ from product.catalogue.changes import (
     STOCK,
     Field,
     Stored,
+    prices_beside,
     put,
     stored,
 )
@@ -122,6 +123,8 @@ class Checked:
     code: str = ""
     product_id: int | None = None
     changes: dict[str, tuple[Stored, Stored]] = field(default_factory=dict)
+    #: ``changes.prices_beside`` of ``changes``.
+    beside: dict[str, Stored] = field(default_factory=dict)
     problems: list[Problem] = field(default_factory=list)
     #: Whether the change can send a price-drop or back-in-stock alert.
     alerts: bool = False
@@ -472,6 +475,10 @@ class Checker:
             return
         if rate == CLEAR:
             return
+        if not self._is_valid(row, FIELDS["vat"], rate):
+            # Told, and no price can be worked out with it.
+            values.pop("vat", None)
+            return
         if net is not None and net != now:
             if net == CLEAR or price_with_vat(net, rate) != gross:
                 row.error(
@@ -655,6 +662,7 @@ class Checker:
                         "This is less than one percent. For 15 percent write 15."
                     ),
                 )
+            row.beside = prices_beside(product, row.changes)
             was_on_sale, was_out = product.is_purchasable, product.stock == 0
             if not row.changes or not self._whole(row, product):
                 continue

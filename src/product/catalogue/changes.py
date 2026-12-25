@@ -12,7 +12,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from decimal import Decimal
-from typing import Any
+from typing import Any, NamedTuple
 
 from django.conf import settings
 from django.db import models, transaction
@@ -41,6 +41,15 @@ PRICE_COLUMNS = ("price", "discount_percent", "vat")
 
 class ProductGone(Exception):
     """The product was deleted."""
+
+
+class Saved(NamedTuple):
+    """Which of the changes were made. One that someone made meanwhile is in
+    neither: there was nothing to write."""
+
+    wrote: list[str]
+    #: The columns someone else's edit stood in the way of.
+    left: list[str]
 
 
 @dataclass(frozen=True)
@@ -172,24 +181,45 @@ def _fields() -> Iterator[Field]:
 FIELDS: dict[str, Field] = {field.key: field for field in _fields()}
 
 
-def _to_make(product: Product, changes: Changes) -> tuple[list[str], list[str]]:
+def prices_beside(product: Product, changes: Changes) -> dict[str, Stored]:
+    """What *changes* leaves of the price, its discount and its VAT, when it
+    touches one of them: the rest of what is decided on."""
+    if changes.keys().isdisjoint(PRICE_COLUMNS):
+        return {}
+    return {
+        key: FIELDS[key].stored(FIELDS[key].of(product))
+        for key in PRICE_COLUMNS
+        if key not in changes
+    }
+
+
+def _to_make(
+    product: Product, changes: Changes, beside: Mapping[str, Stored]
+) -> Saved:
     """Of *changes*, those to make on *product* and those someone else's
     edit stands in the way of."""
-    now = {key: FIELDS[key].of(product) for key in changes}
+    shown = dict(changes)
+    if not changes.keys().isdisjoint(PRICE_COLUMNS):
+        shown |= {
+            key: (beside[key], beside[key])
+            for key in PRICE_COLUMNS
+            if key not in changes
+        }
+    now = {key: FIELDS[key].of(product) for key in shown}
     in_the_way = {
         key
-        for key, (before, after) in changes.items()
+        for key, (before, after) in shown.items()
         if now[key] not in (FIELDS[key].value(before), FIELDS[key].value(after))
     }
     if in_the_way.intersection(PRICE_COLUMNS):
-        in_the_way.update(key for key in PRICE_COLUMNS if key in changes)
-    return (
+        in_the_way.update(PRICE_COLUMNS)
+    return Saved(
         [
             key
             for key, (_before, after) in changes.items()
             if key not in in_the_way and now[key] != FIELDS[key].value(after)
         ],
-        sorted(in_the_way),
+        sorted(in_the_way.intersection(changes)),
     )
 
 
@@ -203,11 +233,17 @@ def put(product: Product, changes: Changes, keys: list[str]) -> None:
 
 @transaction.atomic
 def save_changes(
-    product_id: int, changes: Changes, *, staff_id: int | None, reason: str
-) -> list[str]:
+    product_id: int,
+    changes: Changes,
+    *,
+    beside: Mapping[str, Stored],
+    staff_id: int | None,
+    reason: str,
+) -> Saved:
     """Make *changes* on the product, but for the columns that are no longer
-    what they were; returns those. A price, its discount and its VAT stand or
-    fall together.
+    what they were. A price, its discount and its VAT stand or fall together,
+    also with those of them that do not change: *beside* is the
+    ``prices_beside`` of when the changes were decided on.
 
     Raises ``ProductGone``, and ``ValidationError`` when the product as it is
     now cannot take them."""
@@ -221,9 +257,10 @@ def save_changes(
     )
     if product is None:
         raise ProductGone
-    keys, in_the_way = _to_make(product, changes)
+    saved = _to_make(product, changes, beside)
+    keys = saved.wrote
     if not keys:
-        return in_the_way
+        return saved
     stock_now, was_on_sale = product.stock, product.is_purchasable
     put(product, changes, keys)
     # The history row of the save copies the product: its stock changes with
@@ -255,4 +292,4 @@ def save_changes(
         product.save(update_fields=[*fields, "changed_by_id", "updated_at"])
     if not returns:
         move_stock()
-    return in_the_way
+    return saved

@@ -13568,6 +13568,9 @@ msgstr "Price-drop alerts"
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Price-drop alerts are not enabled for this product."
 
+msgid "Prices beside the changes"
+msgstr "Prices beside the changes"
+
 #, python-format
 msgid "Prices on %(date)s."
 msgstr "Prices on %(date)s."
@@ -22271,6 +22274,9 @@ msgstr "Writes an ADJUST row on the ledger — the card history stays auditable.
 
 msgid "Writes an adjustment row on the customer's points ledger; it cannot be undone, only offset by another adjustment."
 msgstr "Writes an adjustment row on the customer's points ledger; it cannot be undone, only offset by another adjustment."
+
+msgid "Written"
+msgstr "Written"
 
 msgid "Wrong item sent"
 msgstr "Wrong item sent"

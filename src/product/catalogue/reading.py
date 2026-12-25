@@ -110,6 +110,9 @@ _READ_AS_GREEK = _(
 )
 
 KEYS = frozenset(column.key for column in COLUMNS)
+#: The heading of what is to be known of a row, in the files an import gives
+#: back. It is not read, and no column of who uploads the file.
+PROBLEM = "problem"
 
 
 @dataclass(frozen=True)
@@ -177,7 +180,10 @@ def _table(
     keys = [_heading(cell) for cell in first[1]]
     while keys and not keys[-1]:
         keys.pop()
-    if len(keys) > settings.CATALOGUE_IMPORT_MAX_COLUMNS:
+    if (
+        len([key for key in keys if key != PROBLEM])
+        > settings.CATALOGUE_IMPORT_MAX_COLUMNS
+    ):
         raise FileRefused(
             _("The file has more than %(limit)d columns.")
             % {"limit": settings.CATALOGUE_IMPORT_MAX_COLUMNS}
@@ -245,17 +251,15 @@ def _csv(path: Path, encoding: str) -> Iterator[list[str]]:
     def lines(separator: str, *, strict: bool) -> Iterator[list[str]]:
         return csv.reader(narrow(separator), delimiter=separator, strict=strict)
 
+    def known(separator: str) -> int:
+        """The columns we know in the first row that is not blank."""
+        for line in lines(separator, strict=False):
+            if not all(map(_is_blank, line)):
+                return len(KEYS & set(map(_heading, line)))
+        return 0
+
     try:
-        separator = max(
-            _SEPARATORS,
-            key=lambda each: len(
-                KEYS
-                & {
-                    _heading(cell)
-                    for cell in next(lines(each, strict=False), [])
-                }
-            ),
-        )
+        separator = max(_SEPARATORS, key=known)
         for line in lines(separator, strict=True):
             yield [read_csv_text(cell) for cell in line]
     except csv.Error as error:
@@ -449,7 +453,11 @@ class _Reader(ExcelReader):
         return {"date_formats": dates, "timedelta_formats": durations}
 
     def rows(self, sheet: str) -> Iterator[tuple[int, list[Any]]]:
-        """The rows the *sheet* has, each with its number."""
+        """The rows the *sheet* has, each with its number. What stands past
+        the columns a file can have is in the last place, so it is seen and
+        its distance costs nothing."""
+        # One more than the columns with ``PROBLEM``.
+        most = settings.CATALOGUE_IMPORT_MAX_COLUMNS + 2
         last = 0
         with self.archive.open(self.sheets[sheet]) as source:
             for number, cells in _Rows(
@@ -464,14 +472,14 @@ class _Reader(ExcelReader):
                 if number <= last:
                     raise FileRefused(_UNREADABLE)
                 last = number
-                width = min(
-                    max((cell["column"] for cell in cells), default=0),
-                    settings.CATALOGUE_IMPORT_MAX_COLUMNS + 1,
-                )
-                row = [None] * width
+                width = max((cell["column"] for cell in cells), default=0)
+                row = [None] * min(width, most)
                 for cell in cells:
-                    if cell["column"] <= width:
-                        row[cell["column"] - 1] = cell["value"]
+                    place, value = min(cell["column"], most), cell["value"]
+                    if isinstance(value, str):
+                        value = read_xlsx_text(value)
+                    if place < most or not _is_blank(value):
+                        row[place - 1] = value
                 yield number, row
 
 
@@ -520,14 +528,7 @@ def _xlsx(
         rows: Iterator[tuple[int, list[Any]]],
     ) -> Iterator[tuple[int, list[Any]]]:
         try:
-            for number, row in rows:
-                yield (
-                    number,
-                    [
-                        read_xlsx_text(cell) if isinstance(cell, str) else cell
-                        for cell in row
-                    ],
-                )
+            yield from rows
         except _DAMAGED as error:
             raise FileRefused(_UNREADABLE) from error
 

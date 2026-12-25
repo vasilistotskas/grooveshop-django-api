@@ -190,7 +190,7 @@ class CatalogueImportPage:
 
     def report_view(self, request: HttpRequest, pk: int) -> HttpResponseBase:
         this = self._to_download(request, pk)
-        if not this.report:
+        if not this.has_report:
             raise Http404
         return self._xlsx(this.report.open("rb"), f"{pk}-errors")
 
@@ -247,7 +247,7 @@ class CatalogueImportPage:
                 and this.to_update > 0
                 and (may_see_cost or not job.with_cost_price),
                 "has_before": this.can_give_back
-                and this.applied + this.partly > 0,
+                and this.rows.written().exists(),
                 "not_applied": this.to_update - this.applied
                 if this.can_give_back
                 else 0,

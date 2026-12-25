@@ -10,6 +10,7 @@ from core.monitored_task import MonitoredTask
 from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_ERRORS
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
+from giftcard import receipt_documents
 from giftcard.emails import GiftCardWithdrawalAlert
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
@@ -115,17 +116,19 @@ def deliver_scheduled_gift_cards(self) -> dict:
     retry_jitter=True,
 )
 def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
-    """Confirmation email to the BUYER after payment lands.
+    """Confirmation email to the BUYER after payment lands: the durable
+    record of the contract, with the model withdrawal form and the terms the
+    purchase was made under (``giftcard.receipt_documents``).
 
     Not a tax document — a multi-purpose voucher sale is outside VAT
-    scope, so this is a plain purchase confirmation (the recipient
-    gets the card itself via ``deliver_gift_card_email``).
+    scope (the recipient gets the card itself via
+    ``deliver_gift_card_email``).
     """
 
     try:
-        purchase = GiftCardPurchase.objects.select_related("buyer").get(
-            id=purchase_id
-        )
+        purchase = GiftCardPurchase.objects.select_related(
+            "buyer", "terms_version"
+        ).get(id=purchase_id)
     except GiftCardPurchase.DoesNotExist:
         logger.error("Gift card purchase %s not found", purchase_id)
         return {"status": "error", "reason": "not_found"}
@@ -135,7 +138,11 @@ def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
     if not purchase.buyer_email:
         return {"status": "skipped", "reason": "no_buyer_email"}
 
-    deliveries = send_email("giftcard.purchase_receipt", purchase)
+    deliveries = send_email(
+        "giftcard.purchase_receipt",
+        purchase,
+        attachments=receipt_documents.receipt_attachments(purchase),
+    )
     if not was_sent(deliveries):
         return {"status": "skipped", "reason": deliveries[0].status}
     logger.info("Sent gift card purchase receipt for %s", purchase.uuid)

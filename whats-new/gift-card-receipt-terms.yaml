@@ -1,0 +1,11 @@
+kind: improved
+area: marketing
+audience: staff
+feature: gift_cards
+guide: /admin/marketing/gift-cards
+el:
+  title: Όροι υπαναχώρησης στην επιβεβαίωση αγοράς δωροκάρτας
+  body: 'Η επιβεβαίωση που λαμβάνει ο αγοραστής δωροκάρτας γράφει πλέον τον αριθμό αγοράς, το δικαίωμα υπαναχώρησης και τα στοιχεία σας. Επισυνάπτεται το έντυπο υπαναχώρησης και, όταν η φόρμα αγοράς έδειξε τους όρους χρήσης, οι όροι που δέχτηκε.'
+en:
+  title: Withdrawal terms in the gift card receipt
+  body: 'The receipt a gift card buyer gets now states the purchase number, the right to withdraw and your details. The withdrawal form is attached and, when the purchase form showed the terms of use, the terms they accepted.'

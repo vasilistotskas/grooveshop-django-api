@@ -94,6 +94,36 @@ class TestPublishing:
         }
 
     @pytest.mark.parametrize(
+        ("ground", "blocked"),
+        [(None, False), ("#f2f3ec", False), ("#5a5a5a", True)],
+        ids=["unset: the design's own", "paper", "too dark for the text"],
+    )
+    def test_a_colour_the_theme_may_leave_unset(
+        self, admin, theme_catalogue, features_on, ground, blocked
+    ):
+        theme_catalogue.document_kinds["theme"]["contrast"] = [
+            {
+                "id": "ground-text-light",
+                "foreground": {
+                    "pointer": "/colors/light/ground",
+                    "fallback": "#f7f7f5",
+                },
+                "background": "#17171a",
+                "min": 4.5,
+                "severity": "error",
+                "label": BODY_TEXT_LIGHT,
+            }
+        ]
+        light = {"ground": ground} if ground else {}
+        save(admin, {"colors": {"light": light}})
+
+        problems = publishing.check_publish(admin, keys=[THEME]).problems
+
+        assert [(p.path, p.params["rule"]) for p in problems] == (
+            [("/colors/light/ground", "ground-text-light")] if blocked else []
+        )
+
+    @pytest.mark.parametrize(
         ("language", "sentence"),
         [
             (

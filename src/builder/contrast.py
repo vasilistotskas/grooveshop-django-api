@@ -10,7 +10,10 @@ Each side is an RFC 6901 pointer into the theme's root settings
 the page draws it mixed, ``{mix, toward, percent}``: CSS ``color-mix(in
 oklab, <mix>, <toward> <percent>%)`` of two such colours (the dark accent as
 text), which :func:`mix_oklab` computes as the storefront's ``mixOklab``
-does. A rule of
+does. A colour the theme may leave unset is ``{pointer, fallback}``, alone or
+in a mix: the colour at the pointer, or, where the theme holds none, the
+``fallback`` (a pointer or a literal), what the store's design paints then. A
+rule of
 severity ``error`` blocks a publish (``insufficient_contrast``); a ``warning``
 is the editor's to show. A save is never refused for contrast. ``label`` is
 what the rule is called, in every language of ``settings.LANGUAGES``
@@ -51,27 +54,38 @@ class ContrastCatalogueError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class OptionalColour:
+    """A colour the theme may leave unset: the one at ``pointer``, else
+    ``fallback``, what the design paints without it."""
+
+    pointer: str
+    fallback: str
+
+
+#: A colour a rule names: a pointer, a literal ``#RRGGBB``, or an optional one.
+Colour = str | OptionalColour
+
+
+@dataclass(frozen=True, slots=True)
 class Mix:
     """``color-mix(in oklab, <mix>, <toward> <percent>%)``."""
 
-    mix: str
-    toward: str
+    mix: Colour
+    toward: Colour
     percent: float
 
     @property
     def pointer(self) -> str | None:
         """The pointer it reads: its colour's, else what it mixes toward."""
-        return next(
-            (c for c in (self.mix, self.toward) if c.startswith("/")), None
-        )
+        return _pointer_of(self.mix) or _pointer_of(self.toward)
 
 
-#: One side of a rule: a pointer, a literal ``#RRGGBB``, or a mix of two.
-Side = str | Mix
+#: One side of a rule: a colour, or a mix of two.
+Side = Colour | Mix
 
 
 def _pointer_of(side: Side) -> str | None:
-    if isinstance(side, Mix):
+    if isinstance(side, (Mix, OptionalColour)):
         return side.pointer
     return side if side.startswith("/") else None
 
@@ -118,31 +132,38 @@ def _parse_label(raw: Any) -> dict[str, str]:
     return label
 
 
-def _is_colour(side: Any) -> bool:
-    return isinstance(side, str) and bool(
-        side.startswith("/") or HEX.match(side)
-    )
+def _is_colour(raw: Any) -> bool:
+    return isinstance(raw, str) and bool(raw.startswith("/") or HEX.match(raw))
+
+
+def _parse_colour(raw: Any) -> Colour:
+    """A pointer, a ``#RRGGBB`` or an optional colour; anything else is a
+    malformed rule."""
+    if _is_colour(raw):
+        return raw
+    if (
+        isinstance(raw, dict)
+        and set(raw) == {"pointer", "fallback"}
+        and _is_colour(raw["pointer"])
+        and raw["pointer"].startswith("/")
+        and _is_colour(raw["fallback"])
+    ):
+        return OptionalColour(pointer=raw["pointer"], fallback=raw["fallback"])
+    raise ValueError(f"invalid contrast colour {raw!r}")
 
 
 def _parse_side(raw: Any) -> Side:
-    """A colour (pointer or ``#RRGGBB``) or a mix of two; anything else is
-    a malformed rule."""
-    if isinstance(raw, dict):
-        side = Mix(
-            mix=raw["mix"],
-            toward=raw["toward"],
-            percent=float(raw["percent"]),
-        )
-        if not (
-            _is_colour(side.mix)
-            and _is_colour(side.toward)
-            and 0 <= side.percent <= 100
-        ):
-            raise ValueError(f"invalid contrast mix {raw!r}")
-        return side
-    if not _is_colour(raw):
-        raise ValueError(f"invalid contrast side {raw!r}")
-    return raw
+    """A colour or a mix of two; anything else is a malformed rule."""
+    if not (isinstance(raw, dict) and "mix" in raw):
+        return _parse_colour(raw)
+    side = Mix(
+        mix=_parse_colour(raw["mix"]),
+        toward=_parse_colour(raw["toward"]),
+        percent=float(raw["percent"]),
+    )
+    if not 0 <= side.percent <= 100:
+        raise ValueError(f"invalid contrast mix {raw!r}")
+    return side
 
 
 def parse_rules(raw: Any) -> tuple[Rule, ...]:
@@ -361,6 +382,9 @@ def color_of(side: Side, settings: Any) -> str:
             color_of(side.toward, settings),
             side.percent,
         )
+    if isinstance(side, OptionalColour):
+        unset = not any(pointers.walk(settings, pointers.parse(side.pointer)))
+        return color_of(side.fallback if unset else side.pointer, settings)
     if not side.startswith("/"):
         return side
     found = list(pointers.walk(settings, pointers.parse(side)))

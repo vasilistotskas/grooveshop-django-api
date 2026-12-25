@@ -477,7 +477,10 @@ keep a WCAG 2.2 contrast (`documentKinds.theme.contrast`): `{id, foreground,
 background, min, severity, label}`, each side an RFC 6901 pointer into the theme's
 root settings, a literal `#RRGGBB`, or a colour as the page draws it mixed,
 `{mix, toward, percent}` (CSS `color-mix(in oklab, <mix>, <toward>
-<percent>%)`, the dark accent as text); and `label` the rule's name in every
+<percent>%)`, the dark accent as text). A colour the theme may leave unset (the
+ground of its bands, their ink) is `{pointer, fallback}`, alone or in a mix: the
+colour at `pointer`, or, where the theme holds none, `fallback`, a pointer or a
+literal: what the store's design paints then. `label` is the rule's name in every
 language of `settings.LANGUAGES` (`{"el": ..., "en": ...}`). The catalogue is
 the one place a rule is named: the editor's theme panel and Publish dialog read
 the same `label`. A rule's other keys (the editor's `fix`) are not read. The
@@ -489,7 +492,8 @@ held to the same `mixes` vectors.
 - **Saving never refuses for contrast.** The editor shows every rule.
 - **A release blocks on the `error` rules** (`validation.check_before_release`,
   used by `publish`, `publish/check` and scheduling): an `insufficient_contrast`
-  problem with `document: "theme"`, the pointer side of the rule as `path` (the
+  problem with `document: "theme"`, the pointer side of the rule as `path` (an
+  optional colour's own `pointer`, set or not; the
   foreground when both are pointers, `/settings` when neither is) and `params`
   `{rule, ratio, min, label-<language>...}` as strings: `rule` is the id the
   editor leads to, and the name in every language lets a kept failure be worded
@@ -497,7 +501,8 @@ held to the same `mixes` vectors.
   publish email). The message names the rule by its `label` in the request's
   language. The ratio is compared unrounded.
 - **A rule that points at no colour is a catalogue bug**, answered `503
-  invalid_catalogue`, never a pass. A malformed rule, or one not named in
+  invalid_catalogue`, never a pass; only an optional colour may be absent, and a
+  value there that is no `#RRGGBB` is the same bug. A malformed rule, or one not named in
   every language, is refused when the catalogue is read.
 - Rolling back or republishing a stored version is not re-judged: it was valid
   when it was released.

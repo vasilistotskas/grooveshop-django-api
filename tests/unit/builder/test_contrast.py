@@ -92,6 +92,125 @@ class TestAMixedSide:
             contrast.parse_rules([{**self.RULE, "foreground": foreground}])
 
 
+class TestAColourTheThemeMayLeaveUnset:
+    """``{pointer, fallback}``: the theme's colour, or what the store's
+    design paints without one (a band's ground and its ink)."""
+
+    GROUND = {"pointer": "/colors/light/ground", "fallback": "#f7f7f5"}
+
+    def outcome(self, settings, **sides):
+        (rule,) = contrast.parse_rules(
+            [
+                {
+                    "id": "ground-text-light",
+                    "foreground": self.GROUND,
+                    "background": "#17171a",
+                    "min": 4.5,
+                    "severity": "error",
+                    "label": LABEL,
+                    **sides,
+                }
+            ]
+        )
+        (outcome,) = contrast.evaluate([rule], settings)
+        return contrast.format_ratio(outcome.ratio), outcome.passed, rule.path
+
+    @pytest.mark.parametrize(
+        ("light", "ratio", "passed"),
+        [
+            ({}, "16.68", True),
+            ({"ground": "#f2f3ec"}, "16.02", True),
+            ({"ground": "#5a5a5a"}, "2.59", False),
+        ],
+        ids=["unset, as the design paints it", "set", "set too dark"],
+    )
+    def test_is_the_themes_where_it_holds_one(self, light, ratio, passed):
+        assert self.outcome({"colors": {"light": light}}) == (
+            ratio,
+            passed,
+            "/colors/light/ground",
+        )
+
+    def test_is_unset_where_its_whole_scheme_is(self):
+        assert self.outcome({})[0] == "16.68"
+
+    def test_falls_back_to_another_colour_of_the_theme(self):
+        ground = {
+            "pointer": "/colors/dark/ground",
+            "fallback": "/colors/dark/neutral/scale/900",
+        }
+        settings = {
+            "colors": {"dark": {"neutral": {"scale": {"900": "#5a5a5a"}}}}
+        }
+
+        assert self.outcome(settings, foreground=ground) == (
+            "2.59",
+            False,
+            "/colors/dark/ground",
+        )
+
+    def test_is_mixed_as_any_colour_is(self):
+        mix = {"mix": self.GROUND, "toward": "#000000", "percent": 50}
+        drawn = contrast.mix_oklab("#f7f7f5", "#000000", 50)
+
+        got = self.outcome({}, foreground=mix, background="#ffffff")
+
+        assert got[0] == contrast.format_ratio(contrast.ratio(drawn, "#ffffff"))
+        assert got[2] == "/colors/light/ground"
+
+    @pytest.mark.parametrize(
+        "value", [None, "", "paper", 3, {"source": "#f2f3ec"}]
+    )
+    def test_a_value_that_is_no_colour_is_not_an_unset_one(self, value):
+        with pytest.raises(contrast.ContrastCatalogueError):
+            self.outcome({"colors": {"light": {"ground": value}}})
+
+    def test_a_fallback_that_holds_no_colour_is_a_catalogue_bug(self):
+        ground = {"pointer": "/colors/light/ground", "fallback": "/nowhere"}
+
+        with pytest.raises(contrast.ContrastCatalogueError):
+            self.outcome({}, foreground=ground)
+
+    @pytest.mark.parametrize(
+        "ground",
+        [
+            {"pointer": "/colors/light/ground"},
+            {"fallback": "#f7f7f5"},
+            {"pointer": "#f2f3ec", "fallback": "#f7f7f5"},
+            {"pointer": "/colors/light/ground", "fallback": "paper"},
+            {"pointer": "/colors/light/ground", "fallback": None},
+            {
+                "pointer": "/colors/light/ground",
+                "fallback": {"pointer": "/a", "fallback": "#f7f7f5"},
+            },
+            {
+                "pointer": "/colors/light/ground",
+                "fallback": "#f7f7f5",
+                "percent": 20,
+            },
+        ],
+        ids=[
+            "no fallback",
+            "no pointer",
+            "a literal for a pointer",
+            "a fallback that is no colour",
+            "an empty fallback",
+            "a fallback of a fallback",
+            "a key of a mix",
+        ],
+    )
+    def test_a_malformed_one_is_refused_when_the_catalogue_is_read(
+        self, ground
+    ):
+        with pytest.raises(ValueError):
+            self.outcome({}, foreground=ground)
+        with pytest.raises(ValueError):
+            self.outcome(
+                {},
+                foreground={"mix": ground, "toward": "#000000", "percent": 5},
+            )
+
+
 @pytest.mark.parametrize(
     "case", FIXTURE["boundaries"], ids=[c["why"] for c in FIXTURE["boundaries"]]
 )

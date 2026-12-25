@@ -11,11 +11,19 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 
 from b2b.factories import CustomerGroupFactory
+from b2b.models import PriceListItem
 from b2b.services import B2BPricingContext, B2BPricingService
 from promotion.engine.evaluation import PromotionEngine
-from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
+from promotion.enum import (
+    BenefitType,
+    CouponRejectionReason,
+    PromotionTrigger,
+    TargetScope,
+)
 from promotion.factories import PromotionCodeFactory, PromotionFactory
 from promotion.factories import PromotionFactory as PF
 from promotion.models import CartPromotionCode
@@ -137,3 +145,81 @@ class TestB2BPromotionGate:
 
         # One free unit at the WHOLESALE price.
         assert result.discount_total.amount == Decimal("90.00")
+
+    def test_a_reward_teaser_is_weighed_at_the_wholesale_price(
+        self, enable_promotions, make_cart
+    ):
+        """-50% on a reward the group buys at 5.00 is worth 2.50, less than
+        the 4.00 that does not combine with it: at the shelf price of 10.00
+        the teaser would promise an offer checkout does not give."""
+        cart, [bought, reward] = make_cart([(40, 1), (10, 1)])
+        cart.items.filter(product=reward).delete()
+        teased = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.BXGY,
+            buy_quantity=1,
+            get_quantity=1,
+            get_discount_percent=Decimal(50),
+            target_scope=TargetScope.PRODUCTS,
+        )
+        teased.products.set([bought])
+        teased.get_products.set([reward])
+        better = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.FIXED_AMOUNT,
+            benefit_value=Decimal(4),
+            target_scope=TargetScope.PRODUCTS,
+        )
+        better.products.set([bought])
+
+        def _get(key, default=None):
+            return {
+                "B2B_ALLOW_PROMOTIONS": True,
+                "PROMOTIONS_ENABLED": True,
+            }.get(key, default)
+
+        with patch("extra_settings.models.Setting.get", side_effect=_get):
+            [entry] = PromotionEngine.evaluate(cart).near_miss
+            assert entry.promotion == teased
+            cart._b2b_pricing = B2BPricingContext(
+                group=CustomerGroupFactory(discount_percent=Decimal(50)),
+                prices={},
+            )
+            assert PromotionEngine.evaluate(cart).near_miss == []
+
+    def test_a_pool_of_rewards_is_priced_in_one_lookup(
+        self, enable_promotions, make_cart
+    ):
+        cart, [bought, *rewards] = make_cart([(40, 1)] + [(10, 1)] * 6)
+        cart.items.exclude(product=bought).delete()
+        teased = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.BXGY,
+            buy_quantity=1,
+            get_quantity=1,
+            get_discount_percent=Decimal(50),
+            target_scope=TargetScope.PRODUCTS,
+        )
+        teased.products.set([bought])
+        teased.get_products.set(rewards)
+        _bind(cart)
+
+        def _get(key, default=None):
+            return {
+                "B2B_ALLOW_PROMOTIONS": True,
+                "PROMOTIONS_ENABLED": True,
+            }.get(key, default)
+
+        with (
+            patch("extra_settings.models.Setting.get", side_effect=_get),
+            CaptureQueriesContext(connection) as queries,
+        ):
+            [entry] = PromotionEngine.evaluate(cart).near_miss
+
+        assert len(entry.reward_products) == 6
+        lookups = [
+            query
+            for query in queries
+            if PriceListItem._meta.db_table in query["sql"]
+        ]
+        assert len(lookups) == 1

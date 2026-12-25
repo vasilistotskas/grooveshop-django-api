@@ -15,6 +15,7 @@ customer is shown from what the order is created at.
 from __future__ import annotations
 
 import logging
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
@@ -70,6 +71,15 @@ class B2BPricingContext:
             resolved = B2BPricingService.resolve_single(product, self.group)
             self.prices[product.pk] = resolved
         return resolved
+
+    def resolve_all(self, products: Iterable[Product]) -> None:
+        """Resolve the prices :meth:`price_for` is about to be asked for,
+        in one lookup instead of one per product."""
+        missing = [p for p in products if p.pk not in self.prices]
+        if missing:
+            self.prices.update(
+                B2BPricingService.resolve_map(missing, self.group)
+            )
 
 
 class B2BService:

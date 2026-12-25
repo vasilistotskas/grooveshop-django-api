@@ -203,6 +203,22 @@ class TestFreeGift:
             (promo, code) for promo, code in result.non_monetary
         ]
 
+    def test_a_deleted_product_is_no_gift(self, enable_promotions, make_cart):
+        """Deleting a product leaves it active and in the promotion."""
+        cart, _ = make_cart([(100, 1)])
+        deleted, gift = _sellable_product(5), _sellable_product(5)
+        promotion = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            benefit_type=BenefitType.FREE_GIFT,
+            get_quantity=1,
+        )
+        promotion.get_products.set([deleted, gift])
+        deleted.delete()
+
+        result = PromotionEngine.evaluate(cart)
+
+        assert [item.product for item in result.gift_items] == [gift]
+
     def test_gift_without_configured_product_is_skipped(
         self, enable_promotions, make_cart
     ):
@@ -434,9 +450,11 @@ class TestTeaserIsAPromise:
         sellable = _sellable_product(8)
         inactive = _sellable_product(6, active=False)
         sold_out = _sellable_product(5, stock=0)
+        deleted = _sellable_product(4)
+        deleted.delete()
         promotion = _reward_pool(
             [case],
-            [sellable, inactive, sold_out],
+            [sellable, inactive, sold_out, deleted],
             trigger=PromotionTrigger.AUTOMATIC,
         )
 

@@ -1187,6 +1187,9 @@ msgstr "A post with this slug already exists."
 msgid "A preview can carry at most %(limit)s documents."
 msgstr "A preview can carry at most %(limit)s documents."
 
+msgid "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
+msgstr "A product the shopper may add at a better price because of what the cart holds. Null when the store shows none in its checkout, or none applies."
+
 msgid "A promotion discounts a cart line that is not part of the order."
 msgstr "A promotion discounts a cart line that is not part of the order."
 
@@ -17531,6 +17534,9 @@ msgstr "The card can no longer be used to pay. Its balance is kept."
 msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
 msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
 
+msgid "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
+msgstr "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
+
 msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
 msgstr "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
 
@@ -17866,6 +17872,10 @@ msgstr "The gift card is blocked as soon as you withdraw, and there is nothing t
 
 msgid "The gift card purchase number on the receipt."
 msgstr "The gift card purchase number on the receipt."
+
+#, python-format
+msgid "The gift card would expire before it is delivered. Choose a delivery date up to %(latest)s."
+msgstr "The gift card would expire before it is delivered. Choose a delivery date up to %(latest)s."
 
 msgid "The gift for this code is not available right now"
 msgstr "The gift for this code is not available right now"
@@ -18489,6 +18499,9 @@ msgstr "The promotion has ended"
 
 msgid "The promotion has not started yet"
 msgstr "The promotion has not started yet"
+
+msgid "The promotion's name in the request's language."
+msgstr "The promotion's name in the request's language."
 
 msgid "The provider of the GrooveShop platform the store runs on"
 msgstr "The provider of the GrooveShop platform the store runs on"
@@ -21014,6 +21027,9 @@ msgstr "What the gift cards settle of the total; they are payment, applied last.
 msgid "What the owner can still withdraw from an order"
 msgstr "What the owner can still withdraw from an order"
 
+msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
+msgstr "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
+
 msgid "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 msgstr "What the provider charged for this movement, as the provider reported it. Empty until reported; never an estimate."
 
@@ -21043,6 +21059,9 @@ msgstr "What the street line does not hold: a flat, a floor, a building. Optiona
 
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
+
+msgid "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
+msgstr "What this shopper would pay today for one unit alone in the cart, automatic promotions taken off, VAT included."
 
 msgid "What to do"
 msgstr "What to do"

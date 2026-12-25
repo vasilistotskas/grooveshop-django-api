@@ -898,6 +898,18 @@ EXTRA_SETTINGS_DEFAULTS = [
         "value": False,
     },
     {
+        "name": "CHECKOUT_OFFER_ENABLED",
+        "type": "bool",
+        "value": False,
+        "description": (
+            "Offer one more product in the checkout's order summary, at "
+            "the price of a 'buy X, get Y' promotion whose X is in the "
+            "cart. Nothing is added unless the customer presses the "
+            "button. Needs promotions on, and an automatic promotion that "
+            "gives one product."
+        ),
+    },
+    {
         # Runtime half of the recommendations gate (plan half is
         # Tenant.recommendations_enabled). Fails CLOSED like every
         # commercial surface: a store opts in, it is never on by

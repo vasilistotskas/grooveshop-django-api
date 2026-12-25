@@ -158,7 +158,7 @@ whether or not the store still sells cards):
 |---|---|---|
 | `giftcard.delivery` | the `GiftCard`, to its recipient | required |
 | `giftcard.purchase_receipt` | the `GiftCardPurchase`, to the buyer | required |
-| `giftcard.expiry_reminder` | the `GiftCard`, to its recipient | switchable |
+| `giftcard.expiry_reminder` | the `GiftCard`, to its recipient, once the card was delivered | switchable |
 | `giftcard.withdrawal_received` | the `GiftCardWithdrawal`, to the buyer: the acknowledgement of their statement | required |
 | `team.giftcard_withdrawal_received` | a `GiftCardWithdrawalAlert` (the statement, what is owed, whether the store was told before) | store staff |
 

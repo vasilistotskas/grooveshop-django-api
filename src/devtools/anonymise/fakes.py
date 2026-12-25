@@ -130,8 +130,16 @@ def token(key: str) -> str:
     return f"scrubbed-{_digest(key, 32)}"
 
 
+def url(key: str) -> str:
+    """A link that opens nothing, for a column whose link opens a document."""
+    return f"https://{EMAIL_DOMAIN}/{token(key)}"
+
+
 def email_for(text: str) -> str:
-    """A stable fake address for an address found inside free text."""
+    """A stable fake address for an address found inside free text; a fake
+    one maps to itself, which keeps a second run a no-op."""
+    if text.lower().endswith(f"@{EMAIL_DOMAIN}"):
+        return text
     return f"redacted.{_digest(text.lower())}@{EMAIL_DOMAIN}"
 
 

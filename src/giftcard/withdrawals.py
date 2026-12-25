@@ -357,7 +357,7 @@ class GiftCardWithdrawalService:
                 fields.append("expires_at")
             if fields:
                 card.save(update_fields=fields)
-            cls._deliver_if_due(card, now)
+            cls._deliver_if_due(card)
         locked.status = GiftCardWithdrawalStatus.REJECTED
         locked.staff_note = note
         locked.save(update_fields=["status", "staff_note", "updated_at"])
@@ -512,15 +512,10 @@ class GiftCardWithdrawalService:
             )
 
     @staticmethod
-    def _deliver_if_due(card: GiftCard, now: datetime) -> None:
+    def _deliver_if_due(card: GiftCard) -> None:
         """Send a card the block kept from its recipient; a later
         ``deliver_at`` is the daily sweep's."""
-        if (
-            card.status == GiftCardStatus.ACTIVE
-            and card.delivered_at is None
-            and card.recipient_email
-            and (card.deliver_at is None or card.deliver_at <= now)
-        ):
+        if GiftCard.objects.due_for_delivery().filter(pk=card.pk).exists():
             tenant_celery.dispatch_on_commit(
                 tasks.deliver_gift_card_email, [card.pk]
             )

@@ -767,11 +767,14 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
                 }
             )
         draft = form.instance
+        language = form.editor.language
         if draft.topic_id is None:
-            draft.topic = SubscriptionTopic(
+            topic = SubscriptionTopic(
                 category=SubscriptionTopic.TopicCategory.NEWSLETTER
             )
-        language = form.editor.language
+            topic.set_current_language(language)
+            topic.name = "…"
+            draft.topic = topic
         lacks = missing_in(draft, language)
         preview = preview_unsaved(draft, language)
         note = preview.error or (

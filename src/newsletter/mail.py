@@ -16,7 +16,7 @@ from urllib.parse import (
     urlunsplit,
 )
 
-from django.db import connection
+from django import db
 from django.utils import timezone
 from django.utils.text import slugify
 from djmoney.money import Money
@@ -149,7 +149,7 @@ def _picture(block: Block, reading: _Reading) -> dict[str, Any]:
         "width": width,
         # Twice the pixels, for a dense screen, as far as the file has them.
         "src": email_image_url(
-            f"media/{connection.schema_name}/{block.settings['image']}",
+            f"media/{db.connection.schema_name}/{block.settings['image']}",
             width=width * 2,
             height=height * 2,
             assets_base_url=get_tenant_assets_base_url(),

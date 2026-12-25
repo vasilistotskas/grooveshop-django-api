@@ -257,8 +257,9 @@ CHECKOUT_REMINDER_NOTICE_COUNTS_DAYS = int(
 # signed-in owner are not limited by it.
 GUEST_ORDER_ACCESS_DAYS = int(getenv("GUEST_ORDER_ACCESS_DAYS", "14"))
 
-# Levels of nesting: a section is level 1, its blocks level 2, theirs 3.
-BUILDER_MAX_DEPTH = int(getenv("BUILDER_MAX_DEPTH", "3"))
+# Levels of nesting: a section is level 1, its blocks level 2, theirs 3. A card
+# in a tab in a layout is level 5, and a button in its footer level 7.
+BUILDER_MAX_DEPTH = int(getenv("BUILDER_MAX_DEPTH", "8"))
 BUILDER_MAX_DOCUMENT_BYTES = int(
     getenv("BUILDER_MAX_DOCUMENT_BYTES", str(256 * 1024))
 )

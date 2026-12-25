@@ -108,6 +108,33 @@ class TestTheCatalogue:
             block for block in catalogue.blocks if block["type"] != "newsletter"
         ]
 
+    def test_the_short_form_reaches_an_app_as_the_storefront_wrote_it(
+        self, admin, catalogue, features_on
+    ):
+        """Its names are the storefront's (never camel-cased), its blocks name
+        their shapes, and a group still lists a type this store lacks."""
+        features_on.side_effect = lambda name: name != "newsletter"
+        shape = {"type": "string", "enum": ["extra_small", "none"]}
+        catalogue.short_form = {
+            "$defs": {"s_1a_2b": shape},
+            "childGroups": {"small_things": ["newsletter", "slide"]},
+        }
+        hero = next(b for b in catalogue.blocks if b["type"] == "hero")
+        hero["schema"]["properties"]["gap_size"] = {"$ref": "#/$defs/s_1a_2b"}
+        hero["children"]["allowed"] = ["@small_things"]
+
+        body = api_as(admin).get(reverse("builder:catalogue")).json()
+
+        offered = body["catalogue"]
+        assert offered["$defs"] == {"s_1a_2b": shape}
+        assert offered["childGroups"] == {
+            "small_things": ["newsletter", "slide"]
+        }
+        assert offered["blocks"] == [
+            block for block in catalogue.blocks if block["type"] != "newsletter"
+        ]
+        assert hero in offered["blocks"]
+
     def test_no_storefront_is_a_503(self, admin, catalogue):
         catalogue.status = 500
 

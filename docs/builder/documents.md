@@ -83,6 +83,31 @@ answer, nothing is saved** (`503 storefront_unavailable`): the same rule as
 the texts catalogue, whether or not a copy is held, so a save is never
 checked against a build the storefront may no longer serve.
 
+The storefront may write the catalogue in a **short form**
+(`src/builder/short_form.py`). `$defs` holds each shape that many settings
+share, once, by a name with no meaning of its own, and a block's `schema`
+writes `{"$ref": "#/$defs/<name>"}` in its place: alone in its object, where
+JSON Schema puts a schema (a value of `properties`, `items`,
+`additionalProperties`, `propertyNames`, an entry of `anyOf`, `oneOf` or
+`allOf`), and never inside a shape or a `documentKinds` root. `childGroups`
+holds lists of block types by name, and `@<name>` in `children.allowed` stands
+for the whole list. `full_blocks` writes both out before a block is parsed, so
+`BlockDefinition` and all that reads it know one form; `Catalogue.payload`
+keeps the body as it came. A name that stands for nothing, a `$ref` anywhere
+else, a group that lists a type the catalogue does not have, and one of the two
+keys without the other are catalogue bugs, refused when the catalogue is read:
+a setting whose shape is unknown would be saved unchecked. Both forms of one
+build have the same `hash`.
+
+A catalogue with neither key is the long form. It is read only because the
+storefront in production still serves it while this reader ships first. It goes
+once a storefront that serves the short form is live in production and staging
+and the pinned copies in `src/builder/catalogues/` are in the short form too:
+`full_blocks` then reads both keys as required. From the moment the storefront
+serves the short form, Django is not rolled back below the release that reads
+it. `tests/fixtures/builder/catalogue-forms/` holds one real catalogue in both
+forms, and `tests/unit/builder/test_short_form.py` holds them equal.
+
 Each block carries `type`, `version`, `accepts`, `schema` (a closed JSON
 Schema, draft 2020-12, of its `settings`), `translatable` and `refs`
 (pointers within `settings`; `*` stands for every element of a list),
@@ -374,7 +399,9 @@ Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
 `BUILDER_MAX_DEPTH`, `BUILDER_MAX_DOCUMENT_BYTES`, `BUILDER_MAX_PAGES`,
 `BUILDER_UNRELEASED_CHECKPOINTS_KEPT`, `BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`. A block's own `limits` can only
-tighten them.
+tighten them. `BUILDER_MAX_DEPTH` is 8 levels, the section being the first: a
+card in a tab in a layout is level 5, and a button in its footer level 7. How
+many nodes a document holds is bounded by the limits per list and by its size.
 
 ## Translations
 

@@ -268,7 +268,9 @@ def test_children_must_be_allowed_by_their_parent_and_within_its_limits():
     assert codes(run(too_many)[0]) == {"/sections/a/blocks": "too_many_blocks"}
 
 
-def test_nesting_is_capped_by_the_store_and_by_the_parent():
+def test_nesting_is_capped_by_the_store_and_by_the_parent(settings):
+    settings.BUILDER_MAX_DEPTH = 3
+
     def nest(depth: int) -> dict[str, Any]:
         node: dict[str, Any] = section("item@1", {"label": "leaf"})
         for level in range(depth):

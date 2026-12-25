@@ -63,7 +63,8 @@ def test_a_blocks_links_are_the_settings_its_schema_marks(design, raw):
     definition = catalogue(design).get(raw["type"])
 
     assert definition is not None
-    assert sorted(definition.link_refs) == sorted(_marked(raw["schema"]))
+    # The definition's schema: every shape the raw one names, written out.
+    assert sorted(definition.link_refs) == sorted(_marked(definition.schema))
 
 
 @pytest.mark.parametrize(

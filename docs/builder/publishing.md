@@ -383,9 +383,12 @@ lock: the draft's `If-Match` revision still decides a save.
 with: `{catalogue, limits, languages}`. `catalogue` is the body the storefront answered
 for this store (`Catalogue.payload`, the copy `builder.storefront` holds and
 validates every save against), served as it came (`CatalogueRenderer`: its
-keys are the storefront's and are not camelCased), less every block whose
+keys are the storefront's and are not camelCased; in the short form its
+`$defs` and `childGroups` come with it, `documents.md`), less every block whose
 store feature is off or unknown here, since introducing one on a save would be
-refused (`feature_disabled`, `unknown_feature`). `limits` are
+refused (`feature_disabled`, `unknown_feature`). A group of `childGroups` may
+still name such a block: the reader takes a type that is not among `blocks` as
+one this store does not have. `limits` are
 `{maxSectionsPerDocument, maxBlocksPerNode, maxDepth, maxDocumentBytes}` from
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,
 `BUILDER_MAX_DEPTH` and `BUILDER_MAX_DOCUMENT_BYTES`; a block's own `limits`

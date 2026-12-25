@@ -16563,6 +16563,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/GiftCardPurchaseResponse'
           description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderCreateError'
+          description: ''
   /api/v1/giftcard/purchase-status:
     get:
       operationId: getGiftCardPurchaseStatus
@@ -43458,7 +43464,8 @@ components:
       type: object
       description: |-
         The body of ``POST /cart/quote``: the quote, and what each
-        delivery and pay way on offer would cost this cart.
+        delivery and pay way on offer would cost this cart, and the product
+        the checkout offers to add.
       properties:
         lines:
           type: array
@@ -43631,12 +43638,21 @@ components:
           description: Κάθε μέθοδος πληρωμής που προσφέρεται για την επιλεγμένη παράδοση
             (όλες, όσο δεν έχει επιλεγεί καμία), με την επιβάρυνση που θα χρεωνόταν
             μια παραγγελία.
+        checkoutOffer:
+          allOf:
+          - $ref: '#/components/schemas/QuoteCheckoutOffer'
+          nullable: true
+          readOnly: true
+          description: Ένα προϊόν που ο αγοραστής μπορεί να προσθέσει σε καλύτερη
+            τιμή, χάρη σε όσα έχει το καλάθι. Null όταν το κατάστημα δεν δείχνει κανένα
+            στο ταμείο του ή δεν ισχύει κανένα.
       required:
       - amountDue
       - appliedCoupons
       - appliedPromotions
       - blockingCoupon
       - cartDigest
+      - checkoutOffer
       - currency
       - discountTotal
       - expectedTotal
@@ -45603,7 +45619,17 @@ components:
       - reason
     GiftCardPurchaseRequestRequest:
       type: object
+      description: A gift card to buy, and the legal texts its buyer was shown.
       properties:
+        legalDocuments:
+          type: array
+          items:
+            $ref: '#/components/schemas/ShownLegalDocumentRequest'
+          writeOnly: true
+          description: Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που είδε
+            ο αγοραστής, από μία φορά η καθεμία. Αν μια έκδοση δεν ισχύει πλέον, η
+            αγορά απορρίπτεται με 409 legal_document_changed. Η αγορά καταγράφει τους
+            όρους.
         amount:
           type: number
           format: double
@@ -56076,6 +56102,11 @@ components:
             που υποβάλλεται τώρα: οι 14 ημέρες του νόμου ή το μεγαλύτερο διάστημα
             επιστροφών του καταστήματος. Είναι η προθεσμία που καταγράφει κάθε παραγγελία
             όταν υποβάλλεται.'
+        withdrawalTakesGiftCards:
+          type: boolean
+          description: 'Αν η φόρμα υπαναχώρησης ρωτά για παραγγελία ή για αγορά δωροκάρτας:
+            οι δωροκάρτες είναι ενεργές ή το κατάστημα έχει πληρωμένη αγορά δωροκάρτας
+            από τότε που ήταν.'
       required:
       - announcementBar
       - authPanel
@@ -56086,6 +56117,7 @@ components:
       - storeOffices
       - values
       - withdrawalPeriodDays
+      - withdrawalTakesGiftCards
     PublicValues:
       type: object
       properties:
@@ -56375,6 +56407,47 @@ components:
       required:
       - code
       - reason
+    QuoteCheckoutOffer:
+      type: object
+      description: |-
+        The product the checkout offers to add (``CheckoutOffer``). It is
+        not in the cart: a client shows it and adds one unit only when the
+        shopper asks for it.
+      properties:
+        promotionId:
+          type: integer
+        name:
+          type: string
+          readOnly: true
+          description: Το όνομα της προσφοράς στη γλώσσα του αιτήματος.
+        product:
+          $ref: '#/components/schemas/PromotionProductRef'
+        price:
+          type: number
+          format: double
+          maximum: 1000000000
+          minimum: -1000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          description: Τι θα πλήρωνε σήμερα αυτός ο αγοραστής για μία μονάδα μόνη
+            της στο καλάθι, αφού αφαιρεθούν οι αυτόματες προσφορές, με ΦΠΑ.
+        offerPrice:
+          type: number
+          format: double
+          maximum: 1000000000
+          minimum: -1000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          description: 'Πόσο περισσότερο κοστίζουν τα προϊόντα αυτού του καλαθιού
+            μόλις προστεθεί μία μονάδα, με ΦΠΑ: το itemsSubtotal μείον το discountTotal
+            του επόμενου υπολογισμού αυξάνεται ακριβώς τόσο. Τα μεταφορικά και η χρέωση
+            του τρόπου πληρωμής δεν περιλαμβάνονται.'
+      required:
+      - name
+      - offerPrice
+      - price
+      - product
+      - promotionId
     QuoteLine:
       type: object
       description: One cart line as the quote priced it (``QuoteLine``).

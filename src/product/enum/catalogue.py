@@ -32,6 +32,8 @@ class CatalogueJobError(models.TextChoices):
     FAILED = "FAILED", _("Something went wrong while the file was written.")
     TIMED_OUT = "TIMED_OUT", _("The work stopped before it was finished.")
     REFUSED = "REFUSED", _("The file cannot be imported.")
+    # An import's FAILED, which writes no file.
+    UNEXPECTED = "UNEXPECTED", _("Something went wrong and the import ended.")
 
 
 class CatalogueRowAction(models.TextChoices):

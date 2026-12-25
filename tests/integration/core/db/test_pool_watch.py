@@ -371,30 +371,19 @@ def test_a_check_that_fails_still_answers_with_the_pool_timeout(
 
 
 @pytest.mark.usefixtures("watch", "leaked", "short_bound", "kill")
-def test_the_check_gives_up_on_a_lost_network_as_the_server_does(
+def test_the_check_gives_up_on_a_lost_network_as_every_session_does(
     backend, server
 ):
     wait_runs_out(backend)
 
     probe = server.made[-1]
-    gives_up_after = (
-        django_settings.DB_TCP_KEEPALIVES_IDLE
-        + django_settings.DB_TCP_KEEPALIVES_INTERVAL
-        * django_settings.DB_TCP_KEEPALIVES_COUNT
-    )
     assert {
-        name: probe[name]
-        for name in (
-            "keepalives_idle",
-            "keepalives_interval",
-            "keepalives_count",
-            "tcp_user_timeout",
-        )
+        name: probe[name] for name in django_settings.DB_CLIENT_TCP_OPTIONS
     } == {
-        "keepalives_idle": str(django_settings.DB_TCP_KEEPALIVES_IDLE),
-        "keepalives_interval": str(django_settings.DB_TCP_KEEPALIVES_INTERVAL),
-        "keepalives_count": str(django_settings.DB_TCP_KEEPALIVES_COUNT),
-        "tcp_user_timeout": str(gives_up_after * 1000),
+        "keepalives_idle": "30",
+        "keepalives_interval": "10",
+        "keepalives_count": "3",
+        "tcp_user_timeout": "60000",
     }
 
 

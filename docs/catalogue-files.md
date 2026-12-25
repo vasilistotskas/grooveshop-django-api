@@ -20,10 +20,12 @@ tags. Pictures are not imported yet (django#1252).
 | `src/product/catalogue/relations.py` | reading and writing those columns on a product |
 | `src/product/catalogue/changes.py` | the one writer of a new product and of a product's changes |
 | `src/product/catalogue/making.py` | making the names an import needs, before its rows |
+| `src/product/catalogue/locks.py` | what each name and each row does first: whether the import goes on, and how long to wait |
 | `src/product/catalogue/imports.py` | the life of an import |
+| `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
 | `src/product/admin/catalogue_files.py` | the buttons of the product list: the two exports and the upload |
 | `src/product/admin/catalogue_job.py` | the export's page and the download |
-| `src/product/admin/catalogue_import.py` | the import's page: the preview, Apply, Stop, the report |
+| `src/product/admin/catalogue_import.py` | the import's page: the preview, Apply, Stop, the downloads |
 
 ## The columns
 
@@ -95,10 +97,11 @@ download.
 3. The staff member who asked gets `team.catalogue_file_ready`: the page's
    link, never the file.
 
-A chunk costs the same queries whatever it holds; what products share is read
-once per file. The row decides at each step whether the work goes on, so a task
-delivered twice stores one file, and a job the sweep gave up on is not finished
-later.
+A chunk costs the same queries whatever it holds. What products share is read
+once per file, and again only when a chunk has a category, an attribute value or
+a tag added since. The row decides at each step whether the work goes on, so a
+task delivered twice stores one file, and a job the sweep gave up on is not
+finished later, by a retry either.
 
 A worker of the release before the first one with exports does not know the
 task and drops its message, so a job made while that release rolls out waits until
@@ -107,7 +110,7 @@ the nightly sweep fails it: export again.
 `product.tasks.cleanup_catalogue_files` runs every night in every store,
 suspended ones too. It deletes the files past `jobs.FILE_TTL` (7 days), keeping
 the rows, and fails a job not touched for `jobs.STUCK_AFTER`. A file it cannot
-delete keeps its row as it was, for the next night.
+delete, or whose volume is away, keeps its row as it was, for the next night.
 
 ## An import
 
@@ -120,7 +123,8 @@ after and each name the import would create, and Apply is a button on that page.
    constraint on `CatalogueImport.is_busy`.
 2. **Check** (`check_catalogue_import`): reads the file 500 rows at a time and
    writes a `CatalogueImportRow` for each: the product, CREATE, UPDATE,
-   UNCHANGED or ERROR, the changes and the problems. What only the whole file
+   UNCHANGED or ERROR, the changes and the problems. A price is shown without VAT,
+   as it is stored, with the price with VAT under it. What only the whole file
    shows (a code twice, the variant groups) is settled after the last row, and
    the names to create become `CatalogueImportName` rows. Nothing else is
    written. It ends in REVIEW, or in FAILED with the reason when the whole file is
@@ -132,17 +136,48 @@ after and each name the import would create, and Apply is a button on that page.
    short transaction, so a checkout never waits for a file. What is done is on
    them: a worker that died, a message delivered twice or a deploy in the middle
    goes on at the first that is not.
+   The products of a chunk whose worker died are indexed for the search by the
+   next one: the job's `done` is only counted once a chunk's documents are queued.
    `resume_catalogue_imports` (every five minutes) queues again an import that
    did not move for `STALLED_AFTER`, and ends it after `MAX_RESUMES` times.
-5. **Stop** ends it between two chunks. What was applied stays.
+   A name or a row that fails, whatever the reason, fails alone, and the rows that
+   need the name say so; what another transaction holds is waited for
+   `locks.LOCK_WAIT_MS`. Only what is not about the one name or row
+   (the database, the broker, the task's time limit) stops the chunk.
+5. **Stop** ends it after the product it is at: it waits for that row, and each name
+   and each row asks first whether the import still goes on. What was applied stays.
 
-The file, its report and its rows go after 7 days (`imports.purge`); the job, its
-counts and the names it made stay.
+The file, its report and its rows go 7 days after the upload, or after Apply
+(`imports.purge`); the job, its counts and the names it made stay.
 
 While the first release with new products rolls out, a worker of the release
 before it can take an import that the new one checked. It does not know new
 products or the columns that name other rows, so it leaves them out or fails the
 import: upload the file again once the rollout has ended.
+
+### What it gives back
+
+No button takes an import back, and importing the original export does not do it: a
+`stock` that equals its `stock_exported` and an empty cell change nothing. The rows
+hold what each value was, so once an import has ended its page offers, as XLSX files
+of the import's own columns:
+
+- **the values from before** (`write_before`): only what the import changed, with
+  `#CLEAR` for what was empty and the stock it set as `stock_exported`, so a sale
+  since then is warned of. The products, the names and the group titles it made stay. A file cannot put back a name that was empty, a text longer
+  than an Excel cell holds, or a value an import takes for something a spreadsheet did
+  (a code `123` that became `00123`, a name `#N/A`): the `problem` column names each.
+  The earlier price beside a discount may not come back either, as a wrong price that
+  was live for a moment is in the price history it is worked out from
+  ([`product-pricing.md`](product-pricing.md)); the page says it beside Apply.
+- **what was not applied** (`write_not_applied`): the rows left when it was stopped
+  or failed, those that failed, and the columns someone had changed meanwhile. A row
+  tied to a group the import made names it by its number, so that the rest joins it.
+
+The check itself writes **the rows with errors** (`write_errors`), as they were
+uploaded. None of the three has a row that was applied and needs nothing: importing
+that again would set its stock over the sales since. A cell whose value the
+spreadsheet lost (a date, a formula without a result) is empty in it.
 
 ### The file
 
@@ -150,9 +185,41 @@ XLSX (the Products sheet, else the first one) or CSV. A CSV is read by its
 byte-order mark, else as UTF-8, else as cp1253, which is what a Greek Excel
 saves; its separator is the one of `;`, `,` and tab that gives the most known
 columns. Limits: `CATALOGUE_IMPORT_MAX_BYTES`, `_MAX_UNPACKED_BYTES`, `_MAX_ROWS`,
-`_MAX_COLUMNS`. The page names the columns that are not known or not imported
+`_MAX_COLUMNS`, and those for the memory of the worker all stores share.
+
+**Memory.** openpyxl reads the package and the cells of a row; `reading._each` hands it
+one row at a time and drops everything else in a sheet as it is parsed. openpyxl
+itself keeps the height of every row, the links, the merged cells, the conditional
+formats, the validations and the shared formulas until the sheet ends. A part with a DTD is
+refused, whatever its encoding: it can give each cell attributes the file does not have.
+What is parsed in one piece has a limit where it is read, whatever the file calls it:
+
+| What | Limit |
+|---|---|
+| a part that is not a sheet: the formats, the names of the sheets | `_MAX_PART_BYTES`, 1 MB |
+| a row, or one text | `_MAX_ROW_BYTES`, 4 MB, and `_MAX_ROW_MARKS`, 100,000 elements and attributes: a whole row of formatted empty cells has 49,152 |
+| the texts of the cells, held while the file is read | `_MAX_STRINGS_BYTES`, 60 MB, and `_MAX_STRINGS`, a million |
+| the rows checked and written together | `imports.CHECK_CHUNK`, 500, or `CHECK_LETTERS` |
+
+Over all of it is a ceiling: the check runs in `core.memory.at_most_more`, which lets the
+process take `_MAX_MEMORY_BYTES` (400 MB) of address space more and no further. Past it
+Python raises `MemoryError`, and the import is refused in words. Without it the kernel
+would kill every worker of the pod, and the task would be delivered again. It is a limit on the
+worker's own process, which has one task at a time; a child process would have to start
+Django again, or be forked beside the threads of the connection pool, for the same limit.
+
+Measured, each file read in a new process: 20,000 products with every text, a height, a
+formula and two links in each row, as Excel saves them, add 82 MB. What a sheet has
+beside its rows adds nothing. Every limit reached at once, with an emoji in each text,
+which makes all its letters take four bytes, adds 292 MB. The most found is 394 MB, two
+million attributes with a different name each, as the parser keeps every name it has
+seen.
+
+The page names the columns that are not known or not imported
 yet, a file that another store exported (from its `_meta`; a CSV has none), and a
-file that was applied already within a week.
+file that was applied already within a week. It also says what was taken for
+granted: that a file without a Products sheet has more than one, and that a CSV was
+read as cp1253, which is what any other old encoding would be read as too.
 
 ### What a row means
 
@@ -168,14 +235,21 @@ file that was applied already within a week.
   address is made from the name when `slug` is empty.
 - A missing column and an empty cell change nothing. `#CLEAR` empties what may be
   empty.
-- What a spreadsheet does to a cell is an error and never a guess: a code cut to
-  `5,2E+12`, a number turned into a date, a formula without a saved result, a
-  `#N/A`, a text of exactly 32,767 characters. A code that only lost the zeros at
-  its start is left as it is, with a warning.
-- `12,50` and `12.50` are the same. A price written `1.250` is an error: it can be
-  1250 or 1.25.
+- **A cell that can mean two things is an error or a warning, never a guess.**
+  Errors: a code cut to `5,2E+12` (unless a product has exactly that code; `2E10` is
+  always a code, as every spreadsheet writes the `+`), a number turned into a date, a
+  formula without a saved result, a `#N/A`, a text of exactly 32,767 characters.
+- A code that is what a spreadsheet makes of the product's own when it takes it for a
+  number (`123` for `00123`, `20000000000` for `2E10`) is left as it is, with a
+  warning. A code that looks like a date (`10-Dec`) gets a warning too, and so does a row that
+  goes by `123` when another product has `00123`.
+- `12,50` and `12.50` are the same. A price, a stock or another whole number written
+  `1.250` as a text is an error: it can be 1250 or 1.25. A size or a weight can have
+  three decimals, so there the row says how it was read.
 - `price_gross` becomes the price at the row's VAT rate. One still as it was
-  exported says nothing, so a file with both columns can be edited in either.
+  exported says nothing, so a file with both columns can be edited in either. Told
+  are a `price` that is the product's price with VAT, and a new VAT rate beside the
+  old price with VAT.
 - A `stock` that equals its `stock_exported` is left alone, whatever was sold
   since. One changed on both sides is set, with a warning.
 - The model's own rules hold (`Product.clean`, the fields' validators,
@@ -240,4 +314,4 @@ only a holder can then download it. No address serves a file but
 `product.import_catalogue` (ADMIN and OWNER) uploads, sees and applies an import.
 The cost prices in a file are read only when a holder of
 `product.manage_cost_price` uploads it. Someone else sees that there are some, not
-what they are, and can neither download the report nor apply the import.
+what they are, and can neither download the import's files nor apply it.

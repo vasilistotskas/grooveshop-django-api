@@ -80,6 +80,14 @@ module (`autodiscover_modules`), then freezes the registry.
   subscription. Its unsubscribe ends that subscription and records no opt-out,
   and the account page offers no switch for it (see
   [`topics.md`](topics.md)).
+- `on_refusal`: called, in the event's transaction, with the log row and its
+  new status when the provider reports a permanent bounce or a complaint about
+  a mail of the type: what it means for the domain's own rows. A campaign's
+  subscription ends ([`topics.md`](topics.md)).
+- `may_have_left`: whether a request with the mail of a `QUEUED` log row may
+  have reached the provider though nobody read its answer. An event is applied
+  to such a row too. A campaign's batch answers it from its recipient
+  (`newsletter.outcomes`); every other type leaves it out.
 - `unsubscribes_from`: the marketing type an unsubscribe from this mail opts out
   of, for a mail to customers that is not marketing itself but tells of the
   consent to that type (`cart.reminder_consent_notice`): it gets that type's
@@ -142,14 +150,15 @@ ops alert `ops.review_pending` is under Operational alerts below):
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
 | `team.catalogue_file_ready` | a `CatalogueJob`, to the staff member who asked for it (`staff_member_email`; its templates are in `emails/team/`) | switchable, store staff |
 
-Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the first
-three; a withdrawal is answered whether or not the store still sells cards):
+Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the card's
+delivery and reminder; a purchase is confirmed and a withdrawal answered
+whether or not the store still sells cards):
 
 | Key | About | Requirement |
 |---|---|---|
 | `giftcard.delivery` | the `GiftCard`, to its recipient | required |
 | `giftcard.purchase_receipt` | the `GiftCardPurchase`, to the buyer | required |
-| `giftcard.expiry_reminder` | the `GiftCard`, to its recipient | switchable |
+| `giftcard.expiry_reminder` | the `GiftCard`, to its recipient, once the card was delivered | switchable |
 | `giftcard.withdrawal_received` | the `GiftCardWithdrawal`, to the buyer: the acknowledgement of their statement | required |
 | `team.giftcard_withdrawal_received` | a `GiftCardWithdrawalAlert` (the statement, what is owed, whether the store was told before) | store staff |
 

@@ -24,6 +24,7 @@ from djmoney.money import Money
 
 from core import store_settings, withdrawal_period
 from core.models import FeaturePauseModel, TimeStampMixinModel, UUIDModel
+from core.utils.i18n import get_user_language
 from giftcard.enum import (
     GiftCardDisputeStatus,
     GiftCardPurchaseStatus,
@@ -32,6 +33,7 @@ from giftcard.enum import (
     GiftCardTransactionKind,
     GiftCardWithdrawalStatus,
 )
+from giftcard.managers import GiftCardManager
 from order.enum.withdrawal import OrderWithdrawalRefundedBy
 from tenant.staff_actors import StaffActor
 
@@ -164,6 +166,23 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         editable=False,
     )
 
+    # No index: nothing looks purchases up by it, and a version is never
+    # deleted while a purchase points at it.
+    terms_version = models.ForeignKey(
+        "page_config.LegalDocumentVersion",
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        db_index=False,
+        editable=False,
+        related_name="+",
+        verbose_name=_("Terms of use version"),
+        help_text=_(
+            "The version of the store's terms of use the purchase was made "
+            "under. Empty for a purchase that recorded none."
+        ),
+    )
+
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card Purchase")
         verbose_name_plural = _("Gift Card Purchases")
@@ -193,6 +212,12 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
                 )
             )
         super().save(*args, **kwargs)
+
+    @property
+    def email_language(self) -> str:
+        """The language the card was bought in, else the buyer's, else the
+        store's."""
+        return self.language_code or get_user_language(self.buyer)
 
     def __str__(self):
         return gettext("Gift card purchase %(amount)s → %(email)s") % {
@@ -276,6 +301,8 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
         on_delete=models.SET_NULL,
         verbose_name=_("Purchase"),
     )
+
+    objects: GiftCardManager = GiftCardManager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Gift Card")

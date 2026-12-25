@@ -8,11 +8,13 @@ from uuid import uuid4
 
 import pytest
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
+from django.db.models.fields.files import FieldFile
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
 
+from product.catalogue import jobs
 from product.factories.product import ProductFactory
 from product.models import CatalogueJob
 from product.tasks import export_catalogue
@@ -288,6 +290,36 @@ class TestTheDownload:
         assert messages_of(response) == [
             "This file can no longer be downloaded."
         ]
+
+    def test_a_file_the_sweep_deletes_while_it_is_asked_for(
+        self, as_staff, owner
+    ):
+        job = export(owner, [ProductFactory()])
+        job.refresh_from_db()
+        clock = [timezone.now()]
+        opened = FieldFile.open
+
+        def swept_first(file, mode="rb"):
+            clock[0] = job.expires_at + timedelta(seconds=1)
+            assert jobs.sweep()["expired"] == 1
+            return opened(file, mode)
+
+        with (
+            mock.patch("django.utils.timezone.now", lambda: clock[0]),
+            mock.patch.object(FieldFile, "open", swept_first),
+        ):
+            response = as_staff.get(download(job))
+            page = as_staff.get(response.url)
+
+        assert (response.status_code, response.url) == (302, job_page(job))
+        assert messages_of(page) == ["This file can no longer be downloaded."]
+
+    def test_a_file_missing_within_its_week_is_a_fault(self, as_staff, owner):
+        job = export(owner, [ProductFactory()])
+        job.file.storage.delete(job.file.name)
+
+        with pytest.raises(FileNotFoundError):
+            as_staff.get(download(job))
 
     def test_a_job_that_is_not_there(self, as_staff):
         url = reverse("admin:product_cataloguejob_download", args=[uuid4()])

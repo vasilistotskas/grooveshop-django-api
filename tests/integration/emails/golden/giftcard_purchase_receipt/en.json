@@ -1,5 +1,14 @@
 {
-  "attachments": [],
+  "attachments": [
+    [
+      "withdrawal-form-gift-card-700012.pdf",
+      "application/pdf"
+    ],
+    [
+      "terms-of-use-gift-card-700012.pdf",
+      "application/pdf"
+    ]
+  ],
   "from": "Acme Gadgets <noreply@platform.test>",
   "headers": {
     "List-ID": "<giftcard-purchase_receipt.shop.example>",

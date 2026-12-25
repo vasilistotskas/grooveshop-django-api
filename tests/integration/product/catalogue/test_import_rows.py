@@ -98,6 +98,8 @@ def text_of(found) -> str:
         ("name_en", "Mug", [None, "Mug"]),
         ("description_el", "<p>Κρύα</p>", ["<p>Ζεστή</p>", "<p>Κρύα</p>"]),
         ("description_el", " #CLEAR ", ["<p>Ζεστή</p>", None]),
+        ("description_el", "#clear", ["<p>Ζεστή</p>", None]),
+        ("mpn", "2E10", ["M-1", "2E10"]),
         ("seo_title_el", "Κούπα", [None, "Κούπα"]),
     ],
 )
@@ -125,6 +127,8 @@ def test_an_empty_cell_changes_nothing(owner, mug, cell):
         ("price", "abc", "This is not a number."),
         ("price", "1.234,50", "Write the number with one mark"),
         ("price", "1.250", "Write it without a mark for thousands"),
+        ("price", "12_50", "This is not a number."),
+        ("price", "1,2E+03", "The spreadsheet shortened this number"),
         ("price", -1, "Write a number from 0 up."),
         ("price", 10**9, "This number is too large."),
         ("price", 1e40, "This number is too large."),
@@ -140,6 +144,8 @@ def test_an_empty_cell_changes_nothing(owner, mug, cell):
         ("discount_percent", -5, "Write a number from 0 up."),
         ("discount_percent", 12.345, "Ensure that there are no more than 2"),
         ("cost_price", -1, "Write a number from 0 up."),
+        ("stock", "2.000", "Write it without a mark for thousands: 2.000"),
+        ("low_stock_threshold", "1,000", "Write it without a mark"),
         ("stock", 2.5, "Write a whole number."),
         ("stock", -1, "Write a number from 0 up."),
         ("stock", 10**10, "Ensure this value is less than or equal"),
@@ -340,6 +346,42 @@ class TestPrices:
 
         assert problems(found) == [("price", "error")]
 
+    @pytest.mark.parametrize(
+        ("cells", "with_vat"),
+        [
+            ({"price": 20}, ["12.4", "24.8"]),
+            ({"price_gross": 24.8}, ["12.4", "24.8"]),
+            ({"vat": 13}, ["12.4", "11.3"]),
+            ({"discount_percent": 10}, None),
+        ],
+    )
+    def test_the_price_with_vat_is_kept_beside_it(
+        self, owner, mug, cells, with_vat
+    ):
+        Vat.objects.get_or_create(value=Decimal("13.0"))
+
+        assert row(owner, **cells).with_vat == with_vat
+
+    @pytest.mark.parametrize("cells", [{}, {"price_gross": 12.4}])
+    def test_a_price_with_vat_in_the_column_without(self, owner, mug, cells):
+        found = row(owner, price=12.4, **cells)
+
+        assert found.changes == {"price": ["10", "12.4"]}
+        assert problems(found) == [("price", "warning")]
+        assert text_of(found).startswith("This is what the product costs with")
+
+    @pytest.mark.parametrize("cells", [{}, {"price": 10}])
+    def test_a_new_rate_beside_the_price_with_the_old(self, owner, mug, cells):
+        Vat.objects.get_or_create(value=Decimal("13.0"))
+
+        found = row(owner, vat=13, price_gross=12.4, **cells)
+
+        assert found.changes == {"vat": ["24", "13"]}
+        assert text_of(found) == (
+            "The VAT rate changes and the price without VAT stays, so the "
+            "price with VAT becomes 11.30 and not 12.40."
+        )
+
     def test_rounding_is_told(self, owner, mug):
         found = row(owner, price=12.3456)
 
@@ -430,13 +472,131 @@ class TestStock:
         assert text_of(found) == "Open checkouts hold 3 of this product."
 
 
-def test_a_code_that_lost_its_zeros_is_left_as_it_is(owner, mug):
-    Product.objects.filter(pk=mug.pk).update(gtin="0036000291452")
+@pytest.mark.parametrize(
+    ("code", "cell"),
+    [
+        ("0036000291452", 36000291452),
+        ("2E10", 2e10),
+        ("12.50", "12,5"),
+        ("5201234567890123", "5201234567890120"),
+    ],
+)
+def test_a_code_taken_for_a_number_is_left_as_it_is(owner, mug, code, cell):
+    Product.objects.filter(pk=mug.pk).update(mpn=code)
 
-    found = row(owner, gtin=36000291452)
+    found = row(owner, mpn=cell)
 
     assert (found.action, found.changes) == ("UNCHANGED", {})
-    assert problems(found) == [("gtin", "warning")]
+    assert problems(found) == [("mpn", "warning")]
+    assert text_of(found) == (
+        "A spreadsheet took this code for a number. It is left as it is: "
+        f"{code}."
+    )
+
+
+class TestCodesThatLookShortened:
+    @pytest.mark.parametrize("code", ["2E10", "7E3", "5,20E+12"])
+    def test_one_the_store_has_is_a_code(self, owner, mug, code):
+        Product.objects.filter(pk=mug.pk).update(
+            sku=code, external_reference=code, mpn=code
+        )
+
+        found = row(owner, sku=code, external_reference=code, mpn=code, stock=9)
+
+        assert (found.changes, found.problems) == ({"stock": [8, 9]}, [])
+
+    def test_one_the_store_does_not_have(self, owner, mug):
+        by_sku = row(owner, sku="5,20E+12", price=5)
+        by_reference = row(
+            owner, sku=None, external_reference="5,20E+12", price=5
+        )
+        given = row(owner, external_reference="5,20E+12")
+
+        assert [
+            (each.action, problems(each), each.problems[0]["text"][:35])
+            for each in (by_sku, by_reference, given)
+        ] == [
+            (
+                "ERROR",
+                [(column, "error")],
+                "The spreadsheet shortened this code",
+            )
+            for column in ("sku", "external_reference", "external_reference")
+        ]
+
+
+@pytest.mark.parametrize("cell", ["10-Δεκ", "Dec-10", "10/12/2026"])
+def test_a_code_that_became_a_date_is_told(owner, mug, cell):
+    found = row(owner, mpn=cell)
+
+    assert found.changes == {"mpn": ["M-1", cell]}
+    assert problems(found) == [("mpn", "warning")]
+    assert text_of(found).startswith("This looks like a date.")
+
+
+class TestZerosBeforeACode:
+    """A file about 00123 that says 123, in a store that has both."""
+
+    @pytest.fixture
+    def both(self, mug) -> Product:
+        ProductFactory(sku="00123", external_reference="007")
+        Product.objects.filter(pk=mug.pk).update(
+            sku="123", external_reference="7"
+        )
+        return mug
+
+    @pytest.mark.parametrize(
+        ("codes", "column", "other"),
+        [
+            ({"sku": "123"}, "sku", "00123"),
+            (
+                {"sku": None, "external_reference": 7},
+                "external_reference",
+                "007",
+            ),
+        ],
+    )
+    def test_the_other_product_is_named(
+        self, owner, both, codes, column, other
+    ):
+        found = row(owner, **codes, stock=9)
+
+        assert (found.product_id, found.action) == (both.pk, "UPDATE")
+        assert problems(found) == [(column, "warning")]
+        assert text_of(found) == (
+            f"Another product has the code {other}. If a spreadsheet removed "
+            "its zeros, this row is about that one."
+        )
+
+    def test_not_for_a_row_that_changes_nothing(self, owner, both):
+        assert row(owner, sku="123", stock=8).problems == []
+
+    def test_not_for_a_code_with_its_zeros(self, owner, both):
+        assert row(owner, sku="00123", stock=9999).problems == []
+
+    def test_not_for_a_product_that_was_deleted(self, owner, both):
+        Product.objects.get(sku="00123").delete()
+
+        assert row(owner, sku="123", stock=9).problems == []
+
+
+class TestAMeasureWithThreeDecimals:
+    def test_how_it_is_read_is_told(self, owner, mug):
+        found = row(owner, weight_kg="1,250")
+
+        assert found.changes == {"weight_kg": ["1", "1.25"]}
+        assert text_of(found) == "This is read as 1.25 and not as 1250."
+
+    @pytest.mark.parametrize("cell", ["0,250", 1.235])
+    def test_one_that_can_only_mean_one_thing(self, owner, mug, cell):
+        assert row(owner, weight_kg=cell).problems == []
+
+    def test_our_own_is_no_change(self, owner, mug):
+        Product.objects.filter(pk=mug.pk).update(weight=Weight(kg=1.235))
+
+        found = row(owner, weight_kg="1,235")
+
+        assert (found.action, found.problems) == ("UNCHANGED", [])
 
 
 def test_a_text_in_a_language_without_a_name(owner, mug):

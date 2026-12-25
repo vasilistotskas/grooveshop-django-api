@@ -52,10 +52,12 @@ from giftcard.tasks import (
     send_gift_card_purchase_receipt,
 )
 from order.tasks.periodic import send_checkout_abandonment_emails
+from page_config.models import LegalDocumentVersion
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.models.image import ProductImage
+from product.models.product import Product
 from product.tasks import (
     check_low_stock_products,
     send_product_alert_confirmation,
@@ -70,6 +72,7 @@ from tests.utils.checkout_reminders import (
     tick,
 )
 from tests.utils.golden import assert_golden, snapshot
+from tests.utils.legal import publish_checkout_legal_documents
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -125,7 +128,7 @@ def _store(settings, language):
     settings.DEFAULT_FROM_EMAIL = "noreply@platform.test"
     settings.SECRET_KEY = "golden-secret-key-not-used-anywhere-else"
     settings.EMAIL_HASH_KEY = "golden-hash-key-not-used-anywhere-else"
-    switch_store_settings(PRODUCT_ALERTS_ENABLED=True)
+    switch_store_settings(PRODUCT_ALERTS_ENABLED=True, GIFT_CARDS_ENABLED=True)
     PeriodicTask.objects.update_or_create(
         name=BEAT_ENTRY,
         defaults={"enabled": True},
@@ -137,6 +140,7 @@ def _store(settings, language):
             store_name="Acme Gadgets",
             contact_email=STORE_INBOX,
             owner_email=STORE_INBOX,
+            gift_cards_enabled=True,
         )
     )
     with (
@@ -229,6 +233,23 @@ class TestProductEmails:
 
         assert_sent("product_price_drop_alert_member", language)
 
+    def test_price_drop_alert_that_names_the_prior_price(self, language):
+        product = named_product(id=700_001, slug="wireless-earbuds", stock=5)
+        ProductAlert.objects.create(
+            kind=ProductAlertKind.PRICE_DROP,
+            product=product,
+            user=customer(language),
+            target_price=Money(Decimal("30.00"), "EUR"),
+        )
+        Product.objects.filter(pk=product.pk).update(
+            effective_price=Decimal("25.50"), prior_price=Decimal("34.90")
+        )
+        mail.outbox.clear()
+
+        send_product_alert_price_drop.run(product.pk, 25.5)
+
+        assert_sent("product_price_drop_alert_prior_price", language)
+
     def test_alert_confirmation_for_a_guest(self, language):
         product = named_product(id=700_001, slug="wireless-earbuds", stock=0)
         alert = ProductAlert.objects.create(
@@ -292,7 +313,12 @@ class TestGiftCardEmails:
         assert_sent("giftcard_delivery", language)
 
     def test_purchase_receipt(self, language):
+        publish_checkout_legal_documents()
         purchase = GiftCardPurchaseFactory(
+            id=700_012,
+            terms_version=LegalDocumentVersion.objects.in_force(
+                "terms", language
+            ),
             buyer=customer(language),
             buyer_email=CUSTOMER_INBOX,
             recipient_email="recipient@example.test",
@@ -318,7 +344,9 @@ class TestGiftCardEmails:
         )
         mail.outbox.clear()
 
-        GiftCard.objects.update(expires_at=NOW + timedelta(days=5))
+        GiftCard.objects.update(
+            delivered_at=NOW, expires_at=NOW + timedelta(days=5)
+        )
         with patch("django.utils.timezone.now", return_value=NOW):
             result = send_gift_card_expiry_reminders.run()
 

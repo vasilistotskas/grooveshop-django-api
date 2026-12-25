@@ -19,6 +19,7 @@ from typing import Any
 from django.conf import settings
 from django.core.files import File
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone, translation
 
 from product.catalogue.columns import columns
@@ -31,6 +32,7 @@ from product.enum.catalogue import (
     CatalogueJobStatus,
 )
 from product.models.catalogue_job import CatalogueJob, catalogue_file_name
+from tenant.storage import ensure_mounted
 
 logger = logging.getLogger(__name__)
 
@@ -69,11 +71,17 @@ def request_export(
 def claim(job_id: int, *, retrying: bool) -> CatalogueJob | None:
     """The job its task has to work on, or one that is READY when only its
     email is left; ``None`` when there is nothing to do. A *retrying* task
-    takes up the job its own last attempt marked FAILED."""
-    claimable = [CatalogueJobStatus.PENDING, CatalogueJobStatus.RUNNING]
+    takes up the job its own last attempt marked FAILED, never one the sweep
+    gave up on."""
+    claimable = Q(
+        status__in=(CatalogueJobStatus.PENDING, CatalogueJobStatus.RUNNING)
+    )
     if retrying:
-        claimable.append(CatalogueJobStatus.FAILED)
-    CatalogueJob.objects.filter(pk=job_id, status__in=claimable).update(
+        claimable |= Q(
+            status=CatalogueJobStatus.FAILED,
+            error_code=CatalogueJobError.FAILED,
+        )
+    CatalogueJob.objects.filter(claimable, pk=job_id).update(
         status=CatalogueJobStatus.RUNNING,
         done=0,
         error_code="",
@@ -91,6 +99,7 @@ def _progress(job: CatalogueJob, done: int) -> None:
     ).update(done=done, updated_at=timezone.now())
     if not kept:
         raise GivenUp
+    job.done = done
 
 
 def _counted(
@@ -118,14 +127,18 @@ def write_export(job: CatalogueJob) -> CatalogueJob:
             _counted(job, rows(job.product_ids, shared)),
             shared,
         )
-        return _store(job.pk, path, texts_left_out)
+        return _store(job.pk, path, job.done, texts_left_out)
 
 
 @transaction.atomic
-def _store(job_id: int, path: Path, texts_left_out: int) -> CatalogueJob:
+def _store(
+    job_id: int, path: Path, done: int, texts_left_out: int
+) -> CatalogueJob:
     """Move the file at *path* to the store's private folder and mark the job
     READY, both under the row's lock, which ``_remove_file``'s callers take
-    too: no file is written that its row does not name."""
+    too: no file is written that its row does not name. *done* is how many
+    products this file has: another copy of the task may have started the
+    row's own count again."""
     job = (
         CatalogueJob.objects.select_for_update()
         .filter(pk=job_id, status=CatalogueJobStatus.RUNNING)
@@ -140,6 +153,7 @@ def _store(job_id: int, path: Path, texts_left_out: int) -> CatalogueJob:
         job.sha256 = hashlib.file_digest(file, "sha256").hexdigest()
         file.seek(0)
         job.file.save(path.name, File(file), save=False)
+    job.done = done
     job.file_size = path.stat().st_size
     job.texts_left_out = texts_left_out
     job.status = CatalogueJobStatus.READY
@@ -159,6 +173,9 @@ def _end(job: CatalogueJob, status: CatalogueJobStatus, error: str) -> bool:
     *status*. Returns ``False``, the row left as it is, when the file cannot
     be deleted: the next sweep tries again."""
     try:
+        if job.file:
+            # On a volume that is away, deleting it would pass as done.
+            ensure_mounted(CatalogueJob._meta.get_field("file").storage)
         _remove_file(job)
     except OSError:
         logger.exception(

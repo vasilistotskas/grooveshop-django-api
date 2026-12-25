@@ -118,6 +118,16 @@ class CatalogueImport(models.Model):
         return str(self.job)
 
     @property
+    def can_give_back(self) -> bool:
+        """Whether its rows still hold what an import that ended changed, and
+        what it did not."""
+        return (
+            self.applied_at is not None
+            and not self.is_busy
+            and bool(self.job.file)
+        )
+
+    @property
     def gone_over(self) -> int:
         """The rows Apply has dealt with, however it went."""
         return self.created + self.applied + self.partly + self.failed
@@ -128,13 +138,41 @@ class CatalogueImport(models.Model):
         return self.to_create + self.to_update
 
 
+#: The rows that Apply has something to do for.
+_APPLIED_BY = (CatalogueRowAction.CREATE, CatalogueRowAction.UPDATE)
+
+
 class CatalogueImportRowQuerySet(models.QuerySet):
     def waiting(self) -> Self:
         """The rows still to be applied, in the file's order."""
         return self.filter(
-            action__in=(CatalogueRowAction.CREATE, CatalogueRowAction.UPDATE),
+            action__in=_APPLIED_BY,
             state=CatalogueRowState.WAITING,
         ).order_by("number")
+
+    def gone_over(self) -> Self:
+        """The rows Apply has dealt with, however it went, in its order."""
+        return (
+            self.filter(action__in=_APPLIED_BY)
+            .exclude(state=CatalogueRowState.WAITING)
+            .order_by("number")
+        )
+
+    def written(self) -> Self:
+        """The rows whose product was changed, all of it or in part. One that
+        was made had no values before."""
+        return self.filter(
+            action=CatalogueRowAction.UPDATE,
+            state__in=(CatalogueRowState.APPLIED, CatalogueRowState.PARTLY),
+        ).order_by("number")
+
+    def not_written(self) -> Self:
+        """The rows of which something was to be changed and was not."""
+        return (
+            self.filter(action__in=_APPLIED_BY)
+            .exclude(state=CatalogueRowState.APPLIED)
+            .order_by("number")
+        )
 
 
 class CatalogueImportRow(models.Model):
@@ -164,6 +202,10 @@ class CatalogueImportRow(models.Model):
     may_alert = models.BooleanField(_("Can send an alert"), default=False)
     # {column: [before, after]}, as cells hold them.
     changes = models.JSONField(_("Changes"), default=dict)
+    # The price with VAT, [before, after], when the row touches it.
+    with_vat = models.JSONField(_("Price with VAT"), null=True)
+    # The columns of ``changes`` that Apply left as they were.
+    left = models.JSONField(_("Left as they were"), default=list)
     # [{"column", "text", "blocks"}], in the language of who uploaded it.
     problems = models.JSONField(_("Problems"), default=list)
 

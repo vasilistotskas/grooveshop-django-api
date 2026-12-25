@@ -33,7 +33,13 @@ from builder.services.access import (
 )
 from builder.services.drafts import check_reviewed, locked, new_version
 from builder.services.releases import published_versions
-from builder.services.review import current_catalogue, issues_of
+from builder.services.review import (
+    anchor_catalogue,
+    anchor_refusals,
+    anchored_versions,
+    current_catalogue,
+    issues_of,
+)
 from tenant.staff_actors import agent_client, staff_id
 
 
@@ -333,16 +339,19 @@ def publish_version(
     The version was valid when it was made (a checkpoint is validated, a
     published one was released), and the storefront upgrades old blocks
     when it renders, so it is not checked against the catalogue again; its
-    references are, as for any publish."""
+    references are, as for any publish, and so is its page's anchor
+    (``review.anchor_refusals``)."""
     require_permission(user, PUBLISH_PERMISSION)
     # A version never changes: what it names, and so whether the catalogue
     # is needed, is known before the lock.
-    stored_refs = (
+    stored_id, stored_refs = (
         BuilderVersion.objects.filter(document__key=key, number=number)
-        .values_list("refs", flat=True)
+        .values_list("pk", "refs")
         .first()
+    ) or (0, {})
+    catalogue = references.catalogue_for(stored_refs) or anchor_catalogue(
+        anchored_versions({key: stored_id})
     )
-    catalogue = references.catalogue_for(stored_refs or {})
     with transaction.atomic():
         lock_release_sequence()
         document = locked(key)
@@ -363,11 +372,12 @@ def publish_version(
                     )
                 ]
             )
-        problems = validation.check_references(version.refs, catalogue)
+        problems = [
+            replace(issue, document=key)
+            for issue in validation.check_references(version.refs, catalogue)
+        ] + anchor_refusals(anchored_versions({key: version.pk}), catalogue)
         if problems:
-            raise DocumentInvalid(
-                [replace(issue, document=key) for issue in problems]
-            )
+            raise DocumentInvalid(problems)
         release = create_release(
             staff_id(user), {**previous, key: version.pk}, note=note
         )
@@ -381,11 +391,25 @@ def publish_version(
     return release
 
 
+def _repointed(versions: Mapping[str, int]) -> dict[str, int]:
+    """Those of *versions* the current release does not hold already."""
+    previous = published_versions()
+    return {k: pk for k, pk in versions.items() if previous.get(k) != pk}
+
+
 def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
     """A new release pointing at the versions of an older one. History is
     never rewritten, and the older versions need no validation: they were
-    valid when they were released."""
+    valid when they were released. One thing is asked of each document the
+    rollback changes: a version from before its page had an anchor would
+    publish the page without its working part (``review.anchor_refusals``)."""
     require_permission(user, PUBLISH_PERMISSION)
+    older = (
+        BuilderRelease.objects.filter(pk=release_id)
+        .values_list("versions", flat=True)
+        .first()
+    )
+    catalogue = anchor_catalogue(anchored_versions(_repointed(older or {})))
     with transaction.atomic():
         lock_release_sequence()
         target = BuilderRelease.objects.filter(pk=release_id).first()
@@ -401,6 +425,10 @@ def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
                     )
                 ]
             )
+        if refused := anchor_refusals(
+            anchored_versions(_repointed(target.versions)), catalogue
+        ):
+            raise DocumentInvalid(refused)
         release = create_release(
             staff_id(user),
             dict(target.versions),

@@ -8,13 +8,14 @@ of a task never make one twice, and one that staff made meanwhile is used.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping
 from typing import Any
 
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, OperationalError, transaction
 
 from core.utils.i18n import store_language
-from product.catalogue import cells
+from product.catalogue import cells, locks
 from product.catalogue.cells import CellError, Ref
 from product.catalogue.relations import Known
 from product.enum.catalogue import CatalogueNameKind, CatalogueNameState
@@ -28,6 +29,8 @@ from product.models.catalogue_import import (
 from product.models.category import ProductCategory
 from product.models.variant_group import ProductVariantGroup
 from tag.models.tag import Tag
+
+logger = logging.getLogger(__name__)
 
 #: Names made in one task.
 MAKE_CHUNK = 200
@@ -44,23 +47,48 @@ class _Missing(Exception):
 
 
 def make_names(this: CatalogueImport) -> bool:
-    """Make the next names of an import. Returns whether there were any."""
+    """Make the next names of an import, for as long as it goes on. Returns
+    whether there were any. One that cannot be made is left, and the rows
+    that need it say so."""
     waiting = list(this.names.waiting().values_list("pk", flat=True))
     known = Known()
     for pk in waiting[:MAKE_CHUNK]:
-        with transaction.atomic():
-            entry = (
-                CatalogueImportName.objects.waiting()
-                .select_for_update()
-                .filter(pk=pk)
-                .first()
+        try:
+            with transaction.atomic():
+                if not locks.goes_on(this):
+                    break
+                entry = (
+                    CatalogueImportName.objects.waiting()
+                    .select_for_update()
+                    .filter(pk=pk)
+                    .first()
+                )
+                if entry is None:
+                    # Another copy of the task was here.
+                    continue
+                locks.limit_waits()
+                entry.state, entry.made_id = _made(this, entry, known)
+                entry.save(update_fields=["state", "made_id"])
+        except OperationalError as error:
+            if not locks.waited_too_long(error):
+                raise
+            _leave(pk)
+        except locks.NOT_ABOUT_ONE:
+            raise
+        except Exception:
+            logger.exception(
+                "Name %s of catalogue import %s could not be made",
+                pk,
+                this.job_id,
             )
-            if entry is None:
-                # Another copy of the task was here.
-                continue
-            entry.state, entry.made_id = _made(this, entry, known)
-            entry.save(update_fields=["state", "made_id"])
+            _leave(pk)
     return bool(waiting)
+
+
+def _leave(pk: int) -> None:
+    CatalogueImportName.objects.waiting().filter(pk=pk).update(
+        state=CatalogueNameState.LEFT
+    )
 
 
 def new_groups(this: CatalogueImport) -> dict[str, int]:

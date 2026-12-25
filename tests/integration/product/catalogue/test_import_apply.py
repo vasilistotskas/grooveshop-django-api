@@ -6,16 +6,18 @@ from datetime import timedelta
 from decimal import Decimal
 from unittest import mock
 
+import psycopg
 import pytest
+from celery.exceptions import SoftTimeLimitExceeded
 from django.core.exceptions import ValidationError
-from django.db import OperationalError
+from django.db import OperationalError, connection
 from django.utils import timezone
 from djmoney.money import Money
-from psycopg.errors import LockNotAvailable
 
+from meili.batching import _collector, collect_reindex
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
-from product.catalogue import imports
+from product.catalogue import imports, locks
 from product.catalogue.imports import NotNow
 from product.catalogue.relations import Known
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
@@ -42,7 +44,10 @@ from tests.integration.product.catalogue.uploads import (
     rows_of,
     uploaded,
 )
+from tests.utils.concurrency import in_thread
 
+#: As long as another session's part of a race may take.
+SECONDS = 10
 STORE = {"_schema_name": "catalogue_store"}
 HEAD = ["sku", "price", "discount_percent", "stock", "name_el", "mpn"]
 
@@ -159,9 +164,21 @@ def test_a_stock_writes_one_log_row(owner, mug):
         "catalogue_import",
     )
     assert log.performed_by_staff_id == owner.pk
+    assert set(mug.history.values_list("history_user_id", flat=True)[:2]) == {
+        owner.pk
+    }
     # The field and the stock are two saves of the product.
     assert list(mug.history.values_list("stock", flat=True)[:2]) == [3, 8]
     assert mug.history.count() == before + 2
+
+
+def test_a_stock_alone_says_who_in_the_history(owner, mug):
+    Product.objects.filter(pk=mug.pk).update(changed_by_id=None)
+
+    apply_all(uploaded(owner, file_of(line("mug", stock=3))), owner)
+
+    newest = mug.history.first()
+    assert (newest.stock, newest.history_user_id) == (3, owner.pk)
 
 
 def test_a_price_leaves_the_records_an_edit_by_hand_leaves(owner):
@@ -299,21 +316,57 @@ class TestARowThatFails:
         assert states(three) == ["APPLIED", "FAILED", "APPLIED"]
         assert self.left() == [("a", "M", 1), ("b", "", 8), ("c", "M", 1)]
 
-    def test_a_product_that_stays_locked(self, owner, three):
+    def test_a_bug_with_one_product_fails_that_row(self, owner, three):
         real = imports.save_changes
-        locked = OperationalError()
-        locked.__cause__ = LockNotAvailable()
 
-        def busy(product_id, *args, **kwargs):
+        def broken(product_id, *args, **kwargs):
             if Product.objects.get(pk=product_id).sku == "b":
-                raise locked
+                raise IndexError
             return real(product_id, *args, **kwargs)
 
-        with mock.patch.object(imports, "save_changes", busy):
+        with mock.patch.object(imports, "save_changes", broken):
             three = apply_all(three, owner)
 
         assert states(three) == ["APPLIED", "FAILED", "APPLIED"]
-        assert (three.applied, three.failed) == (2, 1)
+        assert rows_of(three)[1].problems[-1]["text"] == (
+            "Something went wrong with this product."
+        )
+
+    @pytest.mark.parametrize(
+        "error", [SoftTimeLimitExceeded, OperationalError, ConnectionError]
+    )
+    def test_what_is_not_about_the_row_is_not_its_failure(
+        self, owner, three, error
+    ):
+        with (
+            mock.patch.object(imports, "save_changes", side_effect=error),
+            pytest.raises(error),
+        ):
+            apply_all(three, owner)
+
+        assert states(three) == ["WAITING"] * 3
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_product_that_stays_locked(owner, monkeypatch):
+    monkeypatch.setattr(locks, "LOCK_WAIT_MS", 200)
+    for sku in "abc":
+        product(sku)
+    this = uploaded(owner, file_of(*(line(sku, mpn="M") for sku in "abc")))
+    held = Product.objects.get(sku="b")
+
+    with psycopg.connect(**connection.get_connection_params()) as other:
+        other.execute(
+            "SELECT 1 FROM product_product WHERE id = %s FOR UPDATE", [held.pk]
+        )
+        this = apply_all(this, owner)
+        other.rollback()
+
+    assert states(this) == ["APPLIED", "FAILED", "APPLIED"]
+    assert (this.applied, this.failed) == (2, 1)
+    assert rows_of(this)[1].problems[-1]["text"] == (
+        "Something else was changing the product."
+    )
 
 
 class TestWhoMayStart:
@@ -440,6 +493,78 @@ class TestInterrupted:
 
         assert StockLog.objects.count() == 2
 
+    @pytest.fixture
+    def indexed(self, settings):
+        """The products whose documents are queued for the search."""
+        settings.MEILISEARCH = {**settings.MEILISEARCH, "OFFLINE": False}
+        with mock.patch("meili.batching.dispatch_on_commit") as queue:
+
+            def skus() -> list[str]:
+                pks = {
+                    pk
+                    for call in queue.call_args_list
+                    for pk in call.kwargs["kwargs"]["pks"]
+                }
+                queue.reset_mock()
+                return sorted(
+                    Product.objects.filter(translations__pk__in=pks)
+                    .distinct()
+                    .values_list("sku", flat=True)
+                )
+
+            yield skus
+
+    @staticmethod
+    def killed_after_the_first(this: CatalogueImport) -> None:
+        """One row applied by a worker that never queued its documents."""
+        [first] = this.rows.waiting().values_list("pk", flat=True)[:1]
+        with collect_reindex():
+            assert imports._apply_row(this, first, Known()) is True
+            _collector.get().clear()
+
+    def test_what_a_killed_worker_applied_is_indexed(self, started, indexed):
+        self.killed_after_the_first(started)
+        assert indexed() == []
+
+        imports.apply_chunk(started.job_id)
+        assert indexed() == ["p0", "p1", "p2"]
+
+        imports.apply_chunk(started.job_id)
+        assert indexed() == ["p3", "p4"]
+
+    @pytest.mark.parametrize(
+        "ended",
+        [
+            imports.stop,
+            lambda job_id: imports.end(job_id, CatalogueJobError.TIMED_OUT),
+        ],
+    )
+    def test_also_when_the_import_ends_there(self, started, indexed, ended):
+        self.killed_after_the_first(started)
+
+        ended(started.job_id)
+
+        assert indexed() == ["p0"]
+        started.refresh_from_db()
+        assert started.applied == 1
+
+    def test_stopped_inside_a_chunk(self, started):
+        real, calls = imports.save_changes, []
+
+        def stopped_at_the_first(product_id, *args, **kwargs):
+            calls.append(product_id)
+            left = real(product_id, *args, **kwargs)
+            CatalogueJob.objects.filter(pk=started.job_id).update(
+                status=CatalogueJobStatus.STOPPED
+            )
+            return left
+
+        with mock.patch.object(imports, "save_changes", stopped_at_the_first):
+            assert imports.apply_chunk(started.job_id) is False
+
+        assert len(calls) == 1
+        assert states(started) == ["APPLIED"] + ["WAITING"] * 4
+
     def test_stopped_between_two_chunks(self, started):
         assert imports.apply_chunk(started.job_id) is True
 
@@ -545,8 +670,48 @@ def test_an_unexpected_error_in_the_check_ends_the_import(owner, mug):
         check_catalogue_import.apply(args=[job.pk], headers=STORE, throw=True)
 
     job.refresh_from_db()
-    assert (job.status, job.error_code) == ("FAILED", "FAILED")
+    assert (job.status, job.error_code) == ("FAILED", "UNEXPECTED")
     assert CatalogueImport.objects.get(job=job).is_busy is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_who_stops_an_import_waits_for_the_row_being_written(
+    owner, monkeypatch
+):
+    for sku in "ab":
+        product(sku)
+    this = uploaded(owner, file_of(*(line(sku, mpn="M") for sku in "ab")))
+    imports.start_applying(
+        this.job_id, owner, skip_errors=False, may_set_cost=False
+    )
+    real, failures, stopping = imports.save_changes, [], []
+
+    def stopped_meanwhile(*args, **kwargs):
+        stopping.append(in_thread(lambda: imports.stop(this.job_id), failures))
+        assert stopping[0].blocked_within(SECONDS)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(imports, "save_changes", stopped_meanwhile)
+
+    assert imports.apply_chunk(this.job_id) is False
+    [each.finish(SECONDS) for each in stopping]
+
+    assert (len(stopping), failures) == (1, [])
+    this.refresh_from_db()
+    this.job.refresh_from_db()
+    assert states(this) == ["APPLIED", "WAITING"]
+    assert (this.job.status, this.job.done, this.applied) == ("STOPPED", 1, 1)
+
+
+def test_a_week_to_put_it_back_starts_when_it_is_applied(owner, mug):
+    this = uploaded(owner, file_of(line("mug", mpn="M")))
+    CatalogueJob.objects.filter(pk=this.job_id).update(
+        expires_at=timezone.now() + timedelta(hours=1)
+    )
+
+    this = apply_all(this, owner)
+
+    assert this.job.expires_at > timezone.now() + timedelta(days=6)
 
 
 def test_what_is_kept_after_a_week(owner, mug, private_root):

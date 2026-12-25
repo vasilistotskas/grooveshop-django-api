@@ -73,8 +73,8 @@ def gift_entitlement(
     FREE_GIFT promotion cost one more query, which is the exact
     defect this change set removes elsewhere in the same file.
     ``min`` over the cached rows reproduces
-    ``.filter(active=True).order_by("pk").first()`` exactly: lowest
-    pk among the active ones, or None.
+    ``.active().order_by("pk").first()`` exactly: lowest
+    pk among the products that can be bought, or None.
 
     A gift without the stock to hand over is no entitlement: order
     creation would skip it (``CheckoutOrderFields._inject_promotion_gifts``), so the
@@ -83,8 +83,8 @@ def gift_entitlement(
     the next order replaces it (*replaceable*), so it counts as in stock.
     """
     quantity = promotion.get_quantity or 1
-    active = [p for p in promotion.get_products.all() if p.active]
-    if not active:
+    buyable = [p for p in promotion.get_products.all() if p.is_purchasable]
+    if not buyable:
         logger.warning(
             "FREE_GIFT promotion %s has no active gift product "
             "configured — skipping",
@@ -97,7 +97,7 @@ def gift_entitlement(
     gift_product = min(
         (
             p
-            for p in active
+            for p in buyable
             if p.stock >= quantity
             or p.stock + replaceable.units.get(p.pk, 0) >= quantity
         ),

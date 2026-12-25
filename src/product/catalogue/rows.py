@@ -1,7 +1,8 @@
 """The products of an export, read a chunk at a time.
 
 A chunk costs the same few queries whatever it holds, and what products share
-(categories, attributes, tags) is read once for the whole file.
+(categories, attributes, tags) is read once for the whole file, and again only
+when a product names something added since.
 """
 
 from __future__ import annotations
@@ -60,7 +61,7 @@ def languages() -> list[str]:
     ]
 
 
-@dataclass(frozen=True)
+@dataclass
 class Shared:
     """What the products name."""
 
@@ -82,6 +83,7 @@ class Shared:
             for row in queryset.prefetch_related("translations"):
                 yield row, [translated(row, name, code) for code in codes]
 
+        # Before the attributes, so that each value finds its own there.
         values: dict[int, list[tuple[int, list[str]]]] = defaultdict(list)
         attribute_of: dict[int, int] = {}
         for row, names in named(
@@ -124,6 +126,26 @@ class Shared:
                 )
             ),
         )
+
+    def _has_all_of(self, product: Product) -> bool:
+        return (
+            (
+                product.category_id is None
+                or product.category_id in self.categories
+            )
+            and (product.brand_id is None or product.brand_id in self.brands)
+            and all(
+                link.attribute_value_id in self.attribute_of
+                for link in product.product_attributes.all()
+            )
+            and all(item.tag_id in self.tags for item in product.tags.all())
+        )
+
+    def follow(self, products: Iterable[Product]) -> None:
+        """Read the names again when one of *products* has something added
+        since: the file would leave it out."""
+        if not all(self._has_all_of(product) for product in products):
+            vars(self).update(vars(self.load()))
 
     def grouped(self, value_ids: Iterable[int]) -> list[tuple[int, list[int]]]:
         """The values of *value_ids* under their attributes, each in the
@@ -275,4 +297,6 @@ def _products(ids: Sequence[int]) -> Iterable[Product]:
 def rows(ids: Sequence[int], shared: Shared) -> Iterator[list[Row]]:
     """The products of *ids* that still exist, a chunk at a time."""
     for chunk in batched(sorted(ids), CHUNK):
-        yield [Row(product, shared) for product in _products(chunk)]
+        products = list(_products(chunk))
+        shared.follow(products)
+        yield [Row(product, shared) for product in products]

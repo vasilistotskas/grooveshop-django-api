@@ -78,6 +78,23 @@ These invariants need more than a table row. Each ends with its anchor.
   defaults the attempts drift minutes apart during an outage, and requests
   fail after the server is back
   - Anchor: `tests/integration/core/db/test_pool_reconnect.py`
+- A database that disappears without closing its connections (its node lost)
+  holds a request, a task, a migration or the nightly dump for about 60 s,
+  not the 15 minutes and more Linux goes on resending. Inside a transaction
+  the pool's 10 s come on top while the server is still gone, and the error
+  is then the pool's ("couldn't get a connection"), with the lost connection
+  in its chained cause. A commit cut this way has an unknown outcome: when
+  only its answer was lost, the rows are committed, the caller gets an
+  `OperationalError` and `on_commit` does not run. Every client session has
+  the limits of `DB_CLIENT_TCP_OPTIONS` (`src/settings/database.py`), made
+  from `DB_TCP_KEEPALIVES_*`: Django's connections through `OPTIONS`, and
+  `pg_dump` through its connection string. A slow query is not cut, nor is an
+  idle connection in the pool. A server that stops reading for that long while
+  the client is still sending (`COPY ... FROM STDIN`, `executemany`, a large
+  server-bound statement; a trigger or a lock holds it up) is taken for lost.
+  Nothing here sends that way, and code that starts to lifts
+  `tcp_user_timeout` on its session
+  - Anchor: `tests/integration/core/db/test_session_keepalives.py`
 - A request gives its connection back in `request_finished`, on the thread
   that opened it and after the work there, however the request ends. Two
   things hold that: the minimum asgiref version in `pyproject.toml` and
@@ -149,6 +166,12 @@ These invariants need more than a table row. Each ends with its anchor.
   read and the row written in one transaction under a per-member advisory lock
   (`GiftCardService.lock_staff_issuing`), so two parallel requests cannot both
   pass
+  - Anchor: `src/giftcard/services.py`, `src/giftcard/admin.py`
+- A gift card's delivery date is at least a day before the card expires
+  (`GiftCardService.validate_delivery_date`): the sweep that sends it is daily,
+  and an expired card is never sent. The purchase API answers 400
+  (`gift_card_delivery_after_expiry`); the admin form refuses a save that sets
+  either date so, until the card is delivered
   - Anchor: `src/giftcard/services.py`, `src/giftcard/admin.py`
 - `order_refunded` always carries `amount`, and the gift-card redemption and
   the spent points go back only as the value of a refund beyond the provider's

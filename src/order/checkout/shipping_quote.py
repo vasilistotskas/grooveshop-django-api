@@ -144,6 +144,38 @@ class ShippingQuote:
             ) from exc
 
     @classmethod
+    def takes_parcel(
+        cls,
+        shipping: ShippingChoice,
+        parcel_items: Iterable[tuple[Any, int]],
+        weight_grams: int,
+    ) -> bool:
+        """Whether the delivery ``shipping`` (as a quote resolved it,
+        ``CheckoutQuote.shipping_choice``) would be accepted for this
+        parcel: the refusals of :meth:`shipping_cost` and of the chosen
+        pickup point, without a price, so no carrier is asked for one."""
+
+        parcel_items = tuple(parcel_items)
+        try:
+            ShippingRates.assert_available(
+                provider_code=shipping.provider_code,
+                kind=shipping.kind,
+                country_code=shipping.country_id,
+                region_id=shipping.region_id,
+                weight_grams=weight_grams,
+                items=parcel_items,
+            )
+            cls._assert_pickup_point_fits(shipping, parcel_items)
+        except (
+            ShippingUnavailableError,
+            ShippingWeightExceededError,
+            ShippingParcelTooLargeError,
+            PickupPointUnfitError,
+        ):
+            return False
+        return True
+
+    @classmethod
     def free_shipping_progress(
         cls,
         cart: Cart,
@@ -262,7 +294,7 @@ class ShippingQuote:
                 continue
             if entry.remaining_quantity is None or not promotion.min_quantity:
                 continue
-            cost = teaser_cost(entry, cart_items)
+            cost = teaser_cost(entry, cart_items, cart=cart)
             if cost is None:
                 continue
             min_quantity = promotion.min_quantity

@@ -38,6 +38,7 @@ from product.catalogue import imports, jobs
 from product.catalogue.reading import FileRefused
 from product.enum.catalogue import CatalogueFileFormat
 from product.managers.product import ProductQuerySet
+from product.models.catalogue_job import IMPORT_PERMISSION
 from product.models.product import COST_PRICE_PERMISSION
 from product.tasks import check_catalogue_import, export_catalogue
 from tenant import celery as tenant_celery
@@ -124,11 +125,16 @@ class CatalogueFilesMixin:
     #: Its page is read with GET; its POST only uploads.
     read_actions = frozenset({"import_file"})
 
+    def has_import_catalogue_permission(self, request: HttpRequest) -> bool:
+        return request.user.has_perm(IMPORT_PERMISSION)
+
     @action(
         description=_("Import from file"),
         url_path="import-file",
         icon="upload",
-        permissions=["product.import_catalogue"],
+        # By its name in the database, Unfold's check would look for it there
+        # before the migration that brings it has run, and stop the release.
+        permissions=["import_catalogue"],
     )
     def import_file(self, request: HttpRequest) -> HttpResponse:
         """Upload a file. Its check opens next; it changes nothing by

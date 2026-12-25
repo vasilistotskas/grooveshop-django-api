@@ -23,7 +23,7 @@ for itself again.
                 {% component "unfold/components/text.html" with class="mt-4" %}{% trans "You can leave this page: the import goes on." %}{% endcomponent %}
             {% elif job.status == "FAILED" %}
                 {% component "unfold/components/text.html" %}{{ job.get_error_code_display }} {{ this.refusal }}{% endcomponent %}
-                {% if this.applied_at %}{% component "unfold/components/text.html" with class="mt-2" %}{% trans "What was applied before stays. Upload the file again for the rest." %}{% endcomponent %}{% endif %}
+                {% if this.applied_at %}{% component "unfold/components/text.html" with class="mt-2" %}{% trans "What was applied before stays." %}{% endcomponent %}{% endif %}
             {% elif job.status == "REVIEW" %}
                 {% if changes_something %}
                     {% component "unfold/components/text.html" %}
@@ -120,6 +120,10 @@ for itself again.
             {% if needs_owner %}
                 {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
             {% elif may_apply %}
+                {% if this.to_create or named %}
+                    {% component "unfold/components/text.html" with class="mb-4" %}{% trans "What the import creates stays: products, categories and other names. You can hide or delete them by hand." %}{% endcomponent %}
+                {% endif %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history." %}{% endcomponent %}
                 <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">
                     {% csrf_token %}
                     {% if this.with_errors %}
@@ -139,11 +143,35 @@ for itself again.
         </form>
     {% endif %}
 
-    {% if this.report and not needs_owner %}
-        <div>
-            {% url "admin:product_cataloguejob_report" job.pk as report_url %}
-            {% component "unfold/components/button.html" with href=report_url icon="download" variant="default" %}{% trans "Download the rows with their problems" %}{% endcomponent %}
-        </div>
+    {% if not needs_owner %}
+        {% if this.report or has_before or not_applied %}
+            {% trans "Files" as files_title %}
+            {% component "unfold/components/card.html" with title=files_title %}
+                <div class="flex flex-col gap-6 items-start">
+                    {% if this.report %}
+                        <div>
+                            {% url "admin:product_cataloguejob_report" job.pk as report_url %}
+                            {% component "unfold/components/button.html" with href=report_url icon="download" variant="default" %}{% trans "Download the rows with errors" %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% trans "Only those rows, with what is wrong in each. Correct them and import the file: the other rows are not in it." %}{% endcomponent %}
+                        </div>
+                    {% endif %}
+                    {% if not_applied %}
+                        <div>
+                            {% url "admin:product_cataloguejob_not_applied" job.pk as not_applied_url %}
+                            {% component "unfold/components/button.html" with href=not_applied_url icon="download" variant="default" %}{% trans "Download what was not applied" %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans count counter=not_applied trimmed %}{{ counter }} product was not created or changed, or not in full. Import this file to go on with it.{% plural %}{{ counter }} products were not created or changed, or not in full. Import this file to go on with them.{% endblocktrans %}{% endcomponent %}
+                        </div>
+                    {% endif %}
+                    {% if has_before %}
+                        <div>
+                            {% url "admin:product_cataloguejob_before" job.pk as before_url %}
+                            {% component "unfold/components/button.html" with href=before_url icon="download" variant="default" %}{% trans "Download the values from before" %}{% endcomponent %}
+                            {% component "unfold/components/text.html" with class="mt-2" %}{% blocktrans with until=job.expires_at|date:"SHORT_DATE_FORMAT" trimmed %}Import this file to put back what this import changed. You can download it until {{ until }}. First you see every change, as with any file.{% endblocktrans %}{% endcomponent %}
+                        </div>
+                    {% endif %}
+                </div>
+            {% endcomponent %}
+        {% endif %}
     {% endif %}
 
     {% if rows %}

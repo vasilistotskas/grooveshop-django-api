@@ -40,6 +40,13 @@ class Checked:
     problems: list[Problem] = field(default_factory=list)
     #: Whether the change can send a price-drop or back-in-stock alert.
     alerts: bool = False
+    #: The price with VAT as it was and as it would be, when it is touched.
+    with_vat: tuple[Stored, Stored] | None = None
+    #: The columns whose number may have a mark for thousands.
+    unsure: set[str] = field(default_factory=set)
+    #: (the column, the code) of another product that has the row's code with
+    #: zeros before it.
+    twin: tuple[str, str] | None = None
 
     def error(self, column: str, text: StrOrPromise) -> None:
         self.problems.append(Problem(column, str(text), blocks=True))

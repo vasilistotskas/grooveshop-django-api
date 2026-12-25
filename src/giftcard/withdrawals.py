@@ -357,7 +357,7 @@ class GiftCardWithdrawalService:
                 fields.append("expires_at")
             if fields:
                 card.save(update_fields=fields)
-            cls._deliver_if_due(card, now)
+            cls._deliver_if_due(card)
         locked.status = GiftCardWithdrawalStatus.REJECTED
         locked.staff_note = note
         locked.save(update_fields=["status", "staff_note", "updated_at"])
@@ -381,10 +381,11 @@ class GiftCardWithdrawalService:
     @transaction.atomic
     def recheck(cls, purchase_id: int) -> None:
         """Bring the purchase's statement in line with the money: close it
-        once nothing is owed after a refund (or the payment is reversed), and
-        open it again when something is owed once more: value back on the
-        card, or a refund that failed. Value back on the card also lowers
-        what a reversed payment lost."""
+        once nothing is owed, and open it again when something is owed once
+        more: value back on the card, or a refund that failed. A statement is
+        taken only while something is owed and its card is blocked, so only
+        money paid back, or a payment reversed, brings that to nothing. Value
+        back on the card also lowers what a reversed payment lost."""
         purchase, cards = cls._lock(purchase_id)
         lost = cls.lost(purchase)
         if purchase.unrecovered_amount != lost:
@@ -400,9 +401,7 @@ class GiftCardWithdrawalService:
             return
         owed = cls.owed(purchase)
         if statement.status == GiftCardWithdrawalStatus.SUBMITTED:
-            if purchase.status != GiftCardPurchaseStatus.PAID or (
-                owed <= 0 and cls.paid_since(purchase, statement) > 0
-            ):
+            if owed <= 0:
                 cls._close(statement, cards, OrderWithdrawalRefundedBy.REFUNDS)
         elif owed > 0:
             statement.status = GiftCardWithdrawalStatus.SUBMITTED
@@ -513,15 +512,10 @@ class GiftCardWithdrawalService:
             )
 
     @staticmethod
-    def _deliver_if_due(card: GiftCard, now: datetime) -> None:
+    def _deliver_if_due(card: GiftCard) -> None:
         """Send a card the block kept from its recipient; a later
         ``deliver_at`` is the daily sweep's."""
-        if (
-            card.status == GiftCardStatus.ACTIVE
-            and card.delivered_at is None
-            and card.recipient_email
-            and (card.deliver_at is None or card.deliver_at <= now)
-        ):
+        if GiftCard.objects.due_for_delivery().filter(pk=card.pk).exists():
             tenant_celery.dispatch_on_commit(
                 tasks.deliver_gift_card_email, [card.pk]
             )

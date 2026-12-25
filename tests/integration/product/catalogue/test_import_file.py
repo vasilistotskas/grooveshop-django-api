@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import io
+import re
+import resource
+import tracemalloc
 import zipfile
 from datetime import timedelta
 from decimal import Decimal
@@ -10,7 +13,9 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 from openpyxl import Workbook
+from openpyxl.utils import get_column_letter
 
+from product.catalogue import imports, reading
 from product.catalogue.reading import FileRefused
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
@@ -25,6 +30,8 @@ from tests.integration.product.catalogue.uploads import (
 )
 
 HEAD = ["sku", "price", "name_el"]
+TOO_MUCH_BESIDE = "The file has too much beside the products: cell formats,"
+TOO_LARGE = "The file is too large to be read. Upload it in parts."
 
 
 @pytest.fixture
@@ -205,9 +212,325 @@ def test_a_file_that_unpacks_to_too_much(owner, settings):
     content = xlsx_file(["sku", "price"], ["mug", 1])
     settings.CATALOGUE_IMPORT_MAX_UNPACKED_BYTES = 100
 
-    assert refusal(owner, content) == (
-        "The file is too large to be read. Upload it in parts."
+    assert refusal(owner, content) == TOO_LARGE
+
+
+def with_parts(content: bytes, **added: bytes) -> bytes:
+    """The XLSX *content* with more before the end of some elements, by the
+    element's name."""
+    out = io.BytesIO()
+    with (
+        zipfile.ZipFile(io.BytesIO(content)) as old,
+        zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as new,
+    ):
+        for part in old.namelist():
+            data = old.read(part)
+            for element, more in added.items():
+                end = f"</{element}>".encode()
+                data = data.replace(end, more + end)
+            new.writestr(part, data)
+    return out.getvalue()
+
+
+def with_shared_strings(texts: list[str]) -> bytes:
+    """An XLSX as Excel saves one: the texts apart from their cells."""
+    main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
+    content = with_parts(
+        xlsx_file(["sku", "price"], ["mug", 5]),
+        Types=(
+            b'<Override PartName="/xl/sharedStrings.xml" ContentType="'
+            b"application/vnd.openxmlformats-officedocument.spreadsheetml."
+            b'sharedStrings+xml"/>'
+        ),
+        sheetData=(
+            b'<row r="3"><c r="A3" t="s"><v>1</v></c>'
+            b'<c r="B3"><v>6</v></c></row>'
+        ),
     )
+    strings = "".join(f"<si><t>{text}</t></si>" for text in texts)
+    out = io.BytesIO(content)
+    with zipfile.ZipFile(out, "a", zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr(
+            "xl/sharedStrings.xml", f'<sst xmlns="{main}">{strings}</sst>'
+        )
+    return out.getvalue()
+
+
+MB = 1 << 20
+FORMULA = b'<row r="3"><c r="A3"><f>1+1</f><v>2</v></c></row>'
+
+
+def beside(
+    *, formats: int = 0, empty_cells: int = 0, attributes: int = 0
+) -> bytes:
+    """Two products with a formula, so that the sheet is read twice at once,
+    and what weighs little in the file and much in memory."""
+    named = b" ".join(b'a%d=""' % number for number in range(attributes))
+    return with_parts(
+        xlsx_file(["sku", "price"], ["mug", 5]),
+        cellXfs=b"<xf/>" * formats,
+        sheetData=(
+            FORMULA
+            + b"<row><c %b/>" % named
+            + b"<c/>" * empty_cells
+            + b"</row>"
+        ),
+    )
+
+
+class TestAFileThatWouldFillTheMemory:
+    """Small to upload, and each part unpacks to under the limit of all."""
+
+    @pytest.fixture
+    def held(self):
+        """The most memory taken since it was last asked, in MB."""
+        tracemalloc.start()
+        now = 0
+
+        def most() -> float:
+            nonlocal now
+            taken = tracemalloc.get_traced_memory()[1] - now
+            tracemalloc.reset_peak()
+            now = tracemalloc.get_traced_memory()[0]
+            return taken / MB
+
+        yield most
+        tracemalloc.stop()
+
+    @pytest.mark.parametrize(
+        ("content", "why"),
+        [
+            (beside(formats=800_000), TOO_MUCH_BESIDE),
+            (beside(formats=800_000, empty_cells=990_000), TOO_MUCH_BESIDE),
+            (beside(empty_cells=990_000), TOO_MUCH_BESIDE),
+            (beside(attributes=170_000), TOO_MUCH_BESIDE),
+            (with_shared_strings(["ab"] * (61 * MB // 18)), TOO_LARGE),
+            (
+                b"sku;price;" + b"ab;" * (5 * MB // 3),
+                "The file cannot be read.",
+            ),
+        ],
+        ids=[
+            "formats",
+            "formats-and-empty-cells",
+            "empty-cells",
+            "attributes",
+            "texts",
+            "one-line-of-a-csv",
+        ],
+    )
+    def test_it_is_refused(self, owner, mug, held, content, why):
+        assert refusal(owner, content).startswith(why)
+        assert held() < 150
+
+    def test_too_many_texts(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_STRINGS = 10
+
+        assert uploaded(owner, with_shared_strings(["mug"] * 10)).refusal == ""
+        assert refusal(owner, with_shared_strings(["mug"] * 11)) == TOO_LARGE
+
+    @pytest.mark.parametrize(
+        ("element", "more"),
+        [
+            ("sheetData", b'<row r="%d" ht="15.75" customHeight="1"/>'),
+            (
+                "sheetData",
+                (
+                    b'<row r="%d"><c r="C1"><f t="shared" si="%d" ref="C1">'
+                    b"A1+B1</f><v>1</v></c></row>"
+                ),
+            ),
+            ("cols", b'<col min="1" max="%d" width="9" customWidth="1"/>'),
+            ("mergeCells", b'<mergeCell ref="A%d:B9"/>'),
+            ("hyperlinks", b'<hyperlink ref="A%d" location="b"/>'),
+            (
+                "conditionalFormatting",
+                (
+                    b'<cfRule type="expression" priority="%d"><formula>1'
+                    b"</formula></cfRule>"
+                ),
+            ),
+            (
+                "dataValidations",
+                (
+                    b'<dataValidation type="list" sqref="A%d"><formula1>1'
+                    b"</formula1></dataValidation>"
+                ),
+            ),
+            ("rowBreaks", b'<brk id="%d" man="1"/>'),
+            ("customSheetViews", b'<customSheetView guid="{%d}"/>'),
+            ("extLst", b'<ext uri="{%d}"><a/></ext>'),
+        ],
+        ids=[
+            "row-heights",
+            "shared-formulas",
+            "columns",
+            "merged-cells",
+            "links",
+            "conditional-formats",
+            "validations",
+            "breaks",
+            "views",
+            "extensions",
+        ],
+    )
+    def test_nothing_of_a_sheet_is_kept_but_the_row(
+        self, tmp_path, settings, held, element, more
+    ):
+        settings.CATALOGUE_IMPORT_MAX_ROWS = 50_000
+        count = range(4, 40_000)
+        many = b"".join(
+            more % ((number,) * more.count(b"%d")) for number in count
+        )
+        name = element.encode()
+        at, all_of_it = (
+            (element, many)
+            if element == "sheetData"
+            else ("worksheet", b"<%b>%b</%b>" % (name, many, name))
+        )
+        path = tmp_path / "upload"
+        path.write_bytes(
+            with_parts(
+                xlsx_file(["sku", "price"], ["mug", 5]), **{at: all_of_it}
+            )
+        )
+        held()
+
+        with reading.opened(path) as table:
+            first = next(table.rows)
+            for _row in table.rows:
+                pass
+
+        assert first == (2, ["mug", 5])
+        assert held() < 3
+
+    def test_two_links_in_each_row_are_no_reason_to_refuse(
+        self, owner, mug, settings
+    ):
+        settings.CATALOGUE_IMPORT_MAX_ROW_MARKS = 50
+        links = b'<hyperlink ref="A2" location="b"/>' * 100
+        content = with_parts(
+            xlsx_file(["sku", "price"], ["mug", 5]),
+            worksheet=b"<hyperlinks>" + links + b"</hyperlinks>",
+        )
+
+        assert uploaded(owner, content).to_update == 1
+
+    def test_a_csv_is_read_line_by_line(self, tmp_path, held):
+        """One emoji makes every letter of a text take four bytes."""
+        path = tmp_path / "upload"
+        lines = [
+            "sku;name_el",
+            "mug;😀",
+            *(f"{n};{'a' * 990}" for n in range(5000)),
+        ]
+        path.write_text("\n".join(lines), encoding="utf-8")
+        del lines
+        held()
+
+        with reading.opened(path) as table:
+            assert sum(1 for _row in table.rows) == 5001
+
+        assert held() < 3
+
+    def test_long_texts_are_checked_fewer_at_a_time(self):
+        rows = [(number, ["mug", "a" * 900_000]) for number in range(7)]
+
+        assert [
+            [number for number, _row in chunk]
+            for chunk in imports._chunks(iter(rows))
+        ] == [[0, 1, 2], [3, 4, 5], [6]]
+
+    def test_what_nobody_thought_of_is_refused_too(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_MEMORY_BYTES = 20 * MB
+        before = resource.getrlimit(resource.RLIMIT_AS)
+        content = f'sku;name_el\nmug;"😀{"a" * 10 * MB}"\n'.encode()
+
+        assert refusal(owner, content) == TOO_LARGE
+        assert resource.getrlimit(resource.RLIMIT_AS) == before
+        assert uploaded(owner, csv_file(["sku", "price"], ["mug", 5])).to_update
+
+    def test_a_row_formatted_to_its_end_is_read(self, owner, mug):
+        """Every column of Excel, as it writes one with a colour."""
+        cells = b"".join(
+            f'<c r="{get_column_letter(number)}4" s="0"/>'.encode()
+            for number in range(1, 16_385)
+        )
+        content = with_parts(
+            beside(), sheetData=b'<row r="5">' + cells + b"</row>"
+        )
+
+        assert uploaded(owner, content).refusal == ""
+
+    def test_the_texts_of_a_large_one_are_read(self, owner, mug):
+        cup = ProductFactory(sku="cup & saucer")
+        content = with_shared_strings(["x", "cup &amp; saucer", *["ab"] * 9])
+
+        this = uploaded(owner, content)
+
+        assert this.refusal == ""
+        assert [row.product_id for row in rows_of(this)] == [mug.pk, cup.pk]
+
+    @pytest.mark.parametrize(
+        "part",
+        [
+            "xl/worksheets/sheet1.xml",
+            "xl/sharedStrings.xml",
+            "xl/styles.xml",
+            "xl/workbook.xml",
+            "xl/_rels/workbook.xml.rels",
+            "[Content_Types].xml",
+        ],
+    )
+    @pytest.mark.parametrize("encoding", ["utf-8", "utf-16"])
+    def test_a_part_with_a_dtd_is_refused(self, owner, mug, part, encoding):
+        """It can add to each cell what the file does not have."""
+        out = io.BytesIO()
+        with (
+            zipfile.ZipFile(io.BytesIO(with_shared_strings(["x", "y"]))) as old,
+            zipfile.ZipFile(out, "w") as new,
+        ):
+            assert part in old.namelist()
+            for name in old.namelist():
+                data = old.read(name)
+                if name == part:
+                    text = re.sub(r"^<\?xml.*?\?>", "", data.decode()).lstrip()
+                    data = (
+                        f'<?xml version="1.0" encoding="{encoding}"?>'
+                        '<!DOCTYPE a [<!ATTLIST c x CDATA "y">]>'
+                        f"{text}"
+                    ).encode(encoding)
+                new.writestr(name, data)
+
+        assert refusal(owner, out.getvalue()).startswith(
+            "The file cannot be read."
+        )
+
+    def test_a_picture_can_be_large(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_PART_BYTES = 50_000
+        content = io.BytesIO(xlsx_file(["sku", "price"], ["mug", 5]))
+        with zipfile.ZipFile(content, "a") as archive:
+            archive.writestr("xl/media/image1.png", b"0" * 60_000)
+
+        assert uploaded(owner, content.getvalue()).to_update == 1
+
+    def test_many_rows_are_not_one(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_ROW_BYTES = 30_000
+        rows = [[f"no{number}", number] for number in range(3000)]
+
+        this = uploaded(owner, xlsx_file(["sku", "price"], *rows))
+
+        assert (this.refusal, this.rows_total) == ("", 3000)
+
+
+def test_two_rows_with_one_number(owner, mug):
+    """Which of the two is meant is not for us to say."""
+    content = with_parts(
+        xlsx_file(["sku", "price"], ["mug", 1]),
+        sheetData=b'<row r="2"><c r="B2"><v>2</v></c></row>',
+    )
+
+    assert refusal(owner, content).startswith("The file cannot be read.")
 
 
 def test_a_row_far_below_the_last_is_not_read_for_ever(owner, mug):
@@ -289,6 +612,52 @@ class TestNotices:
             "This file was exported from another store, Άλλο κατάστημα."
         )
         assert serious is True
+
+    def test_empty_rows_after_what_we_wrote_about_the_file(self, owner, mug):
+        """Google Sheets saves every sheet with a thousand rows."""
+        content = with_parts(
+            xlsx_file(
+                ["sku", "price"],
+                ["mug", 5],
+                contract_version=1,
+                store="another",
+            ),
+            sheetData=b"".join(b'<row r="%d"/>' % n for n in range(3, 1001)),
+        )
+
+        this = uploaded(owner, content)
+
+        assert (this.refusal, this.to_update) == ("", 1)
+        [(text, _serious)] = self.texts(this)
+        assert text.startswith("This file was exported from another store")
+
+    def test_the_first_of_many_sheets(self, owner, mug):
+        workbook = Workbook()
+        workbook.active.title = "Μάιος"
+        workbook.active.append(["sku", "price"])
+        workbook.active.append(["mug", 5])
+        workbook.create_sheet("Ιούνιος")
+
+        assert self.texts(uploaded(owner, saved(workbook))) == [
+            (
+                (
+                    "The file has more than one sheet. Only the first is read: "
+                    "Μάιος."
+                ),
+                False,
+            )
+        ]
+
+    def test_an_encoding_that_was_guessed(self, owner, mug):
+        rows = ["sku", "name_el"], ["mug", "Ποτήρι"]
+
+        [(text, serious)] = self.texts(
+            uploaded(owner, csv_file(*rows, encoding="cp1253"))
+        )
+
+        assert text.startswith("The file does not say how its letters are")
+        assert serious is False
+        assert self.texts(uploaded(owner, csv_file(*rows))) == []
 
     def test_columns_nobody_knows(self, owner, mug):
         this = uploaded(

@@ -148,15 +148,27 @@ class CatalogueJobAdmin(CatalogueImportPage, BaseModelAdmin):
             raise Http404
         if not may_download(request, job):
             raise PermissionDenied
-        if not job.is_downloadable:
-            messages.error(request, _("This file can no longer be downloaded."))
-            return HttpResponseRedirect(
-                urls.reverse("admin:product_cataloguejob_change", args=[job.pk])
-            )
-        made_on = timezone.localtime(job.created_at).date().isoformat()
-        return FileResponse(
-            job.file.open("rb"),
-            as_attachment=True,
-            filename=f"catalogue-{made_on}.{job.file_format.lower()}",
-            content_type=CONTENT_TYPES[CatalogueFileFormat(job.file_format)],
+        if job.is_downloadable:
+            try:
+                file = job.file.open("rb")
+            except FileNotFoundError:
+                # The sweep deletes a file once its week is over, which can
+                # be since the check above. Within the week it is a fault.
+                if job.is_downloadable:
+                    raise
+            else:
+                made_on = timezone.localtime(job.created_at).date()
+                extension = job.file_format.lower()
+                content_type = CONTENT_TYPES[
+                    CatalogueFileFormat(job.file_format)
+                ]
+                return FileResponse(
+                    file,
+                    as_attachment=True,
+                    filename=f"catalogue-{made_on.isoformat()}.{extension}",
+                    content_type=content_type,
+                )
+        messages.error(request, _("This file can no longer be downloaded."))
+        return HttpResponseRedirect(
+            urls.reverse("admin:product_cataloguejob_change", args=[job.pk])
         )

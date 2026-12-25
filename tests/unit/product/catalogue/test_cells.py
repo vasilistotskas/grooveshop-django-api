@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import random
+import time
 from decimal import Decimal
 
 import pytest
@@ -94,6 +95,11 @@ def test_what_no_spreadsheet_keeps_is_written_as_it_comes_back():
         (cells.MONEY, " 12.5 ", Decimal("12.5")),
         (cells.MONEY, 12.1, Decimal("12.1")),
         (cells.MONEY, "", None),
+        (cells.MONEY, "0.250", Decimal("0.25")),
+        (cells.MONEY, ",5", Decimal("0.5")),
+        (cells.WHOLE, 2000.0, 2000),
+        (cells.WHOLE, "2000", 2000),
+        (cells.WHOLE, "8,0", 8),
         (cells.WHOLE, 3.0, 3),
         (cells.FLAG, True, True),
         (cells.FLAG, None, None),
@@ -115,6 +121,13 @@ def test_what_a_person_types_is_read(kind, cell, value):
         (cells.MONEY, "1.234,50"),
         (cells.MONEY, "δώδεκα"),
         (cells.MONEY, "NaN"),
+        (cells.MONEY, "12_50"),
+        (cells.MONEY, "1,2E+03"),
+        (cells.MONEY, "1.250"),
+        (cells.MONEY, "1,250"),
+        (cells.WHOLE, "2.000"),
+        (cells.WHOLE, "2,000"),
+        (cells.WHOLE, "1_0"),
         (cells.WHOLE, "2,5"),
         (cells.FLAG, "2"),
         (cells.ATTRIBUTES, ": Red"),
@@ -142,6 +155,15 @@ class TestCsvText:
     def test_a_formula_is_marked(self, text, cell):
         assert csv_text(text) == cell
         assert read_csv_text(cell) == text
+
+    def test_a_long_run_of_apostrophes_is_read_once(self):
+        # Rescanned from each apostrophe, this takes most of a minute.
+        text = "'" * 50_000 + "a"
+        started = time.perf_counter()
+
+        assert csv_text(text) == text
+        assert read_csv_text(text) == text
+        assert time.perf_counter() - started < 5
 
     def test_any_text_comes_back(self):
         random_ = random.Random(1249)

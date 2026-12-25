@@ -82,6 +82,7 @@ meta_capi.tasks.dispatch_initiate_checkout_event
 meta_capi.tasks.dispatch_purchase_event
 meta_capi.tasks.dispatch_refund_event
 meta_capi.tasks.purge_expired_meta_capi_event_logs
+newsletter.tasks.purge_expired_campaign_recipients
 notify_comment_liked
 notify_order_created_live
 notify_order_refunded_live
@@ -214,6 +215,7 @@ tenant.tasks.fanout_purge_expired_agent_order_events
 tenant.tasks.fanout_purge_expired_attachment_files
 tenant.tasks.fanout_purge_expired_boxnow_parcel_events
 tenant.tasks.fanout_purge_expired_builder_preview_links
+tenant.tasks.fanout_purge_expired_campaign_recipients
 tenant.tasks.fanout_purge_expired_contact_records
 tenant.tasks.fanout_purge_expired_email_logs
 tenant.tasks.fanout_purge_expired_ga4_mp_event_logs

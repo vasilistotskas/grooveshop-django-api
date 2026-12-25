@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import io
+import tempfile
 from decimal import Decimal
+from zipfile import ZipFile
 
 import pytest
 from django.db import connection
@@ -11,8 +13,9 @@ from django.test.utils import CaptureQueriesContext
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
 from openpyxl import load_workbook
+from openpyxl.worksheet._writer import WorksheetWriter
 
-from product.catalogue import rows
+from product.catalogue import jobs, rows
 from product.catalogue.cells import Ref
 from product.catalogue.columns import COLUMNS
 from product.catalogue.rows import Shared
@@ -271,6 +274,93 @@ def test_a_name_missing_in_the_stores_language_is_taken_from_another(
     assert read["category"] == ["Garden"]
 
 
+def test_an_empty_name_in_the_stores_language_is_no_name(owner, mug):
+    garden = named(
+        ProductCategory(slug="garden"), name={"el": "", "en": "Garden"}
+    )
+    Product.objects.filter(pk=mug.pk).update(category=garden)
+
+    [read] = values_of(export(owner, [mug]))
+
+    assert read["category"] == ["Garden"]
+
+
+def add_category(product: Product) -> None:
+    product.category = named(ProductCategory(slug="new"), name={"el": "Νέα"})
+    product.save(update_fields=["category"])
+
+
+def add_attribute(product: Product) -> None:
+    material = named(Attribute(), name={"el": "Υλικό"})
+    ProductAttribute.objects.create(
+        product=product, attribute_value=value(material, "Πηλός", 1)
+    )
+
+
+def add_tag(product: Product) -> None:
+    product.tags.create(tag=named(Tag(), label={"el": "νέο"}))
+
+
+@pytest.mark.parametrize(
+    ("add", "column", "read", "listed"),
+    [
+        (add_category, "category", ["Νέα"], "Νέα"),
+        (
+            add_attribute,
+            "attributes",
+            [("Υλικό", ["Πηλός"])],
+            "Υλικό: Πηλός",
+        ),
+        (add_tag, "tags", ["νέο"], "νέο"),
+    ],
+)
+def test_what_is_added_while_the_file_is_written_is_in_it(
+    owner, monkeypatch, add, column, read, listed
+):
+    first, second = ProductFactory(), ProductFactory()
+    monkeypatch.setattr(rows, "CHUNK", 1)
+    products = rows._products
+
+    def added_before_the_second(ids):
+        if list(ids) == [second.pk]:
+            add(second)
+        return products(ids)
+
+    monkeypatch.setattr(rows, "_products", added_before_the_second)
+
+    job = export(owner, [first, second])
+
+    assert values_of(job)[1][column] == read
+    with job.file.open("rb") as file:
+        lists = load_workbook(io.BytesIO(file.read()))["Lists"]
+    assert listed in {
+        cell for row in lists.iter_rows(values_only=True) for cell in row
+    }
+
+
+def test_what_is_added_between_two_reads_of_the_names_is_in_the_file(owner):
+    product = ProductFactory()
+    tables = [
+        f'FROM "{model._meta.db_table}"'
+        for model in (Attribute, AttributeValue)
+    ]
+    added = []
+
+    def add_after_the_first(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if not added and any(table in sql for table in tables):
+            added.append(True)
+            # Its own cursor: the names' query is still being read.
+            add_attribute(product)
+        return result
+
+    with connection.execute_wrapper(add_after_the_first):
+        [read] = values_of(export(owner, [product]))
+
+    assert added
+    assert read["attributes"] == [("Υλικό", ["Πηλός"])]
+
+
 def test_the_other_sheets_explain_the_file(mug, owner):
     job = export(owner, [mug], language="el")
 
@@ -349,6 +439,82 @@ def test_what_products_share_costs_the_same_for_more_of_it(owner):
     more("en")
 
     assert queries() == few
+
+
+@FORMATS
+@pytest.mark.parametrize(
+    ("cost", "read"),
+    [(Money(0, "EUR"), Decimal(0)), (None, None)],
+    ids=["free", "unknown"],
+)
+def test_a_cost_price_of_zero_is_not_an_unknown_one(
+    owner, file_format, cost, read
+):
+    product = ProductFactory(cost_price=cost)
+
+    job = export(owner, [product], file_format, with_cost_price=True)
+
+    [row] = values_of(job)
+    assert row["cost_price"] == read
+
+
+def _chunks_fail(monkeypatch):
+    def rows_then_nothing(product_ids, shared):
+        yield from rows.rows(product_ids, shared)
+        raise OSError("the export failed")
+
+    monkeypatch.setattr(jobs, "rows", rows_then_nothing)
+
+
+def _a_row_fails(monkeypatch):
+    write_row = WorksheetWriter.write_row
+
+    def only_the_first(writer, xf, row, row_idx):
+        if row_idx == 2:
+            raise OSError("the export failed")
+        write_row(writer, xf, row, row_idx)
+
+    monkeypatch.setattr(WorksheetWriter, "write_row", only_the_first)
+
+
+def _the_save_fails(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise OSError("the export failed")
+
+    monkeypatch.setattr(ZipFile, "write", refuse)
+
+
+def _the_sheets_do_not_close(monkeypatch):
+    def refuse(writer):
+        raise OSError("a sheet did not close")
+
+    _chunks_fail(monkeypatch)
+    monkeypatch.setattr(WorksheetWriter, "write_tail", refuse)
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [_chunks_fail, _a_row_fails, _the_save_fails, _the_sheets_do_not_close],
+)
+def test_a_failed_export_leaves_no_temporary_file(
+    owner, tmp_path, monkeypatch, failure
+):
+    job = jobs.request_export(
+        owner,
+        [ProductFactory().pk, ProductFactory().pk],
+        file_format=CatalogueFileFormat.XLSX,
+        with_cost_price=False,
+        language="en",
+    )
+    claimed = jobs.claim(job.pk, retrying=False)
+    assert claimed is not None
+    monkeypatch.setattr(tempfile, "tempdir", str(tmp_path))
+    failure(monkeypatch)
+
+    with pytest.raises(OSError, match="the export failed"):
+        jobs.write_export(claimed)
+
+    assert list(tmp_path.iterdir()) == []
 
 
 @FORMATS

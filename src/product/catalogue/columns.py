@@ -112,7 +112,7 @@ COLUMNS: tuple[Column, ...] = (
     ),
     Column(
         "price",
-        _("Price"),
+        _("Price without VAT"),
         _("Without VAT and before the discount."),
         cells.MONEY,
         lambda row: row.product.price.amount,
@@ -146,7 +146,9 @@ COLUMNS: tuple[Column, ...] = (
         _("What one unit costs you, without VAT."),
         cells.MONEY,
         lambda row: (
-            row.product.cost_price.amount if row.product.cost_price else None
+            row.product.cost_price.amount
+            if row.product.cost_price is not None
+            else None
         ),
         owner_only=True,
     ),

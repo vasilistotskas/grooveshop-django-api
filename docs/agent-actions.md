@@ -111,14 +111,14 @@ describes a scope; this table holds every action to that description. A
 test checks that the `:write` scopes and the table agree and that each
 scope's own permission lies in its area.
 
-| Scope | Permission | Apps | Ceiling | Planned actions |
+| Scope | Permission | Apps | Ceiling | Its actions |
 |---|---|---|---|---|
 | `admin:builder:write` | `builder.change_builderdocument` | `builder` | A | none here: the gateway's builder tools (drafts and previews, never a publish) |
 | `admin:blog:write` | `blog.change_blogpost` | `blog` | B | the [blog actions](agent-actions-catalogue.md); editing a published post is B |
-| `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | django#989, the categories and tags of django#990 |
-| `admin:reviews:write` | `product.change_productreview` | `product` | C | the reviews of django#990 (a reply reaches the customer) |
-| `admin:orders:write` | `order.change_order` | `order` | C | django#991 (a status change emails the customer) |
-| `admin:promotions:write` | `promotion.change_promotion` | `promotion` | B | django#992 |
+| `admin:catalog:write` | `product.change_product` | `product`, `tag` | B | products, categories and tags ([catalogue](agent-actions-catalogue.md)) |
+| `admin:reviews:write` | `product.change_productreview` | `product` | C | approving or rejecting a review ([catalogue](agent-actions-catalogue.md)); the ceiling is for a reply, which reaches the customer and has no action yet |
+| `admin:orders:write` | `order.change_order` | `order` | C | an order's status and tracking, which email the customer ([catalogue](agent-actions-catalogue.md)) |
+| `admin:promotions:write` | `promotion.change_promotion` | `promotion` | B | promotions ([catalogue](agent-actions-catalogue.md)) |
 
 The read scopes the writes lean on, `admin:blog:read` (`blog.view_blogpost`)
 and `admin:promotions:read` (`promotion.view_promotion`), are declared with

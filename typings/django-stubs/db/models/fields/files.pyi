@@ -154,6 +154,8 @@ class ImageFieldFile(ImageFile, FieldFile):
 class ImageField(FileField[_ST_contra, _GT_File_co]):
     attr_class: type[ImageFieldFile]
     descriptor_class: type[ImageFileDescriptor]
+    width_field: str | None
+    height_field: str | None
     # `ImageField()` or `ImageField(null=False)`: keeps the type var defaults.
     @overload
     def __init__(

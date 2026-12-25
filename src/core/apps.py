@@ -95,7 +95,11 @@ def _keep_translations_on_a_partial_refresh() -> None:
     """
     from parler.models import TranslatableModelMixin
 
-    if getattr(TranslatableModelMixin, "_keeps_translations_on_partial", False):
+    if getattr(
+        TranslatableModelMixin.refresh_from_db,
+        "_keeps_translations_on_partial",
+        False,
+    ):
         return
 
     parler_refresh = TranslatableModelMixin.refresh_from_db
@@ -109,6 +113,7 @@ def _keep_translations_on_a_partial_refresh() -> None:
             using=using, fields=fields, from_queryset=from_queryset
         )
 
-    refresh_from_db.alters_data = True
+    vars(refresh_from_db).update(
+        alters_data=True, _keeps_translations_on_partial=True
+    )
     TranslatableModelMixin.refresh_from_db = refresh_from_db
-    TranslatableModelMixin._keeps_translations_on_partial = True

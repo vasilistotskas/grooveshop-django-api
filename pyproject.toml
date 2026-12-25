@@ -489,19 +489,6 @@ root = ["./src", "."]
 extra-paths = ["./typings"]
 
 [tool.ty.rules]
-# ty reads model field types from django-stubs (forward FKs and their
-# _id, nullable fields, get_*_display()), but not reverse relations,
-# Parler/MPTT methods or Celery's .delay()
-# (https://docs.astral.sh/ty/features/third-party/django/). Switching
-# this and the next two rules back on is #1000 (on again for the apps
-# named in the first override below).
-missing-attribute = "ignore"
-# Split out of the rule above in ty 0.0.100, same causes: the stubs type
-# ``request.user`` as ``AbstractBaseUser | AnonymousUser`` behind an
-# authenticated permission, ``_meta.get_field()`` as ``Field |
-# ForeignObjectRel``, the meilisearch SDK's task as ``Task | TaskInfo``,
-# and ORM attributes as ``Unknown | None``.
-missing-union-attribute = "ignore"
 # Django `objects = SomeManager()` and `REQUIRED_FIELDS = [...]` are
 # the canonical Django patterns, but django-stubs declares both as
 # ClassVar on the base class, so ty (since 0.0.33) flags every model
@@ -523,57 +510,6 @@ exclude = [
     "typings/rest_framework-stubs/",
 ]
 
-# The apps the two attribute rules are switched back on for (#1000).
-[[tool.ty.overrides]]
-include = [
-    "src/asgi/**",
-    "src/admin/**",
-    "src/agent/**",
-    "src/b2b/**",
-    "src/blog/**",
-    "src/builder/**",
-    "src/cart/**",
-    "src/contact/**",
-    "src/country/**",
-    "src/devtools/**",
-    "src/emails/**",
-    "src/ga4_mp/**",
-    "src/giftcard/**",
-    "src/google_ads_dm/**",
-    "src/indexnow/**",
-    "src/loyalty/**",
-    "src/meili/**",
-    "src/meta_capi/**",
-    "src/newsletter/**",
-    "src/notification/**",
-    "src/order/**",
-    "src/page_config/**",
-    "src/product/**",
-    "src/pay_way/**",
-    "src/promotion/**",
-    "src/recommendation/**",
-    "src/redirects/**",
-    "src/region/**",
-    "src/releases/**",
-    "src/scheduler/**",
-    "src/search/**",
-    "src/settings/**",
-    "src/shipping/**",
-    "src/shipping_acs/**",
-    "src/shipping_boxnow/**",
-    "src/tag/**",
-    "src/tenant/**",
-    "src/texts/**",
-    "src/urls/**",
-    "src/user/**",
-    "src/vat/**",
-    "src/videos/**",
-]
-
-[tool.ty.overrides.rules]
-missing-attribute = "error"
-missing-union-attribute = "error"
-
 # Tests: factory_boy, DRF test client, Celery eager tasks, Mock/patch.
 # missing-typed-dict-key: tests intentionally pass partial dicts to
 # exercise validation error paths.
@@ -585,6 +521,9 @@ invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 unsupported-operator = "ignore"
 missing-argument = "ignore"
+# Mocks, the test client's response and reverse relations.
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 too-many-positional-arguments = "ignore"
 not-subscriptable = "ignore"
 not-iterable = "ignore"

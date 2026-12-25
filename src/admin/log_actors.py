@@ -117,5 +117,5 @@ def patch_admin_history_actors() -> None:
             context["action_list"] = bind_public_actors(page)
         return response
 
-    history_view.__dict__["_binds_public_actors"] = True
+    vars(history_view).update(_binds_public_actors=True)
     ModelAdmin.history_view = history_view

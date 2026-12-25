@@ -1,6 +1,6 @@
 from typing import Any
 
-from django_tenants.postgresql_backend.base import FakeTenant
+from django_tenants.postgresql_backend.base import DatabaseWrapper, FakeTenant
 from tenant.models import Tenant
 
 from .backends.base.base import BaseDatabaseWrapper
@@ -22,7 +22,7 @@ router: ConnectionRouter
 # Actually ConnectionProxy, but quacks exactly like BaseDatabaseWrapper, it's not worth distinguishing the two.
 connection: TenantDatabaseWrapper
 
-class TenantDatabaseWrapper(BaseDatabaseWrapper):
+class TenantDatabaseWrapper(DatabaseWrapper):
     schema_name: str
     tenant: Tenant | FakeTenant
     def set_tenant(self, tenant: Tenant | FakeTenant, include_public: bool = ...) -> None: ...

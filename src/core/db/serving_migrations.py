@@ -45,10 +45,10 @@ from contextlib import AbstractContextManager
 
 from django.apps.registry import Apps
 from django.db import DatabaseError, models, transaction
-from django.db.backends.base.base import BaseDatabaseWrapper
 from django.db.migrations.loader import MigrationLoader
 from django.db.migrations.recorder import MigrationRecorder
 from django_tenants import utils as tenant_utils
+from django_tenants.postgresql_backend.base import DatabaseWrapper
 
 from core.db.locks import held_shared
 from core.db.migration_safety import MigrationKey
@@ -61,14 +61,14 @@ _apps = Apps()
 LOCK_KEY = zlib.crc32(b"serving_migrations")
 
 
-def hold_lock(connection: BaseDatabaseWrapper) -> None:
+def hold_lock(connection: DatabaseWrapper) -> None:
     """Hold the lock alone until the transaction ends: a writer's."""
     with connection.cursor() as cursor:
         cursor.execute("SELECT pg_advisory_xact_lock(%s)", [LOCK_KEY])
 
 
 def reading_lock(
-    connection: BaseDatabaseWrapper,
+    connection: DatabaseWrapper,
 ) -> AbstractContextManager[None]:
     """Hold the lock shared for the block (``core.db.locks.held_shared``):
     no writer commits meanwhile. Outside a transaction the hold is the
@@ -122,7 +122,7 @@ class UnconfirmedMigration(models.Model):
         return f"{self.release[:12]} {self.app}.{self.name}"
 
 
-def schema_names(connection: BaseDatabaseWrapper) -> list[str]:
+def schema_names(connection: DatabaseWrapper) -> list[str]:
     """``public`` first, then every tenant row — ``migrate_schemas``'s set."""
     public = tenant_utils.get_public_schema_name()
     connection.set_schema_to_public()
@@ -141,7 +141,7 @@ def schema_names(connection: BaseDatabaseWrapper) -> list[str]:
     return [public, *tenants]
 
 
-def use_schema(connection: BaseDatabaseWrapper, schema_name: str) -> None:
+def use_schema(connection: DatabaseWrapper, schema_name: str) -> None:
     """The search path is the schema alone, as django-tenants'
     ``run_migrations`` sets it while it ensures the recorder table: a schema
     without a table reads as having none, not ``public``'s."""
@@ -157,7 +157,7 @@ def migration_files() -> Keys:
     return frozenset(files.disk_migrations)
 
 
-def release_keys(connection: BaseDatabaseWrapper) -> Keys:
+def release_keys(connection: DatabaseWrapper) -> Keys:
     """What this image has migration files for of the migrations the schema
     the connection is set to has applied, as ``django_migrations`` lists
     them. A squash's originals stay named as their rows are, so a later
@@ -167,16 +167,14 @@ def release_keys(connection: BaseDatabaseWrapper) -> Keys:
     return frozenset(applied) & migration_files()
 
 
-def _has_table(
-    connection: BaseDatabaseWrapper, model: type[models.Model]
-) -> bool:
+def _has_table(connection: DatabaseWrapper, model: type[models.Model]) -> bool:
     with connection.cursor() as cursor:
         tables = connection.introspection.table_names(cursor)
     return model._meta.db_table in tables
 
 
 def _ensure_table(
-    connection: BaseDatabaseWrapper, model: type[models.Model]
+    connection: DatabaseWrapper, model: type[models.Model]
 ) -> None:
     if not _has_table(connection, model):
         with connection.schema_editor() as editor:
@@ -184,7 +182,7 @@ def _ensure_table(
 
 
 def read_serving(
-    connection: BaseDatabaseWrapper,
+    connection: DatabaseWrapper,
 ) -> tuple[Keys | None, list[Keys]]:
     """The record (``None`` when the schema has none) and every pending
     marker, in a stable order.
@@ -223,7 +221,7 @@ def read_serving(
     )
 
 
-def write_record(connection: BaseDatabaseWrapper, keys: Keys) -> None:
+def write_record(connection: DatabaseWrapper, keys: Keys) -> None:
     """Make ``keys`` the record, replacing the one before, and clear every
     marker: the release that serves is confirmed."""
     _ensure_table(connection, ServingMigration)
@@ -236,7 +234,7 @@ def write_record(connection: BaseDatabaseWrapper, keys: Keys) -> None:
         UnconfirmedMigration.objects.using(connection.alias).all().delete()
 
 
-def write_unconfirmed(connection: BaseDatabaseWrapper, keys: Keys) -> None:
+def write_unconfirmed(connection: DatabaseWrapper, keys: Keys) -> None:
     """Add the marker of a release whose migration files name ``keys`` of
     what the schema has applied, unless it is pending already."""
     _ensure_table(connection, UnconfirmedMigration)
@@ -253,8 +251,8 @@ def write_unconfirmed(connection: BaseDatabaseWrapper, keys: Keys) -> None:
 
 
 def write_every_schema(
-    connection: BaseDatabaseWrapper,
-    write: Callable[[BaseDatabaseWrapper, Keys], None],
+    connection: DatabaseWrapper,
+    write: Callable[[DatabaseWrapper, Keys], None],
 ) -> list[tuple[str, int | None]]:
     """``write`` this image's keys in every schema, in one transaction
     under the advisory lock. Returns each schema with the number of keys

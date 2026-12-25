@@ -12,9 +12,10 @@ from rest_framework import serializers, status
 from rest_framework.decorators import (
     action,
 )
+from rest_framework.generics import GenericAPIView
 from rest_framework.metadata import SimpleMetadata
 from rest_framework.response import Response
-from rest_framework.viewsets import ModelViewSet
+from rest_framework.viewsets import ModelViewSet, ViewSetMixin
 
 from core.api.action_config import SerializersConfig
 from core.pagination.cursor import CursorPaginator
@@ -62,7 +63,7 @@ CURSOR_PARAMETER = OpenApiParameter(
 )
 
 
-class RequestResponseSerializerMixin:
+class RequestResponseSerializerMixin(GenericAPIView):
     action: str | None = None
     default_actions = [
         "list",
@@ -240,18 +241,11 @@ class RequestResponseSerializerMixin:
         """
         Extra context provided to the serializer class.
         """
-        context = (
-            super().get_serializer_context()
-            if hasattr(super(), "get_serializer_context")
-            else {}
-        )
-        context.update(
-            {
-                "action": self.action,
-                "view": self,
-            }
-        )
-        return context
+        return {
+            **super().get_serializer_context(),
+            "action": self.action,
+            "view": self,
+        }
 
 
 class Metadata(SimpleMetadata):
@@ -377,7 +371,7 @@ class TranslationsModelViewSet(TranslationsProcessingMixin, ModelViewSet):
 # with the first docstring in the view's MRO (``plumbing.get_doc``), so
 # a docstring here became the public description of every hand-wired
 # viewset that has none of its own.
-class RouterActionOverridesMixin:
+class RouterActionOverridesMixin(ViewSetMixin):
     PRESENTATION_KWARGS = frozenset({"name", "description", "schema"})
 
     @classmethod
@@ -396,13 +390,13 @@ class RouterActionOverridesMixin:
                 merged[key] = values[0]
             elif key not in cls.PRESENTATION_KWARGS:
                 raise ImproperlyConfigured(
-                    f"{cls.__name__} routes {sorted(actions.values())} "
+                    f"{cls.__name__} routes {sorted((actions or {}).values())} "
                     f"through one view but they disagree on {key!r}."
                 )
         return super().as_view(actions, **{**merged, **initkwargs})
 
 
-class LockObjectForUpdateMixin:
+class LockObjectForUpdateMixin(GenericAPIView):
     """Row-lock the row a write action addresses before it is read.
 
     A write action (an ``update`` override, or a custom action that changes

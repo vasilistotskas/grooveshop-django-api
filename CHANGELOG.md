@@ -3,6 +3,189 @@
 
 
 
+## v3.350.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): no character spoils an exported XLSX, and what a CSV loses is said
+
+U+FFFE and U+FFFF made a file nothing opens, and a text such as _x0041_ was read
+as another character. The multi-tenant lane ends every test in the default
+language: a page opened in English left it active for the tests after it. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): keep a zero cost price and clean up after a failed catalogue export
+
+A recorded cost of zero was written as a blank cell, which reads as unknown.
+A file the sweep deleted between the check and the open answers as past its
+week. A long run of apostrophes is matched once, not from each of them.
+openpyxl's temporary sheet files are removed when an export fails. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): an import guesses no cell, gives back what it changed and fits in the worker's memory ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): the import reaches the search through its module ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): keep a catalogue export's names, count and rows right when the store changes meanwhile
+
+A category, attribute value or tag added while the file is written is in it,
+and an empty name in the store's language gives way to another language's.
+The count of a ready file is that of the copy that wrote it. A retry leaves a
+job the sweep gave up on, and a file whose volume is away keeps its row until
+it can be deleted. The What's New title no longer promises every detail. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): an uploaded file cannot fill the worker's memory with formats or empty cells
+
+A part that is parsed whole can be 1 MB, a row has a limit on its elements, the
+texts of the cells one on their number, and a file with formulas no longer
+holds its formats twice. The file with the values from before names those an
+import would not take, and the page says that an earlier price may not come
+back. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): of an uploaded sheet only the row being read is held, under a ceiling for the whole check
+
+openpyxl keeps the height of every row, the links, the merged cells and the
+shared formulas until a sheet ends. The rows are parsed one at a time and all
+else in the sheet is dropped, a part with a DTD is refused, a CSV is read line
+by line and long texts are checked fewer at a time. Whatever is left to find
+ends in a refusal at 400 MB and not in a killed worker. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): a file that went through Google Sheets is read, with the empty rows it adds ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* fix(product): what an import compares, gives back and keeps
+
+- the price, its discount and its VAT are compared as one with what the
+  preview showed, also those the row does not change
+- a VAT rate the store does not have is an error of its row before a price
+  with VAT is divided by it
+- the values from before hold only what the import wrote
+- one copy of the task applies an import at a time, and one that ran out of
+  time goes on where it was
+- the purge and Apply take the same lock, and no file is given back after
+  its week
+- blank lines above the headings, a cell past the last column, the problem
+  column of a full file and a coded text in _meta are read as they are ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+### Features
+
+* feat(product): update products from a file, with a preview before anything changes (#1335) ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* feat(product): export the catalogue to XLSX or CSV, in the background
+
+Two actions of the product list export the selected products, or all the list
+shows, as a CatalogueJob: a page with the progress, an email and a download for
+seven days. One list of columns writes the file and can read it back. The cost
+price is in it only when an owner asks, and then only an owner downloads it.
+They replace the CSV and XML actions there, which wrote at most 10,000 rows
+inside the request. ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* feat(product): update products from a file, with a preview before anything changes ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+### Testing
+
+* test(product): what an import tells shoppers follows the rule of a sale ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+* test(product): the races of an import are a file of their own ([`3ae4e39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ae4e39cba8938da604850c63c2eb8d6821abd4d))
+
+## v3.349.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(notification,user): a body that is not an object answers 400; all of src is checked for missing attributes (#1361) ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(shipping): a cancel body that is not an object answers 400
+
+The ACS and BOX NOW cancel endpoints asserted the body was a dict, so a
+JSON list answered 500. Both read it through the request serializer the
+order's cancel action uses, which also limits the reason to 500
+characters. The schema now states their 200 and 400 bodies. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(core): a refused unit on a two-dimensional measure is a validation error
+
+Its error message asked the measure for get_units, which a BidimensionalMeasure does not have, so the request failed with AttributeError. No serializer declares such a field today. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(notification,user): a body that is not an object answers 400
+
+POST notification/ids and the signed-in subscription confirm read the raw
+body, so a list, null, text or a number in it was a 500, as were ids that
+are not a list of numbers. Both read it through a serializer now. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* fix(core): a measure's unit or value that is not one answers 400
+
+A unit with two separators, null, a number or a list raised, as did a value
+that is null or a list. The short names come from the measure itself: fps
+and mps were let through and then refused by the library. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+### Chores
+
+* chore(typing): type the tenant connection, the user model, Celery tasks and the admin action mixins ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the commerce apps except order
+
+missing-attribute and missing-union-attribute are errors again for cart,
+giftcard, loyalty, promotion, shipping, shipping_acs and shipping_boxnow.
+
+- Querysets with methods of their own get a manager class that declares
+  them (checkout visits, shipments, invoices, stores).
+- Reverse relations and attributes set on instances are annotated.
+- The default cache is typed as CustomCache, in django-stubs and in the
+  DRF throttle stub, as copies held to upstream by test_typing_stubs.
+- PaymentProvider declares process_payment, which only a provider with
+  supports_payment_intent implements.
+
+Behaviour is unchanged.
+
+Refs #1260 ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): declare process_payment on providers without defining it
+
+A provider that mints no payment intent has no such method, which
+test_payment_provider_capabilities pins, so the base class declares the
+signature only.
+
+Refs #1260 ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the order app
+
+The rules missing-attribute and missing-union-attribute now cover
+src/order. Managers and reverse relations are declared, the order view
+mixins name the viewset they extend, and values the code already relies on
+are asserted where they are read. OrderCreateDocumentTypeEnum loses
+get_document_types_for_status: it named enum members the class does not
+have, so every call raised, and nothing called it. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): a partial stub types PhoneNumberField ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): read parler's metadata through parler_options ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the small apps ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): stub what Celery's task registry, the CSRF origin check, a file's commit flag and the admin's collector really are ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for emails, newsletter, tenant and user ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for devtools and meili ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the blog ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the page builder ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for products and the agent API ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for the admin ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): attribute rules on for core, and so for all of src
+
+missing-attribute and missing-union-attribute are errors everywhere; only tests switch them off. The admin, view and soft-delete mixins name the base class they are mixed into, and the stub copies gain the private members and attributes the project uses. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): name what the catalogue files and anonymiser read
+
+The catalogue files arrived from main unchecked by missing-attribute. ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+* chore(typing): promotion form reads its cleaned data; test the cancel reason limit ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
+### Testing
+
+* test(typing): a stub copy's class headers, order and duplicates are compared ([`db45ded`](https://github.com/vasilistotskas/grooveshop-django-api/commit/db45dedd47c37886cf510444eab1141b9aaa46df))
+
 ## v3.349.0 (2026-12-25)
 
 ### Bug fixes

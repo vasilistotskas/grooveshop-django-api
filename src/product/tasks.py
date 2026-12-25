@@ -38,6 +38,8 @@ from product.emails import (
     PendingReview,
     PriceDrop,
     alert_product_name,
+    answered_review_path,
+    product_name_in,
 )
 from product.enum.catalogue import CatalogueJobError, CatalogueJobStatus
 from product.enum.review import ReviewStatus
@@ -664,6 +666,82 @@ def send_review_pending_alert(
         )
     )
     return {"status": "sent" if sent else "skipped", "review_id": review.pk}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_review_answer_notice(review_id: int) -> dict:
+    """Tell a customer that the store answered their review: an in-app
+    notification and the ``product.review_answered`` email, once per review.
+
+    Only a customer who asked for it on the review (``notify_on_answer``),
+    read here again: they can take it back, the store can remove the answer
+    and the review can leave the public page between the answer and this
+    run. The review is read, told and stamped (``answer_notified_at``) under
+    an advisory lock, as the review reminder is, and stamped only after the
+    email is settled: a copy of this task sends neither twice (the
+    notification's ``dispatch_key``, the email's log row), and a mail server
+    that is down leaves the retry something to do.
+    """
+    if not tenant_features.feature_on("product_reviews"):
+        return {"status": "skipped", "reason": "product_reviews_disabled"}
+    with held_across_calls(
+        f"product.review_answered:{connection.schema_name}:{review_id}"
+    ):
+        review = (
+            ProductReview.objects.for_list()
+            .filter(
+                pk=review_id,
+                notify_on_answer=True,
+                answer_notified_at__isnull=True,
+                user__is_active=True,
+            )
+            .first()
+        )
+        if review is None or review.public_answer is None:
+            return {"status": "skipped", "reason": "nothing_to_tell"}
+        create_user_notification(
+            review.user,
+            kind=NotificationKindEnum.INFO,
+            category=NotificationCategoryEnum.REVIEW,
+            # No ``notification_type``: the storefront parses a closed list,
+            # so a new one is added only once a storefront that takes it is
+            # live (``api-contract/README.md``).
+            link=storefront_path(answered_review_path(review)),
+            distinct_by=f"review_answered:{review.pk}",
+            translations=_review_answered_texts(review.product),
+        )
+        sent = was_sent(send_email("product.review_answered", review))
+        # Not ``save``: shoppers see nothing of it, so nothing is purged.
+        ProductReview.objects.filter(pk=review.pk).update(
+            answer_notified_at=timezone.now()
+        )
+    return {"status": "sent" if sent else "told", "review_id": review_id}
+
+
+def _review_answered_texts(product: Product) -> dict[str, dict[str, str]]:
+    # Plain text, as every in-app notification.
+    return {
+        "en": {
+            "title": "The store answered your review",
+            "message": (
+                f"Read the answer to your review of "
+                f"{product_name_in(product, 'en')}."
+            ),
+        },
+        "el": {
+            "title": "Το κατάστημα απάντησε στην κριτική σας",
+            "message": (
+                f"Δείτε την απάντηση στην κριτική σας για το προϊόν "
+                f"{product_name_in(product, 'el')}."
+            ),
+        },
+    }
 
 
 @celery_app.task(

@@ -3,6 +3,28 @@
 
 
 
+## v3.348.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(devtools): the staging anonymiser outlasts the session's time limits (#1358) ([`78925d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/78925d163b6421b4b4e303cf386b6bc09f9e8f8c))
+
+* fix(devtools): the staging anonymiser outlasts the session's time limits ([`78925d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/78925d163b6421b4b4e303cf386b6bc09f9e8f8c))
+
+* fix(devtools): the staging scan reads across and after a line break ([`78925d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/78925d163b6421b4b4e303cf386b6bc09f9e8f8c))
+
+### Features
+
+* feat(agent): order and promotion actions (#1359) ([`bb58fe8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb58fe8dfc6697b81641d3e945e0c175bbaaa0d0))
+
+* feat(agent): order status and tracking actions
+
+Forward moves and tracking are proposed for a person; a move the state machine refuses, an order still waiting for its payment and an order with a courier voucher are refused. ([`bb58fe8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb58fe8dfc6697b81641d3e945e0c175bbaaa0d0))
+
+* feat(agent): promotion actions
+
+A promotion is made and changed while off at once; switching it on or off is proposed. Switching on needs its products, gift or code, in the admin too. ([`bb58fe8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bb58fe8dfc6697b81641d3e945e0c175bbaaa0d0))
+
 ## v3.347.0 (2026-12-25)
 
 ### Bug fixes

@@ -14,7 +14,7 @@ and says which file holds each § number used here.
 | Card payment failed | — | nothing is sent: the failure is recorded (`FAILED`, a history row) | n/a |
 | Status changed → DELIVERED / CANCELED / COMPLETED / REFUNDED / RETURNED | `send_order_status_update_email` | `order_status_changed` signal | `status_update_email_sent_<status>` |
 | Status changed → PENDING / PROCESSING | — | (internal milestones — never a customer email) | n/a |
-| Order genuinely SHIPPED (status SHIPPED **and** tracking present) | `send_shipping_notification_email` | `order_status_changed`→SHIPPED **or** `order_shipment_dispatched`, whichever completes both conditions | `shipping_notification_email_sent` |
+| Order genuinely SHIPPED (status SHIPPED **and** tracking present) | `send_shipping_notification_email` | `order_status_changed`→SHIPPED **or** `order_shipment_dispatched`, whichever completes both conditions; until then the admin says that the customer has not been told (`shipped_email_waits`: a message when the order is marked as shipped, a notice on its page) | `shipping_notification_email_sent` |
 | Refund (in-app, staff action or webhook): one per refund | `send_refund_confirmation_email(refund_id)` | `order_refunded` signal, queued on commit once per REFUND ledger row | a `RefundNotification` row per refund, inserted to claim the email before it is sent ([§7.2](refunds.md), [§7.3](payment-ledger.md)) |
 | Retail receipt registered with myDATA | `send_invoice_email` | from `send_invoice_to_mydata`, once the MARK is persisted ([§7.4](fiscal-mydata.md)) | `invoice_email_sent` |
 | Retail credit document registered with myDATA | `send_credit_email(credit_id)` | from `send_credit_to_mydata` ([§7.4](fiscal-mydata.md)) | `credit_email_sent_<credit id>` in `Order.metadata` |

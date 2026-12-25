@@ -28,7 +28,11 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
 - **Store staff**: the same endpoint, with `customer_initiated=False` — the
   view takes it from `is_store_staff(request.user)`, never from `is_staff`.
 - **Admin**: same `cancel_order` (`customer_initiated=False`) via the "Cancel
-  selected orders and restore stock" action. The change form's `status` field
+  selected orders and restore stock" action. The first press changes nothing:
+  a page (`order.admin.bulk_question`) names each order, says what its
+  customer gets (`OrderCancellation.refunds_on_cancel` is the refund's own
+  condition) and names apart the ones it leaves as they are. "Mark as
+  returned" and "mark as refunded" ask the same way. The change form's `status` field
   is **read-only**: a form save wrote the column straight to the row, bypassing
   both `cancel_order` (so no stock restore) and the transition table in `update_order_status`. Every other transition is
   an action too (`mark_as_processing` … `mark_as_returned`,

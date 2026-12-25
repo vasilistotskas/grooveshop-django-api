@@ -352,8 +352,11 @@ is indexed in Meilisearch.
   `src/promotion/coupon_picker.py` and `src/promotion/product_offers.py`.
 - `giftcard/`: `GiftCard`, `GiftCardPurchase`, `GiftCardTransaction` (the
   ledger), `GiftCardPause` and `GiftCardWithdrawal`; the rules are in
-  `src/giftcard/services.py`, a purchase's withdrawal in
-  `src/giftcard/withdrawals.py` ([`docs/order/withdrawal.md`](order/withdrawal.md) §7.6).
+  `src/giftcard/services.py`, how much staff may issue in
+  `src/giftcard/staff_limits.py`, an address that refuses a card's email in
+  `src/giftcard/delivery.py`, and a purchase's withdrawal and its payment's
+  dispute in `src/giftcard/withdrawals.py` and `src/giftcard/services.py`
+  ([`docs/order/withdrawal.md`](order/withdrawal.md) §7.6).
 - `b2b/`: `BusinessProfile`, `CustomerGroup` and `PriceListItem`; VIES
   validation in `src/b2b/vies.py`, the rest in `src/b2b/services.py`.
 

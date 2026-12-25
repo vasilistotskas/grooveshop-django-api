@@ -9623,6 +9623,9 @@ msgstr "Last carrier event"
 msgid "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 msgstr "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 
+msgid "Last delivery attempt"
+msgstr "Last delivery attempt"
+
 msgid "Last error"
 msgstr "Last error"
 

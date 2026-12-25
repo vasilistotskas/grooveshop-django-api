@@ -9633,6 +9633,9 @@ msgstr "Τελευταίο γεγονός μεταφορέα"
 msgid "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 msgstr "Τελευταία ημέρα (συμπεριλαμβανομένης) της τρέχουσας περιόδου — δοκιμαστικής ή πληρωμένης. Κενό σημαίνει ότι η περίοδος δεν λήγει ποτέ (παλαιές εγγραφές, η εγγραφή της πλατφόρμας). Η ημερήσια εργασία χρέωσης προειδοποιεί, ειδοποιεί και προαιρετικά αναστέλλει με βάση αυτή την ημερομηνία."
 
+msgid "Last delivery attempt"
+msgstr "Τελευταία προσπάθεια παράδοσης"
+
 msgid "Last error"
 msgstr "Τελευταίο σφάλμα"
 

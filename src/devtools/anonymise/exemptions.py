@@ -256,6 +256,7 @@ KEPT_COLUMNS: dict[str, str] = {
         "blog.BlogAuthor.uuid",
         "contact.Contact.uuid",
         "contact.Feedback.uuid",
+        "giftcard.GiftCard.delivery_ref",
         "giftcard.GiftCard.uuid",
         "giftcard.GiftCardWithdrawal.uuid",
         "loyalty.PointsTransaction.uuid",

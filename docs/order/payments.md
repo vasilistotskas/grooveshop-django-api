@@ -538,8 +538,9 @@ issued whether or not the card was touched, disables it, and records what
 orders used of it and staff paid the buyer in
 `GiftCardPurchase.unrecovered_amount` with an ERROR log and a
 `gift_card_reversal` ops alert. An OPENED dispute (Viva `M`/`MA`/`MI`, Stripe
-`charge.dispute.created`) only alerts: the money is still the merchant's to
-defend. `GiftCardPurchase.dispute_status` keeps how the dispute stands, because
+`charge.dispute.created`) voids nothing, because the money is still the
+merchant's to defend: it alerts, and puts the purchase's cards on hold until the
+dispute is won. `GiftCardPurchase.dispute_status` keeps how the dispute stands, because
 a refund that fails while it is open or after it was lost must not be paid
 again: `open_dispute`, `lose_dispute` and `win_dispute` of the same service
 write it ([§7.6](withdrawal.md), "A dispute"). The Viva dispute path finds the purchase by `provider_transaction_id`

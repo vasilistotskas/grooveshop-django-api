@@ -17,6 +17,7 @@ import pytest
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.test import override_settings
 from django.urls import reverse
+from extra_settings.models import Setting
 from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework import status
 from rest_framework.test import APIClient, APITestCase
@@ -25,6 +26,8 @@ from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from core.cache_backend import STRICT_CACHE_UNAVAILABLE_CODE
 from country.factories import CountryFactory
+from giftcard.factories import GiftCardPurchaseFactory
+from giftcard.services import GiftCardService
 from order.checkout.validation import CheckoutValidation
 from order.enum.create_error import OrderCreateErrorType
 from order.exceptions import (
@@ -32,12 +35,13 @@ from order.exceptions import (
     InvalidOrderDataError,
     StockReservationError,
 )
+from order.models.order import Order
 from order.views.order.viewset import OrderViewSet
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
-from tests.utils.checkout import quoted_body
+from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.legal import shown_legal_documents
 from tests.utils.shipping import enable_rate
 from user.factories.account import UserAccountFactory
@@ -62,7 +66,9 @@ class TestOrderCreateErrorCodes(APITestCase):
         self.url = reverse("order-list")
         self.client.force_authenticate(user=self.user)
 
-    def _post(self, cart, language="en"):
+    def _post(self, cart, language="en", **unquoted):
+        """Order *cart* at its quoted total, or with the *unquoted* fields,
+        which the quote refuses too."""
         headers = {
             "HTTP_X_CART_ID": str(cart.uuid),
             "HTTP_X_LANGUAGE": language,
@@ -81,10 +87,17 @@ class TestOrderCreateErrorCodes(APITestCase):
             "country_id": self.country.alpha_2,
             "region_id": self.region.alpha,
             "phone": "+306911111111",
+            **unquoted,
         }
         return self.client.post(
             self.url,
-            quoted_body(self.client, body, **headers),
+            {
+                **body,
+                "expected_total": UNQUOTED,
+                "expected_cart_digest": UNQUOTED_DIGEST,
+            }
+            if unquoted
+            else quoted_body(self.client, body, **headers),
             format="json",
             **headers,
         )
@@ -110,6 +123,32 @@ class TestOrderCreateErrorCodes(APITestCase):
                 )
                 # The per-item messages stay, for display.
                 assert body["cart"]
+
+    def test_a_gift_card_on_hold_says_why(self):
+        Setting.objects.update_or_create(
+            name="GIFT_CARDS_ENABLED",
+            defaults={"value_type": Setting.TYPE_BOOL, "value_bool": True},
+        )
+        purchase = GiftCardPurchaseFactory()
+        card = GiftCardService.complete_purchase(purchase)
+        GiftCardService.open_dispute(purchase, "dp_1")
+
+        response = self._post(self._cart(stock=10), gift_card_codes=[card.code])
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json() == {
+            "detail": (
+                f"Gift card {card.code} is on hold: the payment that bought "
+                "it is disputed with the bank. It can be used again if the "
+                "dispute closes in the store's favour."
+            ),
+            "error": {
+                "type": "invalid_gift_card",
+                "reason": "gift_card_on_hold",
+            },
+            "code": "invalid_gift_card",
+        }
+        assert not Order.objects.exists()
 
     def test_any_other_cart_problem_is_cart_invalid(self):
         response = self._post(self._cart(stock=10, active=False))

@@ -303,15 +303,58 @@ disputed (Stripe's `charge_for_pending_refund_disputed`), and paying the buyer
 again would then pay twice, so:
 
 - **While it is open** nothing is voided and what is owed stays owed, but every
-  mail to the store says not to pay it: answer the dispute first. A card its
-  recipient already has can be spent, but no email carries its code meanwhile
+  mail to the store says not to pay it: answer the dispute first. The
+  purchase's cards are **on hold** (below), and no email carries their code
   (`GiftCardQuerySet.mailable`): not the delivery, the admin's resend or the
   expiry reminder. A bought card still unsent goes out with the first daily
   sweep after the dispute is won.
 - **Lost:** the buyer has the money from their bank. The payment is reversed
   for good: a refund that fails later brings nothing back, and its alert says
   not to pay it again.
-- **Won,** or closed without a loss: what is still owed is asked for again.
+- **Won,** or closed without a loss: the cards can pay again, and what is still
+  owed is asked for again.
+
+**On hold** (`GiftCard.is_on_hold`: the purchase's `dispute_status` is open, no
+flag of its own) means that nothing new is taken from the card, because what is
+spent from it is the store's loss if the dispute is lost:
+
+- The quote and order creation refuse its code with `gift_card_on_hold` and a
+  sentence that says why (`GiftCardService.refusal`). The whole request is
+  refused, as for any card that cannot pay. A blocked, expired or empty card is
+  `gift_card_not_redeemable`, disputed or not: a win would not make it pay.
+- `POST /api/v1/giftcard/check` answers `isRedeemable: false` with the balance,
+  that `reason` and the sentence as `detail` (both only when the card cannot
+  pay). "My gift cards" says `onHold`. The card's admin page and list say so
+  too.
+- What was spent before the dispute stays spent. The store reads the amount in
+  the dispute's email and on the purchase's admin page ("Used on orders"); if
+  the dispute is lost it is `lost` above. An order being placed when the dispute
+  arrives is waited for and counted: `open_dispute` writes the hold and then
+  locks the cards, and order creation locks them before it reads the hold.
+- An order already placed with the card stands, its payment link too. The same
+  checkout sent again is refused while it names the card. Value that comes back
+  from an order is on hold with the rest.
+- The card does not expire meanwhile (`expire_cards` leaves it), and a win moves
+  its expiry on by the time since `GiftCardPurchase.disputed_at`. Not when it
+  had expired before the dispute, nor for a dispute opened by a release that
+  did not record the time. A stretch in which gift cards were switched off too,
+  or a withdrawal statement stood that was then rejected, counts for both, in
+  the card's favour.
+- A card staff issued has no payment, so it is never on hold.
+
+| Events, from a new card of 50 | Card | It pays | Lost |
+|---|---|---|---|
+| dispute opened | 50 | nothing: on hold | 0 |
+| dispute opened, dispute won | 50 | 50 | 0 |
+| dispute opened, dispute lost | 0 | nothing: voided | 0 |
+| spend 30, dispute opened | 20 | nothing: on hold | 0 |
+| spend 30, dispute opened, dispute won | 20 | 20 | 0 |
+| spend 30, dispute opened, dispute lost | 0 | nothing: voided | 30 |
+| spend 50, dispute opened | 0 | nothing: empty | 0 |
+| spend 30, dispute opened, order returned | 50 | nothing: on hold | 0 |
+| dispute opened, statement | 50 | nothing: blocked | 0 |
+| dispute opened, statement, reject | 50 | nothing: on hold | 0 |
+| dispute opened, dispute won, the late notice of its opening | 50 | 50 | 0 |
 
 Each row below starts from a new card of 50 and follows the events in order.
 "Back" is what the two columns "already refunded" hold together. The lookup

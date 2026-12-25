@@ -7,7 +7,7 @@ import zlib
 from datetime import timedelta
 from decimal import Decimal
 
-from django.db import connection
+from django import db
 from django.db.models import Sum
 from django.utils import timezone
 
@@ -44,8 +44,8 @@ def lock_staff_issuing(user) -> None:
     advisory locks are per database and every tenant shares one; the
     user is a platform identity with no tenant row to lock.
     """
-    scope = f"{connection.schema_name}:giftcard_issue:{user.pk}"
-    with connection.cursor() as cursor:
+    scope = f"{db.connection.schema_name}:giftcard_issue:{user.pk}"
+    with db.connection.cursor() as cursor:
         cursor.execute(
             "SELECT pg_advisory_xact_lock(%s)",
             [zlib.crc32(scope.encode())],

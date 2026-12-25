@@ -173,6 +173,12 @@ These invariants need more than a table row. Each ends with its anchor.
   (`gift_card_delivery_after_expiry`); the admin form refuses a save that sets
   either date so, until the card is delivered
   - Anchor: `src/giftcard/services.py`, `src/giftcard/admin.py`
+- Nothing new is taken from a gift card while the payment that bought it is in
+  dispute (`GiftCard.is_on_hold`), and it does not expire meanwhile. Order
+  creation locks the card before it reads the hold; `open_dispute` writes the
+  hold before it locks the card, so one of the two always sees the other
+  ([§7.6](withdrawal.md), "A dispute")
+  - Anchor: `src/giftcard/services.py`
 - `order_refunded` always carries `amount`, and the gift-card redemption and
   the spent points go back only as the value of a refund beyond the provider's
   money (`refund_order`, value-based, [§7.2](refunds.md)) or on a cancel, never

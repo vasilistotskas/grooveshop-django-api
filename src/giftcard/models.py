@@ -295,7 +295,9 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
     # The last attempt to email the card: the uuid of its ``EmailLog`` row,
     # by which a later report of a bounce finds the card
     # (``giftcard.delivery``). No index: a bounce is rare and the table small.
-    delivery_ref = models.UUIDField(null=True, blank=True, editable=False)
+    delivery_ref = models.UUIDField(
+        _("Last delivery attempt"), null=True, blank=True, editable=False
+    )
     delivery_refused_at = models.DateTimeField(
         _("Delivery refused at"), null=True, blank=True, editable=False
     )

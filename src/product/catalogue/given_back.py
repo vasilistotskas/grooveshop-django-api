@@ -179,7 +179,10 @@ def _write(rows: Any, to: IO[bytes], keys_of: Any, *, value: int) -> None:
             given: dict[str, Cell] = {}
             remarks: list[str] = []
             for key in keys_of(row):
-                given[key], remark = _to_set(key, row.changes[key][value])
+                change = row.changes[key]
+                given[key], remark = _to_set(
+                    key, change[value], change[1 - value]
+                )
                 if remark:
                     remarks.append(f"{key}: {remark}")
             if STOCK in given:
@@ -214,9 +217,9 @@ def _with_sku(rows: Any) -> Iterator[tuple[CatalogueImportRow, str]]:
             yield row, skus.get(row.product_id, row.code)
 
 
-def _to_set(key: str, kept: Stored) -> tuple[Cell, str]:
-    """The cell that gives the column its *kept* value, and what to know
-    when no cell can."""
+def _to_set(key: str, kept: Stored, now: Stored) -> tuple[Cell, str]:
+    """The cell that gives the column its *kept* value in place of *now*, and
+    what to know when no cell can."""
     spec = FIELDS[key]
     cell = spec.kind.write(spec.value(kept))
     if cell is None:
@@ -233,4 +236,11 @@ def _to_set(key: str, kept: Stored) -> tuple[Cell, str]:
             "This is longer than an Excel cell can hold. Change it on the "
             "product's page."
         )
+    if isinstance(cell, str) and not checking.can_be_set(
+        key, cell, str(now or "")
+    ):
+        return None, gettext(
+            "A file cannot set this to %(value)s, which looks like something "
+            "a spreadsheet did. Change it on the product's page."
+        ) % {"value": cell}
     return cell, ""

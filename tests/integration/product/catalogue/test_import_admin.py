@@ -239,6 +239,7 @@ class TestThePreview:
 
         before_apply = shown.split(page(this, "apply"))[0]
         assert "No button takes an import back." in before_apply
+        assert "An earlier price that was shown crossed out" in before_apply
 
 
 class TestWhatIsOfferedOnceApplied:

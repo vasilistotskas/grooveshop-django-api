@@ -688,6 +688,22 @@ def _as_a_number(code: str) -> str | None:
     return f"{number.normalize(_KEPT):f}"
 
 
+def can_be_set(key: str, cell: str, now: str) -> bool:
+    """Whether an import takes the text *cell* for what it says, in a column
+    that holds *now*, and not for something a spreadsheet did."""
+    return not (
+        cell.strip().upper() in {*_CELL_FAILURES, CLEAR}
+        or cell == csv_text(now)
+        or (
+            KINDS[key] is cells.CODE
+            and (
+                _SHORTENED.fullmatch(cell)
+                or cell.replace(",", ".") == _as_a_number(now)
+            )
+        )
+    )
+
+
 def _with_zeros(code: str, given: Iterable[Any]) -> dict[str, str]:
     """Of the codes *given*, those of digits alone that a product has with
     zeros before them, and how it has them."""

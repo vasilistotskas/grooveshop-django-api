@@ -224,6 +224,37 @@ class TestTheValuesFromBefore:
             [None, "gone", "M"],
         ]
 
+    @pytest.mark.parametrize(
+        ("column", "before", "after"),
+        [
+            ("mpn", "123", "00123"),
+            ("mpn", "20000000000", "2E10"),
+            ("mpn", "5,20E+12", "M"),
+            ("name_el", "#N/A", "Κούπα"),
+        ],
+    )
+    def test_a_value_an_import_would_not_take_is_named(
+        self, owner, mug, column, before, after
+    ):
+        setattr(mug, column.removesuffix("_el"), before)
+        mug.save()
+        this = uploaded(owner, csv_file(["sku", column], ["00123", after]))
+        this = apply_all(this, owner)
+
+        content = written(given_back.write_before, this)
+
+        assert sheet_of(content)[1] == [
+            (
+                f"{column}: A file cannot set this to {before}, which looks "
+                "like something a spreadsheet did. Change it on the "
+                "product's page."
+            ),
+            "00123",
+            None,
+        ]
+        [row] = rows_of(uploaded(owner, content))
+        assert (row.action, row.problems) == ("UNCHANGED", [])
+
     @pytest.mark.parametrize("length", [32_760, 40_000])
     def test_a_text_no_cell_holds_is_told(self, owner, mug, length):
         mug.description = f"<p>{'α' * length}</p>"

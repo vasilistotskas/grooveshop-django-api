@@ -1081,6 +1081,10 @@ msgstr "Ένα domain έχει το πολύ %(max)d χαρακτήρες."
 msgid "A domain needs at least two labels, such as shop.example.com."
 msgstr "Ένα domain χρειάζεται τουλάχιστον δύο τμήματα, όπως shop.example.com."
 
+#, python-format
+msgid "A file cannot set this to %(value)s, which looks like something a spreadsheet did. Change it on the product's page."
+msgstr "Ένα αρχείο δεν μπορεί να βάλει εδώ το %(value)s, γιατί μοιάζει με κάτι που έκανε ένα υπολογιστικό φύλλο. Αλλάξτε το στη σελίδα του προϊόντος."
+
 msgid "A focal point is between 0 and 1."
 msgstr "Το σημείο εστίασης είναι μεταξύ 0 και 1."
 
@@ -10968,8 +10972,8 @@ msgstr "Χωρίς συντάκτη"
 msgid "No business profile yet."
 msgstr "Δεν υπάρχει εταιρικό προφίλ ακόμη."
 
-msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back."
-msgstr "Κανένα κουμπί δεν αναιρεί μια εισαγωγή. Για 7 ημέρες μετά, αυτή η σελίδα σας δίνει τις προηγούμενες τιμές σε ένα αρχείο, που μπορείτε να εισαγάγετε για να επανέλθουν."
+msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history."
+msgstr "Κανένα κουμπί δεν αναιρεί μια εισαγωγή. Για 7 ημέρες μετά, αυτή η σελίδα σας δίνει τις προηγούμενες τιμές σε ένα αρχείο, που μπορείτε να εισαγάγετε για να επανέλθουν. Μια προηγούμενη τιμή που φαινόταν διαγραμμένη δίπλα σε έκπτωση μπορεί να μην επανέλθει μαζί τους: προκύπτει από το ιστορικό τιμών."
 
 msgid "No carrier shipment found for this order."
 msgstr "Δεν βρέθηκε αποστολή μεταφορέα για αυτή την παραγγελία."
@@ -17962,6 +17966,9 @@ msgstr "Το αρχείο δεν έχει προϊόντα."
 
 msgid "The file has the cost prices, so only an owner can download it."
 msgstr "Το αρχείο έχει τις τιμές κόστους, οπότε μπορεί να το κατεβάσει μόνο ιδιοκτήτης."
+
+msgid "The file has too much beside the products: cell formats, names or empty cells. Copy the products alone, as values, to a new file and upload that."
+msgstr "Το αρχείο έχει πολλά πέρα από τα προϊόντα: μορφοποιήσεις κελιών, ονόματα ή άδεια κελιά. Αντιγράψτε μόνο τα προϊόντα, ως τιμές, σε νέο αρχείο και ανεβάστε εκείνο."
 
 #, python-format
 msgid "The file is being read: %(done)s rows so far. No product changes."

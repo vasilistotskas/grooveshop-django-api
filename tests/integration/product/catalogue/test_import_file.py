@@ -7,11 +7,15 @@ import tracemalloc
 import zipfile
 from datetime import timedelta
 from decimal import Decimal
+from unittest import mock
 
 import pytest
 from django.utils import timezone
 from openpyxl import Workbook
+from openpyxl.styles.stylesheet import apply_stylesheet
+from openpyxl.utils import get_column_letter
 
+from product.catalogue import reading
 from product.catalogue.reading import FileRefused
 from product.enum.catalogue import CatalogueFileFormat, CatalogueJobStatus
 from product.factories.product import ProductFactory
@@ -26,6 +30,7 @@ from tests.integration.product.catalogue.uploads import (
 )
 
 HEAD = ["sku", "price", "name_el"]
+TOO_MUCH_BESIDE = "The file has too much beside the products: cell formats,"
 TOO_LARGE = "The file is too large to be read. Upload it in parts."
 
 
@@ -252,12 +257,29 @@ def with_shared_strings(texts: list[str]) -> bytes:
 
 
 MB = 1 << 20
-FORMAT = b'<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-CELL = b"<c><v>1</v></c>"
+FORMULA = b'<row r="3"><c r="A3"><f>1+1</f><v>2</v></c></row>'
+
+
+def beside(
+    *, formats: int = 0, empty_cells: int = 0, attributes: int = 0
+) -> bytes:
+    """Two products with a formula, so that the sheet is read twice at once,
+    and what weighs little in the file and much in memory."""
+    named = b" ".join(b'a%d=""' % number for number in range(attributes))
+    return with_parts(
+        xlsx_file(["sku", "price"], ["mug", 5]),
+        cellXfs=b"<xf/>" * formats,
+        sheetData=(
+            FORMULA
+            + b"<row><c %b/>" % named
+            + b"<c/>" * empty_cells
+            + b"</row>"
+        ),
+    )
 
 
 class TestAFileThatWouldFillTheMemory:
-    """Small to upload: each part unpacks to under the limit of the whole."""
+    """Small to upload, and each part unpacks to under the limit of all."""
 
     @pytest.fixture
     def held(self):
@@ -267,24 +289,60 @@ class TestAFileThatWouldFillTheMemory:
         tracemalloc.stop()
 
     @pytest.mark.parametrize(
-        "content",
+        ("content", "why"),
         [
-            with_parts(
-                xlsx_file(["sku", "price"], ["mug", 5]),
-                cellXfs=FORMAT * (20 * MB // len(FORMAT)),
+            (beside(formats=800_000), TOO_MUCH_BESIDE),
+            (beside(formats=800_000, empty_cells=990_000), TOO_MUCH_BESIDE),
+            (beside(empty_cells=990_000), TOO_MUCH_BESIDE),
+            (beside(attributes=170_000), TOO_MUCH_BESIDE),
+            (with_shared_strings(["ab"] * (61 * MB // 18)), TOO_LARGE),
+            (
+                b"sku;price;" + b"ab;" * (5 * MB // 3),
+                "The file cannot be read.",
             ),
-            with_parts(
-                xlsx_file(["sku", "price"], ["mug", 5]),
-                sheetData=b"<row>" + CELL * (20 * MB // len(CELL)) + b"</row>",
-            ),
-            with_shared_strings(["ab"] * (61 * MB // 18)),
-            b"sku;price;" + b"ab;" * (5 * MB // 3),
         ],
-        ids=["formats", "one-row", "texts", "one-line-of-a-csv"],
+        ids=[
+            "formats",
+            "formats-and-empty-cells",
+            "empty-cells",
+            "attributes",
+            "texts",
+            "one-line-of-a-csv",
+        ],
     )
-    def test_it_is_refused(self, owner, mug, held, content):
-        assert refusal(owner, content).startswith("The file ")
-        assert held() < 200
+    def test_it_is_refused(self, owner, mug, held, content, why):
+        assert refusal(owner, content).startswith(why)
+        assert held() < 150
+
+    def test_too_many_texts(self, owner, mug, settings):
+        settings.CATALOGUE_IMPORT_MAX_STRINGS = 10
+
+        assert uploaded(owner, with_shared_strings(["mug"] * 10)).refusal == ""
+        assert refusal(owner, with_shared_strings(["mug"] * 11)) == TOO_LARGE
+
+    def test_the_formats_are_read_once(self, tmp_path):
+        path = tmp_path / "upload"
+        path.write_bytes(beside(formats=5, empty_cells=5))
+        with mock.patch(
+            "openpyxl.reader.excel.apply_stylesheet", wraps=apply_stylesheet
+        ) as formats:
+            with reading.opened(path) as table:
+                rows = [list(row[:2]) for _number, row in table.rows]
+
+        assert rows == [["mug", 5], [2, None]]
+        assert formats.call_count == 1
+
+    def test_a_row_formatted_to_its_end_is_read(self, owner, mug):
+        """Every column of Excel, as it writes one with a colour."""
+        cells = b"".join(
+            f'<c r="{get_column_letter(number)}4" s="0"/>'.encode()
+            for number in range(1, 16_385)
+        )
+        content = with_parts(
+            beside(), sheetData=b'<row r="5">' + cells + b"</row>"
+        )
+
+        assert uploaded(owner, content).refusal == ""
 
     def test_the_texts_of_a_large_one_are_read(self, owner, mug):
         cup = ProductFactory(sku="cup & saucer")
@@ -304,7 +362,7 @@ class TestAFileThatWouldFillTheMemory:
         assert uploaded(owner, content.getvalue()).to_update == 1
 
     def test_many_rows_are_not_one(self, owner, mug, settings):
-        settings.CATALOGUE_IMPORT_MAX_PART_BYTES = 30_000
+        settings.CATALOGUE_IMPORT_MAX_ROW_BYTES = 30_000
         rows = [[f"no{number}", number] for number in range(3000)]
 
         this = uploaded(owner, xlsx_file(["sku", "price"], *rows))

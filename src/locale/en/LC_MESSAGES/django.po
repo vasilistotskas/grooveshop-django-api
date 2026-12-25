@@ -1075,6 +1075,10 @@ msgstr "A domain is at most %(max)d characters long."
 msgid "A domain needs at least two labels, such as shop.example.com."
 msgstr "A domain needs at least two labels, such as shop.example.com."
 
+#, python-format
+msgid "A file cannot set this to %(value)s, which looks like something a spreadsheet did. Change it on the product's page."
+msgstr "A file cannot set this to %(value)s, which looks like something a spreadsheet did. Change it on the product's page."
+
 msgid "A focal point is between 0 and 1."
 msgstr "A focal point is between 0 and 1."
 
@@ -10958,8 +10962,8 @@ msgstr "No author"
 msgid "No business profile yet."
 msgstr "No business profile yet."
 
-msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back."
-msgstr "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back."
+msgid "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history."
+msgstr "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history."
 
 msgid "No carrier shipment found for this order."
 msgstr "No carrier shipment found for this order."
@@ -17958,6 +17962,9 @@ msgstr "The file has no products."
 
 msgid "The file has the cost prices, so only an owner can download it."
 msgstr "The file has the cost prices, so only an owner can download it."
+
+msgid "The file has too much beside the products: cell formats, names or empty cells. Copy the products alone, as values, to a new file and upload that."
+msgstr "The file has too much beside the products: cell formats, names or empty cells. Copy the products alone, as values, to a new file and upload that."
 
 #, python-format
 msgid "The file is being read: %(done)s rows so far. No product changes."

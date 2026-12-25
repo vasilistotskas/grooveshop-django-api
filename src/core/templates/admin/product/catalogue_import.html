@@ -64,7 +64,7 @@ for itself again.
             {% if needs_owner %}
                 {% component "unfold/components/text.html" %}{% trans "This import changes cost prices, so only an owner can apply it." %}{% endcomponent %}
             {% elif may_apply %}
-                {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back." %}{% endcomponent %}
+                {% component "unfold/components/text.html" with class="mb-4" %}{% trans "No button takes an import back. For 7 days after it, this page gives you the values from before as a file, which you can import to put them back. An earlier price that was shown crossed out beside a discount may not come back with them: it follows from the price history." %}{% endcomponent %}
                 <form method="post" action="{% url 'admin:product_cataloguejob_apply' job.pk %}" class="flex flex-col gap-4 items-start">
                     {% csrf_token %}
                     {% if this.with_errors %}

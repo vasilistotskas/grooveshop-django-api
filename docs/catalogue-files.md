@@ -149,8 +149,12 @@ of the import's own columns:
 
 - **the values from before** (`write_before`): only what the import wrote, with
   `#CLEAR` for what was empty and the stock it set as `stock_exported`, so a sale
-  since then is warned of. A name that was empty, or a text longer than an Excel
-  cell holds, cannot be put back by a file: the `problem` column says so.
+  since then is warned of. A file cannot put back a name that was empty, a text longer
+  than an Excel cell holds, or a value an import takes for something a spreadsheet did
+  (a code `123` that became `00123`, a name `#N/A`): the `problem` column names each.
+  The earlier price beside a discount may not come back either, as a wrong price that
+  was live for a moment is in the price history it is worked out from
+  ([`product-pricing.md`](product-pricing.md)); the page says it beside Apply.
 - **what was not applied** (`write_not_applied`): the rows left when it was stopped
   or failed, those that failed, and the columns someone had changed meanwhile.
 
@@ -165,13 +169,22 @@ XLSX (the Products sheet, else the first one) or CSV. A CSV is read by its
 byte-order mark, else as UTF-8, else as cp1253, which is what a Greek Excel
 saves; its separator is the one of `;`, `,` and tab that gives the most known
 columns. Limits: `CATALOGUE_IMPORT_MAX_BYTES`, `_MAX_UNPACKED_BYTES`, `_MAX_ROWS`,
-`_MAX_COLUMNS`, and two for the memory of the worker all stores share. Parsed XML
-takes up to twenty times its size, so what is parsed in one piece (the formats, one
-row, one text) can be `_MAX_PART_BYTES`, and the texts of the cells, held while the
-file is read, `_MAX_STRINGS_BYTES`. `reading._Archive` applies them where openpyxl
-reads, whatever the parts are called. Measured in a process of its own: 20,000
-products with every text, as Excel saves them, take 94 MB; the worst file that
-passes takes about 190 MB. The page names the columns that are not known or not imported
+`_MAX_COLUMNS`, and those for the memory of the worker all stores share. XML takes up
+to a hundred times its size once it is parsed, so each thing parsed in one piece has
+a limit where openpyxl reads it, whatever the file calls it (`reading._Archive`):
+
+| What | Limit |
+|---|---|
+| a part that is not a sheet, the formats above all | `_MAX_PART_BYTES`, 1 MB |
+| a row, or one text | `_MAX_ROW_BYTES`, 4 MB, and `_MAX_ROW_MARKS`, 100,000 elements and attributes: a whole row of formatted empty cells has 49,152 |
+| the texts of the cells, held while the file is read | `_MAX_STRINGS_BYTES`, 60 MB, and `_MAX_STRINGS`, a million |
+
+A file with formulas is read twice at the same time, the second time with the texts
+and the formats of the first. Measured, each file in a new process: 20,000 products
+with every text and a formula, as Excel saves them, add 93 MB; a file with all of
+these at their limits at once adds about 250 MB, the most found.
+
+The page names the columns that are not known or not imported
 yet, a file that another store exported (from its `_meta`; a CSV has none), and a
 file that was applied already within a week. It also says what was taken for
 granted: that a file without a Products sheet has more than one, and that a CSV was

@@ -7,6 +7,7 @@ What a cell means is ``product.catalogue.checking``.
 
 from __future__ import annotations
 
+import copy
 import csv
 import io
 import zipfile
@@ -90,6 +91,10 @@ _UNREADABLE = _(
 )
 
 _TOO_LARGE = _("The file is too large to be read. Upload it in parts.")
+_TOO_MUCH_BESIDE = _(
+    "The file has too much beside the products: cell formats, names or empty "
+    "cells. Copy the products alone, as values, to a new file and upload that."
+)
 _READ_AS_GREEK = _(
     "The file does not say how its letters are written, so it was read as "
     "Greek (Windows-1253). If letters look wrong in the changes, save it as "
@@ -261,21 +266,26 @@ def _unpacked_parts(path: Path) -> list[zipfile.ZipInfo]:
 class _Part:
     """A part of an XLSX that is parsed as it is read. What a parser holds
     of it goes when a row or a text ends (``passed``), so only what is read
-    in between is limited."""
+    in between is limited: its size, and its elements and attributes, as an
+    empty cell of four bytes takes three hundred in memory."""
 
     def __init__(self, part: Any) -> None:
         self._part = part
-        self._held = 0
+        self.passed()
 
     def read(self, size: int = -1) -> bytes:
         found = self._part.read(size)
-        self._held += len(found)
-        if self._held > settings.CATALOGUE_IMPORT_MAX_PART_BYTES:
-            raise FileRefused(_TOO_LARGE)
+        self._bytes += len(found)
+        self._marks += found.count(b"<") + found.count(b"=")
+        if (
+            self._bytes > settings.CATALOGUE_IMPORT_MAX_ROW_BYTES
+            or self._marks > settings.CATALOGUE_IMPORT_MAX_ROW_MARKS
+        ):
+            raise FileRefused(_TOO_MUCH_BESIDE)
         return found
 
     def passed(self) -> None:
-        self._held = 0
+        self._bytes = self._marks = 0
 
     def close(self) -> None:
         self._part.close()
@@ -288,22 +298,23 @@ class _Part:
 
 
 class _Archive(zipfile.ZipFile):
-    """The parts of an XLSX, none of which can fill the memory: parsed XML
-    takes up to twenty times its size. The limit is where openpyxl reads, so
-    it holds whatever a file calls its parts, and a picture or another part
-    nobody reads can be of any size."""
+    """The parts of an XLSX, none of which can fill the memory. The limits
+    are where openpyxl reads, so they hold whatever a file calls its parts,
+    and a picture or another part nobody reads can be of any size."""
 
     #: The sheet whose rows are being read.
     sheet: _Part
 
     def read(self, name: Any, pwd: bytes | None = None) -> bytes:
-        # A part never unpacks to more than it declares: ``zipfile`` stops.
+        """A part that is parsed whole: the formats, the names of the sheets.
+        It never unpacks to more than it declares: ``zipfile`` stops."""
         if (
             self.getinfo(name).file_size
             > settings.CATALOGUE_IMPORT_MAX_PART_BYTES
         ):
-            raise FileRefused(_TOO_LARGE)
-        return super().read(name, pwd)
+            raise FileRefused(_TOO_MUCH_BESIDE)
+        with super().open(name, pwd=pwd) as part:
+            return part.read()
 
     def open(self, name: Any, *args: Any, **kwargs: Any) -> Any:
         self.sheet = _Part(super().open(name, *args, **kwargs))
@@ -319,21 +330,13 @@ class _Sheet(ReadOnlyWorksheet):
 class _Reader(ExcelReader):
     """openpyxl's reader without what an import has no use for."""
 
-    def __init__(
-        self, file: IO[bytes], *, data_only: bool, strings: list[str] | None
-    ) -> None:
-        super().__init__(
-            file, read_only=True, data_only=data_only, keep_links=False
-        )
+    def __init__(self, file: IO[bytes]) -> None:
+        super().__init__(file, read_only=True, data_only=True, keep_links=False)
         self.archive = _Archive(file)
-        self._strings = strings
 
     def read_strings(self) -> None:
         """The texts of the cells, which openpyxl keeps with an element
-        each. *strings* are those of the same file, read before."""
-        if self._strings is not None:
-            self.shared_strings = self._strings
-            return
+        each."""
         part = self.package.find(SHARED_STRINGS)
         if part is None:
             return
@@ -349,6 +352,11 @@ class _Reader(ExcelReader):
                 if root is None:
                     root = node
                 elif event == "end" and node.tag == _STRING:
+                    if (
+                        len(self.shared_strings)
+                        == settings.CATALOGUE_IMPORT_MAX_STRINGS
+                    ):
+                        raise FileRefused(_TOO_LARGE)
                     self.shared_strings.append(Text.from_tree(node).content)
                     root.clear()
                     source.passed()
@@ -390,6 +398,17 @@ def _sheet(workbook: Any) -> Any:
     if not workbook.worksheets:
         raise FileRefused(_UNREADABLE)
     return workbook.worksheets[0]
+
+
+def _as_formulas(sheet: Any, file: IO[bytes]) -> Any:
+    """*sheet* once more, its cells with their formulas and not the results.
+    It has the texts and the formats of the first: each is held once."""
+    workbook = copy.copy(sheet.parent)
+    workbook._data_only = False
+    workbook._archive = _Archive(file)
+    return _Sheet(
+        workbook, sheet.title, sheet._worksheet_path, sheet._shared_strings
+    )
 
 
 def _one_of_many(workbook: Any, sheet: Any) -> list[StrOrPromise]:
@@ -453,18 +472,6 @@ def _xlsx(
 ) -> Generator[
     tuple[Iterator[Sequence[Any]], dict[str, Any], list[StrOrPromise]]
 ]:
-    to_close: list[Any] = []
-
-    def reader(*, data_only: bool, strings: list[str] | None = None) -> _Reader:
-        # Given as a file: openpyxl refuses a path by its name. It reads the
-        # rows from it later, so it stays open.
-        file = path.open("rb")
-        to_close.append(file)
-        found = _Reader(file, data_only=data_only, strings=strings)
-        found.read()
-        to_close.append(found.wb)
-        return found
-
     def refusing(rows: Iterator[Sequence[Any]]) -> Iterator[Sequence[Any]]:
         try:
             for row in rows:
@@ -475,27 +482,20 @@ def _xlsx(
         except _DAMAGED as error:
             raise FileRefused(_UNREADABLE) from error
 
-    try:
+    # Given as files: openpyxl refuses a path by its name. It reads the rows
+    # from them later, so they stay open.
+    with path.open("rb") as file, path.open("rb") as again:
         try:
             parts = _unpacked_parts(path)
-            results = reader(data_only=True)
-            meta = _meta(results.wb)
-            sheet = _sheet(results.wb)
+            reader = _Reader(file)
+            reader.read()
+            meta = _meta(reader.wb)
+            sheet = _sheet(reader.wb)
             rows = (
-                _with_formulas(
-                    sheet,
-                    _sheet(
-                        reader(
-                            data_only=False, strings=results.shared_strings
-                        ).wb
-                    ),
-                )
+                _with_formulas(sheet, _as_formulas(sheet, again))
                 if _has_formulas(path, parts)
                 else _cells(sheet, values_only=True)
             )
         except _DAMAGED as error:
             raise FileRefused(_UNREADABLE) from error
-        yield refusing(rows), meta, _one_of_many(results.wb, sheet)
-    finally:
-        for each in reversed(to_close):
-            each.close()
+        yield refusing(rows), meta, _one_of_many(reader.wb, sheet)

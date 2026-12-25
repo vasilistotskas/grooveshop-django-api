@@ -278,3 +278,10 @@ class PublicSettingsSerializer(serializers.Serializer):
             "period each order records when it is placed."
         ),
     )
+    withdrawal_takes_gift_cards = serializers.BooleanField(
+        help_text=_(
+            "Whether the withdrawal form asks for an order or a gift card "
+            "purchase: gift cards are on, or the store has a paid gift card "
+            "purchase from when they were."
+        ),
+    )

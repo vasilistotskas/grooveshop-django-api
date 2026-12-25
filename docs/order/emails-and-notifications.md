@@ -138,7 +138,8 @@ a test holds each file's hash. Each PDF is made
 on its own, and one that fails is logged and left out: the confirmation
 always goes, and its body names only the documents it carries. The admin
 preview renders the body as it goes with all three, but not the
-attachments.
+attachments. The receipt of a gift card purchase is the record of its own
+contract, made with the same functions ([§7.6](withdrawal.md)).
 
 `order.delivered`, `order.completed` and `order.review_request` carry a
 `review_links` list: one "Write a review" link per distinct product still

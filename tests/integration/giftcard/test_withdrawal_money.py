@@ -842,6 +842,45 @@ def test_a_refund_that_needed_the_buyer_closes_the_statement_when_made(
         assert story.statement().status == R
 
 
+def test_a_refund_made_before_the_statement_closes_it_when_it_succeeds(
+    django_capture_on_commit_callbacks,
+):
+    """It counts as made before the statement, so nothing was paid since."""
+    with FakeStripeRefunds() as stripe:
+        story = Story(stripe)
+        with django_capture_on_commit_callbacks(execute=True):
+            story.spend(30)
+            refund = stripe.refunded(INTENT, 2000, status="requires_action")
+            story.withdraw()
+            assert story.statement().status == S
+
+            refund.status = "succeeded"
+            handle_stripe_refund_made(
+                sender=None,
+                event=story.event(
+                    "refund.updated",
+                    {
+                        "id": refund.id,
+                        "payment_intent": INTENT,
+                        "amount": refund.amount,
+                        "currency": "eur",
+                    },
+                ),
+            )
+            story.reject()
+
+        assert story.refused
+        assert story.statement().refunded_since == 0
+        assert story.outcome() == {
+            "card": Decimal(0),
+            "back": Decimal(20),
+            "owed": Decimal(0),
+            "lost": Decimal(0),
+            "statement": R,
+            "lookup": 404,
+        }
+
+
 @pytest.mark.parametrize(
     ("spent", "paid"), [(0, 50), (30, 20)], ids=["unused", "partly spent"]
 )

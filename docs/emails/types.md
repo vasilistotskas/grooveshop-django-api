@@ -150,8 +150,9 @@ ops alert `ops.review_pending` is under Operational alerts below):
 | `team.low_stock` | a `LowStock` (the products at their threshold) | switchable, store staff; `FeatureGate("catalogue")` |
 | `team.catalogue_file_ready` | a `CatalogueJob`, to the staff member who asked for it (`staff_member_email`; its templates are in `emails/team/`) | switchable, store staff |
 
-Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the first
-three; a withdrawal is answered whether or not the store still sells cards):
+Declared in `src/giftcard/emails.py` (`FeatureGate("gift_cards")` on the card's
+delivery and reminder; a purchase is confirmed and a withdrawal answered
+whether or not the store still sells cards):
 
 | Key | About | Requirement |
 |---|---|---|

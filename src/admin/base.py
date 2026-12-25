@@ -52,7 +52,7 @@ from admin.mixins import (
 from core.fields.measurement import MeasurementField
 from core.forms.numbers import (
     DECIMAL_KEYBOARD,
-    NumberInput,
+    NumberBox,
     TypedDecimalField,
     TypedFloatField,
     TypedMoneyField,
@@ -64,9 +64,9 @@ from core.json_schema import schema_validator
 NUMBER_OVERRIDES = {
     models.DecimalField: {
         "form_class": TypedDecimalField,
-        "widget": NumberInput,
+        "widget": NumberBox,
     },
-    models.FloatField: {"form_class": TypedFloatField, "widget": NumberInput},
+    models.FloatField: {"form_class": TypedFloatField, "widget": NumberBox},
     # A float column whose own form field pairs the number with its unit, and
     # reads that number the same way.
     MeasurementField: {},

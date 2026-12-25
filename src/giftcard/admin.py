@@ -32,7 +32,7 @@ from admin.datasets import RelatedDatasetAdmin
 from admin.displays import change_link, choice_label, money
 from admin.export import ExportActionMixin
 from admin.responses import hx_redirect
-from core.forms.numbers import NumberInput, TypedDecimalField
+from core.forms.numbers import NumberBox, TypedDecimalField
 from giftcard import delivery, disputes, staff_limits, tasks
 from giftcard.enum import (
     GiftCardDisputeStatus,
@@ -142,7 +142,7 @@ class AdjustBalanceForm(BaseDialogForm):
         max_digits=11,
         decimal_places=2,
         # An amount to take off is typed with a minus.
-        widget=NumberInput(attrs={"inputmode": "text"}),
+        widget=NumberBox(attrs={"inputmode": "text"}),
         help_text=_(
             "Positive adds balance, negative removes it (never below "
             "the current balance)"

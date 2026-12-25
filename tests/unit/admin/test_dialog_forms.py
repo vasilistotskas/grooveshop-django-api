@@ -38,6 +38,9 @@ def test_every_visible_dialog_field_uses_an_unfold_widget():
         for form in _first_party_dialog_forms()
         for name, field in form.base_fields.items()
         if not isinstance(field.widget, forms.HiddenInput)
-        and not type(field.widget).__module__.startswith("unfold")
+        and not any(
+            each.__module__.startswith("unfold")
+            for each in type(field.widget).__mro__
+        )
     ]
     assert plain == []

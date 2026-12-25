@@ -29,7 +29,7 @@ DECIMAL_KEYBOARD = {"inputmode": "decimal"}
 _FINE_PLACES = 3
 
 
-class NumberInput(UnfoldAdminTextInputWidget):
+class NumberBox(UnfoldAdminTextInputWidget):
     def __init__(self, attrs: dict[str, Any] | None = None) -> None:
         super().__init__(attrs={**DECIMAL_KEYBOARD, **(attrs or {})})
 
@@ -44,7 +44,7 @@ def _read(value: Any, *, fine: bool) -> Any:
 
 
 class TypedDecimalField(forms.DecimalField):
-    widget = NumberInput
+    widget = NumberBox
 
     def to_python(self, value: Any) -> Any:
         places = self.decimal_places
@@ -53,7 +53,7 @@ class TypedDecimalField(forms.DecimalField):
 
 
 class TypedFloatField(forms.FloatField):
-    widget = NumberInput
+    widget = NumberBox
 
     def to_python(self, value: Any) -> Any:
         return super().to_python(_read(value, fine=True))

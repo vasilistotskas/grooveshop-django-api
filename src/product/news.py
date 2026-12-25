@@ -121,6 +121,18 @@ def keep_last_seen(
     ) = last
 
 
+def stock_moves_first(
+    product: Product, *, was_on_sale: bool, stock: int
+) -> bool:
+    """Whether a change of *product* that also sets its *stock* writes the
+    stock before the rest.
+
+    One that goes back on sale is news against what shoppers saw last, so its
+    stock is there before. One that sells out has the new price while nobody
+    can buy it: the price record must not hold it as offered."""
+    return stock == 0 or (product.is_purchasable and not was_on_sale)
+
+
 def return_news(
     stored: Product, *, paid: Decimal, own_price: Decimal, stock: int
 ) -> ReturnNews:

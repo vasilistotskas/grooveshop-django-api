@@ -58,12 +58,13 @@ from product.admin.product_inlines import (
     ProductRelationInline,
     StockReservationInline,
 )
+from product.admin.saving import ProductSavingMixin
 from product.admin.stock_history import (
     StockHistoryAdminMixin,
     StockLogDataset,
 )
 from product.admin.variants import STOCK_STATUS_VARIANT
-from product.forms import ApplyDiscountForm
+from product.forms import ApplyDiscountForm, ProductForm
 from product.models.image import ProductImage
 from product.models.product import COST_PRICE_PERMISSION, Product
 from product.services import ProductDuplicationError, ProductService
@@ -72,14 +73,16 @@ from tag.admin import TaggedItemInline
 
 @admin.register(Product)
 class ProductAdmin(
+    ProductSavingMixin,
     StockHistoryAdminMixin,
     CatalogueFilesMixin,
     TranslatableAdmin,
     SimpleHistoryAdmin,
     BaseModelAdmin,
 ):
-    """Parler owns forms/urls (first in the MRO, matching
-    ``BaseTranslatableAdmin``'s contract). ``CatalogueFilesMixin`` only
+    """``ProductSavingMixin`` wraps every save, so it is first. Parler owns
+    forms/urls (ahead of unfold, matching ``BaseTranslatableAdmin``'s
+    contract). ``CatalogueFilesMixin`` only
     adds the export actions (no cooperative-``super()`` methods of its
     own) and ``SimpleHistoryAdmin`` adds the audit-history view without
     redefining unfold's plumbing, so it sits between parler and
@@ -88,6 +91,8 @@ class ProductAdmin(
     parler then ``BaseModelAdmin``), which is why this one admin lists
     the bases itself.
     """
+
+    form = ProductForm
 
     # A feature that is off keeps its surface off the product form: its
     # setup (points, the alert switch) for those who can switch it on,

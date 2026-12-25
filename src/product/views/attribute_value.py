@@ -13,6 +13,7 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.utils.views import cache_methods
 from product.filters.attribute_value import AttributeValueFilter
+from product.managers.attribute_value import AttributeValueQuerySet
 from product.models.attribute_value import AttributeValue
 from product.serializers.attribute_value import AttributeValueSerializer
 from tenant.permissions import IsCatalogueEnabled
@@ -68,10 +69,10 @@ class AttributeValueViewSet(BaseModelViewSet):
         and translations for efficient display. Uses select_related for
         the parent attribute to minimize database queries.
         """
+        queryset = super().get_queryset()
+        assert isinstance(queryset, AttributeValueQuerySet)
         return (
-            super()
-            .get_queryset()
-            .with_usage_count()
+            queryset.with_usage_count()
             .select_related("attribute")
             .prefetch_related("translations", "attribute__translations")
         )

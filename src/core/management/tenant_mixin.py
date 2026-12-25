@@ -18,7 +18,7 @@ failed" without parsing stderr.
 
 from contextlib import nullcontext
 
-from django.core.management.base import CommandError
+from django.core.management.base import BaseCommand, CommandError
 from django.db import connection
 from django_tenants import utils as tenant_utils
 
@@ -38,7 +38,7 @@ from tenant.models import Tenant
 NO_ACTIVE_TENANTS_RETURNCODE = 3
 
 
-class TenantCommandMixin:
+class TenantCommandMixin(BaseCommand):
     """Mixin adding --tenant and --all-tenants flags to management commands."""
 
     #: When True, invoking the command from the PUBLIC connection

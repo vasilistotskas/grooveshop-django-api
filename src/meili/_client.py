@@ -233,7 +233,7 @@ class Client:
         *,
         timeout_in_ms: int | None = None,
         interval_in_ms: int = 50,
-    ) -> Task | TaskInfo:
+    ) -> Task:
         """Wait for a task, for ``timeout_in_ms`` or the configured time.
 
         The SDK waits five seconds when it is told nothing, so this passes

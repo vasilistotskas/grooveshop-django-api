@@ -121,13 +121,13 @@ class BlogPostFactory(CustomDjangoModelFactory[BlogPost]):
         skip_postgeneration_save = True
 
     @factory.post_generation
-    def num_tags(self, create, extracted, **kwargs):
+    def num_tags(obj: BlogPost, create, extracted, **kwargs):
         if not create:
             return
 
         if extracted:
             tags = BlogTagFactory.create_batch(extracted)
-            self.tags.add(*tags)
+            obj.tags.add(*tags)
 
     @factory.post_generation
     def num_comments(self, create, extracted, **kwargs):

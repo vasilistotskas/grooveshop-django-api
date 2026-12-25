@@ -290,10 +290,10 @@ def _set_cover(post: BlogPost, asset: MediaAsset) -> None:
             {"cover": [_("The image file is missing from the media library.")]},
             code="file_missing",
         ) from None
+    name = asset.file.name
+    assert name is not None  # it was just opened by it
     with stream:
-        post.image.save(
-            asset.file.name.rsplit("/", 1)[-1], File(stream), save=False
-        )
+        post.image.save(name.rsplit("/", 1)[-1], File(stream), save=False)
 
 
 def _set_relations(post: BlogPost, data: dict[str, Any]) -> None:

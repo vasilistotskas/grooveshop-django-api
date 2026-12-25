@@ -4,16 +4,19 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
     OpenApiParameter,
     extend_schema,
-    inline_serializer,
 )
-from rest_framework import serializers, status
+from rest_framework import status
 from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
+from core.api.serializers import ErrorResponseSerializer
 from notification.models.notification import Notification
 from notification.models.user import NotificationUser
-from notification.serializers.notification import NotificationSerializer
+from notification.serializers.notification import (
+    NotificationIdsSerializer,
+    NotificationSerializer,
+)
 
 
 # `@extend_schema` over `@api_view` is drf-spectacular's own documented
@@ -43,18 +46,21 @@ from notification.serializers.notification import NotificationSerializer
             ),
         ),
     ],
-    request=inline_serializer(
-        name="NotificationIdsSerializer",
-        fields={"ids": serializers.ListField(child=serializers.IntegerField())},
-    ),
-    responses=NotificationSerializer(many=True),
+    request=NotificationIdsSerializer,
+    responses={
+        200: NotificationSerializer(many=True),
+        400: ErrorResponseSerializer,
+        404: ErrorResponseSerializer,
+    },
     methods=["POST"],
 )
 @api_view(["POST"])
 @permission_classes([IsAuthenticated])
 def notifications_by_ids(request):
     seen_query = request.query_params.get("seen", None)
-    notification_ids = (request.data.get("ids") or [])[:500]
+    ids_serializer = NotificationIdsSerializer(data=request.data)
+    ids_serializer.is_valid(raise_exception=True)
+    notification_ids = ids_serializer.validated_data["ids"][:500]
 
     if not notification_ids:
         return Response(

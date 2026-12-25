@@ -26,8 +26,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.contrib import admin
 from django.contrib.admin.utils import NestedObjects, quote
-from django.db import router
+from django.db import models, router
 from django.db.models import QuerySet
 from django.db.models.deletion import Collector
 from django.urls import NoReverseMatch, reverse
@@ -38,7 +39,7 @@ from tenant.app_labels import tenant_only_app_labels
 from tenant.reference_guard import references_to
 
 
-class _SkipTenantOnlyRelations:
+class _SkipTenantOnlyRelations(Collector):
     """Collect nothing from apps whose tables exist only in tenant
     schemas."""
 
@@ -48,7 +49,7 @@ class _SkipTenantOnlyRelations:
         return super().related_objects(related_model, related_fields, objs)
 
 
-class PublicSchemaCollector(_SkipTenantOnlyRelations, Collector):
+class PublicSchemaCollector(_SkipTenantOnlyRelations):
     pass
 
 
@@ -81,7 +82,7 @@ def public_deleted_objects(objs, request, admin_site):
     collector.collect(objs)
     perms_needed = set()
 
-    def format_callback(obj):
+    def format_callback(obj: models.Model):
         opts = obj._meta
         no_edit_link = f"{capfirst(opts.verbose_name)}: {obj}"
         if not admin_site.is_registered(obj.__class__):
@@ -113,7 +114,7 @@ def public_deleted_objects(objs, request, admin_site):
     return to_delete, model_count, perms_needed, protected
 
 
-class PublicSchemaDeletionMixin:
+class PublicSchemaDeletionMixin(admin.ModelAdmin):
     """For a ModelAdmin of public-schema identities on the platform
     site: delete, and list what a delete removes, without touching
     tenant-only tables."""

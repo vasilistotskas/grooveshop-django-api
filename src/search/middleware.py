@@ -22,7 +22,7 @@ from collections.abc import Callable
 from typing import cast
 from uuid import uuid4
 
-from django.http import HttpRequest, HttpResponseBase
+from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.utils.deprecation import MiddlewareMixin
 
 from core.client_ip import client_ip_or_peer
@@ -129,7 +129,7 @@ class SearchAnalyticsMiddleware(MiddlewareMixin):
 
             try:
                 # Try to parse JSON response
-                if hasattr(response, "content"):
+                if isinstance(response, HttpResponse):
                     response_data = json.loads(response.content.decode("utf-8"))
                     results_count = len(response_data.get("results", []))
                     # Handle both snake_case and camelCase

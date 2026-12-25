@@ -8,8 +8,12 @@ from typing import ClassVar
 from django.apps import apps
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.admin import helpers, site
-from django.contrib.admin.options import ActionLocation
+from django.contrib.admin import AdminSite, helpers, site
+from django.contrib.admin.options import (
+    ActionLocation,
+    InlineModelAdmin,
+)
+from django.contrib.admin.options import ModelAdmin as DjangoModelAdmin
 from django.core.exceptions import PermissionDenied
 from django.forms.models import _get_foreign_key
 from django.http import HttpResponseNotAllowed
@@ -75,7 +79,7 @@ class PostOnlyActionsModelAdmin(UnfoldModelAdmin):
         return unfold_action
 
 
-class AdminFooterMixin:
+class AdminFooterMixin(AdminSite):
     """The footer every admin site renders (``admin/footer.html``).
 
     The running release (support starts with "which version?"), the
@@ -115,7 +119,7 @@ class AdminFooterMixin:
 STORE_SELF_SERVICE_APP_LABELS: frozenset[str] = frozenset({"tenant"})
 
 
-class IsSuperuserOnlyModelAdmin:
+class IsSuperuserOnlyModelAdmin(DjangoModelAdmin):
     """Hide a ModelAdmin entirely from non-superusers.
 
     The sidebar/permission callback approach hides the menu entry, but a
@@ -249,14 +253,15 @@ def _confirm_stripe_custom_action():
                     msg.as_text(),
                     fail_silently=True,
                 )
-            return model_admin.get_action(action_name).func(
-                model_admin, self.request, queryset
-            )
+            assert model_admin is not None  # the page is its own
+            action = model_admin.get_action(action_name)
+            assert action is not None
+            return action.func(model_admin, self.request, queryset)
 
     return ConfirmStripeCustomAction.as_view()
 
 
-class WithheldOnTenantHostModelAdmin:
+class WithheldOnTenantHostModelAdmin(DjangoModelAdmin):
     """Withhold a PLATFORM-owned model while serving a tenant host.
 
     The store admin registers every model, including the control plane's
@@ -345,7 +350,7 @@ def _without_fields(fields, hidden: set[str]) -> list:
     return kept
 
 
-class FeatureGatedModelAdmin:
+class FeatureGatedModelAdmin(DjangoModelAdmin):
     """Show a model's pages, and the feature surfaces on them, by the one
     rule of ``admin.features``.
 
@@ -454,7 +459,7 @@ class FeatureGatedModelAdmin:
         return [entry for entry in entries if entry not in hidden]
 
 
-class FeatureInline:
+class FeatureInline(InlineModelAdmin):
     """An inline that belongs to a feature (``feature``): shown while the
     feature is live, or when the parent object has rows of it. With the
     feature off the rows are there to read: no row is added, and off the

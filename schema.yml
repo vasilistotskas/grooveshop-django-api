@@ -17313,6 +17313,20 @@ paths:
                 items:
                   $ref: '#/components/schemas/Notification'
           description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/notification/user:
     get:
       operationId: listNotificationUser
@@ -36924,6 +36938,17 @@ paths:
         required: true
       tags:
       - User Subscriptions
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/ConfirmUserSubscriptionRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ConfirmUserSubscriptionRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmUserSubscriptionRequest'
       security:
       - tokenAuth: []
       - staffTokenAuth: []
@@ -44190,6 +44215,13 @@ components:
           type: string
       required:
       - status
+    ConfirmUserSubscriptionRequest:
+      type: object
+      properties:
+        token:
+          type: string
+          default: ''
+          description: Το token από τον σύνδεσμο του email επιβεβαίωσης.
     ContactAttachment:
       type: object
       description: One file uploaded for a contact enquiry to claim.

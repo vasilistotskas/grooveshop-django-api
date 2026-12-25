@@ -316,8 +316,8 @@ class UserPublicSerializer(MainImageSizeMixin, serializers.ModelSerializer):
 # rules a profile update has always been held to.
 class UsernameUpdateSerializer(UserSerializer):
     username = serializers.CharField(
-        max_length=User._meta.get_field("username").max_length,
-        validators=User._meta.get_field("username").validators,
+        max_length=User.username.field.max_length,
+        validators=User.username.field.validators,
         help_text=_("New username"),
     )
 

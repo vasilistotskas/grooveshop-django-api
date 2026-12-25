@@ -7,6 +7,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.openapi import AutoSchema as SpectacularAutoSchema
 
 from core.api.permissions import admits_anonymous
+from core.utils.translations import parler_options
 
 
 class AutoSchema(SpectacularAutoSchema):
@@ -69,7 +70,7 @@ def generate_schema_multi_lang(
     translated_fields = (
         list(fields)
         if fields is not None
-        else model_instance._parler_meta.get_all_fields()
+        else parler_options(model_instance).get_all_fields()
     )
     languages = settings.PARLER_LANGUAGES[settings.SITE_ID]
     bounds = max_lengths or {}

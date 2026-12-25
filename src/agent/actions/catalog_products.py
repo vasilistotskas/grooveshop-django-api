@@ -45,6 +45,7 @@ from agent.enum import Tier
 from agent.staff import SCOPE_STAFF_CATALOG_WRITE
 from builder.models import MediaAsset
 from core.utils.i18n import active_language_code
+from core.utils.translations import translation_rows
 from order.enum.stock_log_reason import StockLogReason
 from order.inventory.stock import StockManager
 from product.models.image import ProductImage
@@ -124,11 +125,11 @@ def _add_photos(product: Product, assets: Iterable[MediaAsset]) -> None:
     for asset in assets:
         photo = ProductImage(product=product, is_main=not has_main)
         has_main = True
+        name = asset.file.name
+        assert name is not None  # a library asset has a file
         with asset.file.open("rb") as stream:
-            photo.image.save(
-                asset.file.name.rsplit("/", 1)[-1], File(stream), save=False
-            )
-        for row in asset.translations.all():
+            photo.image.save(name.rsplit("/", 1)[-1], File(stream), save=False)
+        for row in translation_rows(asset).all():
             photo.set_current_language(row.language_code)
             photo.alt_text = row.alt
         photo.save()

@@ -12,6 +12,7 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from user.models.account import UserAccount
 
 
 class TextSurface(models.TextChoices):
@@ -55,6 +56,10 @@ class TextOverride(TimeStampMixinModel):
         ),
     )
     updated_by_staff = StaffActor()
+
+    #: Who and why, for the next history row (simple-history).
+    _history_user: UserAccount
+    _change_reason: str
 
     history = HistoricalRecords(
         history_user_id_field=models.BigIntegerField(null=True),

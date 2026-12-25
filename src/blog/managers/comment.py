@@ -120,3 +120,14 @@ class BlogCommentManager(TreeTranslatableManager):
     """
 
     queryset_class = BlogCommentQuerySet
+
+    def get_queryset(self) -> BlogCommentQuerySet:
+        queryset = super().get_queryset()
+        assert isinstance(queryset, BlogCommentQuerySet)
+        return queryset
+
+    def for_list(self) -> BlogCommentQuerySet:
+        return self.get_queryset().for_list()
+
+    def for_detail(self) -> BlogCommentQuerySet:
+        return self.get_queryset().for_detail()

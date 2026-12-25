@@ -160,7 +160,8 @@ def connected_scopes(user: Any, client_id: str | None) -> set[str] | None:
     with schema_context(get_public_schema_name()):
         tokens = [
             token
-            for token in Token.objects.valid()
+            for token in Token.objects.all()
+            .valid()
             .filter(
                 user_id=user.pk,
                 client_id=client_id,

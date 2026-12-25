@@ -3,6 +3,74 @@
 
 
 
+## v3.349.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(devtools): the newsletter's sender address is the store's, not a person's ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): a refused batch goes on under a new number, so a new key ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): the sending migration names the release it may follow ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): unsubscribing on the account page ends the mailbox's guest row too ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): a complaint or bounce after a lost answer ends the subscription ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): a lost batch keeps to today's limit, and what the store reads is true ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): a mail counts on the day of its last request, and an early event completes its log row ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(emails): only a mail sent by topic takes the newsletter's sender address ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* fix(newsletter): what a report, a stop, a cleared legal detail or an omitted reader means while a batch is out ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+### Code style
+
+* style(user): type the account's unsubscribe as the subscribe is ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+### Features
+
+* feat(newsletter): send a campaign, within the store's daily limit (#1333) ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* feat(newsletter): who a campaign goes to, and the states it passes through while it is sent
+
+A campaign's recipients are written once, one per mailbox, and their
+consent is read again before each batch. A batch keeps its number, so a
+request whose answer was lost is repeated under the same idempotency key
+and nobody gets two. A permanent bounce or a complaint ends the
+subscription, and too many of either pause the campaign. Nothing starts a
+campaign yet. ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* feat(newsletter): send a campaign, within the store's daily limit
+
+Send opens a page with who gets the campaign and over how many days, and a
+second click starts it. A run of the sender posts one batch of up to 100
+messages (POST /emails/batch), reads the consents again right before it,
+and queues the next; a sweep every minute starts what is due or was lost.
+NEWSLETTER_DAILY_LIMIT keeps half of the provider's free day for order
+mail, and a campaign goes on the next morning. Whatever stops a campaign
+pauses it with its reason, tells the store, and only Continue starts it
+again. Tenant.newsletter_from_email gives newsletters a sender of their own. ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+### Refactoring
+
+* refactor(user): whose records a person's export and erasure read is a module of its own ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+### Testing
+
+* test(newsletter): two workers with one run, two stores at once, and a button of no campaign ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* test(newsletter): who unsubscribed after a lost answer is recorded as sent ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* test(admin): the store dashboard asks once for paused campaigns ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* test(builder): switch a feature off by its setting, not by a patch ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* test(newsletter): name what a test patches by its module ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
+* test(newsletter): lost answers and early reports in a module of their own ([`781bad9`](https://github.com/vasilistotskas/grooveshop-django-api/commit/781bad91e2f6c6622078c90530c732a9db9425f2))
+
 ## v3.348.1 (2026-12-25)
 
 ### Bug fixes

@@ -22,6 +22,7 @@ from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework.exceptions import ErrorDetail, ValidationError
 from rest_framework.settings import api_settings
+from simple_history.utils import get_history_manager_for_model
 
 from builder.errors import NotFoundError, RevisionConflict
 from builder.models import BrandGuide, FormOfAddress
@@ -306,11 +307,11 @@ def validate_guide(
         data.get("never_translate", []), errors
     )
 
-    served = (
-        list(served_locales)
-        if served_locales is not None
-        else bound_tenant().served_locales
-    )
+    if served_locales is None:
+        tenant = bound_tenant()
+        assert tenant is not None  # a brand guide is a store's
+        served_locales = tenant.served_locales
+    served = list(served_locales)
     served_set = set(served)
     supported = _supported_languages()
 
@@ -452,7 +453,11 @@ def restore_guide(
         guide = BrandGuide.objects.select_for_update().first()
         if _current_revision(guide) != expected_revision:
             raise _conflict(guide)
-        entry = BrandGuide.history.filter(history_id=history_id).first()
+        entry = (
+            get_history_manager_for_model(BrandGuide)
+            .filter(history_id=history_id)
+            .first()
+        )
         if entry is None:
             raise NotFoundError(_("There is no such brand guide version."))
         snapshot = {
@@ -469,7 +474,9 @@ def restore_guide(
 
 def serialize_guide(guide: BrandGuide | None) -> dict[str, Any]:
     """The GET / PUT response payload for the current guide (or empty rev 0)."""
-    served = bound_tenant().served_locales
+    tenant = bound_tenant()
+    assert tenant is not None
+    served = tenant.served_locales
     if guide is None:
         return {
             "revision": NEW_DOCUMENT_REVISION,
@@ -498,12 +505,14 @@ def serialize_history_snapshot(
 ) -> dict[str, Any]:
     """The GET history/<id> snapshot payload in the same shape as GET guide."""
     resolved = actor if actor is not None else entry.history_user
+    tenant = bound_tenant()
+    assert tenant is not None
     return {
         "revision": entry.revision,
         "form_of_address": entry.form_of_address,
         "never_translate": entry.never_translate,
         "languages": entry.languages,
-        "served_languages": bound_tenant().served_locales,
+        "served_languages": tenant.served_locales,
         "limits": dict(LIMITS),
         "updated_at": entry.history_date,
         "updated_by": staff_summary(resolved),

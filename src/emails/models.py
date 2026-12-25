@@ -16,6 +16,7 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from user.models.account import UserAccount
 
 #: The ``EmailOptOut.type_key`` that covers every marketing type.
 EVERY_MARKETING_TYPE = "*"
@@ -50,6 +51,9 @@ class EmailSwitch(TimeStampMixinModel):
         ),
     )
     changed_by_staff = StaffActor()
+
+    #: Who made the change, for the next history row (simple-history).
+    _history_user: UserAccount
 
     history = HistoricalRecords(
         history_user_id_field=models.BigIntegerField(null=True),

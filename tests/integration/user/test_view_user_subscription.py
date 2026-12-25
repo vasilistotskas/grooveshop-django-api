@@ -524,6 +524,24 @@ class UserSubscriptionViewSetTest(BaseSubscriptionAPITest):
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_confirm_without_a_token_is_refused(self):
+        self.authenticate(self.user_token)
+
+        pending_sub = self.user_subscriptions[2]
+        pending_sub.confirmation_token = "test-token-123"
+        pending_sub.confirmation_sent_at = timezone.now()
+        pending_sub.save()
+
+        url = reverse("user-subscription-confirm", args=[pending_sub.id])
+        response = self.client.post(url, {}, format="json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()["code"], "confirmation_token_invalid")
+        pending_sub.refresh_from_db()
+        self.assertEqual(
+            pending_sub.status, UserSubscription.SubscriptionStatus.PENDING
+        )
+
     def test_confirm_with_invalid_token(self):
         self.authenticate(self.user_token)
 
@@ -539,6 +557,49 @@ class UserSubscriptionViewSetTest(BaseSubscriptionAPITest):
         response = self.client.post(url, data)
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("Invalid confirmation token", response.data["detail"])
+
+    def _refused_confirm(self, body: str):
+        """The errors by field of the 400 that the JSON *body* gets from the
+        confirm of a subscription waiting for ``test-token-123``."""
+        self.authenticate(self.user_token)
+        pending_sub = self.user_subscriptions[2]
+        pending_sub.confirmation_token = "test-token-123"
+        pending_sub.confirmation_sent_at = timezone.now()
+        pending_sub.save()
+
+        url = reverse("user-subscription-confirm", args=[pending_sub.id])
+        response = self.client.post(url, body, content_type="application/json")
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        pending_sub.refresh_from_db()
+        self.assertEqual(
+            pending_sub.status, UserSubscription.SubscriptionStatus.PENDING
+        )
+        return {
+            field: [error["code"] for error in errors]
+            for field, errors in response.json()["fields"].items()
+        }
+
+    def test_confirm_with_a_body_that_is_not_an_object_is_refused(self):
+        for body, code in (
+            ('["test-token-123"]', "invalid"),
+            ("null", "null"),
+            ('"test-token-123"', "invalid"),
+            ("5", "invalid"),
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(
+                    self._refused_confirm(body), {"nonFieldErrors": [code]}
+                )
+
+    def test_confirm_with_a_token_that_is_not_text_is_refused(self):
+        for body, code in (
+            ('{"token": null}', "null"),
+            ('{"token": ["test-token-123"]}', "invalid"),
+            ('{"token": {"a": 1}}', "invalid"),
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(self._refused_confirm(body), {"token": [code]})
 
     def test_confirm_non_pending_subscription(self):
         self.authenticate(self.user_token)

@@ -55,6 +55,7 @@ from django.db.migrations import operations
 from django.db.migrations.migration import Migration
 from django.db.migrations.operations.base import Operation
 from django.db.migrations.operations.fields import FieldOperation
+from django.db.migrations.operations.models import ModelOperation
 from django.db.migrations.state import ModelState, ProjectState
 from django.db.models.fields import NOT_PROVIDED
 from django.db.models.functions import UUID4, UUID7
@@ -229,7 +230,7 @@ def _model_keys(
     table = _table(app_label, model_state, max_length)
     keys: dict[Key, models.Field | None] = {(table, None): None}
     for name, field in model_state.fields.items():
-        if field.many_to_many:
+        if isinstance(field, models.ManyToManyField):
             # Only an auto-created join table belongs to this model; an
             # explicit ``through`` model is a model of its own.
             if field.remote_field.through is None:
@@ -261,6 +262,7 @@ def _touched_models(operation: Operation) -> tuple[str, ...]:
         return (operation.model_name_lower,)
     if isinstance(operation, operations.RenameModel):
         return (operation.old_name_lower, operation.new_name_lower)
+    assert isinstance(operation, ModelOperation)  # _SCHEMA_OPERATIONS
     return (operation.name_lower,)
 
 

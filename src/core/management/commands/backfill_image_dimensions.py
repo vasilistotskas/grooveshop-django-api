@@ -121,11 +121,13 @@ def _measure_rows(
         # Before the write, so a run stopped right after it still purges
         # (at worst one purge too many when the row was replaced).
         changed.add(model)
+        width_field, height_field = field.width_field, field.height_field
+        assert width_field and height_field  # measured_fields keeps only those
         # Only while the row still names the file measured: a save that
         # replaced it meanwhile measured its own file.
         if model._base_manager.filter(
             **{model._meta.pk.name: pk, field.attname: name}
-        ).update(**{field.width_field: size[0], field.height_field: size[1]}):
+        ).update(**{width_field: size[0], height_field: size[1]}):
             tally.measured += 1
 
 

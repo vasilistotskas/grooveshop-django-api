@@ -28,12 +28,13 @@ class BlogCategoryAdminForm(TranslatableModelForm):
         label=_("Icon"),
         required=False,
         widget=UnfoldAdminSelectWidget,
-        help_text=BlogCategory._meta.get_field("icon").help_text,
+        help_text=BlogCategory.icon.field.help_text,
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         field = self.fields["icon"]
+        assert isinstance(field, forms.ChoiceField)
         saved = self.instance.icon
         # Read once: the choices and ``clean_icon`` share it, so with no
         # storefront an editor waits through one timeout, not two.

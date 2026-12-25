@@ -47,6 +47,7 @@ from user.models.subscription import (
 from user.serializers.subscription import (
     BulkSubscriptionResultSerializer,
     BulkSubscriptionSerializer,
+    ConfirmUserSubscriptionSerializer,
     NewsletterAvailabilitySerializer,
     NewsletterSubscribeResponseSerializer,
     NewsletterSubscribeSerializer,
@@ -275,6 +276,7 @@ user_subscription_config: SerializersConfig = {
         },
     ),
     "confirm": ActionConfig(
+        request=ConfirmUserSubscriptionSerializer,
         response=UserSubscriptionDetailSerializer,
         operation_id="confirmUserSubscription",
         summary=_("Confirm a user subscription"),
@@ -431,10 +433,11 @@ class UserSubscriptionViewSet(BaseModelViewSet):
         because it is the same call: ``UserSubscription.confirm``.
         """
         subscription = self.get_object()
-        token = request.data.get("token")
+        request_serializer = self.get_request_serializer()(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
         outcome = confirm_subscription(
             subscription,
-            token if isinstance(token, str) else "",
+            request_serializer.validated_data["token"],
             ip=edge_client_ip(request),
         )
         if outcome == ConfirmOutcome.EXPIRED:

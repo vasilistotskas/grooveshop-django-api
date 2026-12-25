@@ -151,8 +151,20 @@ class TestThePreview:
         # What a file says is never markup of the page.
         assert "&lt;b&gt;Νέα&lt;/b&gt;" in shown
         assert "<b>Νέα</b>" not in shown
-        assert "1 product drops in price" in shown
+        # It is hidden with the same row, so nobody is told of the price.
+        assert "drops in price" not in shown
         assert "hx-trigger" not in shown.split('id="catalogue-import"')[1][:300]
+
+    def test_it_says_how_many_can_send_an_alert(self, as_admin, owner, mug):
+        Product.objects.filter(pk=mug.pk).update(active=True)
+
+        shown = text(
+            as_admin.get(
+                page(uploaded(owner, csv_file(["sku", "price"], ["mug", 9])))
+            )
+        )
+
+        assert "1 product drops in price" in shown
 
     def test_a_long_text_is_shown_from_where_it_changes(
         self, as_admin, owner, mug

@@ -125,7 +125,7 @@ the address's keyed hash.
 
 `newsletter.CampaignRecipient` says which mailbox a campaign was sent to, by its
 keyed hash, whether it was delivered and whether its unsubscribe link was used. The export lists the campaigns of the account's subscriptions and
-of its verified addresses (`newsletter_campaigns`). The erasure deletes the
+of its verified addresses (`newsletter_campaigns`), with the conditions the person was chosen by. The erasure deletes the
 subscriptions, which clears the rows' link to the person; the hash stays, as in
 the email log, until `EMAIL_LOG_RETENTION_DAYS` after the campaign ended.
 

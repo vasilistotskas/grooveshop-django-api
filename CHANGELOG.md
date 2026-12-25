@@ -3,6 +3,121 @@
 
 
 
+## v3.357.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(emails): the code mail renders without an account to name (#1394)
+
+Its two templates name the account when there is one, and otherwise say that
+somebody is creating an account with the address, in Greek and English. ([`628e0d1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/628e0d1cd73a27030adbfe2d94abd56787d66da2))
+
+* fix(product): a new wish to be told of the store's answer outranks an earlier opt-out (#1393) ([`6cf478b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6cf478b53d866403e6c31ed42ea6167235ce2295))
+
+* fix(product): a new wish to be told of the store's answer outranks an earlier opt-out of that email ([`6cf478b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6cf478b53d866403e6c31ed42ea6167235ce2295))
+
+* fix(product): a customer's edit of a review locks all their reviews in id order, as a bulk approval does ([`6cf478b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6cf478b53d866403e6c31ed42ea6167235ce2295))
+
+* fix(newsletter): a date at the end of a sentence, and a dash for a draft's results ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* fix(newsletter): one query for both campaign alerts, and the privacy text's own wording ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* fix(newsletter): an invalid date confirms no edit, old campaigns show no false zero, and the Send page reads each list once
+
+- A time that is none, posted for a campaign edited since the page was
+  opened, is refused as changed: the page shown again carried the edit as
+  seen. For one that is being sent it says that it has moved on.
+- A campaign started before deliveries and unsubscribes were recorded shows
+  "-" for them, not 0 (counts_results).
+- The Send page read the topic's subscribers three times, and once more for
+  each scheduled campaign. Each topic is read once, and a start no longer
+  reads them for the checks that do not need them.
+- Two starts of a scheduled campaign are raced on two connections. ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* fix(newsletter): whoever refused marketing they did not ask for is not chosen by their purchases
+
+A subscriber who ticks "I do not want emails about similar products and
+offers" at the checkout or the sign-up meets no condition on purchases, "never
+bought" included, and one who does so after Send is left out of what still
+waits. The newsletter they asked for goes on.
+
+- The buyers are read in two plain queries and joined in Python: as one query
+  with an OR it timed out on a big store and took the campaign's page with it.
+- The privacy policy gives the choice a section of its own, with the right to
+  object in its own paragraph.
+- The warning on categories names everything GDPR article 9 protects.
+- A data export says which conditions a person was chosen by.
+- The docs say what a rollback, or an older pod, does to such a campaign. ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* fix(newsletter): who stopped all marketing is not chosen by their purchases either
+
+Subscribing to a newsletter again lifts that refusal for the newsletter alone,
+so it still ends the choosing by orders. The multi-tenant test's stand-in for
+the blockers takes the audience they are now asked with. ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* fix(product): check one uploaded catalogue file at a time across all stores
+
+A check may take 400 MB, and a worker's pod has room for one. The next file waits without a worker, its page says so, and its task comes back. ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+* fix(product): the undo of an import leaves what the store's pages show, and can be asked for again for what failed ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+* fix(product): the undo of an import holds the pages while it asks what they show, and knows what an import gave by its number ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+### Chores
+
+* chore(locale): the merged catalogues in their canonical form ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+### Documentation
+
+* docs(product): how the undo of an import works, and its texts ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+### Features
+
+* feat(newsletter): send a campaign to a part of its topic (#1389) ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* feat(newsletter): schedule a campaign, and see what it brought
+
+A campaign starts by itself at the time picked, after every check of Send, or
+goes back to draft and the store is told: it waits up to an hour for another
+one to end and is never sent later than that. Its page counts who got it, who
+left through its link and the orders that came from its links; who opened or
+clicked is not measured. ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* feat(newsletter): texts, docs and the store's notice for schedules and results ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* feat(newsletter): send a campaign to a part of its topic
+
+A campaign can be narrowed to those of its topic's subscribers who read a
+language, have or have never bought, last bought on or after or before a day,
+or bought from a category and those below it. All of them have to hold, and
+nobody outside the topic is ever added.
+
+A purchase is an order that stands, matched by mailbox: the address on the
+order or its account's. The campaign's page and the Send page count each
+condition and all together. A condition nobody meets, or a category deleted
+since, blocks the send; the deleted one stays named until somebody changes it.
+A schedule reads the conditions again when it starts.
+
+The privacy policy says that a newsletter may go to some of its subscribers,
+chosen by their purchases, on which basis and how to object (revision 15). A
+store with its own text is shown the passage to add. ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* feat(product): undo a catalogue import (#1380) ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+* feat(product): undo a catalogue import ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+### Testing
+
+* test(newsletter): the kept totals and the data export hold delivery and unsubscribe ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* test(newsletter): the two-store start patches the check it reads ([`bdc0bc5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/bdc0bc522d879bbe9ad088095c4f0447ccc8c6fa))
+
+* test(product): what counts as a use of what an import made ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
+* test(product): the texts of the import page name the undo
+
+style(product): format ([`642d473`](https://github.com/vasilistotskas/grooveshop-django-api/commit/642d473f65a3b61a85166ad6a546d07e69e34d7c))
+
 ## v3.356.0 (2026-12-25)
 
 ### Bug fixes

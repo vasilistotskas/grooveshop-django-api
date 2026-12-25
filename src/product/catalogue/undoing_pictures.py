@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from django.core.files.storage import default_storage
+from django.db.models import F
 
 from product.catalogue import cells
 from product.catalogue.cells import Stored, stored
@@ -39,6 +40,8 @@ class PicturesBack:
     )
     #: The main one from before.
     main: int | None = None
+    #: Whether the main one now is nobody's choice since the import.
+    may_set_main: bool = False
 
     def __bool__(self) -> bool:
         return bool(self.goes or self.comes or self.texts) or (
@@ -48,11 +51,13 @@ class PicturesBack:
     def change(self) -> tuple[Stored, Stored]:
         """The addresses of the pictures now, and after."""
         after = [each for each in self.images if each not in self.goes]
-        after.sort(key=lambda each: each.pk != self.main)
+        if self.main is not None:
+            after.sort(key=lambda each: each.pk != self.main)
         names = [each.image.url for each in after if each.image]
         for each in self.comes:
             url = default_storage.url(each["image"])
-            names.insert(0 if each["is_main"] else len(names), url)
+            is_main = each["is_main"] and self.may_set_main
+            names.insert(0 if is_main else len(names), url)
         now = [each.image.url for each in self.images if each.image]
         return (
             stored(cells.ITEMS.write(now)),
@@ -98,8 +103,17 @@ def pictures_from_before(
         if each["image"] not in held_names
         and default_storage.exists(each["image"])
     ]
+    now = next((each for each in images if each.is_main), None)
+    back.may_set_main = (
+        now is None or now in back.goes or now.pk == before["set_main"]
+    )
     main = by_id.get(before["main"] or 0)
-    if main is not None and not main.is_main and main not in back.goes:
+    if (
+        back.may_set_main
+        and main is not None
+        and not main.is_main
+        and main not in back.goes
+    ):
         back.main = main.pk
     return back
 
@@ -115,7 +129,7 @@ def put_pictures_back(product: Product, back: PicturesBack) -> None:
             image.set_current_language(language)
             image.alt_text = text
         image.save()
-    for each in back.comes:
+    for each in sorted(back.comes, key=lambda each: each["sort_order"] or 0):
         image = ProductImage(
             product=product,
             image=each["image"],
@@ -125,11 +139,14 @@ def put_pictures_back(product: Product, back: PicturesBack) -> None:
         for language, text in each["alts"].items():
             image.set_current_language(language)
             image.alt_text = text
-        image.is_main = each["is_main"]
+        image.is_main = each["is_main"] and back.may_set_main
         image.save()
-        ProductImage.objects.filter(pk=image.pk).update(
-            sort_order=each["sort_order"]
-        )
+        # In its own place, before what has it now.
+        place = each["sort_order"] or 0
+        product.images.filter(sort_order__gte=place).exclude(
+            pk=image.pk
+        ).update(sort_order=F("sort_order") + 1)
+        ProductImage.objects.filter(pk=image.pk).update(sort_order=place)
     left = product.images.order_by(*ORDERED_IMAGES)
     main = (
         left.filter(pk=back.main).first()

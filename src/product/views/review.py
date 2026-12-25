@@ -18,6 +18,7 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.filters.camel_case_ordering import ActionOrdering
 from core.store_settings import store_setting
+from product import review_answers
 from product.filters.review import ProductReviewFilter
 from product.managers.review import purchase_items
 from product.models.review import ProductReview
@@ -28,6 +29,7 @@ from product.serializers.review import (
     ProductReviewWriteSerializer,
 )
 from tenant.features import feature_gates
+from tenant.membership import is_store_staff
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -120,6 +122,14 @@ class ProductReviewViewSet(BaseModelViewSet):
             *(gate() for gate in feature_gates("product_reviews")),
             *super().get_permissions(),
         ]
+
+    def get_object_for_update(self):
+        """A customer's edit takes their account and all their reviews before
+        this one: turning the notice of an answer on can write those too."""
+        user = self.request.user
+        if user.is_authenticated and not is_store_staff(user):
+            review_answers.lock_customer(user.pk)
+        return super().get_object_for_update()
 
     def perform_create(self, serializer):
         product = serializer.validated_data["product"]

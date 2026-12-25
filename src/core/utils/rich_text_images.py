@@ -55,7 +55,11 @@ def media_name(src: str) -> str | None:
     from local storage either way.
     """
     prefix = f"{urlsplit(settings.MEDIA_URL).path}{connection.schema_name}/"
-    path = unquote(urlsplit(src).path)
+    try:
+        path = unquote(urlsplit(src).path)
+    except ValueError:
+        # No address: a bracket that opens no IPv6 host, for example.
+        return None
     if not path.startswith(prefix) or len(path) == len(prefix):
         return None
     return path[len(prefix) :]

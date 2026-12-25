@@ -56,6 +56,8 @@ class Checked:
     is_left_out: bool = False
     #: The pictures it names, when they change something.
     pictures: list[Picture] = field(default_factory=list)
+    #: ``pictures.seen`` of the product, with those.
+    pictures_seen: dict[str, Any] | None = None
     #: Whether the change can send a price-drop or back-in-stock alert.
     alerts: bool = False
     #: Whether it sets a stock without saying what it was at the export, so the

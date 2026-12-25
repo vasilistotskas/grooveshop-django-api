@@ -11,19 +11,19 @@ is dropped and GPS is stripped), the BoxNow locker catalogue fetch
 (`src/shipping_boxnow/catalogue.py`) and the pictures of a product import
 (`src/product/catalogue/fetching.py`, [`catalogue-files.md`](catalogue-files.md)).
 `check_url(url)` is the part that needs no network (scheme, port, credentials, a host at
-all): the import's preview asks it, so that an address that can never be opened is an error
-before anything is applied.
+all): the import's preview asks it, so that who uploads the file reads of an address that can
+never be opened before anything is applied.
 
 ## The rules
 
 | Rule | How |
 |---|---|
 | `http` or `https`, port 80 or 443 only, no `user:password@` | `ALLOWED_SCHEMES`, `ALLOWED_PORTS`, checked on the first URL and on every redirect target |
-| Every address the host resolves to is public | `is_public_address`: `ipaddress.ip_address(...).is_global` and not multicast (`is_global` alone lets `224.0.0.0/4` through); an IPv4-mapped IPv6 address (`::ffff:10.0.0.1`) and the NAT64 well-known prefix (`64:ff9b::/96`, RFC 6052: the IPv4 address is the last 32 bits) are judged by the IPv4 address they carry; the IPv4-compatible `::/96` (RFC 4291, deprecated) and IPv4-translated `::ffff:0:0:0/96` (RFC 2765, obsoleted by RFC 7915) are refused, because `ipaddress` calls them global; 6to4, Teredo and the local-use NAT64 `64:ff9b:1::/48` are already not `is_global`. One refused answer refuses the host |
+| Every address the host resolves to is public | `is_public_address`: `ipaddress.ip_address(...).is_global` and not multicast (`is_global` alone lets `224.0.0.0/4` through); an IPv4-mapped IPv6 address (`::ffff:10.0.0.1`) and the NAT64 well-known prefix (`64:ff9b::/96`, RFC 6052: the IPv4 address is the last 32 bits) are judged by the IPv4 address they carry; any other IPv6 address has to be in `2000::/3`, all that IANA has given out as global unicast, because `ipaddress` calls more global (the IPv4-compatible `::/96`, the IPv4-translated `::ffff:0:0:0/96`, the old site-local `fec0::/10`, the segment identifiers `5f00::/16`); 6to4 and Teredo within it are not `is_global`. One refused answer refuses the host |
 | No DNS rebinding | The host is resolved ONCE per hop and the connection goes to that checked address, never to the name again. A second answer is never asked for |
 | Hostname kept for TLS and `Host` | The connection (`urllib3.connection.HTTPSConnection`, used directly: one request per connection needs no pool) is built on the IP with `server_hostname` set to the hostname (SNI) and `cert_reqs="CERT_REQUIRED"`, and the request carries `Host: <hostname>` (urllib3 advanced usage, "Custom SNI Hostname"). `assert_hostname` is deliberately not set: it makes urllib3 switch `check_hostname` off and match the name itself, raising its own `CertificateError`, a `ValueError`. With `server_hostname` alone `ssl` checks the certificate against the SNI name and raises `SSLCertVerificationError`: one verification path, one exception. The name is converted once to ASCII (IDNA, `bücher.de` becomes `xn--bcher-kva.de`) and that one name is resolved, sent as SNI, checked against the certificate and written in `Host`. A certificate that does not match is a permanent error |
 | At most 3 redirects, each re-checked | `MAX_REDIRECTS`; the `Location` is joined to the current URL and goes through the same checks, so a redirect to `10.0.0.5` or `169.254.169.254` is refused before any connection |
-| 5 s connect, 15 s per read, 30 s in all | `CONNECT_TIMEOUT`, `READ_TIMEOUT`, `TOTAL_TIMEOUT`: one deadline for the whole fetch, redirects and the DNS lookups included (`getaddrinfo` has no timeout and runs before the watchdog can arm, so it runs on a thread that is waited for no longer than the time left; a slow answer is a `FetchTimeoutError`). A socket timeout limits one `recv`, so a host sending a byte every 14 s would never trip it, in the headers or the body: `_Watchdog` (a `threading.Timer`) shuts the socket down at the deadline, which makes the blocked read return at once, and a body that ends because of it is a `FetchTimeoutError`, never a short success |
+| 5 s connect, 15 s per read, 30 s in all | `CONNECT_TIMEOUT`, `READ_TIMEOUT`, `TOTAL_TIMEOUT`: one deadline for the whole fetch, redirects and the DNS lookups included (`getaddrinfo` has no timeout and runs before the watchdog can arm, so it runs on a thread that is waited for no longer than the time left; a slow answer is a `FetchTimeoutError`). The read timeout is set on the connection, as urllib3 sets the connection's on the socket with each request. A socket timeout limits one `recv`, so a host sending a byte every 14 s would never trip it, in the headers or the body: `_Watchdog` (a `threading.Timer`) shuts the socket down at the deadline, which makes the blocked read return at once, and a body that ends because of it is a `FetchTimeoutError`, never a short success |
 | A byte cap | `max_bytes` is the caller's. A `Content-Length` over it is refused before a byte is read (`core.utils.sizes.parse_size`: a length too long to be a number is over every cap, and one that is no number is ignored, since the count below still holds; `http.client` itself raises `ValueError` for more than 4300 digits, which `_get` turns into `ResponseTooLargeError`), and the body is counted as it streams (after content decoding, so a compressed body cannot slip past) |
 
 A fragment is never sent, a query with no path is sent after a `/` (`GET /?img=1`), and a request target is percent-encoded (`TARGET_SAFE`
@@ -44,7 +44,10 @@ The failures are typed for `src/core/retry.py`:
   (`ssl.SSLCertVerificationError` anywhere in the cause chain, and nothing
   else: a handshake that broke off or a protocol error is retried) and an
   unresolvable host.
-- Retryable: `FetchTemporaryError` is a `ConnectionError` (refused or reset
+- `FetchError.received` is how much of the body came before it failed, for a caller that
+  counts what it downloads.
+- Retryable: `FetchBusyError` (429, 503) is a `FetchTemporaryError` that asks for a pause.
+  `FetchTemporaryError` is a `ConnectionError` (refused or reset
   connection, a 5xx, 408, 429, a temporary DNS failure) and `FetchTimeoutError`
   is a `TimeoutError`, so a task with `autoretry_for=TRANSIENT_ERRORS` retries
   exactly these.

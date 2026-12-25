@@ -29,6 +29,8 @@ tags and pictures. It also reads the export of a WooCommerce shop as it is.
 | `src/product/catalogue/pictures.py` | what a row says of a product's pictures, and what is wrong with it |
 | `src/product/catalogue/fetching.py` | fetching the pictures, after the rows |
 | `src/product/catalogue/purging.py` | what goes when an import's week is over |
+| `src/product/catalogue/pauses.py` | the sites that are left alone for a while |
+| `src/product/catalogue/arranging.py` | the pictures of a product in their places, beside what someone did since the check |
 | `src/product/catalogue/given_back.py` | the files an import gives back: the rows with errors, what was not applied, the values from before |
 | `src/product/catalogue/undoing.py` | the undo of an import: what a row gives back, removes or leaves |
 | `src/product/catalogue/undoing_names.py` | the names and the titles of groups that an undo takes back |
@@ -233,7 +235,7 @@ did in between counts; and Apply touches only the columns that the preview showe
 | gave a group of the store a new title | gives the old one back while it still has the new one |
 | added a picture | removes it, unless someone changed its text since |
 | replaced a picture | brings it back, with its texts and its place, while its file is there: the row names it (`pictures_before`), so the sweep of unused files leaves it |
-| changed the text of a picture, or which is the main one | gives the old one back while it still has the new one |
+| changed the text of a picture, or which is the main one | gives the old one back while it still has the new one, or the main one is still the one the import set |
 
 - **Removed, not soft-deleted.** A soft-deleted product keeps its code, so the corrected
   file would be refused for its own products. Its history keeps a last row.
@@ -467,19 +469,30 @@ after, how many are to be fetched and from which sites.
   another product. A file of another store is an outside address.
 - A picture that the product has from the same address (`ProductImage.source_url`) is not
   fetched, unless "Fetch the pictures again" is ticked: then one that changed at its source
-  takes the place of the old one. The same bytes (`source_sha256`) are kept once.
+  takes the place of the old one, with its texts where the row gives none. The same bytes (`source_sha256`) are kept once.
 - An empty cell changes nothing, and neither column can be emptied with `#CLEAR`. A text
-  without its picture, one address twice, and an address that can never be opened (another
-  scheme or port, a password in it) are errors of the row; a new picture without a text is a
-  warning.
+  without its picture and one address twice are errors of the row. An address that can never
+  be opened (another scheme or port, a password in it) costs that picture alone, with a
+  warning, as does a new picture without a text.
+- **What someone does to the pictures after the check stays**, as in every other column, also
+  when a missing one is tried again days later. The row keeps what the check saw
+  (`pictures_seen`): a picture added since, a text written since and another main one chosen
+  since are left, and the row says so.
 
 **After the rows.** `apply_catalogue_import` goes on with `fetching.go_on` once every row
 is done. Each picture is a `CatalogueImportPicture` (WAITING, ADDED, THERE or FAILED with
 the reason) and one short transaction: the download and the work on the image are outside
 it, and in it the import must still go on and the product is locked and looked at again. So
 a worker that died, a message twice or a deploy goes on at the next one. A failure that may
-pass (a timeout, a 503) is tried once more, after the others. One that fails, fails alone.
-When a row has no more to wait for, `_arrange` puts its pictures in their places.
+pass (a timeout) is tried once more, after the others. Each try is counted before its work
+begins, so a picture whose work ends the worker or the task's time fails after the second,
+and the others come. One that fails, fails alone. When a row has no more to wait for,
+`arranging.Arrangement` puts its pictures in their places.
+
+**A site that asks for fewer requests** (429, 503), or that does not answer
+`pauses.FAILURES` times in a row, gets a pause: its pictures wait, a longer time each time
+(`pauses.PAUSES`), and the others go on. Any answer, a 404 too, ends the count. After the
+last pause its pictures fail and the page says so.
 
 **"Try the missing pictures again"** on the page fetches those that failed and those that a
 stop left, while the rows are there and until an undo.
@@ -487,7 +500,7 @@ stop left, while the rows are there and until an undo.
 **The turn.** One store fetches at a time on the platform (`fetching.TURN`, an advisory
 lock like the check's, and another one, so no check waits for pictures): a decoded photo
 takes as much memory as a check, under the same ceiling, and downloads must not hold every
-worker process. A store fetches for `CHUNK_SECONDS`, then leaves the turn for `PAUSE`, and
+worker process. A store fetches for `CHUNK_SECONDS`, the clock looked at after each picture, then leaves the turn for `PAUSE`, and
 one that waits asks more often than that (`TURN_AGAIN_AFTER`).
 
 **An address that someone else chose** is only ever opened by
@@ -500,7 +513,8 @@ since it can carry a key.
 |---|---|
 | new pictures in a row | `CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW`, 10; more is an error of the row |
 | new pictures in a file | `CATALOGUE_IMPORT_MAX_PICTURES`, 20,000; more refuses the file |
-| all pictures of an import, as stored | `CATALOGUE_IMPORT_MAX_PICTURES_BYTES`, 2 GB; the rest fail and say so |
+| all that an import downloads | `CATALOGUE_IMPORT_MAX_PICTURES_BYTES`, 2 GB, also what was no picture, was there already or was cut off, and over all tries; the rest fail and say so |
+| the media volume, which all stores share | with less than `CATALOGUE_IMPORT_MIN_FREE_PERCENT`, 15%, of it free an import stores no more; asked before each picture, and an error in the log tells the operators |
 | at once, and of one site | `CATALOGUE_IMPORT_PICTURES_AT_ONCE`, 4, and `_AT_ONCE_OF_SITE`, 2 |
 | one picture | the rule of every upload ([`image-uploads.md`](image-uploads.md)): JPEG, PNG, WebP or AVIF by its content, shrunk when too large, without a GPS position. No SVG from outside |
 

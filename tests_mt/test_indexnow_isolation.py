@@ -40,8 +40,13 @@ def _product(tenant):
 
 
 def _queued(tenant) -> list[str]:
+    """The waiting pages, less the category the product factory brings."""
     with tenant_context(tenant):
-        return list(PendingUrl.objects.values_list("path", flat=True))
+        return list(
+            PendingUrl.objects.exclude(
+                path__startswith="/products/category/"
+            ).values_list("path", flat=True)
+        )
 
 
 @pytest.fixture

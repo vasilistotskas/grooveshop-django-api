@@ -165,12 +165,16 @@ class TestWorkingCopies:
     def test_a_page_that_is_not_released_yet_can_be_previewed(self, released):
         response = preview(
             released,
-            {"page:about": copy_of(("b", section("banner@1", {"text": "Hi"})))},
-            page="about",
+            {
+                "page:our-story": copy_of(
+                    ("b", section("banner@1", {"text": "Hi"}))
+                )
+            },
+            page="our-story",
         )
 
         assert response.status_code == status.HTTP_200_OK
-        assert response.json()["page"]["key"] == "page:about"
+        assert response.json()["page"]["key"] == "page:our-story"
         assert response.json()["theme"]["version"] == 1
 
     def test_a_store_page_wins_over_the_fixed_type_of_the_same_name(
@@ -320,11 +324,11 @@ class TestRefusing:
         bad = copy_of(("a", section("hero@2", {"nope": 1})))
 
         response = preview(
-            released, {HOME: bad, "page:about": bad, "bad key": bad}
+            released, {HOME: bad, "page:our-story": bad, "bad key": bad}
         )
 
         documents = {e["document"] for e in response.json()["errors"]}
-        assert documents == {HOME, "page:about", "bad key"}
+        assert documents == {HOME, "page:our-story", "bad key"}
 
     def test_an_unknown_page_is_a_404(self, released):
         response = preview(released, page="nowhere")
@@ -337,7 +341,7 @@ class TestRefusing:
         one = copy_of(("a", hero()))
 
         assert preview(released, {HOME: one}).status_code == status.HTTP_200_OK
-        response = preview(released, {HOME: one, "page:about": one})
+        response = preview(released, {HOME: one, "page:our-story": one})
 
         assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert response.json()["errors"][0]["code"] == "too_many_documents"

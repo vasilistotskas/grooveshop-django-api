@@ -103,14 +103,14 @@ def test_page_text_follows_every_release_path(
     path_name, admin, tenant, pinned_fake, features_on
 ):
     if path_name == "publish":
-        doc = _save(admin, "page:about", "About Hero", seo_title="About")
+        doc = _save(admin, "page:our-story", "About Hero", seo_title="About")
         _publish(admin, doc)
         row = BuilderPageText.objects.get(
-            document_key="page:about", language_code="el"
+            document_key="page:our-story", language_code="el"
         )
         assert row.title == "About"
         assert row.body == "About Hero"
-        assert row.name == "about"
+        assert row.name == "our-story"
         assert row.source == "page"
 
     elif path_name == "publish_version":

@@ -117,7 +117,7 @@
 
 /* allauth's pages and the OAuth consent on a store's API host
    (core/templates/allauth/). The store's colour arrives as --brand and
-   --brand-dark on <html>; the page follows the visitor's colour scheme. */
+   --brand-dark on <html>, the text that reads on it as --on-brand; the page follows the visitor's colour scheme. */
 @layer components {
   .account-page {
     @apply min-h-screen bg-base-50 px-4 py-10 font-sans text-base-900 antialiased;
@@ -217,7 +217,8 @@
   }
   .account-btn-primary {
     background-color: var(--brand);
-    @apply border border-transparent text-white;
+    color: var(--on-brand);
+    @apply border border-transparent;
   }
   .account-btn-primary:hover {
     background-color: var(--brand-dark);

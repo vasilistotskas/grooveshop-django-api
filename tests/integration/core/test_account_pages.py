@@ -83,7 +83,21 @@ class TestSignInPage:
     def test_wears_the_store_colour(self, _primary, client, bind_tenant):
         bind_tenant(_store())
         html = client.get("/accounts/login/").content.decode()
-        assert "--brand: #0f766e; --brand-dark: #115e59" in html
+        assert (
+            "--brand: #0f766e; --brand-dark: #115e59; --on-brand: #ffffff"
+            in html
+        )
+
+    @mock.patch(
+        "tenant.credentials._branded_primary",
+        return_value=("#facc15", "#facc15"),
+    )
+    def test_the_button_text_reads_on_a_light_colour(
+        self, _primary, client, bind_tenant
+    ):
+        bind_tenant(_store())
+        html = client.get("/accounts/login/").content.decode()
+        assert "--on-brand: #171717" in html
 
     @UNBRANDED
     def test_shows_the_store_logo(self, _primary, client, bind_tenant):

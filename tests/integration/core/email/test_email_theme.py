@@ -32,7 +32,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.template.loader import render_to_string
 
-from builder import seeding
+from builder import contrast, seeding
 from builder.factories import (
     BuilderDocumentFactory,
     BuilderReleaseFactory,
@@ -176,11 +176,24 @@ class TestRenderedOutput:
         assert "email-wrapper" in html, "did not render through the base"
 
 
-ORIGINAL_PALETTE = {
+#: The values of the old ``:root`` block, byte for byte.
+ORIGINAL_COLOURS = {
     "primary": "#2563eb",
     "primary_dark": "#1e40af",
     "secondary": "#10b981",
+    "secondary_dark": "#059669",
     "header": "#97b7ff",
+}
+#: With the text on each: white reads on the blue and the body text on the
+#: header, as they always had; white was 2.54:1 on the green.
+ORIGINAL_PALETTE = {
+    **ORIGINAL_COLOURS,
+    "on_primary": "#ffffff",
+    "on_secondary": "#171717",
+    "on_header": "#333333",
+}
+GREEN = {
+    key: value for key, value in ORIGINAL_PALETTE.items() if "secondary" in key
 }
 
 #: The primary scale of ``ekfyseosfyteias``, the one production store that
@@ -231,13 +244,12 @@ class TestThemeResolution:
 
     def test_defaults_are_literal_hex(self):
         theme = tenant_email_theme()
-        assert set(theme) == {"primary", "primary_dark", "secondary", "header"}
+        assert set(theme) == set(ORIGINAL_PALETTE)
         for key, value in theme.items():
             assert value.startswith("#"), f"{key} is not hex: {value!r}"
 
     def test_platform_defaults_are_the_original_palette(self):
-        """The values of the old ``:root`` block, byte for byte."""
-        assert _DEFAULT_EMAIL_THEME == ORIGINAL_PALETTE
+        assert _DEFAULT_EMAIL_THEME == ORIGINAL_COLOURS
 
     def test_primary_scale_drives_the_palette(self, store):
         _release_theme(
@@ -245,24 +257,46 @@ class TestThemeResolution:
         )
 
         assert tenant_email_theme() == {
+            **GREEN,
             "primary": "#123456",
             "primary_dark": "#0a1b2c",
-            "secondary": ORIGINAL_PALETTE["secondary"],
+            "on_primary": "#ffffff",
             "header": "#123456",
+            "on_header": "#ffffff",
         }
 
-    def test_the_store_that_chose_its_scale_keeps_its_colours(self, store):
-        """ekfyseosfyteias: shades 600 and 700 of its sage scale."""
+    def test_a_sage_brand_gets_dark_text(self, store):
+        """ekfyseosfyteias: shades 600 and 700 of its scale. White is 3.65:1
+        on the sage, and ink does not read on its 700, so the button gets
+        lighter under the pointer instead."""
         _release_theme(
             {**_default_primary_scale(), "600": FYTEIA_600, "700": FYTEIA_700}
         )
 
         assert tenant_email_theme() == {
+            **GREEN,
             "primary": FYTEIA_600,
-            "primary_dark": FYTEIA_700,
-            "secondary": ORIGINAL_PALETTE["secondary"],
+            "primary_dark": "#929c82",
+            "on_primary": "#171717",
             "header": FYTEIA_600,
+            "on_header": "#171717",
         }
+
+    @pytest.mark.parametrize(
+        "brand", ["#facc15", "#ffffff", "#b3694b", "#0a0a0a", "#7f8a6c"]
+    )
+    def test_the_text_reads_on_any_brand(self, store, brand):
+        _release_theme({**_default_primary_scale(), "600": brand, "700": brand})
+
+        theme = tenant_email_theme()
+
+        assert theme["primary"] == theme["header"] == brand
+        for text, fill in (
+            ("on_primary", "primary"),
+            ("on_primary", "primary_dark"),
+            ("on_header", "header"),
+        ):
+            assert contrast.ratio(theme[text], theme[fill]) >= 4.5
 
     def test_accent_and_status_colours_are_not_read(self, store):
         """What an unchanged store paints depends on its design, which the
@@ -439,6 +473,9 @@ class TestRenderedMailWearsTheStoresColours:
         )
 
         assert f"background-color: {FYTEIA_600}" in html
-        assert f"background-color: {FYTEIA_700}" in html
+        assert "background-color: #929c82" in html
+        assert "color: #171717 !important;" in html
+        assert "color: #ffffff !important;" not in html
+        assert 'font-weight: 700; color: #171717;">' in html
         assert ORIGINAL_PALETTE["primary"] not in html
         assert ORIGINAL_PALETTE["header"] not in html

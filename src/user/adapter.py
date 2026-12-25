@@ -20,6 +20,7 @@ from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
+from user.models.account import UserAccount
 from user.services import mailbox_proof
 from user.signup_form import record_marketing_refusal
 lazy from user import tasks
@@ -30,6 +31,7 @@ logger = logging.getLogger(__name__)
 class UserAccountAdapter(DefaultAccountAdapter):
     def save_user(self, request, user, form, commit=True):
         user = super().save_user(request, user, form, commit=False)
+        assert isinstance(user, UserAccount)
         user.language_code = resolve_request_language(request)
         if commit:
             user.save()

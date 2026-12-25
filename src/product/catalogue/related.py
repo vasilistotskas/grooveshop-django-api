@@ -12,8 +12,10 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
+from parler.models import TranslatableModel
 
 from admin.search import fold
+from core.utils.translations import parler_options
 from product.catalogue import cells, groups
 from product.catalogue.cells import CellError, Name, Ref
 from product.catalogue.checked import CLEAR, Checked
@@ -51,13 +53,21 @@ RELATED = (CATEGORY, BRAND, TAGS, ATTRIBUTES)
 COLUMNS_OF_OTHERS = frozenset({*RELATED, *HIGHLIGHTS, *TITLES, GROUP})
 
 
-def _translated_field(model: Any, name: str) -> models.Field:
-    return model._parler_meta.root_model._meta.get_field(name)
+def _field_of(model: type[models.Model], name: str) -> models.Field:
+    field = model._meta.get_field(name)
+    assert isinstance(field, models.Field)
+    return field
+
+
+def _translated_field(
+    model: type[TranslatableModel], name: str
+) -> models.Field:
+    return _field_of(parler_options(model).root_model, name)
 
 
 #: What the name of a new row of each kind is held to.
 _NAMED = {
-    CatalogueNameKind.BRAND: Brand._meta.get_field("name"),
+    CatalogueNameKind.BRAND: _field_of(Brand, "name"),
     CatalogueNameKind.TAG: _translated_field(Tag, "label"),
     CatalogueNameKind.CATEGORY: _translated_field(ProductCategory, "name"),
     CatalogueNameKind.ATTRIBUTE: _translated_field(Attribute, "name"),

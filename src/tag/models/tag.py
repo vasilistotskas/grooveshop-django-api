@@ -4,10 +4,12 @@ from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from parler.models import TranslatableModel, TranslatedFields
 
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
 from tag.managers import TagManager
+lazy from tag.models.tagged_item import TaggedItem
 
 
 class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
@@ -23,6 +25,7 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     )
 
     objects: TagManager = TagManager()
+    taggeditem_set: RelatedManager[TaggedItem]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Tag")

@@ -103,6 +103,11 @@ class CatalogueImport(models.Model):
     applied_by = StaffActor()
     applied_at = models.DateTimeField(_("Applied at"), null=True, blank=True)
 
+    #: The default manager of ``CatalogueImportRow``, narrowed to its rows.
+    rows: models.Manager[CatalogueImportRow, CatalogueImportRowQuerySet]
+    #: The same of ``CatalogueImportName``.
+    names: models.Manager[CatalogueImportName, CatalogueImportNameQuerySet]
+
     class Meta(TypedModelMeta):
         verbose_name = _("Catalogue import")
         verbose_name_plural = _("Catalogue imports")

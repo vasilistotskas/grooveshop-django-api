@@ -19,7 +19,7 @@ import xml.dom.minidom
 import xml.etree.ElementTree as ET
 
 from django.conf import settings
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.contenttypes.fields import GenericRelation
 from django.db import models
 from django.db.models import QuerySet
@@ -77,9 +77,7 @@ def over_export_limit(request: HttpRequest, queryset: QuerySet) -> bool:
     return True
 
 
-class ExportActionMixin:
-    model = None
-
+class ExportActionMixin(admin.ModelAdmin):
     # Field names never written to CSV/XML exports: secrets and private data
     # that must not leak into a downloadable file (e.g. the User password
     # hash, ``private_metadata`` from MetaDataModel). Subclasses may extend
@@ -225,6 +223,7 @@ class ExportActionMixin:
         obj_element: ET.Element,
         translated_field_names: list,
     ):
+        assert isinstance(obj, TranslatableModel)
         translations_element = ET.SubElement(obj_element, "translations")
         for lang_code, _lang_name in settings.LANGUAGES:
             try:

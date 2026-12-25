@@ -19682,6 +19682,9 @@ msgstr "Ο τίτλος που δείχνουν οι μηχανές αναζήτ
 msgid "The title shown in Google Merchant Center and the other product feeds instead of the product name. Up to 150 characters. Empty → the product name is used."
 msgstr "Ο τίτλος που εμφανίζεται στο Google Merchant Center και στα άλλα feeds προϊόντων αντί για το όνομα του προϊόντος. Έως 150 χαρακτήρες. Κενό → χρησιμοποιείται το όνομα του προϊόντος."
 
+msgid "The token of the confirmation email's link."
+msgstr "Το token από τον σύνδεσμο του email επιβεβαίωσης."
+
 msgid "The topic has no subscribers who may get it."
 msgstr "Το θέμα δεν έχει συνδρομητές που μπορούν να τη λάβουν."
 

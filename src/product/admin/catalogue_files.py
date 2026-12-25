@@ -8,7 +8,7 @@ from urllib.parse import urlsplit
 
 from django import forms, urls
 from django.conf import settings
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.options import IncorrectLookupParameters
 from django.core.files.uploadedfile import UploadedFile
@@ -119,7 +119,7 @@ class ImportCatalogueForm(forms.Form):
         return upload
 
 
-class CatalogueFilesMixin:
+class CatalogueFilesMixin(admin.ModelAdmin):
     """The product admin's exports and its import."""
 
     #: Its page is read with GET; its POST only uploads.

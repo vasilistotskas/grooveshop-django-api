@@ -31,6 +31,7 @@ from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_save
+from django.dispatch import Signal
 
 from builder.data_sources import ANY
 from builder.models import BuilderReference, ReferenceKind
@@ -267,7 +268,7 @@ def _skip(kwargs: dict) -> bool:
     return bool(fields and set(fields) <= _IGNORED_UPDATE_FIELDS)
 
 
-_connections: list[tuple[object, object, str]] = []
+_connections: list[tuple[Signal, object, str]] = []
 
 
 def _connect(signal, receiver, sender, uid: str) -> None:

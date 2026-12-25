@@ -16,6 +16,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import connection, transaction
 from django.http import Http404
 from django.utils.translation import gettext
+from simple_history.utils import get_history_manager_for_model
 
 from texts import storefront
 from texts.models import TextOverride, TextSurface
@@ -164,9 +165,11 @@ def restore_text(user, *, history_id: int) -> str:
     Returns the language restored.
     """
     require_change_permission(user)
-    entry = TextOverride.history.filter(
-        history_id=history_id, surface=TextSurface.STOREFRONT
-    ).first()
+    entry = (
+        get_history_manager_for_model(TextOverride)
+        .filter(history_id=history_id, surface=TextSurface.STOREFRONT)
+        .first()
+    )
     if entry is None:
         raise Http404
     row = TextOverride.objects.filter(

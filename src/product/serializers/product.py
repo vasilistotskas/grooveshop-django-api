@@ -23,6 +23,7 @@ from core.api.serializers import MeasurementSerializerField
 from core.api.url_field import WebURLField
 from core.utils.sanitize import has_visible_content
 from core.utils.serializers import TranslatedFieldExtended
+from core.utils.translations import parler_options
 from loyalty.services import LoyaltyService, PointsRates
 from product import safety
 from product.enum.review import RateEnum
@@ -40,7 +41,7 @@ from videos.serializers import EmbeddedVideosMixin
 SAFETY_TRANSLATED_FIELDS = ("safety_information",)
 PRODUCT_TRANSLATED_FIELDS = tuple(
     name
-    for name in Product._parler_meta.get_all_fields()
+    for name in parler_options(Product).get_all_fields()
     if name not in SAFETY_TRANSLATED_FIELDS
 )
 
@@ -124,7 +125,7 @@ class EffectivePriceFieldsSerializer(serializers.Serializer):
 
 
 #: The database range of ``Product.stock``, the bounds its column enforces.
-_STOCK_FIELD = Product._meta.get_field("stock")
+_STOCK_FIELD = Product.stock.field
 _STOCK_RANGE = connection.ops.integer_field_range(
     _STOCK_FIELD.get_internal_type()
 )

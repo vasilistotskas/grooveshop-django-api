@@ -74,7 +74,7 @@ def purge_expired_auth_tokens() -> int:
     there is no setting. Knox lives in the store schemas only: a schema
     without its table (public) has none to purge.
     """
-    deleted = delete_in_batches(Token.objects.expired())
+    deleted = delete_in_batches(Token.objects.all().expired())
     token_model = get_token_model()
     if token_model._meta.db_table in connection.introspection.table_names():
         deleted += delete_in_batches(

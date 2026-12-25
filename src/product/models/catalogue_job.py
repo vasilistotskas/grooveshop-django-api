@@ -18,6 +18,7 @@ from product.enum.catalogue import (
 )
 from tenant.staff_actors import StaffActor
 from tenant.storage import TenantPrivateFileSystemStorage
+lazy from product.models.catalogue_import import CatalogueImport
 
 #: Uploading a file, seeing what it would change, and applying it.
 IMPORT_PERMISSION = "product.import_catalogue"
@@ -123,6 +124,8 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
     expires_at = models.DateTimeField(_("Expires At"), null=True, blank=True)
 
     objects = CatalogueJobQuerySet.as_manager()
+    #: Only of an import.
+    catalogue_import: CatalogueImport
 
     class Meta(TypedModelMeta):
         verbose_name = _("Catalogue file")

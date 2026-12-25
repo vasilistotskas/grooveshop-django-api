@@ -132,7 +132,7 @@ class ProductImageWriteSerializer(
     # could serve (the size and pixel rules are the shared ones).
     image = ServableImageField(
         formats=PRODUCT_IMAGE_FORMATS,
-        label=ProductImage._meta.get_field("image").verbose_name,
+        label=ProductImage.image.field.verbose_name,
     )
     translations = TranslatedFieldsFieldExtend(shared_model=ProductImage)
 

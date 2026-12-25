@@ -52,9 +52,7 @@ logger = logging.getLogger(__name__)
 
 _MICROS_PER_SECOND = 1_000_000
 _LOG_PREFIX = "google_ads_dm"
-_REQUEST_ID_MAX_LENGTH = GoogleAdsDmEventLog._meta.get_field(
-    "request_id"
-).max_length
+_REQUEST_ID_MAX_LENGTH = GoogleAdsDmEventLog.request_id.field.max_length
 # ``error_message`` is a TextField, so the database sets no bound on Google's
 # text: one request carries one event, which has few violations, and the
 # bound keeps a verbose answer from filling the row.

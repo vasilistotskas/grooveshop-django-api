@@ -50,7 +50,7 @@ def make_names(this: CatalogueImport) -> bool:
     """Make the next names of an import, for as long as it goes on. Returns
     whether there were any. One that cannot be made is left, and the rows
     that need it say so."""
-    waiting = list(this.names.waiting().values_list("pk", flat=True))
+    waiting = list(this.names.all().waiting().values_list("pk", flat=True))
     known = Known()
     for pk in waiting[:MAKE_CHUNK]:
         try:
@@ -58,7 +58,8 @@ def make_names(this: CatalogueImport) -> bool:
                 if not locks.goes_on(this):
                     break
                 entry = (
-                    CatalogueImportName.objects.waiting()
+                    CatalogueImportName.objects.all()
+                    .waiting()
                     .select_for_update()
                     .filter(pk=pk)
                     .first()
@@ -86,7 +87,7 @@ def make_names(this: CatalogueImport) -> bool:
 
 
 def _leave(pk: int) -> None:
-    CatalogueImportName.objects.waiting().filter(pk=pk).update(
+    CatalogueImportName.objects.all().waiting().filter(pk=pk).update(
         state=CatalogueNameState.LEFT
     )
 

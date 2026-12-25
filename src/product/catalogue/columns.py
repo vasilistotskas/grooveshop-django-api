@@ -16,6 +16,7 @@ from django.conf import settings
 from django.utils.translation import gettext, gettext_noop
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
+from measurement.measures import Weight
 
 from product.catalogue import cells
 from product.catalogue.cells import CellKind
@@ -74,6 +75,13 @@ def _text(field: str) -> Callable[[Row, str], str]:
 def price_with_vat(net: Decimal, rate: Decimal) -> Decimal:
     """What a price without VAT is with it, to the cent."""
     return (net * (100 + rate) / 100).quantize(_CENT, rounding=ROUND_HALF_UP)
+
+
+def _weight_kg(row: Row) -> float:
+    weight = row.product.weight
+    # django-stubs reads a MeasurementField as its float column.
+    assert isinstance(weight, Weight)
+    return float(weight.kg)
 
 
 COLUMNS: tuple[Column, ...] = (
@@ -323,7 +331,7 @@ COLUMNS: tuple[Column, ...] = (
         _("Weight (kg)"),
         _("In kilograms, for example 0.25. 0 when it is not known."),
         cells.MEASURE,
-        lambda row: float(row.product.weight.kg),
+        _weight_kg,
     ),
     *(
         Column(

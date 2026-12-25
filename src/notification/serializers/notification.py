@@ -54,3 +54,7 @@ class NotificationSerializer(
             "updated_at",
             "uuid",
         )
+
+
+class NotificationIdsSerializer(serializers.Serializer):
+    ids = serializers.ListField(child=serializers.IntegerField())

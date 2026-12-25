@@ -36,7 +36,7 @@ from typing import Any
 
 from django.apps import apps
 from django.db import connection, transaction
-from django.db.models import Model, ProtectedError, Q
+from django.db.models import Field, Model, ProtectedError, Q
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
 
@@ -534,7 +534,9 @@ def _typed_texts(
 
 def _fit(model: type[Model], name: str, text: str) -> str:
     """``text`` cut to its column: a fake can be longer than the original."""
-    return text[: model._meta.get_field(name).max_length]
+    column = model._meta.get_field(name)
+    assert isinstance(column, Field)
+    return text[: column.max_length]
 
 
 def _scrub_rows(

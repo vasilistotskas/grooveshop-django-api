@@ -20,6 +20,7 @@ from django.db.models import Prefetch
 from parler.models import TranslatableModel
 
 from core.utils.i18n import store_language
+from core.utils.translations import translation_rows
 from product.catalogue import cells
 from product.catalogue.cells import Name, Ref
 from product.catalogue.names import Names
@@ -44,7 +45,7 @@ def translated(row: TranslatableModel, field: str, language: str) -> str:
     return next(
         (
             getattr(text, field) or ""
-            for text in row.translations.all()
+            for text in translation_rows(row).all()
             if text.language_code == language
         ),
         "",

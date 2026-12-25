@@ -65,7 +65,9 @@ def _queue(*paths: str) -> None:
         )
 
 
-def _remember_publication(sender: type, instance: Any, **kwargs) -> None:
+def _remember_publication(
+    sender: type[Product | BlogPost], instance: Any, **kwargs
+) -> None:
     """Before a save that leaves the page unpublished: was it published
     until now? Only that save needs the stored row."""
     setattr(instance, _WAS_PUBLISHED, False)

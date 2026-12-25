@@ -13,6 +13,7 @@ from agent.actions.inputs import locked
 from agent.actions.registry import Action
 from agent.enum import Tier
 from agent.staff import SCOPE_STAFF_REVIEWS_WRITE
+from core.utils.translations import translation_rows
 from product.enum.review import ReviewStatus
 from product.models.review import ProductReview
 
@@ -59,7 +60,8 @@ def review_now(data: dict[str, Any]) -> dict[str, Any]:
         "status": review.status,
         "rate": review.rate,
         "comments": {
-            row.language_code: row.comment for row in review.translations.all()
+            row.language_code: row.comment
+            for row in translation_rows(review).all()
         },
     }
 
@@ -77,7 +79,9 @@ def moderate_review(user: Any, data: dict[str, Any]) -> ProductReview:
 def review_to_read(data: dict[str, Any]) -> list[str]:
     """What the person decides about: they read it before they approve."""
     review = data["review"]
-    comments = [row.comment for row in review.translations.all() if row.comment]
+    comments = [
+        row.comment for row in translation_rows(review).all() if row.comment
+    ]
     return [
         _("Rating: %(stars)s. Now: %(status)s.")
         % {"stars": review.stars, "status": review.get_status_display()},

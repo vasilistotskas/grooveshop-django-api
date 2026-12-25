@@ -1,5 +1,5 @@
-{% load i18n %}<!DOCTYPE html>
-{# The terms of use an order was placed under, as order.confirmation_documents attaches them: the LegalDocumentVersion the order recorded, word for word. The body is sanitised again, its relative links made absolute on the store, before it reaches this template, and is rendered with no network access. #}
+<!DOCTYPE html>
+{# The terms of use an order or a gift card purchase was placed under, as order.confirmation_documents makes them: the LegalDocumentVersion it recorded, word for word. The body is sanitised again, its relative links made absolute on the store, before it reaches this template, and is rendered with no network access. #}
 <html lang="{{ language }}">
 <head>
   <meta charset="UTF-8">
@@ -21,7 +21,7 @@
 </head>
 <body>
   <h1>{{ terms.title }}</h1>
-  <p class="record">{% blocktrans with order_id=order.id placed=order.created_at|date:"SHORT_DATE_FORMAT" %}The terms of use in force when order #{{ order_id }} was placed, on {{ placed }}.{% endblocktrans %}</p>
+  <p class="record">{{ in_force_when }}</p>
   {{ body|safe }}
 </body>
 </html>

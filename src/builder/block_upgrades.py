@@ -132,6 +132,14 @@ class PartsUpgrade:
         return made
 
 
+@dataclass(frozen=True, slots=True)
+class NodeUpgrade:
+    """An upgrade that reads and writes the whole node, its children included,
+    and is given the node's id to derive theirs from."""
+
+    run: Callable[[dict[str, Any], str], dict[str, Any]]
+
+
 def _held(settings: Settings, path: tuple[str, ...]) -> list[Any]:
     """The value at ``path`` as a list of one, or an empty list where the
     settings hold none, so a setting the node does not hold is left out of
@@ -459,13 +467,69 @@ _HERO_PARTS = PartsUpgrade(
     }
 )
 
+
+def _artworks_into_slides(node: dict[str, Any], node_id: str) -> dict[str, Any]:
+    """Version 3 of the hero carousel could hold flat lists instead of slides:
+    the desk's ``artworks``, a phone's own at the same positions in
+    ``mobileArtworks``, and one ``link`` for them all. In version 4 each is a
+    slide of its picture alone, whose primary button holds the link and no
+    label. Where a slide shows, the lists go without one: the shared section
+    drew the slides alone. (webside's own, until storefront #837, drew the
+    lists alone.) The storefront's ``upgradeArtworksIntoSlides``."""
+    kept = dict(node["settings"])
+    desk, phone = (
+        value if isinstance(value, list) else []
+        for value in (
+            kept.pop("artworks", None),
+            kept.pop("mobileArtworks", None),
+        )
+    )
+    link = {"to": kept.pop("link")} if "link" in kept else {}
+    blocks = node.get("blocks") or {}
+    shows = any(not slide.get("disabled") for slide in blocks.values())
+    count = 0 if shows else max(len(desk), len(phone))
+    if count == 0:
+        return {**node, "settings": kept}
+
+    slides: dict[str, Any] = {}
+    for index in range(count):
+        slide_id = static_child_id(node_id, f"slide{index + 1}")
+        picture = {
+            name: held[index]
+            for name, held in (("image", desk), ("mobileImage", phone))
+            if index < len(held)
+        }
+        parts = {
+            static_child_id(slide_id, slot): {"type": type_, "settings": held}
+            for slot, type_, held in (
+                ("primaryButton", "button@1", copy.deepcopy(link)),
+                ("secondaryButton", "button@1", {}),
+                ("image", "image@1", picture),
+            )
+        }
+        slides[slide_id] = {
+            "type": "hero_slide@4",
+            "settings": {},
+            "blocks": parts,
+            "blockOrder": list(parts),
+        }
+    return {
+        **node,
+        "settings": kept,
+        "blocks": {**blocks, **slides},
+        "blockOrder": [*(node.get("blockOrder") or []), *slides],
+    }
+
+
 _SURFACE = {"/surface": "default"}
 _RAIL = {"/surface": "default", "/products/stock": "any"}
 
 
 #: ``{block type: {version: the upgrade to the next one}}``, with the arguments
 #: of each block's ``upgrade`` in the storefront's ``app/blocks/*.block.ts``.
-UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
+UPGRADES: dict[
+    str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade | NodeUpgrade]
+] = {
     "featured_products": {
         1: _product_rail("featured", 8, 24),
         2: _title_into_heading,
@@ -623,6 +687,7 @@ UPGRADES: dict[str, dict[int, Upgrade | SchemaUpgrade | PartsUpgrade]] = {
     "hero_carousel": {
         1: _leave_out_defaults({"/aspect": "wide"}),
         2: _leave_out("/images", "/mobileImages"),
+        3: NodeUpgrade(_artworks_into_slides),
     },
     "image_gallery": {1: _leave_out_defaults(_SURFACE)},
     "location_map": {1: _leave_out_defaults(_SURFACE)},
@@ -649,8 +714,8 @@ def upgrade_node(
     catalogue: Catalogue,
 ) -> dict[str, Any]:
     """*node*, whose id is *node_id*, at the current version of its block,
-    *definition*, in *catalogue*. A step that makes static parts derives their ids from
-    *node_id*. Its older children are left to :func:`upgrade_document`, as the
+    *definition*, in *catalogue*. A step that makes children derives their ids
+    from *node_id*. Its older children are left to :func:`upgrade_document`, as the
     storefront's ``upgradeNode`` leaves them to the walk over the document."""
     current = definition.version
     match = VERSIONED_TYPE.match(node["type"])
@@ -664,7 +729,7 @@ def upgrade_node(
         step = UPGRADES.get(name, {}).get(version)
         if step is None:
             raise NoUpgradePath(f"no upgrade from {name}@{version}")
-        if isinstance(step, PartsUpgrade):
+        if isinstance(step, PartsUpgrade | NodeUpgrade):
             body = step.run(body, node_id)
         elif isinstance(step, SchemaUpgrade):
             body = {

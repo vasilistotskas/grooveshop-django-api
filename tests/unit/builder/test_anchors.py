@@ -97,7 +97,12 @@ def test_the_vectors(case, design):
     catalogue = real_catalogue(design)
     anchor = catalogue.get(case["anchor"])
     assert anchor is not None
-    settings = {"location_map@2": {"address": "Τσιμισκή 100"}}
+    settings = {
+        "location_map@2": {"address": "Τσιμισκή 100"},
+        "products_slider@3": {
+            "products": {"mode": "filter", "ordering": "newest", "limit": 8}
+        },
+    }
     data = document(
         *(
             (node_id, section(type_, settings.get(type_)))
@@ -248,6 +253,74 @@ class TestTemplateAccepts:
             ("/sections/a/type", "section_not_accepted")
         ]
         assert problems(data, "template:home", self.CATALOGUE) == []
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+class TestTheStoresTextsAndMessages:
+    """The pages that show a text of the store (its terms and its privacy
+    policy among them), and those a mail or a payment opens."""
+
+    @pytest.mark.parametrize(
+        ("sections", "code"),
+        [
+            ([], "anchor_missing"),
+            (["text"], "anchor_missing"),
+            (["hidden"], "anchor_hidden"),
+            (["shown", "shown"], "anchor_repeated"),
+            (["shown"], None),
+            (["text", "shown"], None),
+        ],
+    )
+    def test_no_page_of_a_text_is_stored_without_it(
+        self, design, sections, code
+    ):
+        kinds = {
+            "text": section("rich_text@1", {"content": "<p>Κείμενο</p>"}),
+            "shown": section("content_text@1"),
+            "hidden": section("content_text@1", disabled=True),
+        }
+        data = document(
+            *((f"s{i}", kinds[name]) for i, name in enumerate(sections))
+        )
+
+        found = problems(data, "template:content-page", real_catalogue(design))
+
+        assert [c for _path, c in found] == ([code] if code else [])
+
+    @pytest.mark.parametrize(
+        ("type_name", "taken"),
+        [
+            ("rich_text", True),
+            ("faq", True),
+            ("products_slider", False),
+            ("newsletter_signup", False),
+        ],
+    )
+    def test_a_message_takes_the_sections_listed_for_it(
+        self, design, type_name, taken
+    ):
+        catalogue = real_catalogue(design)
+        block = catalogue.get(type_name)
+        assert block is not None
+        data = document(
+            ("message", section("message_result@1")),
+            ("other", section(block.versioned_type)),
+        )
+
+        codes = {
+            c for _path, c in problems(data, "template:message", catalogue)
+        }
+
+        assert ("section_not_accepted" in codes) is not taken
+        # The same section on a page that takes any.
+        assert "section_not_accepted" not in {
+            c
+            for _path, c in problems(
+                document(("other", section(block.versioned_type))),
+                "template:home",
+                catalogue,
+            )
+        }
 
 
 class TestWhereItGoes:
@@ -450,7 +523,13 @@ class TestTheCatalogue:
             "blog-category": "blog_listing",
             "blog-post": "article",
             "contact": "contact_form",
+            "content-page": "content_text",
             "feedback": "feedback_form",
+            "gift-cards": "gift_card_purchase",
+            "loyalty-program": "loyalty_programme",
+            "message": "message_result",
+            "not-found": "not_found",
+            "offers": "offers_listing",
             "product": "product_main",
             "products": "product_listing",
             "products-category": "product_listing",
@@ -458,7 +537,13 @@ class TestTheCatalogue:
             "withdrawal": "withdrawal_form",
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()
-        assert catalogue.templates_anchor_first == {"blog-post", "product"}
+        assert catalogue.templates_anchor_first == {
+            "blog-post",
+            "content-page",
+            "message",
+            "not-found",
+            "product",
+        }
 
     @pytest.mark.parametrize("design", DESIGNS)
     def test_every_default_document_is_valid(self, design):

@@ -570,7 +570,7 @@ def sync_price_records(product_ids: list[int]) -> dict[str, int]:
 
     Queued when something that is not a Product save moves what they show: a
     VAT rate changed or was deleted, or a migration corrected their earlier
-    price (``product`` 0089), which leaves nothing to re-record.
+    price (``product`` 0090), which leaves nothing to re-record.
     """
     documents = offer_sync.refresh_products(product_ids)
     invalidation.mark_surface_stale("products")

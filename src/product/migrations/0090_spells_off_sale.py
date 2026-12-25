@@ -1,6 +1,6 @@
 """Mark the time each product was off sale in its price record.
 
-Until 0088 a spell did not say whether shoppers could open the product, so
+Until 0089 a spell did not say whether shoppers could open the product, so
 the lowest price of the 30 days before a reduction could be one nobody was
 offered. ``HistoricalProduct`` knows: it keeps ``active`` and ``is_deleted``
 for a year, longer than the spells have existed for a product saved since.
@@ -27,7 +27,7 @@ by the one-current-spell constraint and rolls back. One that changes no price
 writes back the announcement it had read: the few milliseconds between its
 plan and its UPDATE are the one gap left.
 
-The reverse is a no-op: 0088's reverse drops the column, and the parts are a
+The reverse is a no-op: 0089's reverse drops the column, and the parts are a
 true record.
 """
 
@@ -199,7 +199,7 @@ def mark_off_sale(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("product", "0088_price_spell_on_sale"),
+        ("product", "0089_price_spell_on_sale"),
         ("tenant", "0068_deferred_dispatch"),
     ]
 

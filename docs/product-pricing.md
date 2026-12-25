@@ -266,8 +266,8 @@ live model code. What it cannot know:
 - automatic promotions (`Promotion` has no history): one already running is
   picked up by the next nightly sweep, with its start recorded then.
 
-`product` `0089_spells_off_sale` marks the time off sale in the spells written
-before they recorded it (0088 adds the column): it cuts a spell where
+`product` `0090_spells_off_sale` marks the time off sale in the spells written
+before they recorded it (0089 adds the column): it cuts a spell where
 `HistoricalProduct` says the product went on or off sale, so the parts cover
 the spell they came from, and replays a reduction such a product announces
 through `evaluate_reduction`. The time before the oldest history row takes the

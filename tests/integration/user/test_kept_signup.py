@@ -122,7 +122,7 @@ def _confirm(token, code=None):
 
 
 def _mails() -> list[tuple[list[str], str]]:
-    return [(message.to, message.subject) for message in mail.outbox]
+    return [(message.to, str(message.subject)) for message in mail.outbox]
 
 
 def _codes(response) -> list[str]:
@@ -442,6 +442,18 @@ class TestTheAccount:
 
         assert _confirm(second, second_code).status_code == 200
         late = _confirm(first, first_code)
+
+        assert late.status_code == status.HTTP_400_BAD_REQUEST
+        assert _codes(late) == ["email_taken"]
+        assert UserAccount.objects.count() == 1
+
+    def test_an_account_staff_made_meanwhile_keeps_the_address(self):
+        """Unproven, and it has the address all the same."""
+        token = _sign_up(TYPED["free"])
+        code = _code()
+        UserAccountFactory(email=TYPED["free"], num_addresses=0)
+
+        late = _confirm(token, code)
 
         assert late.status_code == status.HTTP_400_BAD_REQUEST
         assert _codes(late) == ["email_taken"]

@@ -214,7 +214,8 @@ class KeptSignup(EmailVerificationProcess):
             # Over: its time ran out, or a request at the same moment made the
             # account. That one's sign-in replaced this session, and there is
             # nothing left here to write to.
-            if request.session.exists(request.session.session_key):
+            key = request.session.session_key
+            if key is not None and request.session.exists(key):
                 _forget(request)
             return None
         signup = cls(request, name, state)

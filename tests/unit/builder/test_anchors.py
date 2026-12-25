@@ -20,8 +20,10 @@ from builder.anchors import with_anchor
 from builder.block_upgrades import upgrade_document
 from builder.storefront import (
     NODE_ID_MAX_LENGTH,
+    Catalogue,
     StorefrontUnavailable,
     parse_catalogue,
+    static_child_id,
 )
 from builder.validation import validate_document
 from tests.utils.builder import (
@@ -82,6 +84,12 @@ def problems(
     return [(issue.path, issue.code) for issue in issues]
 
 
+def real_part(catalogue: Catalogue, kind: str) -> str:
+    definition = catalogue.get(kind)
+    assert definition is not None
+    return definition.versioned_type
+
+
 @pytest.mark.parametrize("design", DESIGNS)
 @pytest.mark.parametrize("case", CASES, ids=[case["name"] for case in CASES])
 def test_the_vectors(case, design):
@@ -96,13 +104,22 @@ def test_the_vectors(case, design):
             for node_id, type_ in case["sections"]
         )
     )
-    # The cases name a section by its type; its version is the catalogue's.
-    for node in data["sections"].values():
+    # The cases name a section by its type; its version is the catalogue's, and
+    # so are the static parts it cannot be saved without.
+    for node_id, node in data["sections"].items():
         name, _, version = node["type"].partition("@")
         definition = catalogue.get(name)
         assert definition is not None
         assert definition.version >= int(version)
         node["type"] = definition.versioned_type
+        if definition.static_children:
+            parts = {
+                static_child_id(node_id, slot): section(
+                    real_part(catalogue, kind)
+                )
+                for slot, kind in definition.static_children.items()
+            }
+            node |= {"blocks": parts, "blockOrder": list(parts)}
         if name == "rich_text":
             node["settings"] = {"content": "<p>Κείμενο</p>"}
 
@@ -285,6 +302,51 @@ class TestWithAnchor:
         assert gained["order"] == [long, "f" * (NODE_ID_MAX_LENGTH - 2) + "_2"]
 
 
+@pytest.mark.parametrize("design", DESIGNS)
+class TestAnAnchorWithParts:
+    """The product's: its default holds the static part of its open slot."""
+
+    KEY = "template:product"
+
+    def gained(self, design, data):
+        catalogue = real_catalogue(design)
+        gained = with_anchor(self.KEY, data, catalogue)
+        assert problems(gained, self.KEY, catalogue) == []
+        return gained
+
+    def test_it_goes_first_with_its_parts(self, design):
+        text = section("rich_text@1", {"content": "<p>Κείμενο</p>"})
+
+        gained = self.gained(design, document(("text", text)))
+
+        assert gained["order"] == ["product_main", "text"]
+        assert (
+            gained["sections"]["product_main"]
+            == (
+                real_catalogue(design).template_defaults["product"]["sections"][
+                    "product_main"
+                ]
+            )
+        )
+
+    def test_its_parts_follow_an_id_it_had_to_change(self, design):
+        text = section("rich_text@1", {"content": "<p>Κείμενο</p>"})
+
+        gained = self.gained(design, document(("product_main", text)))
+
+        assert gained["order"] == ["product_main_2", "product_main"]
+        main = gained["sections"]["product_main_2"]
+        assert list(main["blocks"]) == ["product_main_2-extras"]
+        assert main["blockOrder"] == ["product_main_2-extras"]
+
+    def test_a_parts_id_that_is_taken_moves_the_anchor(self, design):
+        text = section("rich_text@1", {"content": "<p>Κείμενο</p>"})
+
+        gained = self.gained(design, document(("product_main-extras", text)))
+
+        assert gained["order"] == ["product_main_2", "product_main-extras"]
+
+
 class TestTheCatalogue:
     def test_a_storefront_from_before_anchors_is_read(self):
         """The one that serves when this release goes live."""
@@ -348,6 +410,7 @@ class TestTheCatalogue:
         } == {
             "contact": "contact_form",
             "feedback": "feedback_form",
+            "product": "product_main",
             "withdrawal": "withdrawal_form",
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()

@@ -7,10 +7,12 @@ they show is the one that sells a product out or brings it back, because the
 product list puts products in stock first (``availability_priority`` in
 ``product.views.product``) and a builder list can leave sold-out ones out.
 
-The stored stock is read by a ``pre_save`` that also reads the stored
-category, in ONE query, so a sale costs no query for either consumer:
-``core.cache.invalidation`` (through :func:`availability_flipped`, registered
-as a significant save of ``product.Product``) and ``builder.data_purge``.
+The stored stock is read together with the stored category, in ONE query, for
+every consumer of a sale: ``product.pricing.service.crosses_zero``, which asks
+first (:func:`read_stored`), ``core.cache.invalidation`` (through
+:func:`availability_flipped`, registered as a significant save of
+``product.Product``) and ``builder.data_purge``. A save of other fields is read
+by a ``pre_save``.
 """
 
 from __future__ import annotations
@@ -24,17 +26,30 @@ from product.models.product import Product
 _UID = "product:availability:remember-stored"
 
 
+def _read(instance) -> None:
+    row = (
+        Product._base_manager.filter(pk=instance.pk)
+        .values_list("category_id", "stock")
+        .first()
+    )
+    instance._stored_category_id, instance._stored_stock = row or (None, None)
+
+
+def read_stored(instance) -> None:
+    """Read what the save about to run replaces, once: its ``pre_save`` does
+    not read it again."""
+    _read(instance)
+    instance._stored_was_read = True
+
+
 def _remember_stored(sender, instance, **kwargs) -> None:
     """Keep the stored category and stock on the instance, so the receivers
     after the save know where the product WAS."""
     if kwargs.get("raw") or instance.pk is None:
         return
-    row = (
-        sender._base_manager.filter(pk=instance.pk)
-        .values_list("category_id", "stock")
-        .first()
-    )
-    instance._stored_category_id, instance._stored_stock = row or (None, None)
+    if instance.__dict__.pop("_stored_was_read", False):
+        return
+    _read(instance)
 
 
 def availability_flipped(instance) -> bool:

@@ -611,6 +611,11 @@ def start_applying(
     )
 
 
+def _apply_key(job_id: int) -> str:
+    """The lock of the one copy of the task that applies an import."""
+    return f"catalogue-apply:{db.connection.schema_name}:{job_id}"
+
+
 def apply_chunk(job_id: int) -> bool:
     """Make the next names the rows need or, with all of them made, apply the
     next rows. Returns whether there may be more for this call to queue. One
@@ -622,9 +627,7 @@ def apply_chunk(job_id: int) -> bool:
     Then the pictures. Raises ``NotItsTurn`` after each chunk of them, or when
     another store has the turn: the task comes back."""
     try:
-        with held_across_calls(
-            f"catalogue-apply:{db.connection.schema_name}:{job_id}"
-        ):
+        with held_across_calls(_apply_key(job_id)):
             this = _with_pictures_next(job_id)
             if this is not None:
                 return _pictures_chunk(this)
@@ -901,17 +904,28 @@ def _finish(this: CatalogueImport, status: CatalogueJobStatus) -> bool:
 @transaction.atomic
 def go_on_with_pictures(job_id: int) -> None:
     """Let the pictures that failed, or that a stop left, be fetched; the
-    caller queues the first chunk. Raises ``NotNow``."""
+    caller queues the first chunk. Raises ``NotNow``, also while the task that
+    was stopped still deals with what it had fetched: that would count as a
+    try of the new round."""
     this = CatalogueImport.objects.select_for_update().get(job=job_id)
     if not this.can_go_on_with_pictures:
         raise NotNow(_("There are no pictures to try again."))
     try:
-        with transaction.atomic():
+        # Until this transaction ends.
+        with held_if_free(_apply_key(job_id)), transaction.atomic():
             CatalogueImport.objects.filter(pk=this.pk).update(
                 is_busy=True, resumed=0
             )
+    except LockTaken as error:
+        raise NotNow(
+            _("The import is still ending. Try again in a moment.")
+        ) from error
     except IntegrityError as error:
         raise NotNow(BUSY) from error
+    # What an undo showed before does not have the pictures that come now.
+    CatalogueJob.objects.filter(
+        catalogue_import__undoes=this, status=CatalogueJobStatus.REVIEW
+    ).update(status=CatalogueJobStatus.STOPPED)
     fetching.try_again(this)
     CatalogueJob.objects.filter(pk=job_id).update(
         status=CatalogueJobStatus.APPLYING,

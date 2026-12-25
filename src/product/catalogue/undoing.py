@@ -69,9 +69,9 @@ from product.catalogue.undoing_names import (
 )
 from product.catalogue.undoing_pictures import (
     PicturesBack,
-    added_by,
     pictures_from_before,
     put_pictures_back,
+    untouched_of,
 )
 from product.catalogue.uses import in_use, used
 from product.enum.catalogue import (
@@ -327,7 +327,7 @@ def why_not_removed(
         for pk, what in used(
             Product,
             ids,
-            but={_OF_A_PICTURE: Q(pk__in=added_by(source.pk))},
+            but={_OF_A_PICTURE: Q(pk__in=untouched_of(source, ids))},
         ).items()
     }
 

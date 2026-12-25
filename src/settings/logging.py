@@ -42,6 +42,12 @@ _credential_loggers = {
         "level": "WARNING",
         "propagate": True,
     },
+    # At WARNING it writes the whole address of an answer whose headers it
+    # cannot parse, and that answer is any site's.
+    "urllib3.connection": {
+        "level": "ERROR",
+        "propagate": True,
+    },
     # google-auth writes each token call and each authorised request
     # (``google.auth._helpers.request_log``, from
     # ``google.auth.transport.requests``) with its headers and body in the

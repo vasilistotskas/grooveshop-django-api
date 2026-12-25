@@ -235,8 +235,9 @@ class CatalogueImport(models.Model):
     @property
     def can_go_on_with_pictures(self) -> bool:
         """Whether pictures are left that failed or that a stop left, on an
-        import that has nothing else to do and was not taken back. Once it
-        downloaded all that one may, only files of the store can come."""
+        import that has nothing else to do and was not taken back; or whether
+        a stop came before those of a product were put in their places. Once
+        it downloaded all that one may, only files of the store can come."""
         left = self.pictures.all().left()
         if self.pictures_bytes >= settings.CATALOGUE_IMPORT_MAX_PICTURES_BYTES:
             left = left.filter(site="")
@@ -247,7 +248,7 @@ class CatalogueImport(models.Model):
             and not CatalogueImport.objects.filter(
                 undoes=self, applied_at__isnull=False
             ).exists()
-            and left.exists()
+            and (left.exists() or self.rows.all().not_arranged().exists())
         )
 
     @property
@@ -311,6 +312,14 @@ class CatalogueImportRowQuerySet(models.QuerySet):
         return self.filter(
             Q(action=CatalogueRowAction.CREATE, product_id__isnull=False)
             | (Q(action=CatalogueRowAction.UPDATE) & ~Q(wrote=[]))
+        )
+
+    def not_arranged(self) -> Self:
+        """The rows that were applied, whose pictures are not in their
+        places."""
+        return self.filter(
+            pictures_wait=True,
+            state__in=(CatalogueRowState.APPLIED, CatalogueRowState.PARTLY),
         )
 
     def not_written(self) -> Self:
@@ -377,9 +386,8 @@ class CatalogueImportRow(models.Model):
     # {"image": its file, "alts": {language: text}}}}. One that is another by
     # now, or that is not here, is somebody else's.
     pictures_seen = models.JSONField(_("Pictures at the check"), null=True)
-    # What the pictures of the product were like before: {"main": id,
-    # "set_main": the one the import made the main one, "removed": [what
-    # ``fetching`` needs to bring one back]}.
+    # What the pictures of the product were like before, and what the import
+    # made of them (``arranging.before_of``).
     pictures_before = models.JSONField(_("Pictures from before"), null=True)
     # The columns of ``changes`` that Apply left as they were.
     left = models.JSONField(_("Left as they were"), default=list)

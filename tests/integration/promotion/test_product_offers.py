@@ -22,6 +22,7 @@ from extra_settings.models import Setting
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from core.cache.registry import get_surface
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models.product import Product
@@ -136,6 +137,15 @@ class TestInThePrice:
         assert _relations(client.get(url_for(product))) == {
             promotion.id: ProductPromotionRelation.PRODUCT.value
         }
+
+    def test_the_storefront_s_copy_goes_with_the_price(self):
+        """Purged with the promotion alone, it could be cached again before
+        the price follows, and stand beside the price that holds it."""
+        for surface in ("promotions", "products"):
+            assert (
+                "cache:nitro:handlers:ProductPromotionList*"
+                in get_surface(surface).nuxt_patterns
+            )
 
     def test_a_fixed_amount_is_not_in_the_price_so_it_is_shown(
         self, client, product, promotions_on

@@ -19361,6 +19361,9 @@ msgstr "Η εικόνα έχει υπερβολικά πολλά pixel για ν
 msgid "The image is saved in too many steps. Save it again as a simple JPEG."
 msgstr "Η εικόνα είναι αποθηκευμένη σε υπερβολικά πολλά βήματα. Αποθηκεύστε την ξανά ως απλό JPEG."
 
+msgid "The import is still ending. Try again in a moment."
+msgstr "Η εισαγωγή ακόμη τελειώνει. Δοκιμάστε ξανά σε λίγο."
+
 msgid "The import was stopped. What was applied before stays."
 msgstr "Η εισαγωγή διακόπηκε. Ό,τι εφαρμόστηκε πριν, μένει."
 
@@ -23245,8 +23248,8 @@ msgstr "Αν η εφαρμογή αυτού του κωδικού στο καλ�
 msgid "Whether applying this code would waive the shipping cost. False when an automatic promotion already waives it — the code adds nothing there."
 msgstr "Αν η εφαρμογή αυτού του κωδικού θα μηδένιζε το κόστος αποστολής. False όταν μια αυτόματη προσφορά το μηδενίζει ήδη — ο κωδικός δεν προσθέτει τίποτα σε αυτή την περίπτωση."
 
-msgid "Whether shoppers could open the product at this price. A price it had while it was off sale is never named as an earlier price."
-msgstr "Αν οι πελάτες μπορούσαν να ανοίξουν το προϊόν σε αυτή την τιμή. Τιμή που είχε όσο ήταν εκτός πώλησης δεν αναφέρεται ποτέ ως προγενέστερη."
+msgid "Whether shoppers could buy the product at this price: it was shown and in stock. A price it had while it was not is never named as an earlier price."
+msgstr "Αν οι πελάτες μπορούσαν να αγοράσουν το προϊόν σε αυτή την τιμή: ήταν ορατό και υπήρχε απόθεμα. Τιμή που είχε όσο δεν μπορούσαν δεν αναφέρεται ποτέ ως προηγούμενη τιμή."
 
 msgid "Whether subscription to this topic requires email confirmation"
 msgstr "Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email"

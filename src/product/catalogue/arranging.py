@@ -9,11 +9,12 @@ picture is tried again days later.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 
+from core.cache.invalidation import mark_model_stale
 from product.catalogue.pictures import IMAGES, alts_of
 from product.enum.catalogue import CataloguePictureState
 from product.models.catalogue_import import (
@@ -33,8 +34,15 @@ _KEPT = _(
 def before_of(main: ProductImage | None) -> dict[str, Any]:
     """What ``CatalogueImportRow.pictures_before`` starts as."""
     return {
+        # The main one, and the one the import made it.
         "main": None if main is None else main.pk,
         "set_main": None,
+        # The order, and the one the import made of it.
+        "order": None,
+        "set_order": None,
+        # The id of each picture it added, to its file.
+        "added": {},
+        # ``snapshot`` of each it took away.
         "removed": [],
     }
 
@@ -43,6 +51,7 @@ def snapshot(image: ProductImage) -> dict[str, Any]:
     """What brings *image* back. Its file stays: this record names it, which
     the sweep of unused files reads."""
     return {
+        "pk": image.pk,
         "image": image.image.name,
         "source_url": image.source_url,
         "source_sha256": image.source_sha256,
@@ -50,6 +59,13 @@ def snapshot(image: ProductImage) -> dict[str, Any]:
         "sort_order": image.sort_order,
         "alts": alts_of(image),
     }
+
+
+def put_in_order(ids: Sequence[int]) -> None:
+    """Show the pictures *ids* of a product in this order."""
+    for place, pk in enumerate(ids):
+        ProductImage.objects.filter(pk=pk).update(sort_order=place)
+    mark_model_stale(ProductImage)
 
 
 class Arrangement:
@@ -94,6 +110,16 @@ class Arrangement:
             "alts"
         ] == alts_of(image)
 
+    def _main_someone_chose(self) -> int | None:
+        """The main one, when it is not the one from the check, nor one that
+        the import made it."""
+        if self._main is None or self._main.pk in (
+            self._seen_main,
+            self._before["set_main"],
+        ):
+            return None
+        return self._main.pk
+
     # -- the texts ----------------------------------------------------------
 
     def _give_texts(self) -> None:
@@ -132,18 +158,25 @@ class Arrangement:
         self, old: ProductImage, entry: CatalogueImportPicture
     ) -> None:
         """Give the picture that was fetched again the texts of the *old* one,
-        but for those the row has: what someone wrote since comes first."""
-        texts = {
-            language: text
-            for language, text in alts_of(old).items()
-            if language not in entry.alts
-            or text != self._text_seen(old, language)
-        }
+        but for those the row has: what someone wrote or emptied since comes
+        first."""
+        held = alts_of(old)
+        texts = {}
+        for language in held.keys() | entry.alts.keys():
+            now = held.get(language, "")
+            if language not in entry.alts or now != self._text_seen(
+                old, language
+            ):
+                texts[language] = now
         if not texts:
             return
         assert entry.image_id is not None
         self._write_texts(self._images[entry.image_id], texts)
-        entry.alts = entry.alts | texts
+        entry.alts = {
+            language: text
+            for language, text in (entry.alts | texts).items()
+            if text
+        }
         entry.save(update_fields=["alts"])
 
     # -- which go, and where the others are ----------------------------------
@@ -171,7 +204,12 @@ class Arrangement:
         if not self._this.replace_pictures or None in self._ours:
             return set()
         others = self._images.keys() - self._ours
-        going = {pk for pk in others if self._is_as_seen(self._images[pk])}
+        going = {
+            pk
+            for pk in others
+            if self._is_as_seen(self._images[pk])
+            and pk != self._main_someone_chose()
+        }
         if others - going:
             self._kept_what_someone_did = True
         return going
@@ -215,14 +253,11 @@ class Arrangement:
         now, first = self._main, self._entries[0].image_id
         if first not in self._images:
             first = None
-        if (
-            now is not None
-            and now.pk not in going
-            and now.pk not in (self._seen_main, self._before["set_main"])
-        ):
-            # Someone chose it.
-            self._kept_what_someone_did |= first not in (None, now.pk)
-            return
+        if (theirs := self._main_someone_chose()) is not None:
+            if theirs not in again:
+                self._kept_what_someone_did |= first not in (None, theirs)
+                return
+            first = again[theirs].image_id
         if first is None and now is not None:
             if now.pk not in going:
                 return
@@ -242,8 +277,26 @@ class Arrangement:
             self._before["set_main"] = chosen.pk
             self._wrote.add(IMAGES)
 
+    def _note_the_order(self) -> bool:
+        """Keep the order from before the import. Returns whether nobody made
+        another since the import put them in theirs."""
+        if self._before["order"] is None:
+            self._before["order"] = [
+                pk
+                for pk in self._images
+                if str(pk) not in self._before["added"]
+            ]
+            return True
+        made = self._before["set_order"]
+        if made is None:
+            return False
+        return [pk for pk in made if pk in self._images] == [
+            pk for pk in self._images if pk in made
+        ]
+
     def apply(self) -> None:
         self._give_texts()
+        nobody_moved_them = self._note_the_order()
         again = self._fetched_again()
         going = again.keys() | self._replaced()
         order = self._in_order(again, going)
@@ -257,9 +310,11 @@ class Arrangement:
             reverse=True,
         ):
             self._images[pk].delete()
+        # An undo gives the order back only from the one the import made.
+        self._before["set_order"] = order if nobody_moved_them else None
         if order != [pk for pk in self._images if pk not in going]:
-            for place, pk in enumerate(order):
-                ProductImage.objects.filter(pk=pk).update(sort_order=place)
+            put_in_order(order)
+            self._wrote.add(IMAGES)
         if going or any(
             entry.state == CataloguePictureState.ADDED
             for entry in self._entries

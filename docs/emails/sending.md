@@ -87,7 +87,8 @@ Something that ends at 00:00 has the day before as its last. A text that gives a
 day says that one, in the shop's time: `{% load end_dates %}` and
 `{{ card.expires_at|last_day|date:"SHORT_DATE_FORMAT" }}` (`core.utils.dates.last_day`), as the
 storefront does. One that gives the hour too shows the moment as it is.
-`tests/unit/core/utils/test_dates.py` refuses a template that does not.
+`tests/unit/core/utils/test_dates.py` refuses a template that prints `expires_at`, `ends_at` or
+`valid_until` as a day without it; an end under another name is yours to remember.
 
 ### Sender
 

@@ -77,18 +77,37 @@ def test_a_gift_cards_mails_name_its_last_day(key, end, said):
         assert re.findall(r"\d\d/\d\d/20\d\d", body) == [said]
 
 
+#: The end of something, printed as a day without ``last_day``. Django reads
+#: spaces around a filter's bar and either kind of quotes.
+BARE_END = re.compile(
+    r"\b(?:expires?_at|ends?_at|valid_until)\s*\|\s*date:"
+    r"""(["'])(?:SHORT_)?DATE_FORMAT\1"""
+)
+
+
+@pytest.mark.parametrize(
+    ("printed", "is_bare"),
+    [
+        ('{{ card.expires_at|date:"SHORT_DATE_FORMAT" }}', True),
+        ("{{ card.expires_at | date:'SHORT_DATE_FORMAT' }}", True),
+        ('{% blocktrans with d=offer.ends_at|date:"DATE_FORMAT" %}', True),
+        ('{{ card.expires_at|last_day|date:"SHORT_DATE_FORMAT" }}', False),
+        ("{{ card.expires_at | last_day | date:'DATE_FORMAT' }}", False),
+        # With its hour: the moment itself.
+        ('{{ expires_at|date:"SHORT_DATETIME_FORMAT" }}', False),
+    ],
+)
+def test_what_counts_as_an_end_printed_by_itself(printed, is_bare):
+    assert bool(BARE_END.search(printed)) is is_bare
+
+
 def test_no_template_names_the_day_of_an_end_by_itself():
-    """An end shown as a day goes through ``last_day``. One shown with its
-    hour is the moment as it is."""
-    bare = re.compile(
-        r"\b(?:expires?_at|ends?_at|valid_until)\|date:"
-        r'"(?:SHORT_)?DATE_FORMAT"'
-    )
+    """An end shown as a day goes through ``last_day``."""
     found = [
         str(path.relative_to(settings.SRC_DIR))
         for suffix in ("html", "txt")
         for path in sorted(Path(settings.SRC_DIR).rglob(f"*.{suffix}"))
-        if bare.search(path.read_text(encoding="utf-8"))
+        if BARE_END.search(path.read_text(encoding="utf-8"))
     ]
 
     assert found == []

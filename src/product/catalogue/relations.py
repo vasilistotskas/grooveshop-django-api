@@ -131,6 +131,18 @@ class Known:
                 )
         return whole
 
+    def nearest_category(self, path: Sequence[Name]) -> int | None:
+        """The category *path* names, or while it is still to be made the
+        lowest one above it that the store has: what covers that one covers
+        those under it."""
+        if len(path) == 1 and isinstance(path[0], Ref):
+            return self.shared.categories.pick(path[0])
+        for depth in range(len(path), 0, -1):
+            upto = str(cells.PATH.write(path[:depth]))
+            if (found := self.shared.categories.pick(upto)) is not None:
+                return found
+        return None
+
     def brand(self, name: Name) -> Found | None:
         if name == "":
             return None

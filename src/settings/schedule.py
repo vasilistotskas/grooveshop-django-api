@@ -576,9 +576,9 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_send_review_request_emails",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_noon"]),
         },
-        # One IndexNow POST per store per run, with the product and blog
-        # pages that changed since the last one. IndexNow asks for at
-        # least five minutes between two submissions of the same URL.
+        # One IndexNow POST per store per run, with the storefront pages
+        # that changed since the last one. IndexNow asks for at least
+        # five minutes between two submissions of the same URL.
         "submit-indexnow-urls": {
             "task": "tenant.tasks.fanout_submit_indexnow_urls",
             "schedule": SCHEDULE_PRESETS["every_30_min"],

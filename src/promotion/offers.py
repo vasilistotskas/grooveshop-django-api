@@ -63,7 +63,8 @@ _ON_PRODUCTS = Q(
 #: What makes it lower a product's price in itself, live or not
 #: (``price_reducing_promotions``).
 REDUCES_PRICE = _ON_PRODUCTS & Q(
-    benefit_type__in=(BenefitType.PERCENTAGE, BenefitType.FIXED_AMOUNT),
+    Q(max_discount_amount__isnull=True) | Q(max_discount_amount=0),
+    benefit_type=BenefitType.PERCENTAGE,
     min_quantity__isnull=True,
     min_subtotal__isnull=True,
     first_order_only=False,
@@ -85,11 +86,16 @@ def price_reducing_promotions():
     """Promotions that lower a product's unit price whatever the cart holds.
 
     The subset of ``live_offer_promotions`` that is a price reduction in
-    itself: a percentage or fixed amount off, with no minimum quantity,
-    no minimum subtotal, no first-order restriction and no per-customer
+    itself: a percentage off, with no ceiling, no minimum quantity, no
+    minimum subtotal, no first-order restriction and no per-customer
     limit. A conditional promotion (and a buy-X-get-Y or gift) is a deal
     on a basket, not a price the product is offered at, so it neither
     moves the price a listing shows nor is a reduction to announce.
+
+    Every cart takes at least such a percentage off each unit, whatever
+    else it holds (``promotion.engine.lines``). A fixed amount, or a
+    percentage with a ceiling, is given once: a cart with a second unit or
+    another product of it pays more for this one than its page would say.
     """
     return live_offer_promotions().filter(REDUCES_PRICE)
 

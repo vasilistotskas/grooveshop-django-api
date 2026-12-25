@@ -15,6 +15,7 @@ from urllib.parse import (
 from django.utils import timezone
 from django.utils.text import slugify
 from djmoney.money import Money
+from parler.utils.context import switch_language
 
 from core.utils.html_text import text_with_links
 from core.utils.sanitize import has_visible_content, rewrite_urls
@@ -24,6 +25,7 @@ from core.utils.tenant_urls import (
 )
 from emails.types import RenderEnv
 from newsletter.models import NewsletterCampaign
+from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from product.email_photos import email_photo_urls
 from product.models import Product
 from tenant import legal_identity
@@ -48,7 +50,8 @@ def has_text(campaign: NewsletterCampaign, language: str) -> bool:
 
 def utm_campaign(campaign: NewsletterCampaign) -> str:
     """The ``utm_campaign`` of the campaign's links: an order that comes from
-    one names it (``order.checkout.attribution``)."""
+    one names it (``order.checkout.attribution``), and is found by the id it
+    starts with (``OrderQuerySet.from_campaign``)."""
     return f"{campaign.pk or 'sample'}-{slugify(campaign.name, allow_unicode=True)}"
 
 
@@ -67,8 +70,8 @@ class _StoreLinks:
         )
         self.hosts = {urlsplit(self.base).netloc, *domains}
         self.utm = {
-            "utm_source": "newsletter",
-            "utm_medium": "email",
+            "utm_source": NEWSLETTER_SOURCE,
+            "utm_medium": NEWSLETTER_MEDIUM,
             "utm_campaign": utm_campaign(campaign),
         }
 
@@ -158,9 +161,18 @@ def campaign_context(
         raise CampaignTextMissing(
             f"Campaign {campaign.pk} has no text in {language!r}."
         )
-    campaign.set_current_language(language)
-    topic = campaign.topic
-    topic.set_current_language(language)
+    # Both are read in *language* and left in the reader's own: a page that
+    # checks the mail in every language shows them afterwards.
+    with (
+        switch_language(campaign, language),
+        switch_language(campaign.topic, language),
+    ):
+        return _in_its_language(campaign, language)
+
+
+def _in_its_language(
+    campaign: NewsletterCampaign, language: str
+) -> dict[str, Any]:
     links = _StoreLinks(campaign)
     body = rewrite_urls(campaign.body, links.in_body)
     cards = _cards(campaign, links, language)
@@ -176,6 +188,8 @@ def campaign_context(
         "button_label": campaign.button_label,
         "products": cards,
         "prices_on": timezone.localdate() if cards else None,
-        "topic_name": topic.safe_translation_getter("name", any_language=True),
+        "topic_name": campaign.topic.safe_translation_getter(
+            "name", any_language=True
+        ),
         "seller_lines": legal_identity.identity_lines(identity),
     }

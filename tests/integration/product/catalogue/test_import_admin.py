@@ -28,6 +28,7 @@ from tests.integration.product.catalogue.test_admin import (
 from tests.integration.product.catalogue.uploads import (
     apply_all,
     csv_file,
+    requested,
     uploaded,
 )
 from tests.utils.staff import store_staff
@@ -615,3 +616,15 @@ class TestWhoMay:
         content = io.BytesIO(b"".join(response.streaming_content))
         sheet = load_workbook(content)["Products"]
         assert [cell.value for cell in sheet[1]] == ["problem", "sku", "mpn"]
+
+
+def test_a_file_that_is_not_read_yet_waits_for_its_turn(as_owner, owner, mug):
+    job = requested(owner, csv_file(["sku", "mpn"], ["mug", "M"]))
+
+    content = as_owner.get(
+        page(CatalogueImport.objects.get(job=job))
+    ).content.decode()
+
+    assert "The file waits for its turn: one file is checked at a" in content
+    assert "The file is being read" not in content
+    assert 'hx-trigger="every 3s"' in content

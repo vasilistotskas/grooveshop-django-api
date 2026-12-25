@@ -176,7 +176,7 @@ TENANT_APPS = [
     # Server-side Google Ads purchase through the Data Manager API
     # (``docs/google-ads-data-manager.md``)
     "google_ads_dm",
-    # Tells search engines through IndexNow which product and blog pages
+    # Tells search engines through IndexNow which storefront pages
     # changed (``docs/indexnow.md``)
     "indexnow",
     # A store's newsletter campaigns (``docs/newsletter.md``)

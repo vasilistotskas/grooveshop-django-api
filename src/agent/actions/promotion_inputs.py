@@ -128,7 +128,11 @@ class _PromotionFieldsSerializer(serializers.Serializer):
     stackable = serializers.BooleanField(
         required=False,
         label=_("Stackable"),
-        help_text=_("Combines with other stackable promotions."),
+        help_text=_(
+            "Combines with other stackable promotions on the same product. "
+            "Otherwise each product gets the one that saves the customer "
+            "most."
+        ),
     )
     priority = _count(
         _("Priority"), _("Lower applies first among stackable ones."), 0

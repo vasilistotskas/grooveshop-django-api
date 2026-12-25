@@ -345,7 +345,8 @@ something a person can decline.
   (plus `a`, the account pk, when the address belongs to an account: the hash
   cannot be turned back into an account and the address must not travel in a
   URL; plus `s` and `tp`, the subscription and its topic, for a mail sent by
-  topic) with `django.core.signing` under the salt `emails.optout`. It names
+  topic, and `m`, the uuid of that mail's log row, by which its sender counts who
+  left through it, `EmailType.on_unsubscribe`) with `django.core.signing` under the salt `emails.optout`. It names
   the schema because `SECRET_KEY` is global: a token from one store does not
   verify on another. `read_token` raises `InvalidToken` for a bad signature,
   an expired token (365 days), another store, an unknown type or a type that

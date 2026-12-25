@@ -29,6 +29,12 @@ NOT_PERSONAL_COLUMNS = {
     "private_metadata": "nothing in the code writes it on an order; swept "
     "for the subject's values by the erasure completeness test",
     "uuid": "the order's identifier",
+    "payment_id": "an identifier at the payment provider, which holds the "
+    "person's data under its own duty; refunds, disputes and the books find "
+    "the payment by it",
+    "agent_checkout": "the random id of the agent gateway's checkout: a "
+    "repeat of its order creation is answered with this order, never a "
+    "second one, and the order's later events name the checkout by it",
 }
 
 

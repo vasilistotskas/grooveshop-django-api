@@ -29,6 +29,10 @@ The confirmation is never held back by a document: each PDF is made on its
 own, one that fails is logged and left out, and the email goes with the
 others. Its body names only the documents that travel with it
 (``order.emails.customer._contract_terms_context`` reads the attachments).
+
+The receipt of a gift card purchase confirms a distance contract too:
+``giftcard.receipt_documents`` makes its form and terms with the same
+:func:`withdrawal_form_pdf`, :func:`terms_pdf` and :func:`made`.
 """
 
 from __future__ import annotations
@@ -38,7 +42,8 @@ from collections.abc import Callable
 from pathlib import Path
 
 from django.template.loader import render_to_string
-from django.utils import translation
+from django.utils import timezone, translation
+from django.utils.formats import date_format
 from django.utils.translation import gettext
 lazy from weasyprint import HTML
 lazy from weasyprint.urls import URLFetcher
@@ -83,6 +88,76 @@ def _pdf(template: str, context: dict[str, object]) -> bytes:
     ).write_pdf()
 
 
+def withdrawal_form_pdf(
+    *, filename: str, sent_with: str, language: str
+) -> Attachment:
+    """The model withdrawal form, in *language*, addressed to the store.
+    *sent_with* is the line that says which confirmation it came with."""
+    with translation.override(language):
+        content = _pdf(
+            "legal/withdrawal_form.html",
+            {
+                "form": MODEL_WITHDRAWAL_FORMS[language],
+                "language": language,
+                "seller_lines": legal_identity.identity_lines(
+                    legal_identity.merchant_legal_identity()
+                ),
+                "sent_with": sent_with,
+            },
+        )
+    return Attachment(filename=filename, content=content, mimetype=PDF_MIMETYPE)
+
+
+def terms_pdf(
+    terms: LegalDocumentVersion,
+    *,
+    filename: str,
+    in_force_when: str,
+    language: str,
+) -> Attachment:
+    """*terms* word for word. *in_force_when* is the line that says what was
+    placed under them, and when."""
+    with translation.override(language):
+        content = _pdf(
+            "legal/terms_document.html",
+            {
+                "terms": terms,
+                # Sanitised again on the way out, as the admin shows it:
+                # the stored text is evidence, kept as it was accepted,
+                # and is printed, never trusted. A link is stored as
+                # typed, and a PDF has no address to resolve a path
+                # against, so a path is made absolute on the store.
+                "body": resolve_relative_urls(
+                    terms.body, get_tenant_base_url()
+                ),
+                "language": terms.language_code,
+                "in_force_when": in_force_when,
+            },
+        )
+    return Attachment(filename=filename, content=content, mimetype=PDF_MIMETYPE)
+
+
+def made(
+    documents: list[tuple[str, Callable[[], Attachment]]], *, of: str
+) -> list[Attachment]:
+    """The *documents* that could be made, each on its own: one that fails
+    is logged, with the confirmation it is *of*, and left out."""
+    attachments = []
+    for document, build in documents:
+        try:
+            attachments.append(build())
+        # Any failure of the renderer: the confirmation, which states the
+        # withdrawal terms in its body, goes out without this document
+        # rather than not at all.
+        except Exception:
+            logger.exception(
+                "%s confirmation: the %s PDF could not be made and is left out",
+                of,
+                document,
+            )
+    return attachments
+
+
 def withdrawal_form_filename(order: Order, *, language: str) -> str:
     """The name the model withdrawal form of *order* travels under."""
     with translation.override(language):
@@ -117,23 +192,15 @@ def legal_guarantee_notice_attachment(
 
 
 def withdrawal_form_attachment(order: Order, *, language: str) -> Attachment:
-    """The model withdrawal form, in *language*, addressed to the store."""
+    """The model withdrawal form that travels with *order*."""
     with translation.override(language):
-        content = _pdf(
-            "legal/withdrawal_form.html",
-            {
-                "form": MODEL_WITHDRAWAL_FORMS[language],
-                "language": language,
-                "seller_lines": legal_identity.identity_lines(
-                    legal_identity.merchant_legal_identity()
-                ),
-                "order": order,
-            },
-        )
-    return Attachment(
+        sent_with = gettext(
+            "Sent with the confirmation of order #%(order_id)s."
+        ) % {"order_id": order.id}
+    return withdrawal_form_pdf(
         filename=withdrawal_form_filename(order, language=language),
-        content=content,
-        mimetype=PDF_MIMETYPE,
+        sent_with=sent_with,
+        language=language,
     )
 
 
@@ -142,26 +209,20 @@ def terms_attachment(
 ) -> Attachment:
     """*terms*, the version *order* recorded, with the order it binds."""
     with translation.override(language):
-        content = _pdf(
-            "legal/terms_document.html",
-            {
-                "terms": terms,
-                # Sanitised again on the way out, as the admin shows it:
-                # the stored text is evidence, kept as it was accepted,
-                # and is printed, never trusted. A link is stored as
-                # typed, and a PDF has no address to resolve a path
-                # against, so a path is made absolute on the store.
-                "body": resolve_relative_urls(
-                    terms.body, get_tenant_base_url()
-                ),
-                "language": terms.language_code,
-                "order": order,
-            },
-        )
-    return Attachment(
+        in_force_when = gettext(
+            "The terms of use in force when order #%(order_id)s was placed, "
+            "on %(placed)s."
+        ) % {
+            "order_id": order.id,
+            "placed": date_format(
+                timezone.localtime(order.created_at), "SHORT_DATE_FORMAT"
+            ),
+        }
+    return terms_pdf(
+        terms,
         filename=terms_filename(order, language=language),
-        content=content,
-        mimetype=PDF_MIMETYPE,
+        in_force_when=in_force_when,
+        language=language,
     )
 
 
@@ -191,18 +252,4 @@ def confirmation_attachments(order: Order) -> list[Attachment]:
             lambda: legal_guarantee_notice_attachment(order, language=language),
         )
     )
-    attachments = []
-    for document, build in documents:
-        try:
-            attachments.append(build())
-        # Any failure of the renderer: the confirmation, which states the
-        # withdrawal terms in its body, goes out without this document
-        # rather than not at all.
-        except Exception:
-            logger.exception(
-                "Order #%s confirmation: the %s PDF could not be made and "
-                "is left out",
-                order.id,
-                document,
-            )
-    return attachments
+    return made(documents, of=f"Order #{order.id}")

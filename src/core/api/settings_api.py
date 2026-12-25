@@ -31,6 +31,7 @@ from core.store_setting_shapes import (
     public_structured_values,
 )
 from core.store_settings import DECLARED_DEFAULTS, PUBLIC_SETTING_KEYS
+from tenant import features
 from tenant.membership import is_store_staff
 
 logger = logging.getLogger(__name__)
@@ -236,6 +237,9 @@ def get_public_settings(request):
                     withdrawal_period.withdrawal_period_days(
                         int(raw["RETURN_WINDOW_DAYS"])
                     )
+                ),
+                "withdrawal_takes_gift_cards": (
+                    features.withdrawal_takes_gift_cards()
                 ),
             }
         )

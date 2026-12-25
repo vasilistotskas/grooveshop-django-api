@@ -10,8 +10,9 @@ from core.monitored_task import MonitoredTask
 from core.retry import MAIL_TRANSIENT_ERRORS, TRANSIENT_ERRORS
 from core.store_settings import store_setting
 from emails.send import send_email, was_sent
+from giftcard import receipt_documents
 from giftcard.emails import GiftCardWithdrawalAlert
-from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
+from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import GiftCard, GiftCardPurchase, GiftCardWithdrawal
 from giftcard.services import GiftCardService
 from giftcard.withdrawals import GiftCardWithdrawalService
@@ -56,13 +57,10 @@ def _deliver(gift_card_id: int) -> dict:
 
     if card.delivered_at is not None:
         return {"status": "skipped", "reason": "already_delivered"}
-    # A disabled card pays for nothing: one blocked by a withdrawal
-    # statement is not the recipient's to have. Rejecting the statement
-    # sends it (``giftcard.withdrawals``).
-    if card.status == GiftCardStatus.DISABLED:
-        return {"status": "skipped", "reason": "disabled"}
-    if not card.recipient_email:
-        return {"status": "skipped", "reason": "no_recipient"}
+    # Read again here: the card may have changed since it was queued. Not
+    # whether it is due: the admin's resend sends one before its date.
+    if not GiftCard.objects.mailable().filter(pk=card.pk).exists():
+        return {"status": "skipped", "reason": "not_mailable"}
 
     deliveries = send_email("giftcard.delivery", card)
     if not was_sent(deliveries):
@@ -70,7 +68,7 @@ def _deliver(gift_card_id: int) -> dict:
 
     card.delivered_at = timezone.now()
     card.save(update_fields=["delivered_at"])
-    logger.info("Delivered gift card %s", card.code)
+    logger.info("Delivered gift card %s", card.pk)
     return {"status": "success", "gift_card_id": card.id}
 
 
@@ -83,7 +81,10 @@ def _deliver(gift_card_id: int) -> dict:
     retry_jitter=True,
 )
 def deliver_scheduled_gift_cards(self) -> dict:
-    """Daily sweep: send cards whose ``deliver_at`` has arrived.
+    """Daily sweep: send every card its recipient should have by now
+    (``GiftCardQuerySet.due_for_delivery``): the delivery date arrived, or
+    an earlier attempt sent nothing (gift cards were off, the mail failed,
+    its task was lost).
 
     Paused while gift cards are off: the recipient could not redeem the
     card, so it goes out on the first sweep after they are back on.
@@ -92,13 +93,8 @@ def deliver_scheduled_gift_cards(self) -> dict:
     if not GiftCardService.is_enabled():
         return {"status": "skipped", "reason": "gift cards off"}
 
-    due = GiftCard.objects.filter(
-        delivered_at__isnull=True,
-        deliver_at__isnull=False,
-        deliver_at__lte=timezone.now(),
-    ).exclude(recipient_email="")
     sent = 0
-    for card in due:
+    for card in GiftCard.objects.due_for_delivery():
         # .delay(), never .apply(): the eager path does NOT carry the
         # ``_schema_name`` header that ``TenantTask`` stamps, so the
         # delivery would run against the public schema — where the
@@ -120,17 +116,19 @@ def deliver_scheduled_gift_cards(self) -> dict:
     retry_jitter=True,
 )
 def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
-    """Confirmation email to the BUYER after payment lands.
+    """Confirmation email to the BUYER after payment lands: the durable
+    record of the contract, with the model withdrawal form and the terms the
+    purchase was made under (``giftcard.receipt_documents``).
 
     Not a tax document — a multi-purpose voucher sale is outside VAT
-    scope, so this is a plain purchase confirmation (the recipient
-    gets the card itself via ``deliver_gift_card_email``).
+    scope (the recipient gets the card itself via
+    ``deliver_gift_card_email``).
     """
 
     try:
-        purchase = GiftCardPurchase.objects.select_related("buyer").get(
-            id=purchase_id
-        )
+        purchase = GiftCardPurchase.objects.select_related(
+            "buyer", "terms_version"
+        ).get(id=purchase_id)
     except GiftCardPurchase.DoesNotExist:
         logger.error("Gift card purchase %s not found", purchase_id)
         return {"status": "error", "reason": "not_found"}
@@ -140,7 +138,11 @@ def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
     if not purchase.buyer_email:
         return {"status": "skipped", "reason": "no_buyer_email"}
 
-    deliveries = send_email("giftcard.purchase_receipt", purchase)
+    deliveries = send_email(
+        "giftcard.purchase_receipt",
+        purchase,
+        attachments=receipt_documents.receipt_attachments(purchase),
+    )
     if not was_sent(deliveries):
         return {"status": "skipped", "reason": deliveries[0].status}
     logger.info("Sent gift card purchase receipt for %s", purchase.uuid)
@@ -158,6 +160,11 @@ def send_gift_card_purchase_receipt(self, purchase_id: int) -> dict:
 def send_gift_card_expiry_reminders(self) -> dict:
     """Daily sweep: warn recipients whose card expires soon.
 
+    Only of a card they were sent: the reminder carries its code, so it
+    would hand over one that waits for its delivery date, or one staff
+    issued and chose not to send. A card due and unsent is the delivery
+    sweep's, and is reminded of once it is sent.
+
     Window is merchant-tunable (``GIFT_CARD_EXPIRY_REMINDER_DAYS``,
     0 disables); each card is reminded exactly once via
     ``expiry_reminder_sent_at``. Paused while gift cards are off, when
@@ -171,24 +178,19 @@ def send_gift_card_expiry_reminders(self) -> dict:
     if days <= 0:
         return {"status": "skipped", "reason": "disabled"}
 
-    now = timezone.now()
-    window_end = now + timedelta(days=days)
+    window_end = timezone.now() + timedelta(days=days)
     due = (
-        GiftCard.objects.filter(
-            status=GiftCardStatus.ACTIVE,
-            expires_at__isnull=False,
-            expires_at__gt=now,
+        GiftCard.objects.mailable()
+        .filter(
+            delivered_at__isnull=False,
             expires_at__lte=window_end,
             expiry_reminder_sent_at__isnull=True,
         )
-        .exclude(recipient_email="")
         .select_related("issued_to", "purchase__buyer")
     )
 
     sent = 0
     for card in due:
-        if card.balance.amount <= 0:
-            continue
         deliveries = send_email("giftcard.expiry_reminder", card)
         if not was_sent(deliveries):
             # The type is off for the whole store: no card is reminded now,

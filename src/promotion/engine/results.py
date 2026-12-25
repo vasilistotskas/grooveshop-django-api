@@ -17,8 +17,10 @@ lazy from product.models.product import Product
 
 TWO_PLACES = Decimal("0.01")
 
-# Key of a simulated cart line (``SimulatedLine``) that is not a row yet.
-NEW_LINE_PK = -1
+# Key of a simulated cart line (``SimulatedLine``) that is not a row yet: past
+# every bigint, so no row has it and, where the engine breaks a tie by pk, it
+# comes last, as the row the shopper's add creates will.
+NEW_LINE_PK = 2**63
 
 
 @dataclass

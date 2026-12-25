@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+el:
+  title: Σωστές τιμές στα μηνύματα μείωσης τιμής
+  body: Η ειδοποίηση για τα αγαπημένα και το email τιμής γράφουν ό,τι πληρώνει ο πελάτης, με τις αυτόματες προσφορές. Παλιά τιμή γράφουν μόνο σε μείωση που ανακοινώνεται, και είναι η χαμηλότερη των 30 ημερών πριν από αυτήν. Αλλιώς γράφουν μόνο τη νέα τιμή.
+en:
+  title: The right prices in price-drop messages
+  body: The favourites notification and the price email give what the customer pays, automatic promotions included. They name an old price only for a reduction that may be announced, and it is the lowest of the 30 days before it. Otherwise they name the new price alone.

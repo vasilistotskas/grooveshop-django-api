@@ -31,6 +31,7 @@ from emails.render import render
 from emails.send import Status, send_email
 from emails.services import set_switch
 from emails.types import Audience, EmailType, Kind, RenderEnv
+from giftcard import receipt_documents
 from order import confirmation_documents
 from tests.utils.checkout_reminders import guest_bought
 from tests.utils.staff import store_staff
@@ -49,10 +50,12 @@ TRANSACTIONAL = [t for t in ALL if t.kind is Kind.TRANSACTIONAL]
 
 #: The types whose sender attaches documents the body names, with what it
 #: attaches: the order confirmation goes with the model withdrawal form and
-#: the terms (``order.tasks.email``), and its preview shows it so.
+#: the terms (``order.tasks.email``), a gift card's receipt with its own
+#: (``giftcard.tasks``), and their previews show them so.
 SENT_WITH = {
-    key: confirmation_documents.confirmation_attachments
-    for key in ("order.received", "order.payment_confirmed")
+    "order.received": confirmation_documents.confirmation_attachments,
+    "order.payment_confirmed": confirmation_documents.confirmation_attachments,
+    "giftcard.purchase_receipt": receipt_documents.receipt_attachments,
 }
 
 

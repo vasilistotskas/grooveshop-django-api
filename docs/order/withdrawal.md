@@ -243,6 +243,24 @@ withdrawal function takes it. A statement names the purchase, not the card:
 `src/giftcard/withdrawals.py` alone. It pays nothing back: staff refund the
 buyer in the payment provider's dashboard.
 
+The buyer learns of it from the receipt (`giftcard.purchase_receipt`), the
+contract's durable record (art. 8(7)): the purchase number the form asks for,
+the right of withdrawal and the seller in its body
+(`emails/base/_gift_card_contract_terms.{html,txt}`), and as PDFs the model
+withdrawal form and the terms of use the purchase was made under
+(`src/giftcard/receipt_documents.py`). It is sent even when the store has
+switched gift cards off since the payment, and then says nothing of the card
+reaching its recipient, whose email waits for the switch. The online form is
+described by how the purchase was made: a guest gives the purchase number and
+the receipt's address; a buyer who was signed in signs in and leaves the email
+empty, because with it the lookup answers the 404 below. The terms are
+`GiftCardPurchase.terms_version`, recorded from the `legalDocuments` the
+purchase request names, the same field, checks and 409 answers as an order's
+(`OrderLegalAcceptanceService.accept`). The field is optional until the
+storefront that sends it is live, and required from the next release on
+(#1336); until then a purchase that names no text records none, and its receipt
+says nothing of terms.
+
 The period is the store's own (`max(14, RETURN_WINDOW_DAYS)`, recorded on the
 purchase when it is made), counted from the payment (the card's creation),
 ending on the next working day as an order's does.
@@ -285,7 +303,11 @@ disputed (Stripe's `charge_for_pending_refund_disputed`), and paying the buyer
 again would then pay twice, so:
 
 - **While it is open** nothing is voided and what is owed stays owed, but every
-  mail to the store says not to pay it: answer the dispute first.
+  mail to the store says not to pay it: answer the dispute first. A card its
+  recipient already has can be spent, but no email carries its code meanwhile
+  (`GiftCardQuerySet.mailable`): not the delivery, the admin's resend or the
+  expiry reminder. A bought card still unsent goes out with the first daily
+  sweep after the dispute is won.
 - **Lost:** the buyer has the money from their bank. The payment is reversed
   for good: a refund that fails later brings nothing back, and its alert says
   not to pay it again.
@@ -381,10 +403,40 @@ failed", "dispute", "loss" and "pay" are the payment alert
 | Staff re-enable the card or adjust its balance while a statement stands | Refused. |
 | Staff reject a statement | The card is as it was (what a closing had taken off it is written back), its expiry moved on by the time it was blocked. Refused while money paid back since the statement stands. The note is optional once the buyer's data is erased. |
 | A full refund fails and no statement stands | The purchase stays cancelled and its card voided; the store's alert says the buyer must be paid. |
+| Staff pay the buyer by hand after such a failure, and a dispute is then won | Nothing records that payment, because only a statement can be marked refunded, so the store's alert asks for the money again "unless you have already paid them". |
+| A refund made before the statement succeeds after it (Stripe's `requires_action`) | It counts as made before the statement. The statement closes if nothing is owed any more. |
 | Two disputes of one payment | The latest one announced is followed. A loss of either is final; a win of the other changes nothing. |
 | A dispute's notices arrive out of order | A dispute that has closed is not opened again by its late first notice (Stripe). Viva numbers a payment's disputes alike and is read for how the payment stands now, so there a new round after a win opens again. |
-| Gift cards switched off in the store | Still available: the right does not depend on the switch. |
+| Gift cards switched off in the store | Still available: the right does not depend on the switch. `GET /settings/public` answers `withdrawalTakesGiftCards`, true while cards are on or the store has a paid gift card purchase, so the storefront keeps asking. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
+
+**Once, after the rollout that applies `giftcard 0014`.** That migration marks
+the purchases a dispute had cancelled as lost. A pod of the release before it
+can still cancel one between the migration and its own exit, and leaves its
+`dispute_status` empty: a refund of it that fails later is then announced as
+money to pay. List them in `manage.py shell` once the old pods are gone; it
+reads only:
+
+```python
+from django.db.models import F
+from django_tenants.utils import schema_context
+from giftcard.models import GiftCardPurchase
+from tenant.models import Tenant
+
+for store in Tenant.objects.stores():
+    with schema_context(store.schema_name):
+        for purchase in GiftCardPurchase.objects.filter(
+            status="CANCELED",
+            dispute_status="",
+            refunded_amount__lt=F("amount"),
+            gift_cards__isnull=False,
+        ).distinct():
+            print(store.schema_name, purchase.pk, purchase.provider_code)
+```
+
+A full refund that failed leaves the same row, so look each one up in the
+payment provider's dashboard and set `dispute_status` to `LOST` only where the
+dispute was lost.
 
 | Request | Answer |
 |---|---|

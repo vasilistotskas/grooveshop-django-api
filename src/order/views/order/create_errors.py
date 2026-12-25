@@ -18,14 +18,10 @@ from rest_framework.exceptions import (
 from rest_framework.response import Response
 
 from core.cache_backend import REDIS_UNAVAILABLE
-from order.checkout.legal_acceptance import (
-    LEGAL_DOCUMENT_CHANGED_DETAIL,
-    LEGAL_DOCUMENT_UNAVAILABLE_DETAIL,
-    LegalDocumentChangedError,
-)
+from order.checkout.legal_acceptance import LegalDocumentChangedError
+from order.checkout.legal_refusal import legal_document_refusal
 from order.enum.create_error import (
     CART_CHANGED_CODE,
-    LEGAL_DOCUMENT_CHANGED_CODE,
     PAYMENT_IN_PROGRESS_CODE,
     TOTAL_CHANGED_CODE,
     OrderCreateErrorType,
@@ -290,43 +286,10 @@ def checkout_error_response(error: Exception) -> Response | None:
         response["Retry-After"] = str(PAYMENT_IN_PROGRESS_RETRY_AFTER_SECONDS)
         return response
 
-    if isinstance(error, LegalDocumentUnavailableError):
-        # A store fault, not the buyer's: the checkout linked a page
-        # with no published text in this language, so nothing could
-        # be accepted. Logged as an error so the store gets fixed.
-        logger.error(
-            "Order refused: legal page %r has no published text in %r",
-            error.slug,
-            error.language_code,
-        )
-        return Response(
-            {
-                "detail": LEGAL_DOCUMENT_UNAVAILABLE_DETAIL,
-                "error": {
-                    "type": OrderCreateErrorType.LEGAL_DOCUMENT_UNAVAILABLE,
-                    "document": error.slug,
-                },
-                "code": OrderCreateErrorType.LEGAL_DOCUMENT_UNAVAILABLE,
-            },
-            status=status.HTTP_409_CONFLICT,
-        )
-
-    if isinstance(error, LegalDocumentChangedError):
-        # Nothing was created: the order would have recorded a text its
-        # buyer never read. The client shows the texts again and asks
-        # again. ``error.type`` stays ``invalid_order_data``
-        # (``LEGAL_DOCUMENT_CHANGED_CODE``).
-        return Response(
-            {
-                "detail": LEGAL_DOCUMENT_CHANGED_DETAIL,
-                "error": {
-                    "type": OrderCreateErrorType.INVALID_ORDER_DATA,
-                    "documents": list(error.documents),
-                },
-                "code": LEGAL_DOCUMENT_CHANGED_CODE,
-            },
-            status=status.HTTP_409_CONFLICT,
-        )
+    if isinstance(
+        error, (LegalDocumentUnavailableError, LegalDocumentChangedError)
+    ):
+        return legal_document_refusal(error)
 
     if isinstance(error, InvalidGiftCardError):
         logger.warning(

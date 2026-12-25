@@ -87,11 +87,13 @@ class TestExpiryReminders:
         card = GiftCardFactory(
             initial_value=Money(Decimal(30), "EUR"),
             recipient_email="soon@example.com",
+            delivered_at=timezone.now(),
             expires_at=timezone.now() + timezone.timedelta(days=10),
         )
         far_card = GiftCardFactory(
             initial_value=Money(Decimal(30), "EUR"),
             recipient_email="later@example.com",
+            delivered_at=timezone.now(),
             expires_at=timezone.now() + timezone.timedelta(days=300),
         )
 
@@ -130,6 +132,7 @@ class TestExpiryReminders:
     def test_zero_setting_disables_reminders(self, enable_gift_cards):
         GiftCardFactory(
             recipient_email="soon@example.com",
+            delivered_at=timezone.now(),
             expires_at=timezone.now() + timezone.timedelta(days=5),
         )
 

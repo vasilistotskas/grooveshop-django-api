@@ -12,6 +12,9 @@ from devtools.anonymise import engine, fakes, redaction, rules, scan
 from devtools.anonymise.engine import Subject
 from devtools.anonymise.rules import Kind
 
+#: A run that replaced nothing elsewhere.
+NOTHING = scan.Canaries()
+
 
 def _subject(key: str = "user:7") -> Subject:
     return Subject(fakes.person(key), fakes.place("order.Order:9"))
@@ -58,7 +61,7 @@ def test_json_keys_that_name_a_person_are_replaced_whatever_the_shape():
         "attempts": 2,
     }
 
-    out = redaction.redact_json(payload, subject)
+    out = redaction.redact_json(payload, subject, NOTHING)
 
     request = out["create_request"]
     assert out["Voucher_No"] == "7123456789"
@@ -94,7 +97,7 @@ def test_a_receipts_movement_block_loses_the_buyer():
         "goods": [{"item": 1, "rate": "24", "quantity": 2}],
     }
 
-    out = redaction.redact_json(block, subject)
+    out = redaction.redact_json(block, subject, NOTHING)
 
     assert "Real" not in str(out)
     assert "10563" not in str(out)
@@ -115,6 +118,7 @@ def test_known_values_and_addresses_are_replaced_inside_any_string():
     out = redaction.redact_json(
         {"error": "bad request for real person <who@example.gr>"},
         subject,
+        NOTHING,
         known,
     )
 
@@ -128,6 +132,7 @@ def test_text_redaction_rewrites_phones_but_not_dates():
     out = redaction.redact_text(
         "call +30 691 234 5678 or 6912345678 on 2026-10-17 12:30:00",
         subject,
+        NOTHING,
     )
 
     assert out == (
@@ -168,7 +173,7 @@ def test_text_redaction_rewrites_phones_but_not_dates():
 def test_text_redaction_rewrites_phone_formats(raw_phone: str):
     subject = _subject()
 
-    out = redaction.redact_text(f"call {raw_phone} please", subject)
+    out = redaction.redact_text(f"call {raw_phone} please", subject, NOTHING)
 
     assert out == f"call {subject.person.phone} please"
 
@@ -201,7 +206,7 @@ def test_text_redaction_rewrites_phone_formats(raw_phone: str):
 def test_text_redaction_leaves_non_phone_numbers_unchanged(text: str):
     subject = _subject()
 
-    assert redaction.redact_text(text, subject) == text
+    assert redaction.redact_text(text, subject, NOTHING) == text
 
 
 def test_key_kinds():
@@ -289,13 +294,12 @@ def test_the_scan_reads_a_phone_stored_as_a_json_number():
     }
 
 
-def test_a_discarded_phone_is_not_a_leak_in_any_written_form():
+def test_a_kept_phone_is_not_a_leak_in_any_written_form():
     canaries = scan.Canaries()
     canaries.add_phone("+357 99 123456")
 
-    canaries.discard({"99123456"})
-
-    assert not canaries
+    assert not canaries.without({"99123456"})
+    assert canaries.phones
 
 
 @pytest.mark.parametrize("written", ["691/234/5678", "691–234–5678"])
@@ -306,14 +310,14 @@ def test_the_scan_finds_a_phone_written_with_slashes_or_dashes(written: str):
     assert scan._hits(f"tel {written}", canaries) == {"phone": 1}
 
 
-def test_a_discarded_canary_is_not_a_leak():
+def test_a_kept_value_is_not_a_leak():
     canaries = scan.Canaries()
     canaries.add_email("kept@example.gr")
     canaries.add_name("Μαρία", "Παπαδοπούλου")
 
-    canaries.discard({"kept@example.gr", "Μαρία Παπαδοπούλου"})
-
-    assert not canaries
+    assert not canaries.without({"kept@example.gr", "Μαρία Παπαδοπούλου"})
+    assert canaries.emails
+    assert canaries.names
 
 
 def test_a_three_word_name_is_found_by_its_adjacent_pair():
@@ -333,7 +337,7 @@ def test_every_fake_fits_the_column_it_replaces():
         for name, spec in rule.fields.items():
             kind = spec.kind if isinstance(spec, rules.F) else spec
             limit = getattr(model._meta.get_field(name), "max_length", None)
-            if kind in (Kind.TEXT, Kind.JSON, Kind.UUID) or not limit:
+            if kind in (*engine._REWRITTEN_KINDS, Kind.UUID) or not limit:
                 continue
             original = (
                 "7a1f0c9e-4c1d-4b7a-9d0e-1f2a3b4c5d6e"
@@ -379,6 +383,7 @@ def test_bearer_keys_in_json_are_replaced_with_the_rows_twin():
     out = redaction.redact_json(
         {"cart_snapshot": {"cart_uuid": cart}, "gift_card_code": "SECRET1"},
         _subject(),
+        NOTHING,
     )
 
     assert out["cart_snapshot"]["cart_uuid"] == str(fakes.remap_uuid(cart))
@@ -389,7 +394,7 @@ def test_a_phone_under_an_unlisted_json_key_is_still_rewritten():
     subject = _subject()
 
     out = redaction.redact_json(
-        {"contact": "+30 691 234 5678", "ref": "7123456789"}, subject
+        {"contact": "+30 691 234 5678", "ref": "7123456789"}, subject, NOTHING
     )
 
     assert out["contact"] == subject.person.phone
@@ -403,7 +408,7 @@ def test_a_phone_under_an_unlisted_json_key_is_still_rewritten():
 def test_the_text_before_a_phone_is_kept(before: str):
     subject = _subject()
 
-    out = redaction.redact_text(f"{before} 6941234567", subject)
+    out = redaction.redact_text(f"{before} 6941234567", subject, NOTHING)
 
     assert out == f"{before} {subject.person.phone}"
 
@@ -415,7 +420,7 @@ def test_a_phone_stored_as_a_json_number_is_rewritten(number: int):
     subject = _subject()
 
     out = redaction.redact_json(
-        {"contact": number, "nested": {"list": [number]}}, subject
+        {"contact": number, "nested": {"list": [number]}}, subject, NOTHING
     )
 
     assert out == {
@@ -444,7 +449,9 @@ def test_a_phone_stored_as_a_json_number_is_rewritten(number: int):
 def test_a_json_number_that_is_not_a_phone_is_kept(number: object):
     subject = _subject()
 
-    out = redaction.redact_json({"ref": number, "items": [number]}, subject)
+    out = redaction.redact_json(
+        {"ref": number, "items": [number]}, subject, NOTHING
+    )
 
     assert out == {"ref": number, "items": [number]}
     assert type(out["ref"]) is type(number)
@@ -453,7 +460,7 @@ def test_a_json_number_that_is_not_a_phone_is_kept(number: object):
 def test_two_phones_joined_by_a_hyphen_are_both_rewritten():
     subject = _subject()
 
-    out = redaction.redact_text("6944123456-2101234567", subject)
+    out = redaction.redact_text("6944123456-2101234567", subject, NOTHING)
 
     assert out == f"{subject.person.phone}-{subject.person.phone}"
 
@@ -461,6 +468,110 @@ def test_two_phones_joined_by_a_hyphen_are_both_rewritten():
 def test_a_phone_beside_a_slash_date_is_rewritten_and_the_date_kept():
     subject = _subject()
 
-    out = redaction.redact_text("2101234567 12/05/2026", subject)
+    out = redaction.redact_text("2101234567 12/05/2026", subject, NOTHING)
 
     assert out == f"{subject.person.phone} 12/05/2026"
+
+
+def _replaced_elsewhere(cart: str) -> scan.Canaries:
+    """What a run replaced in rows other than the one being rewritten."""
+    canaries = scan.Canaries()
+    canaries.add_email("other@example.gr")
+    canaries.add_phone("+30 691 234 5678")
+    canaries.add_ip("203.0.113.9")
+    canaries.add_name("Μαρία", "Παπαδοπούλου")
+    canaries.add_token(cart)
+    canaries.add_token("SECRETCODE1")
+    return canaries
+
+
+def test_a_text_loses_every_original_the_scan_would_find_in_it():
+    subject = _subject()
+    cart = "0b9f6c1e-4c1d-4b7a-9d0e-1f2a3b4c5d6e"
+    canaries = _replaced_elsewhere(cart)
+    text = (
+        f"Reserved for {cart}, offline_{cart}, code SECRETCODE1, "
+        "ΠΑΠΑΔΟΠΟΥΛΟΥ ΜΑΡΙΑ 6912345678 other@example.gr 203.0.113.9"
+    )
+    assert set(scan._hits(text, canaries)) == {
+        "email",
+        "phone",
+        "ip",
+        "name",
+        "token",
+    }
+
+    out = redaction.redact_text(text, subject, canaries)
+
+    twin = fakes.remap_uuid(cart)
+    assert out == (
+        f"Reserved for {twin}, offline_{twin}, "
+        f"code {fakes.remap_code('SECRETCODE1')}, "
+        f"{subject.person.full_name} {subject.person.phone} "
+        f"{fakes.email_for('other@example.gr')} {fakes.FAKE_IP}"
+    )
+    assert not scan._hits(out, canaries)
+    assert redaction.redact_text(out, subject, NOTHING) == out
+
+
+def test_a_reference_changes_only_its_bearer_value():
+    cart = "0b9f6c1e-4c1d-4b7a-9d0e-1f2a3b4c5d6e"
+    canaries = _replaced_elsewhere(cart)
+
+    assert redaction.redact_bearers(f"GIFTCARD_{cart}", canaries) == (
+        f"GIFTCARD_{fakes.remap_uuid(cart)}"
+    )
+    assert redaction.redact_bearers("6912345678", canaries) == "6912345678"
+
+
+def test_a_phone_shaped_run_of_digits_inside_a_uuid_is_kept():
+    """``22345678`` is a valid Cypriot number; here it names a cart."""
+    reference = "22345678-4c1d-4b7a-9d0e-1f2a3b4c5d6e"
+
+    out = redaction.redact_text(
+        f"cart {reference}, tel 22345678", _subject(), NOTHING
+    )
+
+    assert out == f"cart {reference}, tel {_subject().person.phone}"
+
+
+@pytest.mark.parametrize(
+    "key", ["recipient", "Parcel_Receiver", "Parcel_Sender", "Sender"]
+)
+def test_a_parcels_parties_are_people_without_a_name_in_the_key(key: str):
+    assert redaction.key_kind(key) is Kind.FULL_NAME
+
+
+def test_the_recipients_region_is_a_city_and_the_country_is_kept():
+    assert redaction.key_kind("Recipient_Region") is Kind.CITY
+    assert redaction.key_kind("Recipient_Country") is None
+
+
+def test_a_kept_value_is_read_as_the_scan_reads_a_column():
+    """A name in an address, and an address inside a longer text."""
+    canaries = scan.Canaries()
+    canaries.add_name("Nikos", "Pappas")
+    canaries.add_email("dpo@example.gr")
+    canaries.add_phone("+30 691 234 5678")
+
+    assert not canaries.without(
+        {"nikos.pappas@shop.example", "DPO: dpo@example.gr, tel 6912345678"}
+    )
+
+
+@pytest.mark.parametrize("dashes", [True, False])
+@pytest.mark.parametrize("prefix", ["", "offline_"])
+def test_a_bearer_uuid_is_found_and_replaced_without_its_dashes_too(
+    dashes: bool, prefix: str
+):
+    original = uuid.uuid4()
+    twin = fakes.remap_uuid(original)
+    canaries = scan.Canaries()
+    canaries.add_token(str(original))
+    text = f"{prefix}{original if dashes else original.hex}"
+
+    assert scan._hits(text, canaries) == {"token": 1}
+    assert (
+        redaction.redact_bearers(text, canaries)
+        == f"{prefix}{twin if dashes else twin.hex}"
+    )

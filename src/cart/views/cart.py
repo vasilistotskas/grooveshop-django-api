@@ -49,6 +49,7 @@ from core.api.views import BaseModelViewSet
 from core.client_ip import edge_client_ip
 from core.utils.i18n import resolve_request_language
 from giftcard.throttles import gift_card_code_throttles
+from order.checkout.offer import CheckoutOfferService
 from order.checkout.pay_way_quote import PayWayQuote
 from order.checkout.quote import OrderQuoteService
 from order.checkout.quote_types import CheckoutQuote, ShippingChoice
@@ -931,6 +932,12 @@ class CartViewSet(BaseModelViewSet):
                     else None
                 ),
                 "pay_ways": PayWayQuote.pay_way_options(quote, shipping),
+                "checkout_offer": CheckoutOfferService.for_quote(
+                    cart,
+                    quote,
+                    user=self.cart_service.owner,
+                    email=data.get("email") or "",
+                ),
             },
         )
         return Response(response_serializer.data, status=status.HTTP_200_OK)

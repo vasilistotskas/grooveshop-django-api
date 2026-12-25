@@ -8,14 +8,18 @@ from __future__ import annotations
 from collections.abc import Generator, Mapping
 from contextlib import contextmanager
 from dataclasses import dataclass
+from typing import Any
 
 from django.utils import translation
+from django.utils.html import format_html
 
 from order.enum.status import OrderStatus
 from order.lifecycle.confirmation import payment_went_through
 from order.models import Order
+from order.storefront_links import withdrawal_function_url
 from pay_way.enum.settlement import PaySettlement
 from recommendation.order_email import EmailStrip
+from tenant import legal_identity
 
 #: The attribute a confirmation's builder leaves on the order: the strip
 #: its mail shows, which the sending task records as an impression once the
@@ -46,6 +50,19 @@ REVIEW_FORM_FRAGMENT = "#write-review"
 class NothingToPreview(Exception):
     """The order has no record this email is about (no refund, no
     receipt, no shipment ...), so there is nothing real to render."""
+
+
+def withdrawal_and_seller(language: str) -> dict[str, Any]:
+    """What the confirmation of any distance contract states beside its
+    period: where the withdrawal function is, and who the seller is."""
+    url = withdrawal_function_url(language=language)
+    return {
+        "withdrawal_url": url,
+        "withdrawal_link": format_html('<a href="{}">{}</a>', url, url),
+        "seller_lines": legal_identity.identity_lines(
+            legal_identity.merchant_legal_identity()
+        ),
+    }
 
 
 @dataclass(frozen=True, slots=True)

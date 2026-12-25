@@ -294,8 +294,9 @@ def test_platform_staff_and_the_shared_demo_login_keep_working(seeded, staging):
     with tenant_context(tenant):
         demo = UserAccount.objects.get(pk=demo.pk)
         assert demo.email == "shopper@demo.example"
-        assert demo.first_name == "Demo"
         assert demo.password == demo_hash
+        # Anyone may sign in and edit the profile: it can be a visitor's.
+        assert demo.first_name != "Demo"
 
 
 def _setting_defaults(name: str, value: object) -> dict[str, object]:
@@ -398,13 +399,7 @@ def test_the_ids_ad_platforms_know_a_visitor_by_are_removed(seeded, staging):
 
     with tenant_context(tenant):
         order.refresh_from_db()
-    assert order.metadata == {
-        "meta": {
-            "consent": {"ads": True},
-            "event_ids": {"purchase": "evt-purchase"},
-        },
-        "promotions": [{"code": "WELCOME"}],
-    }
+    assert order.metadata == {"promotions": [{"code": "WELCOME"}]}
 
 
 def test_bearer_credentials_valid_on_production_are_replaced(seeded, staging):

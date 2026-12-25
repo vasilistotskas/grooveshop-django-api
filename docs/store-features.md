@@ -59,11 +59,14 @@ fallback for a setting it could not fetch.
   Those keys are store VALUES only: no feature or preference switch is
   public (`PUBLIC_SETTING_KEYS`, enforced by
   `tests/integration/core/test_settings_public_api.py`), so a client reads
-  a switch from `TenantConfig` and nowhere else. One value there is derived,
+  a switch from `TenantConfig` and nowhere else. Two values there are derived,
   not stored: `withdrawalPeriodDays`, the period an order placed now records
   (`core.withdrawal_period.withdrawal_period_days` over
   `RETURN_WINDOW_DAYS`), so the storefront states it without a copy of the
-  rule.
+  rule; and `withdrawalTakesGiftCards`, whether the withdrawal form asks for an
+  order or a gift card purchase (`tenant.features.withdrawal_takes_gift_cards`:
+  gift cards are on, or the store has a paid gift card purchase). The switch
+  alone would hide the right from buyers of a store that stopped selling cards.
 - A store value with structure (`ANNOUNCEMENT_BAR`, `AUTH_PANEL`,
   `FUNDING_BANNER`, `STORE_OFFICES`, `BUSINESS_HOURS`) is a serializer in
   `src/core/store_setting_shapes.py`, registered in `STRUCTURED_SETTINGS`. That
@@ -161,6 +164,7 @@ consumed by tasks and integrations.
 | `NEWS_SITEMAP_ENABLED` | (b) `news_sitemap` | off by default. Without effect while the blog is off. The tenant response exposes `preferences.newsSitemap` for the storefront to control the Google News sitemap and its robots.txt entry. |
 | `AGENT_COMMERCE_ENABLED`, `AGENT_HOSTED_PAYMENT_ENABLED`, `PRODUCT_FEEDS_ENABLED` | agent surface | folded into `TenantConfig` as `agentCommerceEnabled` and friends, enforced by the gateway; `chat_widget` builds on the first |
 | `BLOG_COMMENTS_MODERATION_ENABLED` | (s) | off by default. Whether a new comment waits for the store's approval ("Blog comment moderation" below); clients read each comment's `approved` |
+| `CHECKOUT_OFFER_ENABLED` | (s) | off by default; whether the checkout quote offers one more product at a buy-X-get-Y price. A client reads the quote's `checkoutOffer`, null while off (`docs/order/creation.md` §3.0). Without effect while `promotions` is off |
 | `INDEXNOW_ENABLED` | (s) | the batched IndexNow notification (`docs/indexnow.md`); only its key is read by the storefront, from `TenantConfig.indexnowKey`, empty while off |
 | `ACS_SINGLE_DOWNLOAD_MARKS_PRINTED` | (s) | on by default: a staff download of one ACS voucher marks it printed; off, only the bulk label printing does. A customer's download never does (`docs/order/shipping-acs.md`) |
 | `META_CAPI_ENABLED`, `GA4_MEASUREMENT_PROTOCOL_ENABLED`, `GOOGLE_ADS_SERVER_PURCHASES_ENABLED`, `MYDATA_ENABLED`, `ACS_DYNAMIC_PRICING_ENABLED`, `B2B_LOYALTY_ENABLED`, `LOYALTY_NEW_CUSTOMER_BONUS_ENABLED`, `LOYALTY_TIER_MULTIPLIER_ENABLED` | (s) | never read by a client |

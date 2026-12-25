@@ -508,6 +508,16 @@ class TestSellableRefs:
 
         assert rows[0]["eligibleProductCount"] == 1
 
+    def test_omits_a_deleted_product(self, client, url, promotions_on):
+        live, deleted = (ProductFactory(active=True) for _ in range(2))
+        self._offer_over(live, deleted)
+        deleted.delete()
+
+        [row] = client.get(url).json()
+
+        assert [p["id"] for p in row["eligibleProducts"]] == [live.id]
+        assert row["eligibleProductCount"] == 1
+
     def test_omits_an_inactive_reward(self, client, url, promotions_on):
         promotion = PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,

@@ -11,6 +11,10 @@ coalescing queue:
 * ``reindex_offer_window_changes_task`` (beat, every 5 minutes) — a
   ``starts_at`` / ``ends_at`` passed since the last run.
 
+The last two save no promotion, so nothing that listens to ``post_save``
+notices that shoppers are told of an offer or no longer are:
+:func:`announce_listing_change` says it.
+
 Producers only record *what may have changed*: promotion ids, or product
 ids when the old scope must be captured before it disappears. One task
 runs ``REINDEX_DELAY_SECONDS`` after the first mark and drains
@@ -34,6 +38,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import connection, transaction
 from django.db.models import Q
+from django.dispatch import Signal
 from django.utils import timezone
 from django_tenants.utils import schema_context
 
@@ -63,6 +68,17 @@ _PENDING_PRODUCTS_KEY = "promotion-offer:pending-products"
 _SCHEDULED_KEY = "promotion-offer:scheduled"
 
 _SCHEDULED_TIMEOUT = REINDEX_DELAY_SECONDS * 6
+
+
+#: Sent when a promotion entered or left what shoppers are told of and no
+#: promotion was saved. ``sender`` is ``Promotion``, ``promotion_ids`` which.
+listing_changed = Signal()
+
+
+def announce_listing_change(promotion_ids: Iterable[int]) -> None:
+    """Purge what shows these promotions, as a save of one would."""
+    mark_surface_stale("promotions")
+    listing_changed.send(sender=Promotion, promotion_ids=list(promotion_ids))
 
 
 def queue_refresh(
@@ -191,8 +207,8 @@ def refresh_window_changes(now: datetime | None = None) -> set[int]:
     product_ids = scope_product_ids(crossed)
     refresh_products(product_ids)
     if crossed:
-        # No save means no signal, so the cached offers listing would
-        # keep advertising a promotion that ended, or hide one that began.
-        mark_surface_stale("promotions")
+        # The cached offers listing and the pages would keep advertising a
+        # promotion that ended, or hide one that began.
+        announce_listing_change(crossed)
     advance_sweep(WINDOW_SWEEP_NAME, now)
     return product_ids

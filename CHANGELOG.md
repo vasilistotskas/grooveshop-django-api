@@ -3,6 +3,105 @@
 
 
 
+## v3.356.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): keep the timestamp indexes on review answers ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+### Features
+
+* feat(product): a store answers a product review (#1386) ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+* feat(product): a store answers a product review ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+* feat(product): texts, schema, docs and email of the store's answer ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+### Testing
+
+* test(product): an answer's notice is not repeated by a second copy of its task ([`8f28572`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8f28572812ca13a4af86650bc677e90eac833b0f))
+
+## v3.355.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(promotion): promotions that do not combine compete for each product, not for the whole cart (#1375) ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* fix(product): prices count the order-wide promotion, and the earlier price only the time on sale ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* fix(product): the earlier price counts whole days, forgets nothing seen before a break, and its correction reaches search and pages ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* fix(product): price records of one moment are read in the order they were made ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* fix(promotion): promotions that do not combine compete for each product, not for the whole cart ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* fix(promotion): combining fixed amounts are given in full, the picker works the cart out once, and the deploy records every price again ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* fix(newsletter): the campaign page is in one language and says when a waiting campaign goes on (#1388) ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* fix(newsletter): a date at the end of a sentence, and a dash for a draft's results ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* fix(newsletter): one query for both campaign alerts, and the privacy text's own wording ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* fix(newsletter): the campaign page is in one language and says when a waiting campaign goes on
+
+A campaign sent on the staging stack showed three things:
+
+- The Send page named the topic in the last language the mail was checked
+  in: building a mail left the campaign and its topic in that language. Both
+  now go back to the reader's.
+- The part of the page about the sending was titled "Στέλνεται", the state of
+  the same English name, beside a paused or sent campaign.
+- A campaign that has used up the day's emails showed only that it is being
+  sent. Its page now says when it goes on.
+
+The links of a campaign's body and its products take the store's link colour,
+as the footer's do. ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* fix(newsletter): an invalid date confirms no edit, old campaigns show no false zero, and the Send page reads each list once
+
+- A time that is none, posted for a campaign edited since the page was
+  opened, is refused as changed: the page shown again carried the edit as
+  seen. For one that is being sent it says that it has moved on.
+- A campaign started before deliveries and unsubscribes were recorded shows
+  "-" for them, not 0 (counts_results).
+- The Send page read the topic's subscribers three times, and once more for
+  each scheduled campaign. Each topic is read once, and a start no longer
+  reads them for the checks that do not need them.
+- Two starts of a scheduled campaign are raced on two connections. ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* fix(newsletter): a waiting campaign names the daily limit, the store's or the provider's ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+### Chores
+
+* chore(locale): the merged catalogues in their canonical form ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+### Features
+
+* feat(newsletter): schedule a campaign, and see what it brought
+
+A campaign starts by itself at the time picked, after every check of Send, or
+goes back to draft and the store is told: it waits up to an hour for another
+one to end and is never sent later than that. Its page counts who got it, who
+left through its link and the orders that came from its links; who opened or
+clicked is not measured. ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* feat(newsletter): texts, docs and the store's notice for schedules and results ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+### Refactoring
+
+* refactor(product): leave the order-wide promotion to a change of its own (#1349) ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* refactor(product): name the cache purge through its module ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+* refactor(product): the price record's migrations follow the catalogue import's ([`a0f94ee`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a0f94ee1e29c4ffd05e7afb0fc3500ccf6b2426f))
+
+### Testing
+
+* test(newsletter): the kept totals and the data export hold delivery and unsubscribe ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
+* test(newsletter): the two-store start patches the check it reads ([`240c868`](https://github.com/vasilistotskas/grooveshop-django-api/commit/240c86857959886770b279f940b12b6881b0fd94))
+
 ## v3.354.0 (2026-12-25)
 
 ### Bug fixes

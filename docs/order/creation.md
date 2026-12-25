@@ -374,9 +374,10 @@ caller:
   `release-reservations` treats a consumed id as a no-op.
 
   **Setting an absolute stock (`StockManager.set_stock`).** A writer that knows
-  the number it wants rather than a delta (the catalogue import) calls
-  `set_stock(product_id, quantity, reason_code=StockLogReason.CATALOGUE_IMPORT,
-  reason=..., performed_by=...)`. It locks the product row, saves the new stock
+  the number it wants rather than a delta calls
+  `set_stock(product_id, quantity, reason_code=..., reason=..., performed_by=...)`
+  with a reason code of its own: the catalogue import `StockLogReason.CATALOGUE_IMPORT`,
+  its undo `CATALOGUE_UNDO`, an AI app `AI_APP`. It locks the product row, saves the new stock
   under the `"StockManager: set_stock"` change reason (so the stock-save signal
   in
   `src/product/signals.py`, which writes a `MANUAL_ADJUSTMENT` row for any

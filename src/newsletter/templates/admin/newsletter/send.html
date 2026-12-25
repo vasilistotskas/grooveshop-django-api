@@ -17,6 +17,7 @@
 
         {% trans "Who gets it" as reach_title %}
         {% component "unfold/components/card.html" with title=reach_title %}
+            {% include "admin/newsletter/conditions.html" with audience=chosen_from only %}
             {% if total %}
                 <p class="text-sm mb-2">
                     {% blocktrans trimmed with topic=campaign.topic count total=total %}
@@ -40,7 +41,7 @@
                 <p class="text-sm">
                     {% trans "Whoever unsubscribes before their turn does not get it. Once it is being sent, it cannot be changed; you can pause or cancel it." %}
                 </p>
-            {% else %}
+            {% elif not chosen_from.topic_count %}
                 <p class="text-sm">{% trans "The topic has no subscribers who may get it." %}</p>
             {% endif %}
         {% endcomponent %}

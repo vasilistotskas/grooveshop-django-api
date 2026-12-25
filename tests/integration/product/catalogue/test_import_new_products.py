@@ -444,7 +444,7 @@ class TestWhatIsWritten:
             assert [each.changes for each in rows_of(this)] == [{}, {}]
             assert [each.problems for each in rows_of(this)] == [[], []]
             assert (this.unchanged, this.names.count()) == (2, 0)
-            with pytest.raises(imports.NotNow, match="changes nothing"):
+            with pytest.raises(imports.NotNow, match="nothing to change"):
                 apply_all(this, owner)
         assert written() == before
 
@@ -644,7 +644,7 @@ class TestInterrupted:
         ids = list(this.rows.values_list("pk", flat=True))
         self.finish(this)
 
-        imports._apply_row(this, ids[0], imports.Known())
+        imports._apply_row(this, ids[0], imports.Known(), None)
 
         assert Product.objects.count() == 1
 

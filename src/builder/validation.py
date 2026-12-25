@@ -133,7 +133,7 @@ def block_types_of(data: Any) -> list[str]:
 
 
 @dataclass(slots=True)
-class _Walk:
+class Walk:
     catalogue: Catalogue
     kind: DocumentKind
     key: str
@@ -198,7 +198,7 @@ def _placement_allowed(
     return definition.groups is None
 
 
-def _feature_enabled(walk: _Walk, feature: str) -> bool | None:
+def _feature_enabled(walk: Walk, feature: str) -> bool | None:
     """``None`` when the catalogue names a feature this store has no
     table row for."""
     if feature not in walk.features:
@@ -210,7 +210,7 @@ def _feature_enabled(walk: _Walk, feature: str) -> bool | None:
 
 
 def _sanitise_rich_text(
-    walk: _Walk, definition: Spec, settings_: Any, base: str
+    walk: Walk, definition: Spec, settings_: Any, base: str
 ) -> None:
     """Hold every rich text setting to the policy: refuse what it would
     lose, store what it leaves (``core.fields.rich_text.RichTextField``)."""
@@ -230,8 +230,8 @@ def _sanitise_rich_text(
             )
 
 
-def _collect_references(
-    walk: _Walk,
+def collect_references(
+    walk: Walk,
     definition: Spec,
     settings_: Any,
     base: str,
@@ -271,8 +271,8 @@ def _collect_references(
             walk.refs.append((kind, str(ident), where))
 
 
-def _collect_data(
-    walk: _Walk,
+def collect_data(
+    walk: Walk,
     definition: Spec,
     settings_: Any,
     base: str,
@@ -301,7 +301,7 @@ def _collect_data(
 
 
 def _check_node(
-    walk: _Walk,
+    walk: Walk,
     *,
     node_id: str,
     node: Any,
@@ -362,8 +362,8 @@ def _check_node(
                 "invalid_settings",
                 error.message,
             )
-        _collect_references(walk, definition, settings_, settings_where)
-        _collect_data(walk, definition, settings_, settings_where)
+        collect_references(walk, definition, settings_, settings_where)
+        collect_data(walk, definition, settings_, settings_where)
         _sanitise_rich_text(walk, definition, settings_, settings_where)
         walk.nodes[node_id] = (definition, (*path, "settings"))
 
@@ -379,7 +379,7 @@ def _check_node(
 
 
 def _definition_of(
-    walk: _Walk, node: dict[str, Any], where: str
+    walk: Walk, node: dict[str, Any], where: str
 ) -> BlockDefinition | None:
     versioned = node.get("type")
     match = (
@@ -418,7 +418,7 @@ def _definition_of(
 
 
 def _check_placement(
-    walk: _Walk,
+    walk: Walk,
     *,
     node_id: str,
     definition: BlockDefinition,
@@ -516,7 +516,7 @@ def _static_slot(
 
 
 def _check_children(
-    walk: _Walk,
+    walk: Walk,
     *,
     node: dict[str, Any],
     node_id: str,
@@ -595,7 +595,7 @@ def _check_children(
         )
 
 
-def _check_shape(data: Any, walk: _Walk) -> bool:
+def _check_shape(data: Any, walk: Walk) -> bool:
     if not isinstance(data, dict):
         walk.add("", "invalid_document", _("Must be an object."))
         return False
@@ -621,7 +621,7 @@ def _check_shape(data: Any, walk: _Walk) -> bool:
     return True
 
 
-def _check_root(walk: _Walk, data: dict[str, Any]) -> None:
+def _check_root(walk: Walk, data: dict[str, Any]) -> None:
     """The document's own settings (a page's SEO fields), against what the
     catalogue declares for this kind of document. They are optional; a
     kind the catalogue gives no root settings takes none.
@@ -656,13 +656,13 @@ def _check_root(walk: _Walk, data: dict[str, Any]) -> None:
             "invalid_settings",
             error.message,
         )
-    _collect_references(walk, root, settings_, "/settings")
-    _collect_data(walk, root, settings_, "/settings")
+    collect_references(walk, root, settings_, "/settings")
+    collect_data(walk, root, settings_, "/settings")
     _sanitise_rich_text(walk, root, settings_, "/settings")
     walk.nodes[DOCUMENT_NODE] = (root, ("settings",))
 
 
-def _check_per_type_limits(walk: _Walk) -> None:
+def _check_per_type_limits(walk: Walk) -> None:
     anchor = walk.catalogue.anchor_of(walk.key)
     for type_name, wheres in walk.per_type.items():
         if anchor is not None and type_name == anchor.type:
@@ -679,7 +679,7 @@ def _check_per_type_limits(walk: _Walk) -> None:
                 )
 
 
-def _check_overlay(walk: _Walk, data: dict[str, Any], i18n: Any) -> Any:
+def _check_overlay(walk: Walk, data: dict[str, Any], i18n: Any) -> Any:
     """Validate and sanitise the per-language overlay; returns the overlay
     to store."""
     if not isinstance(i18n, dict):
@@ -709,7 +709,7 @@ def _check_overlay(walk: _Walk, data: dict[str, Any], i18n: Any) -> Any:
 
 
 def _check_node_overlay(
-    walk: _Walk,
+    walk: Walk,
     data: dict[str, Any],
     locale: str,
     node_id: str,
@@ -777,7 +777,7 @@ def _check_node_overlay(
                 walk.add(where, "invalid_settings", error.message)
 
 
-def _clean_rich_value(walk: _Walk, value: Any, where: str) -> Any:
+def _clean_rich_value(walk: Walk, value: Any, where: str) -> Any:
     if not isinstance(value, str):
         return value
     try:
@@ -808,7 +808,7 @@ def validate_document(
     store feature, while introducing one is.
     """
     kind = kind_of_key(key)
-    walk = _Walk(
+    walk = Walk(
         catalogue=catalogue,
         kind=kind or DocumentKind.PAGE,
         key=key,
@@ -890,7 +890,7 @@ def validate_document(
     )
 
 
-def _section_levels(walk: _Walk, section: Any, cap: int) -> int:
+def _section_levels(walk: Walk, section: Any, cap: int) -> int:
     """How many levels of blocks a section may hold: the store's cap,
     tightened by the section type's own ``children.maxDepth``."""
     if not isinstance(section, dict):

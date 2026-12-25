@@ -233,7 +233,7 @@ The catalogue. Models under `src/product/models/`: `Product`,
 `ProductCategory` (MPTT), `ProductImage`, `ProductCategoryImage`, `Brand`,
 `Manufacturer` (who makes a product, `docs/api/products.md`),
 `Attribute`, `AttributeValue`, `ProductAttribute`, `ProductVariantGroup`,
-`ProductReview`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
+`ProductReview`, `ReviewAnswer`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
 `ProductHighlight`, `ProductPriceSpell`, `CatalogueJob`,
 `CatalogueImport`, `CatalogueImportRow` and `CatalogueImportName`. Views under
 `src/product/views/`, one module per model; the admin is the package
@@ -242,11 +242,13 @@ product's stock movements is `stock_history.py`). Pricing is a package
 (`src/product/pricing/`); `src/product/tasks.py` holds the product alerts
 and the price-record reconciliation; `src/product/services.py` the catalogue
 writes the admin's actions call (the bulk discount, the duplicate as draft);
-`src/product/news.py` what shoppers are told of when a product returns to sale. The stock quantity is a column on
+`src/product/news.py` what shoppers are told of when a product returns to sale;
+`src/product/review_answers.py` every write of the store's answer to a review
+(`docs/review-answers.md`). The stock quantity is a column on
 `Product`, but stock is reserved and released in `src/order/inventory/reservations.py`
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 `src/product/catalogue/` writes the catalogue to a file, and creates and
-changes products from one.
+changes products from one, and takes such an import back.
 Read `docs/product-pricing.md`, `docs/api/products.md` and
 `docs/catalogue-files.md`.
 
@@ -601,7 +603,8 @@ builder's pages) queue a public page that changed as a `PendingUrl` row, and `su
 A store's newsletter campaigns: `NewsletterCampaign` (translated texts, its
 topic), `CampaignProduct` and `CampaignRecipient`, the campaign mail type
 (`src/newsletter/emails.py`), what it holds when rendered
-(`src/newsletter/mail.py`), who may be mailed (`src/newsletter/audience.py`), the
+(`src/newsletter/mail.py`), who may be mailed (`src/newsletter/audience.py`) and which part of the topic a
+campaign is for (`src/newsletter/part.py`), the
 campaign's states (`src/newsletter/sending.py`) and its batches
 (`src/newsletter/batches.py`), one run of the sender
 (`src/newsletter/delivery.py`) and the day's limit (`src/newsletter/daily.py`), what the provider reports back

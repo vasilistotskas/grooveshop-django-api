@@ -18,6 +18,7 @@ from core.api.serializers import ErrorResponseSerializer
 from core.api.views import BaseModelViewSet
 from core.filters.camel_case_ordering import ActionOrdering
 from core.store_settings import store_setting
+from product import review_answers
 from product.filters.review import ProductReviewFilter
 from product.managers.review import purchase_items
 from product.models.review import ProductReview
@@ -28,6 +29,7 @@ from product.serializers.review import (
     ProductReviewWriteSerializer,
 )
 from tenant.features import feature_gates
+from tenant.membership import is_store_staff
 
 serializers_config: SerializersConfig = {
     **crud_config(
@@ -121,6 +123,14 @@ class ProductReviewViewSet(BaseModelViewSet):
             *super().get_permissions(),
         ]
 
+    def get_object_for_update(self):
+        """A customer's edit takes their account and all their reviews before
+        this one: turning the notice of an answer on can write those too."""
+        user = self.request.user
+        if user.is_authenticated and not is_store_staff(user):
+            review_answers.lock_customer(user.pk)
+        return super().get_object_for_update()
+
     def perform_create(self, serializer):
         product = serializer.validated_data["product"]
         # A product not on sale is reviewed only by who bought it: the answer
@@ -149,8 +159,10 @@ class ProductReviewViewSet(BaseModelViewSet):
         user_id = request.user.id
 
         try:
-            review = ProductReview.objects.with_verified_purchase().get(
-                user_id=user_id, product_id=kwargs["pk"]
+            review = (
+                ProductReview.objects.with_answer()
+                .with_verified_purchase()
+                .get(user_id=user_id, product_id=kwargs["pk"])
             )
             response_serializer_class = self.get_response_serializer()
             response_serializer = response_serializer_class(

@@ -1,0 +1,55 @@
+{% load i18n unfold %}
+{% comment %}The rows of an import or an undo, a page of the chosen tab.{% endcomment %}
+{% if rows %}
+    {% component "unfold/components/card.html" %}
+        <nav class="flex flex-wrap gap-2 mb-4" aria-label="{% trans 'Rows' %}">
+            {% for name, tab in tabs.items %}
+                <a href="?show={{ name }}" {% if name == shown %}aria-current="page"{% endif %} class="font-medium px-3 py-1 rounded-default text-sm {% if name == shown %}bg-primary-600 text-white{% else %}bg-base-100 dark:bg-base-800{% endif %}">{{ tab.0 }} ({{ tab.1 }})</a>
+            {% endfor %}
+        </nav>
+        <div class="overflow-x-auto">
+            <table class="text-left text-sm w-full">
+                <thead>
+                    <tr class="border-b border-base-200 dark:border-base-800">
+                        <th scope="col" class="px-3 py-2">{% trans "Row" %}</th>
+                        <th scope="col" class="px-3 py-2">{% trans "Product" %}</th>
+                        <th scope="col" class="px-3 py-2">{% trans "Changes" %}</th>
+                        <th scope="col" class="px-3 py-2">{% trans "Problems" %}</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in rows %}
+                        <tr class="align-top border-b border-base-200 dark:border-base-800">
+                            <td class="px-3 py-2">{{ item.row.number }}</td>
+                            <td class="px-3 py-2">
+                                <div class="font-medium">{{ item.row.code }}</div>
+                                {% if item.url %}<a href="{{ item.url }}" class="text-primary-600 dark:text-primary-500">{{ item.name|default:item.row.product_id }}</a>{% endif %}
+                                {% if this.applied_at and item.row.action != "ERROR" and item.row.action != "UNCHANGED" %}<div>{{ item.row.get_state_display }}</div>{% endif %}
+                            </td>
+                            <td class="px-3 py-2">
+                                {% for change in item.changes %}
+                                    <div class="break-words"><span class="font-medium">{{ change.heading }}:</span>
+                                        {% if change.hidden %}{{ change.hidden }}{% else %}{% if not change.is_new %}<del>{{ change.before }}</del> → {% endif %}<ins class="no-underline font-semibold">{{ change.after }}</ins>{% endif %}
+                                        {% if change.stock_today is not None %}<div{% if item.row.sets_stock %} class="text-red-700 dark:text-red-400"{% endif %}>{% blocktrans with now=change.stock_today trimmed %}Stock today: {{ now }}{% endblocktrans %}</div>{% endif %}
+                                    </div>
+                                {% endfor %}
+                            </td>
+                            <td class="px-3 py-2">
+                                {% for problem in item.problems %}
+                                    <div class="{% if problem.blocks %}text-red-700 dark:text-red-400{% else %}text-orange-700 dark:text-orange-400{% endif %}">{% if problem.column %}<span class="font-medium">{{ problem.column }}:</span> {% endif %}{{ problem.text }}</div>
+                                {% endfor %}
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% if page.paginator.num_pages > 1 %}
+            <nav class="flex gap-4 items-center mt-4 text-sm" aria-label="{% trans 'Pages' %}">
+                {% if page.has_previous %}<a href="?show={{ shown }}&amp;page={{ page.previous_page_number }}">{% trans "Previous" %}</a>{% endif %}
+                <span>{% blocktrans with number=page.number total=page.paginator.num_pages trimmed %}Page {{ number }} of {{ total }}{% endblocktrans %}</span>
+                {% if page.has_next %}<a href="?show={{ shown }}&amp;page={{ page.next_page_number }}">{% trans "Next" %}</a>{% endif %}
+            </nav>
+        {% endif %}
+    {% endcomponent %}
+{% endif %}

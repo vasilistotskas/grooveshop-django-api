@@ -4,6 +4,8 @@ whom it was sent to (``newsletter.sending``, ``newsletter.batches``)."""
 
 from __future__ import annotations
 
+from typing import Any
+
 from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -16,6 +18,7 @@ from core.fields.rich_text import RichTextField
 from core.fields.url import WebURLField
 from core.models import SortableModel, TimeStampMixinModel, UUIDModel
 from emails.types import SUBJECT_MAX_LENGTH
+from newsletter.part import validate_part
 from newsletter.validators import validate_campaign_body
 from tenant.staff_actors import (
     StaffActor,
@@ -103,6 +106,14 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
             category__in=sorted(SubscriptionTopic.CAMPAIGN_CATEGORIES),
         ),
         help_text=_("Its subscribers receive the campaign."),
+    )
+    #: Which of the topic's subscribers it is for (``newsletter.part``).
+    part = models.JSONField(
+        _("Who gets it"),
+        default=dict,
+        db_default={},
+        blank=True,
+        validators=[validate_part],
     )
     status = models.CharField(
         _("Status"),
@@ -231,6 +242,12 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
 
     def __str__(self) -> str:
         return self.name or gettext("Unnamed campaign")
+
+    def save(self, *args: Any, **kwargs: Any) -> None:
+        # Whatever writes it: nobody outside the conditions that can be read
+        # back may get the campaign.
+        validate_part(self.part)
+        super().save(*args, **kwargs)
 
 
 class CampaignProduct(SortableModel):

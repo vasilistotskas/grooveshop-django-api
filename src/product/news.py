@@ -12,7 +12,9 @@ The cases are the table in ``docs/product-pricing.md``.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Generator
+from contextlib import contextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 from decimal import Decimal
 from enum import Enum, auto
@@ -24,6 +26,24 @@ from product.pricing.service import price_paid
 #: Product fields whose change can put it on sale or take it off
 #: (``Product.is_purchasable``).
 SALE_FIELDS = frozenset({"active", "is_deleted"})
+
+
+_untold: ContextVar[bool] = ContextVar("product_news_untold", default=False)
+
+
+@contextmanager
+def untold() -> Generator[None]:
+    """Save products in the block without a word to shoppers: a mistake put
+    right is not a lower price or a restock (the undo of an import)."""
+    token = _untold.set(True)
+    try:
+        yield
+    finally:
+        _untold.reset(token)
+
+
+def is_untold() -> bool:
+    return _untold.get()
 
 
 class SaleMove(Enum):

@@ -29,6 +29,7 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.utils import timezone
 from djmoney.money import Money
+from simple_history.utils import get_history_model_for_model
 
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.post import BlogPostFactory
@@ -52,7 +53,11 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
+from product.enum.review import ReviewStatus
 from product.factories import ProductFactory
+from product.factories.review import ProductReviewFactory
+from product.models.review_answer import ReviewAnswer
+from product.review_answers import answer_review
 from promotion.factories.promotion import PromotionFactory
 from promotion.models.redemption import PromotionRedemption
 from search.models import SearchQuery
@@ -77,6 +82,7 @@ from tests.utils.withdrawals import withdrawal_order
 from user.factories.account import UserAccountFactory
 from user.models.data_export import UserDataExport
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
+from user.tasks import delete_user_account_task
 
 User = get_user_model()
 
@@ -765,3 +771,51 @@ def test_a_withdrawal_statement_keeps_nothing_of_the_subject(subject):
     )
     for value in ("Alice", "Clinic Delta", "alice.first", "alice.later"):
         assert not any(value in text for text in kept), value
+
+
+@pytest.mark.django_db(transaction=True)
+class TestTheTaskOutsideATransaction:
+    """The worker runs the task with no transaction open, where a
+    ``select_for_update`` without one raises. A test inside the usual test
+    transaction passes without the erasure's own ``atomic``."""
+
+    def _account_with_an_answered_review(self):
+        user = UserAccountFactory(num_addresses=0)
+        order = OrderFactory(user=user, email=user.email, num_order_items=0)
+        review = ProductReviewFactory(
+            user=user,
+            product=ProductFactory(num_images=0, num_reviews=0),
+            status=ReviewStatus.TRUE,
+        )
+        answer_review(None, review.pk, text="Thank you, Maria.", language="en")
+        return user, order
+
+    def test_it_erases_the_account(self):
+        user, order = self._account_with_an_answered_review()
+        assert not connection.in_atomic_block
+
+        result = delete_user_account_task.run(user.pk)
+
+        assert result["status"] == "success"
+        assert not get_user_model().objects.filter(pk=user.pk).exists()
+        assert not ReviewAnswer.objects.exists()
+        assert not get_history_model_for_model(ReviewAnswer).objects.exists()
+        order.refresh_from_db()
+        assert order.user_id is None
+        assert order.email.endswith("@deleted.invalid")
+
+    def test_a_failure_halfway_erases_nothing(self):
+        user, order = self._account_with_an_answered_review()
+
+        with (
+            patch.object(
+                get_user_model(), "delete", side_effect=RuntimeError("halfway")
+            ),
+            pytest.raises(RuntimeError, match="halfway"),
+        ):
+            delete_user_account_task.run(user.pk)
+
+        order.refresh_from_db()
+        assert order.user_id == user.pk
+        assert order.email == user.email
+        assert ReviewAnswer.objects.count() == 1

@@ -597,7 +597,8 @@ cannot switch a sign-in code, a reset link or a security notice off. Their
 templates are `src/core/templates/emails/{account,mfa,social}/<name>.{html,txt}`;
 the security notices share `emails/base/security_notice.{html,txt}` and the
 plain-text footer `emails/base/account_message.txt`. The two sign-up
-confirmations share one template pair (`email_confirmation`).
+confirmations share one template pair (`email_confirmation`), which names the
+account when there is one.
 
 What crosses the queue is `AllauthMail`: the address, the language, the
 account's pk and the context keys the templates read

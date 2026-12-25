@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Στείλτε το newsletter μόνο σε όσους αφορά
+  body: Στη σελίδα της καμπάνιας διαλέγετε ποιοι συνδρομητές του θέματος τη λαμβάνουν, από τη γλώσσα και τις αγορές τους. Βλέπετε πόσοι είναι πριν τη στείλετε. Αν το κείμενο της πολιτικής απορρήτου είναι δικό σας, δείτε την Ενημέρωση της πλατφόρμας προς έλεγχο.
+en:
+  title: Send your newsletter only to those it concerns
+  body: On the campaign's page you choose which subscribers of the topic get it, by their language and purchases. You see how many they are before you send it. If the privacy policy's text is your own, see Platform update to review.

@@ -21,8 +21,10 @@ from django_tenants.utils import get_public_schema_name
 
 from core.utils.sanitize import sanitize_html
 from page_config.content_pages import pending_legal_reviews
-from page_config.legal_documents import current_legal_revision
-from page_config.legal_texts import PRIVACY, PRIVACY_QUIZ_REWARDS
+from page_config.legal_texts import (
+    PRIVACY_NEWSLETTER_CHOICE,
+    PRIVACY_QUIZ_REWARDS,
+)
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.models import Tenant, TenantDomain
 from tests.utils.concurrency import in_thread
@@ -90,15 +92,6 @@ def _stored() -> tuple[dict[str, str], int | None]:
     return (
         dict(page.translations.values_list("language_code", "body")),
         page.legal_text_revision,
-    )
-
-
-def test_the_new_text_is_the_live_document_at_its_revision():
-    """New stores are seeded from ``legal_texts``; migrated stores get the
-    migration's copy. Both must be the same text at the same revision."""
-    assert (migration_module.REVISION, migration_module.CURRENT) == (
-        current_legal_revision("privacy"),
-        PRIVACY,
     )
 
 
@@ -193,7 +186,10 @@ class TestPrivacyQuizRewards(TestCase):
         assert [
             (page.slug, update.revision, update.sections)
             for page, update in pending_legal_reviews()
-        ] == [("privacy", 14, PRIVACY_QUIZ_REWARDS)]
+        ] == [
+            ("privacy", 14, PRIVACY_QUIZ_REWARDS),
+            ("privacy", 15, PRIVACY_NEWSLETTER_CHOICE),
+        ]
 
     def test_a_merchant_translation_keeps_the_page_flagged(self):
         own = "<p>Our own privacy policy.</p>"

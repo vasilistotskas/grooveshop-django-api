@@ -279,6 +279,18 @@ class UserSubscriptionWriteSerializer(
         return value
 
 
+class ConfirmUserSubscriptionSerializer(serializers.Serializer):
+    # Without a token the confirm refuses, as for a wrong one. Requiring it
+    # here would break a client whose document has no body for this route.
+    token = serializers.CharField(
+        required=False,
+        default="",
+        allow_blank=True,
+        trim_whitespace=False,
+        help_text=_("The token of the confirmation email's link."),
+    )
+
+
 class BulkSubscriptionSerializer(serializers.Serializer):
     topic_ids = serializers.ListField(
         child=serializers.IntegerField(),

@@ -32,6 +32,7 @@ from admin.export import ExportActionMixin
 from admin.responses import hx_redirect
 from giftcard import staff_limits, tasks
 from giftcard.enum import (
+    GiftCardDisputeStatus,
     GiftCardStatus,
     GiftCardTransactionKind,
     GiftCardWithdrawalStatus,
@@ -203,7 +204,7 @@ class GiftCardAdmin(BaseModelAdmin):
     )
     search_fields = ("code", "recipient_email", "issued_to__email")
     autocomplete_fields = ("issued_to",)
-    list_select_related = ("issued_to",)
+    list_select_related = ("issued_to", "purchase")
     list_sections = [TransactionsTableSection]
     change_form_datasets = [LedgerDataset]
     readonly_fields = (
@@ -211,7 +212,9 @@ class GiftCardAdmin(BaseModelAdmin):
         "code",
         "source",
         "purchase",
+        "hold",
         "delivered_at",
+        "delivery_refusals",
         "created_at",
         "updated_at",
     )
@@ -228,6 +231,7 @@ class GiftCardAdmin(BaseModelAdmin):
                     "code",
                     "initial_value",
                     "status",
+                    "hold",
                     "expires_at",
                     "source",
                     "purchase",
@@ -246,6 +250,7 @@ class GiftCardAdmin(BaseModelAdmin):
                     "message",
                     "deliver_at",
                     "delivered_at",
+                    "delivery_refusals",
                 ),
             },
         ),
@@ -273,6 +278,10 @@ class GiftCardAdmin(BaseModelAdmin):
 
     def save_model(self, request, obj, form, change):
         if change:
+            if "recipient_email" in form.changed_data:
+                # Another address: what the old one refused says nothing of
+                # it, and the daily sweep tries again.
+                obj.delivery_refusals = 0
             super().save_model(request, obj, form, change)
             return
         # Admin-issued card: route through the service so the code and
@@ -323,12 +332,25 @@ class GiftCardAdmin(BaseModelAdmin):
         label={
             GiftCardStatus.ACTIVE: "success",
             GiftCardStatus.DISABLED: "danger",
+            GiftCardDisputeStatus.OPEN: "warning",
         },
     )
     def status_label(self, obj):
         if obj.status == GiftCardStatus.ACTIVE and obj.is_expired:
             return GiftCardStatus.DISABLED, _("Expired")
+        if obj.status == GiftCardStatus.ACTIVE and obj.is_on_hold:
+            return GiftCardDisputeStatus.OPEN, _("On hold")
         return obj.status, obj.get_status_display()
+
+    @display(description=_("On hold"))
+    def hold(self, obj):
+        if not obj.is_on_hold:
+            return None
+        return _(
+            "The payment that bought this card is in dispute, so the card "
+            "cannot be used to pay. If you win the dispute it works again; "
+            "if you lose it, the card is voided."
+        )
 
     @action(
         description=_("Adjust balance"),
@@ -452,7 +474,9 @@ class GiftCardAdmin(BaseModelAdmin):
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
         if GiftCard.objects.mailable().filter(pk=object_id).exists():
-            GiftCard.objects.filter(pk=object_id).update(delivered_at=None)
+            GiftCard.objects.filter(pk=object_id).update(
+                delivered_at=None, delivery_refusals=0
+            )
             dispatch_on_commit(tasks.deliver_gift_card_email, [object_id])
             self.message_user(
                 request, _("Delivery email queued."), messages.SUCCESS
@@ -515,11 +539,14 @@ class GiftCardPurchaseAdmin(BaseModelAdmin):
         "buyer_email",
         "recipient_email",
         "status",
+        "payment_dispute",
         "created_at",
     )
+    readonly_fields = ("payment_dispute", "disputed_at", "used_value")
     date_hierarchy = "created_at"
     list_filter = (
         "status",
+        "dispute_status",
         ("created_at", RangeDateTimeFilter),
     )
     search_fields = ("uuid", "buyer_email", "recipient_email", "payment_id")
@@ -534,6 +561,15 @@ class GiftCardPurchaseAdmin(BaseModelAdmin):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+    @display(description=_("Payment dispute"))
+    def payment_dispute(self, obj):
+        return obj.get_dispute_status_display() or None
+
+    @display(description=_("Used on orders"), formatting="price")
+    def used_value(self, obj):
+        """What a dispute lost would cost the store."""
+        return money(GiftCardWithdrawalService.facts(obj).used)
 
 
 class RejectGiftCardWithdrawalForm(BaseDialogForm):
@@ -639,7 +675,7 @@ class GiftCardWithdrawalAdmin(BaseModelAdmin):
     @display(description=_("Used on orders"), formatting="price")
     def used_value(self, obj):
         facts = GiftCardWithdrawalService.facts(obj.purchase)
-        return money(facts.spent - facts.returned)
+        return money(facts.used)
 
     @display(description=_("Removed by staff"), formatting="price")
     def removed_by_staff(self, obj):

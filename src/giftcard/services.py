@@ -35,6 +35,7 @@ from giftcard.enum import (
     GiftCardStatus,
     GiftCardTransactionKind,
 )
+from giftcard.managers import ON_HOLD
 from giftcard.models import (
     GiftCard,
     GiftCardPause,
@@ -222,7 +223,9 @@ class GiftCardService:
             )
         cards = {
             card.code: card
-            for card in GiftCard.objects.filter(code__in=normalized)
+            for card in GiftCard.objects.filter(
+                code__in=normalized
+            ).select_related("purchase")
         }
         missing = [code for code in normalized if code not in cards]
         if missing:
@@ -230,6 +233,32 @@ class GiftCardService:
                 "gift_card_invalid", _("Unknown gift card code.")
             )
         return [cards[code] for code in dict.fromkeys(normalized)]
+
+    @staticmethod
+    def refusal(card: GiftCard, balance: Money) -> GiftCardError | None:
+        """Why *card* cannot pay from *balance*, or ``None`` when it can. The
+        hold is named only when it alone keeps the card from paying: a
+        blocked, expired or empty card pays no more once it is released."""
+        if card.redeems(balance):
+            return None
+        if card.has_value(balance):
+            return GiftCardError(
+                "gift_card_on_hold",
+                _(
+                    "Gift card %(code)s is on hold: the payment that bought "
+                    "it is disputed with the bank. It can be used again if "
+                    "the dispute closes in the store's favour."
+                )
+                % {"code": card.code},
+            )
+        return GiftCardError(
+            "gift_card_not_redeemable",
+            _(
+                "Gift card %(code)s is not redeemable "
+                "(inactive, expired or empty)."
+            )
+            % {"code": card.code},
+        )
 
     @classmethod
     def plan_redemption(
@@ -272,15 +301,8 @@ class GiftCardService:
         balances = {card.pk: card.balance_without(without) for card in cards}
         for card in cards:
             balance = balances[card.pk]
-            if not card.redeems(balance):
-                raise GiftCardError(
-                    "gift_card_not_redeemable",
-                    _(
-                        "Gift card %(code)s is not redeemable "
-                        "(inactive, expired or empty)."
-                    )
-                    % {"code": card.code},
-                )
+            if (refusal := cls.refusal(card, balance)) is not None:
+                raise refusal
             # A card's balance is denominated in its OWN currency, and
             # the plan below compares raw Decimals. Without this, a $100
             # card settled a EUR 100 order one-for-one and extinguished
@@ -568,7 +590,12 @@ class GiftCardService:
         try:
             send.send_email(
                 "ops.gift_card_reversal",
-                GiftCardReversal(purchase, reason, amount),
+                GiftCardReversal(
+                    purchase,
+                    reason,
+                    amount,
+                    used=GiftCardWithdrawalService.facts(purchase).used,
+                ),
             )
         except Exception:
             logger.exception(
@@ -584,9 +611,14 @@ class GiftCardService:
     def open_dispute(
         cls, purchase, dispute_id: str, *, read_now: bool = False
     ) -> bool:
-        """The payment of a purchase is in dispute: record it and tell staff,
-        once per dispute. Nothing is voided yet: until the dispute is lost
-        the money is still the merchant's to defend.
+        """The payment of a purchase is in dispute: record it, which puts its
+        cards on hold (``GiftCard.is_on_hold``), and tell staff, once per
+        dispute. Nothing is voided yet: until the dispute is lost the money is
+        still the merchant's to defend.
+
+        The cards are locked after the hold is written, as order creation
+        locks them before it reads it: an order being placed with one is
+        waited for and counted as spent, and the next one finds the hold.
 
         Returns whether staff were told: ``False`` for a dispute already
         announced or closed (a redelivered or late event). *read_now*: the
@@ -599,9 +631,16 @@ class GiftCardService:
         if purchase.dispute_id == dispute_id and not reopened:
             return False
         purchase.dispute_id = dispute_id
-        if purchase.dispute_status != GiftCardDisputeStatus.LOST:
+        if purchase.dispute_status not in {
+            GiftCardDisputeStatus.LOST,
+            GiftCardDisputeStatus.OPEN,
+        }:
             purchase.dispute_status = GiftCardDisputeStatus.OPEN
-        purchase.save(update_fields=["dispute_id", "dispute_status"])
+            purchase.disputed_at = timezone.now()
+        purchase.save(
+            update_fields=["dispute_id", "dispute_status", "disputed_at"]
+        )
+        GiftCardWithdrawalService.lock_cards(purchase)
 
         logger.error(
             "Payment for gift card purchase %s is DISPUTED", purchase.uuid
@@ -625,9 +664,9 @@ class GiftCardService:
 
     @classmethod
     def win_dispute(cls, purchase, dispute_id: str) -> bool:
-        """A dispute closed without taking the payment: what staff were told
-        not to pay while it was open is asked for again. Returns whether it
-        was the dispute that stood open."""
+        """A dispute closed without taking the payment: its cards can pay
+        again, and what staff were told not to pay while it was open is asked
+        for again. Returns whether it was the dispute that stood open."""
         if purchase.dispute_status == GiftCardDisputeStatus.LOST or (
             purchase.dispute_id not in {"", dispute_id}
         ):
@@ -638,6 +677,7 @@ class GiftCardService:
         purchase.save(update_fields=["dispute_id", "dispute_status"])
         if not was_open:
             return False
+        cls._give_back_held_time(purchase)
         awaited = GiftCardWithdrawalService.awaited(purchase)
         if awaited > 0:
             statement = GiftCardWithdrawalService.standing(purchase)
@@ -648,6 +688,23 @@ class GiftCardService:
                     purchase, GiftCardReversalReason.DISPUTE_WON, awaited
                 )
         return True
+
+    @staticmethod
+    def _give_back_held_time(purchase: GiftCardPurchase) -> None:
+        """Move the expiry of the purchase's cards on by the time they were
+        on hold, when nobody could spend them. Not of one that had expired
+        before, nor for a dispute with no recorded start (opened by a release
+        that held nothing)."""
+        if purchase.disputed_at is None:
+            return
+        held = timezone.now() - purchase.disputed_at
+        for card in GiftCardWithdrawalService.lock_cards(purchase):
+            if (
+                card.expires_at is not None
+                and card.expires_at > purchase.disputed_at
+            ):
+                card.expires_at += held
+                card.save(update_fields=["expires_at"])
 
     # ── refunds ────────────────────────────────────────────────────
 
@@ -835,7 +892,8 @@ class GiftCardService:
         the loyalty min-clamp rule), so an expired card sums to zero.
 
         Nothing expires while gift cards are off, and the time they were
-        off does not count (``sync_pause``).
+        off does not count (``sync_pause``). Nor does a card on hold: a win
+        moves its expiry on (:meth:`win_dispute`), a loss voids it.
         """
         cls.sync_pause()
         if not cls.is_enabled():
@@ -845,7 +903,7 @@ class GiftCardService:
             status=GiftCardStatus.ACTIVE,
             expires_at__isnull=False,
             expires_at__lte=now,
-        )
+        ).exclude(ON_HOLD)
         count = 0
         for card in expired:
             balance = Decimal(card.balance.amount)
@@ -871,7 +929,9 @@ class GiftCardService:
                 "gift_card_invalid", _("Gift cards are not available.")
             )
         try:
-            return GiftCard.objects.get(code=(code or "").strip().upper())
+            return GiftCard.objects.select_related("purchase").get(
+                code=(code or "").strip().upper()
+            )
         except GiftCard.DoesNotExist as exc:
             raise GiftCardError(
                 "gift_card_invalid", _("Unknown gift card code.")

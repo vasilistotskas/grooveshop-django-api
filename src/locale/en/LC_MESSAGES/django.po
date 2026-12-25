@@ -877,6 +877,10 @@ msgid "%(type)s needs a feature this platform does not have."
 msgstr "%(type)s needs a feature this platform does not have."
 
 #, python-format
+msgid "%(used)s was already spent from the card. If you lose the dispute, that money is lost."
+msgstr "%(used)s was already spent from the card. If you lose the dispute, that money is lost."
+
+#, python-format
 msgid "%(user)s received a %(points)d loyalty points adjustment."
 msgstr "%(user)s received a %(points)d loyalty points adjustment."
 
@@ -5263,6 +5267,9 @@ msgstr "Delivery place"
 msgid "Delivery products"
 msgstr "Delivery products"
 
+msgid "Delivery refused at"
+msgstr "Delivery refused at"
+
 msgid "Delivery today"
 msgstr "Delivery today"
 
@@ -5459,6 +5466,9 @@ msgstr "Dispute lost"
 
 msgid "Dispute opened"
 msgstr "Dispute opened"
+
+msgid "Disputed since"
+msgstr "Disputed since"
 
 msgid "Distance from the supplied address in kilometres"
 msgstr "Distance from the supplied address in kilometres"
@@ -8163,6 +8173,10 @@ msgid "Gift card %(code)s is not redeemable (inactive, expired or empty)."
 msgstr "Gift card %(code)s is not redeemable (inactive, expired or empty)."
 
 #, python-format
+msgid "Gift card %(code)s is on hold: the payment that bought it is disputed with the bank. It can be used again if the dispute closes in the store's favour."
+msgstr "Gift card %(code)s is on hold: the payment that bought it is disputed with the bank. It can be used again if the dispute closes in the store's favour."
+
+#, python-format
 msgid "Gift card amount must be between %(min)s and %(max)s EUR."
 msgstr "Gift card amount must be between %(min)s and %(max)s EUR."
 
@@ -8192,6 +8206,9 @@ msgstr "Gift card dispute closed: pay the buyer"
 
 msgid "Gift card expiry reminder"
 msgstr "Gift card expiry reminder"
+
+msgid "Gift card not delivered"
+msgstr "Gift card not delivered"
 
 msgid "Gift card payment disputed"
 msgstr "Gift card payment disputed"
@@ -8720,6 +8737,9 @@ msgstr "How many rows to return."
 msgid "How many rows to skip, to read the next page."
 msgstr "How many rows to skip, to read the next page."
 
+msgid "How many times in a row the recipient's address refused the card's email. After a few it is not sent again until you correct the address or resend it."
+msgstr "How many times in a row the recipient's address refused the card's email. After a few it is not sent again until you correct the address or resend it."
+
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 
@@ -8917,6 +8937,9 @@ msgstr "If something is not as it should be, please contact our customer service
 
 msgid "If the address belongs to a staff account that can sign in here, a link to choose a new password is on its way. It works once and expires soon."
 msgstr "If the address belongs to a staff account that can sign in here, a link to choose a new password is on its way. It works once and expires soon."
+
+msgid "If the address is right, it has to be unblocked first: contact support."
+msgstr "If the address is right, it has to be unblocked first: contact support."
 
 msgid "If the button doesn't work, copy and paste this link into your browser:"
 msgstr "If the button doesn't work, copy and paste this link into your browser:"
@@ -9421,6 +9444,10 @@ msgstr "It stays hidden from shoppers until you approve it."
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "It stays hidden while a category above it is hidden."
+
+#, python-format
+msgid "It was bought with gift card purchase number %(number)s."
+msgstr "It was bought with gift card purchase number %(number)s."
 
 #, python-format
 msgid "Item #%(id)s"
@@ -11590,6 +11617,9 @@ msgstr "On Sale (>0%)"
 
 msgid "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
 msgstr "On a home delivery that applies to the whole country, the regions of that country it does not reach. Empty on every other row."
+
+msgid "On hold"
+msgstr "On hold"
 
 #, python-format
 msgid "On pickup list %(no)s"
@@ -14575,6 +14605,9 @@ msgstr "Refunds"
 msgid "Refunds with an unknown outcome"
 msgstr "Refunds with an unknown outcome"
 
+msgid "Refused delivery attempts"
+msgstr "Refused delivery attempts"
+
 msgid "Refused marketing email"
 msgstr "Refused marketing email"
 
@@ -17360,6 +17393,9 @@ msgstr "Tells the store's staff that someone used the contact form."
 msgid "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent, or that a refund of it failed."
 msgstr "Tells the store's staff that the payment of a gift card purchase was disputed, or reversed after the card was partly spent, or that a refund of it failed."
 
+msgid "Tells the store's staff that the recipient's address refuses a gift card's email, so that they correct it."
+msgstr "Tells the store's staff that the recipient's address refuses a gift card's email, so that they correct it."
+
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Tells the store's staff which products have run down to their low-stock threshold."
 
@@ -17660,6 +17696,9 @@ msgstr "The address a guest agreed to be reminded at."
 msgid "The address has a '%' that is not part of a valid code."
 msgstr "The address has a '%' that is not part of a valid code."
 
+msgid "The address is blocked: an earlier email to it was refused."
+msgstr "The address is blocked: an earlier email to it was refused."
+
 #, python-format
 msgid "The address is longer than %(limit)d characters."
 msgstr "The address is longer than %(limit)d characters."
@@ -17752,8 +17791,8 @@ msgstr "The campaign was changed since you opened the page. Look at it again bef
 msgid "The card can no longer be used to pay. Its balance is kept."
 msgstr "The card can no longer be used to pay. Its balance is kept."
 
-msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
-msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
+msgid "The card is on hold: it cannot be used to pay while the dispute is open. If you win, it works again. If you lose, it is voided."
+msgstr "The card is on hold: it cannot be used to pay while the dispute is open. If you win, it works again. If you lose, it is voided."
 
 msgid "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
 msgstr "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
@@ -18016,6 +18055,10 @@ msgstr "The email the order was placed with. Required unless the request carries
 msgid "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
 msgstr "The email types the person turned back on, which this row no longer stops. Only a row for several types has any."
 
+#, python-format
+msgid "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
+msgstr "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
+
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 
@@ -18102,9 +18145,6 @@ msgstr "The friend's first completed order."
 #, python-format
 msgid "The gift card can no longer be used. We refund the value that was not used, which is %(refund)s, to the payment method you used."
 msgstr "The gift card can no longer be used. We refund the value that was not used, which is %(refund)s, to the payment method you used."
-
-msgid "The gift card cannot be used."
-msgstr "The gift card cannot be used."
 
 msgid "The gift card has been emailed to the recipient."
 msgstr "The gift card has been emailed to the recipient."
@@ -18646,6 +18686,12 @@ msgstr "The payment provider's id of the refund, or for cash paid back by you th
 msgid "The payment provider's result for the failed call."
 msgstr "The payment provider's result for the failed call."
 
+msgid "The payment that bought the card is in dispute, so the card cannot pay until the dispute is won. Its balance is kept."
+msgstr "The payment that bought the card is in dispute, so the card cannot pay until the dispute is won. Its balance is kept."
+
+msgid "The payment that bought this card is in dispute, so the card cannot be used to pay. If you win the dispute it works again; if you lose it, the card is voided."
+msgstr "The payment that bought this card is in dispute, so the card cannot be used to pay. If you win the dispute it works again; if you lose it, the card is voided."
+
 msgid "The payment this share is refunded against; none for gift cards and points."
 msgstr "The payment this share is refunded against; none for gift cards and points."
 
@@ -18841,6 +18887,9 @@ msgstr "The rate's own price for this (provider, zone, kind), before a free-ship
 msgid "The rate's weight cap, or null when it has none. Compare against the cart weight the caller already knows — this row does not repeat it."
 msgstr "The rate's weight cap, or null when it has none. Compare against the cart weight the caller already knows — this row does not repeat it."
 
+msgid "The reason as a sentence to show the shopper."
+msgstr "The reason as a sentence to show the shopper."
+
 msgid "The reason given for a refund."
 msgstr "The reason given for a refund."
 
@@ -18868,6 +18917,9 @@ msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, le
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
+
+msgid "The recipient's mail server refuses the address."
+msgstr "The recipient's mail server refuses the address."
 
 msgid "The referrer deleted their account"
 msgstr "The referrer deleted their account"
@@ -19048,6 +19100,9 @@ msgstr "The stock when this file was made. Do not change it: it shows whether yo
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
+
+msgid "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
+msgstr "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 
 msgid "The store does not use cookies or similar technologies of third parties at the moment."
 msgstr "The store does not use cookies or similar technologies of third parties at the moment."
@@ -21800,6 +21855,9 @@ msgstr "Why it was not paid"
 msgid "Why it was skipped"
 msgstr "Why it was skipped"
 
+msgid "Why the card cannot pay, only when isRedeemable is false: gift_card_on_hold (the payment that bought it is in dispute; the balance is kept) or gift_card_not_redeemable. The checkout refuses the card with the same value."
+msgstr "Why the card cannot pay, only when isRedeemable is false: gift_card_on_hold (the payment that bought it is in dispute; the balance is kept) or gift_card_not_redeemable. The checkout refuses the card with the same value."
+
 msgid "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 msgstr "Why the code is refused, from the ACP discount vocabulary (discount_code_expired, discount_code_minimum_not_met, …). Null when the code is eligible."
 
@@ -22547,6 +22605,10 @@ msgstr "Zipcode is required."
 
 msgid "[Test]"
 msgstr "[Test]"
+
+#, python-brace-format
+msgid "[{site}] A gift card did not reach its recipient"
+msgstr "[{site}] A gift card did not reach its recipient"
 
 #, python-brace-format
 msgid "[{site}] A scheduled publish failed"
@@ -24143,8 +24205,14 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."
 
+#~ msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
+#~ msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
+
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
+
+#~ msgid "The gift card cannot be used."
+#~ msgstr "The gift card cannot be used."
 
 #~ msgid "The order's notes say why"
 #~ msgstr "The order's notes say why"

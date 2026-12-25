@@ -331,7 +331,10 @@ class TestGiftCardAlerts:
         send_email(
             "ops.gift_card_reversal",
             GiftCardReversal(
-                purchase, GiftCardReversalReason.LOST, Decimal("20.00")
+                purchase,
+                GiftCardReversalReason.LOST,
+                Decimal("20.00"),
+                used=Decimal("20.00"),
             ),
         )
 

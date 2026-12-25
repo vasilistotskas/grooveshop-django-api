@@ -126,6 +126,11 @@ class GiftCardPurchase(TimeStampMixinModel, UUIDModel):
         db_default="",
         editable=False,
     )
+    # When the dispute that stands open, or last did, was opened: the cards
+    # were on hold from then, and a win gives them that time back.
+    disputed_at = models.DateTimeField(
+        _("Disputed since"), null=True, blank=True, editable=False
+    )
     # Once the payment is reversed: the value spent from the card(s) and not
     # returned, plus what staff paid the buyer. Money the merchant lost that
     # no void can recover; staff reconcile it.
@@ -287,6 +292,24 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
     delivered_at = models.DateTimeField(
         _("Delivered At"), null=True, blank=True
     )
+    # The last attempt to email the card: the uuid of its ``EmailLog`` row,
+    # by which a later report of a bounce finds the card
+    # (``giftcard.delivery``). No index: a bounce is rare and the table small.
+    delivery_ref = models.UUIDField(null=True, blank=True, editable=False)
+    delivery_refused_at = models.DateTimeField(
+        _("Delivery refused at"), null=True, blank=True, editable=False
+    )
+    delivery_refusals = models.SmallIntegerField(
+        _("Refused delivery attempts"),
+        default=0,
+        db_default=0,
+        editable=False,
+        help_text=_(
+            "How many times in a row the recipient's address refused the "
+            "card's email. After a few it is not sent again until you "
+            "correct the address or resend it."
+        ),
+    )
     expiry_reminder_sent_at = models.DateTimeField(
         _("Expiry Reminder Sent At"),
         null=True,
@@ -366,8 +389,22 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
     def is_redeemable(self) -> bool:
         return self.redeems(self.balance)
 
+    @property
+    def is_on_hold(self) -> bool:
+        """The payment that bought the card is in dispute, so nothing is
+        taken from it: if the dispute is lost, what was spent is the store's
+        loss."""
+        return (
+            self.purchase is not None
+            and self.purchase.dispute_status == GiftCardDisputeStatus.OPEN
+        )
+
     def redeems(self, balance: Money) -> bool:
         """Whether the card can pay from *balance*."""
+        return self.has_value(balance) and not self.is_on_hold
+
+    def has_value(self, balance: Money) -> bool:
+        """Whether *balance* is there to pay with, on hold or not."""
         return (
             self.status == GiftCardStatus.ACTIVE
             and not self.is_expired

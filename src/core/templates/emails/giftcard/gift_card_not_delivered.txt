@@ -1,0 +1,15 @@
+{% load i18n %}{% trans "Gift card not delivered" %}
+
+{% blocktrans with number=card.pk %}The email with gift card number {{ number }} did not reach its recipient, so they do not have its code.{% endblocktrans %}{% if card.purchase %} {% blocktrans with number=card.purchase.pk %}It was bought with gift card purchase number {{ number }}.{% endblocktrans %}{% endif %}
+
+- {% trans "Recipient Email" %}: {{ card.recipient_email }}
+- {% trans "Value" %}: {{ card.initial_value }}
+- {% trans "Reason" %}: {% if suppressed %}{% trans "The address is blocked: an earlier email to it was refused." %}{% else %}{% trans "The recipient's mail server refuses the address." %}{% endif %}
+
+{% trans "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email." %}{% if suppressed %} {% trans "If the address is right, it has to be unblocked first: contact support." %}{% endif %}
+
+{% trans "Open it in the admin" %}: {{ admin_url }}
+
+{{ SITE_NAME }}
+{{ INFO_EMAIL }}
+{{ SITE_URL }}

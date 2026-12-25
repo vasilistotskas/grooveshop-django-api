@@ -47,9 +47,13 @@ def record_refusal(log: EmailLog, reported: Reported) -> None:
     """Apply a permanent bounce or a complaint about *log*'s mail
     (``EmailType.on_refusal``), in the event's own transaction.
 
+    An address on the provider's own list ends no subscription: its hold on
+    the suppression list (``emails.suppression``) already keeps mail from it.
     A test send, and a mail whose recipient's row the retention sweep has
     deleted, have no row and change nothing here.
     """
+    if reported == Reported.PROVIDER_SUPPRESSED:
+        return
     recipient = CampaignRecipient.objects.filter(uuid=log.uuid).first()
     if recipient is None:
         return

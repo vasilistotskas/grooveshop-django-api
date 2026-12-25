@@ -428,6 +428,8 @@ class Product(
     reviews: ProductReviewManager
     highlights: ProductHighlightManager
     translations: RelatedManager[ProductTranslation]
+    #: Only on a row read with ``with_active_reserved_quantity()``.
+    active_reserved_quantity: int
     #: The main image, resolved once by a serializer that was handed a row
     #: without the optimizers' prefetch.
     _prefetched_main_images: list[ProductImage]

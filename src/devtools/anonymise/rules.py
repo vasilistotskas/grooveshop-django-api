@@ -556,6 +556,8 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "user.UserDataExport": Delete(),
     # The files themselves are not in the dump.
     "product.CatalogueJob": Delete(),
+    "product.CatalogueImport": Delete(),
+    "product.CatalogueImportRow": Delete(),
     # A photo's file name can hold its person's name.
     "user.PhotoRemoval": Delete(),
     "meta_capi.MetaCapiEventLog": Delete(),

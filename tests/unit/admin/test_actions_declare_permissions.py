@@ -71,11 +71,11 @@ READ_ONLY: dict[str, str] = {
     "src/admin/export.py::ExportActionMixin.export_xml": (
         "streams the selected rows as XML"
     ),
-    "src/product/admin/catalogue_export.py::"
-    "CatalogueExportMixin.export_selected": (
+    "src/product/admin/catalogue_files.py::"
+    "CatalogueFilesMixin.export_selected": (
         "writes the selected products to a file of its own"
     ),
-    "src/product/admin/catalogue_export.py::CatalogueExportMixin.export_list": (
+    "src/product/admin/catalogue_files.py::CatalogueFilesMixin.export_list": (
         "writes the listed products to a file of its own"
     ),
     "src/order/admin/order_click_id_export.py::"

@@ -72,11 +72,9 @@ def _text(field: str) -> Callable[[Row, str], str]:
     return lambda row, language: translated(row.product, field, language)
 
 
-def _price_with_vat(row: Row) -> Decimal:
-    net = row.product.price.amount
-    return (net * (100 + row.product.vat.value) / 100).quantize(
-        _CENT, rounding=ROUND_HALF_UP
-    )
+def price_with_vat(net: Decimal, rate: Decimal) -> Decimal:
+    """What a price without VAT is with it, to the cent."""
+    return (net * (100 + rate) / 100).quantize(_CENT, rounding=ROUND_HALF_UP)
 
 
 def _weight_kg(row: Row) -> float:
@@ -122,7 +120,7 @@ COLUMNS: tuple[Column, ...] = (
     ),
     Column(
         "price",
-        _("Price"),
+        _("Price without VAT"),
         _("Without VAT and before the discount."),
         cells.MONEY,
         lambda row: row.product.price.amount,
@@ -132,7 +130,9 @@ COLUMNS: tuple[Column, ...] = (
         _("Price with VAT"),
         _("With VAT and before the discount. It follows from the price."),
         cells.MONEY,
-        _price_with_vat,
+        lambda row: price_with_vat(
+            row.product.price.amount, row.product.vat.value
+        ),
     ),
     Column(
         "discount_percent",

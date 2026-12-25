@@ -1,5 +1,5 @@
 {
-  "hash": "6baac8b3d56e1db2",
+  "hash": "53252aa62a521a23",
   "blocks": [
     {
       "type": "alert",
@@ -105,6 +105,43 @@
         {
           "id": "default",
           "settings": {}
+        }
+      ]
+    },
+    {
+      "type": "article",
+      "version": 1,
+      "purpose": "The working part of the page of a blog post: the title, the author, the picture, the text, the likes, the comments and the related posts. The page always draws it once; other sections go above or below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "blog-post"
+      ],
+      "anchorOf": [
+        "blog-post"
+      ],
+      "presets": [
+        {
+          "id": "default"
         }
       ]
     },
@@ -353,6 +390,43 @@
       ]
     },
     {
+      "type": "blog_author",
+      "version": 1,
+      "purpose": "The working part of the page of a blog author: the name, the portrait, the text about the author and the author's posts. The page always draws it once; other sections go above or below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "blog-author"
+      ],
+      "anchorOf": [
+        "blog-author"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
       "type": "blog_categories",
       "version": 4,
       "purpose": "The blog's categories as a swipeable rail of cards, or as image tiles with each category's post count, under an optional eyebrow, title and subheading. Use it on a blog or home page to send readers into a topic.",
@@ -447,6 +521,82 @@
               "limit": 10
             }
           }
+        }
+      ]
+    },
+    {
+      "type": "blog_category_list",
+      "version": 1,
+      "purpose": "The working part of the page that lists the blog's categories: the heading and the categories, each with a link to its posts. The page always draws it once; other sections go above or below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "blog-categories"
+      ],
+      "anchorOf": [
+        "blog-categories"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
+      "type": "blog_listing",
+      "version": 1,
+      "purpose": "The working part of the blog's first page and of every blog category page: the heading, the filters or the sorting, the posts and the links to the other pages of the list. On a category it is headed by the category's name and shows the category's texts. The page always draws it once; other sections go above or below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "blog",
+        "blog-category"
+      ],
+      "anchorOf": [
+        "blog",
+        "blog-category"
+      ],
+      "presets": [
+        {
+          "id": "default"
         }
       ]
     },
@@ -970,7 +1120,7 @@
     {
       "type": "bullet",
       "version": 1,
-      "purpose": "One bullet point, a short line of text, inside a media-and-text section: with a check mark, or as a row between dashed rules in the magazine look. Add one per point the section should list.",
+      "purpose": "One bullet point inside a media-and-text section: a short line of text with a check mark, or as a row between dashed rules in the magazine look. A title and an icon of its own make it a feature. Add one per point the section should list.",
       "accepts": [
         1
       ],
@@ -978,10 +1128,58 @@
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
         "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 100
+          },
           "text": {
             "type": "string",
             "minLength": 1,
             "maxLength": 300
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "i-fa6-solid-desktop",
+              "i-fa6-solid-gamepad",
+              "i-fa6-solid-globe",
+              "i-fa6-solid-microchip",
+              "i-fa6-solid-mobile",
+              "i-fa6-solid-network-wired",
+              "i-fa6-solid-robot",
+              "i-fa6-solid-shield",
+              "i-fa6-solid-shuffle",
+              "i-heroicons-arrow-uturn-left",
+              "i-heroicons-briefcase",
+              "i-heroicons-building-storefront",
+              "i-heroicons-chat-bubble-left-right",
+              "i-heroicons-globe-europe-africa",
+              "i-heroicons-hand-raised",
+              "i-heroicons-information-circle",
+              "i-heroicons-lifebuoy",
+              "i-heroicons-light-bulb",
+              "i-heroicons-lock-closed",
+              "i-heroicons-rectangle-group",
+              "i-heroicons-shield-check",
+              "i-heroicons-shopping-bag",
+              "i-heroicons-sparkles",
+              "i-heroicons-sun",
+              "i-heroicons-truck",
+              "i-lucide-battery-charging",
+              "i-lucide-code",
+              "i-lucide-cpu",
+              "i-lucide-drafting-compass",
+              "i-lucide-gauge",
+              "i-lucide-graduation-cap",
+              "i-lucide-hard-hat",
+              "i-lucide-radio",
+              "i-lucide-shield",
+              "i-lucide-shield-check",
+              "i-lucide-sliders-horizontal",
+              "i-lucide-traffic-cone",
+              "i-lucide-wrench",
+              "i-lucide-zap"
+            ]
           }
         },
         "required": [
@@ -990,6 +1188,7 @@
         "additionalProperties": false
       },
       "translatable": [
+        "/title",
         "/text"
       ],
       "refs": {},
@@ -1052,7 +1251,7 @@
     {
       "type": "button",
       "version": 1,
-      "purpose": "A button or link button with a label, a destination, an icon and a colour, size and variant. It is the part sections use for their calls to action, one for each button a section has, such as a hero banner's primary and secondary button.",
+      "purpose": "A button or link button with a label, an icon, a colour, size and variant, and one thing it does: it follows a link (to), or it adds a product to the cart or to the favourites, or copies the code of an offer (action). It is the part sections use for their calls to action, one for each button a section has, such as a hero banner's primary and secondary button.",
       "accepts": [
         1
       ],
@@ -1063,6 +1262,79 @@
           "label": {
             "type": "string",
             "maxLength": 100
+          },
+          "action": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "addToCart",
+                  "addToFavourites",
+                  "copyCode"
+                ]
+              },
+              "product": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "x-builder-data": {
+                  "field": "ref",
+                  "kind": "product",
+                  "onMissing": "empty"
+                }
+              },
+              "promotion": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 2147483647,
+                "x-builder-data": {
+                  "field": "ref",
+                  "kind": "promotion",
+                  "onMissing": "empty"
+                }
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "additionalProperties": false,
+            "x-builder-action": true,
+            "oneOf": [
+              {
+                "properties": {
+                  "kind": {
+                    "const": "addToCart"
+                  },
+                  "promotion": false
+                },
+                "required": [
+                  "product"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "addToFavourites"
+                  },
+                  "promotion": false
+                },
+                "required": [
+                  "product"
+                ]
+              },
+              {
+                "properties": {
+                  "kind": {
+                    "const": "copyCode"
+                  },
+                  "product": false
+                },
+                "required": [
+                  "promotion"
+                ]
+              }
+            ]
           },
           "to": {
             "anyOf": [
@@ -1314,6 +1586,12 @@
             ]
           }
         },
+        "not": {
+          "required": [
+            "to",
+            "action"
+          ]
+        },
         "additionalProperties": false
       },
       "translatable": [
@@ -1323,6 +1601,18 @@
       "linkRefs": [
         "/to"
       ],
+      "data": {
+        "/action/product": {
+          "field": "ref",
+          "kind": "product",
+          "onMissing": "empty"
+        },
+        "/action/promotion": {
+          "field": "ref",
+          "kind": "promotion",
+          "onMissing": "empty"
+        }
+      },
       "limits": {},
       "children": {
         "allowed": []
@@ -1691,7 +1981,7 @@
     {
       "type": "feature_item",
       "version": 2,
-      "purpose": "One cell of a features grid: a title and a short line of text, with an icon, unless the grid draws seals. Add one per thing the store offers.",
+      "purpose": "One card of a features grid: a title and a short line of text, with an icon, unless the grid draws seals, an optional picture above them and an optional link that takes a click anywhere on the card. Under the text it holds up to six elements, such as a badge or a button. Add one per thing the store offers.",
       "accepts": [
         2
       ],
@@ -1751,6 +2041,191 @@
               "i-lucide-wrench",
               "i-lucide-zap"
             ]
+          },
+          "image": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647,
+            "x-builder-data": {
+              "field": "ref",
+              "kind": "media",
+              "onMissing": "empty"
+            }
+          },
+          "imageDecorative": {
+            "type": "boolean"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "href": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "pattern": "^https:\\/\\/"
+                  }
+                },
+                "required": [
+                  "href"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "route": {
+                    "type": "string",
+                    "enum": [
+                      "/",
+                      "/products",
+                      "/blog",
+                      "/contact",
+                      "/offers",
+                      "/gift-cards",
+                      "/loyalty-program",
+                      "/feedback",
+                      "/withdrawal",
+                      "/account/login",
+                      "/account/signup"
+                    ]
+                  }
+                },
+                "required": [
+                  "route"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "ref": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "product"
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "category"
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "blogCategory"
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "blogPost"
+                          },
+                          "id": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 2147483647
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "page"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "kind": {
+                            "type": "string",
+                            "const": "contentPage"
+                          },
+                          "id": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 64,
+                            "pattern": "^[-a-zA-Z0-9_]+$"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "id"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "ref"
+                ],
+                "additionalProperties": false
+              }
+            ],
+            "x-builder-link": true
           }
         },
         "required": [
@@ -1763,10 +2238,27 @@
         "/text"
       ],
       "refs": {},
-      "linkRefs": [],
-      "limits": {},
+      "linkRefs": [
+        "/to"
+      ],
+      "data": {
+        "/image": {
+          "field": "ref",
+          "kind": "media",
+          "onMissing": "empty"
+        }
+      },
+      "limits": {
+        "maxBlocks": 6
+      },
       "children": {
-        "allowed": []
+        "allowed": [
+          "badge",
+          "button",
+          "separator",
+          "alert",
+          "avatar"
+        ]
       },
       "kinds": [
         "block"
@@ -1942,7 +2434,7 @@
     {
       "type": "features_grid",
       "version": 3,
-      "purpose": "A grid of cells that say what the store offers (an icon in each, or a seal holding the first letter of its title or its number), with an optional heading and text, a link to the full list and an optional closing card with its own button for the shopper who did not find theirs. Use it to list services or benefits on a home or landing page.",
+      "purpose": "A grid of cards that say what the store offers (an icon in each, or a seal holding the first letter of its title or its number, and where wanted a picture, a link and a few elements), in even rows or in columns of uneven height, with an optional eyebrow, heading and text, a link to the full list and an optional closing card with its own button for the shopper who did not find theirs. Use it to list services, benefits or places to go on a home or landing page.",
       "accepts": [
         3
       ],
@@ -1957,6 +2449,10 @@
               "primary"
             ]
           },
+          "eyebrow": {
+            "type": "string",
+            "maxLength": 100
+          },
           "heading": {
             "type": "string",
             "maxLength": 200
@@ -1969,6 +2465,12 @@
             "type": "integer",
             "minimum": 1,
             "maximum": 4
+          },
+          "layout": {
+            "type": "string",
+            "enum": [
+              "uneven"
+            ]
           },
           "decor": {
             "type": "string",
@@ -2018,6 +2520,7 @@
         "additionalProperties": false
       },
       "translatable": [
+        "/eyebrow",
         "/heading",
         "/body",
         "/prompt/title",
@@ -2032,7 +2535,7 @@
         "allowed": [
           "feature_item"
         ],
-        "maxDepth": 1
+        "maxDepth": 2
       },
       "static": {
         "seeAllButton": "button",
@@ -3004,7 +3507,7 @@
     {
       "type": "media_text",
       "version": 5,
-      "purpose": "A picture beside a text with an eyebrow, a heading, a body, a button and bullet points, the picture on either side, and comparison cards under the text. Use it to explain a product, a service or a story with a picture.",
+      "purpose": "A picture beside a text with an eyebrow, a heading, a body, bullet points and a button, or a few, the picture on either side or under the text, cropped or whole, and comparison cards under the text. Use it to explain a product, a service or a story with a picture, or with a diagram shown whole.",
       "accepts": [
         5
       ],
@@ -3045,6 +3548,15 @@
               "right"
             ]
           },
+          "imageBelow": {
+            "type": "boolean"
+          },
+          "imageFit": {
+            "type": "string",
+            "enum": [
+              "whole"
+            ]
+          },
           "decor": {
             "type": "string",
             "enum": [
@@ -3071,12 +3583,13 @@
       "refs": {},
       "linkRefs": [],
       "limits": {
-        "maxBlocks": 12
+        "maxBlocks": 14
       },
       "children": {
         "allowed": [
           "bullet",
-          "spec_card"
+          "spec_card",
+          "button"
         ],
         "maxDepth": 2
       },
@@ -3976,6 +4489,45 @@
       ]
     },
     {
+      "type": "product_listing",
+      "version": 1,
+      "purpose": "The working part of the page that lists the store's products and of every category page: the heading, the links to the categories, the filters, the sorting, the products and the links to the other pages of the list. On a category it is headed by the category's name and shows the category's texts. The page always draws it once; other sections go above or below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "products",
+        "products-category"
+      ],
+      "anchorOf": [
+        "products",
+        "products-category"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
       "type": "product_main",
       "version": 1,
       "purpose": "The working part of the product page: the photographs, the name, the price, the stock, the variants, the quantity and the buy button, the store's promises, the description with the specifications, and the manufacturer and safety information of the product the visitor opened. The page always draws it once; other sections go above or below it. Its extras slot takes a few small elements under the promises, such as a badge or a notice.",
@@ -4702,6 +5254,43 @@
         "section"
       ],
       "feature": "catalogue",
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
+      "type": "search_results",
+      "version": 1,
+      "purpose": "The working part of the search page: the search field, the products and the blog posts found, the links to the other pages of the results, and what the page says when nothing is found. The page always draws it once; other sections go above or below it.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "search"
+      ],
+      "anchorOf": [
+        "search"
+      ],
       "presets": [
         {
           "id": "default"
@@ -6879,6 +7468,9 @@
   "templates": [
     "about",
     "blog",
+    "blog-author",
+    "blog-categories",
+    "blog-category",
     "blog-post",
     "blog-post-middle",
     "contact",
@@ -6886,15 +7478,75 @@
     "home",
     "product",
     "products",
+    "products-category",
+    "search",
     "vision",
     "withdrawal"
   ],
   "templatesWithoutAddress": [
+    "blog-author",
+    "blog-category",
     "blog-post",
     "blog-post-middle",
-    "product"
+    "product",
+    "products-category"
   ],
   "templateDefaults": {
+    "blog": {
+      "sections": {
+        "blog_listing": {
+          "type": "blog_listing@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "blog_listing"
+      ]
+    },
+    "blog-author": {
+      "sections": {
+        "blog_author": {
+          "type": "blog_author@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "blog_author"
+      ]
+    },
+    "blog-categories": {
+      "sections": {
+        "blog_category_list": {
+          "type": "blog_category_list@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "blog_category_list"
+      ]
+    },
+    "blog-category": {
+      "sections": {
+        "blog_listing": {
+          "type": "blog_listing@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "blog_listing"
+      ]
+    },
+    "blog-post": {
+      "sections": {
+        "article": {
+          "type": "article@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "article"
+      ]
+    },
     "contact": {
       "sections": {
         "contact_form": {
@@ -6947,6 +7599,39 @@
         "product_suggestions"
       ]
     },
+    "products": {
+      "sections": {
+        "product_listing": {
+          "type": "product_listing@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "product_listing"
+      ]
+    },
+    "products-category": {
+      "sections": {
+        "product_listing": {
+          "type": "product_listing@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "product_listing"
+      ]
+    },
+    "search": {
+      "sections": {
+        "search_results": {
+          "type": "search_results@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "search_results"
+      ]
+    },
     "withdrawal": {
       "sections": {
         "withdrawal_form": {
@@ -6959,6 +7644,10 @@
       ]
     }
   },
+  "templatesAnchorFirst": [
+    "blog-post",
+    "product"
+  ],
   "reservedSegments": [
     "about",
     "account",
@@ -6967,6 +7656,9 @@
     "api",
     "auth",
     "blog",
+    "blog-author",
+    "blog-categories",
+    "blog-category",
     "blog-post",
     "blog-post-middle",
     "cart",
@@ -6993,6 +7685,7 @@
     "privacy-policy",
     "product",
     "products",
+    "products-category",
     "return-policy",
     "screenshots",
     "search",

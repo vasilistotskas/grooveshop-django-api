@@ -8,7 +8,9 @@ Two kinds of mark, because a removed scope cannot be recomputed after
 the fact. A change that leaves the new scope readable records the
 promotion id (the task resolves its products later). A change that
 destroys the old scope — deleting the promotion, removing or clearing
-members — records the product ids NOW, while the rows still exist.
+members — records the product ids NOW, while the rows still exist. The old
+scope of a promotion on the whole order is every product: deleting it, or
+moving it to products or categories, marks the whole catalogue.
 
 Switching promotions off or on (the merchant's ``PROMOTIONS_ENABLED``, or
 the plan's ``promotions_enabled``) moves every promoted price at once, so
@@ -20,23 +22,23 @@ the nightly Meilisearch sync repairs it.
 
 from __future__ import annotations
 
-from datetime import timedelta
-
-from django.db.models import Count, Max, Q
+from django.db.models import Count
 from django.db.models.signals import (
     m2m_changed,
     post_delete,
     post_save,
     pre_delete,
+    pre_save,
 )
 from django.dispatch import receiver
 
 from order.closed_unpaid import closed_unpaid_q
 from order.signals import order_canceled
+from promotion.enum import TargetScope
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionRedemption
 from promotion.offer_sync import announce_listing_change, queue_refresh
-from promotion.offers import scope_product_ids
+from promotion.offers import any_order_wide, scope_product_ids
 from tenant.permissions import IsPromotionsRuntimeEnabled
 from tenant.switches import on_switch_change
 
@@ -60,12 +62,27 @@ def reindex_offer_on_promotion_save(sender, instance, raw=False, **kwargs):
 
 
 @receiver(
+    pre_save,
+    sender=Promotion,
+    dispatch_uid="promotion.reprice_catalogue_on_scope_left",
+)
+def reprice_catalogue_on_scope_left(sender, instance, raw=False, **kwargs):
+    if raw or instance.pk is None:
+        return
+    if instance.target_scope != TargetScope.ORDER:
+        queue_refresh(whole_catalogue=any_order_wide([instance.pk]))
+
+
+@receiver(
     pre_delete,
     sender=Promotion,
     dispatch_uid="promotion.reindex_offer_on_delete",
 )
 def reindex_offer_on_promotion_delete(sender, instance, **kwargs):
-    queue_refresh(product_ids=scope_product_ids([instance.pk]))
+    queue_refresh(
+        product_ids=scope_product_ids([instance.pk]),
+        whole_catalogue=instance.target_scope == TargetScope.ORDER,
+    )
 
 
 def reindex_offer_on_scope_change(sender, instance, action, reverse, **kwargs):
@@ -83,11 +100,6 @@ for _through in _SCOPE_THROUGHS:
         sender=_through,
         dispatch_uid=f"promotion.reindex_offer_on_scope.{_through.__name__}",
     )
-
-
-#: How long after a cancel the receiver of it may still run. A use made in
-#: between must not hide that the limit had been reached.
-_SETTLE = timedelta(minutes=10)
 
 
 def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
@@ -110,19 +122,20 @@ def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
     )
 
 
-def _had_reached(promotion_id: int, limit: int, used: int) -> bool:
-    """Whether the promotion was at its limit before uses were given back.
+def _had_reached(promotion_id: int, limit: int, used: int, order) -> bool:
+    """Whether the promotion was at its limit when *order* gave its use back,
+    or has been since.
 
-    Uses grow only when one is made, and none is made at the limit. So the
-    most there were since is what there was at the newest one: the uses of
-    now and those given back after it. This holds however many orders are
-    canceled at once, and however many were canceled before it.
+    Every use there was at any moment from that cancel on is still counted
+    now, or was given back at the cancel or after it. So together they are at
+    least the most there were, never less, however late this runs and whatever
+    was used meanwhile. Of several orders canceled at once the first one
+    counts them all. A use given back before it is no part of this.
     """
-    rows = PromotionRedemption.objects.filter(promotion_id=promotion_id)
-    newest = rows.aggregate(newest=Max("created_at"))["newest"]
-    given_back = rows.filter(closed_unpaid_q("order__")).filter(
-        Q(order__status_updated_at__isnull=True)
-        | Q(order__status_updated_at__gte=newest - _SETTLE)
+    given_back = PromotionRedemption.objects.filter(
+        closed_unpaid_q("order__"),
+        promotion_id=promotion_id,
+        order__status_updated_at__gte=order.status_updated_at,
     )
     return used + given_back.count() >= limit
 
@@ -176,7 +189,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
         if row is None or row[1] >= row[0]:
             continue
         queue_refresh(promotion_ids=[promotion_id])
-        if _had_reached(promotion_id, *row):
+        if _had_reached(promotion_id, *row, order):
             announce_listing_change([promotion_id])
 
 

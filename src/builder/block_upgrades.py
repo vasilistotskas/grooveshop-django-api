@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from builder import pointers
-from builder.anchors import with_anchor
+from builder.anchors import AnchorPlaceUnknown, with_anchor
 from builder.document_rewrite import DocumentRefused
 from builder.published import localised
 from builder.storefront import BlockDefinition, Catalogue, static_child_id
@@ -884,7 +884,10 @@ def upgrade_document(
         blocks = node.get("blocks")
         if isinstance(blocks, dict):
             pending.extend((blocks, child_id) for child_id in blocks)
-    whole = with_anchor(key, upgraded, catalogue)
+    try:
+        whole = with_anchor(key, upgraded, catalogue)
+    except AnchorPlaceUnknown as exc:
+        raise NoUpgradePath(str(exc)) from exc
     if whole is not upgraded:
         anchor = catalogue.anchor_of(key)
         assert anchor is not None  # it was just added

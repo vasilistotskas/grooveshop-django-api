@@ -57,7 +57,11 @@ class CouponRejectionReason(models.TextChoices):
     )
     COMBINATION_DISALLOWED = (
         "discount_code_combination_disallowed",
-        _("The code cannot be combined with the applied promotions"),
+        # Every code on a wholesale cart that takes no promotions, too.
+        _(
+            "The cart already has an equal or better offer, or wholesale "
+            "prices that codes do not apply to"
+        ),
     )
     USER_INELIGIBLE = (
         "discount_code_user_ineligible",

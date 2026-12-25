@@ -1,0 +1,10 @@
+kind: improved
+area: marketing
+audience: staff
+feature: promotions
+el:
+  title: Η έκπτωση σε όλη την παραγγελία φαίνεται στην τιμή κάθε προϊόντος
+  body: Αυτόματο ποσοστό σε όλη την παραγγελία, χωρίς όρους ή ανώτατο ποσό, φαίνεται πια στην τιμή κάθε προϊόντος, με την παλιά τιμή δίπλα. Έτσι ο πελάτης βλέπει πριν το καλάθι την τιμή που θα πληρώσει.
+en:
+  title: A discount on the whole order shows in every product's price
+  body: An automatic percentage off the whole order, with no conditions or maximum, now shows in the price of every product, with the old price beside it. The customer sees the price they will pay before the cart.

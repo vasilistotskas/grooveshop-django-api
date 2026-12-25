@@ -252,8 +252,8 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
   reports per-file findings as you edit but never blocks. ty types Django
   models from django-stubs (field types, nullability, forward foreign keys).
   A dependency that ships no types gets a partial stub package (PEP 561) in
-  `typings/` (`djmoney-stubs` types `MoneyField`), found through
-  `extra-paths`; a string foreign-key target needs an explicit annotation.
+  `typings/` (`djmoney-stubs` types `MoneyField`, `phonenumber_field-stubs`
+  types `PhoneNumberField`), found through `extra-paths`; a string foreign-key target needs an explicit annotation.
   Where a dependency's own stubs miss what this project adds (the tenant
   wrapper on `django.db.connection`, `UserAccount` as the user model, Celery
   tasks from `shared_task`, `CustomCache` as Django's and DRF throttles'

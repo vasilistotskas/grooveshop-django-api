@@ -28,7 +28,8 @@ from agent.actions.reviews import review_to_read
 from agent.staff_views import StaffAgentReviewsView
 from core.cache.invalidation import surfaces_invalidated_by
 from emails import optout
-from emails.models import EmailOptOut
+from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
+from emails.registry import registry
 from notification.enum import NotificationCategoryEnum
 from notification.models.notification import Notification
 from notification.models.user import NotificationUser
@@ -54,6 +55,7 @@ from tests.utils.staff import (
 )
 from user.factories.account import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
+from user.services.subscription import lock_account
 
 pytestmark = [
     pytest.mark.django_db,
@@ -486,6 +488,204 @@ class TestTellingTheCustomer:
 
         assert send_review_answer_notice.run(asked.pk)["status"] == "sent"
         assert len(mail.outbox) == 1
+
+
+class TestTheLaterChoiceWins:
+    """A stop of the email, then a new wish on a review, and the reverse."""
+
+    TYPE = "product.review_answered"
+    OTHER_TYPE = "product.restock_alert"
+
+    def _stop(self, owner, type_key=TYPE):
+        optout.opt_out(owner.email, type_key, source=EmailOptOut.Source.ACCOUNT)
+
+    def _stopped(self, owner, type_key=TYPE):
+        return optout.is_opted_out(owner.email, registry.get(type_key))
+
+    def _tick(self, api, review, **extra):
+        response = api.patch(
+            _detail(review), {"notifyOnAnswer": True, **extra}, format="json"
+        )
+        assert response.status_code == 200, response.data
+
+    @pytest.mark.parametrize("type_key", [TYPE, EVERY_MARKETING_TYPE])
+    def test_a_new_wish_brings_the_email_back(
+        self, staff, api, owner, review, type_key
+    ):
+        self._stop(owner, type_key)
+
+        self._tick(api, review)
+        _answer(staff, review)
+
+        assert [each.to for each in mail.outbox] == [[owner.email]]
+        assert NotificationUser.objects.count() == 1
+        # "Stop all" still stops the rest.
+        assert self._stopped(owner, self.OTHER_TYPE) is (
+            type_key == EVERY_MARKETING_TYPE
+        )
+
+    def test_so_does_one_made_with_the_review(self, api, owner, product):
+        self._stop(owner)
+        with patch("product.views.review.store_setting", return_value=False):
+            response = api.post(
+                reverse("product-review-list"),
+                {
+                    "product": product.pk,
+                    "rate": 8,
+                    "translations": {"en": {"comment": "Good"}},
+                    "notifyOnAnswer": True,
+                },
+                format="json",
+            )
+        assert response.status_code == 201, response.data
+        assert not self._stopped(owner)
+
+    def test_a_wish_sent_again_with_an_edit_is_no_new_one(
+        self, api, owner, product
+    ):
+        review = _review(owner, product, notify_on_answer=True)
+        self._stop(owner)
+        self._tick(api, review, rate=9)
+        assert self._stopped(owner)
+
+    def test_a_review_told_of_already_lifts_nothing(self, api, owner, product):
+        review = _review(owner, product, answer_notified_at=timezone.now())
+        self._stop(owner)
+        self._tick(api, review)
+        assert self._stopped(owner)
+
+    def test_the_wishes_made_before_the_stop_end(self, api, owner, review):
+        def another(**fields):
+            return _review(
+                fields.pop("user", owner),
+                ProductFactory(num_images=0, num_reviews=0),
+                notify_on_answer=True,
+                **fields,
+            )
+
+        earlier = another()
+        told = another(answer_notified_at=timezone.now())
+        somebody_elses = another(user=UserAccountFactory(num_addresses=0))
+        self._stop(owner)
+
+        self._tick(api, review)
+
+        assert set(
+            ProductReview.objects.filter(notify_on_answer=True).values_list(
+                "pk", flat=True
+            )
+        ) == {review.pk, told.pk, somebody_elses.pk}
+        assert not ProductReview.objects.get(pk=earlier.pk).notify_on_answer
+
+    def test_without_a_stop_the_other_wishes_stay(self, api, owner, review):
+        earlier = _review(
+            owner,
+            ProductFactory(num_images=0, num_reviews=0),
+            notify_on_answer=True,
+        )
+        self._tick(api, review)
+        assert ProductReview.objects.get(pk=earlier.pk).notify_on_answer
+
+    def test_staff_lift_nothing(self, owner, review):
+        self._stop(owner)
+        tenant = store_tenant("answer_consent")
+        previous = bind_store_tenant(tenant)
+        try:
+            client = APIClient()
+            client.force_authenticate(user=store_staff(tenant))
+            self._tick(client, review)
+        finally:
+            unbind_store_tenant(previous)
+        assert self._stopped(owner)
+
+    def test_the_wish_and_its_consent_are_saved_together(
+        self, api, owner, review
+    ):
+        self._stop(owner)
+        with (
+            patch(
+                "product.review_answers.subscription.set_marketing_preferences",
+                side_effect=RuntimeError("halfway"),
+            ),
+            pytest.raises(RuntimeError, match="halfway"),
+        ):
+            self._tick(api, review)
+        assert not ProductReview.objects.get(pk=review.pk).notify_on_answer
+        assert self._stopped(owner)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_edit_waits_for_the_account_before_it_holds_the_review(
+    api, owner, review
+):
+    """The erasure locks the account and then deletes its reviews, so an edit
+    that held the review while it waited for the account would deadlock."""
+    failures: list[BaseException] = []
+
+    def edit():
+        response = api.patch(
+            _detail(review), {"notifyOnAnswer": True}, format="json"
+        )
+        assert response.status_code == 200, response.data
+
+    with transaction.atomic():
+        lock_account(owner.pk)
+        editing = in_thread(edit, failures)
+        blocked = editing.blocked_within(timeout=10)
+        held = ProductReview.objects.select_for_update(nowait=True)
+        assert held.get(pk=review.pk) == review
+    editing.finish(timeout=10)
+
+    assert failures == []
+    assert blocked
+    assert ProductReview.objects.get().notify_on_answer
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_edit_and_a_bulk_approval_of_its_customers_reviews_both_finish(
+    api, owner
+):
+    """The approval takes the reviews in id order. An edit that held its own
+    and then reached for an older one, to end the wish made on it, met the
+    approval coming the other way: "deadlock detected"."""
+    older, edited = (
+        _review(
+            owner,
+            ProductFactory(num_images=0, num_reviews=0),
+            ReviewStatus.NEW,
+            notify_on_answer=wish,
+        )
+        for wish in (True, False)
+    )
+    assert older.pk < edited.pk
+    optout.opt_out(
+        owner.email,
+        review_answers.ANSWERED_EMAIL,
+        source=EmailOptOut.Source.ACCOUNT,
+    )
+    failures: list[BaseException] = []
+
+    def edit():
+        response = api.patch(
+            _detail(edited), {"notifyOnAnswer": True}, format="json"
+        )
+        assert response.status_code == 200, response.data
+
+    # The approval, paused between its two reviews.
+    with transaction.atomic():
+        ProductReview.objects.filter(pk=older.pk).moderate(ReviewStatus.TRUE)
+        editing = in_thread(edit, failures)
+        blocked = editing.blocked_within(timeout=10)
+        ProductReview.objects.filter(pk=edited.pk).moderate(ReviewStatus.TRUE)
+    editing.finish(timeout=10)
+
+    assert failures == []
+    assert blocked
+    assert list(
+        ProductReview.objects.order_by("pk").values_list(
+            "status", "notify_on_answer"
+        )
+    ) == [(ReviewStatus.TRUE, False), (ReviewStatus.TRUE, True)]
 
 
 class TestErasure:

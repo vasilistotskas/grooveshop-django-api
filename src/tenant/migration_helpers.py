@@ -1,12 +1,18 @@
-"""Migration operations shared by the apps that name a staff member.
+"""Migration operations about a store that several apps share.
 
-See ``tenant.staff_actors`` for why such a column holds a plain id.
+Migrations import them, so what one does never changes.
 """
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from django.db import migrations
+from django.utils import timezone
 from django_tenants.utils import get_public_schema_name
+
+#: By then the pods and workers of the new release have replaced the old.
+AFTER_THE_DEPLOY = timedelta(minutes=15)
 
 # Django names an FK constraint with a hash suffix: look it up.
 _FIND_CONSTRAINT = """
@@ -25,7 +31,7 @@ def drop_actor_fk(table: str, column: str) -> migrations.RunPython:
     """Drop the FK from ``table.column`` to the store's user table.
 
     A staff member is a public-schema identity, so the store's user table
-    cannot hold their id: with the constraint the save fails for a staff
+    cannot hold their id (``tenant.staff_actors``): with the constraint the save fails for a staff
     member the store has no copy of, and where it passes it only passes
     because a shopper has that id. Only store schemas have the constraint
     to drop, and the data (a plain id) is untouched. Idempotent; the
@@ -53,3 +59,28 @@ def drop_actor_fk(table: str, column: str) -> migrations.RunPython:
     return migrations.RunPython(
         forwards, migrations.RunPython.noop, elidable=False
     )
+
+
+def queue_price_run() -> migrations.RunPython:
+    """Record every product's price again once the new release serves.
+
+    For a release that changes what a price counts: until the nightly
+    ``product.tasks.reevaluate_price_episodes`` a page would show a price
+    the cart does not charge. The run waits in ``DeferredDispatch``, the
+    queue in the database, which the sweep publishes. A store with no
+    products, as one being provisioned, needs none. The migration depends on
+    ``tenant.0068_deferred_dispatch`` and on a ``product`` migration.
+    """
+
+    def forwards(apps, schema_editor):
+        if not apps.get_model("product", "Product").objects.exists():
+            return
+        schema_name = schema_editor.connection.schema_name
+        apps.get_model("tenant", "DeferredDispatch").objects.create(
+            task_name="product.tasks.reevaluate_price_episodes",
+            headers={"_schema_name": schema_name},
+            schema_name=schema_name,
+            next_attempt_at=timezone.now() + AFTER_THE_DEPLOY,
+        )
+
+    return migrations.RunPython(forwards, migrations.RunPython.noop)

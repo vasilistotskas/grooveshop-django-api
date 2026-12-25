@@ -6,16 +6,16 @@ from __future__ import annotations
 import logging
 from decimal import Decimal
 
-from djmoney.money import Money
-
-from promotion.engine.bxgy import bxgy_amount
+from promotion.engine.bxgy import bxgy_wants
+from promotion.engine.lines import LineClaim
 from promotion.engine.results import (
     CartDiscountResult,
     GiftEntitlement,
+    percent_of,
     quantize,
 )
 from promotion.engine.scope import matching_items
-from promotion.enum import BenefitType
+from promotion.enum import BenefitType, TargetScope
 from promotion.models import Promotion
 lazy from order.payments.unpaid_orders import ReplaceableOrders
 lazy from product.models.product import Product
@@ -23,42 +23,40 @@ lazy from product.models.product import Product
 logger = logging.getLogger(__name__)
 
 
-def amount_for(
-    promotion: Promotion,
-    cart_items,
-    items_total: Decimal,
-    currency: str,
-) -> Money:
-    """The discount one monetary promotion is worth on this cart."""
+def claim_for(promotion: Promotion, cart_items) -> LineClaim:
+    """What a monetary promotion would take off each line it covers.
+
+    A percentage is worked out for one unit and rounded to the cent, so a
+    line costs its quantity times the price the product page shows. A fixed
+    amount can fall on any part of the lines it covers, up to its value.
+    """
+    limit: Decimal | None = None
     if promotion.benefit_type == BenefitType.BXGY:
-        return bxgy_amount(promotion, cart_items, currency)
-    return benefit_amount(promotion, cart_items, items_total, currency)
-
-
-def benefit_amount(
-    promotion: Promotion,
-    cart_items,
-    items_total: Decimal,
-    currency: str,
-) -> Money:
-    base = sum(
-        (
-            item.total_price.amount
-            for item in matching_items(promotion, cart_items)
-        ),
-        Decimal(0),
-    )
-    if base <= 0:
-        return Money(Decimal(0), currency)
-
-    if promotion.benefit_type == BenefitType.PERCENTAGE:
-        amount = base * promotion.benefit_value / Decimal(100)
-    else:  # FIXED_AMOUNT
-        amount = min(promotion.benefit_value, base)
-
+        wants = bxgy_wants(promotion, cart_items)
+    else:
+        items = matching_items(promotion, cart_items)
+        if promotion.benefit_type == BenefitType.PERCENTAGE:
+            wants = {
+                item.pk: item.quantity
+                * percent_of(item.final_price.amount, promotion.benefit_value)
+                for item in items
+            }
+        else:  # FIXED_AMOUNT
+            wants = {item.pk: item.total_price.amount for item in items}
+            limit = quantize(promotion.benefit_value)
     if promotion.max_discount_amount:
-        amount = min(amount, Decimal(str(promotion.max_discount_amount.amount)))
-    return Money(quantize(amount), currency)
+        ceiling = quantize(promotion.max_discount_amount.amount)
+        limit = ceiling if limit is None else min(limit, ceiling)
+    return LineClaim(
+        wants={line: amount for line, amount in wants.items() if amount > 0},
+        limit=limit,
+        combines=promotion.stackable,
+        # A buy-X-get-Y lands on the units it gives away, whatever it covers.
+        whole_order=(
+            promotion.target_scope == TargetScope.ORDER
+            and promotion.benefit_type != BenefitType.BXGY
+        ),
+    )
 
 
 def gift_entitlement(

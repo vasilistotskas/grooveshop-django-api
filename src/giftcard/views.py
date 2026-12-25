@@ -278,6 +278,9 @@ class GiftCardViewSet(BaseModelViewSet):
 
         try:
             GiftCardService.validate_purchase_amount(data["amount"])
+            GiftCardService.validate_delivery_date(
+                data.get("deliver_at"), GiftCardService.default_expiry()
+            )
         except GiftCardError as exc:
             return Response(
                 {

@@ -303,7 +303,11 @@ disputed (Stripe's `charge_for_pending_refund_disputed`), and paying the buyer
 again would then pay twice, so:
 
 - **While it is open** nothing is voided and what is owed stays owed, but every
-  mail to the store says not to pay it: answer the dispute first.
+  mail to the store says not to pay it: answer the dispute first. A card its
+  recipient already has can be spent, but no email carries its code meanwhile
+  (`GiftCardQuerySet.mailable`): not the delivery, the admin's resend or the
+  expiry reminder. A bought card still unsent goes out with the first daily
+  sweep after the dispute is won.
 - **Lost:** the buyer has the money from their bank. The payment is reversed
   for good: a refund that fails later brings nothing back, and its alert says
   not to pay it again.

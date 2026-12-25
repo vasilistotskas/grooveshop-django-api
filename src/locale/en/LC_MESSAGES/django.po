@@ -17418,6 +17418,9 @@ msgstr "The card can no longer be used to pay. Its balance is kept."
 msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
 msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
 
+msgid "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
+msgstr "The card was not sent: it is blocked, expired or empty, it has no recipient email, or its payment is in dispute."
+
 msgid "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
 msgstr "The card was voided when the purchase was refunded in full, so the buyer has neither the money nor the card. Refund again or pay them another way."
 
@@ -17753,6 +17756,10 @@ msgstr "The gift card is blocked as soon as you withdraw, and there is nothing t
 
 msgid "The gift card purchase number on the receipt."
 msgstr "The gift card purchase number on the receipt."
+
+#, python-format
+msgid "The gift card would expire before it is delivered. Choose a delivery date up to %(latest)s."
+msgstr "The gift card would expire before it is delivered. Choose a delivery date up to %(latest)s."
 
 msgid "The gift for this code is not available right now"
 msgstr "The gift for this code is not available right now"

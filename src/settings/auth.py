@@ -185,6 +185,15 @@ ACCOUNT_LOGIN_BY_CODE_TIMEOUT = 300
 ACCOUNT_LOGIN_BY_CODE_SUPPORTS_RESEND = 3
 ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_RESEND = 3
 ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_CHANGE = 2
+# How many wrong codes an address takes in a day, by what the code is for
+# (``user.code_attempts``). Beside allauth's attempts per code, above.
+CODE_ATTEMPTS_PER_DAY = {
+    "sign_in": 20,
+    "prove_address": 15,
+    "reauthenticate": 20,
+}
+# How many mails sign-ups send to one address in a day.
+SIGN_UP_MAILS_PER_DAY = 10
 # Minimum gap between two verification mails to one address. Under
 # verification-by-code allauth answers a resend inside it with a 429 (its
 # default is 1/10s/key), so the storefront's "resend in 0:30" timer mirrors

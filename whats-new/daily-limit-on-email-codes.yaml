@@ -1,0 +1,10 @@
+kind: improved
+area: customers
+audience: staff
+feature: null
+el:
+  title: Ημερήσιο όριο στους κωδικούς που στέλνουμε με email
+  body: Όταν για ένα email γραφτούν πολλοί λάθος κωδικοί μέσα σε μία ημέρα, οι κωδικοί για αυτό σταματούν ως την επόμενη. Το ίδιο ισχύει για πολλές εγγραφές με το ίδιο email. Ο πελάτης που έχει λογαριασμό συνδέεται με τον κωδικό πρόσβασής του ή με άλλον τρόπο.
+en:
+  title: A daily limit on the codes we email
+  body: When many wrong codes are entered for one email in a day, codes for it stop until the next day. The same goes for many sign-ups with one email. A customer who has an account signs in with their password or another way.

@@ -21502,6 +21502,9 @@ msgstr "Πολλές διευθύνσεις δεν υπάρχουν"
 msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 msgstr "Πάρα πολλές αλλαγές που ζήτησε αυτή η εφαρμογή AI περιμένουν απόφαση. Αποφασίστε τες στο διαχειριστικό του καταστήματος ή περιμένετε να λήξουν και ζητήστε ξανά."
 
+msgid "Too many emails were sent to this address today. Read the last one, or try again tomorrow."
+msgstr "Σε αυτή τη διεύθυνση στάλθηκαν πολλά email σήμερα. Διαβάστε το τελευταίο ή δοκιμάστε ξανά αύριο."
+
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Πάρα πολλές αποτυχημένες προσπάθειες σύνδεσης. Δοκιμάστε ξανά αργότερα."
 
@@ -21512,8 +21515,20 @@ msgstr "Πάρα πολλά ids — ζήτησε έως {max} ανά κλήση.
 msgid "Too many people marked it as spam"
 msgstr "Πολλοί το σημείωσαν ως ανεπιθύμητο"
 
+msgid "Too many requests were made in a short time. Wait a little and try again."
+msgstr "Έγιναν πολλά αιτήματα σε λίγο χρόνο. Περιμένετε λίγο και δοκιμάστε ξανά."
+
 msgid "Too many requests. Try again in a while."
 msgstr "Πάρα πολλά αιτήματα. Δοκιμάστε ξανά σε λίγο."
+
+msgid "Too many wrong codes were entered for this address today. Confirm that it is you another way, or try again tomorrow."
+msgstr "Για αυτή τη διεύθυνση γράφτηκαν πολλοί λάθος κωδικοί σήμερα. Επιβεβαιώστε με άλλον τρόπο ότι είστε εσείς ή δοκιμάστε ξανά αύριο."
+
+msgid "Too many wrong codes were entered for this address today. Sign in another way, or try again tomorrow."
+msgstr "Για αυτή τη διεύθυνση γράφτηκαν πολλοί λάθος κωδικοί σήμερα. Συνδεθείτε με άλλον τρόπο ή δοκιμάστε ξανά αύριο."
+
+msgid "Too many wrong codes were entered for this address today. Try again tomorrow."
+msgstr "Για αυτή τη διεύθυνση γράφτηκαν πολλοί λάθος κωδικοί σήμερα. Δοκιμάστε ξανά αύριο."
 
 msgid "Too many wrong codes. Try again in a few minutes."
 msgstr "Πάρα πολλοί λανθασμένοι κωδικοί. Δοκιμάστε ξανά σε λίγα λεπτά."
@@ -21681,6 +21696,9 @@ msgstr "Αληθές όταν η μέθοδος πληρωμής έχει επι
 
 msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
 msgstr "True όταν το κατάστημα έχει προεπιλεγμένο θέμα newsletter, ή το θέμα newsletter που ορίζει το ``topic``, δηλαδή όταν μια υποβολή της φόρμας newsletter μπορεί να εξυπηρετηθεί. Επιστρέφει επίσης το εμφανιζόμενο όνομα του θέματος στη γλώσσα του αιτήματος για τη φράση συγκατάθεσης, ή null όταν δεν είναι διαθέσιμο."
+
+msgid "Try again later"
+msgstr "Δοκιμάστε ξανά αργότερα"
 
 msgid "Try the missing pictures again"
 msgstr "Δοκιμάστε ξανά τις εικόνες που λείπουν"
@@ -26783,9 +26801,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Trust Badges"
 #~ msgstr "Σήματα εμπιστοσύνης"
-
-#~ msgid "Try again"
-#~ msgstr "Δοκιμάστε ξανά"
 
 #~ msgid "Units a refund by lines asked for; informational."
 #~ msgstr "Τεμάχια που ζήτησε μια επιστροφή ανά γραμμή· ενημερωτικό."

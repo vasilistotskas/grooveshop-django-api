@@ -34,6 +34,7 @@ from allauth.account.internal.flows.reauthenticate_by_code import (
     REAUTHENTICATION_CODE_SESSION_KEY,
 )
 from allauth.account.internal.stagekit import LOGIN_SESSION_KEY
+from allauth.account.stages import LoginStageController
 from allauth.account.views import (
     ConfirmReauthenticationCodeView as ConfirmReauthenticationCodePage,
 )
@@ -42,9 +43,11 @@ from allauth.headless.account.views import (
     ResendReauthenticationCodeView,
 )
 from django.contrib.sessions.backends.base import SessionBase
-from django.http import HttpRequest, HttpResponseBase
+from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.views import View
 
+from user.code_attempts import REAUTHENTICATE, SIGN_IN, CodeAttempts
+from user.counted_codes import CountedCodePageMixin
 from user.signup_views import (
     SignupAddressView,
     SignupCodePage,
@@ -114,7 +117,13 @@ class NewCodeNewTimeMixin(View):
 
 
 class StoreResendLoginCodeView(NewCodeNewTimeMixin, ResendLoginCodeView):
-    pass
+    def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        stage = LoginStageController.enter(request, LoginStageKey.LOGIN_BY_CODE)
+        if stage:
+            CodeAttempts(SIGN_IN, stage.state["email"]).refuse_if_used_up(
+                request
+            )
+        return super().post(request, *args, **kwargs)
 
 
 class StoreResendEmailVerificationCodeView(
@@ -140,6 +149,6 @@ class StoreConfirmEmailVerificationCodePage(
 
 
 class StoreConfirmReauthenticationCodePage(
-    NewCodeNewTimeMixin, ConfirmReauthenticationCodePage
+    NewCodeNewTimeMixin, CountedCodePageMixin, ConfirmReauthenticationCodePage
 ):
-    pass
+    code_purpose = REAUTHENTICATE

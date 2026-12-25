@@ -134,6 +134,8 @@ INCLUDE_SUSPENDED_STORES = {
     "purge_changed_content_pages": False,
     # Asks YouTube.
     "refresh_youtube_videos": False,
+    # For a customer who cannot sign in now; a suspended store takes no sign-ins.
+    "clear_address_limits": False,
 }
 
 

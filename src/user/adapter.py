@@ -23,6 +23,7 @@ from core.utils.tenant_urls import get_tenant_frontend_url
 from tenant.celery import dispatch_on_commit
 from tenant.membership import bound_tenant
 from tenant.middleware import tenant_domain_set
+from user.code_attempts import PROVE_ADDRESS, REAUTHENTICATE, CodeAttempts
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
 from user.models.account import UserAccount
 from user.services import mailbox_proof
@@ -30,6 +31,16 @@ from user.signup_form import record_marketing_refusal
 lazy from user import kept_signup, tasks
 
 logger = logging.getLogger(__name__)
+
+
+#: What the code of a mail is for, by the mail's type; the last one stands in
+#: for a code and is refused with it.
+_CODE_PURPOSES = {
+    REAUTHENTICATION_CODE: REAUTHENTICATE,
+    ALLAUTH_TYPES["account/email/email_confirmation_signup"]: PROVE_ADDRESS,
+    ALLAUTH_TYPES["account/email/email_confirmation"]: PROVE_ADDRESS,
+    ALLAUTH_TYPES["account/email/account_already_exists"]: PROVE_ADDRESS,
+}
 
 
 class UserAccountAdapter(DefaultAccountAdapter):
@@ -69,12 +80,17 @@ class UserAccountAdapter(DefaultAccountAdapter):
         signup whose transaction then rolls back, and the schema has to
         be pinned at registration rather than read from a connection
         that has since snapped back to public.
+
+        A code that could not be used is not mailed: past the day's attempts
+        (``user.code_attempts``) the request answers 429 here.
         """
         type_key = (
             REAUTHENTICATION_CODE
             if context.get("reauthentication")
             else ALLAUTH_TYPES[template_prefix]
         )
+        if purpose := _CODE_PURPOSES.get(type_key):
+            CodeAttempts(purpose, email).refuse_if_used_up(self.request)
         user = context.get("user")
         language = (
             get_user_language(user)

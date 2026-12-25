@@ -154,6 +154,45 @@ the sign-in that waits for that code again (allauth's `LOGIN_TIMEOUT`), and of n
 other. The number of resends, of corrected addresses and of wrong attempts stays
 allauth's, per process: a new code does not reset them.
 
+## Daily limits on the codes of an address
+
+Beside allauth's attempts per code, an address takes a number of wrong codes in a
+day, across codes, sessions and callers (`src/user/code_attempts.py`,
+`CODE_ATTEMPTS_PER_DAY`). A right code is not counted, nor an empty entry. Each purpose has its own
+count:
+
+| Purpose | The codes | Past the limit, 429 |
+|---|---|---|
+| `sign_in` | the sign-in code | `POST .../auth/code/confirm`, `.../request`, `.../resend` |
+| `prove_address` | every code that proves an address: a sign-up's, an unproven account's, a customer's new address | `.../auth/email/verify` (`GET` too) and its `/resend`; a sign-up with the address, a correction to it, adding it to an account (`POST .../account/email`), and the sign-in of an account that has yet to prove it |
+| `reauthenticate` | the code that confirms it is you | `.../auth/reauthenticate/code/confirm`, `.../request`, `.../resend` |
+
+* The answer is the same for an address with an account and one without, whatever the
+  code: 429 with the error `code_attempts_used_up` and a sentence, and no code is
+  mailed. allauth's pages say the same (`src/core/templates/429.html`, which its own
+  limits show too).
+* Sign-ups send an address at most `SIGN_UP_MAILS_PER_DAY` mails; then 429 with
+  `sign_up_mails_used_up`. The last code goes on until its time ends.
+* The day ends 24 hours after the first one counted. A customer signs in with a
+  password, a passkey or a provider meanwhile, and a password reset works.
+* One `WARNING` a day per address and limit says so in the log, with a hash of the
+  address.
+
+**To lift the limits of one address** before the day ends, for a customer who asks,
+in the store they shop at:
+
+```bash
+python manage.py clear_address_limits customer@example.com --tenant <schema>
+```
+
+It clears the three counts of codes and that of the sign-up mails, and names those
+that had one. A sign-up address has no account, so this is a command and not an
+action on the customer's page in the admin.
+
+`RateLimitResponse` declares the optional `errors` for it; the per-IP limits of
+`src/core/middleware/allauth_ratelimit.py` answer with the same shape and the code
+`too_many_requests`.
+
 ## The phone number route
 
 No store uses phone numbers, and allauth has no setting that leaves out

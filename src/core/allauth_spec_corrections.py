@@ -264,11 +264,19 @@ def declare_rate_limit_answer(document: Document) -> None:
     """Any operation can answer 429: ``RateLimitResponse``
     (``headless/base/response.py``) is what a rate-limited call gets, and
     the limits are ours to configure (``ACCOUNT_RATE_LIMITS``). The document
-    declares no 429."""
-    _schemas(document)["RateLimitResponse"] = {
+    declares it for the codes sent again alone (``TooManyRequests``). Ours also
+    say which limit it was, in ``errors``
+    (``core.middleware.allauth_ratelimit``, ``user.code_attempts``)."""
+    schemas = _schemas(document)
+    schemas["RateLimitResponse"] = {
         "type": "object",
         "description": "Too many requests: the call is rate limited.",
-        "properties": {"status": {"type": "integer", "enum": [429]}},
+        "properties": {
+            "status": {"type": "integer", "enum": [429]},
+            "errors": copy.deepcopy(
+                schemas["ErrorResponse"]["properties"]["errors"]
+            ),
+        },
         "required": ["status"],
     }
     answer = {
@@ -279,6 +287,9 @@ def declare_rate_limit_answer(document: Document) -> None:
             }
         },
     }
+    document["components"]["responses"]["TooManyRequests"] = copy.deepcopy(
+        answer
+    )
     for path in document["paths"].values():
         for operation in path.values():
             if isinstance(operation, dict) and "responses" in operation:

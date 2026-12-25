@@ -71,6 +71,7 @@ from core.db.locks import held_across_calls
 from core.utils.i18n import resolve_request_language
 from loyalty.referrals import CODE_HEADER
 from meta_capi import request_context as ads
+from user.code_attempts import PROVE_ADDRESS, CodeAttempts, SignUpMails
 from user.models.account import UserAccount
 from user.signup_form import MARKETING_OPT_OUT_HEADER, record_marketing_refusal
 
@@ -256,7 +257,13 @@ class KeptSignup(EmailVerificationProcess):
         )
 
     def send(self, skip_enumeration_mails: bool = False) -> None:
+        """The daily limits (``user.code_attempts``) come before the mail is
+        chosen, and count one that is not sent too."""
         handle_verification_email_rate_limit(self.request, self.email)
+        CodeAttempts(PROVE_ADDRESS, self.email).refuse_if_used_up(self.request)
+        mails = SignUpMails(self.email)
+        if not mails.take():
+            mails.refuse(self.request)
         adapter = get_account_adapter(self.request)
         if not has_account(self.email):
             adapter.send_confirmation_mail(self.request, self, signup=True)

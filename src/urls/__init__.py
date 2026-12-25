@@ -55,6 +55,7 @@ from user.login_code import (
 )
 from user.passkey_signup import StoreSignupWebAuthnView
 from user.phone_route import StoreManagePhoneView
+from user.reauthentication_code import StoreConfirmReauthenticationCodeView
 from user.signup_views import (
     SignupCodeView,
     StoreProviderSignupView,
@@ -122,6 +123,11 @@ _customer_identity_root_patterns = [
         "_allauth/app/v1/auth/email/verify/resend",
         StoreResendEmailVerificationCodeView.as_api_view(client="app"),
         name="resend_email_verification_code",
+    ),
+    path(
+        "_allauth/app/v1/auth/reauthenticate/code/confirm",
+        StoreConfirmReauthenticationCodeView.as_api_view(client="app"),
+        name="confirm_reauthentication_code",
     ),
     path(
         "_allauth/app/v1/auth/reauthenticate/code/resend",

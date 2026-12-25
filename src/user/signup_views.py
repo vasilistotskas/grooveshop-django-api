@@ -61,6 +61,8 @@ from django.http import (
 from django.views.generic.edit import FormView
 
 from user import kept_signup
+from user.code_attempts import PROVE_ADDRESS, CodeAttempts
+from user.counted_codes import CountedCodeMixin, CountedCodePageMixin
 from user.kept_signup import KeptSignup, SignupEnded
 
 
@@ -128,8 +130,13 @@ class StoreVerifyEmailInput(VerifyEmailInput):
         return key
 
 
-class SignupCodeView(VerifyEmailView):
+class SignupCodeView(CountedCodeMixin, VerifyEmailView):
+    """Every code that proves an address is entered here: a kept sign-up's, an
+    unproven account's, a new address of a signed-in customer's."""
+
     input_class = StoreVerifyEmailInput
+    code_purpose = PROVE_ADDRESS
+    code_field = "key"
 
     def handle(self, request: HttpRequest, *args, **kwargs) -> HttpResponseBase:
         signup = KeptSignup.resume(request)
@@ -142,6 +149,15 @@ class SignupCodeView(VerifyEmailView):
             return ConflictResponse(request)
         self.process = signup
         return APIView.handle(self, request, *args, **kwargs)
+
+    def get(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        """allauth answers whether the code of a header is right."""
+        refusal = self.handle_input(
+            {"key": request.headers.get("x-email-verification-key", "")}
+        )
+        if refusal is not None:
+            return refusal
+        return super().get(request, *args, **kwargs)
 
     def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
         if isinstance(self.process, KeptSignup):
@@ -158,6 +174,10 @@ class SignupResendView(ResendEmailVerificationCodeView):
     def post(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
         signup = KeptSignup.resume(request)
         if signup is None:
+            if pending := EmailVerificationProcess.resume(request):
+                CodeAttempts(PROVE_ADDRESS, pending.email).refuse_if_used_up(
+                    request
+                )
             return super().post(request, *args, **kwargs)
         if not signup.can_resend:
             return ConflictResponse(request)
@@ -194,9 +214,11 @@ class SignupAddressView(ManageEmailView):
         )
 
 
-class SignupCodePage(ConfirmEmailVerificationCodeView):
+class SignupCodePage(CountedCodePageMixin, ConfirmEmailVerificationCodeView):
     """allauth's code page, with its forms for a new code and for another
     address."""
+
+    code_purpose = PROVE_ADDRESS
 
     def dispatch(
         self, request: HttpRequest, *args, **kwargs

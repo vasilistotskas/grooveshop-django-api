@@ -1,0 +1,13 @@
+{% extends "allauth/layouts/entrance.html" %}
+{% load i18n %}
+{% load allauth %}
+{% comment %}A limit was reached on one of allauth's pages: its own (which render this name with no context) or a daily one (user/code_attempts.py), which says why.{% endcomment %}
+{% block head_title %}{% translate "Try again later" %}{% endblock head_title %}
+{% block content %}
+    {% element h1 %}
+        {% translate "Try again later" %}
+    {% endelement %}
+    {% element p %}
+        {% if reason %}{{ reason }}{% else %}{% translate "Too many requests were made in a short time. Wait a little and try again." %}{% endif %}
+    {% endelement %}
+{% endblock content %}

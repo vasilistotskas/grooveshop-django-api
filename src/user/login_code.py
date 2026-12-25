@@ -14,6 +14,9 @@ The same rule holds when the code is used: the account may have proven
 another address since, or dropped this one, and such a code then counts as
 an incorrect one (``StoreConfirmLoginCodeForm``).
 
+The codes entered for an address are counted over a day
+(``user.code_attempts``); past the limit none is mailed and none is taken.
+
 The storefront asks and confirms through allauth's headless API
 (``StoreRequestLoginCodeView``, ``StoreConfirmLoginCodeView``, mounted ahead
 of allauth's own in ``urls``), the identity provider's sign-in page through
@@ -34,8 +37,11 @@ from allauth.headless.account.views import (
     RequestLoginCodeView,
 )
 from allauth.headless.internal.restkit import inputs
+from allauth.headless.internal.restkit.response import ErrorResponse
 
+from user.code_attempts import SIGN_IN, CodeAttempts
 from user.code_resend import NewCodeNewTimeMixin
+from user.counted_codes import CountedCodeMixin, CountedCodePageMixin
 from user.services import mailbox_proof
 lazy from user.models.account import UserAccount
 
@@ -53,6 +59,9 @@ class StoreRequestLoginCodeForm(RequestLoginCodeForm):
                 ),
                 email,
             )
+        attempts = CodeAttempts(SIGN_IN, email)
+        if attempts.used_up():
+            raise attempts.error()
         return email
 
 
@@ -62,6 +71,14 @@ class StoreRequestLoginCodeInput(StoreRequestLoginCodeForm, inputs.Input):
 
 class StoreRequestLoginCodeView(RequestLoginCodeView):
     input_class = StoreRequestLoginCodeInput
+
+    def handle_invalid_input(
+        self,
+        input: inputs.Input,  # noqa: A002
+    ) -> ErrorResponse:
+        if input.has_error("email", CodeAttempts.code):
+            CodeAttempts(SIGN_IN, input.data["email"]).refuse(self.request)
+        return super().handle_invalid_input(input)
 
 
 class StoreConfirmLoginCodeForm(ConfirmLoginCodeForm):
@@ -88,8 +105,9 @@ class StoreConfirmLoginCodeInput(StoreConfirmLoginCodeForm, inputs.Input):
     pass
 
 
-class StoreConfirmLoginCodeView(ConfirmLoginCodeView):
+class StoreConfirmLoginCodeView(CountedCodeMixin, ConfirmLoginCodeView):
     input_class = StoreConfirmLoginCodeInput
+    code_purpose = SIGN_IN
 
     def get_input_kwargs(self) -> dict:
         return {
@@ -99,8 +117,11 @@ class StoreConfirmLoginCodeView(ConfirmLoginCodeView):
         }
 
 
-class StoreConfirmLoginCodePage(NewCodeNewTimeMixin, ConfirmLoginCodePage):
+class StoreConfirmLoginCodePage(
+    NewCodeNewTimeMixin, CountedCodePageMixin, ConfirmLoginCodePage
+):
     form_class = StoreConfirmLoginCodeForm
+    code_purpose = SIGN_IN
 
     def get_form_kwargs(self) -> dict:
         kwargs = super().get_form_kwargs()

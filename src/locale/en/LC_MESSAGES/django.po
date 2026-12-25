@@ -21498,6 +21498,9 @@ msgstr "Too many addresses do not exist"
 msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 msgstr "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 
+msgid "Too many emails were sent to this address today. Read the last one, or try again tomorrow."
+msgstr "Too many emails were sent to this address today. Read the last one, or try again tomorrow."
+
 msgid "Too many failed sign-in attempts. Try again later."
 msgstr "Too many failed sign-in attempts. Try again later."
 
@@ -21508,8 +21511,20 @@ msgstr "Too many ids — request at most {max} per call."
 msgid "Too many people marked it as spam"
 msgstr "Too many people marked it as spam"
 
+msgid "Too many requests were made in a short time. Wait a little and try again."
+msgstr "Too many requests were made in a short time. Wait a little and try again."
+
 msgid "Too many requests. Try again in a while."
 msgstr "Too many requests. Try again in a while."
+
+msgid "Too many wrong codes were entered for this address today. Confirm that it is you another way, or try again tomorrow."
+msgstr "Too many wrong codes were entered for this address today. Confirm that it is you another way, or try again tomorrow."
+
+msgid "Too many wrong codes were entered for this address today. Sign in another way, or try again tomorrow."
+msgstr "Too many wrong codes were entered for this address today. Sign in another way, or try again tomorrow."
+
+msgid "Too many wrong codes were entered for this address today. Try again tomorrow."
+msgstr "Too many wrong codes were entered for this address today. Try again tomorrow."
 
 msgid "Too many wrong codes. Try again in a few minutes."
 msgstr "Too many wrong codes. Try again in a few minutes."
@@ -21677,6 +21692,9 @@ msgstr "True when the pay way has a fee and the cart reached its free-above thre
 
 msgid "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
 msgstr "True when the store has a default newsletter topic, or the newsletter topic named by ``topic``, i.e. when a newsletter form submission can be honoured. Also returns the topic's display name in the request language for the consent sentence, or null when unavailable."
+
+msgid "Try again later"
+msgstr "Try again later"
 
 msgid "Try the missing pictures again"
 msgstr "Try the missing pictures again"
@@ -26086,9 +26104,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Trust Badges"
 #~ msgstr "Trust Badges"
-
-#~ msgid "Try again"
-#~ msgstr "Try again"
 
 #~ msgid "Units a refund by lines asked for; informational."
 #~ msgstr "Units a refund by lines asked for; informational."

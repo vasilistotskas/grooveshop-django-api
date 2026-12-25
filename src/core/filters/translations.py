@@ -34,6 +34,8 @@ from django.db.models import Exists, OuterRef, Q, Subquery
 from django.db.models.functions import Coalesce
 lazy from parler.models import TranslatableModel
 
+from core.utils.translations import parler_options
+
 __all__ = ["any_translation", "translated_value"]
 
 
@@ -61,7 +63,7 @@ def any_translation(
 
         queryset.filter(~any_translation(model, "content", content__gt=""))
     """
-    translations = model._parler_meta.get_model_by_field(field)
+    translations = parler_options(model).get_model_by_field(field)
     subquery = translations.objects.filter(master=OuterRef("pk"))
     if annotate:
         subquery = subquery.annotate(**annotate)
@@ -92,7 +94,7 @@ def translated_value(
         owner = cast(
             "type[TranslatableModel]", owner._meta.get_field(part).related_model
         )
-    translations = owner._parler_meta.get_model_by_field(field)
+    translations = parler_options(owner).get_model_by_field(field)
 
     def in_language(code: str) -> Subquery:
         return Subquery(

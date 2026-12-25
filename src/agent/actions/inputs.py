@@ -25,6 +25,7 @@ from rest_framework.relations import PrimaryKeyRelatedField
 
 from core.fields.plain_text import PlainTextField, normalize_plain_text
 from core.fields.rich_text import RichTextField, stored_rich_text
+from core.utils.translations import parler_options
 
 
 class BoundedListField(serializers.ListField):
@@ -218,7 +219,7 @@ def texts_to_publish(
     """The texts *names* that *instance* holds, for ``Action.publishes``: a
     label ("Greek / Name") and the text, language by language."""
     rows = {row.language_code: row for row in instance.translations.all()}
-    model = type(instance)._parler_meta.root_model
+    model = parler_options(instance).root_model
     return [
         (f"{language} / {model._meta.get_field(name).verbose_name}", text)
         for code, language in settings.LANGUAGES
@@ -239,7 +240,7 @@ def texts_input(
     ``STAFF_AGENT_TEXT_MAX_LENGTH`` where the column has none (rich text).
     The column's validators hold as they do in the admin.
     """
-    translation = model._parler_meta.root_model
+    translation = parler_options(model).root_model
     fields: dict[str, serializers.Field] = {}
     for name in names:
         column = translation._meta.get_field(name)

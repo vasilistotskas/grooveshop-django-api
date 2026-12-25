@@ -19,6 +19,10 @@ from tests.utils.gunicorn_config import ConfigOnly
 PLENTY = 30
 LOGGER = "asgi.warm_up"
 
+ALL_ON = dict.fromkeys(
+    ("catalogue", "product_reviews", "blog", "blog_comments"), True
+)
+
 BODIES = {
     "/api/v1/settings/public": {},
     "/api/v1/product": {"results": [{"id": 7}, {"id": 8}]},
@@ -69,9 +73,9 @@ def both_url_configurations(settings):
 @pytest.fixture
 def store():
     with mock.patch.object(
-        warm_up, "_store_host", return_value="store.test"
-    ) as host:
-        yield host
+        warm_up, "_store", return_value=("store.test", ALL_ON)
+    ) as store:
+        yield store
 
 
 def messages(caplog) -> list[tuple[str, str]]:
@@ -80,6 +84,14 @@ def messages(caplog) -> list[tuple[str, str]]:
         for record in caplog.records
         if record.name == LOGGER
     ]
+
+
+def done_line(caplog) -> str:
+    ((level, message),) = messages(caplog)
+    assert level == "INFO"
+    start, counts = message.split(" s: ")
+    assert start.startswith("Warm-up done in ")
+    return counts
 
 
 def test_it_reads_the_lists_and_the_first_of_each(store):
@@ -106,30 +118,32 @@ def test_it_reads_the_lists_and_the_first_of_each(store):
     ]
 
 
-@pytest.mark.parametrize(
-    "bodies",
-    [
-        pytest.param({}, id="every feature off"),
-        pytest.param(
-            {
-                "/api/v1/product": {"results": []},
-                "/api/v1/blog/post": {"results": []},
-                "/api/v1/builder/published": {"pages": []},
-            },
-            id="a new store",
-        ),
-    ],
-)
-def test_a_store_with_nothing_to_show_is_read_without_details(
-    store, bodies, caplog
-):
-    app = App(bodies)
+def test_a_new_store_is_read_without_details(store, caplog):
+    app = App(
+        {
+            "/api/v1/settings/public": {},
+            "/api/v1/product": {"results": []},
+            "/api/v1/blog/post": {"results": []},
+            "/api/v1/builder/published": {"pages": []},
+        }
+    )
 
     with caplog.at_level(logging.INFO, LOGGER):
         warm_up.warm_up(app, PLENTY)
 
     assert app.paths == list(BODIES)
-    assert [level for level, _ in messages(caplog)] == ["INFO"]
+    assert done_line(caplog) == "4 reads, 0 not answered 200."
+
+
+def test_an_answer_that_is_no_200_is_counted_and_the_reads_go_on(store, caplog):
+    app = App({path: BODIES[path] for path in BODIES if "blog" not in path})
+
+    with caplog.at_level(logging.INFO, LOGGER):
+        warm_up.warm_up(app, PLENTY)
+
+    # The details of the product and of the page are 404s of this app too.
+    assert done_line(caplog) == "7 reads, 4 not answered 200."
+    assert app.paths[-1] == "/api/v1/builder/published/home"
 
 
 def test_without_a_store_it_still_loads_both_url_configurations(
@@ -163,6 +177,7 @@ def test_a_failure_is_logged_and_the_worker_starts(store, caplog):
 
 
 def test_out_of_time_the_worker_starts_and_the_reads_stop(store, caplog):
+    caplog.set_level(logging.INFO, LOGGER)
     answering = threading.Event()
     may_answer = threading.Event()
 
@@ -190,9 +205,12 @@ def test_out_of_time_the_worker_starts_and_the_reads_stop(store, caplog):
         )
     ]
     (thread,) = [t for t in threading.enumerate() if t.name == "warm-up"]
+    caplog.clear()
     may_answer.set()
     thread.join(PLENTY)
     assert not thread.is_alive()
+    # Nothing says "done" after "ran out".
+    assert messages(caplog) == []
     assert app.paths == ["/api/v1/settings/public"]
 
 

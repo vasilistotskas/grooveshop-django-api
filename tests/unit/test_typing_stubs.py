@@ -80,6 +80,31 @@ COPIES = {
             "SimpleRateThrottle: cache: CustomCache",
         ],
     ),
+    "django-stubs/middleware/csrf.pyi": (
+        "django-stubs",
+        [],
+        [
+            (
+                "CsrfViewMiddleware: def _origin_verified(self, request:"
+                " HttpRequest) -> bool:\n    ..."
+            )
+        ],
+    ),
+    "django-stubs/db/models/fields/files.pyi": (
+        "django-stubs",
+        [],
+        ["FieldFile: _committed: bool"],
+    ),
+    "django-stubs/contrib/admin/utils.pyi": (
+        "django-stubs",
+        ["NestedObjects: model_objs: defaultdict[str, set[Model]]"],
+        ["NestedObjects: model_objs: defaultdict[type[Model], set[Model]]"],
+    ),
+    "celery-stubs/app/base.pyi": (
+        "celery-stubs",
+        ["Celery: def tasks(self):\n    ..."],
+        ["Celery: @property\ndef tasks(self) -> dict[str, Task]:\n    ..."],
+    ),
     "celery-stubs/app/__init__.pyi": (
         "celery-stubs",
         [

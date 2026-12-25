@@ -253,11 +253,13 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
   models from django-stubs (field types, nullability, forward foreign keys).
   A dependency that ships no types gets a partial stub package (PEP 561) in
   `typings/` (`djmoney-stubs` types `MoneyField`, `phonenumber_field-stubs`
-  types `PhoneNumberField`), found through `extra-paths`; a string foreign-key target needs an explicit annotation.
-  Where a dependency's own stubs miss what this project adds (the tenant
-  wrapper on `django.db.connection`, `UserAccount` as the user model, Celery
-  tasks from `shared_task`, `CustomCache` as Django's and DRF throttles'
-  cache), `typings/` holds a copy of that stub file with only those statements
+  types `PhoneNumberField`), found through `extra-paths`; a string foreign-key
+  target needs an explicit annotation. Where a dependency's own stubs miss
+  what this project adds (the tenant wrapper on `django.db.connection`,
+  `UserAccount` as the user model, Celery tasks from `shared_task` and the
+  app's `tasks` registry, `CustomCache` as Django's and DRF throttles' cache),
+  declare something wrongly or leave out a private member the project uses,
+  `typings/` holds a copy of that stub file with only those statements
   changed; `tests/unit/test_typing_stubs.py` fails when a copy and its
   installed original differ in anything else.
 - **Max POSITIONAL args**: 6 (`PLR0917` via ruff). Deliberately not

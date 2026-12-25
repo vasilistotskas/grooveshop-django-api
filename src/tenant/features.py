@@ -16,6 +16,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from django import db
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.permissions import BasePermission
 
@@ -54,6 +55,8 @@ from tenant.permissions import (
     IsTenantFeatureEnabled,
 )
 lazy from cart import reminder_switch
+lazy from giftcard.enum import GiftCardPurchaseStatus
+lazy from giftcard.models import GiftCardPurchase
 
 
 @dataclass(frozen=True)
@@ -274,4 +277,20 @@ def feature_on(name: str) -> bool:
     ) and all(
         bool(store_settings.store_setting(gate.setting_key))
         for gate in feature.settings
+    )
+
+
+def withdrawal_takes_gift_cards() -> bool:
+    """Whether the store's withdrawal form asks for an order or a gift card
+    purchase: it sells gift cards, or somebody paid for one before it stopped.
+    The right to withdraw from that purchase does not end with the switch.
+
+    The platform host sells nothing, and its schema has no purchases table."""
+    if db.connection.schema_name == get_public_schema_name():
+        return False
+    return (
+        feature_on("gift_cards")
+        or GiftCardPurchase.objects.filter(
+            status=GiftCardPurchaseStatus.PAID
+        ).exists()
     )

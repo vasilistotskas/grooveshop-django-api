@@ -52,6 +52,7 @@ from giftcard.tasks import (
     send_gift_card_purchase_receipt,
 )
 from order.tasks.periodic import send_checkout_abandonment_emails
+from page_config.models import LegalDocumentVersion
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.alert import ProductAlert, ProductAlertKind
@@ -71,6 +72,7 @@ from tests.utils.checkout_reminders import (
     tick,
 )
 from tests.utils.golden import assert_golden, snapshot
+from tests.utils.legal import publish_checkout_legal_documents
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -126,7 +128,7 @@ def _store(settings, language):
     settings.DEFAULT_FROM_EMAIL = "noreply@platform.test"
     settings.SECRET_KEY = "golden-secret-key-not-used-anywhere-else"
     settings.EMAIL_HASH_KEY = "golden-hash-key-not-used-anywhere-else"
-    switch_store_settings(PRODUCT_ALERTS_ENABLED=True)
+    switch_store_settings(PRODUCT_ALERTS_ENABLED=True, GIFT_CARDS_ENABLED=True)
     PeriodicTask.objects.update_or_create(
         name=BEAT_ENTRY,
         defaults={"enabled": True},
@@ -138,6 +140,7 @@ def _store(settings, language):
             store_name="Acme Gadgets",
             contact_email=STORE_INBOX,
             owner_email=STORE_INBOX,
+            gift_cards_enabled=True,
         )
     )
     with (
@@ -338,7 +341,12 @@ class TestGiftCardEmails:
         assert_sent("giftcard_delivery", language)
 
     def test_purchase_receipt(self, language):
+        publish_checkout_legal_documents()
         purchase = GiftCardPurchaseFactory(
+            id=700_012,
+            terms_version=LegalDocumentVersion.objects.in_force(
+                "terms", language
+            ),
             buyer=customer(language),
             buyer_email=CUSTOMER_INBOX,
             recipient_email="recipient@example.test",

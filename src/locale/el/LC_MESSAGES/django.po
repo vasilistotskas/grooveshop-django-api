@@ -2496,11 +2496,17 @@ msgstr "Επισύναψη κωδικού κουπονιού στο καλάθι
 msgid "Attached to this email: the model withdrawal form and the terms of use your order was placed under."
 msgstr "Επισυνάπτονται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης και οι όροι χρήσης υπό τους οποίους υποβλήθηκε η παραγγελία σας."
 
+msgid "Attached to this email: the model withdrawal form and the terms of use your purchase was made under."
+msgstr "Επισυνάπτονται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης και οι όροι χρήσης υπό τους οποίους έγινε η αγορά σας."
+
 msgid "Attached to this email: the model withdrawal form."
 msgstr "Επισυνάπτεται σε αυτό το email το υπόδειγμα εντύπου υπαναχώρησης."
 
 msgid "Attached to this email: the terms of use your order was placed under."
 msgstr "Επισυνάπτονται σε αυτό το email οι όροι χρήσης υπό τους οποίους υποβλήθηκε η παραγγελία σας."
+
+msgid "Attached to this email: the terms of use your purchase was made under."
+msgstr "Επισυνάπτονται σε αυτό το email οι όροι χρήσης υπό τους οποίους έγινε η αγορά σας."
 
 msgid "Attachment"
 msgstr "Συνημμένο"
@@ -7547,6 +7553,10 @@ msgstr "Για τα είδη που καλύπτουν οι ευρωπαϊκοί
 msgid "For the goods the European product safety rules cover, the product page shows who makes the product, how to reach them and the product's warnings. Food, feed, medicines, living plants and animals, plant protection products and antiques are not covered: leave these empty for them. Also fill in the GTIN or MPN, if the product has one: they say exactly which product it is."
 msgstr "Για τα είδη που καλύπτουν οι ευρωπαϊκοί κανόνες για την ασφάλεια των προϊόντων, η σελίδα του προϊόντος δείχνει ποιος το κατασκευάζει, πώς επικοινωνεί κανείς μαζί του και τις προειδοποιήσεις του προϊόντος. Δεν καλύπτονται τρόφιμα, ζωοτροφές, φάρμακα, ζωντανά φυτά και ζώα, φυτοπροστατευτικά προϊόντα και αντίκες: για αυτά αφήστε τα πεδία κενά. Συμπληρώστε και το GTIN ή το MPN, αν το προϊόν έχει: δείχνουν ακριβώς ποιο προϊόν είναι."
 
+#, python-format
+msgid "For the online feature, sign in to the account you bought the card with, give purchase number %(number)s and leave the email address empty."
+msgstr "Για την ηλεκτρονική λειτουργία, συνδεθείτε στον λογαριασμό με τον οποίο αγοράσατε την κάρτα, δώστε τον αριθμό αγοράς %(number)s και αφήστε κενή τη διεύθυνση email."
+
 msgid "For the store's staff only; never shown to the customer."
 msgstr "Μόνο για το προσωπικό του καταστήματος· δεν εμφανίζεται ποτέ στον πελάτη."
 
@@ -8876,6 +8886,9 @@ msgstr "Αν επιλέξατε εσείς το πλαίσιο και θέλετ
 
 msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 msgstr "Εάν υπαναχωρήσετε από την παρούσα σύμβαση, θα σας επιστρέψουμε όλα τα χρήματα που λάβαμε από εσάς, συμπεριλαμβανομένων των εξόδων παράδοσης (εξαιρουμένων των συμπληρωματικών εξόδων που οφείλονται στη δική σας επιλογή να χρησιμοποιηθεί τρόπος παράδοσης άλλος από τον φθηνότερο τυποποιημένο τρόπο παράδοσης που εμείς προσφέρουμε), χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που θα πληροφορηθούμε την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση. Θα εκτελέσουμε την ανωτέρω επιστροφή χρημάτων χρησιμοποιώντας το ίδιο μέσο πληρωμής που εσείς χρησιμοποιήσατε για την αρχική συναλλαγή, εκτός κι αν εσείς έχετε συμφωνήσει ρητώς για κάτι διαφορετικό· σε κάθε περίπτωση, δεν θα σας χρεωθούν έξοδα για τέτοια επιστροφή χρημάτων."
+
+msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
+msgstr "Εάν υπαναχωρήσετε από την παρούσα σύμβαση, θα σας επιστρέψουμε όλα τα χρήματα που λάβαμε από εσάς, χωρίς αδικαιολόγητη καθυστέρηση και οπωσδήποτε εντός 14 ημερών από την ημέρα που θα πληροφορηθούμε την απόφασή σας να υπαναχωρήσετε από την παρούσα σύμβαση. Θα εκτελέσουμε την ανωτέρω επιστροφή χρημάτων χρησιμοποιώντας το ίδιο μέσο πληρωμής που εσείς χρησιμοποιήσατε για την αρχική συναλλαγή, εκτός κι αν εσείς έχετε συμφωνήσει ρητώς για κάτι διαφορετικό· σε κάθε περίπτωση, δεν θα σας χρεωθούν έξοδα για τέτοια επιστροφή χρημάτων."
 
 msgid "If-Match must be a revision number."
 msgstr "Το If-Match πρέπει να είναι αριθμός αναθεώρησης."
@@ -15704,6 +15717,10 @@ msgstr "Αποστέλλεται με το PDF μιας καταχωρισμέν
 msgid "Sent with the confirmation of order #%(order_id)s."
 msgstr "Αποστέλλεται με την επιβεβαίωση της παραγγελίας #%(order_id)s."
 
+#, python-format
+msgid "Sent with the receipt of gift card purchase number %(purchase_id)s."
+msgstr "Στάλθηκε με την επιβεβαίωση της αγοράς δωροκάρτας με αριθμό %(purchase_id)s."
+
 msgid "Seo Description"
 msgstr "Περιγραφή SEO"
 
@@ -17675,8 +17692,8 @@ msgid "The dispute closed against you and the money was taken back. Nothing was 
 msgstr "Η αμφισβήτηση έκλεισε εις βάρος σας και τα χρήματα αφαιρέθηκαν. Δεν είχε μείνει ποσό στην πληρωμή για να καταγραφεί ως chargeback, άρα το καθολικό πληρωμών δεν άλλαξε. Η κατάσταση της παραγγελίας και της πληρωμής ΔΕΝ άλλαξαν."
 
 #, python-format
-msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way."
-msgstr "Η αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) έκλεισε χωρίς να σας αφαιρεθούν τα χρήματα. Μια προηγούμενη επιστροφή %(sum)s απέτυχε και η κάρτα είχε ακυρωθεί, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο."
+msgid "The dispute of the payment for gift card purchase %(purchase_uuid)s (%(amount)s) closed without taking the money from you. An earlier refund of %(sum)s failed and the card was voided, so the buyer has neither the money nor the card. Refund again or pay them another way, unless you have already paid them."
+msgstr "Η αμφισβήτηση της πληρωμής για την αγορά δωροκάρτας %(purchase_uuid)s (%(amount)s) έκλεισε χωρίς να σας αφαιρεθούν τα χρήματα. Μια προηγούμενη επιστροφή %(sum)s απέτυχε και η κάρτα είχε ακυρωθεί, οπότε ο αγοραστής δεν έχει ούτε τα χρήματα ούτε την κάρτα. Κάντε ξανά την επιστροφή ή πληρώστε τον με άλλον τρόπο, εκτός αν τον έχετε ήδη πληρώσει."
 
 msgid "The dispute of this payment was lost, so the buyer's bank has already taken the money back. Do not pay this refund again, unless the dispute was for less than the whole payment."
 msgstr "Η αμφισβήτηση αυτής της πληρωμής χάθηκε, οπότε η τράπεζα του αγοραστή έχει ήδη πάρει πίσω τα χρήματα. Μην πληρώσετε ξανά αυτή την επιστροφή, εκτός αν η αμφισβήτηση αφορούσε μικρότερο ποσό από ολόκληρη την πληρωμή."
@@ -17819,6 +17836,9 @@ msgstr "Η δωροκάρτα δεν μπορεί να χρησιμοποιηθ�
 
 msgid "The gift card has been emailed to the recipient."
 msgstr "Η δωροκάρτα στάλθηκε με email στον παραλήπτη."
+
+msgid "The gift card is blocked as soon as you withdraw, and there is nothing to send back. If part of its value has been used on orders, we reimburse the rest."
+msgstr "Η δωροκάρτα δεσμεύεται μόλις υπαναχωρήσετε και δεν χρειάζεται να στείλετε τίποτα πίσω. Αν μέρος της αξίας της έχει χρησιμοποιηθεί σε παραγγελίες, επιστρέφουμε το υπόλοιπο."
 
 msgid "The gift card purchase number on the receipt."
 msgstr "Ο αριθμός της αγοράς δωροκάρτας στην επιβεβαίωση."
@@ -18172,6 +18192,10 @@ msgstr "Το αντικείμενο που θα πάρει την ετικέτα
 
 msgid "The official European Union notice of the legal guarantee is attached to this email."
 msgstr "Η επίσημη ανακοίνωση της Ευρωπαϊκής Ένωσης για τη νόμιμη εγγύηση επισυνάπτεται σε αυτό το email."
+
+#, python-format
+msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
+msgstr "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς %(number)s και τη διεύθυνση email αυτής της επιβεβαίωσης."
 
 msgid "The order carries no GA4 client context"
 msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
@@ -18767,11 +18791,11 @@ msgstr "Ο ιδιοκτήτης του καταστήματος έλαβε τη�
 msgid "The store's reminder hours when that email was written: it says how many reminders can follow and until when, so the guest gets none at another step."
 msgstr "Οι ώρες υπενθύμισης του καταστήματος όταν γράφτηκε αυτό το email: αναφέρει πόσες υπενθυμίσεις μπορούν να ακολουθήσουν και έως πότε, οπότε ο επισκέπτης δεν λαμβάνει καμία σε άλλο βήμα."
 
-msgid "The store's terms of use or privacy policy cannot be shown right now, so the order cannot be placed. Please contact the store."
-msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η παραγγελία δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."
+msgid "The store's terms of use or privacy policy cannot be shown right now, so the purchase cannot be completed. Please contact the store."
+msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος δεν μπορούν να εμφανιστούν αυτή τη στιγμή, γι' αυτό η αγορά δεν μπορεί να ολοκληρωθεί. Επικοινωνήστε με το κατάστημα."
 
-msgid "The store's terms of use or privacy policy changed after you read them. Read them again and place the order."
-msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την παραγγελία."
+msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
+msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την αγορά."
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "Δεν ήταν δυνατή η επικοινωνία με το κατάστημα για τον έλεγχο της αλλαγής. Δοκίμασε ξανά σε λίγο."
@@ -18823,6 +18847,10 @@ msgstr "Το μέλος της ομάδας του οποίου η εφαρμο�
 
 msgid "The tenant's OWN Stripe secret key (sk_live_*, sk_test_* or a restricted rk_* key). Secret — never expose to the browser. Empty means Stripe is unavailable for this tenant — there is no platform-wide fallback."
 msgstr "Το ΔΙΚΟ του καταστήματος μυστικό κλειδί Stripe (sk_live_*, sk_test_* ή περιορισμένο κλειδί rk_*). Μυστικό — δεν πρέπει ποτέ να εκτίθεται στον browser. Κενό σημαίνει ότι το Stripe δεν είναι διαθέσιμο για αυτό το κατάστημα — δεν υπάρχει εναλλακτική τιμή σε επίπεδο πλατφόρμας."
+
+#, python-format
+msgid "The terms of use in force when gift card purchase number %(purchase_id)s was made, on %(made)s."
+msgstr "Οι όροι χρήσης που ίσχυαν όταν έγινε η αγορά δωροκάρτας με αριθμό %(purchase_id)s, στις %(made)s."
 
 #, python-format
 msgid "The terms of use in force when order #%(order_id)s was placed, on %(placed)s."
@@ -18915,8 +18943,14 @@ msgstr "Η κρίση για κάθε κωδικό κουπονιού που ε�
 msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the order with 409 legal_document_changed."
 msgstr "Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που εμφανίστηκαν στον αγοραστή, η καθεμία μία φορά. Μια έκδοση που δεν ισχύει πλέον απορρίπτει την παραγγελία με 409 legal_document_changed."
 
+msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the purchase with 409 legal_document_changed. The purchase records the terms."
+msgstr "Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που είδε ο αγοραστής, από μία φορά η καθεμία. Αν μια έκδοση δεν ισχύει πλέον, η αγορά απορρίπτεται με 409 legal_document_changed. Η αγορά καταγράφει τους όρους."
+
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "Η έκδοση των όρων χρήσης του καταστήματος υπό την οποία καταχωρήθηκε τελευταία η παραγγελία. Κενό για παραγγελία που δεν κατέγραψε καμία."
+
+msgid "The version of the store's terms of use the purchase was made under. Empty for a purchase that recorded none."
+msgstr "Η έκδοση των όρων χρήσης του καταστήματος με την οποία έγινε η αγορά. Κενό για αγορά που δεν κατέγραψε καμία."
 
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "Ο επισκέπτης επέλεξε το πλαίσιο συγκατάθεσης. Πρέπει να είναι true."
@@ -21308,6 +21342,9 @@ msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτ
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Αν το κατάστημα έχει προεπιλεγμένο θέμα newsletter στο οποίο μπορεί να εγγράψει η φόρμα."
 
+msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
+msgstr "Αν η φόρμα υπαναχώρησης ρωτά για παραγγελία ή για αγορά δωροκάρτας: οι δωροκάρτες είναι ενεργές ή το κατάστημα έχει πληρωμένη αγορά δωροκάρτας από τότε που ήταν."
+
 msgid "Whether this code is the one currently on the cart."
 msgstr "Αν αυτός ο κωδικός είναι αυτός που βρίσκεται τώρα στο καλάθι."
 
@@ -21715,6 +21752,12 @@ msgstr "Δεν έχετε δικαίωμα εκτέλεσης αυτής της 
 
 msgid "You have already reviewed this product."
 msgstr "Έχετε ήδη αξιολογήσει αυτό το προϊόν."
+
+#, python-format
+msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day of the conclusion of the contract."
+msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day of the conclusion of the contract."
+msgstr[0] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημέρας χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρα από την επομένη της ημέρας σύναψης της σύμβασης."
+msgstr[1] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημερών χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρες από την επομένη της ημέρας σύναψης της σύμβασης."
 
 #, python-format
 msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day on which you acquire, or a third party other than the carrier and indicated by you acquires, physical possession of the goods."
@@ -22563,6 +22606,10 @@ msgstr "Το target_price είναι υποχρεωτικό για ειδοπο�
 msgid "terms-of-use-%(order_id)s.pdf"
 msgstr "όροι-χρήσης-%(order_id)s.pdf"
 
+#, python-format
+msgid "terms-of-use-gift-card-%(purchase_id)s.pdf"
+msgstr "όροι-χρήσης-δωροκάρτα-%(purchase_id)s.pdf"
+
 msgid "test"
 msgstr "δοκιμή"
 
@@ -22611,6 +22658,10 @@ msgstr "εβδομάδα"
 #, python-format
 msgid "withdrawal-form-%(order_id)s.pdf"
 msgstr "έντυπο-υπαναχώρησης-%(order_id)s.pdf"
+
+#, python-format
+msgid "withdrawal-form-gift-card-%(purchase_id)s.pdf"
+msgstr "έντυπο-υπαναχώρησης-δωροκάρτα-%(purchase_id)s.pdf"
 
 msgid "without voucher"
 msgstr "χωρίς voucher"

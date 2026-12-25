@@ -50,13 +50,20 @@ from giftcard.withdrawals import (
     GiftCardWithdrawalNotAvailable,
     GiftCardWithdrawalService,
 )
+from order.checkout.legal_acceptance import (
+    LegalDocumentChangedError,
+    OrderLegalAcceptanceService,
+)
+from order.checkout.legal_refusal import legal_document_refusal
 from order.payments import payment
 from order.payments.payment_binding import PaymentPurpose
+from order.serializers.order_create import OrderCreateErrorSerializer
 from order.throttles import (
     OrderLookupThrottle,
     PaymentAttemptAnonThrottle,
     PaymentAttemptThrottle,
 )
+from page_config.models import LegalDocumentUnavailableError
 from pay_way.services import PayWayService
 from tenant.permissions import (
     IsCatalogueEnabled,
@@ -86,7 +93,10 @@ serializers_config: SerializersConfig = {
     "purchase": ActionConfig(
         request=GiftCardPurchaseRequestSerializer,
         response=GiftCardPurchaseResponseSerializer,
-        responses={400: GiftCardErrorResponseSerializer},
+        responses={
+            400: GiftCardErrorResponseSerializer,
+            409: OrderCreateErrorSerializer,
+        },
         operation_id="purchaseGiftCard",
         summary=_("Buy a gift card (online payment)"),
         tags=["Gift Cards"],
@@ -290,6 +300,18 @@ class GiftCardViewSet(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        terms = None
+        if "legal_documents" in data:
+            try:
+                terms = OrderLegalAcceptanceService.accept(
+                    request, shown=data["legal_documents"]
+                ).terms
+            except (
+                LegalDocumentChangedError,
+                LegalDocumentUnavailableError,
+            ) as error:
+                return legal_document_refusal(error)
+
         amount = Money(data["amount"], GiftCardService.default_currency())
         purchase = GiftCardPurchase.objects.create(
             buyer=user,
@@ -302,6 +324,7 @@ class GiftCardViewSet(BaseModelViewSet):
             deliver_at=data.get("deliver_at"),
             provider_code=provider_code,
             language_code=active_language_code(),
+            terms_version=terms,
         )
 
         provider = payment.get_payment_provider(provider_code)

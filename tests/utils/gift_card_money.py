@@ -106,9 +106,7 @@ class Money:
         if lost > self.lost:
             self.mails.append(("loss", lost))
         self.lost = lost
-        if self.statement == "SUBMITTED" and (
-            self.voided or (self.owed == 0 and self.since > 0)
-        ):
+        if self.statement == "SUBMITTED" and self.owed == 0:
             self._empty()
             self.statement = "REFUNDED"
         elif self.statement == "REFUNDED" and self.owed > 0:

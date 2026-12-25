@@ -17,7 +17,6 @@ from newsletter.models import (
     NewsletterCampaign,
     PauseReason,
 )
-from newsletter.readiness import Readiness
 from newsletter.tasks import queue_due_campaigns
 from user.models.subscription import SubscriptionTopic, UserSubscription
 
@@ -131,9 +130,7 @@ def test_the_sweep_starts_each_stores_own_campaign(
             else PauseReason.SWITCHED_OFF
         ),
     )
-    monkeypatch.setattr(
-        "newsletter.sending.readiness", lambda campaign: Readiness([], [])
-    )
+    monkeypatch.setattr("newsletter.sending.blockers_of", lambda campaign: [])
     for tenant in (mt_tenant, mt_tenant_b):
         campaign = _sending(tenant, "ada@example.test")
         with tenant_context(tenant):

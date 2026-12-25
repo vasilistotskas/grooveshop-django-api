@@ -100,9 +100,9 @@ _READ_WITH_AD_CONSENT = (
 )
 
 
-#: A longer value is not kept. All that is longer in practice than a referral
-#: code or a click id is the ``next`` of an OAuth consent, a URL of some hundred
-#: characters.
+#: A header with a longer value is not kept: a referral code and a click id are
+#: far shorter. As long as Django lets the page to go back to be
+#: (``django.utils.http.MAX_URL_LENGTH``).
 LONGEST_KEPT = 2048
 
 
@@ -193,17 +193,14 @@ def _asked(
     }
     if sociallogin is not None:
         asked["sociallogin"] = sociallogin.serialize()
-        back_to = sociallogin.get_redirect_url(request)
+        asked["redirect_url"] = sociallogin.get_redirect_url(request)
     else:
         adapter = get_account_adapter(request)
         account = adapter.save_user(
             request, adapter.new_user(request), form, commit=False
         )
         asked["password"] = account.password
-        back_to = get_next_redirect_url(request)
-    asked["redirect_url"] = (
-        back_to if back_to and len(back_to) <= LONGEST_KEPT else None
-    )
+        asked["redirect_url"] = get_next_redirect_url(request)
     return asked
 
 

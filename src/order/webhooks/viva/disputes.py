@@ -6,6 +6,7 @@ import logging
 
 from django.db import transaction
 from django.http import JsonResponse
+from django.utils import timezone
 from django.utils.translation import gettext
 from djmoney.money import Money
 
@@ -123,6 +124,7 @@ def _process_dispute_event_in_tenant(
             # Authenticate and match first: Retrieve Transaction names the
             # order code, and OrderCode AND TransactionId together are what
             # prove the sale is this order's.
+            read_at = timezone.now()
             sale = viva_settlement.retrieve_transaction(sale_id)
             data = sale[1]
             order_code = data.get("order_code")
@@ -145,7 +147,9 @@ def _process_dispute_event_in_tenant(
                 purchase = _viva_gift_card_purchase_for(order_code, sale_id)
                 if purchase is not None:
                     outcome = _follow_gift_card_dispute(
-                        purchase, data.get("raw_status") or "", sale_id
+                        purchase,
+                        data.get("raw_status") or "",
+                        read_at=read_at,
                     )
                     if transaction_id and not processed():
                         VivaWebhookEvent.objects.create(

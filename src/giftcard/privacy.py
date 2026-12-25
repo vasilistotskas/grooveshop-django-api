@@ -19,6 +19,7 @@ from django.utils import timezone
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.models import (
     GiftCard,
+    GiftCardDispute,
     GiftCardPurchase,
     GiftCardWithdrawal,
 )
@@ -134,6 +135,8 @@ def erase_gift_cards(
         staff_note="",
         personal_data_erased_at=timezone.now(),
     )
+    # What staff typed when they closed a dispute can name the buyer.
+    GiftCardDispute.objects.filter(purchase_id__in=ids).update(close_reason="")
     # Cards first: the purchase's buyer address, cleared below, tells a card
     # bought for oneself.
     cards = _erase_cards(user, ids, own, placeholder_name)

@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: gift_cards
+el:
+  title: Κλείνετε μόνοι σας μια αμφισβήτηση δωροκάρτας που έμεινε ανοιχτή
+  body: Αν η αμφισβήτηση μιας δωροκάρτας τελείωσε αλλά ο πάροχος πληρωμών δεν ενημέρωσε το κατάστημα, πατήστε «Κλείσιμο αμφισβήτησης» στην αγορά της. Βλέπετε τι λέει ο πάροχος, γράφετε τον λόγο, και η κάρτα αποδεσμεύεται ή ακυρώνεται.
+en:
+  title: Close a gift card dispute that was left open
+  body: If a gift card's dispute has ended but your payment provider never told the store, press Close the dispute on its purchase. You see what the provider says and give a reason, and the card is released or voided.

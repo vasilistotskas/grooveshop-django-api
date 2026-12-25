@@ -23,7 +23,7 @@ import logging
 import re
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass, field
 from functools import cache
 from pathlib import Path
@@ -533,12 +533,9 @@ def parse_catalogue(payload: Any) -> Catalogue:
             templates_anchor_first=_parse_anchor_first(
                 payload.get("templatesAnchorFirst"), anchors
             ),
-            template_accepts={
-                str(name): frozenset(str(type_name) for type_name in types)
-                for name, types in (
-                    payload.get("templateAccepts") or {}
-                ).items()
-            },
+            template_accepts=_parse_template_accepts(
+                payload["templateAccepts"], payload.get("templates") or ()
+            ),
             data_limits=(
                 data_sources.DataLimits.parse(raw_limits)
                 if raw_limits is not None
@@ -596,6 +593,16 @@ def _parse_anchor_first(
     if unknown := sorted(first - anchors.keys()):
         raise ValueError(f"no anchor to put first on {unknown}")
     return first
+
+
+def _parse_template_accepts(
+    raw: dict[str, Any], templates: Collection[str]
+) -> dict[str, frozenset[str]]:
+    """``templateAccepts``. A page the catalogue does not have is a misspelt
+    one, whose real page would take any section, so it is refused."""
+    if unknown := sorted(raw.keys() - set(templates)):
+        raise ValueError(f"templateAccepts lists unknown pages {unknown}")
+    return {name: frozenset(types) for name, types in raw.items()}
 
 
 def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:

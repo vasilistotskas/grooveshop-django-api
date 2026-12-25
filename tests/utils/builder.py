@@ -275,13 +275,14 @@ def default_icons() -> list[dict[str, Any]]:
 
 
 #: What a catalogue states about a page's address (``reservedSegments``,
-#: ``pageSlugPattern``, ``templatesWithoutAddress``), for a payload a test
-#: builds by hand.
+#: ``pageSlugPattern``, ``templatesWithoutAddress``) and which sections each
+#: page takes (``templateAccepts``), for a payload a test builds by hand.
 PAGE_SLUG_PATTERN = "^[a-z0-9-]+$"
 PAGE_ADDRESS: dict[str, Any] = {
     "reservedSegments": [],
     "pageSlugPattern": PAGE_SLUG_PATTERN,
     "templatesWithoutAddress": [],
+    "templateAccepts": {},
 }
 
 
@@ -361,6 +362,7 @@ class FakeCatalogue:
             "reservedSegments": self.reserved_segments,
             "pageSlugPattern": PAGE_SLUG_PATTERN,
             "icons": self.icons,
+            "templateAccepts": {},
             **self.short_form,
         }
         # ``None`` is a storefront from before the key.

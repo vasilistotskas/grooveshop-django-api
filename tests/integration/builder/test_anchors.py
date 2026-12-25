@@ -601,7 +601,8 @@ class TestTheWayBackAfterTheAnchor:
             "each page keeps its working part; nothing of this store restored"
         )
         assert stored().draft["order"] == ["a", "contact_form"]
-        assert BuilderRelease.objects.count() == 2
+        # The run's own release, and none of the restore.
+        assert BuilderRelease.objects.count() == 3
 
     def test_an_older_run_is_judged_by_the_rows_it_would_put_back(
         self, admin, catalogue, features_on, run

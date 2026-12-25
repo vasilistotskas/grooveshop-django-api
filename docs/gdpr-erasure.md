@@ -92,6 +92,14 @@ the file's name and its content as base64 text. A photo whose file is missing
 is listed with `content_base64: null`, and the rest of the export goes on. Any
 other failure to read it fails the attempt, and the task tries again.
 
+## Reviews and the store's answers
+
+The export lists each review with the store's answer to it (`store_answer`), whether
+the customer asked to be told of one and when they were. The account's reviews are
+deleted with it, their answers too, and so is the whole history of each answer, one
+that staff had removed included (`product.signals.forget_answers_of_deleted_review`):
+an answer can name the customer. Deleting only the review does the same.
+
 ## Contact attachments
 
 The enquiries sent from one of the account's verified addresses are deleted

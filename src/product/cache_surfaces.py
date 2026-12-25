@@ -97,6 +97,8 @@ SURFACES = (
             # is pending, so it costs one batched purge, no more.
             "product.ProductReview",
             "product.ProductReviewTranslation",
+            # The store's answer is shown under the review.
+            "product.ReviewAnswer",
             # A reviewer's public identity: name and avatar with its size
             # (``UserPublicSerializer``).
             "user.UserAccount",

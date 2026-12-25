@@ -105,7 +105,7 @@ the gateway's own tools, which would leave the action out.
 | `set_category_active` | B | `product.change_productcategory`, `catalogue` | Shows or hides it. Hiding takes its subcategories off the storefront too (`CategoryQuerySet.active_branch`), but its products stay on sale: they have their own switch. The page counts both. Showing it publishes its texts and its address, made from its first name (`publishes`). |
 | `create_tag` | B | `tag.add_tag`, `catalogue` | A tag is live once it exists. |
 | `rename_tag` | B | `tag.change_tag`, `catalogue` | Its labels; a language left out keeps its label. |
-| `moderate_review` | B | `product.change_productreview`, `product_reviews` | `approve` or `reject`, through `ProductReviewQuerySet.moderate` as the admin's buttons. The page shows the rating and the customer's words; a rating or comment changed since answers 409 `proposal_stale`. |
+| `moderate_review` | B | `product.change_productreview`, `product_reviews` | `approve` or `reject`, through `ProductReviewQuerySet.moderate` as the admin's buttons. The page shows the rating, the customer's words and the store's answer, if the review has one; a rating or comment changed since answers 409 `proposal_stale`. |
 
 The catalogue actions are under `admin:catalog:write`, the review one under
 `admin:reviews:write`. Moving a category in the tree and deleting anything

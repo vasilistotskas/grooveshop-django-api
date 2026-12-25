@@ -108,7 +108,7 @@ def test_our_own_file_changes_nothing(owner, file_format):
     ] * 3
     assert (this.to_update, this.unchanged) == (0, 3)
     [notice] = this.notices
-    assert notice["text"].startswith("Not imported yet: category, brand")
+    assert notice["text"].startswith("Not imported yet: images, image_alt_el")
     assert notice["serious"] is False
 
 
@@ -167,7 +167,7 @@ def ods() -> bytes:
         (b"%PDF-1.7 text", "The first row must name the columns"),
         (csv_file(["name_el"], ["Κούπα"]), "The first row must name"),
         (
-            csv_file(["sku", "brand"], ["mug", "Acme"]),
+            csv_file(["sku", "images"], ["mug", "a.jpg"]),
             "The file has no column that can be imported yet.",
         ),
         (
@@ -716,11 +716,12 @@ class TestNotices:
 
     def test_columns_nobody_knows(self, owner, mug):
         this = uploaded(
-            owner, csv_file(["sku", "price", "Κωδ.", "tags"], ["mug", 5, 1, 2])
+            owner,
+            csv_file(["sku", "price", "Κωδ.", "images"], ["mug", 5, 1, 2]),
         )
 
         assert self.texts(this) == [
-            ("Not imported yet: tags.", False),
+            ("Not imported yet: images.", False),
             ('Columns that are not known: "κωδ.".', False),
         ]
 

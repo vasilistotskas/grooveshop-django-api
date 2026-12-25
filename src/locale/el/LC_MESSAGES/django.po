@@ -491,10 +491,16 @@ msgstr[0] "Άλλαξε %(counter)s προϊόν."
 msgstr[1] "Άλλαξαν %(counter)s προϊόντα."
 
 #, python-format
-msgid "%(counter)s product was not changed, or not in full. Import this file to go on with it."
-msgid_plural "%(counter)s products were not changed, or not in full. Import this file to go on with them."
-msgstr[0] "%(counter)s προϊόν δεν άλλαξε, ή δεν άλλαξε πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
-msgstr[1] "%(counter)s προϊόντα δεν άλλαξαν, ή δεν άλλαξαν πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+msgid "%(counter)s product was created."
+msgid_plural "%(counter)s products were created."
+msgstr[0] "Δημιουργήθηκε %(counter)s προϊόν."
+msgstr[1] "Δημιουργήθηκαν %(counter)s προϊόντα."
+
+#, python-format
+msgid "%(counter)s product was not created or changed, or not in full. Import this file to go on with it."
+msgid_plural "%(counter)s products were not created or changed, or not in full. Import this file to go on with them."
+msgstr[0] "%(counter)s προϊόν δεν δημιουργήθηκε ή δεν άλλαξε, ή όχι πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+msgstr[1] "%(counter)s προϊόντα δεν δημιουργήθηκαν ή δεν άλλαξαν, ή όχι πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
 
 #, python-format
 msgid "%(counter)s product. You can download the file until %(until)s."
@@ -669,24 +675,12 @@ msgid "%(name)s: %(requested)s unit(s) cannot be refunded, %(sold)s were sold an
 msgstr "%(name)s: δεν μπορούν να επιστραφούν %(requested)s τεμάχια· πουλήθηκαν %(sold)s και έχουν ήδη επιστραφεί %(paid)s."
 
 #, python-format
-msgid "%(name)s: being sent, for %(days)s more day."
-msgid_plural "%(name)s: being sent, for %(days)s more days."
-msgstr[0] "%(name)s: στέλνεται, για %(days)s ημέρα ακόμη."
-msgstr[1] "%(name)s: στέλνεται, για %(days)s ημέρες ακόμη."
-
-#, python-format
 msgid "%(name)s: invoices retained until %(until)s under the statutory record-keeping obligation; everything else erased."
 msgstr "%(name)s: τα τιμολόγια διατηρούνται έως %(until)s βάσει της νόμιμης υποχρέωσης τήρησης αρχείων· όλα τα υπόλοιπα διαγράφηκαν."
 
 #, python-format
 msgid "%(name)s: only %(left)s unit(s) are not back in stock yet."
 msgstr "%(name)s: μόνο %(left)s τεμάχια δεν έχουν επανέλθει ακόμη στο απόθεμα."
-
-#, python-format
-msgid "%(name)s: starts on %(when)s, goes out on %(days)s day."
-msgid_plural "%(name)s: starts on %(when)s, goes out over %(days)s days."
-msgstr[0] "%(name)s: ξεκινά στις %(when)s και στέλνεται σε %(days)s ημέρα."
-msgstr[1] "%(name)s: ξεκινά στις %(when)s και στέλνεται σε %(days)s ημέρες."
 
 #, python-format
 msgid "%(num)d day"
@@ -1072,6 +1066,9 @@ msgstr "Ένα κλικ φέρει το αναγνωριστικό προβολ�
 msgid "A code of it is shown to every shopper, on the offers page and at checkout: it is not a secret."
 msgstr "Ένας κωδικός της εμφανίζεται σε κάθε πελάτη, στη σελίδα των προσφορών και στο ταμείο: δεν είναι μυστικός."
 
+msgid "A code your store does not have is a new product. It needs a name, a price and a VAT rate."
+msgstr "Ένας κωδικός που δεν έχει το κατάστημά σας είναι νέο προϊόν. Χρειάζεται όνομα, τιμή και συντελεστή ΦΠΑ."
+
 msgid "A completed payment needs an amount due, unless discounts, loyalty points or gift cards cover the whole order total."
 msgstr "Μια ολοκληρωμένη πληρωμή χρειάζεται οφειλόμενο ποσό, εκτός αν εκπτώσεις, πόντοι Loyalty ή δωροκάρτες καλύπτουν όλο το σύνολο της παραγγελίας."
 
@@ -1159,6 +1156,9 @@ msgstr "Μια νομική σελίδα πρέπει να μένει δημοσ
 
 msgid "A legal page needs a text in every language the store serves: the storefront shows that language's visitors another language's text and, if it is the terms of use or the privacy policy, checkout refuses every order there."
 msgstr "Μια νομική σελίδα χρειάζεται κείμενο σε κάθε γλώσσα που εξυπηρετεί το κατάστημα: το κατάστημα δείχνει στους επισκέπτες αυτής της γλώσσας το κείμενο άλλης γλώσσας και, αν πρόκειται για τους όρους χρήσης ή την πολιτική απορρήτου, το ταμείο απορρίπτει κάθε παραγγελία σε αυτή."
+
+msgid "A level of this path has no name."
+msgstr "Ένα επίπεδο αυτής της διαδρομής δεν έχει όνομα."
 
 msgid "A line chosen is no longer offered as it was when the dialog opened. Open the dialog again."
 msgstr "Μια γραμμή που επιλέξατε δεν προσφέρεται πλέον όπως όταν άνοιξε το παράθυρο. Ανοίξτε ξανά το παράθυρο."
@@ -1258,6 +1258,10 @@ msgstr "Μια προεπισκόπηση μπορεί να περιέχει τ�
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "Τιμή %(price)s χωρίς ΦΠΑ σημαίνει %(expected)s για τον πελάτη με ΦΠΑ %(vat)s%% και την έκπτωση %(discount)s%% του προϊόντος, όχι %(final)s."
 
+#, python-format
+msgid "A product has the code %(code)s: a spreadsheet may have changed the zeros it starts with. Write the code as it is there."
+msgstr "Ένα προϊόν έχει τον κωδικό %(code)s: ένα υπολογιστικό φύλλο μπορεί να άλλαξε τα μηδενικά στην αρχή του. Γράψτε τον κωδικό όπως είναι εκεί."
+
 msgid "A product is found by its SKU, or by its external reference."
 msgstr "Το προϊόν βρίσκεται από το SKU του ή από την εξωτερική αναφορά του."
 
@@ -1349,9 +1353,6 @@ msgstr "Μια επιστροφή %(amount)s σε δωροκάρτες και π
 
 msgid "A review is waiting for approval"
 msgstr "Μια κριτική περιμένει έγκριση"
-
-msgid "A scheduled campaign did not start"
-msgstr "Μια προγραμματισμένη καμπάνια δεν ξεκίνησε"
 
 msgid "A scheduled publish failed"
 msgstr "Μια προγραμματισμένη δημοσίευση απέτυχε"
@@ -2211,6 +2212,9 @@ msgstr "Όλες οι γραμμές"
 msgid "All the products the list shows with its present search and filters, on every page."
 msgstr "Όλα τα προϊόντα που δείχνει η λίστα με την τωρινή αναζήτηση και τα φίλτρα της, σε όλες τις σελίδες."
 
+msgid "All the tags of the product, with | between them. Write \\| for a | that is part of a tag."
+msgstr "Όλες οι ετικέτες του προϊόντος, με | ανάμεσά τους. Γράψτε \\| για ένα | που ανήκει σε ετικέτα."
+
 msgid "All units back in stock"
 msgstr "Όλα τα τεμάχια επέστρεψαν στο απόθεμα"
 
@@ -2341,8 +2345,8 @@ msgstr "Ένα email δεν μπορεί να αναπαραγάγει ενσω�
 msgid "An email type, * for every marketing type, or *without_consent for every marketing type sent without the recipient's consent."
 msgstr "Ένας τύπος email, * για κάθε τύπο email marketing ή *without_consent για κάθε τύπο email marketing που στέλνεται χωρίς τη συγκατάθεση του παραλήπτη."
 
-msgid "An empty cell changes nothing. Write #CLEAR to empty one."
-msgstr "Ένα κενό κελί δεν αλλάζει τίποτα. Γράψτε #CLEAR για να αδειάσετε ένα στοιχείο."
+msgid "An empty cell changes nothing. Write #CLEAR to empty a value. What a product cannot be without, such as its price, cannot be emptied."
+msgstr "Ένα κενό κελί δεν αλλάζει τίποτα. Γράψτε #CLEAR για να αδειάσετε μια τιμή. Ό,τι χρειάζεται κάθε προϊόν, όπως η τιμή πώλησης, δεν αδειάζει."
 
 msgid "An error occurred while processing your request."
 msgstr "Παρουσιάστηκε σφάλμα κατά την επεξεργασία του αιτήματός σας."
@@ -2387,9 +2391,6 @@ msgstr "Ανώνυμος"
 
 msgid "Another campaign is being sent. Wait until it ends, or pause it."
 msgstr "Στέλνεται ήδη άλλη καμπάνια. Περιμένετε να τελειώσει ή κάντε την παύση."
-
-msgid "Another campaign was still being sent"
-msgstr "Στελνόταν ακόμη άλλη καμπάνια"
 
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Μια άλλη εισαγωγή ελέγχεται ή εφαρμόζεται. Δοκιμάστε ξανά όταν τελειώσει."
@@ -2859,9 +2860,6 @@ msgstr "Ξανά σε απόθεμα: %(product_name)s"
 msgid "Back to %(store)s"
 msgstr "Επιστροφή στο %(store)s"
 
-msgid "Back to draft"
-msgstr "Επιστροφή σε πρόχειρο"
-
 msgid "Back to log in"
 msgstr "Πίσω στη σύνδεση"
 
@@ -2928,6 +2926,9 @@ msgstr "Πριν από την πρώτη υπενθύμιση, το κατάσ�
 msgid "Before this campaign can be sent"
 msgstr "Πριν μπορέσει να σταλεί η καμπάνια"
 
+msgid "Before, by number"
+msgstr "Πριν, με τους αριθμούς"
+
 msgid "Benefit"
 msgstr "Όφελος"
 
@@ -2939,6 +2940,9 @@ msgstr "Τύπος οφέλους"
 
 msgid "Benefit Value"
 msgstr "Τιμή οφέλους"
+
+msgid "Beside the products"
+msgstr "Εκτός από τα προϊόντα"
 
 msgid "Best regards"
 msgstr "Με εκτίμηση"
@@ -4015,8 +4019,8 @@ msgstr "Μεταβολή ποσότητας (θετική για αύξηση, �
 msgid "Change my password"
 msgstr "Αλλαγή του κωδικού μου"
 
-msgid "Change the products you have: prices, stock, texts, codes and sizes. First you see what the file would change. Nothing changes until you apply it."
-msgstr "Αλλάξτε τα προϊόντα που έχετε: τιμές, απόθεμα, κείμενα, κωδικούς και διαστάσεις. Πρώτα βλέπετε τι θα άλλαζε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
+msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations and tags. First you see what the file would do. Nothing changes until you apply it."
+msgstr "Αλλάξτε τα προϊόντα που έχετε και δημιουργήστε νέα: τιμές, απόθεμα, κείμενα, κωδικούς, κατηγορίες, μάρκες, χαρακτηριστικά, παραλλαγές και ετικέτες. Πρώτα βλέπετε τι θα έκανε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
 
 msgid "Change the username for a specific user."
 msgstr "Αλλαγή του ονόματος χρήστη για συγκεκριμένο χρήστη."
@@ -4239,14 +4243,8 @@ msgstr "Νέος κωδικός πρόσβασης για {store_name}"
 msgid "Choose a pickup point."
 msgstr "Επιλέξτε σημείο παραλαβής."
 
-msgid "Choose a time at least 5 minutes from now."
-msgstr "Διαλέξτε ώρα τουλάχιστον 5 λεπτά από τώρα."
-
 msgid "Choose a time in the future."
 msgstr "Διάλεξε μια ώρα στο μέλλον."
-
-msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
-msgstr "Διαλέξτε θέμα που έχει συνδρομητές και μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
 
 msgid "Choose at least one document to publish."
 msgstr "Επίλεξε τουλάχιστον ένα έγγραφο για δημοσίευση."
@@ -4327,6 +4325,13 @@ msgstr "Κλείσιμο"
 
 msgid "Close the voucher check"
 msgstr "Κλείσιμο του ελέγχου voucher"
+
+msgid "Close to"
+msgstr "Μοιάζει με"
+
+#, python-format
+msgid "Close to \"%(near)s\". Is it the same?"
+msgstr "Μοιάζει με «%(near)s». Είναι το ίδιο;"
 
 msgid "Closed"
 msgstr "Κλειστή"
@@ -4838,6 +4843,12 @@ msgstr "Εξώφυλλο"
 msgid "Covers"
 msgstr "Καλύπτει"
 
+#, python-format
+msgid "Create %(counter)s product"
+msgid_plural "Create %(counter)s products"
+msgstr[0] "Δημιουργία %(counter)s προϊόντος"
+msgstr[1] "Δημιουργία %(counter)s προϊόντων"
+
 msgid "Create BoxNow parcel now"
 msgstr "Δημιουργία δέματος BoxNow τώρα"
 
@@ -4887,6 +4898,12 @@ msgstr "Δημιουργία και επεξεργασία προσφορών· 
 
 msgid "Create cart"
 msgstr "Δημιουργία καλαθιού"
+
+msgid "Create new brands, tags and attribute values"
+msgstr "Δημιουργία νέων μαρκών, ετικετών και τιμών χαρακτηριστικών"
+
+msgid "Create new categories and attributes"
+msgstr "Δημιουργία νέων κατηγοριών και χαρακτηριστικών"
 
 msgid "Create the BOX NOW parcel"
 msgstr "Δημιουργία του δέματος BOX NOW"
@@ -5177,9 +5194,6 @@ msgstr "Ημερομηνία Ακύρωσης"
 msgid "Date Ordered"
 msgstr "Ημερομηνία Παραγγελίας"
 
-msgid "Date and time"
-msgstr "Ημερομηνία και ώρα"
-
 msgid "Date the statutory retention expires, derived from the LAST invoice's tax year plus TENANT_INVOICE_RETENTION_YEARS. Null when nothing is retained."
 msgstr "Ημερομηνία λήξης της νόμιμης διατήρησης, που προκύπτει από το φορολογικό έτος του ΤΕΛΕΥΤΑΙΟΥ τιμολογίου συν TENANT_INVOICE_RETENTION_YEARS. Null όταν δεν διατηρείται τίποτα."
 
@@ -5343,9 +5357,6 @@ msgstr "Παραδόθηκε στις"
 
 msgid "Delivered COD never paid out by ACS"
 msgstr "Παραδόθηκαν με αντικαταβολή και η ACS δεν απέδωσε τα χρήματα"
-
-msgid "Delivered at"
-msgstr "Παραδόθηκε στις"
 
 msgid "Delivered, and ACS reports no payout"
 msgstr "Παραδόθηκαν και η ACS δεν δηλώνει απόδοση"
@@ -5769,8 +5780,8 @@ msgstr "Το EMAIL_TRANSPORT είναι 'resend', αλλά αυτά τα κατ�
 msgid "EU Omnibus reference: the lowest gross price of the 30 days before the current reduction started, frozen at its start. Empty when no reduction may be announced."
 msgstr "Τιμή αναφοράς Omnibus της ΕΕ: η χαμηλότερη τιμή με ΦΠΑ των 30 ημερών πριν από την έναρξη της τρέχουσας μείωσης, σταθερή από την έναρξή της. Κενή όταν δεν επιτρέπεται να ανακοινωθεί μείωση."
 
-msgid "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
-msgstr "Κάθε χαρακτηριστικό με τις τιμές του: Χρώμα: Κόκκινο | Μπλε; Μέγεθος: M. Γράψτε \\ πριν από : ; | ή \\ που είναι μέρος ενός ονόματος."
+msgid "Each attribute with its values: Colour: Red | Blue; Size: M. An import changes only the attributes the cell names. Write \\ before a : ; | or \\ that is part of a name."
+msgstr "Κάθε χαρακτηριστικό με τις τιμές του: Χρώμα: Κόκκινο | Μπλε; Μέγεθος: M. Μια εισαγωγή αλλάζει μόνο τα χαρακτηριστικά που γράφει το κελί. Γράψτε \\ πριν από : ; | ή \\ που ανήκει σε όνομα."
 
 msgid "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone."
 msgstr "Κάθε κωδικός ισχύει μία φορά και δεν θα εμφανιστεί ξανά. Φυλάξτε τους σε ασφαλές μέρος: σας επιτρέπουν να συνδεθείτε αν χάσετε το κινητό σας."
@@ -5784,6 +5795,10 @@ msgstr "Κάθε παράδειγμα μπορεί να έχει το πολύ %
 
 msgid "Each example must be text."
 msgstr "Κάθε παράδειγμα πρέπει να είναι κείμενο."
+
+#, python-format
+msgid "Each is written as the file has it, as its name in your store's language (%(language)s)."
+msgstr "Καθένα γράφεται όπως το έχει το αρχείο, ως το όνομά του στη γλώσσα του καταστήματός σας (%(language)s)."
 
 #, python-format
 msgid "Each never-translate term may be at most %(limit)s characters."
@@ -6278,9 +6293,6 @@ msgstr "Κάθε υποβολή στην ΑΑΔΕ θα αποτυγχάνει μ
 
 msgid "Every type@version used, for the catalogue usage gate."
 msgstr "Κάθε τύπος@έκδοση που χρησιμοποιείται, για τον έλεγχο χρήσης του καταλόγου."
-
-msgid "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
-msgstr "Όλα ελέγχονται ξανά όταν ξεκινά. Αν τότε λείπει κάτι, ή αν μία ώρα μετά στέλνεται ακόμη άλλη καμπάνια, δεν στέλνεται: γίνεται ξανά πρόχειρο και σας ειδοποιούμε με email."
 
 msgid "Exactly what the order costs."
 msgstr "Ακριβώς όσο κοστίζει η παραγγελία."
@@ -9585,17 +9597,14 @@ msgid_plural "It goes out over %(days)s days: the store sends up to %(limit)s ne
 msgstr[0] "Θα σταλεί σε %(days)s ημέρα: το κατάστημα στέλνει έως %(limit)s email newsletter την ημέρα και συνεχίζει κάθε πρωί μετά τις 10:00."
 msgstr[1] "Θα σταλεί σε %(days)s ημέρες: το κατάστημα στέλνει έως %(limit)s email newsletter την ημέρα και συνεχίζει κάθε πρωί μετά τις 10:00."
 
-msgid "It goes to whoever is subscribed when it starts, with the prices of that moment."
-msgstr "Πηγαίνει σε όσους είναι συνδρομητές όταν ξεκινά, με τις τιμές εκείνης της στιγμής."
-
-msgid "It is not sent at its time, and you can edit it again."
-msgstr "Δεν στέλνεται στην ώρα της και μπορείτε να την αλλάξετε ξανά."
-
 msgid "It is paid on delivery, and not collected yet."
 msgstr "Πληρώνεται με αντικαταβολή και δεν έχει εισπραχθεί ακόμη."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "Φαίνεται ότι ξεκινήσατε ολοκλήρωση αγοράς αλλά δεν την τελειώσατε. Τα προϊόντα σας περιμένουν ακόμη στο καλάθι σας."
+
+msgid "It needs more memory than an import may take. Import what is left in parts."
+msgstr "Χρειάζεται περισσότερη μνήμη από όση επιτρέπεται σε μια εισαγωγή. Κάντε εισαγωγή όσων μένουν σε μέρη."
 
 msgid "It stays hidden from readers until you approve it."
 msgstr "Παραμένει κρυμμένο από τους αναγνώστες μέχρι να το εγκρίνετε."
@@ -9605,10 +9614,6 @@ msgstr "Παραμένει κρυμμένη από τους αγοραστές �
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "Μένει κρυφή όσο είναι κρυφή μια κατηγορία από πάνω της."
-
-#, python-format
-msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
-msgstr "Ήταν να σταλεί στις %(when)s και δεν την έλαβε κανείς. Λόγος: %(reason)s."
 
 # Greek translations added by fill_admin_greek_translations.py
 #, python-format
@@ -9644,11 +9649,11 @@ msgstr "Η πληρωμή της έχει ληφθεί."
 msgid "Its subscribers receive the campaign."
 msgstr "Την καμπάνια τη λαμβάνουν οι συνδρομητές του."
 
-msgid "Its time passed while our system was down"
-msgstr "Η ώρα της πέρασε ενώ το σύστημά μας δεν λειτουργούσε"
-
 msgid "Its topic no longer takes campaigns"
 msgstr "Το θέμα της δεν δέχεται πια καμπάνιες"
+
+msgid "Keep the columns stock and stock_exported together, or leave out both. A stock you leave as it was keeps the sales since the export. One you change is set to your number, whatever was sold since."
+msgstr "Κρατήστε μαζί τις στήλες stock και stock_exported, ή παραλείψτε και τις δύο. Όποιο απόθεμα αφήσετε όπως ήταν κρατά τις πωλήσεις μετά την εξαγωγή. Όποιο αλλάξετε γίνεται ο αριθμός που γράψατε, ό,τι κι αν πουλήθηκε από τότε."
 
 msgid "Kept from the assistant"
 msgstr "Από τον βοηθό"
@@ -9782,9 +9787,6 @@ msgstr "Τελευταία φορά στην ολοκλήρωση αγοράς"
 msgid "Last attempt at"
 msgstr "Τελευταία προσπάθεια"
 
-msgid "Last campaign"
-msgstr "Τελευταία καμπάνια"
-
 msgid "Last carrier event"
 msgstr "Τελευταίο γεγονός μεταφορέα"
 
@@ -9878,6 +9880,9 @@ msgstr "Αφήστε το πεδίο κενό αν δεν γνωρίζετε α�
 
 msgid "Ledger"
 msgstr "Καθολικό"
+
+msgid "Left as it was"
+msgstr "Έμεινε όπως ήταν"
 
 msgid "Left as they were"
 msgstr "Έμειναν όπως ήταν"
@@ -10243,6 +10248,9 @@ msgstr "Γεωγραφικό μήκος"
 msgid "Longitude (string as returned by BoxNow)"
 msgstr "Γεωγραφικό μήκος (συμβολοσειρά όπως επιστρέφεται από το BoxNow)"
 
+msgid "Look at"
+msgstr "Προσέξτε"
+
 #, python-format
 msgid "Look in the ACS portal for a voucher of order #%(order_id)s (its reference is the order number). Then open the order's ACS shipment: if you found one, use “Adopt ACS voucher” and enter its number; if there is none, use “No voucher at ACS: request again”."
 msgstr "Αναζητήστε στην πύλη της ACS voucher της παραγγελίας #%(order_id)s (κλειδί αναφοράς του είναι ο αριθμός της παραγγελίας). Έπειτα ανοίξτε την αποστολή ACS της παραγγελίας: αν βρήκατε voucher, χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» και καταχωρίστε τον αριθμό του· αν δεν υπάρχει, χρησιμοποιήστε την ενέργεια «Κανένα voucher στην ACS: νέο αίτημα»."
@@ -10426,9 +10434,6 @@ msgstr "Mailpit"
 
 msgid "Main Image"
 msgstr "Κύρια εικόνα"
-
-msgid "Make the topic active again, with a newsletter or marketing category, or choose another one. Then send the campaign or schedule it again."
-msgstr "Κάντε ξανά ενεργό το θέμα, με κατηγορία newsletter ή marketing, ή διαλέξτε άλλο. Μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
 
 msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
 msgstr "Κάντε το θέμα ξανά ενεργό, σε κατηγορία newsletter ή marketing, και μετά πατήστε Συνέχεια."
@@ -10959,6 +10964,9 @@ msgstr "Δηλώστε κάθε προϊόν μόνο μία φορά."
 msgid "Name each legal document once."
 msgstr "Δηλώστε κάθε νομικό κείμενο μόνο μία φορά."
 
+msgid "Name in a catalogue import"
+msgstr "Όνομα σε εισαγωγή καταλόγου"
+
 #, python-format
 msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
 msgstr "Μήκος ονόματος: %(name_len)d χαρακτήρες — Μήκος κωδικού: %(code_len)d χαρακτήρες — Έχει όνομα: %(has_name)s — Θέση ταξινόμησης: %(sort)s"
@@ -10983,6 +10991,9 @@ msgstr "Αναφέρθηκαν από την ACS σε λίστα παραλαβ�
 
 msgid "Named save"
 msgstr "Ονομασμένη αποθήκευση"
+
+msgid "Names in a catalogue import"
+msgstr "Ονόματα σε εισαγωγή καταλόγου"
 
 msgid "Names of the ad click-id parameters the landing URL carried. Their values are never sent."
 msgstr "Τα ονόματα των παραμέτρων click-id διαφημίσεων που είχε η διεύθυνση προσγείωσης. Οι τιμές τους δεν αποστέλλονται ποτέ."
@@ -11141,6 +11152,15 @@ msgstr "Νέα τιμή: %(product_name)s"
 
 msgid "New product"
 msgstr "Νέο προϊόν"
+
+msgid "New products"
+msgstr "Νέα προϊόντα"
+
+msgid "New products and categories appear in the store at once, but not a product that the file hides."
+msgstr "Τα νέα προϊόντα και οι νέες κατηγορίες εμφανίζονται αμέσως στο κατάστημα, όχι όμως ένα προϊόν που το αρχείο το κρύβει."
+
+msgid "New products and categories stay hidden until you show them."
+msgstr "Τα νέα προϊόντα και οι νέες κατηγορίες μένουν κρυφά μέχρι να τα εμφανίσετε."
 
 msgid "New recovery codes"
 msgstr "Νέοι κωδικοί ανάκτησης"
@@ -11375,14 +11395,9 @@ msgstr "Κανένας λογαριασμός πλατφόρμας δεν χρη
 msgid "No primary domain was set — could not derive the API domain (api.<domain>). Add a primary domain, then add the api.<domain> row manually: without it, WebSocket notifications and social login will fail."
 msgstr "Δεν έχει οριστεί primary domain — δεν ήταν δυνατή η παραγωγή του API domain (api.<domain>). Προσθέστε ένα primary domain και έπειτα προσθέστε χειροκίνητα την εγγραφή api.<domain>: χωρίς αυτήν, οι ειδοποιήσεις WebSocket και η σύνδεση μέσω social login θα αποτυγχάνουν."
 
-msgid "No product has this SKU."
-msgstr "Κανένα προϊόν δεν έχει αυτό το SKU."
-
-msgid "No product has this SKU. A spreadsheet may have removed zeros from its start."
-msgstr "Κανένα προϊόν δεν έχει αυτό το SKU. Ίσως το υπολογιστικό φύλλο αφαίρεσε μηδενικά από την αρχή του."
-
-msgid "No product has this external reference."
-msgstr "Κανένα προϊόν δεν έχει αυτή την εξωτερική αναφορά."
+#, python-format
+msgid "No product has this code. To create one, fill in its %(columns)s too."
+msgstr "Κανένα προϊόν δεν έχει αυτόν τον κωδικό. Για να δημιουργηθεί, συμπληρώστε και: %(columns)s."
 
 msgid "No products assigned yet."
 msgstr "Δεν έχουν εκχωρηθεί προϊόντα ακόμα."
@@ -11629,11 +11644,8 @@ msgstr "Δεν έχει σταλεί τίποτα ακόμη."
 msgid "Nothing has changed since the last release."
 msgstr "Δεν έχει αλλάξει τίποτα από την τελευταία δημοσίευση."
 
-#, python-format
-msgid "Nothing has changed yet. The file would change %(counter)s product."
-msgid_plural "Nothing has changed yet. The file would change %(counter)s products."
-msgstr[0] "Τίποτα δεν έχει αλλάξει ακόμη. Το αρχείο θα άλλαζε %(counter)s προϊόν."
-msgstr[1] "Τίποτα δεν έχει αλλάξει ακόμη. Το αρχείο θα άλλαζε %(counter)s προϊόντα."
+msgid "Nothing has changed yet."
+msgstr "Τίποτα δεν έχει αλλάξει ακόμη."
 
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
@@ -11815,10 +11827,6 @@ msgid "On"
 msgstr "Ενεργό"
 
 #, python-format
-msgid "On %(when)s the campaign starts by itself."
-msgstr "Στις %(when)s η καμπάνια ξεκινά μόνη της."
-
-#, python-format
 msgid "On %(when)s, on the checkout page of %(site_name)s, this email address was entered and the box for reminders by email was ticked. This message tells you that this consent was given and how to withdraw it."
 msgstr "Στις %(when)s, στη σελίδα ολοκλήρωσης αγοράς του καταστήματος %(site_name)s, δόθηκε αυτή η διεύθυνση email και επιλέχθηκε το πλαίσιο για υπενθυμίσεις με email. Το μήνυμα αυτό σας ενημερώνει ότι δόθηκε αυτή η συγκατάθεση και πώς μπορείτε να την ανακαλέσετε."
 
@@ -11835,17 +11843,8 @@ msgstr "Στη λίστα παραλαβής %(no)s"
 msgid "Once your store is active again, open the campaign and press Continue."
 msgstr "Όταν το κατάστημά σας είναι ξανά ενεργό, ανοίξτε την καμπάνια και πατήστε Συνέχεια."
 
-msgid "Once your store is active again, send the campaign or schedule it again."
-msgstr "Όταν το κατάστημά σας είναι ξανά ενεργό, στείλτε ή προγραμματίστε ξανά την καμπάνια."
-
 msgid "One"
 msgstr "Ένα"
-
-msgid "One campaign is sent at a time, and this one waited an hour for the other to end. If its text still holds, send it or schedule it again once the other has ended."
-msgstr "Στέλνεται μία καμπάνια κάθε φορά και αυτή περίμενε μία ώρα να τελειώσει η άλλη. Αν το κείμενό της ισχύει ακόμη, στείλτε την ή προγραμματίστε την ξανά αφού τελειώσει η άλλη."
-
-msgid "One campaign is sent at a time. These come first or are planned:"
-msgstr "Στέλνεται μία καμπάνια κάθε φορά. Αυτές προηγούνται ή είναι προγραμματισμένες:"
 
 msgid "One entry per promotion that took money off; the amounts sum to discountTotal."
 msgstr "Μία εγγραφή ανά προσφορά που αφαίρεσε χρήματα· τα ποσά αθροίζουν στο discountTotal."
@@ -12011,9 +12010,6 @@ msgstr "Ανοίξτε τον πίνακα του %(provider)s και βρείτ
 msgid "Open the campaign"
 msgstr "Άνοιγμα της καμπάνιας"
 
-msgid "Open the campaign: its page says what is missing. Then send it or schedule it again."
-msgstr "Ανοίξτε την καμπάνια: η σελίδα της λέει τι λείπει. Μετά στείλτε την ή προγραμματίστε την ξανά."
-
 msgid "Open the campaigns"
 msgstr "Άνοιγμα των καμπανιών"
 
@@ -12158,9 +12154,6 @@ msgstr "Προαιρετικό: δεν απαιτείται ποτέ αιτία.
 
 msgid "Options"
 msgstr "Επιλογές"
-
-msgid "Or schedule it"
-msgstr "Ή προγραμματίστε την"
 
 msgid "Order"
 msgstr "Παραγγελία"
@@ -12629,6 +12622,12 @@ msgstr "Άλλες σελίδες ή μενού έχουν σύνδεσμο πρ
 
 msgid "Others have replied to this comment, so it cannot be deleted while it waits for approval."
 msgstr "Άλλοι έχουν απαντήσει σε αυτό το σχόλιο, οπότε δεν μπορεί να διαγραφεί όσο περιμένει έγκριση."
+
+msgid "Otherwise a row that names one your store does not have is an error."
+msgstr "Αλλιώς μια γραμμή που γράφει κάτι που δεν έχει το κατάστημά σας είναι σφάλμα."
+
+msgid "Otherwise new products and categories stay hidden until you show them."
+msgstr "Αλλιώς τα νέα προϊόντα και οι νέες κατηγορίες μένουν κρυφά μέχρι να τα εμφανίσετε."
 
 msgid "Our own unused voucher that ACS would not delete"
 msgstr "Δικό μας αχρησιμοποίητο voucher που η ACS δεν διέγραψε"
@@ -15569,6 +15568,14 @@ msgid "Rows"
 msgstr "Γραμμές"
 
 #, python-format
+msgid "Rows %(rows)s give the same variant group different titles."
+msgstr "Οι γραμμές %(rows)s δίνουν διαφορετικούς τίτλους στην ίδια ομάδα παραλλαγών."
+
+#, python-format
+msgid "Rows %(rows)s have the same code but for the zeros it starts with, which a spreadsheet may have changed."
+msgstr "Οι γραμμές %(rows)s έχουν τον ίδιο κωδικό, με διαφορά μόνο στα μηδενικά της αρχής, που μπορεί να τα άλλαξε ένα υπολογιστικό φύλλο."
+
+#, python-format
 msgid "Rows %(rows)s have the same value here."
 msgstr "Οι γραμμές %(rows)s έχουν εδώ την ίδια τιμή."
 
@@ -15747,9 +15754,6 @@ msgstr "Σαρώθηκε στις"
 
 msgid "Schedule"
 msgstr "Πρόγραμμα"
-
-msgid "Schedule the sending"
-msgstr "Προγραμματισμός αποστολής"
 
 msgid "Scheduled"
 msgstr "Προγραμματισμένο"
@@ -16013,9 +16017,6 @@ msgstr "Αποστολή ξανά τώρα"
 
 msgid "Send as the X-Cart-Token header."
 msgstr "Στείλτε το ως κεφαλίδα X-Cart-Token."
-
-msgid "Send it now"
-msgstr "Στείλτε την τώρα"
 
 msgid "Send one voucher request to ACS now"
 msgstr "Αποστολή ενός αιτήματος voucher στην ACS τώρα"
@@ -16368,6 +16369,9 @@ msgstr "Ορίζεται όταν το αίτημα voucher δεν στάλθη�
 msgid "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
 msgstr "Ορίζεται όσο το βιβλίο πληρωμών κρατά περισσότερα χρήματα για την παραγγελία από την αξία της (ο πελάτης πλήρωσε δύο φορές). Σβήνει όταν οι επιστροφές το επαναφέρουν. Τίποτα δεν επιστρέφεται αυτόματα."
 
+msgid "Sets the stock whatever was sold"
+msgstr "Ορίζει το απόθεμα ό,τι κι αν πουλήθηκε"
+
 msgid "Setting Information"
 msgstr "Πληροφορίες Ρύθμισης"
 
@@ -16543,6 +16547,9 @@ msgstr "Είδος καταστήματος"
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Αγοραστής στον οποίο ανήκε η κράτηση (κενό σε άλλες περιπτώσεις)"
 
+msgid "Shoppers choose a variation by it."
+msgstr "Με αυτό οι πελάτες διαλέγουν παραλλαγή."
+
 msgid "Shoppers read the platform's wording. Your old wording is no longer used."
 msgstr "Οι αγοραστές διαβάζουν τη διατύπωση της πλατφόρμας. Η παλιά σας διατύπωση δεν χρησιμοποιείται πια."
 
@@ -16579,14 +16586,14 @@ msgstr "Εμφάνιση όλων των συνωνύμων"
 msgid "Show detailed index settings"
 msgstr "Εμφάνιση λεπτομερών ρυθμίσεων index"
 
+msgid "Show new products in the store"
+msgstr "Εμφάνιση των νέων προϊόντων στο κατάστημα"
+
 msgid "Show nothing rather than fewer than this many suggestions."
 msgstr "Να μην εμφανίζεται τίποτα αντί για λιγότερες προτάσεις από αυτόν τον αριθμό."
 
 msgid "Show or hide a product category"
 msgstr "Εμφάνιση ή απόκρυψη κατηγορίας προϊόντων"
-
-msgid "Show the orders"
-msgstr "Δείτε τις παραγγελίες"
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Εμφανίζεται στη σελίδα κάθε προϊόντος αυτής της μάρκας, εκτός αν το προϊόν έχει άλλον κατασκευαστή."
@@ -16820,8 +16827,8 @@ msgstr "Κάποιος, πιθανότατα εσείς, ζήτησε μόλις
 msgid "Something else was changing the product."
 msgstr "Κάτι άλλο άλλαζε το προϊόν εκείνη τη στιγμή."
 
-msgid "Something it needs is missing"
-msgstr "Λείπει κάτι που χρειάζεται"
+msgid "Something this row names was deleted a moment ago."
+msgstr "Κάτι που γράφει αυτή η γραμμή μόλις διαγράφηκε."
 
 msgid "Something went wrong and the import ended."
 msgstr "Κάτι πήγε στραβά και η εισαγωγή σταμάτησε."
@@ -17095,6 +17102,10 @@ msgstr "Απόθεμα που ορίστηκε από εισαγωγή κατα�
 
 msgid "Stock set through an AI app"
 msgstr "Το απόθεμα ορίστηκε μέσω εφαρμογής AI"
+
+#, python-format
+msgid "Stock today: %(now)s"
+msgstr "Απόθεμα σήμερα: %(now)s"
 
 msgid "Stop"
 msgstr "Διακοπή"
@@ -17468,9 +17479,6 @@ msgstr "Ενεργοποίηση ή απενεργοποίηση"
 msgid "Switch the newsletter and its email on again, then press Continue."
 msgstr "Ενεργοποιήστε ξανά το newsletter και το email του και μετά πατήστε Συνέχεια."
 
-msgid "Switch the newsletter and its email on again, then send the campaign or schedule it again."
-msgstr "Ενεργοποιήστε ξανά το newsletter και το email του και μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
-
 msgid "Switched off"
 msgstr "Απενεργοποιημένο"
 
@@ -17536,9 +17544,6 @@ msgstr "Ανάκληση της συγκατάθεσης επισκέπτη γι
 
 msgid "Take over the guest cart a link names"
 msgstr "Ανάληψη του καλαθιού επισκέπτη που ορίζει ένας σύνδεσμος"
-
-msgid "Take this campaign off the schedule"
-msgstr "Ακύρωση του προγραμματισμού"
 
 msgid "Taken back after a refund"
 msgstr "Ανακλήθηκε μετά από επιστροφή χρημάτων"
@@ -17702,9 +17707,6 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 
 msgid "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 msgstr "Λέει στην ομάδα σας ότι μια καμπάνια σταμάτησε πριν τη λάβουν όλοι, γιατί και τι να κάνετε."
-
-msgid "Tells your team that a campaign was not sent at its time, why, and what to do."
-msgstr "Ενημερώνει την ομάδα σας ότι μια καμπάνια δεν στάλθηκε στην ώρα της, γιατί, και τι να κάνετε."
 
 msgid "Template"
 msgstr "Πρότυπο"
@@ -18038,8 +18040,8 @@ msgstr "Ο αριθμός του barcode: 8, 12, 13 ή 14 ψηφία."
 msgid "The bounce type and sub-type; never an address."
 msgstr "Ο τύπος και ο υποτύπος της αποτυχίας παράδοσης· ποτέ διεύθυνση."
 
-msgid "The brand's name."
-msgstr "Το όνομα της μάρκας."
+msgid "The brand's name, in capitals or not."
+msgstr "Το όνομα της μάρκας, με κεφαλαία ή πεζά."
 
 msgid "The buyer accepts the store's terms of use and privacy policy. Must be true."
 msgstr "Ο αγοραστής αποδέχεται τους όρους χρήσης και την πολιτική απορρήτου του καταστήματος. Πρέπει να είναι true."
@@ -18065,10 +18067,6 @@ msgid "The buyer's personal data was erased, so the statement can no longer take
 msgstr "Τα προσωπικά δεδομένα του αγοραστή διαγράφηκαν, οπότε η δήλωση δεν δέχεται πλέον σημείωση."
 
 #, python-format
-msgid "The campaign %(campaign)s did not start"
-msgstr "Η καμπάνια %(campaign)s δεν ξεκίνησε"
-
-#, python-format
 msgid "The campaign %(campaign)s is paused"
 msgstr "Η καμπάνια %(campaign)s είναι σε παύση"
 
@@ -18076,15 +18074,8 @@ msgstr "Η καμπάνια %(campaign)s είναι σε παύση"
 msgid "The campaign %(campaign)s stopped before all its recipients got it. It does not go on by itself, and nobody who got it will get it again."
 msgstr "Η καμπάνια %(campaign)s σταμάτησε πριν τη λάβουν όλοι οι παραλήπτες της. Δεν συνεχίζει μόνη της, και όποιος την έλαβε δεν θα τη λάβει ξανά."
 
-#, python-format
-msgid "The campaign %(campaign)s was to be sent on %(when)s and was not. Nobody got it, and it is a draft again."
-msgstr "Η καμπάνια %(campaign)s ήταν να σταλεί στις %(when)s και δεν στάλθηκε. Δεν την έλαβε κανείς και είναι ξανά πρόχειρο."
-
 msgid "The campaign has moved on since you opened the page."
 msgstr "Η κατάσταση της καμπάνιας άλλαξε από τότε που ανοίξατε τη σελίδα."
-
-msgid "The campaign is a draft again."
-msgstr "Η καμπάνια είναι ξανά πρόχειρο."
 
 msgid "The campaign is being sent again."
 msgstr "Η καμπάνια στέλνεται ξανά."
@@ -18312,10 +18303,6 @@ msgstr "Ο πελάτης στον οποίο ανήκει ο κωδικός."
 msgid "The customer wrote: %(comment)s"
 msgstr "Ο πελάτης έγραψε: %(comment)s"
 
-#, python-format
-msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
-msgstr "Το όριο των %(limit)s email την ημέρα ισχύει κι εδώ: όσα μένουν συνεχίζουν κάθε πρωί μετά τις 10:00."
-
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "Η ημέρα στην οποία ανήκει το κόστος (η ημερομηνία του τιμολογίου), που καθορίζει τον μήνα της αναφοράς κέρδους όπου μετράει."
 
@@ -18354,12 +18341,6 @@ msgstr "Το έγγραφο είναι μεγαλύτερο από %(limit)s KB.
 msgid "The draft revision the current release carries, empty when unknown (after a rollback, before a first publish). A draft with another revision has unpublished changes."
 msgstr "Η αναθεώρηση του πρόχειρου που περιέχει η τρέχουσα δημοσίευση, κενή όταν δεν είναι γνωστή (μετά από επαναφορά, πριν από την πρώτη δημοσίευση). Ένα πρόχειρο με άλλη αναθεώρηση έχει αλλαγές που δεν έχουν δημοσιευτεί."
 
-msgid "The email provider never answered. They are not written to again."
-msgstr "Ο πάροχος email δεν απάντησε ποτέ. Δεν τους ξαναγράφουμε."
-
-msgid "The email provider refused the message."
-msgstr "Ο πάροχος email δεν δέχτηκε το μήνυμα."
-
 msgid "The email provider refused the store's sending setup"
 msgstr "Ο πάροχος email δεν δέχτηκε τις ρυθμίσεις αποστολής του καταστήματος"
 
@@ -18377,9 +18358,6 @@ msgstr "Ο πάροχος email αρνείται να παραδώσει στο 
 #, python-format
 msgid "The email provider suppressed %(address)s, an address the alerts of %(store)s go to, so the store's alerts to it are not sent. The store sees a warning in its admin and its owners are emailed; only the platform can take the address off the provider's suppression list."
 msgstr "Ο πάροχος email απέκλεισε το %(address)s, μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του %(store)s, οπότε οι ειδοποιήσεις του καταστήματος προς αυτήν δεν στέλνονται. Το κατάστημα βλέπει μια προειδοποίηση στο admin του και οι ιδιοκτήτες του λαμβάνουν email· μόνο η πλατφόρμα μπορεί να αφαιρέσει τη διεύθυνση από τη λίστα αποκλεισμών του παρόχου."
-
-msgid "The email provider took them."
-msgstr "Τα παρέλαβε ο πάροχος email."
 
 msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of the platform's alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address of its scope gives it that event's team."
 msgstr "Η ομάδα του παρόχου email στη λίστα αποκλεισμών της οποίας βρίσκεται η διεύθυνση, όπως τη δήλωσε το endpoint που ανέφερε τον αποκλεισμό. Χωρίς πάροχο: αποκλεισμός μόνο της πλατφόρμας, που γράφτηκε όταν ο διακομιστής email απέρριψε τη δοκιμή ενός καταστήματος, και τον αίρει μόνο η διαγραφή του εδώ. Κενό: η ομάδα είναι άγνωστη, ένας αποκλεισμός που γράφτηκε πριν οι αποκλεισμοί αποκτήσουν ομάδα. Τον αίρει μια αφαίρεση στον πάροχο από οποιαδήποτε από τις δύο ομάδες, και παίρνει την ομάδα του επόμενου συμβάντος για τη διεύθυνση με το ίδιο εύρος."
@@ -18504,6 +18482,22 @@ msgstr "Το αρχείο αυτής της εισαγωγής διαγράφη�
 
 msgid "The file was not applied within 7 days, so it was deleted. Upload it again."
 msgstr "Το αρχείο δεν εφαρμόστηκε μέσα σε 7 ημέρες, οπότε διαγράφηκε. Ανεβάστε το ξανά."
+
+#, python-format
+msgid "The file would change %(counter)s product."
+msgid_plural "The file would change %(counter)s products."
+msgstr[0] "Το αρχείο θα άλλαζε %(counter)s προϊόν."
+msgstr[1] "Το αρχείο θα άλλαζε %(counter)s προϊόντα."
+
+#, python-format
+msgid "The file would create %(counter)s product."
+msgid_plural "The file would create %(counter)s products."
+msgstr[0] "Το αρχείο θα δημιουργούσε %(counter)s προϊόν."
+msgstr[1] "Το αρχείο θα δημιουργούσε %(counter)s προϊόντα."
+
+#, python-format
+msgid "The file would create more than %(limit)d brands, tags, categories, attributes and values. Look whether each column has what its name says, or import it in parts."
+msgstr "Το αρχείο θα δημιουργούσε πάνω από %(limit)d μάρκες, ετικέτες, κατηγορίες, χαρακτηριστικά και τιμές. Δείτε αν κάθε στήλη έχει αυτό που λέει το όνομά της, ή κάντε την εισαγωγή σε μέρη."
 
 msgid "The first row must name the columns, and one of them must be sku or external_reference."
 msgstr "Η πρώτη γραμμή πρέπει να έχει τα ονόματα των στηλών, και μία από αυτές πρέπει να είναι sku ή external_reference."
@@ -18784,8 +18778,8 @@ msgstr "Η αναζήτηση συνδέσμων δεν είναι έγκυρη.
 msgid "The list of the store's redirects that the storefront keeps. Purges itself when a redirect is saved or deleted."
 msgstr "Η λίστα των ανακατευθύνσεων του καταστήματος που κρατά το storefront. Καθαρίζεται από μόνη της όταν μια ανακατεύθυνση αποθηκεύεται ή διαγράφεται."
 
-msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
-msgstr "Η λίστα με το ποιοι έλαβαν κάθε newsletter (η διεύθυνσή σας σε κατακερματισμένη μορφή, η γλώσσα, πότε στάλθηκε, αν παραδόθηκε και αν διαγραφήκατε από αυτό) διατηρείται για το ίδιο διάστημα, από το τέλος της αποστολής του."
+msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent and what became of it) is kept as long, counted from the end of its sending."
+msgstr "Η λίστα με το σε ποιους στάλθηκε κάθε newsletter (η διεύθυνσή σας σε κατακερματισμένη (hashed) μορφή, η γλώσσα, πότε στάλθηκε και τι απέγινε) τηρείται για το ίδιο διάστημα, από το τέλος της αποστολής του."
 
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "Το μέγεθος θυρίδας locker στο οποίο χωράει το καλάθι (1 μικρό, 2 μεσαίο, 3 μεγάλο) σε μια επιλογή παραλαβής BOX NOW· null αλλού και όταν το καλάθι δεν χωράει σε κανένα. Στείλτε το ως ``compartmentSize`` για να δείτε τα lockers που δέχονται αυτό το καλάθι."
@@ -18868,9 +18862,6 @@ msgstr "Τα περισσότερα tokens (σταλμένα και ληφθέν
 msgid "The movement indication the receipt was sent to myDATA with: dispatch date, loading and delivery address, and the goods that move with their quantities. Empty for a receipt without one (an order that does not move through a carrier)."
 msgstr "Η ένδειξη διακίνησης με την οποία στάλθηκε η απόδειξη στο myDATA: ημερομηνία αποστολής, διεύθυνση φόρτωσης και παράδοσης, και τα αγαθά που διακινούνται με τις ποσότητές τους. Κενή για απόδειξη χωρίς ένδειξη (παραγγελία που δεν διακινείται μέσω μεταφορέα)."
 
-msgid "The name of that group."
-msgstr "Το όνομα αυτής της ομάδας."
-
 msgid "The name shoppers see."
 msgstr "Το όνομα που βλέπουν οι αγοραστές."
 
@@ -18887,8 +18878,8 @@ msgstr "Το θέμα newsletter στο οποίο γίνεται η εγγρα�
 msgid "The newsletter, or its email, is switched off"
 msgstr "Το newsletter ή το email του είναι απενεργοποιημένο"
 
-msgid "The number of the group the product shares with its other variations, for example #12."
-msgstr "Ο αριθμός της ομάδας που έχει κοινή το προϊόν με τις άλλες παραλλαγές του, για παράδειγμα #12."
+msgid "The number of the group the product shares with its other variations, for example #12. For a new group write any name, the same in the row of each variation."
+msgstr "Ο αριθμός της ομάδας που μοιράζεται το προϊόν με τις άλλες παραλλαγές του, για παράδειγμα #12. Για νέα ομάδα γράψτε ένα όποιο όνομα, το ίδιο στη γραμμή κάθε παραλλαγής."
 
 msgid "The number of the right option."
 msgstr "Ο αριθμός της σωστής επιλογής."
@@ -18982,9 +18973,6 @@ msgstr "Ο φιλοξενούμενος σύνδεσμος πληρωμής τη
 
 msgid "The order's receipt can be issued and sent to myDATA when it ships."
 msgstr "Με την αποστολή μπορεί να εκδοθεί η απόδειξη της παραγγελίας και να διαβιβαστεί στο myDATA."
-
-msgid "The orders are those placed in a visit that began from a link of this newsletter, once they are paid or delivered. An order that is cancelled or returned leaves the count. Somebody who read the newsletter and came back later on their own is not counted. The list of orders shows them all, the unpaid and cancelled ones too."
-msgstr "Οι παραγγελίες είναι όσες έγιναν σε επίσκεψη που ξεκίνησε από σύνδεσμο αυτού του newsletter, αφού πληρωθούν ή παραδοθούν. Μια παραγγελία που ακυρώνεται ή επιστρέφεται δεν μετρά πια. Όποιος διάβασε το newsletter και ήρθε αργότερα μόνος του δεν μετριέται. Η λίστα των παραγγελιών τις δείχνει όλες, και τις απλήρωτες και τις ακυρωμένες."
 
 #, python-format
 msgid "The page shows the first %(rows)s. The total is of all of them, and the export lists every one."
@@ -19184,6 +19172,9 @@ msgstr "Το προϊόν είναι ξανά διαθέσιμο!"
 msgid "The product is available now."
 msgstr "Το προϊόν είναι τώρα διαθέσιμο."
 
+msgid "The product is in no variant group. Write one in the variant_group column too."
+msgstr "Το προϊόν δεν είναι σε ομάδα παραλλαγών. Γράψτε μία και στη στήλη variant_group."
+
 msgid "The product page's text, in HTML."
 msgstr "Το κείμενο της σελίδας του προϊόντος, σε HTML."
 
@@ -19205,6 +19196,10 @@ msgstr "Το προϊόν επιστράφηκε / δεν παραδόθηκε"
 
 msgid "The product whose page the visitor opened."
 msgstr "Το προϊόν του οποίου τη σελίδα άνοιξε ο επισκέπτης."
+
+#, python-format
+msgid "The product with this external reference has the SKU %(sku)s, and a file does not change a SKU."
+msgstr "Το προϊόν με αυτή την εξωτερική αναφορά έχει SKU %(sku)s, και ένα αρχείο δεν αλλάζει το SKU."
 
 msgid "The product you are following is back in stock."
 msgstr "Σας ενημερώνουμε ότι το προϊόν που παρακολουθείτε είναι ξανά σε απόθεμα."
@@ -19245,6 +19240,10 @@ msgstr "Τα προϊόντα μετά τις προσφορές, συν τα μ
 
 msgid "The products and quantities in your cart, when you were last at the checkout and which reminder was last sent to you. If you shop without an account, also your email address, the language of the page and the proof of your consent: the sentence you agreed to, the date and time, your IP address and the identification of your browser (user agent)."
 msgstr "Τα προϊόντα και οι ποσότητες του καλαθιού σας, πότε ήσασταν τελευταία φορά στην ολοκλήρωση αγοράς και ποια υπενθύμιση σας στάλθηκε τελευταία. Αν αγοράζετε χωρίς λογαριασμό, επίσης η διεύθυνση email σας, η γλώσσα της σελίδας και η απόδειξη της συγκατάθεσής σας: η πρόταση με την οποία συμφωνήσατε, η ημερομηνία και η ώρα, η διεύθυνση IP σας και η ταυτότητα του προγράμματος περιήγησής σας (user agent)."
+
+#, python-format
+msgid "The products of \"%(name)s\" are in different groups now: %(groups)s. Write the number of the one they should share in each of these rows."
+msgstr "Τα προϊόντα του «%(name)s» είναι τώρα σε διαφορετικές ομάδες: %(groups)s. Γράψτε σε καθεμία από αυτές τις γραμμές τον αριθμό της ομάδας που πρέπει να μοιράζονται."
 
 msgid "The promotion has ended"
 msgstr "Η προσφορά έχει λήξει"
@@ -19320,9 +19319,6 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
-
-msgid "The recipient's mail server took them."
-msgstr "Τα παρέλαβε ο διακομιστής email του παραλήπτη."
 
 msgid "The referrer deleted their account"
 msgstr "Ο πελάτης που έκανε τη σύσταση διέγραψε τον λογαριασμό του"
@@ -19522,11 +19518,17 @@ msgid "The stock at which you are told that it runs low. 0 for never."
 msgstr "Το απόθεμα στο οποίο ειδοποιείστε ότι εξαντλείται. 0 για ποτέ."
 
 #, python-format
+msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
+msgid_plural "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
+msgstr[0] "Το απόθεμα %(counter)s προϊόντος θα γίνει ο αριθμός του αρχείου, ό,τι κι αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο. Με τη στήλη stock_exported, όπως σε ένα αρχείο εξαγωγής, όποιο απόθεμα αφήσετε όπως ήταν κρατά αυτές τις πωλήσεις. Όποιο αλλάξετε γίνεται και πάλι ο αριθμός που γράψατε."
+msgstr[1] "Το απόθεμα %(counter)s προϊόντων θα γίνει ο αριθμός του αρχείου, ό,τι κι αν πουλήθηκε από τότε που φτιάχτηκε το αρχείο. Με τη στήλη stock_exported, όπως σε ένα αρχείο εξαγωγής, όποιο απόθεμα αφήσετε όπως ήταν κρατά αυτές τις πωλήσεις. Όποιο αλλάξετε γίνεται και πάλι ο αριθμός που γράψατε."
+
+#, python-format
 msgid "The stock was %(exported)s at the export and is %(now)s now. The file sets it to %(given)s."
 msgstr "Το απόθεμα ήταν %(exported)s κατά την εξαγωγή και είναι %(now)s τώρα. Το αρχείο το ορίζει σε %(given)s."
 
-msgid "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
-msgstr "Το απόθεμα όταν έγινε το αρχείο. Μην το αλλάξετε: δείχνει αν αλλάξατε το απόθεμα δίπλα του."
+msgid "The stock when this file was made. Leave this column as it is. A stock you do not change keeps the sales since then. One you change is set to your number, whatever was sold since."
+msgstr "Το απόθεμα όταν φτιάχτηκε αυτό το αρχείο. Αφήστε αυτή τη στήλη όπως είναι. Όποιο απόθεμα δεν αλλάξετε κρατά τις πωλήσεις από τότε. Όποιο αλλάξετε γίνεται ο αριθμός που γράψατε, ό,τι κι αν πουλήθηκε από τότε."
 
 msgid "The store also keeps when it sent you the email about your consent and which reminders that email allowed for."
 msgstr "Το κατάστημα τηρεί επίσης πότε σας έστειλε το email για τη συγκατάθεσή σας και ποιες υπενθυμίσεις προέβλεπε το email αυτό."
@@ -19686,10 +19688,6 @@ msgstr "Τα κείμενα που αλλάζουν, ανά κωδικό γλώ�
 msgid "The ticket is not valid."
 msgstr "Το εισιτήριο δεν είναι έγκυρο."
 
-#, python-format
-msgid "The time is the store's (%(time_zone)s), at least 5 minutes from now."
-msgstr "Η ώρα είναι του καταστήματος (%(time_zone)s), τουλάχιστον 5 λεπτά από τώρα."
-
 msgid "The time needs a timezone."
 msgstr "Η ώρα χρειάζεται ζώνη ώρας."
 
@@ -19699,6 +19697,9 @@ msgstr "Ο χρόνος πληρωμής αυτής της παραγγελία�
 msgid "The title in Google Shopping, when it is not the name."
 msgstr "Ο τίτλος στο Google Shopping, όταν δεν είναι το όνομα."
 
+msgid "The title of that group, which shoppers see."
+msgstr "Ο τίτλος αυτής της ομάδας, που βλέπουν οι πελάτες."
+
 msgid "The title search engines show."
 msgstr "Ο τίτλος που δείχνουν οι μηχανές αναζήτησης."
 
@@ -19707,9 +19708,6 @@ msgstr "Ο τίτλος που εμφανίζεται στο Google Merchant Cen
 
 msgid "The token of the confirmation email's link."
 msgstr "Το token από τον σύνδεσμο του email επιβεβαίωσης."
-
-msgid "The topic has no subscribers who may get it"
-msgstr "Το θέμα δεν έχει συνδρομητές που μπορούν να τη λάβουν"
 
 msgid "The topic has no subscribers who may get it."
 msgstr "Το θέμα δεν έχει συνδρομητές που μπορούν να τη λάβουν."
@@ -19777,8 +19775,8 @@ msgstr "Ολόκληρη η λίστα χωρών σε έναν πίνακα, φ
 msgid "The whole order, specific products or categories."
 msgstr "Ολόκληρη η παραγγελία, συγκεκριμένα προϊόντα ή κατηγορίες."
 
-msgid "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name."
-msgstr "Όλη η διαδρομή, από την κορυφή: Σπίτι > Κουζίνα. Γράψτε \\> για ένα > που είναι μέρος ενός ονόματος."
+msgid "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name. #12 is the category with that number: use it when two have the same path."
+msgstr "Ολόκληρη η διαδρομή, από την αρχή: Σπίτι > Κουζίνα. Γράψτε \\> για ένα > που ανήκει σε όνομα. Το #12 είναι η κατηγορία με αυτόν τον αριθμό: χρησιμοποιήστε το όταν δύο έχουν την ίδια διαδρομή."
 
 msgid "The wholesale pricing tier this business gets"
 msgstr "Η βαθμίδα τιμών χονδρικής που λαμβάνει αυτή η επιχείρηση"
@@ -19813,6 +19811,9 @@ msgstr "Η ζώνη του δικού σας domain, από την επισκό�
 
 msgid "Theme"
 msgstr "Θέμα"
+
+msgid "There already"
+msgstr "Υπήρχε ήδη"
 
 msgid "There are more ids than a list may name."
 msgstr "Υπάρχουν περισσότερα αναγνωριστικά από όσα επιτρέπει μια λίστα."
@@ -19876,9 +19877,6 @@ msgstr "Δεν υπάρχει τέτοιο κείμενο."
 msgid "There is no such version."
 msgstr "Δεν υπάρχει τέτοια έκδοση."
 
-msgid "These addresses do not exist."
-msgstr "Αυτές οι διευθύνσεις δεν υπάρχουν."
-
 msgid "These changes did not go live at their time and your live pages are unchanged. Open one to see why."
 msgstr "Αυτές οι αλλαγές δεν δημοσιεύτηκαν στην ώρα τους και οι ζωντανές σελίδες σου δεν άλλαξαν. Άνοιξε μία για να δεις γιατί."
 
@@ -19938,9 +19936,6 @@ msgstr "Η εφαρμογή δεν όρισε κατάστημα στο οποί
 
 msgid "This attachment is withheld pending its scan result."
 msgstr "Αυτό το συνημμένο παρακρατείται μέχρι το αποτέλεσμα της σάρωσής του."
-
-msgid "This campaign did not start"
-msgstr "Αυτή η καμπάνια δεν ξεκίνησε"
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "Αυτό δεν μπορεί να αλλάξει μετά την υποβολή της παραγγελίας: τα μεταφορικά και ο ΦΠΑ έχουν υπολογιστεί γι' αυτό."
@@ -20110,6 +20105,9 @@ msgstr "Αυτό μοιάζει με ταχυδρομικό κώδικα. Εισ
 
 msgid "This mail can be safely ignored if you did not initiate this action."
 msgstr "Μπορείτε να αγνοήσετε με ασφάλεια αυτό το μήνυμα αν δεν ξεκινήσατε εσείς αυτή την ενέργεια."
+
+msgid "This number is of the store the file was exported from. Write the name instead."
+msgstr "Αυτός ο αριθμός είναι του καταστήματος από το οποίο έγινε η εξαγωγή του αρχείου. Γράψτε το όνομα."
 
 msgid "This number is too large."
 msgstr "Ο αριθμός είναι πολύ μεγάλος."
@@ -20402,9 +20400,6 @@ msgstr "Τρία"
 msgid "Threshold"
 msgstr "Όριο"
 
-msgid "Through the link in this campaign."
-msgstr "Από τον σύνδεσμο αυτής της καμπάνιας."
-
 msgid "Thumbnail Image"
 msgstr "Εικόνα μικρογραφίας"
 
@@ -20490,6 +20485,9 @@ msgstr "Τίτλος"
 #, python-format
 msgid "Title %(title_len)d chars · Message %(msg_len)d chars · Link: %(link)s"
 msgstr "Τίτλος %(title_len)d χαρακτήρες · Μήνυμα %(msg_len)d χαρακτήρες · Σύνδεσμος: %(link)s"
+
+msgid "Titles"
+msgstr "Τίτλοι"
 
 msgid "To"
 msgstr "Έως"
@@ -21044,9 +21042,6 @@ msgstr "Απεγγράφηκε"
 msgid "Unsubscribed At"
 msgstr "Απεγγραφή στις"
 
-msgid "Unsubscribed at"
-msgstr "Διαγράφηκε στις"
-
 #, python-format
 msgid "Unsupported currency: %(currency)s. Supported: %(supported)s"
 msgstr "Μη υποστηριζόμενο νόμισμα: %(currency)s. Υποστηρίζονται: %(supported)s"
@@ -21064,9 +21059,6 @@ msgstr "Μη υποστηριζόμενη γλώσσα."
 #, python-format
 msgid "Until %(date)s"
 msgstr "Έως %(date)s"
-
-msgid "Until then it cannot be edited. Back to draft takes it off the schedule."
-msgstr "Μέχρι τότε δεν αλλάζει. Η Επιστροφή σε πρόχειρο ακυρώνει τον προγραμματισμό."
 
 msgid "Untitled"
 msgstr "Χωρίς τίτλο"
@@ -21451,9 +21443,6 @@ msgstr "Τιμή (URL)"
 msgid "Value Information"
 msgstr "Πληροφορίες Τιμής"
 
-msgid "Value of their products"
-msgstr "Αξία των προϊόντων τους"
-
 msgid "Values"
 msgstr "Τιμές"
 
@@ -21752,9 +21741,6 @@ msgstr "Σε αναμονή έγκρισης"
 msgid "Waiting for the friend's first order"
 msgstr "Αναμονή της πρώτης παραγγελίας του φίλου"
 
-msgid "Waiting for their turn"
-msgstr "Περιμένουν τη σειρά τους"
-
 msgid "Waiting for wholesale prices"
 msgstr "Περιμένουν τιμές χονδρικής"
 
@@ -21791,12 +21777,6 @@ msgstr "Δεν μπορούμε ακόμη να επιβεβαιώσουμε ό�
 
 msgid "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 msgstr "Δεν μπορέσαμε να επικοινωνήσουμε με τον courier για να ακυρώσουμε το δέμα σας. Δοκιμάστε ξανά σε λίγα λεπτά."
-
-msgid "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
-msgstr "Δεν τη στείλαμε καθυστερημένα, γιατί το κείμενό της μπορεί να μην ισχύει πια. Αν ισχύει, στείλτε την ή προγραμματίστε την ξανά."
-
-msgid "We do not measure who opened it or who clicked: that needs each reader's own consent."
-msgstr "Δεν μετράμε ποιος το άνοιξε ή ποιος πάτησε σύνδεσμο: χρειάζεται η συγκατάθεση κάθε αναγνώστη."
 
 msgid "We hope to see you again soon!"
 msgstr "Ελπίζουμε να σας δούμε ξανά σύντομα!"
@@ -21948,9 +21928,6 @@ msgstr "Ποια στοιχεία τηρούνται."
 msgid "What is left to pay after the loyalty discount and the gift cards: the amount an order created with these choices stores and is paid for."
 msgstr "Ό,τι απομένει προς πληρωμή μετά την έκπτωση πόντων και τις δωροκάρτες: το ποσό που αποθηκεύει μια παραγγελία με αυτές τις επιλογές και για το οποίο πληρώνεται."
 
-msgid "What it brought"
-msgstr "Τι έφερε"
-
 msgid "What it gives."
 msgstr "Τι δίνει."
 
@@ -21998,6 +21975,12 @@ msgstr "Το ποσό που οφείλει ο πελάτης για την πα
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "Το μέρος του συνόλου που εξοφλούν οι δωροκάρτες· είναι πληρωμή και εφαρμόζονται τελευταίες."
+
+msgid "What the import creates stays: products, categories and other names, and the new titles of variant groups. You can hide, delete or change them by hand."
+msgstr "Ό,τι δημιουργεί η εισαγωγή μένει: προϊόντα, κατηγορίες και άλλα ονόματα, και οι νέοι τίτλοι των ομάδων παραλλαγών. Μπορείτε να τα κρύψετε, να τα διαγράψετε ή να τα αλλάξετε με το χέρι."
+
+msgid "What the import would also create or rename"
+msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε η εισαγωγή"
 
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
@@ -22154,6 +22137,9 @@ msgstr "Πότε στάλθηκε το email που ενημερώνει τον 
 
 msgid "When the export can no longer be downloaded."
 msgstr "Πότε η εξαγωγή παύει να είναι διαθέσιμη για λήψη."
+
+msgid "When the file names one your store does not have. You see each of them before anything is created."
+msgstr "Όταν το αρχείο γράφει κάτι που δεν έχει το κατάστημά σας. Τα βλέπετε όλα πριν δημιουργηθεί οτιδήποτε."
 
 msgid "When the guest ticked the box."
 msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."
@@ -22386,9 +22372,6 @@ msgstr "Γιατί"
 msgid "Why it could not be released: [{path, code, message}]"
 msgstr "Γιατί δεν μπόρεσε να δημοσιευτεί: [{path, code, message}]"
 
-msgid "Why it did not start"
-msgstr "Γιατί δεν ξεκίνησε"
-
 msgid "Why it is paused"
 msgstr "Γιατί είναι σε παύση"
 
@@ -22431,9 +22414,6 @@ msgstr "Λίστα επιθυμιών"
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "Με ΦΠΑ και πριν από την έκπτωση. Προκύπτει από την τιμή."
 
-msgid "With VAT, after discounts, without shipping."
-msgstr "Με ΦΠΑ, μετά τις εκπτώσεις, χωρίς μεταφορικά."
-
 msgid "With ``reauthentication_required``: the ways this customer can confirm it is them, in allauth's session the request names (``X-Session-Token``)."
 msgstr "Με το ``reauthentication_required``: οι τρόποι με τους οποίους αυτός ο πελάτης μπορεί να επιβεβαιώσει ότι είναι ο ίδιος, στη συνεδρία allauth που ορίζει το αίτημα (``X-Session-Token``)."
 
@@ -22470,9 +22450,6 @@ msgstr "Με τη συγκατάθεσή σας: τις σελίδες που π
 
 msgid "With your consent: the pages you view, an identifier of your device and, for a purchase, the order's value."
 msgstr "Με τη συγκατάθεσή σας: τις σελίδες που προβάλλετε, ένα αναγνωριστικό της συσκευής σας και, για μια αγορά, την αξία της παραγγελίας."
-
-msgid "With | between them. Write \\| for a | that is part of a tag."
-msgstr "Με | ανάμεσά τους. Γράψτε \\| για ένα | που είναι μέρος μιας ετικέτας."
 
 msgid "Withdraw from a gift card purchase"
 msgstr "Υπαναχώρηση από αγορά δωροκάρτας"
@@ -22540,6 +22517,9 @@ msgstr "Χωρίς κατηγορία"
 msgid "Without a change"
 msgstr "Χωρίς αλλαγή"
 
+msgid "Without a title. Give it one in the variant_group_name columns."
+msgstr "Χωρίς τίτλο. Δώστε του έναν στις στήλες variant_group_name."
+
 msgid "Won"
 msgstr "Κερδήθηκε"
 
@@ -22551,9 +22531,6 @@ msgstr "Αξίζει να ελέγξετε"
 
 msgid "Write 1 for yes or 0 for no."
 msgstr "Γράψτε 1 για ναι ή 0 για όχι."
-
-msgid "Write a number after #, as #12."
-msgstr "Γράψτε έναν αριθμό μετά το #, όπως #12."
 
 msgid "Write a number from 0 up."
 msgstr "Γράψτε έναν αριθμό από 0 και πάνω."
@@ -22578,6 +22555,9 @@ msgstr "Γράψτε το χωρίς διαχωριστικό χιλιάδων: 
 
 msgid "Write the name in this language too: the product has none."
 msgstr "Γράψτε και το όνομα σε αυτή τη γλώσσα: το προϊόν δεν έχει."
+
+msgid "Write the number of a category by itself, without a path: #12."
+msgstr "Γράψτε τον αριθμό μιας κατηγορίας μόνο του, χωρίς διαδρομή: #12."
 
 msgid "Write the number with one mark for its decimals, as 12,50."
 msgstr "Γράψτε τον αριθμό με ένα μόνο σημείο για τα δεκαδικά, όπως 12,50."
@@ -23128,6 +23108,10 @@ msgstr "Η δέσμευση αποθέματος δεν ισχύει πλέον.
 msgid "Your store %(store)s has been suspended"
 msgstr "Το κατάστημά σας %(store)s έχει ανασταλεί"
 
+#, python-format
+msgid "Your store has \"%(name)s\" more than once: %(numbers)s. Write the number of the one you mean instead of its name, for example %(first)s."
+msgstr "Το κατάστημά σας έχει το «%(name)s» περισσότερες από μία φορές: %(numbers)s. Γράψτε τον αριθμό εκείνου που εννοείτε αντί για το όνομά του, για παράδειγμα %(first)s."
+
 msgid "Your store has been suspended"
 msgstr "Το κατάστημά σας έχει ανασταλεί"
 
@@ -23135,8 +23119,28 @@ msgstr "Το κατάστημά σας έχει ανασταλεί"
 msgid "Your store has been suspended: its term ended on %(date)s and no renewal was recorded within the %(grace)s-day grace period. The storefront is offline and no orders can be placed."
 msgstr "Το κατάστημά σας έχει ανασταλεί: η περίοδός του έληξε στις %(date)s και δεν καταχωρήθηκε ανανέωση εντός της περιόδου χάριτος των %(grace)s ημερών. Το storefront είναι εκτός λειτουργίας και δεν μπορούν να γίνουν παραγγελίες."
 
+#, python-format
+msgid "Your store has no \"%(name)s\", but it has \"%(near)s\". Look at the accents and the capital letters."
+msgstr "Το κατάστημά σας δεν έχει «%(name)s», έχει όμως «%(near)s». Προσέξτε τους τόνους και τα κεφαλαία."
+
+#, python-format
+msgid "Your store has no \"%(name)s\". Create it, or upload the file again and allow the import to create it."
+msgstr "Το κατάστημά σας δεν έχει «%(name)s». Δημιουργήστε το, ή ανεβάστε ξανά το αρχείο και επιτρέψτε στην εισαγωγή να το δημιουργήσει."
+
+#, python-format
+msgid "Your store has no %(number)s here."
+msgstr "Το κατάστημά σας δεν έχει εδώ το %(number)s."
+
 msgid "Your store has no such VAT rate."
 msgstr "Το κατάστημά σας δεν έχει τέτοιον συντελεστή ΦΠΑ."
+
+#, python-format
+msgid "Your store has too many names for an import: %(count)d categories, brands, tags, attributes and values. Delete those that no product uses."
+msgstr "Το κατάστημά σας έχει υπερβολικά πολλά ονόματα για μια εισαγωγή: %(count)d κατηγορίες, μάρκες, ετικέτες, χαρακτηριστικά και τιμές. Διαγράψτε όσα δεν έχει κανένα προϊόν."
+
+#, python-format
+msgid "Your store no longer has \"%(name)s\"."
+msgstr "Το κατάστημά σας δεν έχει πια «%(name)s»."
 
 msgid "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
 msgstr "Το κατάστημά σας δεν θα δείχνει προηγούμενη τιμή δίπλα σε αυτή την έκπτωση: δεν υπάρχουν καταγεγραμμένες υψηλότερες τιμές 30 ημερών."
@@ -23278,10 +23282,6 @@ msgstr "[{site}] Ειδοποίηση ακινητοποιημένων αποσ�
 #, python-brace-format
 msgid "[{site}] Tenant billing stage {stage}: {schema}"
 msgstr "[{site}] Στάδιο χρέωσης καταστήματος {stage}: {schema}"
-
-#, python-brace-format
-msgid "[{site}] The campaign {campaign} did not start"
-msgstr "[{site}] Η καμπάνια {campaign} δεν ξεκίνησε"
 
 #, python-brace-format
 msgid "[{site}] The campaign {campaign} is paused"
@@ -23762,6 +23762,232 @@ msgid "…and {count} more lines with errors."
 msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #, python-format
+msgid "%(counter)s product was not changed, or not in full. Import this file to go on with it."
+msgid_plural "%(counter)s products were not changed, or not in full. Import this file to go on with them."
+msgstr[0] "%(counter)s προϊόν δεν άλλαξε, ή δεν άλλαξε πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+msgstr[1] "%(counter)s προϊόντα δεν άλλαξαν, ή δεν άλλαξαν πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+
+#, python-format
+msgid "%(name)s: being sent, for %(days)s more day."
+msgid_plural "%(name)s: being sent, for %(days)s more days."
+msgstr[0] "%(name)s: στέλνεται, για %(days)s ημέρα ακόμη."
+msgstr[1] "%(name)s: στέλνεται, για %(days)s ημέρες ακόμη."
+
+#, python-format
+msgid "%(name)s: starts on %(when)s, goes out on %(days)s day."
+msgid_plural "%(name)s: starts on %(when)s, goes out over %(days)s days."
+msgstr[0] "%(name)s: ξεκινά στις %(when)s και στέλνεται σε %(days)s ημέρα."
+msgstr[1] "%(name)s: ξεκινά στις %(when)s και στέλνεται σε %(days)s ημέρες."
+
+msgid "A scheduled campaign did not start"
+msgstr "Μια προγραμματισμένη καμπάνια δεν ξεκίνησε"
+
+msgid "An empty cell changes nothing. Write #CLEAR to empty one."
+msgstr "Ένα κενό κελί δεν αλλάζει τίποτα. Γράψτε #CLEAR για να αδειάσετε ένα στοιχείο."
+
+msgid "Another campaign was still being sent"
+msgstr "Στελνόταν ακόμη άλλη καμπάνια"
+
+msgid "Back to draft"
+msgstr "Επιστροφή σε πρόχειρο"
+
+msgid "Change the products you have: prices, stock, texts, codes and sizes. First you see what the file would change. Nothing changes until you apply it."
+msgstr "Αλλάξτε τα προϊόντα που έχετε: τιμές, απόθεμα, κείμενα, κωδικούς και διαστάσεις. Πρώτα βλέπετε τι θα άλλαζε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
+
+msgid "Choose a time at least 5 minutes from now."
+msgstr "Διαλέξτε ώρα τουλάχιστον 5 λεπτά από τώρα."
+
+msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
+msgstr "Διαλέξτε θέμα που έχει συνδρομητές και μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
+
+msgid "Date and time"
+msgstr "Ημερομηνία και ώρα"
+
+msgid "Delivered at"
+msgstr "Παραδόθηκε στις"
+
+msgid "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
+msgstr "Κάθε χαρακτηριστικό με τις τιμές του: Χρώμα: Κόκκινο | Μπλε; Μέγεθος: M. Γράψτε \\ πριν από : ; | ή \\ που είναι μέρος ενός ονόματος."
+
+msgid "Everything is checked again when it starts. If something is missing then, or another campaign is still being sent an hour later, it is not sent: it becomes a draft again and we email you."
+msgstr "Όλα ελέγχονται ξανά όταν ξεκινά. Αν τότε λείπει κάτι, ή αν μία ώρα μετά στέλνεται ακόμη άλλη καμπάνια, δεν στέλνεται: γίνεται ξανά πρόχειρο και σας ειδοποιούμε με email."
+
+msgid "It goes to whoever is subscribed when it starts, with the prices of that moment."
+msgstr "Πηγαίνει σε όσους είναι συνδρομητές όταν ξεκινά, με τις τιμές εκείνης της στιγμής."
+
+msgid "It is not sent at its time, and you can edit it again."
+msgstr "Δεν στέλνεται στην ώρα της και μπορείτε να την αλλάξετε ξανά."
+
+#, python-format
+msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
+msgstr "Ήταν να σταλεί στις %(when)s και δεν την έλαβε κανείς. Λόγος: %(reason)s."
+
+msgid "Its time passed while our system was down"
+msgstr "Η ώρα της πέρασε ενώ το σύστημά μας δεν λειτουργούσε"
+
+msgid "Last campaign"
+msgstr "Τελευταία καμπάνια"
+
+msgid "Make the topic active again, with a newsletter or marketing category, or choose another one. Then send the campaign or schedule it again."
+msgstr "Κάντε ξανά ενεργό το θέμα, με κατηγορία newsletter ή marketing, ή διαλέξτε άλλο. Μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
+
+msgid "No product has this SKU."
+msgstr "Κανένα προϊόν δεν έχει αυτό το SKU."
+
+msgid "No product has this SKU. A spreadsheet may have removed zeros from its start."
+msgstr "Κανένα προϊόν δεν έχει αυτό το SKU. Ίσως το υπολογιστικό φύλλο αφαίρεσε μηδενικά από την αρχή του."
+
+msgid "No product has this external reference."
+msgstr "Κανένα προϊόν δεν έχει αυτή την εξωτερική αναφορά."
+
+#, python-format
+msgid "Nothing has changed yet. The file would change %(counter)s product."
+msgid_plural "Nothing has changed yet. The file would change %(counter)s products."
+msgstr[0] "Τίποτα δεν έχει αλλάξει ακόμη. Το αρχείο θα άλλαζε %(counter)s προϊόν."
+msgstr[1] "Τίποτα δεν έχει αλλάξει ακόμη. Το αρχείο θα άλλαζε %(counter)s προϊόντα."
+
+#, python-format
+msgid "On %(when)s the campaign starts by itself."
+msgstr "Στις %(when)s η καμπάνια ξεκινά μόνη της."
+
+msgid "Once your store is active again, send the campaign or schedule it again."
+msgstr "Όταν το κατάστημά σας είναι ξανά ενεργό, στείλτε ή προγραμματίστε ξανά την καμπάνια."
+
+msgid "One campaign is sent at a time, and this one waited an hour for the other to end. If its text still holds, send it or schedule it again once the other has ended."
+msgstr "Στέλνεται μία καμπάνια κάθε φορά και αυτή περίμενε μία ώρα να τελειώσει η άλλη. Αν το κείμενό της ισχύει ακόμη, στείλτε την ή προγραμματίστε την ξανά αφού τελειώσει η άλλη."
+
+msgid "One campaign is sent at a time. These come first or are planned:"
+msgstr "Στέλνεται μία καμπάνια κάθε φορά. Αυτές προηγούνται ή είναι προγραμματισμένες:"
+
+msgid "Open the campaign: its page says what is missing. Then send it or schedule it again."
+msgstr "Ανοίξτε την καμπάνια: η σελίδα της λέει τι λείπει. Μετά στείλτε την ή προγραμματίστε την ξανά."
+
+msgid "Or schedule it"
+msgstr "Ή προγραμματίστε την"
+
+msgid "Schedule the sending"
+msgstr "Προγραμματισμός αποστολής"
+
+msgid "Send it now"
+msgstr "Στείλτε την τώρα"
+
+msgid "Show the orders"
+msgstr "Δείτε τις παραγγελίες"
+
+msgid "Something it needs is missing"
+msgstr "Λείπει κάτι που χρειάζεται"
+
+msgid "Switch the newsletter and its email on again, then send the campaign or schedule it again."
+msgstr "Ενεργοποιήστε ξανά το newsletter και το email του και μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
+
+msgid "Take this campaign off the schedule"
+msgstr "Ακύρωση του προγραμματισμού"
+
+msgid "Tells your team that a campaign was not sent at its time, why, and what to do."
+msgstr "Ενημερώνει την ομάδα σας ότι μια καμπάνια δεν στάλθηκε στην ώρα της, γιατί, και τι να κάνετε."
+
+msgid "The brand's name."
+msgstr "Το όνομα της μάρκας."
+
+#, python-format
+msgid "The campaign %(campaign)s did not start"
+msgstr "Η καμπάνια %(campaign)s δεν ξεκίνησε"
+
+#, python-format
+msgid "The campaign %(campaign)s was to be sent on %(when)s and was not. Nobody got it, and it is a draft again."
+msgstr "Η καμπάνια %(campaign)s ήταν να σταλεί στις %(when)s και δεν στάλθηκε. Δεν την έλαβε κανείς και είναι ξανά πρόχειρο."
+
+msgid "The campaign is a draft again."
+msgstr "Η καμπάνια είναι ξανά πρόχειρο."
+
+#, python-format
+msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
+msgstr "Το όριο των %(limit)s email την ημέρα ισχύει κι εδώ: όσα μένουν συνεχίζουν κάθε πρωί μετά τις 10:00."
+
+msgid "The email provider never answered. They are not written to again."
+msgstr "Ο πάροχος email δεν απάντησε ποτέ. Δεν τους ξαναγράφουμε."
+
+msgid "The email provider refused the message."
+msgstr "Ο πάροχος email δεν δέχτηκε το μήνυμα."
+
+msgid "The email provider took them."
+msgstr "Τα παρέλαβε ο πάροχος email."
+
+msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
+msgstr "Η λίστα με το ποιοι έλαβαν κάθε newsletter (η διεύθυνσή σας σε κατακερματισμένη μορφή, η γλώσσα, πότε στάλθηκε, αν παραδόθηκε και αν διαγραφήκατε από αυτό) διατηρείται για το ίδιο διάστημα, από το τέλος της αποστολής του."
+
+msgid "The name of that group."
+msgstr "Το όνομα αυτής της ομάδας."
+
+msgid "The number of the group the product shares with its other variations, for example #12."
+msgstr "Ο αριθμός της ομάδας που έχει κοινή το προϊόν με τις άλλες παραλλαγές του, για παράδειγμα #12."
+
+msgid "The orders are those placed in a visit that began from a link of this newsletter, once they are paid or delivered. An order that is cancelled or returned leaves the count. Somebody who read the newsletter and came back later on their own is not counted. The list of orders shows them all, the unpaid and cancelled ones too."
+msgstr "Οι παραγγελίες είναι όσες έγιναν σε επίσκεψη που ξεκίνησε από σύνδεσμο αυτού του newsletter, αφού πληρωθούν ή παραδοθούν. Μια παραγγελία που ακυρώνεται ή επιστρέφεται δεν μετρά πια. Όποιος διάβασε το newsletter και ήρθε αργότερα μόνος του δεν μετριέται. Η λίστα των παραγγελιών τις δείχνει όλες, και τις απλήρωτες και τις ακυρωμένες."
+
+msgid "The recipient's mail server took them."
+msgstr "Τα παρέλαβε ο διακομιστής email του παραλήπτη."
+
+msgid "The stock when this file was made. Do not change it: it shows whether you changed the stock beside it."
+msgstr "Το απόθεμα όταν έγινε το αρχείο. Μην το αλλάξετε: δείχνει αν αλλάξατε το απόθεμα δίπλα του."
+
+#, python-format
+msgid "The time is the store's (%(time_zone)s), at least 5 minutes from now."
+msgstr "Η ώρα είναι του καταστήματος (%(time_zone)s), τουλάχιστον 5 λεπτά από τώρα."
+
+msgid "The topic has no subscribers who may get it"
+msgstr "Το θέμα δεν έχει συνδρομητές που μπορούν να τη λάβουν"
+
+msgid "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name."
+msgstr "Όλη η διαδρομή, από την κορυφή: Σπίτι > Κουζίνα. Γράψτε \\> για ένα > που είναι μέρος ενός ονόματος."
+
+msgid "These addresses do not exist."
+msgstr "Αυτές οι διευθύνσεις δεν υπάρχουν."
+
+msgid "This campaign did not start"
+msgstr "Αυτή η καμπάνια δεν ξεκίνησε"
+
+msgid "Through the link in this campaign."
+msgstr "Από τον σύνδεσμο αυτής της καμπάνιας."
+
+msgid "Unsubscribed at"
+msgstr "Διαγράφηκε στις"
+
+msgid "Until then it cannot be edited. Back to draft takes it off the schedule."
+msgstr "Μέχρι τότε δεν αλλάζει. Η Επιστροφή σε πρόχειρο ακυρώνει τον προγραμματισμό."
+
+msgid "Value of their products"
+msgstr "Αξία των προϊόντων τους"
+
+msgid "Waiting for their turn"
+msgstr "Περιμένουν τη σειρά τους"
+
+msgid "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
+msgstr "Δεν τη στείλαμε καθυστερημένα, γιατί το κείμενό της μπορεί να μην ισχύει πια. Αν ισχύει, στείλτε την ή προγραμματίστε την ξανά."
+
+msgid "We do not measure who opened it or who clicked: that needs each reader's own consent."
+msgstr "Δεν μετράμε ποιος το άνοιξε ή ποιος πάτησε σύνδεσμο: χρειάζεται η συγκατάθεση κάθε αναγνώστη."
+
+msgid "What it brought"
+msgstr "Τι έφερε"
+
+msgid "Why it did not start"
+msgstr "Γιατί δεν ξεκίνησε"
+
+msgid "With VAT, after discounts, without shipping."
+msgstr "Με ΦΠΑ, μετά τις εκπτώσεις, χωρίς μεταφορικά."
+
+msgid "With | between them. Write \\| for a | that is part of a tag."
+msgstr "Με | ανάμεσά τους. Γράψτε \\| για ένα | που είναι μέρος μιας ετικέτας."
+
+msgid "Write a number after #, as #12."
+msgstr "Γράψτε έναν αριθμό μετά το #, όπως #12."
+
+#, python-brace-format
+msgid "[{site}] The campaign {campaign} did not start"
+msgstr "[{site}] Η καμπάνια {campaign} δεν ξεκίνησε"
+
+#, python-format
 #~ msgid ""
 #~ "\n"
 #~ "                    Apply discount to %(count)s selected product\n"
@@ -23845,6 +24071,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid_plural "%(counter)s background tasks failed in the last 24h"
 #~ msgstr[0] "%(counter)s εργασία απέτυχε τις τελευταίες 24 ώρες"
 #~ msgstr[1] "%(counter)s εργασίες απέτυχαν τις τελευταίες 24 ώρες"
+
+#, python-format
+#~ msgid "%(counter)s product was not changed, or not in full. Import this file to go on with it."
+#~ msgid_plural "%(counter)s products were not changed, or not in full. Import this file to go on with them."
+#~ msgstr[0] "%(counter)s προϊόν δεν άλλαξε, ή δεν άλλαξε πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
+#~ msgstr[1] "%(counter)s προϊόντα δεν άλλαξαν, ή δεν άλλαξαν πλήρως. Κάντε εισαγωγή αυτού του αρχείου για να συνεχίσετε."
 
 #, python-format
 #~ msgid "%(slot)s navigation"
@@ -24111,6 +24343,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Category Analytics"
 #~ msgstr "Αναλυτικά κατηγοριών"
 
+#~ msgid "Change the products you have: prices, stock, texts, codes and sizes. First you see what the file would change. Nothing changes until you apply it."
+#~ msgstr "Αλλάξτε τα προϊόντα που έχετε: τιμές, απόθεμα, κείμενα, κωδικούς και διαστάσεις. Πρώτα βλέπετε τι θα άλλαζε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
+
 #~ msgid "Charge a Stripe SharedPaymentToken granted by an AI agent platform (ACP/UCP delegated payments) for this order. Only available when agent-delegated payments are enabled for the store and the order's payment method is Stripe."
 #~ msgstr "Χρέωση ενός Stripe SharedPaymentToken που παραχωρήθηκε από πλατφόρμα AI πρακτόρων (εξουσιοδοτημένες πληρωμές ACP/UCP) για αυτή την παραγγελία. Διαθέσιμο μόνο όταν οι εξουσιοδοτημένες πληρωμές μέσω πράκτορα είναι ενεργοποιημένες για το κατάστημα και η μέθοδος πληρωμής της παραγγελίας είναι Stripe."
 
@@ -24288,6 +24523,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "Each CSP source must start with 'https://', 'http://localhost', or 'wss://'. Invalid entries: %(bad)s"
 #~ msgstr "Κάθε πηγή CSP πρέπει να ξεκινά με 'https://', 'http://localhost' ή 'wss://'. Μη έγκυρες καταχωρήσεις: %(bad)s"
+
+#~ msgid "Each attribute with its values: Colour: Red | Blue; Size: M. Write \\ before a : ; | or \\ that is part of a name."
+#~ msgstr "Κάθε χαρακτηριστικό με τις τιμές του: Χρώμα: Κόκκινο | Μπλε; Μέγεθος: M. Γράψτε \\ πριν από : ; | ή \\ που είναι μέρος ενός ονόματος."
 
 #~ msgid "Echo on click events so attach can be attributed."
 #~ msgstr "Στείλτε το ξανά στα συμβάντα κλικ, ώστε να μπορεί να αποδοθεί η προσθήκη."
@@ -24645,6 +24883,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Letters, digits and @/./+/-/_ only."
 #~ msgstr "Μόνο γράμματα, ψηφία και @/./+/-/_."
 
+#~ msgid "Lift and test"
+#~ msgstr "Άρση και δοκιμή"
+
 #~ msgid "Lift this address and send it a test"
 #~ msgstr "Άρση του αποκλεισμού και αποστολή δοκιμής"
 
@@ -24831,6 +25072,15 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "No pending reviews"
 #~ msgstr "Δεν υπάρχουν κριτικές σε εκκρεμότητα"
 
+#~ msgid "No product has this SKU."
+#~ msgstr "Κανένα προϊόν δεν έχει αυτό το SKU."
+
+#~ msgid "No product has this SKU. A spreadsheet may have removed zeros from its start."
+#~ msgstr "Κανένα προϊόν δεν έχει αυτό το SKU. Ίσως το υπολογιστικό φύλλο αφαίρεσε μηδενικά από την αρχή του."
+
+#~ msgid "No product has this external reference."
+#~ msgstr "Κανένα προϊόν δεν έχει αυτή την εξωτερική αναφορά."
+
 #~ msgid "No products selected. Please try again."
 #~ msgstr "Δεν επιλέχθηκαν προϊόντα. Δοκιμάστε ξανά."
 
@@ -24842,6 +25092,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Not Set"
 #~ msgstr "Δεν έχει οριστεί"
+
+#, python-format
+#~ msgid "Nothing has changed yet. The file would change %(counter)s product."
+#~ msgid_plural "Nothing has changed yet. The file would change %(counter)s products."
+#~ msgstr[0] "Τίποτα δεν έχει αλλάξει ακόμη. Το αρχείο θα άλλαζε %(counter)s προϊόν."
+#~ msgstr[1] "Τίποτα δεν έχει αλλάξει ακόμη. Το αρχείο θα άλλαζε %(counter)s προϊόντα."
 
 #~ msgid "Nothing was charged. Your order is registered unpaid — contact us to complete the payment."
 #~ msgstr "Δεν έγινε καμία χρέωση. Η παραγγελία σας καταχωρήθηκε απλήρωτη — επικοινωνήστε μαζί μας για να ολοκληρώσετε την πληρωμή."
@@ -25387,10 +25643,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Stock Activity Logs (Recent 20)"
 #~ msgstr "Αρχεία δραστηριότητας (πρόσφατα 20)"
 
-#, python-format
-#~ msgid "Stock History — %(name)s"
-#~ msgstr "Ιστορικό αποθέματος — %(name)s"
-
 #~ msgid "Stock Reservation IDs"
 #~ msgstr "ID Δεσμεύσεων Αποθέματος"
 
@@ -25476,12 +25728,17 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "Οι εφαρμοσμένες εκπτώσεις και δωροκάρτες καλύπτουν ολόκληρο το σύνολο· δεν απαιτείται payment intent."
 
-#, python-format
-#~ msgid "The campaign starts on %(when)s."
-#~ msgstr "Η καμπάνια ξεκινά στις %(when)s."
+#~ msgid "The brand's name."
+#~ msgstr "Το όνομα της μάρκας."
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "Ο πάροχος email δεν επιβεβαίωσε ότι αφαίρεσε τη διεύθυνση από τη λίστα αποκλεισμών του, οπότε παραμένει αποκλεισμένη και εδώ. Δοκιμάστε ξανά αργότερα ή επικοινωνήστε με την υποστήριξη αν συνεχίζει να αποτυγχάνει."
+
+#~ msgid "The name of that group."
+#~ msgstr "Το όνομα αυτής της ομάδας."
+
+#~ msgid "The number of the group the product shares with its other variations, for example #12."
+#~ msgstr "Ο αριθμός της ομάδας που έχει κοινή το προϊόν με τις άλλες παραλλαγές του, για παράδειγμα #12."
 
 #~ msgid "The order's notes say why"
 #~ msgstr "Οι σημειώσεις της παραγγελίας γράφουν τον λόγο"
@@ -25503,6 +25760,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "The test sent to an address the store's alerts go to, right after a staff member lifts it from the suppression list."
 #~ msgstr "Η δοκιμή που στέλνεται σε μια διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματος, μόλις ένα μέλος της ομάδας άρει τον αποκλεισμό της."
+
+#~ msgid "The whole path, from the top: Home > Kitchen. Write \\> for a > that is part of a name."
+#~ msgstr "Όλη η διαδρομή, από την κορυφή: Σπίτι > Κουζίνα. Γράψτε \\> για ένα > που είναι μέρος ενός ονόματος."
 
 #~ msgid "The wholesale group that priced this order no longer exists, so a new line cannot be priced for it."
 #~ msgstr "Η ομάδα χονδρικής που τιμολόγησε αυτή την παραγγελία δεν υπάρχει πια, οπότε δεν μπορεί να τιμολογηθεί νέα γραμμή για αυτήν."
@@ -25753,6 +26013,12 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Why Microlearning"
 #~ msgstr "Γιατί μικρομάθηση"
+
+#~ msgid "With | between them. Write \\| for a | that is part of a tag."
+#~ msgstr "Με | ανάμεσά τους. Γράψτε \\| για ένα | που είναι μέρος μιας ετικέτας."
+
+#~ msgid "Write a number after #, as #12."
+#~ msgstr "Γράψτε έναν αριθμό μετά το #, όπως #12."
 
 #~ msgid "You can view your order status by logging into your account on our website."
 #~ msgstr "Μπορείτε να δείτε την κατάσταση της παραγγελίας σας συνδέοντας στον λογαριασμό σας στην ιστοσελίδα μας."

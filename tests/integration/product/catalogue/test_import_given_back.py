@@ -86,7 +86,15 @@ class TestTheRowsWithErrors:
 
         assert sheet_of(report) == [
             ["problem", "sku", "stock", "stock_exported"],
-            ["sku: No product has this SKU.", "nope", "1", "1"],
+            [
+                (
+                    "sku: No product has this code. To create one, fill in "
+                    "its name_el, price, vat too."
+                ),
+                "nope",
+                "1",
+                "1",
+            ],
         ]
         assert uploaded(owner, report).to_update == 0
         assert now(mug).stock == 12

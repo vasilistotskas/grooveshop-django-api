@@ -1,8 +1,8 @@
 """The files an import gives back, each to be uploaded as it is or corrected.
 
 * the rows of the uploaded file that have errors, with what is wrong;
-* what was to change and did not, once it was applied;
-* the values from before it was applied.
+* what was to be made or changed and was not, once it was applied;
+* the values from before it was applied. What an import made stays.
 
 No row is in one that it does not need: a row uploaded a second time would
 set a stock again over the sales since.
@@ -10,7 +10,14 @@ set a stock again over the sales since.
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from dataclasses import dataclass
 from datetime import date, time, timedelta
 from decimal import Decimal
 from itertools import batched
@@ -20,9 +27,10 @@ from typing import IO, Any
 from django.utils.translation import gettext
 from openpyxl import Workbook
 
-from product.catalogue import cells, checking, reading
-from product.catalogue.cells import Cell
-from product.catalogue.changes import FIELDS, STOCK, Stored
+from product.catalogue import cells, checking, making, reading
+from product.catalogue.cells import Cell, Ref, Stored
+from product.catalogue.changes import FIELDS, STOCK
+from product.catalogue.checked import CLEAR
 from product.catalogue.columns import COLUMNS
 from product.catalogue.files import (
     PRODUCTS_SHEET,
@@ -38,8 +46,15 @@ from product.catalogue.files import (
     xlsx_cell,
     xlsx_text,
 )
+from product.catalogue.groups import TITLES
 from product.catalogue.reading import PROBLEM
-from product.enum.catalogue import CatalogueRowAction, CatalogueRowState
+from product.catalogue.relations import GROUP
+from product.enum.catalogue import (
+    CatalogueNameKind,
+    CatalogueNameState,
+    CatalogueRowAction,
+    CatalogueRowState,
+)
 from product.models.catalogue_import import CatalogueImport, CatalogueImportRow
 from product.models.product import Product
 
@@ -145,46 +160,106 @@ def write_before(this: CatalogueImport, to: IO[bytes]) -> None:
 
 
 def write_not_applied(this: CatalogueImport, to: IO[bytes]) -> None:
-    """Write what the import was to change and did not, with the values it
-    was to set."""
+    """Write what the import was to make or change and did not, with the
+    values it was to set."""
+
+    def keys_of(row: CatalogueImportRow) -> list[str]:
+        if row.state == CatalogueRowState.PARTLY:
+            return row.left
+        if row.action != CatalogueRowAction.CREATE or this.publish_new:
+            return list(row.changes)
+        # Hidden for the choice at the upload, which is made again.
+        return [key for key in row.changes if key != checking.ACTIVE]
+
     _write(
         this.rows.all().not_written(),
         to,
-        lambda row: (
-            row.left
-            if row.state == CatalogueRowState.PARTLY
-            else list(row.changes)
-        ),
+        keys_of,
         value=1,
+        groups=_groups(this),
     )
 
 
-def _write(rows: Any, to: IO[bytes], keys_of: Any, *, value: int) -> None:
+@dataclass(frozen=True)
+class _Groups:
+    """The variant groups of an import by the name that ties their rows."""
+
+    #: Those it made: a file that goes on names them by their number, or it
+    #: would tie its rows to a second group.
+    made: dict[str, int]
+    #: The titles it did not get to give, by column.
+    titles: dict[str, dict[str, str]]
+
+
+def _groups(this: CatalogueImport) -> _Groups:
+    waiting = this.names.filter(kind=CatalogueNameKind.GROUP).filter(
+        state__in=(CatalogueNameState.WAITING, CatalogueNameState.LEFT)
+    )
+    return _Groups(
+        made=making.new_groups(this),
+        titles={
+            name: {
+                f"{TITLES}_{language}": new
+                for language, (_before, new) in titles.items()
+            }
+            for name, titles in waiting.values_list("name", "titles")
+        },
+    )
+
+
+def _write(
+    rows: Any,
+    to: IO[bytes],
+    keys_of: Callable[[CatalogueImportRow], Collection[str]],
+    *,
+    value: int,
+    groups: _Groups | None = None,
+) -> None:
     """Write the columns ``keys_of(row)`` of each of *rows* with the *value*
     of its change that is asked for, 0 the one before and 1 the one after.
     The other one of a stock is its ``stock_exported``: a sale since then is
-    warned of."""
+    warned of. What was before names other rows by their numbers, as one can
+    have been given another name since."""
     used = {
         key
-        for row in rows.only("changes", "wrote", "left", "state").iterator()
+        for row in rows.only(
+            "changes", "wrote", "left", "state", "action"
+        ).iterator()
         for key in keys_of(row)
     }
-    keys = [column.key for column in COLUMNS if column.key in used]
+    if groups and (GROUP in used or _in_a_titled_group(rows, groups)):
+        used.update({GROUP}, *groups.titles.values())
+    keys = [
+        column.key
+        for column in COLUMNS
+        if column.key in used and column.key != checking.SKU
+    ]
     stock = [checking.EXPORTED] if STOCK in used else []
     with write_only_workbook() as workbook:
         sheet = _products(workbook, [PROBLEM, checking.SKU, *keys, *stock])
-        for row, sku in _with_sku(rows):
+        for row, sku, group_id in _with_product(rows):
             given: dict[str, Cell] = {}
             remarks: list[str] = []
             for key in keys_of(row):
                 change = row.changes[key]
-                given[key], remark = _to_set(
-                    key, change[value], change[1 - value]
-                )
+                kept = change[value]
+                if value == 0:
+                    kept = (row.by_number or {}).get(key, kept)
+                given[key], remark = _to_set(key, kept, change[1 - value])
                 if remark:
                     remarks.append(f"{key}: {remark}")
             if STOCK in given:
                 given[checking.EXPORTED] = row.changes[STOCK][1 - value]
+            if groups and GROUP not in given and group_id is not None:
+                # The row leaves its product where it is.
+                stays = _number(group_id)
+                if stays in groups.titles:
+                    given[GROUP] = stays
+            if groups and (tie := given.get(GROUP)):
+                name = cells.NAME_OR_NUMBER.read(tie)
+                if (made := groups.made.get(str(name))) is not None:
+                    given[GROUP] = cells.NAME_OR_NUMBER.write(Ref(made))
+                given.update(groups.titles.get(str(tie), {}))
             sheet.append(
                 [
                     xlsx_cell(sheet, " ".join(remarks) or None, "General"),
@@ -203,26 +278,48 @@ def _write(rows: Any, to: IO[bytes], keys_of: Any, *, value: int) -> None:
         workbook.save(to)
 
 
-def _with_sku(rows: Any) -> Iterator[tuple[CatalogueImportRow, str]]:
-    """Each row with the SKU its product has now."""
+def _number(group_id: int) -> str:
+    return str(cells.NAME_OR_NUMBER.write(Ref(group_id)))
+
+
+def _in_a_titled_group(rows: Any, groups: _Groups) -> bool:
+    """Whether a product of *rows* is in a group of the store whose title was
+    to change."""
+    names = map(cells.NAME_OR_NUMBER.read, groups.titles)
+    return Product.objects.filter(
+        pk__in=rows.values("product_id"),
+        variant_group__in=[each.id for each in names if isinstance(each, Ref)],
+    ).exists()
+
+
+def _with_product(
+    rows: Any,
+) -> Iterator[tuple[CatalogueImportRow, str | None, int | None]]:
+    """Each row with the SKU and the variant group its product has now. A new
+    product has the SKU of its row, or none and goes by its reference."""
     for chunk in batched(rows.iterator(chunk_size=_CHUNK), _CHUNK):
-        skus = dict(
-            Product.objects.filter(
+        now = {
+            pk: (sku, group_id)
+            for pk, sku, group_id in Product.objects.filter(
                 pk__in=[row.product_id for row in chunk]
-            ).values_list("pk", "sku")
-        )
+            ).values_list("pk", "sku", "variant_group_id")
+        }
         for row in chunk:
-            yield row, skus.get(row.product_id, row.code)
+            if row.action == CatalogueRowAction.CREATE:
+                yield row, row.changes.get(checking.SKU, (None, None))[1], None
+            else:
+                yield row, *now.get(row.product_id, (row.code, None))
 
 
 def _to_set(key: str, kept: Stored, now: Stored) -> tuple[Cell, str]:
     """The cell that gives the column its *kept* value in place of *now*, and
     what to know when no cell can."""
-    spec = FIELDS[key]
-    cell = spec.kind.write(spec.value(kept))
+    kind = checking.KINDS[key]
+    cell = kind.write(kind.read(kept))
     if cell is None:
-        if spec.clearable:
-            return checking.CLEAR, ""
+        # Every column that names other rows can be emptied.
+        if key not in FIELDS or FIELDS[key].clearable:
+            return CLEAR, ""
         return None, gettext(
             "This was empty, and a file cannot empty it. It stays as it is."
         )

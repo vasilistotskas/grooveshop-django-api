@@ -36,6 +36,7 @@ from product.catalogue.columns import COLUMNS
 from product.catalogue.relations import (
     ATTRIBUTES,
     HIGHLIGHTS,
+    RELATED,
     TAGS,
     Known,
     Relation,
@@ -69,6 +70,9 @@ class Saved(NamedTuple):
     wrote: list[str]
     #: The columns someone else's edit stood in the way of.
     left: list[str]
+    #: Of what was written, the rows it names by their numbers, by column: one
+    #: can have another name later.
+    numbers: dict[str, Stored]
 
 
 @dataclass(frozen=True)
@@ -170,7 +174,7 @@ _OWN: dict[str, tuple[str, Callable[[Any], Any], bool]] = {
     "height_cm": ("height", _length, True),
 }
 #: Texts of ``ProductTranslation`` and whether each may be emptied.
-_TEXTS = {
+TEXTS = {
     "name": False,
     "description": True,
     "feed_title": True,
@@ -195,7 +199,7 @@ def _fields() -> Iterator[Field]:
         elif (
             column.language
             and (name := column.key.removesuffix(f"_{column.language}"))
-            in _TEXTS
+            in TEXTS
         ):
             yield Field(
                 column.key,
@@ -203,7 +207,7 @@ def _fields() -> Iterator[Field]:
                 column.value,
                 ProductTranslation._meta.get_field(name),
                 _same,
-                _TEXTS[name],
+                TEXTS[name],
                 column.language,
             )
 
@@ -224,6 +228,13 @@ _SKU = Field(
 FIELDS_OF_NEW: dict[str, Field] = {"sku": _SKU, **FIELDS}
 
 
+def now_of(spec: Field | Relation, product: Product, value: Any) -> Any:
+    """What *product* has where *value* would go."""
+    if isinstance(spec, Relation):
+        return spec.of(product, value)
+    return spec.of(product)
+
+
 def beside_of(
     product: Product,
     changes: Changes,
@@ -232,17 +243,15 @@ def beside_of(
     """What *changes* leaves of the columns that stand or fall together, when
     it touches one of them: the rest of what is decided on."""
     return {
-        key: spec.stored(
-            spec.of(product, None)
-            if isinstance(spec, Relation)
-            else spec.of(product)
-        )
-        for key in _beside(changes)
+        key: spec.stored(now_of(spec, product, None))
+        for key in beside_keys(changes)
         if (spec := specs[key])
     }
 
 
-def _beside(changes: Changes) -> list[str]:
+def beside_keys(changes: Changes) -> list[str]:
+    """The columns that stand or fall with those of *changes* and are not
+    among them."""
     return [
         key
         for columns in _TOGETHER
@@ -261,7 +270,7 @@ def _was(spec: Field | Relation, product: Product, before: Stored) -> bool:
         return False
 
 
-def _to_make(
+def to_make(
     product: Product,
     changes: Changes,
     beside: Mapping[str, Stored],
@@ -277,7 +286,7 @@ def _to_make(
         key for key, value in meant.items() if specs[key].holds(product, value)
     }
     shown = {key: before for key, (before, _after) in changes.items()} | {
-        key: beside[key] for key in _beside(changes)
+        key: beside[key] for key in beside_keys(changes)
     }
     in_the_way = {
         key
@@ -319,6 +328,9 @@ def _write_rows(
         spec = specs[key]
         if isinstance(spec, Relation):
             spec.write(product, value)
+        elif spec.key == f"name_{spec.language}" and not value:
+            # Without a name it has no texts there (``Checker._names``).
+            product.delete_translation(spec.language)
     if not values.keys().isdisjoint(HIGHLIGHTS):
         drop_empty_highlights(product)
 
@@ -346,20 +358,47 @@ def create_product(
     product._change_reason = reason
     product.save()
     _write_rows(product, given, specs)
-    _set_stock(product, stock, staff_id=staff_id, reason=reason)
+    _set_stock(
+        product,
+        stock,
+        staff_id=staff_id,
+        reason=reason,
+        stock_reason=StockLogReason.CATALOGUE_IMPORT,
+    )
     return product
 
 
 def _set_stock(
-    product: Product, stock: int, *, staff_id: int | None, reason: str
+    product: Product,
+    stock: int,
+    *,
+    staff_id: int | None,
+    reason: str,
+    stock_reason: StockLogReason,
 ) -> None:
     StockManager.set_stock(
         product.pk,
         stock,
-        reason_code=StockLogReason.CATALOGUE_IMPORT,
+        reason_code=stock_reason,
         reason=reason,
         performed_by=None if staff_id is None else StaffRef(staff_id),
     )
+
+
+def locked(product_id: int | None) -> Product:
+    """The product, locked until the transaction ends. Raises
+    ``ProductGone``."""
+    product = (
+        Product.objects.exclude_deleted()
+        .select_for_update(of=("self",))
+        .select_related("vat")
+        .prefetch_related("translations")
+        .filter(pk=product_id)
+        .first()
+    )
+    if product is None:
+        raise ProductGone
+    return product
 
 
 @transaction.atomic
@@ -380,47 +419,78 @@ def save_changes(
 
     Raises ``ProductGone``, ``CellError`` for a name the store no longer has,
     and ``ValidationError`` when the product as it is now cannot take them."""
-    product = (
-        Product.objects.exclude_deleted()
-        .select_for_update(of=("self",))
-        .select_related("vat")
-        .prefetch_related("translations")
-        .filter(pk=product_id)
-        .first()
-    )
-    if product is None:
-        raise ProductGone
+    product = locked(product_id)
     if not changes.keys().isdisjoint((TAGS, ATTRIBUTES)):
         # One that staff made since the names were read, and gave it.
         known.shared.follow([product])
     specs = {**FIELDS, **known.relations}
-    values, left = _to_make(product, changes, beside, specs)
-    saved = Saved(wrote=list(values), left=left)
+    values, left = to_make(product, changes, beside, specs)
+    save_values(
+        product,
+        values,
+        specs,
+        staff_id=staff_id,
+        reason=reason,
+        stock_reason=StockLogReason.CATALOGUE_IMPORT,
+    )
+    return Saved(
+        wrote=list(values),
+        left=left,
+        numbers={
+            key: known.relations[key].numbered(value)
+            for key, value in values.items()
+            if key in RELATED
+        },
+    )
+
+
+def save_values(
+    product: Product,
+    values: Mapping[str, Any],
+    specs: Mapping[str, Field | Relation],
+    *,
+    staff_id: int | None,
+    reason: str,
+    stock_reason: StockLogReason,
+) -> None:
+    """Save *product*, which the caller has ``locked``, with the *values*
+    that are not its own yet, and nothing when there are none. Raises
+    ``ValidationError``."""
     if not values:
-        return saved
+        return
     stock_now, was_on_sale = product.stock, product.is_purchasable
     put(product, values, specs)
     # The history row of the save copies the product: its stock changes with
     # ``set_stock``, which writes the one log row of it.
     stock, product.stock = product.stock, stock_now
-    moves_stock = values.pop(STOCK, None) is not None
+    others = {key: value for key, value in values.items() if key != STOCK}
     # What a product is as it goes back on sale is news to shoppers against
     # what they saw last (``product.news``), so its stock is there before.
     returns = product.is_purchasable and not was_on_sale
-    if moves_stock and returns:
-        _set_stock(product, stock, staff_id=staff_id, reason=reason)
-        product.stock = stock
-    if values:
+
+    def move_stock() -> None:
+        if STOCK in values:
+            _set_stock(
+                product,
+                stock,
+                staff_id=staff_id,
+                reason=reason,
+                stock_reason=stock_reason,
+            )
+            product.stock = stock
+
+    if returns:
+        move_stock()
+    if others:
         product.changed_by_id = staff_id
         product._change_reason = reason
         product.save(
             update_fields=[
-                *(name for key in values for name in specs[key].saves),
+                *(name for key in others for name in specs[key].saves),
                 "changed_by_id",
                 "updated_at",
             ]
         )
-        _write_rows(product, values, specs)
-    if moves_stock and not returns:
-        _set_stock(product, stock, staff_id=staff_id, reason=reason)
-    return saved
+        _write_rows(product, others, specs)
+    if not returns:
+        move_stock()

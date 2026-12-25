@@ -137,6 +137,7 @@ price.
 | `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), or taking the product on or off sale | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; takes no lock of its own (constraint-guarded) | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
 | The admin's "Apply custom discount" and "Clear discount" bulk actions | save each product in pk order (never `update()`), so the save path above runs for every row | `src/product/services.py: ProductService.set_discount, clear_discount` |
 | A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes`, `create_product` |
+| The undo of a catalogue import | gives each product its price from before through the same save, as a new price from now on: the days of the import's price stay in the records. It sends no message (`product.news.untold`) | `src/product/catalogue/undoing.py: take_back` |
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
 | An unconditional automatic promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
@@ -184,6 +185,9 @@ it (`src/product/pricing/service.py`, `src/product/news.py`):
   columns are empty while a product is on sale, and for one never on sale. A
   deletion takes a product off sale and a restore puts it back, so they do the
   same, in bulk too.
+
+- **Never of a mistake put right:** what is saved under `product.news.untold` (the undo of
+  an import) tells nobody.
 
 Every case below is a test
 (`tests/integration/product/pricing/test_price_message_table.py`, which reads

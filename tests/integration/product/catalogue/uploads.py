@@ -85,3 +85,20 @@ def apply_all(this: CatalogueImport, user, *, skip_errors: bool = False):
         pass
     this = CatalogueImport.objects.select_related("job").get(pk=this.pk)
     return this
+
+
+def undo_of(this: CatalogueImport, user) -> CatalogueImport:
+    """The undo of *this*, worked out and not applied."""
+    job = imports.request_undo(this.job_id, user, language="en")
+    assert imports.check(job.pk) is True
+    return CatalogueImport.objects.select_related("job", "undoes").get(job=job)
+
+
+def undone(this: CatalogueImport, user) -> CatalogueImport:
+    """The undo of *this*, applied."""
+    return apply_all(undo_of(this, user), user)
+
+
+def told(row: CatalogueImportRow) -> list[tuple[str, str]]:
+    """(column, text) of each problem of *row*."""
+    return [(each["column"], each["text"]) for each in row.problems]

@@ -74,7 +74,11 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
         default=CatalogueJobStatus.PENDING,
     )
     file_format = models.CharField(
-        _("Format"), max_length=8, choices=CatalogueFileFormat.choices
+        _("Format"),
+        max_length=8,
+        choices=CatalogueFileFormat.choices,
+        # An undo has no file.
+        blank=True,
     )
     language = models.CharField(
         _("Language"),
@@ -124,7 +128,7 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
     expires_at = models.DateTimeField(_("Expires At"), null=True, blank=True)
 
     objects = CatalogueJobQuerySet.as_manager()
-    #: Only of an import.
+    #: Only of an import or the undo of one.
     catalogue_import: CatalogueImport
 
     class Meta(TypedModelMeta):
@@ -148,10 +152,10 @@ class CatalogueJob(UUIDModel, TimeStampMixinModel):
 
     @property
     def total(self) -> int:
-        """The products of the file."""
-        if self.kind == CatalogueJobKind.IMPORT:
-            return self.catalogue_import.rows_total
-        return len(self.product_ids)
+        """The products of the file, or of the undo."""
+        if self.kind == CatalogueJobKind.EXPORT:
+            return len(self.product_ids)
+        return self.catalogue_import.rows_total
 
     @property
     def is_unfinished(self) -> bool:

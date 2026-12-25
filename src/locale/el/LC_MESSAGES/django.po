@@ -23148,8 +23148,8 @@ msgstr "Το κατάστημά σας έχει υπερβολικά πολλά 
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Το κατάστημά σας δεν έχει πια «%(name)s»."
 
-msgid "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
-msgstr "Το κατάστημά σας δεν θα δείχνει προηγούμενη τιμή δίπλα σε αυτή την έκπτωση: δεν υπάρχουν καταγεγραμμένες υψηλότερες τιμές 30 ημερών."
+msgid "Your store will show no earlier price beside this discount: the product needs 30 recent days on sale at a higher price."
+msgstr "Το κατάστημά σας δεν θα δείχνει προηγούμενη τιμή δίπλα σε αυτή την έκπτωση: το προϊόν χρειάζεται 30 πρόσφατες ημέρες σε πώληση με υψηλότερη τιμή."
 
 msgid "Your store's alerts"
 msgstr "Ειδοποιήσεις του καταστήματός σας"

@@ -23144,8 +23144,8 @@ msgstr "Your store has too many names for an import: %(count)d categories, brand
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Your store no longer has \"%(name)s\"."
 
-msgid "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
-msgstr "Your store will show no earlier price beside this discount: there are not 30 days of higher prices on record."
+msgid "Your store will show no earlier price beside this discount: the product needs 30 recent days on sale at a higher price."
+msgstr "Your store will show no earlier price beside this discount: the product needs 30 recent days on sale at a higher price."
 
 msgid "Your store's alerts"
 msgstr "Your store's alerts"

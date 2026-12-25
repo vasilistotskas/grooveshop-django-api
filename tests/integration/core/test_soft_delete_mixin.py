@@ -9,8 +9,10 @@ import pytest
 from django.db.models.signals import post_save
 from django.utils import timezone
 
+from builder.factories import BuilderDocumentFactory
+from order.factories.order import OrderFactory
 from product.factories.product import ProductFactory
-from product.models.product import Product
+from product.models.product import OFF_SALE_FIELDS, Product
 
 
 @pytest.mark.django_db
@@ -158,24 +160,58 @@ class TestBulkDeleteIsSoftForEverySoftDeleteModel:
     def test_a_bulk_delete_sends_each_rows_post_save(self):
         """The receivers a single delete runs (cache purge, search
         reindex, IndexNow) run for a bulk delete too: one UPDATE would
-        have sent no signal and left the search index serving them."""
-        products = [
-            ProductFactory(num_images=0, num_reviews=0) for _ in range(2)
-        ]
-        saved = []
+        have sent no signal and left the search index serving them.
+
+        A product on sale also saves what shoppers saw last, for its
+        restore (``product.news``); one already off sale keeps what it has,
+        and every other model saves the two columns of the deletion and
+        what its own ``save`` adds to any partial one."""
+        deletion = {"deleted_at", "is_deleted"}
+        expected = {
+            ProductFactory(num_images=0, num_reviews=0, active=True): {
+                *deletion,
+                *OFF_SALE_FIELDS,
+            },
+            ProductFactory(num_images=0, num_reviews=0, active=False): deletion,
+            OrderFactory(num_order_items=0): {*deletion, "updated_at"},
+            BuilderDocumentFactory(): deletion,
+        }
+        saved = {}
 
         def spy(sender, instance, update_fields=None, **kwargs):
-            saved.append((instance.pk, frozenset(update_fields or ())))
+            saved.setdefault((sender, instance.pk), []).append(
+                set(update_fields or ())
+            )
 
-        post_save.connect(spy, sender=Product, weak=False)
+        models = {type(row) for row in expected}
+        for model in models:
+            post_save.connect(spy, sender=model, weak=False)
         try:
-            Product.objects.filter(pk__in=[p.pk for p in products]).delete()
+            for model in models:
+                pks = [row.pk for row in expected if type(row) is model]
+                model.objects.filter(pk__in=pks).delete()
         finally:
-            post_save.disconnect(spy, sender=Product)
+            for model in models:
+                post_save.disconnect(spy, sender=model)
 
-        assert sorted(saved) == sorted(
-            (p.pk, frozenset({"deleted_at", "is_deleted"})) for p in products
+        assert saved == {
+            (type(row), row.pk): [fields] for row, fields in expected.items()
+        }
+
+    def test_a_bulk_delete_keeps_what_shoppers_saw_last_until_the_restore(self):
+        product = ProductFactory(
+            num_images=0, num_reviews=0, active=True, stock=7
         )
+        rows = Product._base_manager.filter(pk=product.pk)
+
+        Product.objects.filter(pk=product.pk).delete()
+
+        price = product.final_price.amount
+        assert rows.values_list(*OFF_SALE_FIELDS).get() == (price, price, 7)
+
+        Product.objects.deleted_only().filter(pk=product.pk).restore()
+
+        assert rows.values_list(*OFF_SALE_FIELDS).get() == (None, None, None)
 
     def test_a_row_already_deleted_keeps_its_deleted_at(self):
         product = ProductFactory(num_images=0, num_reviews=0)

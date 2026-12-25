@@ -122,7 +122,9 @@ it (`src/product/pricing/service.py`, `src/product/news.py`):
   without promotions (`off_sale_own_price`) and its stock (`off_sale_stock`).
   The save that returns it tells of a lower price only when both prices are
   lower than those, and of a restock only when it was sold out then. The three
-  columns are empty while a product is on sale, and for one never on sale.
+  columns are empty while a product is on sale, and for one never on sale. A
+  deletion takes a product off sale and a restore puts it back, so they do the
+  same, in bulk too.
 
 Every case below is a test
 (`tests/integration/product/pricing/test_price_message_table.py`, which reads

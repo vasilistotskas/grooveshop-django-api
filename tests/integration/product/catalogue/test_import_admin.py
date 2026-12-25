@@ -324,13 +324,34 @@ class TestAStockWithoutTheOneAtTheExport:
         assert "whatever was sold" not in shown
         assert "Stock today:" not in shown
 
-    def test_not_for_a_row_with_an_error(self, as_admin, owner, three):
+    @pytest.mark.parametrize(
+        ("column", "cells"),
+        [
+            ("price", ("abc", "abc", 9)),
+            # Known only once the whole file was read.
+            ("external_reference", ("R-1", "R-1", "R-2")),
+        ],
+    )
+    def test_not_for_a_row_with_an_error(
+        self, as_admin, owner, three, column, cells
+    ):
         this = uploaded(
             owner,
-            csv_file(["sku", "stock", "price"], ["mug", 20, "abc"]),
+            csv_file(
+                ["sku", "stock", column],
+                ["mug", 20, cells[0]],
+                ["cup", 20, cells[1]],
+                # One to apply, or the page offers no Apply.
+                ["jug", "", cells[2]],
+            ),
         )
 
-        assert "whatever was sold" not in text(as_admin.get(page(this)))
+        shown = text(as_admin.get(page(this)))
+
+        assert (this.with_errors, this.to_update) == (2, 1)
+        assert page(this, "apply") in shown
+        assert "whatever was sold" not in shown
+        assert "Stock today:" not in shown
 
     def test_not_once_it_was_applied(self, as_admin, owner, three):
         this = apply_all(self.file(owner, ["mug", 20, ""]), owner)

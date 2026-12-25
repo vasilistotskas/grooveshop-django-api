@@ -16228,6 +16228,10 @@ msgstr "Sender Name"
 msgid "Sending"
 msgstr "Sending"
 
+msgctxt "part of a campaign's page"
+msgid "Sending"
+msgstr "Sending"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 
@@ -18517,6 +18521,10 @@ msgstr "The customer wrote: %(comment)s"
 #, python-format
 msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
 msgstr "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
+
+#, python-format
+msgid "The daily limit of emails was reached. This campaign goes on after %(when)s."
+msgstr "The daily limit of emails was reached. This campaign goes on after %(when)s."
 
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."

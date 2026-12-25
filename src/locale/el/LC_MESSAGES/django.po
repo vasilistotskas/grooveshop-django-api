@@ -16237,6 +16237,10 @@ msgstr "Όνομα αποστολέα"
 msgid "Sending"
 msgstr "Στέλνεται"
 
+msgctxt "part of a campaign's page"
+msgid "Sending"
+msgstr "Αποστολή"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Στέλνει ένα δοκιμαστικό email σε κάθε διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματός σας και δεν είναι αποκλεισμένη, από τον ίδιο δρόμο με τις ειδοποιήσεις σας. Αν ο διακομιστής email απορρίψει μια διεύθυνση, αυτή αποκλείεται και η πλατφόρμα ενημερώνεται. Μετρά ως ένα από τα δοκιμαστικά email σας της ώρας."
 
@@ -18521,6 +18525,10 @@ msgstr "Ο πελάτης έγραψε: %(comment)s"
 #, python-format
 msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
 msgstr "Το όριο των %(limit)s email την ημέρα ισχύει κι εδώ: όσα μένουν συνεχίζουν κάθε πρωί μετά τις 10:00."
+
+#, python-format
+msgid "The daily limit of emails was reached. This campaign goes on after %(when)s."
+msgstr "Συμπληρώθηκε το ημερήσιο όριο των email. Η καμπάνια συνεχίζει μετά τις %(when)s."
 
 msgid "The day the cost belongs to (the invoice date), which is the month of the profit report it lands in."
 msgstr "Η ημέρα στην οποία ανήκει το κόστος (η ημερομηνία του τιμολογίου), που καθορίζει τον μήνα της αναφοράς κέρδους όπου μετράει."

@@ -301,7 +301,9 @@ class TestUsesGivenBack:
     def _canceled(orders, payment_status):
         """Every cancel has committed before the first receiver runs."""
         Order.objects.filter(pk__in=[order.pk for order in orders]).update(
-            status=OrderStatus.CANCELED, payment_status=payment_status
+            status=OrderStatus.CANCELED,
+            payment_status=payment_status,
+            status_updated_at=timezone.now(),
         )
         for order in orders:
             order.refresh_from_db()
@@ -432,24 +434,45 @@ class TestACanceledOrderPurges:
 
         assert set(announced) == {promotion.pk}
 
+    @pytest.mark.parametrize("late", [0, 90, 3600])
     def test_a_use_made_before_the_receivers_ran_hides_nothing(
-        self, scheduled, announced
+        self, scheduled, announced, late
     ):
+        """However late they run: a task may wait for the broker."""
         promotion = _promotion(usage_limit_total=4)
         orders = self._used(promotion, 4, minutes_ago=600)
-        Order.objects.filter(pk__in=[o.pk for o in orders[:3]]).update(
-            status=OrderStatus.CANCELED,
-            payment_status=PaymentStatus.CANCELED,
-            status_updated_at=timezone.now() - timedelta(seconds=5),
-        )
+        for number, order in enumerate(orders[:3]):
+            Order.objects.filter(pk=order.pk).update(
+                status=OrderStatus.CANCELED,
+                payment_status=PaymentStatus.CANCELED,
+                status_updated_at=timezone.now()
+                - timedelta(seconds=late + 3 - number),
+            )
         self._used(promotion, 1)
         announced.clear()
 
-        for order in orders[:3]:
+        for order in reversed(orders[:3]):
             order.refresh_from_db()
             reindex_offer_on_order_canceled(sender=Order, order=order)
 
         assert set(announced) == {promotion.pk}
+
+    def test_just_below_the_limit_an_earlier_cancel_does_not_count(
+        self, scheduled, announced
+    ):
+        """Three uses at the most, of a limit of four, one of them given back
+        a second before the next was made."""
+        promotion = _promotion(usage_limit_total=4)
+        first = self._used(promotion, 3, minutes_ago=600)
+        self._cancel(first[:1])
+        Order.objects.filter(pk=first[0].pk).update(
+            status_updated_at=timezone.now() - timedelta(seconds=1)
+        )
+        newest = self._used(promotion, 1)
+
+        self._cancel(newest)
+
+        assert announced == []
 
     def test_the_index_is_refreshed_as_before(self, scheduled, announced):
         promotion = _promotion(usage_limit_total=1000)

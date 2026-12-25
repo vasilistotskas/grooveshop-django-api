@@ -3,6 +3,150 @@
 
 
 
+## v3.359.1 (2026-12-25)
+
+### Bug fixes
+
+* fix(product): the earlier price leaves out the time a product was sold out (#1397) ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+* fix(product): the earlier price leaves out the time a product was sold out ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+* fix(product): a stock save with no stored row ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+* fix(product): a price saved while the last units sell is not refused, and a product's offers follow its price ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+### Chores
+
+* chore(product): the sold-out migration follows main's 0092 ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+### Documentation
+
+* docs: the README compiles the catalogues before the tests ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+### Performance improvements
+
+* perf(product): the price record reads the stored stock in the sale's one query ([`762c0bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/762c0bf5854dd3292521e58a25a1bdbe0f1a0182))
+
+## v3.359.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(promotion): an offer near its limit purges less for nothing
+
+A cancel up to a minute before the newest use counts beside it, not ten. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* fix(promotion): whether an offer had reached its limit is read from the cancel itself, with no window
+
+The uses of now and those given back since this order's cancel hold every use there was since. So a receiver that waits for the broker misses nothing, and an offer just below its limit does not purge for nothing. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* fix(product): prices count the order-wide promotion, and the earlier price only the time on sale ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(product): the earlier price counts whole days, forgets nothing seen before a break, and its correction reaches search and pages ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(product): price records of one moment are read in the order they were made ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(promotion): promotions that do not combine compete for each product, not for the whole cart ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(promotion): combining fixed amounts are given in full, the picker works the cart out once, and the deploy records every price again ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(promotion): a refused code says that the cart already has an equal or better offer ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(product): a killed catalogue refresh leaves its products to be reindexed, and an offer shows until its price does ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(promotion): the window sweep starts the reindex a killed run left ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* fix(product): a catalogue refresh queues its reindex once, at the end ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+### Features
+
+* feat(builder): the pin for the list, search and blog pages, the cards and the buttons, and where a missing anchor goes (#1387) ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* feat(builder): the pins hold a button's actions
+
+action-cases.json is the storefront's, run here through a save. The pins are at the branch of storefront #854 until it is released. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* feat(builder): the catalogues hold the button's actions and the pages of lists and search
+
+Merged by hand from the branches of storefront #854 and #856, block by block, until both are on its main. The sync script then replaces these files, and the lock with them. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* feat(builder): the list of products and the search are their pages' anchors
+
+One block may be the anchor of several pages: the products page and every category's have the list. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* feat(builder): the catalogue says which page a missing anchor opens
+
+templatesAnchorFirst names the product and the post. The default document cannot say it: a post's is the article alone, like a form's, so the article would have gone under the sections. A catalogue without the list gives no page with sections an anchor. The catalogues are merged by hand from the branches of storefront #856, #861 and #864 until all are on its main. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* feat(builder): the pins are at the storefront's main
+
+The hash and the lock alone: every block of the hand-made merge is the storefront's. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+* feat(product): an order-wide percentage shows in every product's price (#1372) ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* feat(product): an order-wide percentage shows in every product's price while nothing can displace it ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* feat(product): the deploy brings the order-wide percentages into every price ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+### Refactoring
+
+* refactor(product): leave the order-wide promotion to a change of its own (#1349) ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* refactor(product): name the cache purge through its module ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+* refactor(product): the price record's migrations follow the catalogue import's ([`810d8e7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/810d8e7ec0f5475fd1e304b16903a5826203a091))
+
+### Testing
+
+* test(builder): an older storefront's catalogue is read and upgrades no page
+
+And the docstring of _had_reached no longer says that no use is made at the limit: a retried checkout is. ([`88973f6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88973f6527f8a27f1c0ddade5b46bae1a0ae691a))
+
+## v3.358.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(auth): the address change during sign-up works like the signed-in one
+
+Any address is taken and answered with that address. A sign-up whose address
+has an account is kept with its pending code, the password as its hash, and
+its account is made under the first free address it is corrected to: with a
+password, a passkey or a provider, on the headless API and on allauth's pages. ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+* fix(auth): a provider that vouches for an address waits for a sign-up of it
+
+Both hold the address, so one account is made, and the provider signs in to the
+one that was there first. A longer value than a sign-up ever sends is not kept
+with it. ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+### Documentation
+
+* docs(emails): the code mail's templates in the words of the fix that ships first ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+### Features
+
+* feat(auth): a sign-up's account is made when its code is entered (#1390) ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+* feat(auth): a sign-up's account is made when its code is entered
+
+A sign-up that needs a code is kept in Redis for as long as the code lives, and
+its account is made, with a proven address, when the code is entered: with a
+password, a passkey or a provider, on the headless API and on allauth's pages.
+What the sign-up was read for is kept with it: the refusal of marketing mail,
+the language, the referral code, and with consent the Meta event's headers.
+Accounts that exist go on as before. ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+### Refactoring
+
+* refactor(auth): the kept sign-up reads Django's cache, connection and urls through their modules ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+* refactor(auth): Django already bounds the page a sign-up goes back to ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+### Testing
+
+* test(auth): an address staff gave to an account meanwhile is taken ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
+* test(auth): the provider sign-ups' tests in a file of their own ([`c1f0b52`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c1f0b521b08738df176d3c23ed608d30206af90b))
+
 ## v3.357.0 (2026-12-25)
 
 ### Bug fixes

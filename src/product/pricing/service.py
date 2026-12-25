@@ -4,12 +4,14 @@ The one writer of ``ProductPriceSpell`` and of the columns derived from
 it (``Product.effective_price``, ``prior_price``, ``reduction_started_at``).
 Every path that can move a product's public price goes through here:
 
-* ``Product.save`` (price, markdown, VAT, category, going on or off sale) —
+* ``Product.save`` (price, markdown, VAT, category, going on or off sale,
+  selling out or back in stock) —
   ``plan_for_save`` / ``record_spells``, so the derived columns ride the
   same UPDATE;
 * a ``Vat`` rate change — ``product.tasks.sync_price_records``;
 * an unconditional automatic promotion starting, ending or being edited —
-  ``promotion.offer_sync.refresh_products``;
+  ``promotion.offer_sync.refresh_products``, and ``refresh_catalogue`` for
+  one on the whole order;
 * the nightly ``product.tasks.reevaluate_price_episodes`` sweep, which
   repairs anything those missed (the promotions toggle, a release that
   saved products before this code ran).
@@ -43,7 +45,7 @@ from product.pricing.evaluation import (
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
 from promotion.offers import load_price_reducing_promotions
-lazy from product import news
+lazy from product import availability, news
 lazy from product import signals as product_signals
 
 logger = logging.getLogger(__name__)
@@ -95,9 +97,8 @@ class PricePlan:
     #: product and outside a save.
     price_before: Decimal | None = None
 
-    @property
-    def derived_changed(self) -> bool:
-        product = self.product
+    def differs_from(self, product: Product) -> bool:
+        """Whether the derived columns of *product* are not the plan's."""
         return (
             product.effective_price != self.effective_price
             or product.prior_price != self.prior_price
@@ -113,6 +114,53 @@ class PricePlan:
 def touches_price(update_fields: Collection[str] | None) -> bool:
     """Whether a ``save(update_fields=...)`` can change the consumer price."""
     return update_fields is None or not PRICE_FIELDS.isdisjoint(update_fields)
+
+
+def crosses_zero(
+    product: Product, update_fields: Collection[str] | None
+) -> bool:
+    """Whether a ``save(update_fields=...)`` that touches no price sells the
+    product out or brings it back. Every sale asks: it reads the stored stock
+    in the one query a sale makes for it (``product.availability``), and a
+    record is written only for these two."""
+    if update_fields is None or "stock" not in update_fields:
+        return False
+    availability.read_stored(product)
+    # An expression (``F("stock") - n``) is not known before it is written.
+    return isinstance(product.stock, int) and availability.availability_flipped(
+        product
+    )
+
+
+def offer_moves(
+    product: Product,
+    stored: Product | None,
+    update_fields: Collection[str] | None,
+) -> bool:
+    """Whether saving *product* over *stored* changes whether shoppers can
+    buy it (``Product.is_offered``)."""
+    if stored is None:
+        return False
+    after = _as_saved(product, stored, update_fields)
+    return after.is_offered != stored.is_offered
+
+
+def _as_saved(
+    product: Product, stored: Product, update_fields: Collection[str] | None
+) -> Product:
+    """*stored* with what a save of *update_fields* takes from *product*, of
+    the fields the price record reads."""
+    if update_fields is None:
+        return product
+    saved = copy.copy(stored)
+    for name in (PRICE_FIELDS | news.SALE_FIELDS | {"stock"}).intersection(
+        update_fields
+    ):
+        if name != "vat":
+            setattr(saved, name, getattr(product, name))
+    if "vat" in update_fields:
+        saved.vat = product.vat
+    return saved
 
 
 def _load_histories(product_ids: Collection[int]) -> dict[int, _History]:
@@ -174,7 +222,7 @@ def _plan(
     had_history = bool(spells)
     close_spell_id: int | None = None
     open_spell: PriceSpell | None = None
-    on_sale = product.is_purchasable
+    on_sale = product.is_offered
     if (
         not spells
         or spells[-1].price != effective
@@ -213,11 +261,17 @@ def _plan(
 
 
 def stored_product(product: Product) -> Product | None:
-    """*product* as the database has it, or ``None`` for a new one."""
+    """*product* as the database has it, or ``None`` for a new one, for a
+    save in this transaction to be planned from.
+
+    The row is locked as the save's own UPDATE locks it, only sooner: a sale
+    that sells the product out meanwhile waits, or is seen. So the order in
+    which a transaction locks several products stays that of its saves."""
     if product.pk is None:
         return None
     return (
-        Product._base_manager.select_related("vat")
+        Product._base_manager.select_for_update(of=("self",), no_key=True)
+        .select_related("vat")
         .filter(pk=product.pk)
         .first()
     )
@@ -242,14 +296,11 @@ def plan_for_save(
 ) -> PricePlan:
     """Plan a product's records before it is saved, and set its columns.
 
-    Takes no lock of its own: a multi-product transaction must acquire
-    product row locks in pk order (see ``StockManager.lock_products``), and
-    a per-save lock here would be a second, unordered acquisition. Two
-    concurrent saves of one product that both try to open a spell are
-    refused by the one-current-spell-per-product constraint, and the loser's
-    save rolls back instead of recording a wrong price. The derived columns
-    are assigned to the instance, so the save that follows writes them in
-    the same statement; ``record_spells`` writes the spells once it has a pk.
+    ``stored_product`` holds the row's lock, so no other save of the product
+    writes a spell between this plan and ``record_spells``, which writes the
+    spells once the product has a pk. The one-current-spell-per-product
+    constraint stays the guard under it. The derived columns are assigned to
+    the instance, so the save that follows writes them in the same statement.
 
     With ``update_fields`` only those fields are persisted, so the plan is
     built from *stored*, the row as it is (``stored_product``), with just
@@ -261,15 +312,13 @@ def plan_for_save(
     subject = product
     if product.pk is not None:
         history = _load_histories([product.pk]).get(product.pk)
-        if update_fields is not None and stored is not None:
-            subject = copy.copy(stored)
-            for name in (PRICE_FIELDS | news.SALE_FIELDS).intersection(
-                update_fields
-            ):
-                if name != "vat":
-                    setattr(subject, name, getattr(product, name))
-            if "vat" in update_fields:
-                subject.vat = product.vat
+        if history is not None:
+            # Another server may have opened the current spell by a clock a
+            # little ahead. A spell cannot end before it began, and a sale
+            # must not fail for that.
+            now = max(now, history.spells[-1].valid_from)
+        if stored is not None:
+            subject = _as_saved(product, stored, update_fields)
     promotions = load_price_reducing_promotions()
     plan = _plan(subject, history, promotions, now)
     if stored is not None:
@@ -391,10 +440,13 @@ def sync_product_prices(
             touched = [
                 plan
                 for plan in plans
-                if plan.open_spell is not None or plan.derived_changed
+                if plan.open_spell is not None
+                or plan.differs_from(plan.product)
             ]
             record_spells(plans)
-            stale = [plan for plan in touched if plan.derived_changed]
+            stale = [
+                plan for plan in touched if plan.differs_from(plan.product)
+            ]
             for plan in stale:
                 plan.apply_to_product()
             Product._base_manager.bulk_update(

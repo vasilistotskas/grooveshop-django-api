@@ -326,6 +326,8 @@ class FakeCatalogue:
         self.status = 200
         #: ``templateDefaults``; a storefront from before anchors has no key.
         self.template_defaults: dict[str, Any] | None = None
+        #: ``templatesAnchorFirst``; a storefront from before it has no key.
+        self.templates_anchor_first: list[str] | None = []
 
     def gain_anchor(self, type_name: str, page: str) -> None:
         """The storefront's release that gives *page* its anchor."""
@@ -365,6 +367,8 @@ class FakeCatalogue:
             body["dataLimits"] = self.data_limits
         if self.template_defaults is not None:
             body["templateDefaults"] = self.template_defaults
+        if self.templates_anchor_first is not None:
+            body["templatesAnchorFirst"] = self.templates_anchor_first
         response.json.return_value = body
         return response
 

@@ -14,7 +14,7 @@ exists:
 - the reference is fixed when the reduction starts, never rolling;
 - the announced percentage is computed from that prior price (CJEU C-330/23),
   never from the undiscounted list price;
-- **a price counts only while the product was on sale** (active and not
+- **a price counts only while the product was on sale** (in stock, active and not
   deleted): nobody was offered the others. Time off sale does not count
   towards the 30 days either, so they reach back over it to 30 days on sale,
   and the reference is the lowest price of all of them (Commission notice
@@ -47,7 +47,7 @@ records follow the consumer price only.
 
 | What | Where | Source |
 |---|---|---|
-| `ProductPriceSpell`: one period during which a product's consumer **gross** unit price was constant and the product was on sale, or was not (`on_sale`), throughout (`valid_to` null = current). Append-only; the only mutation is closing the current spell. | table | `src/product/models/price_spell.py` |
+| `ProductPriceSpell`: one period during which a product's consumer **gross** unit price was constant and shoppers could buy the product, or could not (`on_sale`), throughout (`valid_to` null = current). Append-only; the only mutation is closing the current spell. | table | `src/product/models/price_spell.py` |
 | `Product.effective_price`: the gross price a customer pays now. | stored column | `src/product/models/product.py` |
 | `Product.prior_price`: the frozen reference, null when nothing may be announced. | stored column | same |
 | `Product.reduction_started_at`: when the reduction in force began. Set with `prior_price` null means "reduced, but nothing may be announced". | stored column | same |
@@ -58,19 +58,31 @@ unit. Those three columns are derived: `HistoricalRecords` excludes them, and
 nothing outside `src/product/pricing/service.py` writes them.
 
 A promotion counts as a price reduction only when it needs nothing from the
-basket: automatic, scoped to products or categories, a percentage without a
-ceiling, with no minimum quantity or subtotal, no first-order restriction and
-no per-customer limit (`promotion.offers.price_reducing_promotions`). Every
+basket: automatic, a percentage off products, categories or the whole order,
+without a ceiling, with no minimum quantity or subtotal, no first-order
+restriction and no per-customer limit (`promotion.offers.REDUCES_PRICE`). Every
 cart takes at least such a percentage off each unit, whatever else it holds
 ([`docs/promotions.md`](promotions.md)), so the page never shows less than a
-cart charges. A fixed amount, or a percentage with a ceiling, is given once per
-order: with a second piece or another product of it in the cart the unit costs
-more than the page would say, so it records nothing.
-Conditional promotions, buy-X-get-Y, gifts and free shipping are deals on a
-basket, not a price a product is offered at, and record nothing. A code
-records nothing either, although one shown to every shopper is a price
-reduction by the Commission notice (section 2.3): an open gap (#1366). The
-amount is computed by the cart's own rules over a one-line cart
+cart charges. "10% off everything" is a general announcement, and the earlier
+price is then due beside the price of each product (section 2.2).
+
+A fixed amount, or a percentage with a ceiling, is given once per order: with a
+second piece or another product of it in the cart the unit costs more than the
+page would say, so it records nothing. Conditional promotions, buy-X-get-Y,
+gifts and free shipping are deals on a basket, not a price a product is offered
+at, and record nothing. A code records nothing either, although one shown to
+every shopper is a price reduction by the Commission notice (section 2.3): an
+open gap (#1366).
+
+An order-wide promotion does not put every product "on offer": the filter
+(`onOffer`), the discounted rail and the badge (`offer_kind`) stay with
+markdowns and promotions on products or categories. The offers of a product
+(`GET /api/v1/promotions/product/{id}`) leave out the ones its price already
+holds (`promotion.product_offers`), so none is read as a second discount; the
+Code of Conduct (ΦΕΚ Β' 1140/2025, par. 38) bars saying that a discount is
+already in the price.
+
+The amount is computed by the cart's own rules over a one-line cart
 (`PromotionEngine.single_unit_discount`), so a listing and the cart agree to
 the cent.
 
@@ -108,11 +120,21 @@ newsletter card and an email name the same earlier price, or none. Each case
 is a test (`tests/integration/product/pricing/test_earlier_price_table.py`,
 which reads the amounts from this table). VAT is 24%; the product costs 10.00
 before VAT, **12.40** to the customer, and was on sale for 60 days before the
-case; "made off sale" means it spent them off sale. The last column is the
+case; "made off sale" means it spent them off sale. "Order-wide" is an
+automatic promotion of 10% off the whole order. The last column is the
 favourites notification the case ends with; a promotion sends none.
 
 | Case | What happens | Price now | Earlier price | Percent | Customers are told |
 |---|---|---|---|---|---|
+| `order-wide` | order-wide starts | 11.16 | 12.40 | 10 | nothing |
+| `order-wide-ended-then-markdown` | order-wide ends; the next day a 5% markdown | 11.78 | none | none | now 11.78 |
+| `order-wide-long-ended-then-markdown` | order-wide ends; 31 days later a 5% markdown | 11.78 | 12.40 | 5 | from 12.40 to 11.78 |
+| `order-wide-fixed-amount` | 5.00 off the order | 12.40 | none | none | nothing |
+| `order-wide-with-a-ceiling` | order-wide, at most 3.00 | 12.40 | none | none | nothing |
+| `order-wide-with-a-condition` | order-wide with a minimum amount or quantity, for a first order, limited per customer, or with a code | 12.40 | none | none | nothing |
+| `order-wide-without-this-product` | order-wide leaves the product's category out | 12.40 | none | none | nothing |
+| `order-wide-then-cut` | order-wide runs, price to 8.00 | 8.93 | 12.40 | 27 | from 12.40 to 8.93 |
+| `order-wide-beside-another` | order-wide runs; half off another product starts, and the two do not combine | 11.16 | 12.40 | 10 | nothing |
 | `off-sale-raised` | off sale, price to 20.00 (24.80); 40 days later back with a 60% markdown | 9.92 | none | none | now 9.92 |
 | `off-sale-raised-briefly` | the same with 10 days off sale | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
 | `off-sale-lower-price-before` | 11.16 for 40 days, 12.40 for 25, off sale for 10; back with a 20% markdown | 9.92 | 11.16 | 11 | from 11.16 to 9.92 |
@@ -126,25 +148,53 @@ favourites notification the case ends with; a promotion sends none.
 | `reduced-off-30-days` | a 20% markdown runs for 10 days; off sale for 30; back | 9.92 | none | none | nothing |
 | `reduced-while-off-sale` | off sale; a 20% markdown 2 days later; back after 8 more | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
 | `deleted-raised-and-restored` | deleted, price to 20.00 (24.80), 40 days later a 60% markdown, restored | 9.92 | none | none | now 9.92 |
+| `sold-out-raised` | sold out, price to 20.00 (24.80); 40 days later back in stock with a 60% markdown | 9.92 | none | none | now 9.92 |
+| `sold-out-raised-briefly` | the same with 10 days sold out | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
+| `in-stock-25-days-in-all` | made off sale; on sale for 20 days, sold out for 20, in stock for 5; a 20% markdown | 9.92 | none | none | now 9.92 |
+| `in-stock-30-days-in-all` | the same with 10 days in stock at the end | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
+| `sold-out-then-reduced` | sold out; a 20% markdown 2 days later; still sold out | 9.92 | none | none | now 9.92 |
+| `sold-out-reduced-and-back` | the same, back in stock after 8 more days | 9.92 | 12.40 | 20 | now 9.92 |
+| `reduced-sold-out` | a 20% markdown runs for 10 days; sold out for 5, and still | 9.92 | 12.40 | 20 | nothing |
+| `reduced-sold-out-and-back` | the same, back in stock | 9.92 | 12.40 | 20 | nothing |
+| `reduced-sold-out-30-days` | a 20% markdown runs for 10 days; sold out for 30, and still | 9.92 | none | none | nothing |
+| `reduced-sold-out-30-days-and-back` | the same, back in stock | 9.92 | none | none | nothing |
+| `reduced-sold-out-cut` | a 20% markdown runs for 10 days; sold out; 40% two days later; still sold out | 7.44 | none | none | now 7.44 |
+| `reduced-sold-out-cut-and-back` | the same, back in stock | 7.44 | 9.92 | 25 | now 7.44 |
+| `reduced-sold-out-raised` | a 20% markdown runs for 10 days; sold out; the markdown is removed and the price set to 9.00 (11.16); still sold out | 11.16 | none | none | nothing |
+| `reduced-sold-out-made-regular` | a 20% markdown runs for 10 days; sold out; the markdown is removed and the price set to 8.00 (9.92); still sold out | 9.92 | none | none | nothing |
+| `reduced-sold-out-raised-and-back` | sold out as in `reduced-sold-out-raised`; both put back and back in stock | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
+| `sold-out-lower-price-meanwhile` | sold out, price to 8.00 (9.92) for 10 days, back in stock at 10.00; a 20% markdown 5 days later | 9.92 | 12.40 | 20 | from 12.40 to 9.92 |
+| `sold-out-order-wide-and-back` | sold out; an automatic 10% off the whole order starts 2 days later; back in stock after 3 more | 11.16 | 12.40 | 10 | nothing |
+| `sold-out-then-hidden` | sold out for 20 days; off sale, price to 20.00 (24.80), restocked; 20 days later back with a 60% markdown | 9.92 | none | none | now 9.92 |
 
-A product that is sold out counts as on sale: its page is open and shows the
-price.
+**Sold out is off sale for the record** (`Product.is_offered`): the Commission
+notice (section 4.2) names "temporarily out of stock" as an interruption of the
+offer, and every order needs stock. Its page stays open, though, so while it is
+sold out a reduction is announced only beside the price it was offered at: one
+set or changed meanwhile announces nothing until the product is back. A product
+of a variant group follows its own stock. Units another shopper's checkout holds
+are in stock until they are sold. This leaves out a lower price too
+(`sold-out-lower-price-meanwhile`): the page showed it, but nobody was charged it,
+and section 2.1 asks for the lowest price charged.
 
 ## Every path that moves a price
 
 | Path | How it records | Source |
 |---|---|---|
-| `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), or taking the product on or off sale | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; takes no lock of its own (constraint-guarded) | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
+| `Product.save()` touching price, markdown, VAT or category (a promotion can cover it), taking the product on or off sale, or selling it out or restocking it | plans before the save so the derived columns ride the same UPDATE, writes the spells after it; locks the product's row as it reads it, a moment before its own UPDATE would | `src/product/models/product.py`, `src/product/pricing/service.py: plan_for_save, record_spells` |
 | The admin's "Apply custom discount" and "Clear discount" bulk actions | save each product in pk order (never `update()`), so the save path above runs for every row | `src/product/services.py: ProductService.set_discount, clear_discount` |
 | A catalogue import (`docs/catalogue-files.md`) | saves each product it changes, one transaction each, so the save path above runs for every row | `src/product/catalogue/changes.py: save_changes`, `create_product` |
 | The undo of a catalogue import | gives each product its price from before through the same save, as a new price from now on: the days of the import's price stay in the records. It sends no message (`product.news.untold`) | `src/product/catalogue/undoing.py: take_back` |
+| A sale, a return, an order edit, an import and its undo, an AI app | each ends in a `Product.save()` of `stock` under the product's row lock, so the save path above runs: it reads the stored stock in the one query a sale makes for it (`src/product/availability.py`) and writes a record only when the stock reaches zero or leaves it, in the transaction of the stock | `src/order/inventory/stock.py`, `src/order/inventory/reservations.py`, `src/product/pricing/service.py: crosses_zero` |
+| The demo store's nightly reset, the one writer of stock through `update()` | re-records the products it restocks | `src/devtools/demo_account/reset.py: _refresh_restocked` |
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
 | An unconditional automatic promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
-| The nightly reconciliation | recomputes every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
+| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | the same two tasks re-record **every** product, a batch at a time, and reindex the ones whose price moved | `src/promotion/offer_sync.py: refresh_catalogue` |
+| The nightly reconciliation | the same pass over every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
 
-A price field must never be changed with `queryset.update()`: it skips all of
-the above (nothing in the code base does). The nightly sweep exists for what no
+A price field, `active` or `stock` must never be changed with
+`queryset.update()` alone: it skips all of the above. The nightly sweep exists for what no
 path can see, such as a promotion that was already running when the records
 were first written. Switching promotions off or on (the store's
 `PROMOTIONS_ENABLED`, the plan's `promotions_enabled`) runs the same sweep for
@@ -276,8 +326,8 @@ live model code. What it cannot know:
 
 A release that changes which promotions a price counts records every product's
 price again by itself: its migration (`tenant.migration_helpers.queue_price_run`,
-first in `promotion` `0010_price_run`) leaves one `reevaluate_price_episodes` per
-store in `DeferredDispatch`, due 15 minutes later.
+used by `promotion` `0010_price_run` and `0011_price_run`) leaves one
+`reevaluate_price_episodes` per store in `DeferredDispatch`, due 15 minutes later.
 
 `product` `0091_spells_off_sale` marks the time off sale in the spells written
 before they recorded it (0090 adds the column): it cuts a spell where
@@ -290,6 +340,13 @@ order until it commits. For the products whose announcement it corrects it
 leaves one `sync_price_records` in `DeferredDispatch`
 ([`docs/deferred-dispatch.md`](deferred-dispatch.md)), due 15 minutes later:
 the release then serving reindexes them and purges their pages.
+`0094_spells_sold_out` does the same with the time sold out, from the `stock`
+every history row holds, and also leaves a price run: the release still serving
+records no sell-out. Both are `src/product/migration_helpers.py:
+mark_time_off_sale`. The history keeps a year. What is older takes the state of
+the oldest row left, as above: a product whose oldest row has no stock has its
+whole earlier record marked as not offered. A spell already marked off sale
+stays so.
 
 ## API
 
@@ -302,6 +359,7 @@ the release then serving reindexes them and purges their pages.
 | `effectivePrice`, `priorPrice`, `announcedDiscountPercent` | `AgentFavouriteSerializer` (`/api/v1/agent/me/favourites`) | the same three fields, one definition (`EffectivePriceFieldsSerializer`) shared with `ProductSerializer`; the row's `finalPrice` is **deprecated** there (`deprecate_fields` in the OpenAPI schema), in favour of `effectivePrice` |
 | `effectivePrice`, `priorPrice`, `announcedDiscountPercent` | `ProductVariantSerializer` (`/api/v1/product/{id}/variants`) | each sibling's own three fields, the same `EffectivePriceFieldsSerializer`, so a variant swatch or an agent's variant list shows the price and announcement its product card shows |
 | `?minAnnouncedDiscountPercent=` / `?ordering=-announcedDiscountPercent` | `ProductFilter`, `ProductViewSet.ordering_fields` | list filter and sort on the same percent (`with_announced_discount_percent()`); the discounted rail uses both |
+| `?onOffer=` | `ProductFilter` | products with a markdown, or covered by a live automatic promotion on products or categories (`with_offer_kind()`); the discounted rail adds it, so that an order-wide percentage does not fill it with the whole catalogue |
 | `?minEffectivePrice=` / `?maxEffectivePrice=` / `?ordering=effectivePrice` | `ProductFilter`, `ProductViewSet.ordering_fields` | list price filter and sort on `effective_price`, a stored column |
 | search `price_min` / `price_max` / `sort=effectivePrice` / `facets=effective_price` | `src/search/views/product.py`, Meilisearch `effective_price` (filterable, sortable, displayed) | price filter, sort and the price-range slider stats on the same price |
 

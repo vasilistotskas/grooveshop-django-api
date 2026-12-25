@@ -159,6 +159,8 @@ before VAT, **12.40** to the customer; "half off" is an automatic promotion of
 | `back-twice` | off sale, price to 8.00, back; off sale and back again | 9.92, once |
 | `back-restocked` | sold out; off sale, stock to 4, back | back in stock |
 | `back-restocked-in-stock-before` | in stock; off sale, stock to 0, then to 4, back | nothing |
+| `back-returning-save-restocks` | sold out; off sale; one save sets stock 4 and puts it back | back in stock, once |
+| `back-returning-save-restocks-in-stock-before` | in stock; off sale, stock to 0; one save sets 4 and puts it back | nothing |
 | `never-on-sale` | made off sale, price to 8.00, stock 0 to 4, on sale | nothing |
 
 **A price that includes a promotion says so.** The merchant's own lower price

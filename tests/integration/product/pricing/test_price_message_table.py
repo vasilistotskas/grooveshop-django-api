@@ -345,6 +345,20 @@ def _(shop):
     shop.back()
 
 
+@case("back-returning-save-restocks", "back in stock")
+def _(shop):
+    shop.save(stock=0)
+    shop.off()
+    shop.save(active=True, stock=4)
+
+
+@case("back-returning-save-restocks-in-stock-before")
+def _(shop):
+    shop.off()
+    shop.save(stock=0)
+    shop.save(active=True, stock=4)
+
+
 @case("never-on-sale")
 def _(shop):
     shop.price("8.00")

@@ -4,7 +4,7 @@ audience: staff
 feature: null
 el:
   title: Οι ειδοποιήσεις τιμής και αποθέματος περιμένουν να ξαναβγεί το προϊόν
-  body: Αν αλλάξετε τιμή ή απόθεμα σε προϊόν που δεν πωλείται, οι πελάτες που το έχουν στα αγαπημένα ή ζήτησαν ειδοποίηση δεν ενημερώνονται αμέσως. Ενημερώνονται όταν ξαναβγεί προς πώληση, αν η τιμή είναι χαμηλότερη από αυτή που είδαν ή αν είχε εξαντληθεί.
+  body: Αν αλλάξετε τιμή ή απόθεμα σε προϊόν που δεν πωλείται, οι πελάτες που το έχουν στα αγαπημένα ή ζήτησαν ειδοποίηση δεν ενημερώνονται αμέσως. Ενημερώνονται όταν ξαναβγεί προς πώληση, αν ρίξατε την τιμή κάτω από αυτή που είδαν ή αν είχε εξαντληθεί.
 en:
   title: Price and stock messages wait for the product to return to sale
-  body: If you change the price or stock of a product that is not on sale, customers who saved it or asked to be told are not told at once. They are told when it returns to sale, if the price is lower than they last saw or it had sold out.
+  body: If you change the price or stock of a product that is not on sale, customers who saved it or asked to be told are not told at once. They are told when it returns to sale, if you lowered the price below what they last saw or it had sold out.

@@ -16427,11 +16427,11 @@ msgstr "Sends the gift card's delivery email to its recipient again."
 msgid "Sent"
 msgstr "Sent"
 
-msgid "Sent after sign-up to confirm the address, with a link or a code."
-msgstr "Sent after sign-up to confirm the address, with a link or a code."
-
 msgid "Sent at"
 msgstr "Sent at"
+
+msgid "Sent at sign-up with a code. The account is made when it is entered."
+msgstr "Sent at sign-up with a code. The account is made when it is entered."
 
 msgid "Sent by"
 msgstr "Sent by"
@@ -18561,6 +18561,9 @@ msgstr "The carrier rejected the cancellation."
 msgid "The carrier will be in touch shortly"
 msgstr "The carrier will be in touch shortly"
 
+msgid "The cart already has an equal or better offer, or wholesale prices that codes do not apply to"
+msgstr "The cart already has an equal or better offer, or wholesale prices that codes do not apply to"
+
 msgid "The cart cannot be checked out."
 msgstr "The cart cannot be checked out."
 
@@ -18646,9 +18649,6 @@ msgstr "The cheapest delivery checkout would charge this cart, after its free-sh
 
 msgid "The closed gate's label, for a skipped feature."
 msgstr "The closed gate's label, for a skipped feature."
-
-msgid "The code cannot be combined with the applied promotions"
-msgstr "The code cannot be combined with the applied promotions"
 
 msgid "The code does not exist"
 msgstr "The code does not exist"
@@ -25447,6 +25447,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Select an email to preview"
 #~ msgstr "Select an email to preview"
 
+#~ msgid "Sent after sign-up to confirm the address, with a link or a code."
+#~ msgstr "Sent after sign-up to confirm the address, with a link or a code."
+
 #~ msgid "Sent once to a signed-in customer who reserved stock and never placed the order."
 #~ msgstr "Sent once to a signed-in customer who reserved stock and never placed the order."
 
@@ -25568,6 +25571,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "The card is voided automatically if the dispute is lost; consider disabling it now."
 #~ msgstr "The card is voided automatically if the dispute is lost; consider disabling it now."
+
+#~ msgid "The code cannot be combined with the applied promotions"
+#~ msgstr "The code cannot be combined with the applied promotions"
 
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."

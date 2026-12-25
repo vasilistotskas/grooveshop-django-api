@@ -10,7 +10,8 @@ Every path that can move a product's public price goes through here:
   same UPDATE;
 * a ``Vat`` rate change — ``product.tasks.sync_price_records``;
 * an unconditional automatic promotion starting, ending or being edited —
-  ``promotion.offer_sync.refresh_products``;
+  ``promotion.offer_sync.refresh_products``, and ``refresh_catalogue`` for
+  one on the whole order;
 * the nightly ``product.tasks.reevaluate_price_episodes`` sweep, which
   repairs anything those missed (the promotions toggle, a release that
   saved products before this code ran).

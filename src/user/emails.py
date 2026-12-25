@@ -340,13 +340,13 @@ def _allauth_context(mail: AllauthMail, env: RenderEnv) -> dict[str, Any]:
 
 
 def _allauth_sample(
-    **context: str,
+    *, names_account: bool = True, **context: str
 ) -> Callable[[RenderEnv], AllauthMail]:
     def sample(env: RenderEnv) -> AllauthMail:
         return AllauthMail(
             address=env.recipient.address,
             language=env.language,
-            user=_sample_user(env),
+            user=_sample_user(env) if names_account else None,
             context={
                 "ip": "203.0.113.7",
                 "user_agent": "Mozilla/5.0 (sample browser)",
@@ -414,13 +414,12 @@ _allauth_email(
     "account.email_confirmation_signup",
     title=_("Email confirmation at sign-up"),
     description=_(
-        "Sent after sign-up to confirm the address, with a link or a code."
+        "Sent at sign-up with a code. The account is made when it is entered."
     ),
     templates="emails/account/email_confirmation",
     subject=gettext_noop("Please confirm your email address"),
-    sample=_allauth_sample(
-        activate_url=_sample_url("/account/verify-email/sample-key")
-    ),
+    # No account yet: the mail names none (``user.kept_signup``).
+    sample=_allauth_sample(names_account=False, code="123456"),
 )
 _allauth_email(
     "account/email/email_confirmation",

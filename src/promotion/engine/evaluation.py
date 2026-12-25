@@ -19,6 +19,7 @@ from promotion.engine.eligibility import (
 )
 from promotion.engine.results import (
     NEW_LINE_PK,
+    AppliedPromotion,
     CartDiscountResult,
     EarnedPromotion,
     NearMissEntry,
@@ -161,13 +162,14 @@ class PromotionEngine:
         return result
 
     @classmethod
-    def single_unit_discount(
+    def single_unit_promotions(
         cls,
         promotions: list[Promotion],
         product,
         unit_price: Money,
-    ) -> Decimal:
-        """What ``promotions`` take off one unit of ``product`` bought alone.
+    ) -> list[AppliedPromotion]:
+        """Which of ``promotions`` lower one unit of ``product`` bought
+        alone, and by how much.
 
         Runs the rules a cart is charged with (``settle``) over a one-line
         cart, so a listing price and the cart cannot disagree.
@@ -185,7 +187,25 @@ class PromotionEngine:
             settings.DEFAULT_CURRENCY,
             result,
         )
-        return result.discount_total.amount
+        return result.applied
+
+    @classmethod
+    def single_unit_discount(
+        cls,
+        promotions: list[Promotion],
+        product,
+        unit_price: Money,
+    ) -> Decimal:
+        """What :meth:`single_unit_promotions` take off together."""
+        return sum(
+            (
+                entry.amount.amount
+                for entry in cls.single_unit_promotions(
+                    promotions, product, unit_price
+                )
+            ),
+            Decimal(0),
+        )
 
     @classmethod
     def evaluate_single_unit(

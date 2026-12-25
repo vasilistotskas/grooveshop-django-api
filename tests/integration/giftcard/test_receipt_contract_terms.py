@@ -19,6 +19,7 @@ from django.urls import reverse
 from djmoney.money import Money
 from extra_settings.models import Setting
 from pypdf import PdfReader
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from giftcard.enum import GiftCardPurchaseStatus
@@ -236,7 +237,7 @@ def test_the_receipt_says_what_opens_the_purchase_online(language, signed_in):
     response = client.post(
         reverse("giftcard:giftcard-withdrawal-lookup"), asked, format="json"
     )
-    assert response.status_code == 200
+    assert response.status_code == status.HTTP_200_OK
 
 
 class TestThePurchaseRequest:
@@ -276,14 +277,14 @@ class TestThePurchaseRequest:
     def test_the_terms_shown_are_recorded(self, pay):
         response = self._post(legalDocuments=shown_legal_documents("en"))
 
-        assert response.status_code == 200, response.json()
+        assert response.status_code == status.HTTP_200_OK, response.json()
         purchase = GiftCardPurchase.objects.get()
         assert purchase.terms_version == (
             LegalDocumentVersion.objects.in_force("terms", "en")
         )
 
     def test_a_purchase_that_names_no_text_records_none(self, pay):
-        assert self._post().status_code == 200
+        assert self._post().status_code == status.HTTP_200_OK
         assert GiftCardPurchase.objects.get().terms_version is None
 
     def test_a_text_that_changed_refuses_before_anything_is_written(self, pay):
@@ -294,7 +295,7 @@ class TestThePurchaseRequest:
 
         response = self._post(legalDocuments=shown)
 
-        assert response.status_code == 409
+        assert response.status_code == status.HTTP_409_CONFLICT
         assert (response.json()["code"], response.json()["error"]) == (
             "legal_document_changed",
             {"type": "invalid_order_data", "documents": ["terms"]},
@@ -308,7 +309,7 @@ class TestThePurchaseRequest:
 
         response = self._post(legalDocuments=shown)
 
-        assert response.status_code == 409
+        assert response.status_code == status.HTTP_409_CONFLICT
         assert (response.json()["code"], response.json()["error"]) == (
             "legal_document_unavailable",
             {"type": "legal_document_unavailable", "document": "privacy"},
@@ -318,6 +319,6 @@ class TestThePurchaseRequest:
     def test_naming_one_text_alone_is_refused(self, pay):
         response = self._post(legalDocuments=shown_legal_documents("en")[:1])
 
-        assert response.status_code == 400
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
         assert "legal_document_missing" in response.content.decode()
         assert not GiftCardPurchase.objects.exists()

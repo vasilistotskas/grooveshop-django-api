@@ -585,8 +585,9 @@ topic), `CampaignProduct` and `CampaignRecipient`, the campaign mail type
 (`src/newsletter/emails.py`), what it holds when rendered
 (`src/newsletter/mail.py`), who may be mailed (`src/newsletter/audience.py`), the
 campaign's states (`src/newsletter/sending.py`) and its batches
-(`src/newsletter/batches.py`), what the provider reports back
-(`src/newsletter/outcomes.py`) and the admin's writing, preview and test pages
+(`src/newsletter/batches.py`), one run of the sender
+(`src/newsletter/delivery.py`) and the day's limit (`src/newsletter/daily.py`), what the provider reports back
+(`src/newsletter/outcomes.py`) and the admin's writing, preview, test and Send pages
 (`src/newsletter/admin.py`). Read
 `docs/newsletter.md`.
 

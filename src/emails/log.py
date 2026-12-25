@@ -11,12 +11,13 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Generator
+from collections.abc import Generator, Iterable
 from contextlib import ExitStack, contextmanager
 from typing import Any
 
 import requests
 from django.db import Error, InterfaceError, OperationalError, transaction
+from django.db.models import Case, F, Value, When
 from django.utils import timezone
 
 from core.db.locks import LockWaitRanOut, held_across_calls
@@ -141,6 +142,61 @@ def delivering(
         yield _claim(entry)
 
 
+def claim(
+    type_key: str, recipient: Recipient, subject: str, *, ref: uuid.UUID
+) -> EmailLog:
+    """The row of one message of a batch about to be sent, QUEUED, under the
+    uuid the caller names it by. An earlier attempt's row is taken over, with
+    the address and the subject this one has, unless the provider reported on
+    it already: that stands. The caller sees to it that one copy of it runs.
+
+    Unlike a single send's row (``_write``), one that cannot be written
+    raises, before anything is sent: a bounce or a complaint finds its
+    recipient only through it, and must end their subscription.
+    """
+    fields = {
+        "type_key": type_key,
+        "status": Status.QUEUED,
+        "error": "",
+        "subject": subject,
+        **_recipient_fields(recipient),
+    }
+    with transaction.atomic():
+        row, created = EmailLog.objects.select_for_update().get_or_create(
+            uuid=ref, defaults=fields
+        )
+        if (
+            not created
+            and row.status in NOT_SENT
+            and row.provider_message_id is None
+        ):
+            for field, value in fields.items():
+                setattr(row, field, value)
+            row.save(update_fields=[*fields, "updated_at"])
+    return row
+
+
+def mark_taken(refs: Iterable[uuid.UUID], provider: EmailProvider) -> None:
+    """The provider had accepted the messages of an earlier attempt whose
+    answer was lost: SENT, without its id, which its first event brings."""
+    try:
+        with transaction.atomic():
+            EmailLog.objects.filter(
+                uuid__in=list(refs), status=Status.QUEUED
+            ).update(
+                status=Status.SENT, provider=provider, sent_at=timezone.now()
+            )
+    except Error:
+        logger.exception("A batch taken by the provider is not logged")
+
+
+def mark_refused(ref: uuid.UUID, error: BaseException) -> None:
+    """The provider refused the message for good."""
+    entry = EmailLog.objects.filter(uuid=ref).first()
+    if entry is not None:
+        mark_failed(entry, error)
+
+
 def _claim(entry: EmailLog) -> EmailLog:
     try:
         # A savepoint: a failed read must not poison the transaction the
@@ -153,9 +209,19 @@ def _claim(entry: EmailLog) -> EmailLog:
         _write(entry)
         return entry
     if earlier.status in NOT_SENT:
-        earlier.status = Status.QUEUED
-        earlier.error = ""
-        _write(earlier, update_fields=["status", "error", "updated_at"])
+        # Its recipient can have moved since (a caller's own ``ref``), and an
+        # event must find the address this attempt goes to.
+        fields = [
+            "status",
+            "error",
+            "subject",
+            "recipient_hash",
+            "recipient_masked",
+            "language",
+        ]
+        for field in fields:
+            setattr(earlier, field, getattr(entry, field))
+        _write(earlier, update_fields=[*fields, "updated_at"])
     return earlier
 
 
@@ -199,7 +265,12 @@ def _one_copy_at_a_time(delivery: uuid.UUID | None) -> Generator[None]:
 def mark_sent(
     log: EmailLog, *, provider: EmailProvider, message_id: str | None
 ) -> None:
-    log.status = Status.SENT
+    # An event can come before the answer is written here (a batch's mail,
+    # ``EmailType.may_have_left``): what it reported stands.
+    log.status = Case(
+        When(status=Status.QUEUED, then=Value(Status.SENT)),
+        default=F("status"),
+    )
     log.provider = provider
     log.provider_message_id = message_id
     log.sent_at = timezone.now()

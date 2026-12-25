@@ -36,6 +36,19 @@ def own_sender() -> str:
     return ""
 
 
+def from_address_of(email_type: EmailType) -> str:
+    """:func:`from_address` for a mail of the type. A campaign has a sender
+    of its own when the store named one (``Tenant.newsletter_from_email``, on
+    the same verified domain, ``Tenant.clean``): Google asks for one address
+    per kind of mail (https://support.google.com/a/answer/81126)."""
+    tenant = bound_tenant()
+    if email_type.by_topic and tenant is not None and own_sender():
+        newsletter = tenant.newsletter_from_email.strip()
+        if newsletter:
+            return _named(newsletter)
+    return from_address()
+
+
 def from_address() -> str:
     """Return the outbound ``From`` header for the active tenant,
     deliverability-safe.
@@ -71,7 +84,13 @@ def from_address() -> str:
     ``TENANT_SELF_EDITABLE_FIELDS``, so a store operator can propose a
     ``from_email`` but cannot certify it.
     """
-    address = own_sender() or getattr(settings, "DEFAULT_FROM_EMAIL", "") or ""
+    return _named(own_sender())
+
+
+def _named(own: str) -> str:
+    """The store's *own* address, else the platform's, behind the store's
+    name."""
+    address = own or getattr(settings, "DEFAULT_FROM_EMAIL", "") or ""
 
     if not address:
         # No sender configured at all — an empty address inside a

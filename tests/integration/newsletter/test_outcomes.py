@@ -112,6 +112,7 @@ def _lost_answer(campaign) -> CampaignRecipient:
     """The one recipient of *campaign*, in a request nobody answered: its
     log row is still queued and has no provider's id."""
     batch = batches.next_batch(campaign, 10)
+    batch.consult()
     batch.attempt(timezone.now())
     [recipient] = batch.rows
     EmailLog.objects.create(

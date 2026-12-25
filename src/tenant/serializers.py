@@ -437,7 +437,7 @@ class TenantConfigSerializer(serializers.Serializer):
     # and must not be exposed to unauthenticated callers via tenant/resolve.
     # Platform admins can read it via TenantAdminSerializer.
 
-    # NOTE: ``from_email``, ``contact_email``, ``meta_capi_access_token``,
+    # NOTE: ``from_email``, ``newsletter_from_email``, ``contact_email``, ``meta_capi_access_token``,
     # ``ga4_api_secret``, the Google Ads server-side ids, all Viva Wallet keys, all ACS credentials,
     # ``box_now_client_id``, ``box_now_client_secret``, ``box_now_warehouse_id``,
     # ``box_now_notify_phone``, ``stripe_secret_key``, ``ai_provider``,
@@ -592,6 +592,7 @@ class TenantAdminSerializer(serializers.ModelSerializer):
             "socials_youtube",
             # --- Email ---
             "from_email",
+            "newsletter_from_email",
             "contact_email",
             # --- Payments — Viva Wallet ---
             "viva_wallet_merchant_id",

@@ -38,6 +38,23 @@ def validate_resend_credentials(tenant: Tenant) -> None:
         )
 
 
+def validate_newsletter_sender(tenant: Tenant) -> None:
+    # Only the domain of From Email is verified: any other would be refused
+    # by the provider, or fail DMARC.
+    address = tenant.newsletter_from_email.strip()
+    if address and (
+        address.rpartition("@")[2].lower()
+        != setup.sender_domain(tenant).lower()
+    ):
+        raise ValidationError(
+            {
+                "newsletter_from_email": _(
+                    "Use an address on the same domain as From Email."
+                )
+            }
+        )
+
+
 def validate_cloudflare_credentials(tenant: Tenant) -> None:
     # A zone without a token (or the reverse) purges nothing, and the
     # merchant's edits would then stay behind at the edge unnoticed.

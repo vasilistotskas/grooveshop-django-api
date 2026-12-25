@@ -7,6 +7,8 @@ provider may stop a store's whole account over them, order mail included.
 
 from __future__ import annotations
 
+from django.db import transaction
+
 from emails.models import EmailLog
 from emails.status import Status as Reported
 from newsletter import sending
@@ -66,6 +68,25 @@ def record_refusal(log: EmailLog, reported: Reported) -> None:
         subscriptions.end_topic(log.recipient_hash, campaign.topic_id)
     if reason := _too_many(campaign):
         sending.pause_for(campaign.pk, reason)
+
+
+@transaction.atomic
+def judge_batch(campaign_id: int, number: int) -> PauseReason | None:
+    """Pause the campaign over the reports that came before the answer to
+    batch *number* was recorded, and so were judged against too few sent. One
+    without any is left alone: whoever pressed Continue after such a pause
+    has accepted the reports before it."""
+    campaign = NewsletterCampaign.objects.select_for_update(no_key=True).get(
+        pk=campaign_id
+    )
+    if not campaign.recipients.filter(
+        batch=number, status__in=(Status.BOUNCED, Status.COMPLAINED)
+    ).exists():
+        return None
+    reason = _too_many(campaign)
+    if reason and sending.pause_for(campaign_id, reason):
+        return reason
+    return None
 
 
 def _too_many(campaign: NewsletterCampaign) -> PauseReason | None:

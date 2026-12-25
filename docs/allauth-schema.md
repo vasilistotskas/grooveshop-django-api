@@ -107,6 +107,24 @@ A password change or reset ends every login, the caller's included
 An address another account holds answers the add as a free one does. Its code
 goes to that mailbox, and only entering it says `email_taken`.
 
+## The address of a sign-up, corrected
+
+`POST .../account/email` while a sign-up waits for its code, and "Use a different
+email address" on `/accounts/confirm-email/`, work like that signed-in change
+(`src/user/signup_address.py`). Any address is taken and answered with that
+address, not yet verified, and the code page shows it. A free one gets the code;
+the owner of one that has an account gets the mail that says so, and no code of
+this sign-up opens it. At most `ACCOUNT_EMAIL_VERIFICATION_SUPPORTS_CHANGE`
+corrections, then 409.
+
+A sign-up that began with an address that has an account made none. It is kept with
+its pending code (`src/user/kept_signup.py`), in the session, the password only as
+its hash, and its account is made under the first free address it is corrected to:
+with its password, passkey step or provider, its refusal of marketing mail and its
+referral code. The kept sign-up ends with its code. The Meta registration event
+goes out only when the request that corrects the address carries the visitor's
+consent.
+
 ## A code sent again
 
 A sign-in, verification or reauthentication code lives five minutes

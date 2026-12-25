@@ -8,11 +8,19 @@ Here it gets the 409 allauth's own ``put`` means it to have. Mounted in
 
 from __future__ import annotations
 
+from allauth.headless.mfa.inputs import CreateWebAuthnInput
 from allauth.headless.mfa.views import SignupWebAuthnView
 from django.http import HttpRequest, HttpResponseBase
 
+from user.kept_signup import StoreSignupWebAuthnInput
+
 
 class StoreSignupWebAuthnView(SignupWebAuthnView):
+    input_class = {
+        "POST": StoreSignupWebAuthnInput,
+        "PUT": CreateWebAuthnInput,
+    }
+
     def handle(self, request: HttpRequest, *args, **kwargs) -> HttpResponseBase:
         if request.method == "PUT" and (refusal := self._require_stage()):
             return refusal

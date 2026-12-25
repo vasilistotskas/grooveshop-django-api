@@ -7,8 +7,8 @@ saves the account, in the request's transaction (``urls._atomic``). A
 provider's sign-up that needs no form answers in a header instead
 (``MARKETING_OPT_OUT_HEADER``), which ``user.adapter`` reads as it saves the
 account. allauth never saves a sign-up for an address that has an account
-(``BaseSignupForm.try_save``), so what is asked here is then dropped and the
-answer is the same.
+(``BaseSignupForm.try_save``): what is asked here is then kept with it until
+its address is corrected (``user.kept_signup``), and the answer is the same.
 """
 
 from __future__ import annotations

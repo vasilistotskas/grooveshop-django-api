@@ -43,7 +43,10 @@ class MeasurementWidget(forms.MultiWidget):
         super().__init__(widgets, attrs)
 
     def decompress(self, value):
-        if value:
+        # A measure of zero is falsy, and is a value all the same: a weight
+        # nobody filled in is stored as 0, and an empty box for it made a
+        # required field refuse every save of that product.
+        if isinstance(value, MeasureBase) or value:
             if isinstance(value, str):
                 try:
                     literal_value = ast.literal_eval(value)

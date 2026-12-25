@@ -72,6 +72,7 @@ from order.privacy import (
 )
 from product.models.favourite import ProductFavourite
 from product.models.review import ProductReview
+from product.models.review_answer import ReviewAnswer
 from promotion.models.code import PromotionCode
 from promotion.models.redemption import PromotionRedemption
 from search.models import SearchQuery
@@ -280,8 +281,10 @@ def compile_user_data(user) -> dict[str, Any]:
     ]
 
     reviews = []
-    for r in ProductReview.objects.filter(user=user).prefetch_related(
-        "translations"
+    for r in (
+        ProductReview.objects.filter(user=user)
+        .with_answer()
+        .prefetch_related("translations")
     ):
         translations = {
             t.language_code: {"comment": t.comment}
@@ -294,6 +297,9 @@ def compile_user_data(user) -> dict[str, Any]:
                 "rate": r.rate,
                 "status": r.status,
                 "translations": translations,
+                "notify_on_answer": r.notify_on_answer,
+                "answer_notified_at": _iso(r.answer_notified_at),
+                "store_answer": _export_answer(r.store_answer),
                 "created_at": _iso(r.created_at),
             }
         )
@@ -725,6 +731,17 @@ def _delete_export_files(user) -> int:
 
 
 @transaction.atomic
+def _export_answer(answer: ReviewAnswer | None) -> dict[str, Any] | None:
+    if answer is None:
+        return None
+    return {
+        "text": answer.text,
+        "language": answer.language_code,
+        "created_at": _iso(answer.created_at),
+        "edited_at": _iso(answer.edited_at),
+    }
+
+
 def anonymise_and_delete_user(user) -> dict[str, int]:
     """Right-to-erasure. Anonymises orders, then deletes the user row.
 

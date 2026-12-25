@@ -90,6 +90,10 @@ class ProductReviewQuerySet(TranslatableOptimizedQuerySet):
         """Prefetch product images."""
         return self.prefetch_related("product__images__translations")
 
+    def with_answer(self) -> Self:
+        """Join the store's answer (``ProductReview.store_answer``)."""
+        return self.select_related("answer")
+
     def with_verified_purchase(self) -> Self:
         """Annotate ``verified_purchase`` (see ``purchase_items``)."""
         return self.annotate(
@@ -104,12 +108,14 @@ class ProductReviewQuerySet(TranslatableOptimizedQuerySet):
         """
         Optimized queryset for list views.
 
-        Includes user, product, translations and the verified-purchase flag.
+        Includes user, product, translations, the store's answer and the
+        verified-purchase flag.
         """
         return (
             self.with_translations()
             .with_user()
             .with_product()
+            .with_answer()
             .with_verified_purchase()
         )
 

@@ -1,0 +1,17 @@
+{% load i18n %}{% trans "The store answered your review" %}
+{{ SITE_NAME }}
+================================================================================
+
+{{ product_name }}
+
+{% blocktrans with site_name=SITE_NAME %}Answer from {{ site_name }}{% endblocktrans %}:
+{{ answer }}
+
+{% trans "See your reviews" %}
+--------------------------------------------------------------------------------
+{{ reviews_url }}
+
+{% trans "You get this email once, because you asked on your review to be told when the store answers it." %}
+
+================================================================================
+{{ SITE_NAME }} - {{ SITE_URL }}

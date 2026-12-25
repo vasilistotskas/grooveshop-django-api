@@ -1,0 +1,20 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "The store answered your review" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% trans "The store answered your review" %}</h1>
+
+<div class="email-card">
+    <h2>{{ product_name }}</h2>
+    <p><strong>{% blocktrans with site_name=SITE_NAME %}Answer from {{ site_name }}{% endblocktrans %}:</strong></p>
+    <p lang="{{ answer_language }}">{{ answer|linebreaksbr }}</p>
+</div>
+
+<div class="text-center mt-3 mb-3">
+    <a href="{{ reviews_url }}" class="email-button">{% trans "See your reviews" %}</a>
+</div>
+
+<p>{% trans "You get this email once, because you asked on your review to be told when the store answers it." %}</p>
+{% endblock %}

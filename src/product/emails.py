@@ -39,13 +39,14 @@ from emails.declare import (
     staff_member_email,
 )
 from emails.gates import FeatureGate
-from emails.recipients import Recipient
+from emails.recipients import Recipient, customer_of
 from emails.types import MarketingBasis, RenderEnv
 from product.alerts import confirmation_url
 from product.models import Product
 from product.models.alert import ProductAlert
 from product.models.catalogue_job import CatalogueJob
 from product.models.review import ProductReview
+from product.models.review_answer import ReviewAnswer
 from tenant.credentials import tenant_site_name
 from user.models.account import UserAccount
 
@@ -54,6 +55,10 @@ TEMPLATE_DIR = "emails/product_alerts"
 SAMPLE_PRODUCT_ID = 12345
 SAMPLE_REVIEW_ID = 6789
 SAMPLE_JOB_ID = 42
+
+#: Where a customer finds their reviews with the store's answers: every
+#: review of theirs is there, whatever became of its product.
+ACCOUNT_REVIEWS_PATH = "/account/reviews"
 
 #: How much of a review's comment the staff alert quotes; the admin page
 #: has it all.
@@ -89,7 +94,7 @@ class LowStock:
     products: Sequence[Product]
 
 
-def _product_name(product: Product, language: str) -> str:
+def product_name_in(product: Product, language: str) -> str:
     """The product's name in *language*. parler fixes a model's language
     when it is loaded, so the language is stated here, whatever the task
     loaded the product in."""
@@ -102,7 +107,7 @@ def _product_name(product: Product, language: str) -> str:
 
 def _alert_context(alert: ProductAlert, language: str) -> dict[str, Any]:
     product = alert.product
-    name = _product_name(product, language)
+    name = product_name_in(product, language)
     return {
         "site": tenant_site_name(),
         "name": name,
@@ -248,6 +253,35 @@ def _sample_review(env: RenderEnv) -> PendingReview:
     return PendingReview(review, product_name="Wireless headphones")
 
 
+def _review_answered(review: ProductReview, env: RenderEnv) -> dict[str, Any]:
+    answer = review.answer
+    return {
+        "site": tenant_site_name(),
+        "product_name": product_name_in(review.product, env.language),
+        "answer": answer.text,
+        # The store wrote it in one language, which may not be this mail's.
+        "answer_language": answer.language_code,
+        "reviews_url": get_tenant_frontend_url(
+            ACCOUNT_REVIEWS_PATH, language=env.language
+        ),
+    }
+
+
+def _sample_answered_review(env: RenderEnv) -> ProductReview:
+    review = _sample_review(env).review
+    review.answer = ReviewAnswer(
+        text="Thank you for your words. We are glad you enjoy it.",
+        language_code=env.language,
+    )
+    return review
+
+
+def _reviewer_of(review: ProductReview) -> list[Recipient]:
+    """The customer who wrote *review*, in their account's language; none
+    without an address."""
+    return [customer_of(review.user)] if review.user.email else []
+
+
 def _requester_of(job: CatalogueJob) -> list[Recipient]:
     """The staff member who asked for *job*, in the language they used; none
     when their account is gone or closed."""
@@ -278,6 +312,9 @@ def _sample_catalogue_file(env: RenderEnv) -> CatalogueJob:
 
 ALERTS_GATE = FeatureGate(
     feature="product_alerts", label=_("Product alerts feature")
+)
+REVIEWS_GATE = FeatureGate(
+    feature="product_reviews", label=_("Product reviews feature")
 )
 
 marketing_email(
@@ -318,6 +355,23 @@ marketing_email(
     recipients=lambda drop: _recipient_of(drop.alert),
     list_id="product-price-drop-alerts",
     gates=(ALERTS_GATE,),
+)
+
+marketing_email(
+    "product.review_answered",
+    basis=MarketingBasis.CONSENT,
+    title=_("Answer to a review"),
+    description=_(
+        "Sent once to a customer who asked, on their review, to be told when "
+        "the store answers it."
+    ),
+    area="products",
+    templates="emails/product/review_answered",
+    subject=gettext_noop("[{site}] An answer to your review: {product_name}"),
+    build_context=_review_answered,
+    sample=_sample_answered_review,
+    recipients=_reviewer_of,
+    gates=(REVIEWS_GATE,),
 )
 
 customer_email(
@@ -379,9 +433,5 @@ staff_email(
     ),
     build_context=_review_pending,
     sample=_sample_review,
-    gates=(
-        FeatureGate(
-            feature="product_reviews", label=_("Product reviews feature")
-        ),
-    ),
+    gates=(REVIEWS_GATE,),
 )

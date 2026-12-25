@@ -306,8 +306,8 @@ def test_the_email_log_is_kept_for_the_days_the_store_set(
                 "delivered, with your address in a partly hidden and in a hashed "
                 f"form, without the text of the email): {kept} The list of who "
                 "each newsletter went to (your address in a hashed form, the "
-                "language, when it was sent and what became of it) is kept as "
-                "long, counted from the end of its sending.\n</li>"
+                "language, when it was sent, whether it was delivered and "
+                "whether you unsubscribed through it) is kept as long, counted from the end of its sending.\n</li>"
             ),
             "el": (
                 "<li>Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε "
@@ -316,7 +316,8 @@ def test_the_email_log_is_kept_for_the_days_the_store_set(
                 "κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email): "
                 f"{kept} Η λίστα με το σε ποιους στάλθηκε κάθε newsletter (η "
                 "διεύθυνσή σας σε κατακερματισμένη (hashed) μορφή, η γλώσσα, "
-                "πότε στάλθηκε και τι απέγινε) τηρείται για το ίδιο διάστημα, "
+                "πότε στάλθηκε, αν παραδόθηκε και αν διαγραφήκατε από αυτό) "
+                "τηρείται για το ίδιο διάστημα, "
                 "από το τέλος της αποστολής του.\n</li>"
             ),
         }[language]

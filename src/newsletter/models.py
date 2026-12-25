@@ -59,9 +59,28 @@ class PauseReason(models.TextChoices):
     COMPLAINTS = "COMPLAINTS", _("Too many people marked it as spam")
 
 
+class NotStartedReason(models.TextChoices):
+    """Why a scheduled campaign went back to draft at its time."""
+
+    INCOMPLETE = "INCOMPLETE", _("Something it needs is missing")
+    STORE_SUSPENDED = "STORE_SUSPENDED", _("The store is suspended")
+    SWITCHED_OFF = (
+        "SWITCHED_OFF",
+        _("The newsletter, or its email, is switched off"),
+    )
+    TOPIC_CLOSED = "TOPIC_CLOSED", _("Its topic no longer takes campaigns")
+    NO_READERS = "NO_READERS", _("The topic has no subscribers who may get it")
+    ANOTHER_SENDING = (
+        "ANOTHER_SENDING",
+        _("Another campaign was still being sent"),
+    )
+    MISSED = "MISSED", _("Its time passed while our system was down")
+
+
 class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
     class Status(models.TextChoices):
         DRAFT = "DRAFT", _("Draft")
+        SCHEDULED = "SCHEDULED", _("Scheduled")
         SENDING = "SENDING", _("Sending")
         PAUSED = "PAUSED", _("Paused")
         SENT = "SENT", _("Sent")
@@ -101,6 +120,19 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
     created_by = StaffActor()
     sent_by_id = models.BigIntegerField(_("Sent by"), null=True, blank=True)
     sent_by = StaffActor()
+    #: When it starts by itself; on a draft, when it was to start and did not
+    #: (``not_started_reason``).
+    scheduled_for = models.DateTimeField(
+        _("Scheduled for"), null=True, blank=True
+    )
+    not_started_reason = models.CharField(
+        _("Why it did not start"),
+        max_length=20,
+        choices=NotStartedReason.choices,
+        blank=True,
+        default="",
+        db_default="",
+    )
     started_at = models.DateTimeField(_("Started at"), null=True, blank=True)
     finished_at = models.DateTimeField(_("Finished at"), null=True, blank=True)
     pause_reason = models.CharField(
@@ -118,6 +150,14 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
     )
     next_batch_at = models.DateTimeField(
         _("Next batch at"), null=True, blank=True, editable=False
+    )
+    #: Whether its mails say if they arrived and who left through them: not
+    #: those of a campaign started before we recorded it.
+    counts_results = models.BooleanField(
+        _("Counts deliveries and unsubscribes"),
+        default=False,
+        db_default=False,
+        editable=False,
     )
     #: How many recipients ended in each way, written before their rows are
     #: deleted (``newsletter.tasks``).
@@ -166,7 +206,12 @@ class NewsletterCampaign(TranslatableModel, TimeStampMixinModel, UUIDModel):
         history_user_getter=history_user_getter,
         history_user_setter=history_user_setter,
         # The sender's own bookkeeping, not something a person changed.
-        excluded_fields=["step", "next_batch_at", "totals"],
+        excluded_fields=[
+            "step",
+            "next_batch_at",
+            "counts_results",
+            "totals",
+        ],
     )
 
     class Meta(TypedModelMeta):
@@ -287,6 +332,15 @@ class CampaignRecipient(TimeStampMixinModel, UUIDModel):
     )
     first_attempt_at = models.DateTimeField(
         _("First attempted at"), null=True, blank=True
+    )
+    #: The provider's word that the mailbox's own server took the mail.
+    delivered_at = models.DateTimeField(
+        _("Delivered at"), null=True, blank=True
+    )
+    #: When this mail's own unsubscribe link, or its one-click header, was
+    #: used.
+    unsubscribed_at = models.DateTimeField(
+        _("Unsubscribed at"), null=True, blank=True
     )
 
     class Meta(TypedModelMeta):

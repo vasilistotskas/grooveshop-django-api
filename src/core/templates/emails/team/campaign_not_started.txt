@@ -1,0 +1,16 @@
+{% load i18n %}{% trans "A scheduled campaign did not start" %}
+{{ SITE_NAME }}
+================================================================================
+
+{% blocktrans with when=scheduled_for|date:"DATETIME_FORMAT" %}The campaign {{ campaign }} was to be sent on {{ when }} and was not. Nobody got it, and it is a draft again.{% endblocktrans %}
+
+{% trans "Reason" %}: {{ reason }}
+
+{{ what_to_do }}
+
+{% trans "Open the campaign" %}
+--------------------------------------------------------------------------------
+{{ admin_url }}
+
+================================================================================
+{{ SITE_NAME }}

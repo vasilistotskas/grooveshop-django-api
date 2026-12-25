@@ -1,7 +1,7 @@
 # Newsletter campaigns (`newsletter`)
 
 What a store writes to the subscribers of one topic. The store
-writes it in each language and somebody presses Send. The model and the mail are
+writes it in each language and somebody presses Send, or picks the time it starts by itself. The model and the mail are
 in `src/newsletter/`; subscriptions, consent and topic unsubscribe links are in
 [`docs/emails/topics.md`](emails/topics.md).
 
@@ -50,7 +50,8 @@ answers none.
   button) gets `utm_source=newsletter&utm_medium=email&utm_campaign=<id>-<slug
   of the name>`, which order attribution records
   ([`docs/order/creation-records.md`](order/creation-records.md) §3.4). The link is the same for every
-  recipient; nothing personal is in it, and no open or click is tracked.
+  recipient; nothing personal is in it, and no open or click is tracked ("What it
+  brought", below).
 - **Footer.** Why the person gets it (the topic and the store), the store's
   legal identity (`tenant.legal_identity`), its contact address and
   **Unsubscribe**, which opens the storefront's confirm page (Law 3471/2006
@@ -81,6 +82,9 @@ event finds it.
 | From | To | By |
 |---|---|---|
 | `DRAFT` | `SENDING` | Send: refused when the campaign changed since it was confirmed, something is missing, the store cannot send, another campaign is being sent, or the topic has no readers |
+| `DRAFT` | `SCHEDULED` | Schedule: refused as Send is, but for another campaign being sent, and for a time less than 5 minutes ahead |
+| `SCHEDULED` | `DRAFT` | Back to draft, or a start that failed (`NotStartedReason`) |
+| `SCHEDULED` | `SENDING` | its time (`start_scheduled`) |
 | `SENDING` | `PAUSED` | Pause, or a `PauseReason` |
 | `PAUSED` | `SENDING` | Continue, only: nothing that paused a campaign starts it again by itself |
 | `SENDING`, `PAUSED` | `CANCELLED` | Cancel |
@@ -88,6 +92,29 @@ event finds it.
 
 One campaign per store is `SENDING` (a constraint). `step` names the run that is
 next, so a copy of an earlier one does nothing.
+
+**A schedule** (`sending.schedule`, `sending.start_scheduled`).
+
+- *Time.* Typed and shown in the store's time, `settings.TIME_ZONE`: there is no
+  time zone per store. Stored as a moment, so 10:00 is 10:00 on either side of a
+  clock change. A time the clocks skip in March, or have twice in October, is
+  refused.
+- *Editing.* A scheduled campaign is read-only, as one being sent: it goes out as it
+  was confirmed. **Back to draft** opens it again. What it shows is read when it
+  is sent: the subscribers, prices and stock of then.
+- *The start.* `newsletter.tasks.queue_due_campaigns` queues it each minute until it
+  is done. Everything Send asks is asked again. Two starts send it once: each reads
+  the row under its lock.
+- *Late.* It may start up to an hour late (`STARTS_WITHIN`): a deploy, or another
+  campaign that is still being sent, which it waits for. After that it is not sent:
+  "only today" may no longer hold.
+- *What fails* puts it back to draft with its reason, tells the store
+  (`team.campaign_not_started`, and an alert on the dashboard until somebody edits,
+  sends or schedules it) and mails nobody.
+- *The daily limit* holds as after Send: what is left goes on after the next 10:00. The
+  Send page lists the campaigns in the way and on how many days each goes out.
+- *Pause* is for a campaign that has started. A paused one is not in the way of a
+  scheduled one; Continue is refused while that is being sent.
 
 **A recipient**:
 
@@ -167,6 +194,31 @@ second complaint on while complaints are over 0.08%, judged again when a batch s
 that was reported on before its answer: Resend may close an account
 above either (https://resend.com/legal/acceptable-use).
 
+**What it brought** (`src/newsletter/report.py`), on the campaign's page and, in short,
+in the list:
+
+| Number | Read from |
+|---|---|
+| Sent | the provider took it, bounced and complained ones included; also one whose answer was lost and that the provider says arrived |
+| Delivered | `CampaignRecipient.delivered_at`: the provider's `email.delivered` (`EmailType.on_delivered`). Over SMTP there is none. "-", as Unsubscribed, for a campaign started before we recorded them (`NewsletterCampaign.counts_results`) |
+| Unsubscribed | `CampaignRecipient.unsubscribed_at`: this mail's own link or one-click header, "stop all" from it included (`EmailType.on_unsubscribe`; the token names its mail, `m`). Who leaves another way is not counted |
+| Orders, and the value of their products | `OrderQuerySet.purchased().from_campaign(id)`: orders whose recorded visit came from its links, paid or handed over and not undone since. The value is their goods' `OrderVatLine` rows: with VAT, after discounts, no shipping; a part refund is not taken off |
+
+Two queries, for one recipient or thousands, and nothing is cached: a number is what it is
+now, beside the buttons that change it. The orders are a lower bound: the storefront
+keeps the visit's source for the tab's session only
+([`docs/order/creation-records.md`](order/creation-records.md) §3.4), and a tag can be typed
+by hand.
+
+**No opens, no clicks.** A pixel that reports an open, and a link of each reader's own,
+read from the reader's device and need their prior consent, which a subscription to a
+newsletter is not: law 3471/2006 art. 4(5) («επιτρέπεται μόνο αν ο συγκεκριμένος
+συνδρομητής ή χρήστης έχει δώσει τη συγκατάθεσή του»), EDPB Guidelines 2/2023 v2
+(§48 pixels in emails, §49-52 tracked links), and the French CNIL's recommendation of 12 March
+2026, which names open rates for measuring campaigns. The `utm_*` tags are the same for
+every recipient, count nobody's click, and reach us only inside an order the shopper
+places, as the tags of any other link do.
+
 **Kept for** `EMAIL_LOG_RETENTION_DAYS` after the campaign ended
 (`newsletter.tasks.purge_expired_campaign_recipients`); how many ended in each way
 is written on the campaign first (`totals`). The privacy policy's `email-log`
@@ -181,10 +233,15 @@ included, and send themselves a test.
 - **Send** (`newsletter.send_campaign`: ADMIN and OWNER) opens a page with how
   many get it in each language, over how many days, and what is missing; a second
   click starts it. It carries the campaign's `updated_at`, so one edited since is
-  refused. **Pause**, **Continue** and **Cancel** act between two batches;
+  refused, also with a date that is not valid. A topic's subscribers are read once for
+  the page, however many campaigns are scheduled. The same page has **Schedule the sending**; **Back to draft** undoes it.
+  **Pause**, **Continue** and **Cancel** act between two batches;
   **Duplicate** makes a new draft.
 - A campaign that left the draft is read-only and cannot be deleted; its page
-  shows how many recipients are in each state.
+  shows what it brought. The orders, and their link to the order list (its
+  **Newsletter campaign** filter), are shown to whoever may see orders.
+- The list shows the date, sent, delivered and orders of each; a topic's page its last
+  campaign.
 - **The page** lists what is missing (`newsletter.readiness`): no subject and
   body in the store's main language, or (a warning: those readers get the main
   language) in another that subscribers read, incomplete legal details, no sending domain of the store's own, a product

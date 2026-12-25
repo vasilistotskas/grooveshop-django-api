@@ -85,7 +85,9 @@ class CampaignForm(TranslatableModelForm):
         widget=UnfoldAdminSelectWidget,
         help_text=_(
             "A purchase is an order that was paid or delivered, and neither "
-            "canceled nor returned."
+            "canceled nor returned. Whoever refused emails about similar "
+            "products, at the checkout for example, is not chosen by their "
+            "purchases: they are left out, also of those who never bought."
         ),
     )
     part_last_from = _day(
@@ -104,8 +106,10 @@ class CampaignForm(TranslatableModelForm):
         widget=UnfoldAdminSelect2Widget,
         help_text=_(
             "Its subcategories count too. Do not choose a category that "
-            "reveals somebody's health, such as medicines: that needs their "
-            "explicit consent."
+            "reveals somebody's health, sex life or sexual orientation, "
+            "religion or beliefs, political opinions, racial or ethnic "
+            "origin, trade union membership, or genetic or biometric data: "
+            "that needs their explicit consent."
         ),
     )
 

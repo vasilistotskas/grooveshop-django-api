@@ -10,8 +10,10 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.utils import timezone, translation
 
+from emails import optout
+from emails.models import MARKETING_WITHOUT_CONSENT, EmailOptOut
 from newsletter import sending
-from newsletter.audience import audience_of
+from newsletter.audience import audience_of, check
 from newsletter.models import CampaignRecipient, NewsletterCampaign
 from newsletter.readiness import readiness
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -21,7 +23,12 @@ from order.models import Order
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.models import ProductCategory
-from tests.integration.newsletter.conftest import campaign_of, order, subscriber
+from tests.integration.newsletter.conftest import (
+    campaign_of,
+    order,
+    started,
+    subscriber,
+)
 from user.factories import UserAccountFactory
 from user.factories.subscription import SubscriptionTopicFactory
 
@@ -119,6 +126,73 @@ def test_a_purchase_is_matched_by_mailbox_and_by_account(topic):
 
     assert reached(topic, bought=True) == {"later", "account", "written"}
     assert reached(topic, bought=False) == {"never"}
+
+
+def test_whoever_refused_unasked_marketing_is_not_chosen_by_purchases(topic):
+    """Their newsletter goes on; being chosen by their orders is what they
+    refused, "never bought" included (GDPR, article 21(2) and (3))."""
+    category = ProductCategoryFactory.create(parent=None)
+    for name in ("ada", "bob"):
+        subscriber(topic, f"{name}@example.test")
+        line(order(f"{name}@example.test"), category)
+    for name in ("cat", "dan"):
+        subscriber(topic, f"{name}@example.test")
+    for name in ("Ada", "cat"):
+        optout.opt_out(
+            f"{name}@example.test",
+            MARKETING_WITHOUT_CONSENT,
+            source=EmailOptOut.Source.CHECKOUT,
+        )
+    # A type turned back on is that type's alone.
+    EmailOptOut.objects.update(except_types=["cart.checkout_reminder"])
+
+    assert reached(topic) == {"ada", "bob", "cat", "dan"}
+    assert reached(topic, language="el") == {"ada", "bob", "cat", "dan"}
+    assert reached(topic, bought=False) == {"dan"}
+    for part in (
+        {"bought": True},
+        {"last_from": "2026-01-01"},
+        {"last_before": "2026-12-01"},
+        {"category": category.pk},
+    ):
+        assert reached(topic, **part) == {"bob"}, part
+
+
+@pytest.mark.parametrize(
+    ("part", "left_out"),
+    [({"bought": True}, True), ({"language": "el"}, False)],
+)
+def test_a_refusal_after_send_holds_for_those_still_waiting(
+    topic, sender, part, left_out
+):
+    subscriber(topic, "ada@example.test")
+    order("ada@example.test")
+    campaign = started(topic, sender, part=part)
+    optout.opt_out(
+        "ada@example.test",
+        MARKETING_WITHOUT_CONSENT,
+        source=EmailOptOut.Source.CHECKOUT,
+    )
+    [row] = campaign.recipients.all()
+
+    checked = check(campaign, [row])
+
+    assert checked.skipped == ({row.pk: "OPTED_OUT"} if left_out else {})
+    assert list(checked.mailable) == ([] if left_out else [row.pk])
+
+
+def test_the_queries_do_not_grow_with_readers_or_orders(
+    topic, django_assert_num_queries
+):
+    """Two plain reads of the orders for each condition: no comparison of
+    every reader with every order in one."""
+    campaign = campaign_of(topic, part={"bought": True})
+    for number in range(4):
+        subscriber(topic, f"r{number}@example.test")
+        order(f"r{number}@example.test")
+
+    with django_assert_num_queries(6):
+        assert len(audience_of(campaign).readers) == 4
 
 
 def test_an_address_on_two_rows_is_one_reader(topic):

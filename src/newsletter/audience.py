@@ -15,16 +15,16 @@ from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date, datetime, time
 
 from django.conf import settings
-from django.db.models import Case, F, Q, QuerySet, When
+from django.db.models import F, QuerySet
 from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext
 
-from core.utils.email import AsciiLower
+from core.utils.email import AsciiLower, fold_mailbox
 from core.utils.i18n import store_language
 from emails import optout, suppression
 from emails.recipients import Recipient, TopicSubscription
@@ -44,6 +44,9 @@ class Reader:
 
     subscription_id: int
     address_hash: str
+    #: Its address as ``core.utils.email.fold_mailbox`` writes it, never
+    #: stored nor logged.
+    mailbox: str = field(repr=False)
     language: str
 
 
@@ -88,6 +91,7 @@ def readers(topic: SubscriptionTopic) -> list[Reader]:
         Reader(
             subscription_id=row.pk,
             address_hash=hashed,
+            mailbox=fold_mailbox(row.recipient_email),
             language=row.language
             or (row.user.language_code if row.user else "")
             or default,
@@ -97,19 +101,24 @@ def readers(topic: SubscriptionTopic) -> list[Reader]:
     ]
 
 
-def _customers(orders: QuerySet[Order]) -> Q:
-    """The subscriptions (:func:`_buyers_among`) of whoever placed *orders*:
-    the mailbox written on the order, or that of its account. So a guest who
-    opened an account later, with the same address, is one customer."""
-    return Q(
-        mailbox__in=orders.annotate(mailbox=AsciiLower("email")).values(
-            "mailbox"
+def _buyers(orders: QuerySet[Order]) -> set[str]:
+    """The mailboxes of whoever placed *orders*: the one written on the order
+    and that of its account. So a guest who opened an account later, with the
+    same address, is one customer.
+
+    Two queries, joined here: as one, with an OR, PostgreSQL compares every
+    reader with every order once the addresses outgrow its ``work_mem``."""
+    orders = orders.order_by()
+    return {
+        mailbox
+        for placed, address in (
+            (orders, "email"),
+            (orders.filter(user__isnull=False), "user__email"),
         )
-    ) | Q(
-        mailbox__in=orders.filter(user__isnull=False)
-        .annotate(mailbox=AsciiLower("user__email"))
-        .values("mailbox")
-    )
+        for mailbox in placed.annotate(mailbox=AsciiLower(address))
+        .values_list("mailbox", flat=True)
+        .distinct()
+    }
 
 
 def _placed_since(day: date) -> QuerySet[Order]:
@@ -118,45 +127,57 @@ def _placed_since(day: date) -> QuerySet[Order]:
     return Order.objects.purchased().filter(created_at__gte=midnight)
 
 
-def _purchases(part: Part) -> dict[str, Q]:
-    """What each of the part's conditions on purchases asks of a
-    subscription. A purchase is ``OrderQuerySet.purchased``, a wholesale
-    order included; a line that was refunded in full is none."""
-    asked: dict[str, Q] = {}
-    bought = _customers(Order.objects.purchased())
-    if part.bought is not None:
-        asked["bought"] = bought if part.bought else ~bought
-    if part.last_from is not None:
-        asked["last_from"] = _customers(_placed_since(part.last_from))
-    if part.last_before is not None:
-        since = _customers(_placed_since(part.last_before))
-        asked["last_before"] = bought & ~since
-    if part.category is not None:
-        branch = ProductCategory.objects.get_queryset_descendants(
-            ProductCategory.objects.filter(pk=part.category), include_self=True
-        )
-        asked["category"] = _customers(
-            Order.objects.purchased().filter(
-                items__product__category__in=branch,
-                items__is_refunded=False,
-                items__refunded_quantity__lt=F("items__quantity"),
+def _bought_from(category_id: int) -> QuerySet[Order]:
+    """The purchases with a line of the category, or of one below it, that was
+    not refunded in full."""
+    return Order.objects.purchased().filter(
+        items__product__category__in=(
+            ProductCategory.objects.get_queryset_descendants(
+                ProductCategory.objects.filter(pk=category_id),
+                include_self=True,
             )
-        )
-    return asked
+        ),
+        items__is_refunded=False,
+        items__refunded_quantity__lt=F("items__quantity"),
+    )
 
 
-def _buyers_among(topic_id: int, asked: Q) -> set[int]:
-    """The topic's subscriptions whose mailbox meets *asked*."""
-    address = Case(
-        When(user__isnull=False, then=F("user__email")), default=F("email")
+def _meet(part: Part, everybody: list[Reader]) -> dict[str, set[str]]:
+    """Who of *everybody* meets each condition of *part*, by mailbox.
+
+    A purchase is ``OrderQuerySet.purchased``, a wholesale order included.
+    Whoever refused marketing they did not consent to meets none of the
+    conditions on purchases, "never bought" included: being chosen by what
+    they bought is such marketing, and a refusal of it holds at any time
+    (GDPR, article 21(2) and (3)). The newsletter itself they asked for.
+    """
+    meets: dict[str, set[str]] = {}
+    if part.language is not None:
+        meets["language"] = {
+            reader.mailbox
+            for reader in everybody
+            if reader.language == part.language
+        }
+    if not part.by_purchases:
+        return meets
+    refused = optout.refused_without_consent(
+        reader.address_hash for reader in everybody
     )
-    return set(
-        UserSubscription.objects.mailable()
-        .filter(topic_id=topic_id)
-        .annotate(mailbox=AsciiLower(address))
-        .filter(asked)
-        .values_list("pk", flat=True)
-    )
+    chosen_from = {
+        reader.mailbox
+        for reader in everybody
+        if reader.address_hash not in refused
+    }
+    bought = chosen_from & _buyers(Order.objects.purchased())
+    if part.bought is not None:
+        meets["bought"] = bought if part.bought else chosen_from - bought
+    if part.last_from is not None:
+        meets["last_from"] = bought & _buyers(_placed_since(part.last_from))
+    if part.last_before is not None:
+        meets["last_before"] = bought - _buyers(_placed_since(part.last_before))
+    if part.category is not None:
+        meets["category"] = bought & _buyers(_bought_from(part.category))
+    return meets
 
 
 def describe(part: Part) -> dict[str, str]:
@@ -229,32 +250,16 @@ def audience_of(campaign: NewsletterCampaign) -> Audience:
     everybody = readers(campaign.topic)
     part = Part.read(campaign.part)
     words = describe(part)
-    meets: dict[str, set[int]] = {
-        name: _buyers_among(campaign.topic_id, asked)
-        for name, asked in _purchases(part).items()
-    }
-    if part.language is not None:
-        meets["language"] = {
-            reader.subscription_id
-            for reader in everybody
-            if reader.language == part.language
-        }
-    # Counted by reader: a mailbox may have two subscriptions.
+    meets = _meet(part, everybody)
     return Audience(
         readers=[
             reader
             for reader in everybody
-            if all(reader.subscription_id in ids for ids in meets.values())
+            if all(reader.mailbox in who for who in meets.values())
         ],
         topic_count=len(everybody),
         conditions=[
-            Condition(
-                words=words[name],
-                count=sum(
-                    reader.subscription_id in meets[name]
-                    for reader in everybody
-                ),
-            )
+            Condition(words=words[name], count=len(meets[name]))
             for name in words
         ],
         lacks_category=(
@@ -284,6 +289,9 @@ def check(
     changed its address is written to at the new one. A row whose
     subscription is gone may have been merged into another of its mailbox
     (``claim_guest_subscriptions``): it is looked for among the topic's.
+
+    Whoever refused being chosen by their purchases (:func:`_meet`) after they
+    were is left out too.
     """
     subscriptions = (
         UserSubscription.objects.mailable()
@@ -309,6 +317,11 @@ def check(
         for pk, subscription in found.items()
     }
     refused = _refusals(hashes.values())
+    if Part.read(campaign.part).by_purchases:
+        refused |= dict.fromkeys(
+            optout.refused_without_consent(hashes.values()),
+            SkipReason.OPTED_OUT,
+        )
     checked = Checked(mailable={}, skipped={})
     for row in rows:
         subscription = found.get(row.pk)

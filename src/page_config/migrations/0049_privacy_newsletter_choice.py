@@ -1,6 +1,6 @@
 """Bring every privacy policy still on the platform's text to revision 15.
 
-It adds, among the purposes, that a newsletter may be sent to some of its
+It adds a section that says that a newsletter may be sent to some of its
 subscribers only, chosen by their language and purchases
 (grooveshop-django-api#1247): on which legal basis, and how to object. It ships
 in the release that adds the choice, so the text is there before a store can
@@ -16,9 +16,9 @@ one written over.
 
 A page is stamped 15 only when the platform owns every non-empty translation
 of it. Any other page keeps its revision, and the admin shows its merchant the
-passage to add until they mark the update reviewed.
+section to add until they mark the update reviewed.
 
-The previous texts are 0048's, which never change; the new passage is copied
+The previous texts are 0048's, which never change; the new section is copied
 here, so this migration does not follow ``legal_texts`` as it changes. Runs
 once per tenant schema; idempotent, since a stamped page is skipped and a
 rewritten body no longer matches the previous text. The reverse is a no-op,
@@ -49,21 +49,16 @@ PREVIOUS: dict[str, str] = importlib.import_module(
     "page_config.migrations.0048_privacy_quiz_rewards"
 ).CURRENT
 
-#: What revision 15 adds, and the purpose it stands before.
+#: The section revision 15 adds, and the one it stands before.
 _ADDED: dict[str, str] = {
-    "el": "<li><strong>Επιλογή των παραληπτών ενός ενημερωτικού μηνύματος</strong>: ένα ενημερωτικό μήνυμα (newsletter) μπορεί να στέλνεται μόνο σε μέρος όσων έχουν εγγραφεί, ανάλογα με τη γλώσσα τους και με τις αγορές τους από το κατάστημα: αν έχουν αγοράσει, πότε αγόρασαν τελευταία φορά και από ποια κατηγορία προϊόντων. Έτσι λαμβάνετε λιγότερα μηνύματα που δεν σας αφορούν: το έννομο συμφέρον μας να απευθύνουμε κάθε μήνυμα σε όσους ενδιαφέρει (άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ). Σε όποιον δεν έχει εγγραφεί δεν στέλνεται. Έχετε δικαίωμα να αντιταχθείτε οποτεδήποτε (άρθρο 21 παρ. 2 ΓΚΠΔ), και η διαγραφή σας από τα ενημερωτικά μηνύματα σταματά και αυτή τη χρήση.</li>",
-    "en": "<li><strong>Choosing who receives a newsletter</strong>: a newsletter may be sent to only some of those who subscribed, by their language and by their purchases from the store: whether they have bought, when they last bought and from which product category. This way you receive fewer messages that do not concern you: our legitimate interest in addressing each message to those it interests (Article 6(1)(f) GDPR). It is not sent to anyone who has not subscribed. You have the right to object at any time (Article 21(2) GDPR), and unsubscribing from the newsletters stops this use too.</li>",
+    "el": '<section id="newsletter-choice"><h2>Επιλογή των παραληπτών ενός newsletter</h2><p>Ένα ενημερωτικό μήνυμα (newsletter) μπορεί να στέλνεται μόνο σε μέρος όσων έχουν εγγραφεί, ανάλογα με τη γλώσσα τους και με τις αγορές τους από το κατάστημα: αν έχουν αγοράσει, πότε αγόρασαν τελευταία φορά και από ποια κατηγορία προϊόντων. Έτσι λαμβάνετε λιγότερα μηνύματα που δεν σας αφορούν. Νομική βάση είναι το έννομο συμφέρον μας να απευθύνουμε κάθε μήνυμα σε όσους ενδιαφέρει (άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ). Σε όποιον δεν έχει εγγραφεί δεν στέλνεται.</p><p><strong>Δικαίωμα εναντίωσης.</strong> Μπορείτε να αντιταχθείτε οποτεδήποτε, χωρίς να εξηγήσετε γιατί, στο να σας επιλέγουμε με βάση τις αγορές σας (άρθρο 21 παρ. 2 και 3 ΓΚΠΔ). Αν δηλώσετε, στην παραγγελία ή στη δημιουργία του λογαριασμού σας, ότι δεν θέλετε email για παρόμοια προϊόντα και προσφορές, δεν σας επιλέγουμε πια με βάση τις αγορές σας και λαμβάνετε μόνο τα ενημερωτικά μηνύματα που δεν στηρίζονται σε αυτές. Αν διαγραφείτε από τα ενημερωτικά μηνύματα, δεν λαμβάνετε κανένα. Μπορείτε επίσης να μας γράψετε στα στοιχεία επικοινωνίας του καταστήματος.</p></section>',
+    "en": "<section id=\"newsletter-choice\"><h2>Choosing who receives a newsletter</h2><p>A newsletter may be sent to only some of those who subscribed, by their language and by their purchases from the store: whether they have bought, when they last bought and from which product category. This way you receive fewer messages that do not concern you. The legal basis is our legitimate interest in addressing each message to those it interests (Article 6(1)(f) GDPR). It is not sent to anyone who has not subscribed.</p><p><strong>Your right to object.</strong> You can object at any time, without saying why, to being chosen by your purchases (Article 21(2) and (3) GDPR). If you state, with an order or when you create your account, that you do not want emails about similar products and offers, we no longer choose you by your purchases and you receive only the newsletters that do not depend on them. If you unsubscribe from the newsletters, you receive none. You can also write to us at the store's contact details.</p></section>",
 }
-_BEFORE = {
-    "el": "<li><strong>Μηνύματα σε πελάτες για παρόμοια προϊόντα</strong>",
-    "en": "<li><strong>Messages to customers about similar products</strong>",
-}
+_BEFORE = '<section id="required-data">'
 
 #: The platform's privacy policy at revision 15, by language.
 CURRENT: dict[str, str] = {
-    language: PREVIOUS[language].replace(
-        _BEFORE[language], f"{added}{_BEFORE[language]}"
-    )
+    language: PREVIOUS[language].replace(_BEFORE, f"{added}\n{_BEFORE}")
     for language, added in _ADDED.items()
 }
 

@@ -25,7 +25,6 @@ from page_config.content_pages import pending_legal_reviews
 from page_config.legal_documents import current_legal_revision
 from page_config.legal_texts import (
     PRIVACY,
-    PRIVACY_CUSTOMER_MESSAGES,
     PRIVACY_NEWSLETTER_CHOICE,
 )
 from page_config.models import ContentPage, ContentPageTranslation
@@ -110,11 +109,11 @@ def test_the_new_text_is_the_live_document_at_its_revision():
 
 
 @pytest.mark.parametrize("language", LANGUAGES)
-def test_the_new_text_is_the_previous_one_with_the_purpose_added(language):
-    added = PRIVACY_NEWSLETTER_CHOICE[language]
+def test_the_new_text_is_the_previous_one_with_the_section_added(language):
+    added = f"{PRIVACY_NEWSLETTER_CHOICE[language]}\n"
     current = migration_module.CURRENT[language]
 
-    assert current.count(f"{added}{PRIVACY_CUSTOMER_MESSAGES[language]}") == 1
+    assert current.count(f'{added}<section id="required-data">') == 1
     assert current.replace(added, "") == migration_module.PREVIOUS[language]
 
 
@@ -123,6 +122,17 @@ def test_the_new_text_survives_the_sanitiser(language):
     """Otherwise a rewritten page would not equal the text a later rollout
     compares it with."""
     assert sanitize_html(_current(language)) == _current(language)
+
+
+@pytest.mark.parametrize("language", LANGUAGES)
+def test_the_right_to_object_is_a_paragraph_of_its_own(language):
+    """GDPR, article 21(4): "clearly and separately from any other
+    information"."""
+    [_, choice, objecting] = PRIVACY_NEWSLETTER_CHOICE[language].split("<p>")
+    heading = {"el": "Δικαίωμα εναντίωσης.", "en": "Your right to object."}
+
+    assert objecting.startswith(f"<strong>{heading[language]}</strong>")
+    assert "21" not in choice
 
 
 def test_says_every_condition_there_is():
@@ -165,7 +175,7 @@ class TestPrivacyNewsletterChoice(TestCase):
 
         assert mark.call_args_list == [mock.call(ContentPage)]
 
-    def test_an_edited_text_is_kept_and_offered_the_purpose(self):
+    def test_an_edited_text_is_kept_and_offered_the_section(self):
         edited = _previous("el").replace("Εισαγωγή", "Σκοπός", 1)
         _seed(("el", edited))
 

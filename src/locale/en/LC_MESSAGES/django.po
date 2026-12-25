@@ -1298,8 +1298,8 @@ msgstr "A promotion for specific products names at least one."
 msgid "A publish can be scheduled at most %(days)s days ahead."
 msgstr "A publish can be scheduled at most %(days)s days ahead."
 
-msgid "A purchase is an order that was paid or delivered, and neither canceled nor returned."
-msgstr "A purchase is an order that was paid or delivered, and neither canceled nor returned."
+msgid "A purchase is an order that was paid or delivered, and neither canceled nor returned. Whoever refused emails about similar products, at the checkout for example, is not chosen by their purchases: they are left out, also of those who never bought."
+msgstr "A purchase is an order that was paid or delivered, and neither canceled nor returned. Whoever refused emails about similar products, at the checkout for example, is not chosen by their purchases: they are left out, also of those who never bought."
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
@@ -9774,8 +9774,8 @@ msgstr "Its payment is not recorded as received: %(status)s."
 msgid "Its payment is received."
 msgstr "Its payment is received."
 
-msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, such as medicines: that needs their explicit consent."
-msgstr "Its subcategories count too. Do not choose a category that reveals somebody's health, such as medicines: that needs their explicit consent."
+msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
+msgstr "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 
 msgid "Its subscribers receive the campaign."
 msgstr "Its subscribers receive the campaign."

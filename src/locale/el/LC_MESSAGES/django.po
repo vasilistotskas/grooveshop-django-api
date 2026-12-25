@@ -1304,8 +1304,8 @@ msgstr "Μια προσφορά για συγκεκριμένα προϊόντα
 msgid "A publish can be scheduled at most %(days)s days ahead."
 msgstr "Μια δημοσίευση μπορεί να προγραμματιστεί το πολύ %(days)s ημέρες μπροστά."
 
-msgid "A purchase is an order that was paid or delivered, and neither canceled nor returned."
-msgstr "Αγορά είναι μια παραγγελία που πληρώθηκε ή παραδόθηκε, και δεν ακυρώθηκε ούτε επιστράφηκε."
+msgid "A purchase is an order that was paid or delivered, and neither canceled nor returned. Whoever refused emails about similar products, at the checkout for example, is not chosen by their purchases: they are left out, also of those who never bought."
+msgstr "Αγορά είναι μια παραγγελία που πληρώθηκε ή παραδόθηκε, και δεν ακυρώθηκε ούτε επιστράφηκε. Όποιος αρνήθηκε email για παρόμοια προϊόντα, για παράδειγμα στην ολοκλήρωση αγοράς, δεν επιλέγεται από τις αγορές του: μένει έξω, και από όσους δεν έχουν αγοράσει ποτέ."
 
 msgid "A real-shaped example mobile number, national format (e.g. GR '6912345678', CY '96123456')."
 msgstr "Ένα ρεαλιστικό παράδειγμα αριθμού κινητού σε εθνική μορφή (π.χ. GR «6912345678», CY «96123456»)."
@@ -9784,8 +9784,8 @@ msgstr "Η πληρωμή της δεν έχει καταγραφεί ως ει�
 msgid "Its payment is received."
 msgstr "Η πληρωμή της έχει ληφθεί."
 
-msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, such as medicines: that needs their explicit consent."
-msgstr "Μετρούν και οι υποκατηγορίες της. Μην επιλέξετε κατηγορία που φανερώνει την υγεία κάποιου, όπως φάρμακα: χρειάζεται η ρητή συγκατάθεσή του."
+msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
+msgstr "Μετρούν και οι υποκατηγορίες της. Μην επιλέξετε κατηγορία που φανερώνει την υγεία κάποιου, τη σεξουαλική ζωή ή τον γενετήσιο προσανατολισμό του, τη θρησκεία ή τις πεποιθήσεις του, τα πολιτικά του φρονήματα, τη φυλετική ή εθνοτική καταγωγή του, τη συμμετοχή του σε συνδικάτο ή γενετικά και βιομετρικά του δεδομένα: χρειάζεται η ρητή συγκατάθεσή του."
 
 msgid "Its subscribers receive the campaign."
 msgstr "Την καμπάνια τη λαμβάνουν οι συνδρομητές του."

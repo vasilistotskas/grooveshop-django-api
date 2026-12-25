@@ -191,7 +191,7 @@ class TestBackupsRetention:
 
         html = str(model_admin.legal_update_text(page))
 
-        assert html.count("<p>") == 12
+        assert html.count("<p>") == 16
         assert all(
             text[language] in html
             for text in (
@@ -217,6 +217,7 @@ class TestCheckoutReminders:
         assert (
             f"</ul></section>\n{PRIVACY_CHECKOUT_REMINDERS[language]}\n"
             f"{PRIVACY_QUIZ_REWARDS[language]}\n"
+            f"{PRIVACY_NEWSLETTER_CHOICE[language]}\n"
             '<section id="required-data">'
         ) in PRIVACY[language]
 
@@ -420,7 +421,7 @@ class TestAdminShowsEachParagraphOnce:
     def test_a_page_after_the_rewrite_sees_the_additions_alone(self, revision):
         html = self._shown(revision)
 
-        assert (html.count("<p>"), html.count("<section")) == (12, 2)
+        assert (html.count("<p>"), html.count("<section")) == (16, 4)
         assert all(
             PRIVACY_BACKUPS_RETENTION[language] in html
             for language in ("el", "en")

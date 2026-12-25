@@ -10,6 +10,12 @@ release. Rolling the API back to one that does not know `newsletter.campaign`
 answers those links `400`, so a release that has sent campaigns is fixed
 forward.
 
+A release that does not know `NewsletterCampaign.part` sends a campaign to its whole
+topic. Before rolling back past it, put the scheduled campaigns that have conditions
+back to draft, and send none of them until the newer release runs again. The same holds
+while the release that adds it rolls out: until its last older pod is gone, no campaign
+with conditions is sent or due.
+
 ## Models
 
 `NewsletterCampaign` (`src/newsletter/models.py`): `name` (staff only),
@@ -88,6 +94,11 @@ readers above and never beyond them. `{}` is the whole topic.
   on the order, or its account's. A guest who opened an account later is one
   customer, and so is one who wrote another address on an order.
 - *An address on two rows* is one reader, by the account's row, whose language counts.
+- *Whoever refused marketing they did not consent to* (`MARKETING_WITHOUT_CONSENT`:
+  the box at the checkout or the sign-up) meets no condition on purchases, "never
+  bought" included: article 21(2) and (3) of the GDPR end the choosing with the
+  marketing it is for. They still get what goes to the whole topic or by language. A
+  refusal after Send holds for whoever still waits (`audience.check`).
 - *Every write* is checked against the schema (`NewsletterCampaign.save`): no other
   key, no free query. "Never bought" beside a last purchase or a category is refused.
 - *When.* The page and the Send page count each condition alone and all together, and
@@ -99,10 +110,16 @@ readers above and never beyond them. `{}` is the whole topic.
   the campaign to more people.
 - *Privacy.* The basis is the store's legitimate interest (GDPR recital 47), since the
   consent to a newsletter was not asked for this, with the right to object of article
-  21(2); an unsubscribe ends it. The privacy policy says so and names every condition
-  (`page_config.legal_texts.PRIVACY_NEWSLETTER_CHOICE`, revision 15): a new key needs
-  a new revision. A category that reveals somebody's health (medicines) would need
-  explicit consent (article 9), and the field says not to choose one.
+  21(2); an unsubscribe ends it. The privacy policy says so, the right in a paragraph of
+  its own (article 21(4)), and names every condition
+  (`page_config.legal_texts.PRIVACY_NEWSLETTER_CHOICE`, revision 15): a new key needs a
+  new revision. The data export names the conditions a person was chosen by
+  (`newsletter.privacy`). A category that reveals what article 9 protects (health, sex
+  life, religion, politics and the rest) would need explicit consent: the field says not
+  to choose one, and nothing stops it.
+- *Cost.* The buyers are read in two plain queries for each condition and joined with the
+  readers in Python. As one query with an OR it passed the 30 s limit at 20,000 readers
+  and 200,000 orders.
 
 **The list** (`CampaignRecipient`) is written once, at Send: one row per mailbox
 (unique on campaign and address hash; the account's row where a guest's names

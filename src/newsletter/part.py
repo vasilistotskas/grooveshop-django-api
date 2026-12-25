@@ -61,6 +61,11 @@ class Part:
     #: They bought from this category, or one below it.
     category: int | None = None
 
+    @property
+    def by_purchases(self) -> bool:
+        """Whether it chooses by what they bought, or did not."""
+        return self != Part(language=self.language)
+
     @classmethod
     def read(cls, saved: dict[str, Any]) -> Part:
         """*saved* as conditions; raises ``ValidationError`` for anything

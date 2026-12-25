@@ -103,6 +103,7 @@ def test_one_mailbox_is_one_reader_by_the_accounts_row(topic):
     assert reader == audience.Reader(
         subscription_id=own.pk,
         address_hash=optout.address_hash("ada@example.test"),
+        mailbox="ada@example.test",
         language="el",
     )
 

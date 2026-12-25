@@ -25,7 +25,6 @@ a string to fail a refresh over.
 
 from __future__ import annotations
 
-import copy
 import re
 import unicodedata
 from collections import Counter
@@ -64,6 +63,7 @@ UUID_RE = re.compile(
 )
 # A shorter national number is too common a string to fail a refresh over.
 _MIN_PHONE_DIGITS = 8
+_NOT_DIGIT_RE = re.compile(r"\D+")
 _MIN_NAME_LENGTH = 7
 _MIN_NAME_PART = 3
 _CHUNK = 2000
@@ -92,6 +92,16 @@ def national_numbers(text: str) -> set[str]:
         if len(national) >= _MIN_PHONE_DIGITS:
             found.add(national)
     return found
+
+
+def _holds_any(text: str, endings: set[str]) -> bool:
+    """Whether the digits of ``text``, whatever stands between them, hold one
+    of ``endings`` (each ``_MIN_PHONE_DIGITS`` long)."""
+    digits = _NOT_DIGIT_RE.sub("", text)
+    return any(
+        digits[start : start + _MIN_PHONE_DIGITS] in endings
+        for start in range(len(digits) - _MIN_PHONE_DIGITS + 1)
+    )
 
 
 @dataclass
@@ -144,15 +154,29 @@ class Canaries:
         generated one are the same string) and for what staging keeps. Each
         value is read as the scan reads a column, so an address, a number
         or a name inside a longer value ("ΑΦΟΙ Παππά, info@…") counts too.
+
+        libphonenumber is asked only about a value holding the last digits of
+        a replaced number: there are several values for each row, nearly all
+        names and ids, and asking about each took most of this method's time.
+        One missed that way is still searched for, so it can only refuse a
+        run, never hide a leak.
         """
-        rest = copy.deepcopy(self)
+        rest = Canaries(
+            emails=set(self.emails),
+            phones=set(self.phones),
+            ips=set(self.ips),
+            names=set(self.names),
+            tokens=set(self.tokens),
+        )
+        endings = {phone[-_MIN_PHONE_DIGITS:] for phone in self.phones}
         for value in values:
             rest.emails -= {m.casefold() for m in EMAIL_RE.findall(value)}
             rest.ips -= set(_IPV4_RE.findall(value))
             rest.tokens.discard(value.strip().casefold())
-            for start, end in phone_spans(value):
-                rest.phones -= national_numbers(value[start:end])
-            rest.phones -= national_numbers(value)
+            if _holds_any(value, endings):
+                for start, end in phone_spans(value):
+                    rest.phones -= national_numbers(value[start:end])
+                rest.phones -= national_numbers(value)
             words = [_normalise_word(w) for w in _WORD_RE.findall(value)]
             for first, second in pairwise(words):
                 rest.names -= {f"{first} {second}", f"{second} {first}"}

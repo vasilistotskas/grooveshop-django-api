@@ -14,6 +14,7 @@ end and the shared schemas are untouched for the rest of the lane.
 from __future__ import annotations
 
 import json
+import time
 import uuid
 
 import pytest
@@ -34,7 +35,7 @@ from cart.factories.cart import CartFactory
 from cart.models import Cart
 from contact.models import Contact, Feedback
 from core.db.encrypted_fields import EncryptedCharField
-from devtools.anonymise import engine, guard, rules
+from devtools.anonymise import engine, guard, rules, scan
 from devtools.anonymise.credentials import arm_credentials
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCard
@@ -325,6 +326,31 @@ def test_a_value_no_rule_covers_fails_the_run_and_rolls_it_back(
 
     with tenant_context(tenant):
         assert UserAccount.objects.filter(email=leaked).exists()
+
+
+def test_the_run_outlasts_the_sessions_time_limits(
+    seeded, staging, monkeypatch
+):
+    """It computes between two queries, and runs one statement, for longer
+    than a session of the application may."""
+    find_kept = scan.Canaries.without
+
+    def slowly(canaries, values):
+        time.sleep(2)
+        with connection.cursor() as cursor:
+            cursor.execute("SELECT pg_sleep(2)")
+        return find_kept(canaries, values)
+
+    monkeypatch.setattr(scan.Canaries, "without", slowly)
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SET LOCAL statement_timeout = '1s';"
+            "SET LOCAL idle_in_transaction_session_timeout = '1s'"
+        )
+
+    call_command("staging_anonymise")
+
+    assert _scan_every_table(_needles()) == []
 
 
 def test_it_refuses_outside_staging(seeded, settings):

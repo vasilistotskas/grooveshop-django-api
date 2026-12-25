@@ -320,6 +320,35 @@ def test_a_kept_value_is_not_a_leak():
     assert canaries.names
 
 
+def test_only_a_value_that_can_hold_a_replaced_phone_is_parsed(monkeypatch):
+    """Every row adds values: parsing each one took longer than a session may
+    stay idle in its transaction."""
+    canaries = scan.Canaries()
+    canaries.add_phone("+357 99 123456")
+    canaries.add_phone("+30 691 234 5678")
+    parsed = []
+
+    def national_numbers(text):
+        parsed.append(text)
+        return read(text)
+
+    read = scan.national_numbers
+    monkeypatch.setattr(scan, "national_numbers", national_numbers)
+
+    rest = canaries.without(
+        {
+            "Μαρία Παπαδοπούλου",
+            "maria.papa.1029384756@staging.invalid",
+            "+306900000001",
+            "7a1f0c9e-4c1d-4b7a-9d0e-1f2a3b4c5d6e",
+            "tel. 99-12.34 56",
+        }
+    )
+
+    assert set(parsed) == {"99-12.34 56", "tel. 99-12.34 56"}
+    assert rest.phones == {"6912345678"}
+
+
 def test_a_three_word_name_is_found_by_its_adjacent_pair():
     canaries = scan.Canaries()
     canaries.add_name("Μαρία Άννα", "Παπαδοπούλου")

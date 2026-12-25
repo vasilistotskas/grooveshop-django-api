@@ -25,6 +25,10 @@ The command refuses to run unless `SYSTEM_ENV` is `staging`, and
 `devtools.anonymise.engine.anonymise_database` refuses again, so no caller can
 skip the check. Production's value is `production`.
 
+The run is one long transaction that computes between its queries, so it lifts
+the session's `statement_timeout` and `idle_in_transaction_session_timeout`
+(`src/settings/database.py`) for that transaction alone (`SET LOCAL`).
+
 ## No nightly dump on staging
 
 Staging is a refreshable clone, so its own `pg_dump` has nothing to protect.

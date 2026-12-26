@@ -133,6 +133,29 @@ def test_a_page_opened_before_somebody_elses_save_is_refused(client, campaign):
     assert _shape(campaign) == after_ada
 
 
+def test_a_subject_two_people_changed_stays_as_it_was_typed(client, campaign):
+    """The page is refused as a whole and says so alone: the subject has no
+    message of its own, nor the colleague's text in its box."""
+    address = url("change", campaign.pk) + "?language=en"
+    shown = shown_by(client, address)
+    ada = {**shown, **_post(campaign.topic, subject="Ada's")}
+    bob = {**shown, **_post(campaign.topic, subject="Bob's")}
+    assert client.post(address, ada).status_code == 302
+
+    for _press in range(2):
+        page = client.post(address, bob)
+        form = page.context["adminform"].form
+        assert list(form.errors) == ["__all__"]
+        [error] = form.non_field_errors()
+        assert "saved after you opened this page" in error
+        assert form["subject"].value() == "Bob's"
+        bob["_shown"] = form.shown()
+
+    campaign.refresh_from_db()
+    campaign.set_current_language("en")
+    assert campaign.subject == "Ada's"
+
+
 def test_a_block_left_out_is_removed_and_a_form_without_them_changes_none(
     client, campaign
 ):

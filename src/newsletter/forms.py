@@ -17,6 +17,7 @@ from unfold.widgets import (
     UnfoldAdminSelectWidget,
 )
 
+from admin.older_page import RefusedWholeForm
 from core.utils.i18n import active_language_code
 from newsletter.editor import SEEN, BlocksEditor, EditorWidget
 from newsletter.part import Part
@@ -68,7 +69,7 @@ def _day(label: Any, help_text: Any) -> forms.DateField:
     )
 
 
-class CampaignForm(TranslatableModelForm):
+class CampaignForm(RefusedWholeForm, TranslatableModelForm):
     part_language = forms.ChoiceField(
         label=_("Language they read"),
         required=False,
@@ -156,15 +157,18 @@ class CampaignForm(TranslatableModelForm):
             else ""
         )
 
-    def _clean_seen(self) -> None:
-        """Refuse a page opened before somebody else's save: its blocks would
-        take the place of theirs. The admin reads the campaign under its lock
+    def is_refused_whole(self) -> bool:
+        """A page opened before somebody else's save: its blocks would take
+        the place of theirs. The admin reads the campaign under its lock
         (``changeform_view``), so two saves at once are told apart too."""
-        if (
+        return (
             self.editor.is_posted
             and self.instance.pk is not None
             and self.data.get(SEEN) != self.instance.updated_at.isoformat()
-        ):
+        )
+
+    def _clean_seen(self) -> None:
+        if self.is_refused_whole():
             raise ValidationError(
                 gettext(
                     "The campaign was saved after you opened this page, by "

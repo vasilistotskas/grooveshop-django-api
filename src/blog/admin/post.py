@@ -28,6 +28,7 @@ from blog.admin.status import PUBLISH_STATUS_VARIANT, publish_state
 from blog.enum import BlogPostLevel
 from blog.models.comment import BlogComment
 from blog.models.post import BlogPost
+from blog.models.series import BlogSeries
 
 SEO_SCORE_VARIANT: dict[str, str] = {
     "poor": "danger",
@@ -229,6 +230,23 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
     )
 
     inlines = [BlogQuizQuestionInline, BlogCommentInline]
+
+    def lock_first(self, request, pk) -> None:
+        """The series' page saves the series and then its posts, and so does
+        ``BlogPost.place_in_series``."""
+        series = {
+            BlogPost.objects.filter(pk=pk)
+            .values_list("series_id", flat=True)
+            .first()
+        }
+        if (chosen := request.POST.get("series", "")).isdecimal():
+            series.add(int(chosen))
+        list(
+            BlogSeries.objects.select_for_update()
+            .filter(pk__in=series - {None})
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "body":

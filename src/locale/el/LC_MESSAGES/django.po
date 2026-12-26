@@ -12802,6 +12802,13 @@ msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει 
 msgid "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
 msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Το πεδίο δείχνει τι ισχύει τώρα, που μπορεί να άλλαξε όσο ήταν ανοιχτή η σελίδα, και από κάτω είναι όσα γράψατε. Αντιγράψτε από εκεί ό,τι χρειάζεστε ακόμα και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
 
+msgid "Nothing is saved yet. You chose to remove this file, but another one may have taken its place while the page was open. The page shows the file of now: choose to remove it again if it should still go. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Επιλέξατε να αφαιρεθεί αυτό το αρχείο, αλλά μπορεί να μπήκε άλλο στη θέση του όσο ήταν ανοιχτή η σελίδα. Η σελίδα δείχνει το τωρινό αρχείο: επιλέξτε ξανά την αφαίρεση αν πρέπει να φύγει κι αυτό. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+#, python-format
+msgid "Nothing is saved yet. You marked this row for deletion, but it changed while the page was open: %(what)s. It shows what it holds now: mark it again if it should still go. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Σημειώσατε αυτή τη γραμμή για διαγραφή, αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε: %(what)s. Δείχνει τι ισχύει τώρα: σημειώστε την ξανά αν πρέπει να διαγραφεί. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
 #, python-format
 msgid "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
 msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε «%(typed)s» και τώρα είναι «%(now)s». Το πεδίο δείχνει τι ισχύει τώρα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."

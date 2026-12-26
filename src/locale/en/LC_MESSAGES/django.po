@@ -12794,6 +12794,13 @@ msgstr "Nothing is changed. The AI app has to ask again if it should be made."
 msgid "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
 msgstr "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
 
+msgid "Nothing is saved yet. You chose to remove this file, but another one may have taken its place while the page was open. The page shows the file of now: choose to remove it again if it should still go. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You chose to remove this file, but another one may have taken its place while the page was open. The page shows the file of now: choose to remove it again if it should still go. Everything else you typed is still here."
+
+#, python-format
+msgid "Nothing is saved yet. You marked this row for deletion, but it changed while the page was open: %(what)s. It shows what it holds now: mark it again if it should still go. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You marked this row for deletion, but it changed while the page was open: %(what)s. It shows what it holds now: mark it again if it should still go. Everything else you typed is still here."
+
 #, python-format
 msgid "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
 msgstr "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."

@@ -21,8 +21,12 @@ added this: any value of it that is not the one of now is refused.
 ``admin.base.BaseModelAdmin`` puts this on every form, and holds the row from
 before it is read to the commit (``admin.mixins.RowLockedOnSaveAdmin``).
 
-Left alone: a file, whose box is empty until somebody chooses one, so that a
-page never posts an old one and a chosen one is always meant; and a hidden
+A box or a tick that takes something away is asked about once when what it
+takes away is not what the page showed: "Clear" beside a file that was
+replaced, and "Delete" of an inline's row that was rewritten.
+
+Left alone: a chosen file, which is always meant (the box is empty until
+somebody chooses one, so that a page never posts an old one); and a hidden
 box, which nobody edits and which holds what a form says of itself
 (``blog.admin.series.SeriesPartForm``).
 """
@@ -65,8 +69,12 @@ QUOTED = 100
 _TABLE_PARTS = {"col", "colgroup", "tbody", "td", "tfoot", "th", "thead"}
 #: White space that a page does not show.
 _AROUND_A_BLOCK = re.compile(
-    rf" ?(</?(?:{'|'.join(sorted(BLOCKS | _TABLE_PARTS))})\b[^>]*>) ?"
+    rf"\s*(</?(?:{'|'.join(sorted(BLOCKS | _TABLE_PARTS))})\b[^>]*>)\s*"
 )
+#: Where one paragraph ends and the next begins, white space included.
+_PARAGRAPH = re.compile(r"(?:\s*</?p>\s*)+")
+_EDITORS_NAME = {"b": "strong", "i": "em"}
+_BOLD_OR_ITALIC = re.compile(r"<(/?)(b|i)>")
 
 MOVED = _(
     "Nothing is saved yet. You wrote “%(typed)s”, but this changed to "
@@ -92,6 +100,19 @@ FILES_AGAIN = _(
     "Choose your new photos and files again: the browser does not keep them."
 )
 
+FILE_MOVED = _(
+    "Nothing is saved yet. You chose to remove this file, but another one may "
+    "have taken its place while the page was open. The page shows the file of "
+    "now: choose to remove it again if it should still go. Everything else "
+    "you typed is still here."
+)
+
+ROW_MOVED = _(
+    "Nothing is saved yet. You marked this row for deletion, but it changed "
+    "while the page was open: %(what)s. It shows what it holds now: mark it "
+    "again if it should still go. Everything else you typed is still here."
+)
+
 ROW_GONE = _(
     "Nothing is saved yet: this row was deleted while the page was open. "
     "Save again to leave it deleted. If you still need it, add it as a new "
@@ -109,6 +130,15 @@ def for_older_pages[Form: forms.BaseModelForm](form: type[Form]) -> type[Form]:
     )
 
 
+class RefusedWholeForm(forms.BaseModelForm):
+    """A form that can refuse an older page as a whole, for what no box of its
+    own holds. It then says so alone: what was typed stays in its box, to copy
+    from, and no box has a word of its own."""
+
+    def is_refused_whole(self) -> bool:
+        raise NotImplementedError
+
+
 class OlderPageForm(forms.BaseModelForm):
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -119,6 +149,11 @@ class OlderPageForm(forms.BaseModelForm):
         is_a_page = isinstance(self.data, QueryDict)
         #: Edited here and moved in the row: what was typed, by field.
         self._contested: dict[str, Posted] = {}
+        #: What the row holds is not what the page showed: the names of the
+        #: boxes and files.
+        self._moved: list[str] = []
+        #: Files to remove that are not the ones the page showed.
+        self._clears_another: list[str] = []
         #: Boxes nobody edited here.
         self._untouched: set[str] = set()
         #: An inline's row that was on the page and is there no more. Never
@@ -155,6 +190,8 @@ class OlderPageForm(forms.BaseModelForm):
                 # the row stays deleted.
                 holds = self._typed(holds)
             shown[bound.name] = _digest(bound.field, holds)
+        for bound in self._files():
+            shown[bound.name] = _digest(bound.field, _file_of(bound))
         return json.dumps(shown, separators=(",", ":")) if shown else ""
 
     def _what_the_page_says(self) -> dict[str, Any] | None:
@@ -178,6 +215,13 @@ class OlderPageForm(forms.BaseModelForm):
             ):
                 yield bound
 
+    def _files(self) -> Iterator[forms.BoundField]:
+        for bound in self:
+            if isinstance(bound.field, forms.FileField) and not (
+                bound.field.disabled
+            ):
+                yield bound
+
     def _now(self, bound: forms.BoundField) -> Posted:
         """What the row holds, as the box would post it."""
         return _posted(bound, bound.initial)
@@ -193,6 +237,11 @@ class OlderPageForm(forms.BaseModelForm):
         assert self._says is not None
         shown = self._says.get(bound.name)
         return shown is not None and shown != _digest(bound.field, typed)
+
+    def _has_moved(self, name: str, digest: str) -> bool:
+        """Whether the row no longer holds what the page showed."""
+        assert self._says is not None
+        return self._says.get(name, digest) != digest
 
     # --- The save ---------------------------------------------------------
 
@@ -210,8 +259,34 @@ class OlderPageForm(forms.BaseModelForm):
             elif self._says is not None and not self._is_edited(bound, typed):
                 self._untouched.add(bound.name)
                 self._post(now)
-            elif self._says is None or self._says[bound.name] != digest:
+            elif self._says is None or self._has_moved(bound.name, digest):
                 self._contested[bound.name] = typed
+            if (
+                bound.name in self._contested
+                if self._says is None
+                else self._has_moved(bound.name, digest)
+            ):
+                self._moved.append(bound.name)
+        for bound in self._files():
+            file = _file_of(bound)
+            digest = _digest(bound.field, file)
+            if self._says is not None and not self._has_moved(
+                bound.name, digest
+            ):
+                continue
+            if self._says is not None:
+                self._moved.append(bound.name)
+            if any(file.values()) and self._clears(bound):
+                self._clears_another.append(bound.name)
+
+    def _clears(self, bound: forms.BoundField) -> bool:
+        """Whether "Clear" is ticked beside the file, and no other chosen."""
+        widget = bound.field.widget
+        return (
+            isinstance(widget, forms.ClearableFileInput)
+            and widget.clear_checkbox_name(bound.html_name) in self.data
+            and bound.html_name not in self.files
+        )
 
     @cached_property
     def changed_data(self) -> list[str]:
@@ -224,15 +299,19 @@ class OlderPageForm(forms.BaseModelForm):
             name for name in super().changed_data if name not in self._untouched
         ]
 
-    def _post(self, values: Posted) -> None:
+    def _own_data(self) -> QueryDict:
         """The forms of a page that is saved share its data
         (``RowLockedOnSaveAdmin``), so a formset that reads the main form's
-        boxes reads these (``shipping.admin``)."""
+        boxes reads what is written here (``shipping.admin``)."""
         data = self.data
         assert isinstance(data, QueryDict)
         if not data._mutable:
             # The page is read, not saved: a campaign's preview.
             self.data = data = data.copy()
+        return data
+
+    def _post(self, values: Posted) -> None:
+        data = self._own_data()
         for name, value in values.items():
             data.setlist(name, value)
 
@@ -249,6 +328,13 @@ class OlderPageForm(forms.BaseModelForm):
 
     def _clean_fields(self) -> None:
         super()._clean_fields()
+        if isinstance(self, RefusedWholeForm) and self.is_refused_whole():
+            return
+        if self._moved and self.cleaned_data.get(DELETION_FIELD_NAME):
+            self._ask_about_the_deletion()
+            return
+        for name in self._clears_another:
+            self._ask_about_the_file(self[name])
         files_too = bool(self.files)
         for name, typed in self._contested.items():
             bound = self[name]
@@ -263,6 +349,25 @@ class OlderPageForm(forms.BaseModelForm):
             )
             files_too = False  # said once
             self._post(now)
+
+    def _ask_about_the_deletion(self) -> None:
+        for name in self._contested:
+            self.errors.pop(name, None)
+            self._post(self._now(self[name]))
+        del self.cleaned_data[DELETION_FIELD_NAME]
+        self._own_data().pop(self.add_prefix(DELETION_FIELD_NAME))
+        what = ", ".join(str(self[name].label) for name in self._moved)
+        self.add_error(
+            None, ValidationError(ROW_MOVED % {"what": what}, code="moved")
+        )
+
+    def _ask_about_the_file(self, bound: forms.BoundField) -> None:
+        widget = bound.field.widget
+        assert isinstance(widget, forms.ClearableFileInput)
+        self._own_data().pop(widget.clear_checkbox_name(bound.html_name))
+        # The widget keeps the tick it read.
+        widget.checked = False
+        self.add_error(bound.name, ValidationError(FILE_MOVED, code="moved"))
 
     def _holds_it_already(self, bound: forms.BoundField, now: Posted) -> bool:
         """Whether the row holds what was typed, as the form reads it (``12``
@@ -297,6 +402,11 @@ class OlderPageForm(forms.BaseModelForm):
         return ValidationError(
             [ValidationError(message, code="moved") for message in messages]
         )
+
+
+def _file_of(bound: forms.BoundField) -> Posted:
+    name = getattr(bound.initial, "name", None)
+    return {bound.html_name: [name] if name else []}
 
 
 def _posted(bound: forms.BoundField, value: Any) -> Posted:
@@ -347,7 +457,8 @@ def _chosen(widget: forms.Widget, values: list[str]) -> list[str]:
     ):
         return values
     offered = [
-        str(key or "") for key, _label in flatten_choices(widget.choices)
+        "" if key is None else str(key)
+        for key, _label in flatten_choices(widget.choices)
     ]
     return values if set(values) & set(offered) else offered[:1]
 
@@ -366,10 +477,15 @@ def _digest(field: forms.Field, posted: Posted) -> str:
 
 def _plain(field: forms.Field, value: str) -> str:
     if _is_rich(field):
-        # The editor writes the markup anew as the page opens: its spaces,
-        # and a line for each block.
+        # The editor writes the markup anew as the page opens: its spaces, a
+        # line for each block, a paragraph around a text that has none, and
+        # its own names for bold and italics. What is said stays the same.
         text = " ".join(sanitize_html(value).replace("&nbsp;", " ").split())
-        return _AROUND_A_BLOCK.sub(r"\1", text)
+        text = _BOLD_OR_ITALIC.sub(
+            lambda tag: f"<{tag[1]}{_EDITORS_NAME[tag[2]]}>", text
+        )
+        text = _PARAGRAPH.sub("\n", text)
+        return _AROUND_A_BLOCK.sub(r"\1", text).strip()
     if isinstance(field, forms.JSONField):
         # So does the form that edits a JSON value by its schema.
         try:

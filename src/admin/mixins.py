@@ -90,9 +90,16 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
     writes meanwhile waits, or is what the form reads and judges
     (``admin.older_page``).
 
+    A write elsewhere that takes another lock before this row's is named in
+    ``lock_first``: taken the other way round, two saves at once would each
+    wait for the other.
+
     ``no_key``: a row that only refers to this one (an order line, an
     accepted text) is written without waiting.
     """
+
+    def lock_first(self, request: HttpRequest, pk: str) -> None:
+        """Take the locks that the row's other writers take before its own."""
 
     @contextmanager
     def row_locked(
@@ -101,9 +108,11 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
         # The forms write in it what a page opened now would post.
         request.POST = request.POST.copy()
         with transaction.atomic():
+            pk = unquote(object_id)
             try:
+                self.lock_first(request, pk)
                 self.model._base_manager.select_for_update(no_key=True).filter(
-                    pk=unquote(object_id)
+                    pk=pk
                 ).first()
             except ValueError, ValidationError:
                 pass  # a malformed key: ``get_object`` answers "not found"

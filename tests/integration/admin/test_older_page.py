@@ -6,6 +6,8 @@ as a browser posts it, with its own edits.
 
 from __future__ import annotations
 
+import json
+import re
 from decimal import Decimal
 
 import pytest
@@ -15,11 +17,21 @@ from django.urls import reverse
 from django.utils.translation import override
 from djmoney.money import Money
 from extra_settings.models import Setting
+from measurement.measures import Weight
 
-from admin.older_page import MOVED, NOT_KNOWN, ROW_GONE, TEXT_MOVED
+from admin.older_page import (
+    FILE_MOVED,
+    MOVED,
+    NOT_KNOWN,
+    ROW_GONE,
+    ROW_MOVED,
+    TEXT_MOVED,
+)
 from blog.factories.tag import BlogTagFactory
 from blog.models.tag import BlogTag
 from country.factories import CountryFactory
+from pay_way.factories import PayWayFactory
+from pay_way.models import PayWay
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.models.highlight import ProductHighlight
@@ -28,8 +40,12 @@ from promotion.factories.promotion import PromotionFactory
 from region.factories import RegionFactory
 from shipping.factories import ShippingRateFactory, ShippingZoneFactory
 from shipping.models import ShippingProvider
+from shipping_acs.enum.cod_payment_way import AcsCodPaymentWay
+from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.models import AcsShipment
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.admin_forms import browser_posts
+from tests.utils.staff import store_tenant
 from user.factories import UserAccountFactory
 from vat.factories import VatFactory
 
@@ -223,7 +239,104 @@ def test_a_space_typed_in_a_sentence_is_an_edit(client, product):
     assert entry.get_change_message() == "Changed Description."
 
 
+def test_a_choice_stored_as_zero_is_a_choice(client):
+    """Cash is 0, beside an empty line."""
+    shipment = AcsShipmentFactory(cod_payment_way=AcsCodPaymentWay.CASH)
+    posts = _open(client, shipment)
+
+    cleared = _save(client, shipment, posts, cod_payment_way="")
+
+    assert cleared.status_code == 302
+    shipment.refresh_from_db()
+    assert shipment.cod_payment_way is None
+
+    posts = _open(client, shipment)
+    AcsShipment.objects.filter(pk=shipment.pk).update(
+        cod_payment_way=AcsCodPaymentWay.CASH
+    )
+    response = _save(client, shipment, posts, cod_payment_way="1")
+
+    assert _errors(response) == {
+        "cod_payment_way": [MOVED % {"typed": "Card", "now": "Cash"}]
+    }
+    assert _save(client, shipment, posts).status_code == 302
+    shipment.refresh_from_db()
+    assert shipment.cod_payment_way == AcsCodPaymentWay.CASH
+
+
+def test_a_size_typed_back_to_what_the_page_first_showed_is_an_edit(
+    client, product
+):
+    """The weight's column has a default that is a callable, so Django keeps
+    a hidden copy of what the box showed, and would compare with that."""
+    product.weight = Weight(kg=1)
+    product.save()
+    posts = _open(client, product)
+    unit = posts["weight_1"][0]
+    first = posts["weight_0"][0]
+    product.weight = Weight(kg=2)
+    product.save()
+    refused = _save(client, product, posts, weight_0="3")
+    assert list(_errors(refused)) == ["weight"]
+    again = browser_posts(refused)
+    assert again["weight_1"] == [unit]
+
+    response = _save(client, product, again, weight_0=first)
+
+    assert response.status_code == 302
+    product.refresh_from_db()
+    assert product.weight == Weight(kg=1)
+    entry = LogEntry.objects.filter(object_id=str(product.pk)).latest("pk")
+    assert entry.get_change_message() == "Changed Weight."
+
+
 # --- Texts ----------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("stored", "editor"),
+    [
+        ("Plain & simple.", "<p>Plain &amp; simple.</p>"),
+        ("One<br>two", "<p>One<br>two</p>"),
+        (
+            "Start<h2>Title</h2>end",
+            "<p>Start</p>\r\n<h2>Title</h2>\r\n<p>end</p>",
+        ),
+        (
+            "<b>Bold</b> and <i>slanted</i>",
+            "<p><strong>Bold</strong> and <em>slanted</em></p>",
+        ),
+    ],
+)
+def test_a_text_the_editor_put_in_a_paragraph_is_untouched(
+    client, product, stored, editor
+):
+    """It does so as the page opens: a colleague's text stays."""
+    product.set_current_language("el")
+    product.description = stored
+    product.save()
+    posts = _open(client, product)
+    product.description = "Hers"
+    product.save()
+
+    response = _save(client, product, posts, description=editor, gtin="")
+
+    assert response.status_code == 302
+    kept = product.translations.get(language_code="el")
+    assert kept.description == "Hers"
+
+
+def test_one_paragraph_made_of_two_is_an_edit(client, product):
+    product.set_current_language("el")
+    product.description = "<p>One.</p><p>Two.</p>"
+    product.save()
+    posts = _open(client, product)
+
+    response = _save(client, product, posts, description="<p>One.Two.</p>")
+
+    assert response.status_code == 302
+    entry = LogEntry.objects.filter(object_id=str(product.pk)).latest("pk")
+    assert entry.get_change_message() == "Changed Description."
 
 
 def test_a_long_text_is_shown_whole_to_copy_from(client, product):
@@ -387,13 +500,7 @@ def test_a_row_a_colleague_deleted_does_not_hold_the_page_up(client, product):
 def test_an_edit_of_a_row_a_colleague_deleted_is_refused_once(client, product):
     first, *_others = _with_highlights(product)
     posts = _open(client, product)
-    [at] = [
-        name.removesuffix("-id")
-        for name, values in posts.items()
-        if name.startswith("highlights-")
-        and name.endswith("-id")
-        and values == [str(first.pk)]
-    ]
+    at = _row_of(posts, "highlights", first.pk)
     first.delete()
 
     refused = client.post(
@@ -421,6 +528,91 @@ def test_an_edit_of_a_row_a_colleague_deleted_is_refused_once(client, product):
 
     assert client.post(_page_of(product), again).status_code == 302
     assert _texts(product) == ["Three", "Two"]
+
+
+def _row_of(posts, prefix: str, pk: int) -> str:
+    [at] = [
+        name.removesuffix("-id")
+        for name, values in posts.items()
+        if name.startswith(f"{prefix}-")
+        and name.endswith("-id")
+        and values == [str(pk)]
+    ]
+    return at
+
+
+def test_deleting_a_row_a_colleague_rewrote_is_asked_about_once(
+    client, product
+):
+    first, second, _third = _with_highlights(product)
+    posts = _open(client, product)
+    one, two = (_row_of(posts, "highlights", row.pk) for row in (first, second))
+    with override("el"):
+        first.text = "Hers"
+        first.save()
+
+    marked = {**posts, f"{one}-DELETE": "on", f"{two}-DELETE": "on"}
+    refused = client.post(_page_of(product), marked)
+
+    assert refused.status_code == 200
+    assert _texts(product) == ["Hers", "Three", "Two"]
+    [rows] = [
+        inline.formset
+        for inline in refused.context["inline_admin_formsets"]
+        if inline.formset.prefix == "highlights"
+    ]
+    [row] = [form for form in rows.initial_forms if form.prefix == one]
+    assert row.non_field_errors() == [
+        ROW_MOVED % {"what": str(row["text"].label)}
+    ]
+    again = browser_posts(refused)
+    assert again[f"{one}-text"] == ["Hers"]
+    # The row nobody rewrote is still marked, this one is not.
+    assert f"{two}-DELETE" in again
+    assert f"{one}-DELETE" not in again
+
+    again[f"{one}-DELETE"] = ["on"]
+    assert client.post(_page_of(product), again).status_code == 302
+    assert _texts(product) == ["Three"]
+
+
+# --- Files -------------------------------------------------------------------
+
+
+def test_removing_a_picture_a_colleague_replaced_is_asked_about_once(client):
+    pay_way = PayWayFactory()
+    PayWay.objects.filter(pk=pay_way.pk).update(icon="uploads/old.png")
+    posts = _open(client, pay_way)
+    PayWay.objects.filter(pk=pay_way.pk).update(icon="uploads/hers.png")
+
+    refused = _save(client, pay_way, posts, **{"icon-clear": "on"})
+
+    assert _errors(refused) == {"icon": [str(FILE_MOVED)]}
+    pay_way.refresh_from_db()
+    assert pay_way.icon.name == "uploads/hers.png"
+    again = browser_posts(refused)
+    assert "icon-clear" not in again
+
+    # Untouched it stays; ticked again, it is the new one that goes.
+    assert _save(client, pay_way, again).status_code == 302
+    pay_way.refresh_from_db()
+    assert pay_way.icon.name == "uploads/hers.png"
+    cleared = _save(client, pay_way, again, **{"icon-clear": "on"})
+    assert cleared.status_code == 302
+    pay_way.refresh_from_db()
+    assert not pay_way.icon
+
+
+def test_a_picture_nobody_replaced_is_removed_at_once(client):
+    pay_way = PayWayFactory()
+    PayWay.objects.filter(pk=pay_way.pk).update(icon="uploads/old.png")
+    posts = _open(client, pay_way)
+
+    response = _save(client, pay_way, posts, **{"icon-clear": "on"})
+
+    assert response.status_code == 302
+    pay_way.refresh_from_db()
+    assert not pay_way.icon
 
 
 # --- What the page says ------------------------------------------------------
@@ -501,6 +693,34 @@ def test_a_new_row_is_checked_whatever_the_page_says(client, prefix):
         assert not Product.objects.exists()
 
 
+def test_the_page_says_nothing_of_a_saved_key(client):
+    """Its box is empty whether one is saved or not, and so is what the page
+    says of it."""
+    tenant = store_tenant("older_page_key")
+    without = json.loads(_open(client, tenant)["_shown"][0])
+    tenant.ai_api_key = "sk-a-saved-key"
+    tenant.save()
+
+    page = client.get(_page_of(tenant))
+    with_one = json.loads(browser_posts(page)["_shown"][0])
+
+    assert with_one["ai_api_key"] == without["ai_api_key"]
+    assert "sk-a-saved-key" not in page.content.decode()
+
+
+def test_the_boxes_of_a_price_name_what_refused_it(client, product):
+    """As one box does, for who hears the page instead of seeing it."""
+    page = client.post(
+        _page_of(product), {**_open(client, product), "price_0": "x"}
+    ).content.decode()
+
+    for box in ("price_0", "price_1"):
+        [tag] = re.findall(rf'<(?:input|select)[^>]*name="{box}"[^>]*>', page)
+        assert 'aria-invalid="true"' in tag
+        assert "id_price_error" in tag
+    assert 'id="id_price_error"' in page
+
+
 # --- Other kinds of page -----------------------------------------------------
 
 
@@ -513,6 +733,22 @@ def test_a_setting_two_people_change(client):
     response = _save(client, setting, posts, **{box: 20})
 
     assert _errors(response) == {box: [MOVED % {"typed": "20", "now": "30"}]}
+
+
+def test_a_json_box_written_anew_is_untouched(client):
+    """The form that edits a value by its schema writes its keys in an order
+    and with spaces of its own."""
+    provider = ShippingProvider.objects.get(code="flat_rate")
+    provider.metadata = {"a": 1, "b": [2]}
+    provider.save()
+    posts = _open(client, provider)
+    ShippingProvider.objects.filter(pk=provider.pk).update(metadata={"hers": 1})
+
+    response = _save(client, provider, posts, metadata='{"b":[2],\r\n"a":1}')
+
+    assert response.status_code == 302
+    provider.refresh_from_db()
+    assert provider.metadata == {"hers": 1}
 
 
 def test_a_lists_untouched_cell_leaves_a_colleagues_change(client):

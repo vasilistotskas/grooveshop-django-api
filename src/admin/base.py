@@ -19,6 +19,7 @@ from __future__ import annotations
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
+from django.forms import MultiWidget
 from djmoney.models.fields import MoneyField
 from parler.admin import (
     TranslatableAdmin,
@@ -276,7 +277,13 @@ class BaseModelAdmin(
                 widget=UnfoldAdminJSONSchemaWidget,
                 **kwargs,
             )
-        return super().formfield_for_dbfield(db_field, request, **kwargs)
+        field = super().formfield_for_dbfield(db_field, request, **kwargs)
+        if field is not None and isinstance(field.widget, MultiWidget):
+            # Django names the help and the refusal of a price or a date on
+            # the fieldset around its boxes. Unfold draws none, so the boxes
+            # name them, as one box does.
+            field.widget.use_fieldset = False
+        return field
 
     def get_list_filter(self, request):
         """Every plain field name in ``list_filter`` as its Unfold filter

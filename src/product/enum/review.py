@@ -19,3 +19,9 @@ class RateEnum(models.IntegerChoices):
     EIGHT = 8, _("Eight")
     NINE = 9, _("Nine")
     TEN = 10, _("Ten")
+
+    @property
+    def stars(self) -> str:
+        """The rate on the five-star scale shoppers see ("4.5/5"): it runs 1
+        to 10 (half stars), so the stars are half of it."""
+        return f"{self.value / 2:g}/5"

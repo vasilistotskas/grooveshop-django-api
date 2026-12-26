@@ -389,6 +389,41 @@ class TestDailyLimit:
         assert [len(to) for to in resend.recipients()] == [2, 2, 1]
         assert sent == ["14 12:00", "15 10:00", "16 10:00"]
 
+    @pytest.mark.parametrize(
+        ("starts", "sent_first"),
+        [
+            # The store's midnight has passed and UTC's has not.
+            (datetime(2026, 3, 13, 22, 30, tzinfo=UTC), "14 00:30"),
+            # Both have, and it is not ten yet.
+            (datetime(2026, 3, 14, 2, 19, tzinfo=UTC), "14 04:19"),
+            (datetime(2026, 3, 14, 21, 59, tzinfo=UTC), "14 23:59"),
+        ],
+    )
+    def test_the_last_day_promised_is_the_last_day_sent(
+        self, topic, sender, resend, clock, starts, sent_first
+    ):
+        """What went out before ten took that day's room: ten o'clock of the
+        same morning has none left."""
+        clock.now = starts
+        promised = daily.last_batch_at(5, starts)
+        sent = []
+        resend.during = lambda: sent.append(timezone.localtime(clock.now))
+        campaign = started(topic, sender)
+        run(campaign)
+        assert run(campaign) == "day's limit reached"
+        campaign.refresh_from_db()
+        waits_until = daily.waits_until(campaign, clock.now)
+
+        finish(campaign, clock)
+
+        assert [at.strftime("%d %H:%M") for at in sent] == [
+            sent_first,
+            "15 10:00",
+            "16 10:00",
+        ]
+        assert promised == sent[-1]
+        assert waits_until == sent[1]
+
     def test_neither_athens_nor_utcs_day_passes_the_limit(
         self, topic, sender, resend, clock
     ):

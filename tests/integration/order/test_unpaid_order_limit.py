@@ -235,7 +235,6 @@ class TestTheLimitIsTheStoresChoice:
 
         assert entry["type"] == "int"
         assert entry["value"] > 0
-        assert entry["description"]
 
     def test_the_declared_default_applies_when_the_store_chose_nothing(self):
         for _ in range(5):

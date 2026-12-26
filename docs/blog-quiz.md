@@ -62,7 +62,7 @@ It is plain text that says when it applies, not a generated block, so it ships i
 the release that adds the setting and stays true for the rows kept after a store
 stops giving points. `page_config` migration 0048 adds it to every page still on
 the platform's text, before the setting can be turned on. A store that wrote its
-own policy is shown the section in the admin, and the setting's description says
+own policy is shown the section in the admin, and the setting's text says
 so.
 
 The data export lists the completions (`blog_quiz_rewards`). Erasing the account

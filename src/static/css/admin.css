@@ -53,6 +53,163 @@ html {
   scroll-padding-bottom: 5rem;
 }
 
+/* The store settings by subject
+   (admin/extra_settings/setting/change_list.html). A row's whole surface
+   opens its setting: the name's link is stretched over it. */
+.settings-list {
+  background: var(--color-white);
+  border: 1px solid var(--color-base-200);
+  border-radius: var(--border-radius, 0.625rem);
+  overflow: hidden;
+}
+
+.dark .settings-list {
+  background: var(--color-base-900);
+  border-color: var(--color-base-800);
+}
+
+.setting-subject + .setting-subject,
+.setting-subject li {
+  border-top: 1px solid var(--color-base-200);
+}
+
+.dark .setting-subject + .setting-subject,
+.dark .setting-subject li {
+  border-color: var(--color-base-800);
+}
+
+.setting-subject summary {
+  align-items: center;
+  cursor: pointer;
+  display: flex;
+  gap: 0.5rem;
+  list-style: none;
+  min-height: 3rem;
+  padding: 0.5rem 1rem;
+}
+
+.setting-subject summary::-webkit-details-marker {
+  display: none;
+}
+
+.setting-subject summary:hover {
+  background: var(--color-base-50);
+}
+
+.dark .setting-subject summary:hover {
+  background: color-mix(in oklch, var(--color-white) 4%, transparent);
+}
+
+.setting-subject summary h2 {
+  color: var(--color-font-important-light);
+  flex: 1;
+  font-weight: 600;
+}
+
+.dark .setting-subject summary h2 {
+  color: var(--color-font-important-dark);
+}
+
+.setting-subject summary .setting-chevron {
+  transition: transform 0.15s;
+}
+
+.setting-subject[open] summary .setting-chevron {
+  transform: rotate(90deg);
+}
+
+.setting-subject li {
+  padding: 0.75rem 1rem;
+  position: relative;
+}
+
+@media (min-width: 640px) {
+  .setting-subject li {
+    padding-inline-start: 2.75rem;
+  }
+}
+
+.setting-subject li:hover {
+  background: var(--color-base-50);
+}
+
+.dark .setting-subject li:hover {
+  background: color-mix(in oklch, var(--color-white) 4%, transparent);
+}
+
+.setting-head {
+  align-items: baseline;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  justify-content: space-between;
+}
+
+.setting-head a {
+  color: var(--color-font-important-light);
+  font-weight: 600;
+}
+
+.dark .setting-head a {
+  color: var(--color-font-important-dark);
+}
+
+.setting-head a::after {
+  content: "";
+  inset: 0;
+  position: absolute;
+}
+
+.setting-value {
+  color: var(--color-font-important-light);
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.dark .setting-value {
+  color: var(--color-font-important-dark);
+}
+
+.setting-count,
+.setting-value.is-off,
+.setting-code {
+  color: var(--color-font-subtle-light);
+}
+
+.dark .setting-count,
+.dark .setting-value.is-off,
+.dark .setting-code {
+  color: var(--color-font-subtle-dark);
+}
+
+.setting-subject li p {
+  margin-block: 0.25rem;
+  max-width: 48rem;
+}
+
+/* The name the code knows a setting by, for whoever has to quote it. */
+.setting-code {
+  display: block;
+  font-size: 0.6875rem;
+  overflow-wrap: anywhere;
+}
+
+pre.setting-example {
+  background: var(--color-base-50);
+  border: 1px solid var(--color-base-200);
+  border-radius: 0.5rem;
+  font-size: 0.75rem;
+  margin-block: 0.5rem;
+  overflow-wrap: anywhere;
+  padding: 0.75rem;
+  white-space: pre-wrap;
+}
+
+.dark pre.setting-example {
+  background: var(--color-base-800);
+  border-color: var(--color-base-700);
+}
+
 /* "Ship" on an order: the courier's name is asked only for one that is not in
    the list (order.admin.next_step_forms). */
 #dialog-form:has(select[name="courier"]):not(:has(select[name="courier"] option[value="another"]:checked))

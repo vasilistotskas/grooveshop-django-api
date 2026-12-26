@@ -36,7 +36,7 @@ from core.utils.i18n import store_language
 from core.utils.translations import translation_rows
 from product import review_answers
 from product.admin.filters import ReviewStatusFilter
-from product.enum.review import ReviewStatus
+from product.enum.review import RateEnum, ReviewStatus
 from product.models.image import ProductImage
 from product.models.review import ProductReview
 from product.models.review_answer import ANSWER_MAX_LENGTH, ReviewAnswer
@@ -274,6 +274,15 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
         if not comment:
             return _("No comment")
         return Truncator(comment).chars(COMMENT_EXCERPT_CHARS)
+
+    def formfield_for_choice_field(self, db_field, request, **kwargs):
+        """The rating reads in the form as it does in the list: 4.5/5."""
+        if db_field.name == "rate":
+            kwargs["choices"] = [
+                ("", _("Select value")),
+                *((rate.value, rate.stars) for rate in RateEnum),
+            ]
+        return super().formfield_for_choice_field(db_field, request, **kwargs)
 
     @admin.display(description=_("Rating"), ordering="rate")
     def rating_display(self, obj):

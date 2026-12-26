@@ -195,6 +195,8 @@ UNFOLD = {
     "SCRIPTS": [
         lambda request: static("admin/js/tinymce_save_sync.js"),
         lambda request: static("admin/js/button_names.js"),
+        # The amounts of a chart, as the rest of the admin writes them.
+        lambda request: static("admin/js/chart_money.js"),
     ],
     # Built per request (src/admin/navigation.py): each entry is listed only
     # for a user its admin page would open for, and only while the

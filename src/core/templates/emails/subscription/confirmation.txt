@@ -12,7 +12,7 @@
 
 {% trans "SUBSCRIPTION DETAILS" %}
 --------------------------------------------------------------------------------
-{% trans "Topic" %}:         {{ topic.name }}
+{% trans "Topic" context "email to a subscriber" %}:         {{ topic.name }}
 {% trans "Category" %}:      {{ topic.get_category_display }}
 {% trans "Requested On" %}:  {{ subscription.subscribed_at|date:"SHORT_DATE_FORMAT" }}
 

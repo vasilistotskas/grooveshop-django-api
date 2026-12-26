@@ -562,18 +562,20 @@ The catalogue declares, for the theme document, the pairs of colours that must
 keep a WCAG 2.2 contrast (`documentKinds.theme.contrast`): `{id, foreground,
 background, min, severity, label}`, each side an RFC 6901 pointer into the theme's
 root settings, a literal `#RRGGBB`, or a colour as the page draws it mixed,
-`{mix, toward, percent}` (CSS `color-mix(in oklab, <mix>, <toward>
-<percent>%)`, the dark accent as text). A colour the theme may leave unset (the
-ground of its bands, their ink) is `{pointer, fallback}`, alone or in a mix: the
-colour at `pointer`, or, where the theme holds none, `fallback`, a pointer or a
-literal: what the store's design paints then. `label` is the rule's name in every
-language of `settings.LANGUAGES` (`{"el": ..., "en": ...}`). The catalogue is
-the one place a rule is named: the editor's theme panel and Publish dialog read
-the same `label`. A rule's other keys (the editor's `fix`) are not read. The
-theme stores its colour scales, so the rules read stored colours; the one
-colour derived is a mix, `contrast.mix_oklab` (OKLab with CSS Color 4's
-matrices, clipped to sRGB, rounded to 8 bits), the storefront's `mixOklab`
-held to the same `mixes` vectors.
+`{mix, toward, percent}` with an optional `space` (`"oklab"`, the default, or
+`"srgb"`): CSS `color-mix(in <space>, <mix>, <toward> <percent>%)` (the dark
+accent as text in OKLab, the soft tint in sRGB). A colour the theme may leave
+unset (the ground of its bands, their ink) is `{pointer, fallback}`, alone or
+in a mix: the colour at `pointer`, or, where the theme holds none, `fallback`,
+a pointer or a literal: what the store's design paints then. `label` is the
+rule's name in every language of `settings.LANGUAGES` (`{"el": ..., "en": ...}`).
+The catalogue is the one place a rule is named: the editor's theme panel and
+Publish dialog read the same `label`. A rule's other keys (the editor's `fix`)
+are not read. The theme stores its colour scales, so the rules read stored
+colours; the one colour derived is a mix, `contrast.mix_oklab` (OKLab with CSS
+Color 4's matrices, clipped to sRGB, rounded to 8 bits) or `contrast.mix_srgb`
+(sRGB channels interpolated and rounded half up to 8 bits), held to the same
+`mixes` vectors as the storefront.
 
 - **Saving never refuses for contrast.** The editor shows every rule.
 - **A release blocks on the `error` rules** (`validation.check_before_release`,

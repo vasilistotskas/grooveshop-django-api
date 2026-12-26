@@ -7,10 +7,12 @@ colours that must keep a contrast (``documentKinds.theme.contrast``):
 
 Each side is an RFC 6901 pointer into the theme's root settings
 (``/colors/light/neutral/scale/700``), a literal ``#RRGGBB``, or a colour as
-the page draws it mixed, ``{mix, toward, percent}``: CSS ``color-mix(in
-oklab, <mix>, <toward> <percent>%)`` of two such colours (the dark accent as
-text), which :func:`mix_oklab` computes as the storefront's ``mixOklab``
-does. A colour the theme may leave unset is ``{pointer, fallback}``, alone or
+the page draws it mixed, ``{mix, toward, percent}`` with an optional
+``space`` (``"oklab"``, the default, or ``"srgb"``): CSS ``color-mix(in
+<space>, <mix>, <toward> <percent>%)`` of two such colours (the dark accent
+as text in OKLab, the soft tint in sRGB), which :func:`mix_oklab` and
+:func:`mix_srgb` compute as the storefront's ``mixOklab`` and ``mixToward``
+do. A colour the theme may leave unset is ``{pointer, fallback}``, alone or
 in a mix: the colour at the pointer, or, where the theme holds none, the
 ``fallback`` (a pointer or a literal), what the store's design paints then. A
 rule of
@@ -35,7 +37,7 @@ import math
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 from django.conf import settings
 
@@ -44,6 +46,8 @@ from builder import pointers
 HEX = re.compile(r"^#[0-9a-fA-F]{6}$")
 RULE_ID = re.compile(r"^[a-z][a-z0-9-]*$")
 SEVERITIES = ("error", "warning")
+MixSpace = Literal["oklab", "srgb"]
+_MIX_KEYS = frozenset({"mix", "toward", "percent", "space"})
 #: Where a rule is reported when neither of its sides is a pointer.
 DOCUMENT_SETTINGS = "/settings"
 
@@ -68,11 +72,12 @@ Colour = str | OptionalColour
 
 @dataclass(frozen=True, slots=True)
 class Mix:
-    """``color-mix(in oklab, <mix>, <toward> <percent>%)``."""
+    """``color-mix(in <space>, <mix>, <toward> <percent>%)``."""
 
     mix: Colour
     toward: Colour
     percent: float
+    space: MixSpace = "oklab"
 
     @property
     def pointer(self) -> str | None:
@@ -152,14 +157,25 @@ def _parse_colour(raw: Any) -> Colour:
     raise ValueError(f"invalid contrast colour {raw!r}")
 
 
+def _parse_space(raw: Any) -> MixSpace:
+    if raw == "oklab":
+        return "oklab"
+    if raw == "srgb":
+        return "srgb"
+    raise ValueError(f"invalid contrast mix space {raw!r}")
+
+
 def _parse_side(raw: Any) -> Side:
     """A colour or a mix of two; anything else is a malformed rule."""
     if not (isinstance(raw, dict) and "mix" in raw):
         return _parse_colour(raw)
+    if not set(raw) <= _MIX_KEYS:
+        raise ValueError(f"invalid contrast mix {raw!r}")
     side = Mix(
         mix=_parse_colour(raw["mix"]),
         toward=_parse_colour(raw["toward"]),
         percent=float(raw["percent"]),
+        space=_parse_space(raw["space"]) if "space" in raw else "oklab",
     )
     if not 0 <= side.percent <= 100:
         raise ValueError(f"invalid contrast mix {raw!r}")
@@ -239,14 +255,16 @@ def text_on(fill: str, own: str = WHITE) -> str:
     return next((c for c in (own, WHITE, INK) if reads(c, fill)), BLACK)
 
 
-def _mix(color: str, toward: str, percent: int) -> str:
-    """*color* moved *percent* of the way to *toward* in sRGB:
-    ``mixToward`` of the storefront's ``shared/theme/compile.ts``."""
+def mix_srgb(first: str, second: str, percent: float) -> str:
+    """``color-mix(in srgb, <first>, <second> <percent>%)`` of two
+    ``#RRGGBB`` colours as ``#rrggbb``: each channel interpolated in sRGB
+    and rounded half up to 8 bits, as ``mixToward`` of the storefront's
+    ``shared/theme/compile.ts``."""
     return "#" + "".join(
         # Half up, as JavaScript's Math.round.
         f"{math.floor(a * (100 - percent) / 100 + b * percent / 100 + 0.5):02x}"
         for a, b in (
-            (int(color[i : i + 2], 16), int(toward[i : i + 2], 16))
+            (int(first[i : i + 2], 16), int(second[i : i + 2], 16))
             for i in (1, 3, 5)
         )
     )
@@ -269,9 +287,9 @@ def hover_of(fill: str, label: str, own: str) -> str:
         return own
     away, toward = (BLACK, WHITE) if luminance(label) > 0.5 else (WHITE, BLACK)
     for percent in range(15, 51):
-        if shows(further := _mix(fill, away, percent)):
+        if shows(further := mix_srgb(fill, away, percent)):
             return further
-    return _mix(fill, toward, 15)
+    return mix_srgb(fill, toward, 15)
 
 
 def as_text(color: str, ground: str) -> str:
@@ -286,7 +304,7 @@ def as_text(color: str, ground: str) -> str:
         (
             moved
             for percent in range(20, 100)
-            if reads(moved := _mix(color, toward, percent), ground)
+            if reads(moved := mix_srgb(color, toward, percent), ground)
         ),
         toward,
     )
@@ -377,7 +395,8 @@ def format_ratio(value: float) -> str:
 def color_of(side: Side, settings: Any) -> str:
     """The colour a rule's side names (a mix: as the page draws it)."""
     if isinstance(side, Mix):
-        return mix_oklab(
+        mixer = mix_srgb if side.space == "srgb" else mix_oklab
+        return mixer(
             color_of(side.mix, settings),
             color_of(side.toward, settings),
             side.percent,

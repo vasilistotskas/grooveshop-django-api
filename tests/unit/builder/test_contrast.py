@@ -36,13 +36,15 @@ def test_the_ratio_of_two_colours(case):
     assert contrast.format_ratio(got) == case["ratio"]
 
 
-# A side the page draws mixed, ``color-mix(in oklab, ...)``: the storefront's
-# ``mixOklab`` computed these, and Django must mix to the same byte.
+# A side the page draws mixed, ``color-mix(in <space>, ...)``: the storefront
+# computes the same vectors, and Django must mix to the same byte.
 @pytest.mark.parametrize(
     "case", FIXTURE["mixes"], ids=[c["why"] for c in FIXTURE["mixes"]]
 )
 def test_a_mix_as_the_page_draws_it(case):
-    mixed = contrast.mix_oklab(case["mix"], case["toward"], case["percent"])
+    space = case.get("space", "oklab")
+    mix = {"oklab": contrast.mix_oklab, "srgb": contrast.mix_srgb}[space]
+    mixed = mix(case["mix"], case["toward"], case["percent"])
 
     assert mixed == case["mixed"]
     assert (
@@ -76,14 +78,164 @@ class TestAMixedSide:
         assert not outcome.passed
         assert rule.path == "/colors/dark/accent"
 
+    def test_names_oklab_explicitly_with_the_same_result_as_default(self):
+        (rule,) = contrast.parse_rules(
+            [
+                {
+                    **self.RULE,
+                    "foreground": {**self.RULE["foreground"], "space": "oklab"},
+                }
+            ]
+        )
+
+        (outcome,) = contrast.evaluate(
+            [rule], {"colors": {"dark": {"accent": "#ff3cc3"}}}
+        )
+
+        assert rule.foreground == contrast.Mix(
+            mix="/colors/dark/accent",
+            toward="#ffffff",
+            percent=20.0,
+            space="oklab",
+        )
+        assert contrast.format_ratio(outcome.ratio) == "3.81"
+
+    @pytest.mark.parametrize(
+        ("first", "second", "percent", "mixed", "against", "ratio"),
+        [
+            ("#69b7cc", "#a1a1a1", 30, "#7ab0bf", "#3f3f46", "4.37"),
+            ("#0e0e10", "#a1a1a1", 12, "#202021", "#f4f4f5", "14.81"),
+            ("#0000ff", "#ffffff", 20, "#3333ff", "#000000", "3.06"),
+            ("#000000", "#010101", 50, "#010101", "#ffffff", "20.87"),
+            ("#7c3aed", "#ffffff", 0, "#7c3aed", "#ffffff", "5.70"),
+            ("#7c3aed", "#000000", 100, "#000000", "#ffffff", "21.00"),
+        ],
+        ids=[
+            "soft tint light",
+            "soft tint dark",
+            "pure blue toward white",
+            "half-up rounding",
+            "0 percent",
+            "100 percent",
+        ],
+    )
+    def test_mixes_in_srgb_when_named(
+        self, first, second, percent, mixed, against, ratio
+    ):
+        assert contrast.mix_srgb(first, second, percent) == mixed
+        (rule,) = contrast.parse_rules(
+            [
+                {
+                    **self.RULE,
+                    "foreground": against,
+                    "background": {
+                        "mix": first,
+                        "toward": second,
+                        "percent": percent,
+                        "space": "srgb",
+                    },
+                }
+            ]
+        )
+
+        (outcome,) = contrast.evaluate([rule], {})
+
+        assert contrast.color_of(rule.background, {}) == mixed
+        assert contrast.format_ratio(outcome.ratio) == ratio
+
+    def test_soft_tint_in_srgb_differs_from_oklab_and_reads_optional_ground(
+        self,
+    ):
+        ground = {"pointer": "/colors/light/ground", "fallback": "#ffffff"}
+        base_mix = {
+            "mix": ground,
+            "toward": "/colors/light/primary/scale/400",
+            "percent": 30,
+        }
+        (srgb_rule, oklab_rule) = contrast.parse_rules(
+            [
+                {
+                    **self.RULE,
+                    "id": "soft-tint-srgb",
+                    "foreground": "/colors/light/neutral/scale/700",
+                    "background": {**base_mix, "space": "srgb"},
+                },
+                {
+                    **self.RULE,
+                    "id": "soft-tint-oklab",
+                    "foreground": "/colors/light/neutral/scale/700",
+                    "background": {**base_mix, "space": "oklab"},
+                },
+            ]
+        )
+        theme = {
+            "colors": {
+                "light": {
+                    "ground": "#69b7cc",
+                    "primary": {"scale": {"400": "#a1a1a1"}},
+                    "neutral": {"scale": {"700": "#3f3f46"}},
+                }
+            }
+        }
+
+        srgb_out, oklab_out = contrast.evaluate([srgb_rule, oklab_rule], theme)
+
+        assert contrast.color_of(srgb_rule.background, theme) == "#7ab0bf"
+        assert contrast.format_ratio(srgb_out.ratio) == "4.37"
+        assert not srgb_out.passed
+        assert contrast.color_of(oklab_rule.background, theme) == "#7db1bf"
+        assert contrast.format_ratio(oklab_out.ratio) == "4.43"
+        assert srgb_rule.path == "/colors/light/neutral/scale/700"
+
     @pytest.mark.parametrize(
         "foreground",
         [
             {"mix": "red", "toward": "#ffffff", "percent": 20},
             {"mix": "/colors/dark/accent", "toward": "#ffffff", "percent": 120},
+            {"mix": "/colors/dark/accent", "toward": "#ffffff", "percent": -1},
             {"mix": "/colors/dark/accent", "percent": 20},
+            {
+                "mix": "/colors/dark/accent",
+                "toward": "#ffffff",
+                "percent": 20,
+                "space": "lab",
+            },
+            {
+                "mix": "/colors/dark/accent",
+                "toward": "#ffffff",
+                "percent": 20,
+                "space": "SRGB",
+            },
+            {
+                "mix": "/colors/dark/accent",
+                "toward": "#ffffff",
+                "percent": 20,
+                "space": None,
+            },
+            {
+                "mix": "/colors/dark/accent",
+                "toward": "#ffffff",
+                "percent": 20,
+                "space": "",
+            },
+            {
+                "mix": "/colors/dark/accent",
+                "toward": "#ffffff",
+                "percent": 20,
+                "extra": "srgb",
+            },
         ],
-        ids=["not a colour", "past 100%", "nothing to mix toward"],
+        ids=[
+            "not a colour",
+            "past 100%",
+            "below 0%",
+            "nothing to mix toward",
+            "unknown space",
+            "uppercase space",
+            "null space",
+            "empty space",
+            "unknown key",
+        ],
     )
     def test_a_malformed_mix_is_refused_when_the_catalogue_is_read(
         self, foreground

@@ -1591,6 +1591,9 @@ msgstr "Μια επιστροφή %(amount)s σε δωροκάρτες και π
 msgid "A review is waiting for approval"
 msgstr "Μια κριτική περιμένει έγκριση"
 
+msgid "A rewrite of the stored documents was put back"
+msgstr "Επαναφέρθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
+
 msgid "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 msgstr "Μια σειρά στην αρχική σελίδα με τα προϊόντα που είδε πριν ο επισκέπτης. Τη βλέπουν μόνο όσοι αποδέχτηκαν την εξατομίκευση στις επιλογές για τα cookies."
 
@@ -21772,6 +21775,9 @@ msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου τ�
 
 msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
 msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την αγορά."
+
+msgid "The stored documents moved to the current blocks"
+msgstr "Τα αποθηκευμένα έγγραφα μεταφέρθηκαν στα τρέχοντα μπλοκ"
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "Δεν ήταν δυνατή η επικοινωνία με το κατάστημα για τον έλεγχο της αλλαγής. Δοκίμασε ξανά σε λίγο."

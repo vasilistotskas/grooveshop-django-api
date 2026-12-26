@@ -1585,6 +1585,9 @@ msgstr "A return of %(amount)s onto gift cards and loyalty points stopped before
 msgid "A review is waiting for approval"
 msgstr "A review is waiting for approval"
 
+msgid "A rewrite of the stored documents was put back"
+msgstr "A rewrite of the stored documents was put back"
+
 msgid "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 msgstr "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 
@@ -21768,6 +21771,9 @@ msgstr "The store's terms of use or privacy policy cannot be shown right now, so
 
 msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
 msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
+
+msgid "The stored documents moved to the current blocks"
+msgstr "The stored documents moved to the current blocks"
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."

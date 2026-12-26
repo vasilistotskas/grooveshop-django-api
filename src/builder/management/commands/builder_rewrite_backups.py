@@ -45,6 +45,7 @@ from typing import Any
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 from django.db.models import Count
+from django.utils.translation import gettext_lazy as _
 
 from builder.document_rewrite import RunNotRestorable, restore_run
 from builder.errors import StorefrontUnavailableError
@@ -54,7 +55,7 @@ from builder.services.review import anchor_catalogue, anchor_refusals
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
 
-RELEASE_NOTE = "A rewrite of the stored documents was put back"
+RELEASE_NOTE = _("A rewrite of the stored documents was put back")
 
 
 def _described(record: BuilderRewriteRun, backups: int) -> str:

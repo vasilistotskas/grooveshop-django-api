@@ -124,6 +124,58 @@ class TestPublishing:
         )
 
     @pytest.mark.parametrize(
+        ("ground", "blocked"),
+        [(None, False), ("#76b8cc", True)],
+        ids=[
+            "unset: white tint passes",
+            "ground passes in oklab, fails in srgb",
+        ],
+    )
+    def test_a_mix_in_srgb_is_judged_in_srgb(
+        self, admin, theme_catalogue, features_on, ground, blocked
+    ):
+        theme_catalogue.document_kinds["theme"]["contrast"] = [
+            {
+                "id": "soft-tint-text-light",
+                "foreground": "/colors/light/neutral/scale/700",
+                "background": {
+                    "mix": {
+                        "pointer": "/colors/light/ground",
+                        "fallback": "#ffffff",
+                    },
+                    "toward": "/colors/light/primary/scale/400",
+                    "percent": 30,
+                    "space": "srgb",
+                },
+                "min": 4.5,
+                "severity": "error",
+                "label": BODY_TEXT_LIGHT,
+            }
+        ]
+        light = {
+            "primary": {"scale": {"400": "#a1a1a1"}},
+            "neutral": {"scale": {"700": "#3f3f46"}},
+            **({"ground": ground} if ground else {}),
+        }
+        save(admin, {"colors": {"light": light}})
+
+        problems = publishing.check_publish(admin, keys=[THEME]).problems
+
+        assert [
+            (p.path, p.params["rule"], p.params["ratio"]) for p in problems
+        ] == (
+            [
+                (
+                    "/colors/light/neutral/scale/700",
+                    "soft-tint-text-light",
+                    "4.48",
+                )
+            ]
+            if blocked
+            else []
+        )
+
+    @pytest.mark.parametrize(
         ("language", "sentence"),
         [
             (

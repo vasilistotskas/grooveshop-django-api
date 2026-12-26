@@ -128,9 +128,11 @@ def stock_moves_first(
     stock before the rest.
 
     One that goes back on sale is news against what shoppers saw last, so its
-    stock is there before. One that sells out has the new price while nobody
-    can buy it: the price record must not hold it as offered."""
-    return stock == 0 or (product.is_purchasable and not was_on_sale)
+    stock is there before. One that sells out while on sale has the new price
+    while nobody can buy it: the price record must not hold it as offered. One
+    that goes off sale writes its stock after: the save that hides it keeps the
+    stock shoppers saw last (:func:`keep_last_seen`)."""
+    return product.is_purchasable and (stock == 0 or not was_on_sale)
 
 
 def return_news(

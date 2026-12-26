@@ -19697,6 +19697,9 @@ msgstr "The Google Ads click id of the visit (``gclid``). Leave it out when the 
 msgid "The Greek postcode of the place your parcels leave from. AADE requires it together with the street, number and city."
 msgstr "The Greek postcode of the place your parcels leave from. AADE requires it together with the street, number and city."
 
+msgid "The JSON body is nested too deeply."
+msgstr "The JSON body is nested too deeply."
+
 msgid "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
 msgstr "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
 

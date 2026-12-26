@@ -1,6 +1,6 @@
-"""A form parser that refuses an absurd list index.
+"""The body parsers of the API that refuse what the libraries' own answer 500 to.
 
-DRF reads a list out of a form body from keys such as ``items[0]name``:
+**An absurd list index in a form.** DRF reads a list out of a form body from keys such as ``items[0]name``:
 ``rest_framework.utils.html.parse_html_list`` matches the index with
 ``[0-9]+`` and calls ``int()`` on it. Python's integer-string limit
 (``sys.get_int_max_str_digits``, 4,300 digits by default) makes that raise a
@@ -10,12 +10,17 @@ through that function, so the refusal sits where every urlencoded body passes:
 this parser, set in ``DEFAULT_PARSER_CLASSES``. The refusal is a DRF
 ``ParseError``, a coded 400.
 
-The other body parsers need none. JSON has no list keys. A multipart body
+JSON has no list keys, and a multipart body
 cannot reach the limit: Django's multipart parser refuses a part whose headers
 pass ``MAX_TOTAL_HEADER_SIZE`` (1,024 bytes), and the field name is in them, so
 an index there has about 1,000 digits at most and ``int()`` accepts it. That
 holds for the views that name a multipart parser themselves
 (``builder.media_api``, ``contact.views``) as for the defaults.
+
+**A JSON body nested without end.** ``json.loads`` and the camel-case
+library's walk over what it read both recurse, and a ``RecursionError`` is no
+``ValueError``, so nothing made a client error of it. :class:`CamelCaseJSONParser`
+does; every view that names a JSON parser of its own takes it from here.
 """
 
 from __future__ import annotations
@@ -35,6 +40,18 @@ MAX_LIST_INDEX_DIGITS = 6
 LIST_INDEX_TOO_LONG = "list_index_too_long"
 
 _BRACKETED_DIGITS = re.compile(r"\[([0-9]+)\]")
+
+JSON_TOO_DEEP = "json_too_deep"
+
+
+class CamelCaseJSONParser(camel_case.CamelCaseJSONParser):
+    def parse(self, stream, media_type=None, parser_context=None):
+        try:
+            return super().parse(stream, media_type, parser_context)
+        except RecursionError as exc:
+            raise ParseError(
+                _("The JSON body is nested too deeply."), code=JSON_TOO_DEEP
+            ) from exc
 
 
 class CamelCaseFormParser(camel_case.CamelCaseFormParser):

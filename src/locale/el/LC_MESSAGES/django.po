@@ -19701,6 +19701,9 @@ msgstr "Το αναγνωριστικό κλικ Google Ads της επίσκε�
 msgid "The Greek postcode of the place your parcels leave from. AADE requires it together with the street, number and city."
 msgstr "Ο ελληνικός ταχυδρομικός κώδικας του τόπου από όπου φεύγουν τα δέματά σας. Η ΑΑΔΕ τον ζητά μαζί με την οδό, τον αριθμό και την πόλη."
 
+msgid "The JSON body is nested too deeply."
+msgstr "Το JSON της κλήσης έχει υπερβολικά πολλά επίπεδα."
+
 msgid "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
 msgstr "Το MARK της επιστροφής στο myDATA. Κενό για διακίνηση που ήταν ήδη κλειστή όταν ρώτησε η πλατφόρμα."
 

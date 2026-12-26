@@ -50,10 +50,12 @@ for an expired session), `meta.signed_up` is ours (`true` once, on the first
 signed-in answer of the session that created the account;
 from `TenantHeadlessAdapter.populate_response_meta` and the `user_signed_up` receiver
 in `src/user/signals.py`, through `src/user/signup.py`; the storefront tells a GA4
-`sign_up` from a `login` by it), the passkey signup answers creation options, not
-request options, `OptionalTimestamp` is really nullable (upstream put
-`nullable` beside a `$ref`, where OpenAPI 3.0 ignores it), `mfa.passkey_login_enabled`
-and `account.authentication_method` are declared, `POST .../recovery-codes`
+`sign_up` from a `login` by it), `meta.signed_up_event_id` beside it is ours too (the
+id of the Meta event the server sends for that sign-up, there only when it sends one:
+[`docs/meta-capi-browse-events.md`](meta-capi-browse-events.md)), the passkey signup
+answers creation options, not request options, `OptionalTimestamp` is really nullable
+(upstream put `nullable` beside a `$ref`, where OpenAPI 3.0 ignores it),
+`mfa.passkey_login_enabled` and `account.authentication_method` are declared, `POST .../recovery-codes`
 answers 200, and our own `GET .../totp/svg` (`core.views.ManageTOTPSvgView`) is
 added; `X-Session-Token` is a security scheme (`SessionToken`) in allauth 65.22 and
 later, so our `totp/svg` operation copies the `security` of the status
@@ -117,8 +119,7 @@ provider that vouches for the address needs no code, and signs in at once.
 * **Where it is kept** (`src/user/kept_signup.py`): an entry in Redis under a random
   name, with the address, the code, the password as its hash, and what the sign-up
   was read for (the refusal of marketing mail, the language, the referral code, the
-  page to go back to, and with their consent the headers of the Meta event). The
-  session holds the name, and allauth's pending sign-in with no customer in it.
+  page to go back to). The session holds the name, and allauth's pending sign-in with no customer in it.
 * **How long:** as long as its code, five minutes from the last mail
   (`ACCOUNT_EMAIL_VERIFICATION_BY_CODE_TIMEOUT`). Then every call answers 409 and
   nothing of the sign-up is left. With Redis unreachable a sign-up answers 503.
@@ -131,7 +132,9 @@ provider that vouches for the address needs no code, and signs in at once.
 * **The code entered** makes the account, and allauth goes on from there as it does
   for one that exists: it proves the address, signs in, or asks for the passkey.
   The receivers of `user_signed_up` run then, on a request that carries what the
-  sign-up's own request did. `meta.signed_up` comes with that answer.
+  sign-up was kept with; whether the visitor allows advertising is what the request
+  with the code says. `meta.signed_up` comes with the first answer that signs the
+  customer in: that one, or the passkey's.
 
 `POST .../account/email` meanwhile, and "Use a different email address" on the page,
 correct the address, and work like that signed-in change: any address is taken and

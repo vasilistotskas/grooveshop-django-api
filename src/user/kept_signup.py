@@ -11,8 +11,9 @@ nothing of the sign-up is left. The password is kept as its hash.
 
 What the sign-up was read for is kept with it: the refusal of marketing mail, a
 passkey or a provider's sign-in in place of the password, the page the shopper
-came from, their language, the referral code, and, with their consent, what the
-Meta registration event needs.
+came from, their language and the referral code. Not whether they allow
+advertising, nor what Meta's registration event needs: consent can be withdrawn
+before the code is entered, so the request that enters it says both.
 
 An address that has an account gets a mail that says so and no code. Which mail
 goes out is decided at each mail.
@@ -70,7 +71,6 @@ from core.cache_backend import STRICT_NAMESPACE
 from core.db.locks import held_across_calls
 from core.utils.i18n import resolve_request_language
 from loyalty.referrals import CODE_HEADER
-from meta_capi import request_context as ads
 from user.code_attempts import PROVE_ADDRESS, CodeAttempts, SignUpMails
 from user.models.account import UserAccount
 from user.signup_form import MARKETING_OPT_OUT_HEADER, record_marketing_refusal
@@ -92,18 +92,9 @@ def _meta_key(header: str) -> str:
 _LANGUAGE = _meta_key("X-Language")
 #: What a sign-up is read for beside its body, as ``request.META`` names it.
 _READ = (_meta_key(CODE_HEADER), _meta_key(MARKETING_OPT_OUT_HEADER))
-#: The same, for a visitor who allowed advertising.
-_READ_WITH_AD_CONSENT = (
-    ads.CONSENT_ADS_HEADER,
-    ads.META_FBP_HEADER,
-    ads.META_FBC_HEADER,
-    ads.META_EVENT_ID_HEADER,
-)
 
-
-#: A header with a longer value is not kept: a referral code and a click id are
-#: far shorter. As long as Django lets the page to go back to be
-#: (``django.utils.http.MAX_URL_LENGTH``).
+#: A header with a longer value is not kept: a referral code is far shorter. As
+#: long as Django lets the page to go back to be (its ``MAX_URL_LENGTH``).
 LONGEST_KEPT = 2048
 
 
@@ -175,14 +166,11 @@ def begin(
 def _asked(
     request: HttpRequest, form: Any, sociallogin: SocialLogin | None
 ) -> dict[str, Any]:
-    read = _READ
-    if ads.visitor_context(request) is not None:
-        read += _READ_WITH_AD_CONSENT
     asked: dict[str, Any] = {
         "meta": {
             **{
                 key: request.META[key]
-                for key in read
+                for key in _READ
                 if len(request.META.get(key, "")) <= LONGEST_KEPT
                 and key in request.META
             },
@@ -417,7 +405,7 @@ def _as_it_was_asked(request: HttpRequest, meta: dict[str, str]) -> HttpRequest:
     carrying.META = {
         key: value
         for key, value in request.META.items()
-        if key not in (*_READ, *_READ_WITH_AD_CONSENT, _LANGUAGE)
+        if key not in (*_READ, _LANGUAGE)
     } | meta
     carrying.__dict__.pop("headers", None)
     return carrying

@@ -3,8 +3,8 @@
 A task queued through ``dispatch_on_commit`` can run more than once (a
 retry, a message delivered again, the sweep's copy of a publish), and Meta's
 own deduplication of a server event sent twice is not something to count
-on. Each event's id is fixed before the task runs again: the order's or the
-account's number, or for a Refund its ledger row. ``MetaCapiClient`` is the
+on. Each event's id is fixed before the task runs again: the order's number,
+for a Refund its ledger row, for a sign-up the id its receiver made. ``MetaCapiClient`` is the
 only thing mocked.
 """
 
@@ -57,7 +57,8 @@ def _refund(order_id: int | None = None):
 
 
 def _complete_registration():
-    return dispatch_complete_registration_event, [UserAccountFactory().id]
+    account = [UserAccountFactory().id]
+    return dispatch_complete_registration_event, account, {"event_id": "a" * 32}
 
 
 EVENTS: dict[str, Callable[[], tuple]] = {

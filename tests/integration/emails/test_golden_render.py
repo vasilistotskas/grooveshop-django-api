@@ -52,11 +52,13 @@ from order.tasks.email import (
     send_order_confirmation_email,
     send_order_status_update_email,
     send_refund_confirmation_email,
-    send_shipping_notification_email,
 )
 from order.tasks.periodic import send_review_request_emails
 from order.tasks.receipts import (
     send_invoice_email,
+)
+from order.tasks.shipping_email import (
+    send_shipping_notification_email,
 )
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.factories import PayWayFactory

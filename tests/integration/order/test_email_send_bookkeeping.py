@@ -24,11 +24,11 @@ from django.core import mail
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.tasks.email import (
+from order.tasks.shipping_email import (
     SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
-    has_tracking_to_send,
     send_shipping_notification_email,
 )
+from shipping.services import ShippingService
 from shipping_acs.factories import AcsShipmentFactory
 
 pytestmark = pytest.mark.django_db
@@ -173,26 +173,28 @@ class TestARetryThatSendsNothingGivesTheReservationBack:
         order = _shipped_order()
         _first_send_fails(order, OSError("relay down"), Retry)
         _voucher_is_canceled(order)
+        is_canceled = ShippingService.is_canceled_number
         judged: list[bool] = []
 
-        def judge_then_a_number_lands(candidate) -> bool:
-            ready = has_tracking_to_send(candidate)
-            judged.append(ready)
+        def judge_then_a_number_lands(candidate, number, courier) -> bool:
+            canceled = is_canceled(candidate, number, courier)
+            judged.append(canceled)
             if len(judged) == 1:
                 Order.objects.get(pk=order.pk).add_tracking_info(
                     "NEW-2", "ELTA"
                 )
-            return ready
+            return canceled
 
-        with patch(
-            "order.tasks.email.has_tracking_to_send",
+        with patch.object(
+            ShippingService,
+            "is_canceled_number",
             side_effect=judge_then_a_number_lands,
         ):
             send_shipping_notification_email.apply(
                 args=[order.id], retries=1
             ).get()
 
-        assert judged[0] is False
+        assert judged[0] is True
         assert ["NEW-2" in m.body for m in mail.outbox] == [True]
         assert _flagged(order)
 
@@ -230,7 +232,7 @@ class TestFailureAfterTheMessageIsSent:
 
         with (
             patch(
-                "order.tasks.email.OrderHistory.log_note",
+                "order.tasks.shipping_email.OrderHistory.log_note",
                 side_effect=RuntimeError("db blip"),
             ),
             patch("emails.transport.EmailMultiAlternatives.send") as send,

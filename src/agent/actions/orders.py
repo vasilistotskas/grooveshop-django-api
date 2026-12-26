@@ -35,7 +35,9 @@ from order.lifecycle.tracking import (
     add_tracking_info,
 )
 from order.models.order import Order
-from order.tasks.email import has_tracking_to_send
+from order.tasks.shipping_email import (
+    has_tracking_to_send,
+)
 from shipping.services import ShippingService
 
 #: The statuses tracking may land on: an order still waiting for its payment

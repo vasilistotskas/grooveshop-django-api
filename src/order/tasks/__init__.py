@@ -6,7 +6,7 @@ worker, beat and the task-name lock all see every task. A task module added
 here is added to this import. Callers import a task from its own module
 (``order.tasks.credit_receipts``, ``order.tasks.email``, ``order.tasks.mydata``,
 ``order.tasks.periodic``, ``order.tasks.receipts``, ``order.tasks.returns``,
-``order.tasks.withdrawal``), never from the package.
+``order.tasks.shipping_email``, ``order.tasks.withdrawal``), never from the package.
 """
 
 from order.tasks import (
@@ -16,6 +16,7 @@ from order.tasks import (
     periodic,
     receipts,
     returns,
+    shipping_email,
     withdrawal,
 )
 
@@ -26,5 +27,6 @@ __all__ = (
     "periodic",
     "receipts",
     "returns",
+    "shipping_email",
     "withdrawal",
 )

@@ -29,7 +29,9 @@ from order.lifecycle.next_steps import (
 )
 from order.lifecycle.tracking import CANCELED_VOUCHER_NUMBER
 from order.models.order import Order
-from order.tasks.email import has_tracking_to_send
+from order.tasks.shipping_email import (
+    has_tracking_to_send,
+)
 from shipping.services import ShippingService
 
 #: The choice for a courier the storefront has no tracking page of.

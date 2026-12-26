@@ -231,7 +231,7 @@ product in the worker's language. Do not prefetch `items` in the task.
 **The "your order has shipped" email is honest about timing.** It only
 goes out once the order is *genuinely in transit* — `status == SHIPPED`
 **and** a courier and a tracking number are present, the number not
-of a canceled voucher (`order.tasks.email.has_tracking_to_send`: a cancel leaves
+of a canceled voucher (`order.tasks.shipping_email.has_tracking_to_send`: a cancel leaves
 its number on the order) — never at voucher-mint. The
 courier voucher mints during checkout (COD) or payment-success (online),
 which sets the tracking number while the order is still PROCESSING; the
@@ -241,10 +241,8 @@ therefore dispatched from **two** events and self-gates on both
 conditions: `order_shipment_dispatched` (tracking lands) and the
 `order_status_changed`→SHIPPED transition. Whichever fires first finds
 the other condition unmet and returns a no-op `True` *without* reserving
-the `shipping_notification_email_sent` flag; the second one sends. The first
-attempt takes the flag and its retries hold it. A retry that finds nothing to
-send (its voucher was canceled, the parcel arrived) gives it back, as does one
-that gives up, so the next number is emailed. This
+the `shipping_notification_email_sent` flag; the second one sends. A retry
+that sends nothing (canceled voucher, given up) gives the flag back. This
 also covers the admin who attaches tracking after flipping to SHIPPED
 (or vice-versa). PROCESSING is never a customer email/toast — the
 order-received (offline) / payment-confirmed (online) notification

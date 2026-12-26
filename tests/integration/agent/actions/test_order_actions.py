@@ -21,7 +21,9 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.tasks.email import SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG
+from order.tasks.shipping_email import (
+    SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
+)
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from shipping_acs.factories import AcsShipmentFactory

@@ -147,7 +147,9 @@ class OrderSignalsTestCase(TestCase):
             ).exists()
         )
 
-    @patch("order.tasks.email.send_shipping_notification_email.apply_async")
+    @patch(
+        "order.tasks.shipping_email.send_shipping_notification_email.apply_async"
+    )
     @patch("order.tasks.email.send_order_status_update_email.apply_async")
     def test_processing_transition_sends_no_customer_email(
         self, mock_status_email, mock_shipping_email
@@ -235,7 +237,7 @@ class OrderSignalsTestCase(TestCase):
 
         with (
             patch(
-                "order.tasks.email.send_shipping_notification_email.apply_async"
+                "order.tasks.shipping_email.send_shipping_notification_email.apply_async"
             ) as mock_shipping_task,
             patch(
                 "order.tasks.email.send_order_status_update_email.apply_async"

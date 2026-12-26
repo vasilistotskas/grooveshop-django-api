@@ -32,7 +32,9 @@ from order.lifecycle.shipment_cancel import (
     shipment_cancel_wait_minutes,
 )
 from order.models.order import Order
-from order.tasks.email import shipped_email_waits
+from order.tasks.shipping_email import (
+    shipped_email_waits,
+)
 from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)

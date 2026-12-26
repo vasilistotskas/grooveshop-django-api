@@ -55,7 +55,9 @@ from order.lifecycle.next_steps import dispute_note, why_not_sent
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
-from order.tasks.email import shipped_email_waits
+from order.tasks.shipping_email import (
+    shipped_email_waits,
+)
 from shipping.admin_locks import OrderRowLockedAdmin
 from shipping.interfaces import registered_providers, shipment_relations
 from shipping.services import ShippingService

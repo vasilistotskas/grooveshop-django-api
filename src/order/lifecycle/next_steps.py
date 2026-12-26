@@ -18,7 +18,9 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger
-from order.tasks.email import SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG
+from order.tasks.shipping_email import (
+    SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
+)
 
 FORWARD_STATUSES: tuple[OrderStatus, ...] = (
     OrderStatus.PROCESSING,

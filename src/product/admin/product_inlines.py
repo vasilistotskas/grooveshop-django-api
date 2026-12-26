@@ -16,6 +16,7 @@ from order.models.stock_reservation import StockReservation
 from product.admin.variants import STOCK_RESERVATION_STATUS_VARIANT
 from product.models.highlight import ProductHighlight
 from product.models.image import ProductImage
+from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.models.product_attribute import ProductAttribute
 from product.models.relation import ProductRelation
@@ -82,15 +83,12 @@ class ProductHighlightInline(BaseTranslatableTabularInline):
     # cannot be combined (see ``ProductImageInline``).
 
 
-class ProductPriceSpellInline(TabularInline):
-    """The product's price record, newest first. Read-only: it is the
+class _PriceRecordInline(TabularInline):
+    """A price record of the product, newest first. Read-only: it is the
     evidence behind every announced reduction, so nothing here is edited
     or deleted by hand."""
 
-    model = ProductPriceSpell
     extra = 0
-    fields = ("price", "valid_from", "valid_to", "on_sale")
-    readonly_fields = fields
     ordering = ("-valid_from",)
     tab = True
     per_page = 20
@@ -103,6 +101,20 @@ class ProductPriceSpellInline(TabularInline):
 
     def has_delete_permission(self, request, obj=None):
         return False
+
+
+class ProductPriceSpellInline(_PriceRecordInline):
+    model = ProductPriceSpell
+    fields = ("price", "valid_from", "valid_to", "on_sale")
+    readonly_fields = fields
+
+
+class ProductOfferSpellInline(_PriceRecordInline):
+    """What explains an earlier price the page never showed."""
+
+    model = ProductOfferSpell
+    fields = ("price", "valid_from", "valid_to")
+    readonly_fields = fields
 
 
 class StockReservationInline(TabularInline):

@@ -34,7 +34,7 @@ from promotion.models import (
     PromotionCode,
     PromotionRedemption,
 )
-from promotion.offer_sync import announce_listing_change
+from promotion.offer_sync import announce_listing_change, queue_code_refresh
 
 
 def _generate_code(prefix: str, length: int) -> str:
@@ -58,10 +58,10 @@ def _create_codes(
     the insert is skipped by the unique constraint and replaced on the
     next round.
     """
-    created = 0
-    while created < count:
+    made: set[int] = set()
+    while len(made) < count:
         candidates = {
-            _generate_code(prefix, length) for _ in range(count - created)
+            _generate_code(prefix, length) for _ in range(count - len(made))
         }
         taken = set(
             PromotionCode.objects.filter(code__in=candidates).values_list(
@@ -78,13 +78,17 @@ def _create_codes(
             ],
             ignore_conflicts=True,
         )
-        created += PromotionCode.objects.filter(
-            promotion=promotion, code__in=fresh
-        ).count()
+        made.update(
+            PromotionCode.objects.filter(
+                promotion=promotion, code__in=fresh
+            ).values_list("pk", flat=True)
+        )
     # ``bulk_create`` sends no signal, and the offers listing and a page's
     # button print one of the promotion's codes.
     announce_listing_change([promotion.pk])
-    return created
+    if PromotionCode.objects.publishable().filter(pk__in=made).exists():
+        queue_code_refresh([promotion.pk], code_ids=made)
+    return len(made)
 
 
 class GenerateCodesForm(BaseDialogForm):

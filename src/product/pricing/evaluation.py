@@ -17,11 +17,17 @@ The rule (Omnibus, as transposed in Greece and Cyprus, strictest of both):
   reference is the lowest price of all of them, from the start of the first
   of those days: a price that ended that morning counts, whatever the hour
   the reduction starts at;
+* a lower price everybody was offered in those days, which the page did not
+  show as the product's (an amount off one piece, a code shown to all),
+  counts for the reference too, and never makes a reduction of its own;
 * a product on sale for less than 30 days in all, or at no moment of the
   30 days before the reduction, announces nothing;
 * a reduction starts when shoppers can buy at it, never off sale;
 * a further drop inside an uninterrupted reduction keeps the original
-  reference, but only within 60 days of the reduction's start;
+  reference, but only within 60 days of the reduction's start, and only
+  while the lowest price everybody could buy at has not risen since: an
+  offer beside the page's price that ended in between is a fluctuation,
+  as a rise of the page's own price is;
 * a reduction survives less than 30 days off sale at an unchanged price.
   Meanwhile it is announced only beside the price it was offered at: the
   page of a sold-out product is open, and may show another one;
@@ -62,6 +68,16 @@ class PriceSpell:
 
 
 @dataclass(frozen=True, slots=True)
+class OfferSpell:
+    """A period every shopper could buy one piece of the product below the
+    price of its page. ``valid_to`` is ``None`` for the current one."""
+
+    price: Decimal
+    valid_from: datetime
+    valid_to: datetime | None
+
+
+@dataclass(frozen=True, slots=True)
 class ReductionEpisode:
     """A reduction in force, frozen at its start.
 
@@ -93,6 +109,7 @@ def announced_discount_percent(
 def evaluate_reduction(
     *,
     spells: Sequence[PriceSpell],
+    offers: Sequence[OfferSpell],
     is_reduction: bool,
     episode: ReductionEpisode | None,
     now: datetime,
@@ -100,7 +117,10 @@ def evaluate_reduction(
     """The reduction episode in force at ``now``, or ``None``.
 
     ``spells`` are the product's whole record, chronological; the last one
-    is current and began at or before ``now``. ``is_reduction`` says the
+    is current and began at or before ``now``. ``offers`` are the lower
+    prices everybody was offered meanwhile, chronological: the reference of
+    a reduction that starts reads them, and one in force that goes deeper.
+    ``is_reduction`` says the
     current price is a markdown or an unconditional promotion. ``episode``
     is the state this function returned last time.
 
@@ -115,19 +135,25 @@ def evaluate_reduction(
     if (
         episode is not None
         and (is_reduction or not on_sale)
-        and _chain_holds(episode, spells, now)
+        and _chain_holds(episode, spells, offers, now)
     ):
-        return _as_announced(episode, spells, is_reduction=is_reduction)
-    return _anchor(spells, now) if is_reduction and on_sale else None
+        return _as_announced(episode, spells, offers, is_reduction=is_reduction)
+    return _anchor(spells, offers, now) if is_reduction and on_sale else None
 
 
 def _chain_holds(
-    episode: ReductionEpisode, spells: Sequence[PriceSpell], now: datetime
+    episode: ReductionEpisode,
+    spells: Sequence[PriceSpell],
+    offers: Sequence[OfferSpell],
+    now: datetime,
 ) -> bool:
     """Whether the reduction shoppers saw begin is still the same one.
 
     Only the prices they were offered are compared. A price the product had
-    off sale changes nothing: the one it returns at decides.
+    off sale changes nothing: the one it returns at decides. The *offers*
+    are judged once, as the page's price drops: an unchanged reduction keeps
+    its reference whatever ends beside it, and what is recorded later about
+    the past (``product.pricing.offer_backfill``) moves none in force.
     """
     current = spells[-1]
     if (
@@ -153,13 +179,59 @@ def _chain_holds(
             since_start = spell.valid_from - episode.started_at
             if off_sale_since or since_start > PROGRESSIVE_REDUCTION_WINDOW:
                 return False
+            if spell.valid_from == now and _lowest_rose(
+                spells, offers, episode.started_at, now
+            ):
+                return False
         seen, off_sale_since = spell, None
     return True
+
+
+def _lowest_rose(
+    spells: Sequence[PriceSpell],
+    offers: Sequence[OfferSpell],
+    since: datetime,
+    now: datetime,
+) -> bool:
+    """Whether the lowest price everybody could buy at, on the page or with
+    an offer beside it, went up at any moment after *since*, *now* included.
+
+    An offer whose price the page takes over (a code made automatic) ends
+    without a rise.
+    """
+    edges = {since} | {
+        edge
+        for period in (*spells, *offers)
+        for edge in (period.valid_from, period.valid_to)
+        if edge is not None and since < edge <= now
+    }
+    lowest: Decimal | None = None
+    for moment in sorted(edges):
+        # One seen only at the moment it ended comes before what replaced it.
+        seen = [
+            offer.price
+            for offer in offers
+            if offer.valid_from == offer.valid_to == moment > since
+        ]
+        current = [
+            period.price
+            for period in (*(s for s in spells if s.on_sale), *offers)
+            if period.valid_from <= moment
+            and (period.valid_to is None or period.valid_to > moment)
+        ]
+        for prices in (seen, current):
+            if not prices:
+                continue
+            if lowest is not None and min(prices) > lowest:
+                return True
+            lowest = min(prices)
+    return False
 
 
 def _as_announced(
     episode: ReductionEpisode,
     spells: Sequence[PriceSpell],
+    offers: Sequence[OfferSpell],
     *,
     is_reduction: bool,
 ) -> ReductionEpisode:
@@ -176,17 +248,17 @@ def _as_announced(
             return ReductionEpisode(episode.started_at, prior_price=None)
     if episode.prior_price is not None:
         return episode
-    before = _offered_before(spells, episode.started_at)
+    before = _offered_before(spells, offers, episode.started_at)
     return ReductionEpisode(
         episode.started_at, prior_price=min(before) if before else None
     )
 
 
 def _anchor(
-    spells: Sequence[PriceSpell], start: datetime
+    spells: Sequence[PriceSpell], offers: Sequence[OfferSpell], start: datetime
 ) -> ReductionEpisode | None:
     """Begin a new episode at ``start`` and fix its reference."""
-    offered = _offered_before(spells, start)
+    offered = _offered_before(spells, offers, start)
     if offered is None:
         return ReductionEpisode(started_at=start, prior_price=None)
     reference = min(offered)
@@ -199,11 +271,12 @@ def _anchor(
 
 
 def _offered_before(
-    spells: Sequence[PriceSpell], start: datetime
+    spells: Sequence[PriceSpell], offers: Sequence[OfferSpell], start: datetime
 ) -> list[Decimal] | None:
     """The prices of the reference period of a reduction starting at
     ``start``: the shortest one before it that holds 30 days on sale, from
-    the start of its first day.
+    the start of its first day. The *offers* of that period are among them,
+    the one that ended as the reduction started included.
 
     ``None`` when there is none, or when the product was not on sale at
     any moment of the 30 days before ``start``: a price from before them
@@ -227,7 +300,18 @@ def _offered_before(
             period_start = _day_start(
                 spell.valid_from + (on_sale - REFERENCE_WINDOW)
             )
-    return prices if period_start is not None else None
+    if period_start is None:
+        return None
+    prices.extend(
+        offer.price
+        for offer in offers
+        if (
+            offer.valid_from < start
+            or (offer.valid_to is not None and offer.valid_to <= start)
+        )
+        and (offer.valid_to is None or offer.valid_to > period_start)
+    )
+    return prices
 
 
 def _day_start(moment: datetime) -> datetime:

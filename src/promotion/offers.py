@@ -33,12 +33,16 @@ marked: the offer is on the products the shopper buys.
 from __future__ import annotations
 
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from django.db.models import (
+    BooleanField,
     Case,
     CharField,
     Exists,
+    ExpressionWrapper,
     OuterRef,
+    Prefetch,
     Q,
     Value,
     When,
@@ -47,13 +51,14 @@ from django.db.models import (
 from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.engine.evaluation import PromotionEngine
-from promotion.engine.scope import attach_category_scopes
+from promotion.engine.scope import attach_scopes
 from promotion.enum import (
     BenefitType,
     OfferKind,
     PromotionTrigger,
     TargetScope,
 )
+from promotion.managers.promotion import PromotionQuerySet
 from promotion.models import Promotion
 
 #: What makes a promotion an offer on products, live or not.
@@ -72,6 +77,20 @@ REDUCES_PRICE = Q(
     min_subtotal__isnull=True,
     first_order_only=False,
     usage_limit_per_customer__isnull=True,
+)
+
+#: What can make one piece of a product cost less to every shopper who buys it
+#: alone, live or not and with a code or not (``load_price_promotions``). A
+#: minimum amount is judged for each product, by the engine: the piece may meet
+#: it. No piece meets a minimum of two.
+OFFERS_PRICE = Q(
+    Q(min_quantity__isnull=True) | Q(min_quantity__lte=1),
+    Q(benefit_type=BenefitType.PERCENTAGE)
+    | Q(
+        benefit_type=BenefitType.FIXED_AMOUNT,
+        target_scope__in=(TargetScope.PRODUCTS, TargetScope.CATEGORIES),
+    ),
+    first_order_only=False,
 )
 
 
@@ -120,23 +139,103 @@ def load_price_reducing_promotions() -> list[Promotion]:
     promotions = list(
         price_reducing_promotions().with_scope_relations().order_by("pk")
     )
-    attach_category_scopes(promotions)
+    attach_scopes(promotions)
     return promotions
 
 
-def _in_category_subtree(categories, prefix: str, depth: int):
-    """Narrow ``categories`` to the ones that contain the product's category.
+@dataclass(frozen=True, slots=True)
+class PricePromotions:
+    """The promotions a product's price records are worked out from, ready
+    for ``PromotionEngine``."""
+
+    #: Those the page's price holds (``price_reducing_promotions``).
+    shown: list[Promotion]
+    #: Every automatic one that makes a piece bought alone cheaper: the
+    #: shown ones, and an amount or a percentage with a ceiling, which an
+    #: order gets once.
+    automatic: list[Promotion]
+    #: Those that do so with a code every shopper may be shown.
+    codes: list[Promotion]
+
+    @classmethod
+    def of(cls, offered: Iterable[Promotion]) -> PricePromotions:
+        """*offered* as ``load_offered_promotions`` read them."""
+        offered = list(offered)
+        automatic = [
+            promotion
+            for promotion in offered
+            if promotion.trigger == PromotionTrigger.AUTOMATIC
+        ]
+        return cls(
+            shown=[promotion for promotion in automatic if promotion.is_shown],
+            automatic=automatic,
+            codes=[
+                promotion
+                for promotion in offered
+                if promotion.trigger == PromotionTrigger.CODE
+            ],
+        )
+
+
+def load_price_promotions() -> PricePromotions:
+    """What lowers a product's price now, on its page or only in the cart.
+
+    ``codes`` and ``automatic`` hold what is offered to everybody
+    (``OFFERS_PRICE``), the measure of an announced reduction (Commission
+    notice 2021/C 526/02, 2.3; Code of Conduct, ΦΕΚ Β' 1140/2025, questions
+    33 and 34):
+
+    * a minimum amount or quantity the piece does not meet by itself is an
+      offer under a condition, which the rule leaves out (the Code, par. 58).
+      One it meets asks for nothing
+      (``PromotionEngine.lowest_single_unit_discount``);
+    * "first order only" picks shoppers by what they bought before, so it is
+      not offered to all. A limit per customer is: everybody gets it;
+    * a fixed amount off the whole order is left out by the decision of
+      #1384, not by the texts: it names no product or category it makes
+      cheaper, though a piece bought alone costs less with it.
+
+    Read in one pass, like :func:`load_price_reducing_promotions`.
+    """
+    if not PromotionEngine.is_enabled():
+        return PricePromotions([], [], [])
+    return PricePromotions.of(load_offered_promotions(Promotion.objects.live()))
+
+
+def load_offered_promotions(promotions: PromotionQuerySet) -> list[Promotion]:
+    """Those of *promotions* that offer everybody a lower price, ready for
+    ``PromotionEngine`` and :meth:`PricePromotions.of`."""
+    offered = list(
+        promotions.publicly_listable()
+        .filter(OFFERS_PRICE)
+        .annotate(
+            is_shown=ExpressionWrapper(
+                REDUCES_PRICE, output_field=BooleanField()
+            )
+        )
+        # Of the products only the id is read, and there can be thousands.
+        .prefetch_related(
+            Prefetch("products", Product.objects.only("pk")),
+            Prefetch("excluded_products", Product.objects.only("pk")),
+            "categories",
+            "excluded_categories",
+        )
+        .order_by("pk")
+    )
+    attach_scopes(offered)
+    return offered
+
+
+def _in_category_subtree(categories, prefix: str):
+    """Narrow ``categories`` to the ones that contain the product's category,
+    from a subquery of a subquery of the product's row.
 
     MPTT: a category contains another when it shares its tree and its
-    ``lft``/``rght`` range spans the other's. ``depth`` is how many
-    subquery levels sit between ``categories`` and the product row.
+    ``lft``/``rght`` range spans the other's.
     """
 
     def ref(field: str):
-        outer = OuterRef(f"{prefix}category__{field}")
-        for _level in range(depth - 1):
-            outer = OuterRef(outer)
-        return outer
+        return OuterRef(OuterRef(f"{prefix}category__{field}"))
 
     return categories.filter(
         tree_id=ref("tree_id"), lft__lte=ref("lft"), rght__gte=ref("rght")
@@ -161,7 +260,6 @@ def covered_by_live_promotion(prefix: str = ""):
         _in_category_subtree(
             ProductCategory.objects.filter(promotions=OuterRef("pk")),
             prefix,
-            depth=2,
         )
     )
     excludes_product = Exists(
@@ -175,7 +273,6 @@ def covered_by_live_promotion(prefix: str = ""):
                 excluded_from_promotions=OuterRef("pk")
             ),
             prefix,
-            depth=2,
         )
     )
 
@@ -238,16 +335,19 @@ def scope_product_ids(promotion_ids: Iterable[int]) -> set[int]:
     ids = list(promotion_ids)
     if not ids:
         return set()
-    in_scope_category = Exists(
-        _in_category_subtree(
-            ProductCategory.objects.filter(promotions__in=ids),
-            "",
-            depth=1,
+    # Two reads by index. One with an OR over both goes through the whole
+    # catalogue, in the request that edits a promotion's scope too.
+    named = Promotion.products.through.objects.filter(
+        promotion_id__in=ids
+    ).values_list("product_id", flat=True)
+    categories = ProductCategory.objects.filter(
+        promotions__in=ids
+    ).get_descendants(include_self=True)
+    in_a_category = (
+        Product._base_manager.filter(
+            category_id__in=list(categories.values_list("pk", flat=True))
         )
-    )
-    return set(
-        Product._base_manager.filter(Q(promotions__in=ids) | in_scope_category)
         .order_by()
         .values_list("pk", flat=True)
-        .distinct()
     )
+    return {*named, *in_a_category}

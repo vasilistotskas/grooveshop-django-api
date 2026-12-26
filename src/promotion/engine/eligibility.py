@@ -11,7 +11,7 @@ from django.utils import timezone
 from core.utils.email import fold_mailbox
 from order.closed_unpaid import closed_unpaid_q
 from order.models.order import Order
-from promotion.engine.scope import attach_category_scopes, matching_items
+from promotion.engine.scope import attach_scopes, matching_items
 from promotion.enum import CouponRejectionReason
 from promotion.models import (
     CartPromotionCode,
@@ -77,7 +77,7 @@ def collect_candidates(
             continue
         candidates.append((promotion, code))
 
-    attach_category_scopes([promotion for promotion, _code in candidates])
+    attach_scopes([promotion for promotion, _code in candidates])
 
     return candidates, rejected, [cc.code.code for cc in cart_codes]
 
@@ -92,7 +92,7 @@ def automatic_candidates() -> list[tuple[Promotion, PromotionCode | None]]:
         .with_scope_relations()
         .order_by("pk")
     )
-    attach_category_scopes(promotions)
+    attach_scopes(promotions)
     return [(promotion, None) for promotion in promotions]
 
 
@@ -105,6 +105,31 @@ def dead_window_reason(promotion: Promotion) -> CouponRejectionReason:
     ):
         return CouponRejectionReason.NOT_STARTED
     return CouponRejectionReason.EXPIRED
+
+
+def basket_refusal(
+    promotion: Promotion, cart_items, items_total: Decimal
+) -> CouponRejectionReason | None:
+    """Why the lines alone do not earn the promotion, or ``None``: what it
+    covers, then its minimums. No query, once its scope is attached
+    (``engine.scope.attach_scopes``)."""
+    # Scope before minimums: a code for chargers on a cart of cables
+    # is "not applicable", not "minimum not met", and it must not be
+    # accepted just because it would discount nothing.
+    matching = matching_items(promotion, cart_items)
+    if cart_items and not matching:
+        return CouponRejectionReason.NOT_APPLICABLE
+
+    if promotion.min_subtotal and items_total < Decimal(
+        str(promotion.min_subtotal.amount)
+    ):
+        return CouponRejectionReason.MINIMUM_NOT_MET
+
+    if promotion.min_quantity:
+        eligible_units = sum(item.quantity for item in matching)
+        if eligible_units < promotion.min_quantity:
+            return CouponRejectionReason.MINIMUM_NOT_MET
+    return None
 
 
 def check_eligibility(
@@ -130,22 +155,9 @@ def check_eligibility(
     ):
         return str(CouponRejectionReason.USER_INELIGIBLE)
 
-    # Scope before minimums: a code for chargers on a cart of cables
-    # is "not applicable", not "minimum not met", and it must not be
-    # accepted just because it would discount nothing.
-    matching = matching_items(promotion, cart_items)
-    if cart_items and not matching:
-        return str(CouponRejectionReason.NOT_APPLICABLE)
-
-    if promotion.min_subtotal and items_total < Decimal(
-        str(promotion.min_subtotal.amount)
-    ):
-        return str(CouponRejectionReason.MINIMUM_NOT_MET)
-
-    if promotion.min_quantity:
-        eligible_units = sum(item.quantity for item in matching)
-        if eligible_units < promotion.min_quantity:
-            return str(CouponRejectionReason.MINIMUM_NOT_MET)
+    refusal = basket_refusal(promotion, cart_items, items_total)
+    if refusal is not None:
+        return str(refusal)
 
     if promotion.first_order_only:
         identity = _identity_q(user, email)

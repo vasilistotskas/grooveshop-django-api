@@ -16,8 +16,19 @@ Switching promotions off or on (the merchant's ``PROMOTIONS_ENABLED``, or
 the plan's ``promotions_enabled``) moves every promoted price at once, so
 it re-runs the store's whole price sweep instead.
 
-Not covered: the reverse side of the M2M (``product.promotions.add``);
-the nightly Meilisearch sync repairs it.
+A code everybody may be shown is a price everybody is offered, so the
+promotion's products are refreshed too when a code starts or stops being one
+(``PromotionCodeQuerySet.publishable``): saved, deleted, or its uses at the
+limit or below it again. A personal or single-use code never is.
+
+A list of a promotion is part of what it offers, so changing one, from
+either side of the relation, moves the promotion's ``updated_at`` like a save
+does: that is the one date the store has for the terms of a promotion
+(``product.pricing.offer_backfill``).
+
+What a promotion on categories covers also changes with the tree: a
+category moved under another parent, or deleted, refreshes the products
+of its branch.
 """
 
 from __future__ import annotations
@@ -31,24 +42,36 @@ from django.db.models.signals import (
     pre_save,
 )
 from django.dispatch import receiver
+from django.utils import timezone
 
 from order.closed_unpaid import closed_unpaid_q
 from order.signals import order_canceled
+from product.models.category import ProductCategory
+from product.models.product import Product
 from promotion.enum import TargetScope
 from promotion.managers.code import publishable_code_q
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionCode, PromotionRedemption
-from promotion.offer_sync import announce_listing_change, queue_refresh
+from promotion.offer_sync import (
+    announce_listing_change,
+    queue_code_refresh,
+    queue_limit_refresh,
+    queue_refresh,
+)
 from promotion.offers import any_order_wide, scope_product_ids
 from tenant.permissions import IsPromotionsRuntimeEnabled
 from tenant.switches import on_switch_change
 
-_SCOPE_THROUGHS = (
-    Promotion.products.through,
-    Promotion.categories.through,
-    Promotion.excluded_products.through,
-    Promotion.excluded_categories.through,
-)
+#: The table of each list of a promotion, and its column for what is listed.
+_REVERSE_COLUMN = {
+    descriptor.through: descriptor.field.m2m_reverse_name()
+    for descriptor in (
+        Promotion.products,
+        Promotion.categories,
+        Promotion.excluded_products,
+        Promotion.excluded_categories,
+    )
+}
 
 
 @receiver(
@@ -86,21 +109,158 @@ def reindex_offer_on_promotion_delete(sender, instance, **kwargs):
     )
 
 
-def reindex_offer_on_scope_change(sender, instance, action, reverse, **kwargs):
-    if reverse:
+def reindex_offer_on_scope_change(
+    sender, instance, action, reverse, pk_set, **kwargs
+):
+    """``pk_set`` is what was added or removed: the promotions themselves
+    from the reverse side (``product.promotions.add``). A clear names none,
+    so from that side it is handled before, while the rows exist."""
+    if pk_set is not None and not pk_set:
+        # Everything named was there already, or was not.
+        return
+    if not reverse:
+        ids = [instance.pk]
+    elif pk_set is not None:
+        ids = list(pk_set)
+    elif action == "pre_clear":
+        ids = list(
+            sender.objects.filter(
+                **{_REVERSE_COLUMN[sender]: instance.pk}
+            ).values_list("promotion_id", flat=True)
+        )
+    else:
         return
     if action in {"pre_remove", "pre_clear"}:
-        queue_refresh(product_ids=scope_product_ids([instance.pk]))
-    elif action in {"post_add", "post_remove", "post_clear"}:
-        queue_refresh(promotion_ids=[instance.pk])
+        queue_refresh(product_ids=scope_product_ids(ids))
+    if action in {"post_add", "post_remove", "post_clear"} or (
+        reverse and action == "pre_clear"
+    ):
+        Promotion.objects.filter(pk__in=ids).update(updated_at=timezone.now())
+        queue_refresh(promotion_ids=ids)
 
 
-for _through in _SCOPE_THROUGHS:
+for _through in _REVERSE_COLUMN:
     m2m_changed.connect(
         reindex_offer_on_scope_change,
         sender=_through,
         dispatch_uid=f"promotion.reindex_offer_on_scope.{_through.__name__}",
     )
+
+
+def _refresh_branch(category: ProductCategory) -> None:
+    """Refresh the products of *category* and below, where a promotion can
+    cover or leave out one of them by category."""
+    if not any(
+        through.objects.exists()
+        for through in (
+            Promotion.categories.through,
+            Promotion.excluded_categories.through,
+        )
+    ):
+        return
+    queue_refresh(
+        product_ids=Product._base_manager.filter(
+            category__in=category.get_descendants(include_self=True)
+        ).values_list("pk", flat=True)
+    )
+
+
+@receiver(
+    pre_save,
+    sender=ProductCategory,
+    dispatch_uid="promotion.remember_category_parent",
+)
+def remember_category_parent(sender, instance, raw=False, **kwargs):
+    # mptt has moved the tree's rows by now, the parent only on the instance.
+    instance._promotion_moved = (
+        not raw
+        and instance.pk is not None
+        and sender.objects.filter(pk=instance.pk)
+        .exclude(parent_id=instance.parent_id)
+        .exists()
+    )
+
+
+@receiver(
+    post_save,
+    sender=ProductCategory,
+    dispatch_uid="promotion.refresh_moved_category",
+)
+def refresh_moved_category(sender, instance, **kwargs):
+    if instance._promotion_moved:
+        _refresh_branch(instance)
+
+
+@receiver(
+    pre_delete,
+    sender=ProductCategory,
+    dispatch_uid="promotion.refresh_deleted_category",
+)
+def refresh_deleted_category(sender, instance, **kwargs):
+    """Its products are read while they have the category: the delete empties
+    it with one UPDATE. Those of a promotion's list go with it too."""
+    _refresh_branch(instance)
+
+
+def _published_in(code_id: int | None) -> int | None:
+    """The promotion of a code shoppers may be shown now, else ``None``: also
+    of one not saved yet, which nobody was shown."""
+    if code_id is None:
+        return None
+    return (
+        PromotionCode.objects.publishable()
+        .filter(pk=code_id)
+        .values_list("promotion_id", flat=True)
+        .first()
+    )
+
+
+@receiver(
+    pre_save,
+    sender=PromotionCode,
+    dispatch_uid="promotion.remember_published_code",
+)
+def remember_published_code(sender, instance, raw=False, **kwargs):
+    instance._was_published_in = None if raw else _published_in(instance.pk)
+
+
+@receiver(
+    post_save,
+    sender=PromotionCode,
+    dispatch_uid="promotion.reprice_on_code_save",
+)
+def reprice_on_code_save(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
+    before, now = instance._was_published_in, _published_in(instance.pk)
+    if before != now:
+        queue_code_refresh(
+            [pk for pk in (before, now) if pk is not None],
+            code_ids=[instance.pk],
+        )
+
+
+@receiver(
+    pre_delete,
+    sender=PromotionCode,
+    dispatch_uid="promotion.remember_deleted_code",
+)
+def remember_deleted_code(sender, instance, origin, **kwargs):
+    # A promotion deleted with its codes marks its products itself.
+    alone = getattr(origin, "model", type(origin)) is PromotionCode
+    instance._was_published_in = _published_in(instance.pk) if alone else None
+
+
+@receiver(
+    post_delete,
+    sender=PromotionCode,
+    dispatch_uid="promotion.reprice_on_code_delete",
+)
+def reprice_on_code_delete(sender, instance, **kwargs):
+    """After the delete: of several deleted together, each would find the
+    others still there before it."""
+    if instance._was_published_in is not None:
+        queue_code_refresh([instance._was_published_in], code_ids=[instance.pk])
 
 
 def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
@@ -187,11 +347,13 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     total = _limit_and_uses(instance.promotion_id)
     total_reached = total is not None and total[1] >= total[0]
     if total_reached:
-        queue_refresh(promotion_ids=[instance.promotion_id])
+        queue_limit_refresh(instance.promotion_id)
     code_reached = False
     if not total_reached:
         code = _code_limit_and_uses(instance.code_id)
         code_reached = code is not None and code[1] >= code[0]
+    if code_reached:
+        queue_code_refresh([instance.promotion_id], code_ids=[instance.code_id])
     if total_reached or code_reached:
         announce_listing_change([instance.promotion_id])
 
@@ -207,11 +369,13 @@ def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
     total = _limit_and_uses(instance.promotion_id)
     total_freed = total is not None and total[1] < total[0]
     if total_freed:
-        queue_refresh(promotion_ids=[instance.promotion_id])
+        queue_limit_refresh(instance.promotion_id)
     code_freed = False
     if not total_freed:
         code = _code_limit_and_uses(instance.code_id)
         code_freed = code is not None and code[1] < code[0]
+    if code_freed:
+        queue_code_refresh([instance.promotion_id], code_ids=[instance.code_id])
     if total_freed or code_freed:
         announce_listing_change([instance.promotion_id])
 
@@ -234,7 +398,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
         purge = False
         total = _limit_and_uses(promotion_id)
         if total is not None and total[1] < total[0]:
-            queue_refresh(promotion_ids=[promotion_id])
+            queue_limit_refresh(promotion_id)
             if _had_reached(promotion_id, *total, order):
                 purge = True
         if not purge and code_id is not None:
@@ -244,6 +408,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
                 and code[1] < code[0]
                 and _code_had_reached(code_id, *code, order)
             ):
+                queue_code_refresh([promotion_id], code_ids=[code_id])
                 purge = True
         if purge:
             announce_listing_change([promotion_id])

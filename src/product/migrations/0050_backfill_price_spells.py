@@ -142,6 +142,7 @@ def backfill_price_spells(apps, schema_editor):
                     spells.append(PriceSpell(gross, at, None, True))
                 episode = evaluate_reduction(
                     spells=spells,
+                    offers=(),
                     is_reduction=is_reduction,
                     episode=episode,
                     now=at,

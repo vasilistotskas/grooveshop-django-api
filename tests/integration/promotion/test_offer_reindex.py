@@ -31,7 +31,7 @@ from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion, PromotionRedemption
+from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from promotion.signals import reindex_offer_on_order_canceled
 from promotion.tasks import (
     reindex_offer_products_task,
@@ -491,7 +491,7 @@ class TestACanceledOrderPurges:
 @pytest.mark.django_db
 class TestCodeUsageLimitPurge:
     """A public code reaching or freeing its own usage limit purges the
-    offer listing, without reindexing product prices (a code moves no price)."""
+    offer listing, and records what its products are offered at again."""
 
     @pytest.fixture
     def announced(self):
@@ -537,7 +537,7 @@ class TestCodeUsageLimitPurge:
             order.refresh_from_db()
             reindex_offer_on_order_canceled(sender=Order, order=order)
 
-    def test_redemption_reaching_code_limit_purges_without_reindexing(
+    def test_redemption_reaching_code_limit_purges_and_records_prices(
         self, scheduled, announced
     ):
         promotion = _promotion(
@@ -559,7 +559,7 @@ class TestCodeUsageLimitPurge:
             promotion=promotion, code=code, amount=Money(1, "EUR")
         )
         assert announced == [promotion.pk]
-        assert scheduled.call_count == 0
+        assert scheduled.call_count == 1
 
     def test_single_use_and_personal_codes_do_not_purge(
         self, scheduled, announced
@@ -603,10 +603,13 @@ class TestCodeUsageLimitPurge:
             for _ in range(2)
         ]
         announced.clear()
+        cache.clear()
+        scheduled.reset_mock()
 
         rows[0].delete()
 
         assert announced == [promotion.pk]
+        assert scheduled.call_count == 1
 
     def test_canceled_unpaid_order_purges_only_when_code_limit_was_reached(
         self, scheduled, announced
@@ -623,11 +626,15 @@ class TestCodeUsageLimitPurge:
         capped = PromotionCodeFactory(
             promotion=promotion, code="CAPPED3", usage_limit=3
         )
+        PromotionCode.objects.filter(pk=below.pk).update(is_active=False)
         orders = self._used(promotion, capped, 3, minutes_ago=600)
         announced.clear()
+        cache.clear()
+        scheduled.reset_mock()
 
         self._cancel(orders[:1])
         assert announced == [promotion.pk]
+        assert scheduled.call_count == 1
 
     def test_canceled_paid_order_does_not_purge_code_limit(
         self, scheduled, announced

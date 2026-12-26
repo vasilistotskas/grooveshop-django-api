@@ -668,7 +668,9 @@ class CustomCache(RedisCache):
             f"{self.make_key(key)}:in-flight", *ordered
         )
 
-    def lock(self, key: str, *, timeout: float) -> Lock:
+    def lock(
+        self, key: str, *, timeout: float, token: str | None = None
+    ) -> Lock:
         """A redis-py ``Lock`` on *key* (tenant-keyed), expiring after *timeout*.
 
         For a lease whose release must not delete another holder's: the
@@ -677,13 +679,21 @@ class CustomCache(RedisCache):
         left alone (``release`` raises ``LockNotOwnedError`` instead).
         Non-blocking: ``acquire()`` returns ``False`` when taken.
         Raises on an unreachable Redis, like ``add``.
+
+        *token* is the one another process took the lease with
+        (``acquire(token=...)``) and handed over: this ``Lock`` is that
+        lease, to release it as long as it still holds.
         """
-        return self._cache.get_client(None, write=True).lock(
+        client = self._cache.get_client(None, write=True)
+        lock = client.lock(
             self.make_key(key),
             timeout=timeout,
             blocking=False,
             thread_local=False,
         )
+        if token is not None:
+            lock.local.token = client.get_encoder().encode(token)
+        return lock
 
     def clear_by_prefixes(
         self, prefixes: list[str] | None = None

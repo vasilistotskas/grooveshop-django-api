@@ -220,6 +220,11 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
     #: Set on an instance for one evaluation (``engine.scope``).
     _included_category_ids: set[int]
     _excluded_category_ids: set[int]
+    _included_product_ids: set[int]
+    _excluded_product_ids: set[int]
+    #: Annotated by ``offers.load_offered_promotions``: whether the page's
+    #: price holds it.
+    is_shown: bool
     #: How the product a serializer answers for relates to this promotion
     #: (``views.ProductOffersView``).
     _product_relation: ProductPromotionRelation

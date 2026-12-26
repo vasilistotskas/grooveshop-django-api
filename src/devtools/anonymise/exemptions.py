@@ -69,6 +69,7 @@ NOT_PERSONAL: dict[str, str] = {
         "product.ProductHighlightTranslation",
         "product.ProductImage",
         "product.ProductImageTranslation",
+        "product.ProductOfferSpell",
         "product.ProductPriceSpell",
         "product.ProductRelation",
         "product.ProductTranslation",

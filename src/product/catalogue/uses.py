@@ -17,6 +17,7 @@ _OWN = frozenset(
         "product.producthighlight.product",
         "product.productattribute.product",
         "product.productpricespell.product",
+        "product.productofferspell.product",
         # Read by itself: a movement that is not the import's is a use.
         "order.stocklog.product",
         "recommendation.recommendationcandidate.product",

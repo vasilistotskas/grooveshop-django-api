@@ -57,6 +57,7 @@ from product.admin.product_inlines import (
     ProductAttributeInline,
     ProductHighlightInline,
     ProductImageInline,
+    ProductOfferSpellInline,
     ProductPriceSpellInline,
     ProductRelationInline,
     StockReservationInline,
@@ -181,6 +182,7 @@ class ProductAdmin(
         ProductHighlightInline,
         StockReservationInline,
         ProductPriceSpellInline,
+        ProductOfferSpellInline,
         TaggedItemInline,
         ProductRelationInline,
     ]
@@ -417,7 +419,12 @@ class ProductAdmin(
         return [
             inline
             for inline in self.inlines
-            if inline not in (StockReservationInline, ProductPriceSpellInline)
+            if inline
+            not in (
+                StockReservationInline,
+                ProductPriceSpellInline,
+                ProductOfferSpellInline,
+            )
         ]
 
     def get_changeform_initial_data(self, request):

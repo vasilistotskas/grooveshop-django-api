@@ -8,7 +8,7 @@ from django.db.models import Prefetch
 
 from promotion.engine.benefits import gift_entitlement
 from promotion.engine.evaluation import PromotionEngine
-from promotion.engine.scope import attach_category_scopes
+from promotion.engine.scope import attach_scopes
 from promotion.enum import BenefitType, ProductPromotionRelation, TargetScope
 from promotion.models import Promotion, PromotionCode
 from promotion.offers import load_price_reducing_promotions
@@ -81,7 +81,7 @@ class ProductPromotionService:
             )
             .order_by("priority", "id")
         )
-        attach_category_scopes(promotions)
+        attach_scopes(promotions)
         reducing = PromotionEngine.single_unit_promotions(
             load_price_reducing_promotions(), product, product.final_price
         )

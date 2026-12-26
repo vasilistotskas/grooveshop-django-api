@@ -20,23 +20,32 @@ logger = logging.getLogger(__name__)
 def reindex_offer_products_task() -> dict[str, int]:
     """Refresh the products whose promotions changed, in one pass.
 
-    Re-records their consumer prices, then reindexes them. Queued by
+    Re-records their consumer prices, then reindexes them, and starts the run
+    over every product when one was asked for. Queued by
     ``promotion.offer_sync.queue_refresh`` a few seconds after the first
     change, so every change made meanwhile rides along.
     """
 
-    claimed = offer_sync.claim_pending()
-    product_ids = claimed.product_ids()
-    documents = offer_sync.refresh_products(product_ids)
-    if claimed.whole_catalogue():
-        offer_sync.refresh_catalogue()
-    offer_sync.settle_marks(claimed)
-    logger.info(
-        "Offer reindex: %s products, %s documents",
-        len(product_ids),
-        documents,
-    )
-    return {"products": len(product_ids), "documents": documents}
+    products, documents = offer_sync.drain_pending()
+    logger.info("Offer reindex: %s products, %s documents", products, documents)
+    return {"products": products, "documents": documents}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=5,
+    autoretry_for=SEARCH_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def record_catalogue_prices_task(
+    token: str, marks: list[str], after: int
+) -> dict[str, int]:
+    """Record the prices of one slice of the store's products, and queue the
+    next: ``promotion.offer_sync.record_catalogue_slice``."""
+    moved = offer_sync.record_catalogue_slice(token, marks, after)
+    logger.info("Catalogue prices after %s: %s products moved", after, moved)
+    return {"products": moved}
 
 
 @celery_app.task(

@@ -6742,6 +6742,9 @@ msgstr "Κενό όταν αναφέρθηκε μόνο το τέλος της."
 msgid "Empty when the card is issued: set from the store setting “How long a gift card lasts”. Empty on an issued card: never expires."
 msgstr "Αν μείνει κενό κατά την έκδοση, ορίζεται από τη ρύθμιση «Διάρκεια δωροκάρτας». Κενό σε κάρτα που έχει εκδοθεί σημαίνει ότι δεν λήγει ποτέ."
 
+msgid "Empty while the offer runs."
+msgstr "Κενό όσο ισχύει η προσφορά."
+
 msgid "Empty while this is the current price."
 msgstr "Κενό όσο αυτή είναι η τρέχουσα τιμή."
 
@@ -11605,6 +11608,12 @@ msgstr "Ο μικρότερος αριθμός εφαρμόζεται πρώτο
 msgid "Lower numbers apply first among stackable promotions, and are preferred between two that save the customer the same"
 msgstr "Οι μικρότεροι αριθμοί εφαρμόζονται πρώτοι μεταξύ των συνδυάσιμων προσφορών και προτιμώνται ανάμεσα σε δύο που δίνουν το ίδιο όφελος στον πελάτη"
 
+msgid "Lower price with an offer"
+msgstr "Χαμηλότερη τιμή με προσφορά"
+
+msgid "Lower prices with an offer"
+msgstr "Χαμηλότερες τιμές με προσφορά"
+
 msgid "Lowest price of the 30 days before the reduction:"
 msgstr "Χαμηλότερη τιμή των 30 ημερών πριν από τη μείωση:"
 
@@ -15401,6 +15410,9 @@ msgstr "Τιμή με ΦΠΑ"
 
 msgid "Price with VAT, without discount"
 msgstr "Τιμή με ΦΠΑ χωρίς έκπτωση"
+
+msgid "Price with the offer"
+msgstr "Τιμή με την προσφορά"
 
 msgid "Price with the promotions running now"
 msgstr "Τιμή με τις προσφορές που ισχύουν τώρα"
@@ -24867,6 +24879,9 @@ msgstr "Τι έκανε την παράδοση δωρεάν: ``threshold`` (τ�
 
 msgid "What made the statement refunded: its settled refunds, or staff confirming money paid back elsewhere. Empty until then."
 msgstr "Τι έκανε τη δήλωση «Επιστράφηκαν τα χρήματα»: οι ολοκληρωμένες επιστροφές χρημάτων της ή το προσωπικό, που επιβεβαίωσε ότι τα χρήματα επιστράφηκαν αλλού. Κενό μέχρι τότε."
+
+msgid "What one piece cost with VAT in a cart of its own, with an amount off or a code that every customer could use."
+msgstr "Πόσο κόστιζε με ΦΠΑ ένα τεμάχιο μόνο του στο καλάθι, με ποσό έκπτωσης ή κωδικό που μπορούσε να χρησιμοποιήσει κάθε πελάτης."
 
 msgid "What one unit costs the store, net of VAT. Copied onto each order line when it is sold, so a later edit never changes a past sale. Empty means unknown: the profit report lists such sales as having no cost, it never counts them as free."
 msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα, χωρίς ΦΠΑ. Αντιγράφεται σε κάθε γραμμή παραγγελίας όταν πουλιέται, οπότε μια μεταγενέστερη αλλαγή δεν αλλάζει ποτέ μια περασμένη πώληση. Κενό σημαίνει άγνωστο: η αναφορά κέρδους καταγράφει τέτοιες πωλήσεις ως πωλήσεις χωρίς κόστος, δεν τις μετράει ποτέ ως δωρεάν."

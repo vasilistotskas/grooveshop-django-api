@@ -1,0 +1,10 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: promotions
+el:
+  title: Η παλιά τιμή μετράει και τις προσφορές που ίσχυαν για όλους
+  body: Αν τις τελευταίες 30 ημέρες ένα προϊόν έβγαινε φθηνότερο με κωδικό που βλέπουν όλοι, ή με ποσό έκπτωσης χωρίς όρους, η επόμενη έκπτωσή του δείχνει εκείνη την τιμή ως παλιά. Αν η νέα δεν είναι χαμηλότερη, δεν δείχνει παλιά τιμή. Τις βλέπετε στη φόρμα του προϊόντος.
+en:
+  title: The old price also counts the offers everybody could use
+  body: If a code everybody sees, or an amount off with no conditions, made a product cheaper in the last 30 days, its next discount shows that lower price as the old one. If the new price is not lower, no old price is shown. You see these prices on the product's form.

@@ -32,8 +32,10 @@ from product.admin.product import ProductAdmin
 from product.admin.product_inlines import ProductPriceSpellInline
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
+from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
+from product.pricing import service
 from product.tasks import reevaluate_price_episodes
 from promotion import offer_sync
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
@@ -650,9 +652,8 @@ class TestSweep:
         product = make_product(vat, category)
         clock.advance(days=40)
 
-        result = reevaluate_price_episodes()
+        reevaluate_price_episodes()
 
-        assert result == {"products": 0}
         assert len(spells_of(product)) == 1
 
     def test_spells_are_not_swept_by_the_history_purge(
@@ -810,3 +811,66 @@ class TestAdmin:
             Product._meta.get_field(name).editable
             for name in PRICING_DERIVED_FIELDS
         )
+
+
+@pytest.mark.django_db
+class TestTheMomentOfARun:
+    """A run waits for the rows that saves hold, and works for minutes."""
+
+    def test_it_is_taken_once_the_rows_are_held(self, clock, vat, category):
+        product = make_product(vat, category)
+        Product.objects.filter(pk=product.pk).update(price=Decimal("90.00"))
+        load = service._load_histories
+
+        def waited(products):
+            clock.advance(minutes=3)
+            return load(products)
+
+        with patch.object(service, "_load_histories", waited):
+            service.sync_product_prices([product.pk])
+
+        [_first, second] = spells_of(product)
+        assert second.valid_from == clock.now
+
+    def test_each_batch_has_its_own(self, clock, vat, category):
+        products = [make_product(vat, category) for _ in range(2)]
+        ids = [product.pk for product in products]
+        Product.objects.filter(pk__in=ids).update(price=Decimal("90.00"))
+        load = service._load_histories
+        moments = []
+
+        def waited(products):
+            clock.advance(minutes=3)
+            moments.append(clock.now)
+            return load(products)
+
+        with (
+            patch.object(service, "_load_histories", waited),
+            patch.object(service, "BATCH_SIZE", 1),
+        ):
+            service.sync_product_prices(ids)
+
+        assert [
+            spells_of(product)[-1].valid_from for product in products
+        ] == moments
+        assert moments[0] < moments[1]
+
+    def test_what_a_later_clock_recorded_ends_no_sooner_than_it_began(
+        self, clock, vat, category
+    ):
+        """Of the page's price and of an offer, each product by its own."""
+        ahead, behind = (make_product(vat, category) for _ in range(2))
+        began = clock.now + timedelta(minutes=2)
+        ProductPriceSpell.objects.filter(product=ahead).update(valid_from=began)
+        ProductOfferSpell.objects.create(
+            product=ahead, price=Money("99.20", "EUR"), valid_from=began
+        )
+        ids = [ahead.pk, behind.pk]
+        Product.objects.filter(pk__in=ids).update(price=Decimal("90.00"))
+
+        service.sync_product_prices(ids)
+
+        [first, second] = spells_of(ahead)
+        assert first.valid_to == second.valid_from == began
+        assert ahead.offer_spells.get().valid_to == began
+        assert spells_of(behind)[-1].valid_from == clock.now

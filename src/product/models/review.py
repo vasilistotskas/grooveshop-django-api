@@ -154,11 +154,8 @@ class ProductReview(
 
     @property
     def stars(self) -> str:
-        """The rate on the five-star scale shoppers see ("4.5/5").
-
-        ``rate`` runs 1 to 10 (half stars), so the stars are half of it.
-        """
-        return f"{self.rate / 2:g}/5"
+        """The rate on the five-star scale shoppers see ("4.5/5")."""
+        return RateEnum(self.rate).stars
 
     @property
     def reviewer_label(self) -> str:

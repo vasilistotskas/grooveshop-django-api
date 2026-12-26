@@ -2,16 +2,13 @@ import logging
 
 from django.contrib import admin
 from django.contrib.admin.exceptions import NotRegistered
-from django.db.models import Q
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import gettext_noop
 from django_celery_results.admin import (
     GroupResultAdmin as BaseGroupResultAdmin,
 )
 from django_celery_results.admin import TaskResultAdmin as BaseTaskResultAdmin
 from django_celery_results.models import GroupResult, TaskResult
 from django_tenants.utils import get_public_schema_name
-from extra_settings.models import Setting
 from unfold.admin import ModelAdmin
 from unfold.contrib.filters.admin import DropdownFilter
 from unfold.decorators import display
@@ -22,10 +19,9 @@ from admin.mixins import (
     StripeMirrorModelAdmin,
     WithheldOnTenantHostModelAdmin,
 )
+from admin.store_settings import register_setting_admin
 from core.cache.models import CachePurgeLog
-from core.forms.settings import SettingAdminForm
 from core.result_backend import ran_in_store, ran_on_platform, store_of
-from core.store_settings import DECLARED_DEFAULTS
 from tenant.models import Tenant
 
 logger = logging.getLogger(__name__)
@@ -41,7 +37,6 @@ def override_third_party_admins():
     platform site, so both sites get the classes registered here.
     """
     for model_class, admin_class in [
-        (Setting, SettingAdmin),
         (TaskResult, TaskResultAdmin),
         (GroupResult, GroupResultAdmin),
     ]:
@@ -50,6 +45,7 @@ def override_third_party_admins():
         except NotRegistered:
             pass
         admin.site.register(model_class, admin_class)
+    register_setting_admin()
 
     for model, model_admin in dict(admin.site._registry).items():
         if model._meta.app_label not in [
@@ -84,236 +80,6 @@ def override_third_party_admins():
         )
 
         admin.site.register(model, new_admin_class)
-
-
-# Ordered prefix → category map for the ~80 flat extra_settings rows.
-# First match wins, so put the more specific prefixes before generic
-# ones (MYDATA_GIFT_CARD_* is a myDATA knob, not a gift-card one).
-# Names go through ``gettext_noop`` so makemessages extracts them: they
-# stay plain English keys (the filter value) and are translated where
-# displayed (``_(category)``).
-# The "Other" bucket catches anything unmapped — extend this map when
-# a new settings family lands.
-SETTING_CATEGORIES: list[tuple[str, tuple[str, ...]]] = [
-    (
-        gettext_noop("Storefront UI"),
-        (
-            "MOBILE_BOTTOM_NAV_",
-            "STICKY_ADD_TO_CART_",
-            "CART_DRAWER_SUGGESTIONS_",
-            "RECENTLY_VIEWED_",
-            "PRODUCT_ASSURANCES_",
-            "EXTERNAL_LINKS_NEW_TAB_",
-            "CHAT_WIDGET_",
-            "ACCOUNT_REVIEWS_",
-            "PRODUCT_REVIEWS_",
-            "BLOG_",
-            "NEWS_SITEMAP_",
-            "FAVOURITES_",
-            "NEWSLETTER_",
-            "FEEDBACK_",
-            "PRODUCT_ALERTS_",
-            "PRICE_HISTORY_",
-        ),
-    ),
-    (gettext_noop("Invoicing & myDATA"), ("INVOICE_", "MYDATA_", "B2B_")),
-    (gettext_noop("Promotions & Gift Cards"), ("PROMOTIONS_", "GIFT_CARD")),
-    (gettext_noop("Loyalty"), ("LOYALTY_",)),
-    (
-        gettext_noop("Shipping"),
-        (
-            "ACS_",
-            "BOXNOW_",
-            "CHECKOUT_SHIPPING_",
-            "FREE_SHIPPING_",
-            "DEFAULT_WEIGHT_",
-        ),
-    ),
-    (
-        gettext_noop("Orders & Checkout"),
-        (
-            "ORDER_",
-            "PENDING_ORDER_",
-            "STOCK_",
-            "CART_",
-            "CHECKOUT_",
-            "ABANDONED_CART_",
-            "OLD_GUEST_CART_",
-        ),
-    ),
-    (
-        gettext_noop("Emails & Engagement"),
-        (
-            "REENGAGEMENT_",
-            "INACTIVE_USER_",
-            "SUBSCRIPTION_",
-            "CONTACT_",
-            "EMAIL_LOG_",
-        ),
-    ),
-    (
-        gettext_noop("Agent Commerce"),
-        ("AGENT_", "PRODUCT_FEEDS_", "STAFF_AI_"),
-    ),
-    (
-        gettext_noop("Analytics"),
-        (
-            "META_CAPI_",
-            "GA4_MEASUREMENT_PROTOCOL_",
-            "GOOGLE_ADS_SERVER_PURCHASES_",
-        ),
-    ),
-    (gettext_noop("Search"), ("SEARCH_",)),
-    (gettext_noop("Admin History"), ("ADMIN_LOG_",)),
-    (gettext_noop("Uploaded files"), ("UNREFERENCED_FILES_",)),
-]
-
-
-def setting_category(name: str) -> str:
-    for category, prefixes in SETTING_CATEGORIES:
-        if name.startswith(prefixes):
-            return category
-    return "Other"
-
-
-class SettingCategoryFilter(DropdownFilter):
-    """Group the flat settings list into functional areas.
-
-    The categories come from the shared ``SETTING_CATEGORIES`` prefix
-    map so the category column and the filter can never disagree.
-    """
-
-    title = _("Category")
-    parameter_name = "category"
-
-    def lookups(self, request, model_admin):
-        return [
-            *((category, _(category)) for category, _p in SETTING_CATEGORIES),
-            ("Other", _("Other")),
-        ]
-
-    def queryset(self, request, queryset):
-        value = self.value()
-        if not value:
-            return queryset
-        prefix_map = dict(SETTING_CATEGORIES)
-        if value == "Other":
-            # Everything NO category prefix matches.
-            query = Q()
-            for prefixes in prefix_map.values():
-                for prefix in prefixes:
-                    query |= Q(name__startswith=prefix)
-            return queryset.exclude(query)
-        prefixes = prefix_map.get(value)
-        if not prefixes:
-            return queryset
-        query = Q()
-        for prefix in prefixes:
-            query |= Q(name__startswith=prefix)
-        return queryset.filter(query)
-
-
-class SettingAdmin(BaseModelAdmin):
-    form = SettingAdminForm
-    list_fullwidth = False
-    ordering = ["name"]
-
-    list_display = [
-        "name_display",
-        "category_label",
-        "value_type_label",
-        "value_preview",
-        "description_preview",
-    ]
-    list_display_links = ["name_display"]
-    list_filter = [SettingCategoryFilter, "value_type"]
-    search_fields = ["name", "description"]
-
-    def has_delete_permission(self, request, obj=None):
-        """A setting the platform declares is not the merchant's to delete:
-        its row is how the admin, the builder's "turn on" link and the
-        switch itself find it, and ``migrate`` would only recreate it."""
-        if obj is not None and obj.name in DECLARED_DEFAULTS:
-            return False
-        return super().has_delete_permission(request, obj)
-
-    class Media:
-        css = {"all": ("extra_settings/css/extra_settings_admin.css",)}
-        js = ("extra_settings/js/extra_settings_admin.js",)
-
-    # Use fieldsets for better control over field rendering
-    def get_fieldsets(self, request, obj=None):
-        """Dynamically return fieldsets based on the setting type."""
-        base_fieldset = (
-            _("Setting Information"),
-            {
-                "fields": ("name", "value_type", "description"),
-            },
-        )
-
-        # Always show all value fields - JavaScript will handle visibility
-        value_fieldset = (
-            _("Value"),
-            {
-                "fields": (
-                    "value_bool",
-                    "value_int",
-                    "value_float",
-                    "value_decimal",
-                    "value_string",
-                    "value_text",
-                    "value_json",
-                    "value_date",
-                    "value_datetime",
-                    "value_time",
-                    "value_duration",
-                    "value_email",
-                    "value_url",
-                    "value_file",
-                    "value_image",
-                ),
-                "description": _(
-                    "Enter the value based on the selected type above"
-                ),
-            },
-        )
-
-        validator_fieldset = (
-            _("Validation"),
-            {
-                "fields": ("validator",),
-                "classes": ("collapse",),
-            },
-        )
-
-        return [base_fieldset, value_fieldset, validator_fieldset]
-
-    @admin.display(description=_("Name"), ordering="name")
-    def name_display(self, obj):
-        return obj.name
-
-    @display(description=_("Category"), label=True)
-    def category_label(self, obj):
-        return _(setting_category(obj.name))
-
-    @display(description=_("Type"), label=True, ordering="value_type")
-    def value_type_label(self, obj):
-        return obj.get_value_type_display()
-
-    @admin.display(description=_("Current Value"))
-    def value_preview(self, obj):
-        try:
-            value = str(obj.value)
-        except Exception:
-            return "—"
-        return value[:50] + "…" if len(value) > 50 else value
-
-    @admin.display(description=_("Description"))
-    def description_preview(self, obj):
-        if not obj.description:
-            return "—"
-        desc = obj.description
-        return desc[:60] + "…" if len(desc) > 60 else desc
 
 
 class TaskResultStoreFilter(DropdownFilter):

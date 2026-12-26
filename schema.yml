@@ -37242,10 +37242,10 @@ paths:
   /api/v1/user/subscription/topic:
     get:
       operationId: listSubscriptionTopic
-      description: 'Ανάκτηση λίστας Θέματα Συνδρομών με δυνατότητες φιλτραρίσματος
+      description: 'Ανάκτηση λίστας Θεματικές συνδρομών με δυνατότητες φιλτραρίσματος
         και αναζήτησης. Υποστηρίζει πολλαπλές στρατηγικές σελιδοποίησης: pageNumber
         (προεπιλογή), cursor και limitOffset.'
-      summary: Λίστα Θέματα Συνδρομών
+      summary: Λίστα Θεματικές συνδρομών
       parameters:
       - in: query
         name: category
@@ -37525,8 +37525,8 @@ paths:
           description: ''
     post:
       operationId: createSubscriptionTopic
-      description: Δημιουργία νέου Θέμα Συνδρομής. Απαιτεί ταυτοποίηση.
-      summary: Δημιουργία Θέμα Συνδρομής
+      description: Δημιουργία νέου Θεματική συνδρομής. Απαιτεί ταυτοποίηση.
+      summary: Δημιουργία Θεματική συνδρομής
       parameters:
       - in: query
         name: languageCode
@@ -37597,8 +37597,8 @@ paths:
   /api/v1/user/subscription/topic/{id}:
     get:
       operationId: retrieveSubscriptionTopic
-      description: Λήψη λεπτομερών πληροφοριών για συγκεκριμένο Θέμα Συνδρομής.
-      summary: Ανάκτηση Θέμα Συνδρομής
+      description: Λήψη λεπτομερών πληροφοριών για συγκεκριμένο Θεματική συνδρομής.
+      summary: Ανάκτηση Θεματική συνδρομής
       parameters:
       - in: path
         name: id
@@ -37656,8 +37656,8 @@ paths:
           description: ''
     put:
       operationId: updateSubscriptionTopic
-      description: Ενημέρωση πληροφοριών Θέμα Συνδρομής. Απαιτεί ταυτοποίηση.
-      summary: Ενημέρωση Θέμα Συνδρομής
+      description: Ενημέρωση πληροφοριών Θεματική συνδρομής. Απαιτεί ταυτοποίηση.
+      summary: Ενημέρωση Θεματική συνδρομής
       parameters:
       - in: path
         name: id
@@ -37735,8 +37735,8 @@ paths:
           description: ''
     patch:
       operationId: partialUpdateSubscriptionTopic
-      description: Μερική ενημέρωση πληροφοριών Θέμα Συνδρομής. Απαιτεί ταυτοποίηση.
-      summary: Μερική ενημέρωση Θέμα Συνδρομής
+      description: Μερική ενημέρωση πληροφοριών Θεματική συνδρομής. Απαιτεί ταυτοποίηση.
+      summary: Μερική ενημέρωση Θεματική συνδρομής
       parameters:
       - in: path
         name: id
@@ -37813,8 +37813,8 @@ paths:
           description: ''
     delete:
       operationId: destroySubscriptionTopic
-      description: Διαγραφή Θέμα Συνδρομής. Απαιτεί ταυτοποίηση.
-      summary: Διαγραφή Θέμα Συνδρομής
+      description: Διαγραφή Θεματική συνδρομής. Απαιτεί ταυτοποίηση.
+      summary: Διαγραφή Θεματική συνδρομής
       parameters:
       - in: path
         name: id
@@ -45645,8 +45645,8 @@ components:
           readOnly: true
           nullable: true
           title: Λήγει στις
-          description: 'Προεπιλογή: GIFT_CARD_VALIDITY_DAYS μετά την έκδοση (ελληνική
-            νομοθεσία: 5 έτη)· κενό σημαίνει ότι δεν λήγει ποτέ'
+          description: Αν μείνει κενό κατά την έκδοση, ορίζεται από τη ρύθμιση «Διάρκεια
+            δωροκάρτας». Κενό σε κάρτα που έχει εκδοθεί σημαίνει ότι δεν λήγει ποτέ.
         recipientEmail:
           type: string
           format: email
@@ -46242,7 +46242,7 @@ components:
         * `blogCategory` - Κατηγορία Blog
         * `page` - Σελίδα
         * `contentPage` - Σελίδα περιεχομένου
-        * `topic` - Θέμα Συνδρομής
+        * `topic` - Θεματική συνδρομής
     LinkLabel:
       type: object
       properties:
@@ -51601,7 +51601,7 @@ components:
         slug:
           type: string
           minLength: 1
-          description: Μοναδικό αναγνωριστικό για το θέμα (π.χ. 'weekly-newsletter')
+          description: Μοναδικό αναγνωριστικό για τη θεματική (π.χ. 'weekly-newsletter')
           maxLength: 50
           pattern: ^[-a-zA-Z0-9_]+$
         category:
@@ -51609,7 +51609,7 @@ components:
           - $ref: '#/components/schemas/TopicCategory'
           title: Κατηγορία
           description: |-
-            Κατηγορία του θέματος εγγραφής
+            Κατηγορία της θεματικής συνδρομής
 
             * `MARKETING` - Καμπάνιες marketing
             * `PRODUCT` - Ενημερώσεις προϊόντων
@@ -51621,18 +51621,19 @@ components:
         isActive:
           type: boolean
           title: Ενεργή
-          description: Αν αυτό το θέμα είναι επί του παρόντος διαθέσιμο για εγγραφή
+          description: Αν αυτή η θεματική είναι τώρα διαθέσιμη για εγγραφή
         isDefault:
           type: boolean
           title: Προεπιλεγμένη συνδρομή
-          description: 'Θέματα λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
-            αυτόματα. Θέμα newsletter: αυτό στο οποίο εγγράφει τους επισκέπτες η φόρμα
-            newsletter του καταστήματος (το πολύ ένα ενεργό). Θέματα κάθε άλλης κατηγορίας
-            δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση του παραλήπτη.'
+          description: 'Θεματικές λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
+            αυτόματα. Θεματική newsletter: αυτή στην οποία εγγράφει τους επισκέπτες
+            η φόρμα newsletter του καταστήματος (το πολύ μία ενεργή). Θεματικές κάθε
+            άλλης κατηγορίας δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση
+            του παραλήπτη.'
         requiresConfirmation:
           type: boolean
           title: Απαιτείται Επιβεβαίωση
-          description: Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email
+          description: Αν η εγγραφή σε αυτή τη θεματική απαιτεί επιβεβαίωση email
     PatchedTagWriteRequest:
       type: object
       description: Serializer that saves :class:`TranslatedFieldsField` automatically.
@@ -59424,7 +59425,7 @@ components:
           readOnly: true
         slug:
           type: string
-          description: Μοναδικό αναγνωριστικό για το θέμα (π.χ. 'weekly-newsletter')
+          description: Μοναδικό αναγνωριστικό για τη θεματική (π.χ. 'weekly-newsletter')
           maxLength: 50
           pattern: ^[-a-zA-Z0-9_]+$
         category:
@@ -59432,7 +59433,7 @@ components:
           - $ref: '#/components/schemas/TopicCategory'
           title: Κατηγορία
           description: |-
-            Κατηγορία του θέματος εγγραφής
+            Κατηγορία της θεματικής συνδρομής
 
             * `MARKETING` - Καμπάνιες marketing
             * `PRODUCT` - Ενημερώσεις προϊόντων
@@ -59444,18 +59445,19 @@ components:
         isActive:
           type: boolean
           title: Ενεργή
-          description: Αν αυτό το θέμα είναι επί του παρόντος διαθέσιμο για εγγραφή
+          description: Αν αυτή η θεματική είναι τώρα διαθέσιμη για εγγραφή
         isDefault:
           type: boolean
           title: Προεπιλεγμένη συνδρομή
-          description: 'Θέματα λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
-            αυτόματα. Θέμα newsletter: αυτό στο οποίο εγγράφει τους επισκέπτες η φόρμα
-            newsletter του καταστήματος (το πολύ ένα ενεργό). Θέματα κάθε άλλης κατηγορίας
-            δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση του παραλήπτη.'
+          description: 'Θεματικές λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
+            αυτόματα. Θεματική newsletter: αυτή στην οποία εγγράφει τους επισκέπτες
+            η φόρμα newsletter του καταστήματος (το πολύ μία ενεργή). Θεματικές κάθε
+            άλλης κατηγορίας δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση
+            του παραλήπτη.'
         requiresConfirmation:
           type: boolean
           title: Απαιτείται Επιβεβαίωση
-          description: Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email
+          description: Αν η εγγραφή σε αυτή τη θεματική απαιτεί επιβεβαίωση email
         subscriberCount:
           type: integer
           readOnly: true
@@ -59496,7 +59498,7 @@ components:
           readOnly: true
         slug:
           type: string
-          description: Μοναδικό αναγνωριστικό για το θέμα (π.χ. 'weekly-newsletter')
+          description: Μοναδικό αναγνωριστικό για τη θεματική (π.χ. 'weekly-newsletter')
           maxLength: 50
           pattern: ^[-a-zA-Z0-9_]+$
         category:
@@ -59504,7 +59506,7 @@ components:
           - $ref: '#/components/schemas/TopicCategory'
           title: Κατηγορία
           description: |-
-            Κατηγορία του θέματος εγγραφής
+            Κατηγορία της θεματικής συνδρομής
 
             * `MARKETING` - Καμπάνιες marketing
             * `PRODUCT` - Ενημερώσεις προϊόντων
@@ -59516,18 +59518,19 @@ components:
         isActive:
           type: boolean
           title: Ενεργή
-          description: Αν αυτό το θέμα είναι επί του παρόντος διαθέσιμο για εγγραφή
+          description: Αν αυτή η θεματική είναι τώρα διαθέσιμη για εγγραφή
         isDefault:
           type: boolean
           title: Προεπιλεγμένη συνδρομή
-          description: 'Θέματα λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
-            αυτόματα. Θέμα newsletter: αυτό στο οποίο εγγράφει τους επισκέπτες η φόρμα
-            newsletter του καταστήματος (το πολύ ένα ενεργό). Θέματα κάθε άλλης κατηγορίας
-            δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση του παραλήπτη.'
+          description: 'Θεματικές λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
+            αυτόματα. Θεματική newsletter: αυτή στην οποία εγγράφει τους επισκέπτες
+            η φόρμα newsletter του καταστήματος (το πολύ μία ενεργή). Θεματικές κάθε
+            άλλης κατηγορίας δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση
+            του παραλήπτη.'
         requiresConfirmation:
           type: boolean
           title: Απαιτείται Επιβεβαίωση
-          description: Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email
+          description: Αν η εγγραφή σε αυτή τη θεματική απαιτεί επιβεβαίωση email
         subscriberCount:
           type: integer
           readOnly: true
@@ -59574,7 +59577,7 @@ components:
         slug:
           type: string
           minLength: 1
-          description: Μοναδικό αναγνωριστικό για το θέμα (π.χ. 'weekly-newsletter')
+          description: Μοναδικό αναγνωριστικό για τη θεματική (π.χ. 'weekly-newsletter')
           maxLength: 50
           pattern: ^[-a-zA-Z0-9_]+$
         category:
@@ -59582,7 +59585,7 @@ components:
           - $ref: '#/components/schemas/TopicCategory'
           title: Κατηγορία
           description: |-
-            Κατηγορία του θέματος εγγραφής
+            Κατηγορία της θεματικής συνδρομής
 
             * `MARKETING` - Καμπάνιες marketing
             * `PRODUCT` - Ενημερώσεις προϊόντων
@@ -59594,18 +59597,19 @@ components:
         isActive:
           type: boolean
           title: Ενεργή
-          description: Αν αυτό το θέμα είναι επί του παρόντος διαθέσιμο για εγγραφή
+          description: Αν αυτή η θεματική είναι τώρα διαθέσιμη για εγγραφή
         isDefault:
           type: boolean
           title: Προεπιλεγμένη συνδρομή
-          description: 'Θέματα λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
-            αυτόματα. Θέμα newsletter: αυτό στο οποίο εγγράφει τους επισκέπτες η φόρμα
-            newsletter του καταστήματος (το πολύ ένα ενεργό). Θέματα κάθε άλλης κατηγορίας
-            δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση του παραλήπτη.'
+          description: 'Θεματικές λογαριασμού και συστήματος: οι νέοι χρήστες εγγράφονται
+            αυτόματα. Θεματική newsletter: αυτή στην οποία εγγράφει τους επισκέπτες
+            η φόρμα newsletter του καταστήματος (το πολύ μία ενεργή). Θεματικές κάθε
+            άλλης κατηγορίας δεν εγγράφουν ποτέ αυτόματα — απαιτούν τη συγκατάθεση
+            του παραλήπτη.'
         requiresConfirmation:
           type: boolean
           title: Απαιτείται Επιβεβαίωση
-          description: Αν η εγγραφή σε αυτό το θέμα απαιτεί επιβεβαίωση email
+          description: Αν η εγγραφή σε αυτή τη θεματική απαιτεί επιβεβαίωση email
       required:
       - slug
       - translations

@@ -221,7 +221,6 @@ def test_the_default_is_declared_for_every_store():
 
     assert entry["type"] == "decimal"
     assert entry["value"] == 1000
-    assert entry["description"]
 
 
 @pytest.mark.django_db(transaction=True)

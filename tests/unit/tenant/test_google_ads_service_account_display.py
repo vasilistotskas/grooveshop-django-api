@@ -74,9 +74,10 @@ class TestTheTenantAdminShowsIt:
 
         assert COLUMN in self._marketing_fields(request, tenant)
         assert COLUMN in self._admin().get_readonly_fields(request, tenant)
-        # The ids are read-only for the store and still on its page: it sees
-        # whether reporting is configured.
-        assert set(IDS) <= set(self._marketing_fields(request, tenant))
+        # The ids are the platform's: the store sees whether they are set.
+        shown = self._marketing_fields(request, tenant)
+        assert set(IDS).isdisjoint(shown)
+        assert "display_google_ads_linked" in shown
         assert set(IDS) <= set(
             self._admin().get_readonly_fields(request, tenant)
         )

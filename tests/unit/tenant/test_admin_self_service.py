@@ -12,15 +12,21 @@ per MODEL, not per object.
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from django.contrib.admin import site as admin_site
 from django.db import connection
 from django.test import RequestFactory
+from django.utils import translation
 
+from google_ads_dm import client as google_ads_dm_client
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
 from tenant.models.tenant_rules import GOOGLE_ADS_LABEL_FIELDS
+from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
+from tests.utils.admin_forms import form_data
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
@@ -100,8 +106,6 @@ class TestTenantAdminScoping:
     def test_every_social_link_is_theirs_to_edit(
         self, tenant, bind_tenant_and_schema
     ):
-        """The Branding tab lists them all; one read-only link is a field
-        a merchant sees and cannot change."""
         user = _store_operator(tenant)
         bind_tenant_and_schema(tenant)
         readonly = set(self._admin().get_readonly_fields(_request(user)))
@@ -113,48 +117,195 @@ class TestTenantAdminScoping:
         assert "socials_linkedin" in socials
         assert socials.isdisjoint(readonly)
 
-    def test_a_store_role_sees_whether_a_platform_secret_is_set_not_it(
-        self, tenant, bind_tenant_and_schema
+    def _profile(self, user, tenant):
+        """The profile's tabs, as ``(title, fields)``."""
+        with translation.override("en"):
+            return [
+                (str(title), options["fields"])
+                for title, options in self._admin().get_fieldsets(
+                    _request(user), tenant
+                )
+            ]
+
+    @pytest.mark.parametrize(
+        "role", [TenantMembershipRole.OWNER, TenantMembershipRole.ADMIN]
+    )
+    def test_the_profile_opens_on_identity_and_contact(
+        self, tenant, bind_tenant_and_schema, role
     ):
+        user = _store_operator(tenant, role)
+        bind_tenant_and_schema(tenant)
+
+        profile = self._profile(user, tenant)
+
+        assert [title for title, _fields in profile] == [
+            "Identity and contact",
+            "Plan & Billing",
+            "Marketing",
+            "Email & Security",
+            "Payments",
+            "Shipping",
+            "Invoicing & myDATA",
+            "AI",
+        ]
+        assert profile[0][1][:4] == [
+            "store_name",
+            "store_description",
+            "store_description_i18n",
+            "contact_email",
+        ]
+        assert profile[1][1] == ["plan", "display_paid_until"]
+
+    def test_a_store_is_shown_only_what_it_may_change(
+        self, tenant, bind_tenant_and_schema, monkeypatch
+    ):
+        """Every field it may change, none of the platform's (its schema, its
+        UUID, "protected", a platform secret), and the rows computed for
+        it."""
+        monkeypatch.setattr(
+            google_ads_dm_client,
+            "service_account_email",
+            lambda: "ads@platform.example",
+        )
         user = _store_operator(tenant)
         bind_tenant_and_schema(tenant)
-        request = _request(user)
-        listed = [
-            field
-            for _name, options in self._admin().get_fieldsets(request, tenant)
-            for field in options["fields"]
-        ]
-        readonly = set(self._admin().get_readonly_fields(request, tenant))
-        for secret in (
-            "acp_bearer_token",
-            "cloudflare_api_token",
-            "resend_api_key",
-            "resend_webhook_secret",
-        ):
-            assert secret not in listed
-            assert f"{secret}_is_set" in listed
-            assert f"{secret}_is_set" in readonly
 
-    def test_the_platform_operator_keeps_the_real_secret_fields(
+        shown = [
+            f for _title, fields in self._profile(user, tenant) for f in fields
+        ]
+
+        assert sorted(shown) == sorted(
+            {
+                *TENANT_SELF_EDITABLE_FIELDS,
+                "display_ai_month_tokens",
+                "display_google_ads_service_account",
+                "display_google_ads_linked",
+                "display_from_email_in_use",
+                "plan",
+                "display_paid_until",
+                "display_languages",
+            }
+        )
+
+    def test_a_store_reads_its_term_and_languages_in_words(self):
+        store = Tenant(
+            default_locale="el",
+            available_locales=["el", "en"],
+            paid_until=date(2027, 3, 1),
+        )
+        bare = Tenant(default_locale="el", available_locales=[])
+
+        with translation.override("en"):
+            assert self._admin().display_languages(store) == "Greek, English"
+            assert self._admin().display_languages(bare) == "Greek"
+            assert self._admin().display_paid_until(store) == "03/01/2027"
+            assert str(self._admin().display_paid_until(bare)) == "No end date"
+
+    @pytest.mark.parametrize(
+        ("served", "refused"),
+        [(["el"], True), (["el", "en"], False), ([], True)],
+    )
+    def test_a_default_language_the_store_is_not_served_in_is_refused(
+        self, bind_tenant_and_schema, served, refused
+    ):
+        """The model names ``available_locales``, which a store's own page
+        has no field for: that was a server error."""
+        tenant = store_tenant(
+            "own_language", default_locale="el", available_locales=served
+        )
+        user = _store_operator(tenant)
+        bind_tenant_and_schema(tenant)
+        form_class = self._admin().get_form(_request(user), tenant, change=True)
+        data = form_data(form_class(instance=tenant))
+
+        with translation.override("en"):
+            form = form_class({**data, "default_locale": "en"}, instance=tenant)
+            errors = form.errors
+
+        assert errors == (
+            {
+                "default_locale": [
+                    (
+                        "Your store is not served in this language yet. Choose "
+                        "one it is served in: Greek. The platform's team adds a "
+                        "language."
+                    )
+                ]
+            }
+            if refused
+            else {}
+        )
+
+    def test_the_platform_reads_what_the_cloudflare_fields_are_for(
         self, tenant, bind_tenant_and_schema
     ):
         bind_tenant_and_schema(tenant)
-        request = _request(_superuser())
-        listed = [
-            field
-            for _name, options in self._admin().get_fieldsets(request, tenant)
-            for field in options["fields"]
-        ]
-        assert "acp_bearer_token" in listed
-        assert "acp_bearer_token_is_set" not in listed
+        described = {}
+        for name, user in (
+            ("platform", _superuser()),
+            ("store", _store_operator(tenant)),
+        ):
+            described[name] = [
+                str(options["description"])
+                for _title, options in self._admin().get_fieldsets(
+                    _request(user), tenant
+                )
+                if "cloudflare_zone_id" in options["fields"]
+                or "Cloudflare" in str(options.get("description", ""))
+            ]
 
-    def test_the_set_column_reports_state_and_not_the_value(self, tenant):
-        tenant.acp_bearer_token = "an-acp-token-value"
-        tenant.cloudflare_api_token = ""
+        assert len(described["platform"]) == 1
+        assert described["store"] == []
 
-        admin_ = self._admin()
-        assert admin_.acp_bearer_token_is_set(tenant) is True
-        assert admin_.cloudflare_api_token_is_set(tenant) is False
+    @pytest.mark.parametrize(
+        ("address", "verified", "answer"),
+        [
+            ("orders@shop.example", True, True),
+            ("orders@shop.example", False, False),
+            ("", True, False),
+        ],
+    )
+    def test_a_store_reads_whether_its_sender_address_is_in_use(
+        self, address, verified, answer
+    ):
+        store = Tenant(from_email=address, from_email_verified=verified)
+
+        assert self._admin().display_from_email_in_use(store) is answer
+
+    @pytest.mark.parametrize(
+        ("customer", "action", "answer"),
+        [
+            ("1234567890", "987", True),
+            ("1234567890", "", False),
+            ("", "987", False),
+        ],
+    )
+    def test_a_store_reads_whether_the_platform_linked_its_google_ads(
+        self, customer, action, answer
+    ):
+        store = Tenant(
+            google_ads_customer_id=customer,
+            google_ads_purchase_conversion_action_id=action,
+        )
+
+        assert self._admin().display_google_ads_linked(store) is answer
+
+    def test_the_platform_operator_keeps_every_field(
+        self, tenant, bind_tenant_and_schema
+    ):
+        bind_tenant_and_schema(tenant)
+
+        profile = self._profile(_superuser(), tenant)
+
+        assert profile[0][0] == "Store"
+        shown = {field for _title, fields in profile for field in fields}
+        assert {
+            "schema_name",
+            "uuid",
+            "is_protected",
+            "acp_bearer_token",
+            "cloudflare_api_token",
+        } <= shown
 
     def test_the_active_flag_is_read_only_for_platform_operators_too(
         self, tenant, bind_tenant_and_schema

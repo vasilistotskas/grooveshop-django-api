@@ -1,0 +1,38 @@
+{% extends "admin/change_list.html" %}
+{% load admin_list admin_urls i18n unfold %}
+
+{% comment %}
+The store settings by subject. Each subject folds, so that a phone shows the
+subjects first; a search opens what it found. Not a table: a setting's text
+needs the whole width of a phone.
+{% endcomment %}
+{% block result_list %}
+    {% if subjects %}
+        <div class="settings-list">
+            {% for subject in subjects %}
+                <details class="setting-subject"{% if cl.query or subjects|length == 1 %} open{% endif %}>
+                    <summary>
+                        <span class="material-symbols-outlined setting-chevron" aria-hidden="true">chevron_right</span>
+                        <h2>{{ subject.title }}</h2>
+                        <span class="setting-count">{{ subject.settings|length }}</span>
+                    </summary>
+                    <ul>
+                        {% for setting in subject.settings %}
+                            {% url cl.opts|admin_urlname:"change" setting.pk as change_url %}
+                            <li>
+                                <div class="setting-head">
+                                    <a href="{% add_preserved_filters change_url %}">{{ setting.text.label }}</a>
+                                    <span class="setting-value{% if setting.is_off %} is-off{% endif %}">{{ setting.value|truncatechars:80 }}</span>
+                                </div>
+                                <p>{{ setting.text.help }}</p>
+                                <code class="setting-code" translate="no">{{ setting.text.name }}</code>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </details>
+            {% endfor %}
+        </div>
+    {% else %}
+        {% include "unfold/helpers/empty_results.html" %}
+    {% endif %}
+{% endblock %}

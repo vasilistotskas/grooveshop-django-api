@@ -1,19 +1,20 @@
 """Keep every store's extra-setting rows describing the setting it has now.
 
-django-extra-settings copies a setting's ``description`` and ``validator``
-from ``EXTRA_SETTINGS_DEFAULTS`` into the row only when it CREATES the row
+django-extra-settings copies a setting's ``validator`` from
+``EXTRA_SETTINGS_DEFAULTS`` into the row only when it CREATES the row
 (``Setting.set_defaults``), and validates against the path stored on the
-row. A store provisioned before a description was corrected therefore kept
-the old text in its admin, and one provisioned before a validator was added
-kept accepting what the validator refuses: ``STORE_GEO_LAT`` took any string
-in every store that existed when its validator arrived.
+row. One provisioned before a validator was added kept accepting what the
+validator refuses: ``STORE_GEO_LAT`` took any string in every store that
+existed when its validator arrived.
 
-Both are the platform's metadata, never the merchant's, so they follow
+It is the platform's metadata, never the merchant's, so it follows
 ``settings.store_settings`` on every ``migrate`` (each deploy's PreSync runs
-``migrate_schemas``, which migrates every store's schema). The value is
-never touched: a row whose current value a newly attached validator refuses
-keeps it, is reported in the log, and the admin asks for a valid one at the
-next edit.
+``migrate_schemas``, which migrates every store's schema). The row's
+``description`` is emptied: what a setting does is read from the code
+(``admin.setting_texts``), so that a text changes with the release and in both
+languages. The value is never touched: a row whose current value a newly
+attached validator refuses keeps it, is reported in the log, and the admin
+asks for a valid one at the next edit.
 
 ``value_type`` is deliberately NOT synced: extra_settings keeps each value
 in a column per type, so changing the type of an existing row would orphan
@@ -33,24 +34,24 @@ logger = logging.getLogger(__name__)
 
 
 def sync_setting_metadata(**kwargs) -> int:
-    """Align existing rows' description and validator; return rows changed.
+    """Align existing rows' validator, empty their description; return rows
+    changed.
 
     Wired to ``post_migrate`` for the extra_settings app (``TenantConfig.
     ready``), alongside the library's own receiver that creates missing rows.
     """
     changed = 0
     for item in settings.EXTRA_SETTINGS_DEFAULTS:
-        description = item.get("description", "")
         validator = item.get("validator")
         stale = list(
             Setting.objects.filter(name=item["name"]).exclude(
-                description=description, validator=validator
+                description="", validator=validator
             )
         )
         if not stale:
             continue
         Setting.objects.filter(pk__in=[row.pk for row in stale]).update(
-            description=description, validator=validator
+            description="", validator=validator
         )
         del_cached_setting(item["name"])
         changed += len(stale)

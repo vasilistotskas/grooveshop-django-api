@@ -18,8 +18,8 @@ open, including the ones the sidebar leaves out, and any record on them
    section whose name matches;
 2. the other screens the viewer can open, by their own name only;
 3. up to ``RECORDS_PER_MODEL`` records of each of those models, through
-   the model's own admin search and ordering, the sidebar's models first,
-   with a link to the full results when there are more.
+   the model's own admin search and ordering (the store settings': by
+   meaning, ``admin.setting_texts``), the sidebar's models first, with a link to the full results when there are more.
 
 Screens ``command_hidden`` names - on a store, the apps of a feature it
 does not have and the pages its settings switch off - are left out of 2
@@ -57,7 +57,7 @@ MIN_RECORD_TERM = 2
 SCREEN_ICON = "tag"
 
 # Page ranks, best first. A section match lists the whole section.
-_EXACT, _PREFIX, _WORD_PREFIX, _ANYWHERE, _SECTION = range(5)
+_EXACT, _PREFIX, _WORD_PREFIX, ANYWHERE, _SECTION = range(5)
 
 
 def fold(text: str) -> str:
@@ -67,7 +67,9 @@ def fold(text: str) -> str:
     return "".join(c for c in decomposed if not unicodedata.combining(c))
 
 
-def _rank(title: str, term: str) -> int | None:
+def rank(title: str, term: str) -> int | None:
+    """How well *title* answers *term* (already folded): 0 is best, None is
+    not at all."""
     title = fold(title)
     if title == term:
         return _EXACT
@@ -76,7 +78,7 @@ def _rank(title: str, term: str) -> int | None:
     if any(word.startswith(term) for word in title.split()):
         return _WORD_PREFIX
     if term in title:
-        return _ANYWHERE
+        return ANYWHERE
     return None
 
 
@@ -144,17 +146,17 @@ def page_results(
     term = fold(term)
     ranked: dict[str, tuple[int, int, int, SearchResult]] = {}
 
-    def offer(tier, rank, order, link, result):
-        if rank is not None and (
-            link not in ranked or (tier, rank) < ranked[link][:2]
+    def offer(tier, place, order, link, result):
+        if place is not None and (
+            link not in ranked or (tier, place) < ranked[link][:2]
         ):
-            ranked[link] = (tier, rank, order, result)
+            ranked[link] = (tier, place, order, result)
 
     entries = list(_sidebar_entries(sidebar))
     for order, (entry, where, holders) in enumerate(entries):
-        rank = _rank(str(entry["title"]), term)
-        if rank is None and any(term in fold(title) for title in holders):
-            rank = _SECTION
+        place = rank(str(entry["title"]), term)
+        if place is None and any(term in fold(title) for title in holders):
+            place = _SECTION
         link = _link(entry)
         result = SearchResult(
             title=str(entry["title"]),
@@ -162,7 +164,7 @@ def page_results(
             link=link,
             icon=entry.get("icon"),
         )
-        offer(0, rank, order, link, result)
+        offer(0, place, order, link, result)
 
     listed = {_path(_link(entry)) for entry, *_where in entries}
     for order, screen in enumerate(screens):
@@ -174,7 +176,7 @@ def page_results(
             link=screen.link,
             icon=SCREEN_ICON,
         )
-        offer(1, _rank(screen.title, term), order, screen.link, result)
+        offer(1, rank(screen.title, term), order, screen.link, result)
 
     return [result for *_rank, result in sorted(ranked.values())]
 
@@ -205,8 +207,10 @@ def record_results(
         )
         if may_have_duplicates:
             queryset = queryset.distinct()
-        ordering = model_admin.get_ordering(request) or ("-pk",)
-        found = list(queryset.order_by(*ordering)[: RECORDS_PER_MODEL + 1])
+        # The admin's own order, or the one its search put the answers in.
+        if not queryset.query.order_by:
+            queryset = queryset.order_by("-pk")
+        found = list(queryset[: RECORDS_PER_MODEL + 1])
         if not found:
             continue
 

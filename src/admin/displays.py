@@ -199,13 +199,17 @@ def store_currency() -> str:
     )
 
 
+def store_currency_symbol() -> str:
+    """The symbol of the store's currency in the active locale."""
+    return get_currency_symbol(
+        store_currency(), locale=to_locale(get_language())
+    )
+
+
 def money(amount: Decimal | float | None) -> str:
     """A money amount in the store's currency and the active locale;
     ``None`` reads as zero."""
-    symbol = get_currency_symbol(
-        store_currency(), locale=to_locale(get_language())
-    )
-    return symbol + formats.number_format(
+    return store_currency_symbol() + formats.number_format(
         amount or 0, decimal_pos=2, use_l10n=True, force_grouping=True
     )
 

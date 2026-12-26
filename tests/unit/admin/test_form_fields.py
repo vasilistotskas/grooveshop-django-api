@@ -10,10 +10,12 @@ from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.auth import get_user_model
 from django.db import models
 from django.test import RequestFactory
+from extra_settings.models import Setting
 from unfold.contrib.filters.admin.mixins import RangeNumericMixin
 
 from admin.filters import TypedRangeMixin
 from admin.platform_site import platform_admin_site
+from admin.setting_texts import SETTING_TEXTS
 from core.forms.numbers import (
     TypedDecimalField,
     TypedFloatField,
@@ -26,6 +28,15 @@ pytestmark = pytest.mark.django_db
 PLATFORM_LIBRARIES = {"djstripe", "allauth_idp_oidc", "socialaccount"}
 
 
+def _one_setting_of_each_type() -> list[Setting]:
+    return list(
+        {
+            text.type: Setting(name=text.name, value_type=text.type)
+            for text in SETTING_TEXTS.values()
+        }.values()
+    )
+
+
 def _forms():
     request = RequestFactory().get("/")
     request.user = get_user_model()(
@@ -36,6 +47,14 @@ def _forms():
             if model._meta.app_label in PLATFORM_LIBRARIES:
                 continue
             name = type(model_admin).__name__
+            if model is Setting:
+                # One box, by the setting's type.
+                for setting in _one_setting_of_each_type():
+                    yield (
+                        f"{name}: {setting.name}",
+                        model_admin.get_form(request, setting, change=True),
+                    )
+                continue
             # A model nobody adds by hand has only a change form.
             obj = None if model_admin.has_add_permission(request) else model()
             yield (

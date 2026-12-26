@@ -48,11 +48,15 @@ def accounts_that_bought(
 def recipients_of(
     email_type: EmailType, recipients: Sequence[Recipient]
 ) -> list[Recipient]:
-    """Those of *recipients* the store may send *email_type* to: all of them,
-    unless it is sent without consent. Then only who asked for this very mail
-    (``Recipient.consented``) or has bought."""
+    """Those of *recipients* the store can and may send *email_type* to: all
+    that have an address, unless it is sent without consent. Then only who
+    asked for this very mail (``Recipient.consented``) or has bought.
+
+    Django sends nothing to a blank address and raises nothing, so such a mail
+    would count as sent."""
+    recipients = [each for each in recipients if each.address]
     if not sent_without_consent(email_type):
-        return list(recipients)
+        return recipients
     return [
         each
         for each in recipients

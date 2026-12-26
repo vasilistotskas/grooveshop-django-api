@@ -18,13 +18,14 @@ and says which file holds each § number used here.
    (`required`), the gates and the `list_id`. Run `makemessages` and
    translate the new msgids (title, description, subject).
 3. Add a Celery task in `src/order/tasks/` (`email.py`, `receipts.py` or `periodic.py`) mirroring
-   `send_admin_new_order_email` or, for a claim per object,
+   `send_order_status_update_email` or, for a claim per object,
    `send_refund_confirmation_email`:
-   - Idempotency reservation helper (`_reserve_<task>_email`).
-   - `send_email("<type key>", obj)`, mapping the returned `Delivery` list
-     with `was_sent`: no subject, context, recipient, headers or
-     `translation.override` of its own.
-   - Catch exceptions; on permanent failure, release the reservation.
+   - An `EmailClaim` (`src/order/communications/email_claim.py`,
+     [`email-claim.md`](email-claim.md)) on a mark of the order or of the
+     object: `take` it before the send, `settle` it with the returned
+     `Delivery` list, hand any error to `failed`.
+   - `send_email("<type key>", obj)`: no subject, context, recipient,
+     headers or `translation.override` of its own.
 4. Wire from a signal handler in `src/order/signals/handlers.py` via
    `transaction.on_commit`.
 5. Add a case in `tests/integration/emails/test_golden_render.py` (and its

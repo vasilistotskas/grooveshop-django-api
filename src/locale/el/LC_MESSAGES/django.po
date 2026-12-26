@@ -17611,6 +17611,9 @@ msgctxt "part of a campaign's page"
 msgid "Sending"
 msgstr "Αποστολή"
 
+msgid "Sending task"
+msgstr "Εργασία που στέλνει"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Στέλνει ένα δοκιμαστικό email σε κάθε διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματός σας και δεν είναι αποκλεισμένη, από τον ίδιο δρόμο με τις ειδοποιήσεις σας. Αν ο διακομιστής email απορρίψει μια διεύθυνση, αυτή αποκλείεται και η πλατφόρμα ενημερώνεται. Μετρά ως ένα από τα δοκιμαστικά email σας της ώρας."
 
@@ -20543,6 +20546,9 @@ msgstr "Το αναγνωριστικό της εμφάνισης με το οπ
 
 msgid "The id of the tag to rename."
 msgstr "Το αναγνωριστικό της ετικέτας που θα μετονομαστεί."
+
+msgid "The id of the task that is sending the email. Empty when no task is."
+msgstr "Το αναγνωριστικό της εργασίας που στέλνει το email. Κενό όταν δεν το στέλνει καμία."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "Το αναγνωριστικό που επέστρεψε ο πάροχος. Κενό μέσω SMTP, που δεν επιστρέφει κάποιο."

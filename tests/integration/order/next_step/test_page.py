@@ -495,6 +495,18 @@ def test_ship_does_not_promise_an_email_that_already_left(client):
     ]
 
 
+def test_ship_does_not_call_an_email_sent_that_a_task_still_has(client):
+    """The task may yet give it back."""
+    order = an_order(
+        OrderStatus.PROCESSING,
+        metadata={SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG: "a-task-id"},
+    )
+
+    form = client.get(step_url(order, "ship_order")).context["form"]
+
+    assert form.effects() == [EMAILED_IF_GIVEN]
+
+
 @pytest.mark.parametrize(
     ("language", "status", "reason"),
     [

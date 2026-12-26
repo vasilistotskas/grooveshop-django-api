@@ -30,8 +30,8 @@ from builder import pointers
 from builder.anchors import AnchorPlaceUnknown, with_anchor
 from builder.document_rewrite import DocumentRefused
 from builder.published import localised
+from builder.stored import VERSIONED_TYPE
 from builder.storefront import BlockDefinition, Catalogue, static_child_id
-from builder.validation import VERSIONED_TYPE
 
 Settings = dict[str, Any]
 Upgrade = Callable[[Settings], Settings]
@@ -249,7 +249,7 @@ def _hero_slide(settings: Settings) -> Settings:
 
 
 def _icon_names(catalogue: Catalogue) -> list[str]:
-    """The icons the builder offers: the catalogue's ``icons`` (the
+    """The icons stores use most: the catalogue's ``icons`` (the
     storefront's ``BUILDER_ICONS``), whatever icon setting a block has now: a
     block may have left it since (``footer_column``)."""
     if not catalogue.icons:

@@ -46,6 +46,7 @@ from builder.services.drafts import new_version
 from builder.services.publishing import create_release, lock_release_sequence
 from builder.services.releases import published_versions
 from builder.services.review import current_catalogue, issues_of
+from builder.stored import Kept
 
 SEEDS = Path(__file__).parent / "seeds"
 #: The storefront's catalogue as each design is served it (pinned):
@@ -111,7 +112,7 @@ def derive(seed: Seed) -> validation.Validated:
         i18n=seed.i18n,
         catalogue=seed_catalogue(),
         feature_on=lambda _feature: True,
-        kept={},
+        kept=Kept(),
     )
     if validated is None:
         raise DocumentInvalid(issues)
@@ -229,7 +230,11 @@ def seed_with_content(seeds: list[Seed], *, note: str) -> BuilderRelease | None:
         checked: dict[str, validation.Validated] = {}
         for seed in seeds:
             issues, validated = issues_of(
-                seed.key, seed.data, seed.i18n, catalogue, kept={}
+                seed.key,
+                seed.data,
+                seed.i18n,
+                catalogue,
+                kept=Kept(),
             )
             if validated is not None:
                 checked[seed.key] = validated
@@ -293,7 +298,7 @@ def install_document(
         lock_release_sequence()
         if BuilderDocument.objects.all_with_deleted().filter(key=key).exists():
             return None
-        issues, validated = issues_of(key, data, i18n, catalogue, kept={})
+        issues, validated = issues_of(key, data, i18n, catalogue, kept=Kept())
         if validated is not None:
             issues = validation.check_before_release(key, validated, catalogue)
         if issues:

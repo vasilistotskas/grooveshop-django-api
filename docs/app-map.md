@@ -353,7 +353,7 @@ it pays are in [`blog-quiz.md`](blog-quiz.md). Indexed in Meilisearch beside the
 describes to a search engine (`src/blog/videos.py`).
 A category's `icon` is one of the page
 builder's icons, checked against the store's catalogue (`src/blog/icons.py`,
-`docs/builder/documents.md`). A category's translations also hold the SEO
+`docs/builder/icons.md`). A category's translations also hold the SEO
 set (`seo_title`, `seo_description`, `seo_keywords`) and two rich texts,
 `intro_text` (above the category's posts) and `footer_text` (below them),
 served on the detail only: a list and every embedded category carry `name`

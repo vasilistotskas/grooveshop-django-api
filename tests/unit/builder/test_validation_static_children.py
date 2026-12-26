@@ -8,6 +8,7 @@ from typing import Any
 
 import pytest
 
+from builder.stored import Kept
 from builder.storefront import STATIC_SLOT, parse_catalogue, static_child_id
 from builder.validation import NODE_ID, validate_document
 from core.storefront import StorefrontUnavailable
@@ -70,7 +71,7 @@ class TestStaticChildren:
             i18n={} if i18n is None else i18n,
             catalogue=self.catalogue(self.SHOWCASE, self.BUTTON),
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
 
     @staticmethod

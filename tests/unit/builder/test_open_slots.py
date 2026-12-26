@@ -14,6 +14,7 @@ from typing import Any
 import pytest
 
 from builder.block_upgrades import upgrade_node
+from builder.stored import Kept
 from builder.storefront import Catalogue, static_child_id
 from builder.validation import validate_document
 from tests.utils.builder import document, section
@@ -105,7 +106,7 @@ def _validate(cat: Catalogue, section_id: str, node: dict[str, Any]):
         i18n={},
         catalogue=cat,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
 

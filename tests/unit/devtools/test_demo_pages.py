@@ -20,6 +20,7 @@ from django.test import TestCase
 
 from builder import seeding
 from builder.models import BuilderDocument, MediaAsset, kind_of_key
+from builder.stored import Kept
 from builder.validation import validate_document
 from devtools import demo_media
 from devtools.demo_catalogue import PRODUCTS
@@ -103,7 +104,7 @@ class TestTheDataset(TestCase):
                 i18n=page.i18n,
                 catalogue=CATALOGUE,
                 feature_on=lambda name: True,
-                kept={},
+                kept=Kept(),
             )
             assert issues == [], (seed.key, issues)
             assert validated is not None

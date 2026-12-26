@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from builder.block_upgrades import upgrade_document
+from builder.stored import Kept
 from builder.storefront import NODE_ID_MAX_LENGTH, Catalogue
 from builder.validation import validate_document
 from tests.utils.real_catalogues import DESIGNS
@@ -32,7 +33,7 @@ def problems(
         i18n={},
         catalogue=catalogue,
         feature_on=lambda _name: True,
-        kept={},
+        kept=Kept(),
     )
     return [(issue.path, issue.code) for issue in issues]
 

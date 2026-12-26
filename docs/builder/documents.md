@@ -167,29 +167,8 @@ whose preset makes more children (`presets[].blocks`,
 cap: a node made from a preset holds both. Any of these is a catalogue bug,
 refused when the catalogue is read.
 
-`icons` (required) is every icon the builder offers, `[{name, labels}]`: the
-name as a store saves it (`i-fa6-solid-robot`) and the editor's label for it in
-every language of `settings.LANGUAGES` (`CatalogueIcon`, `Catalogue.icon`). The
-storefront's one list (`shared/builder/icons.ts`, `BUILDER_ICONS`) reaches the
-blocks as each icon setting's `enum`; this key states it once, for the two
-readers that hold an icon outside a block's own setting. One is a blog
-category's `icon`; the other is the block upgrade that brought an icon setting
-onto the list (`block_upgrades._icon_names`), which checks a stored name
-against this list and not the block's `enum`, as the storefront's
-`upgradeIconSetting` does, so a block that has since left its icon setting
-(`footer_column`) still upgrades. A blog category's `icon` is the first, and
-both writers, the API's write serializer and the admin form, apply one rule,
-`check_icon` (`src/blog/icons.py`): a changed icon the store's catalogue does
-not offer is refused (`unknown_icon`, a 400 on the API), and a changed icon
-while the storefront does not answer is refused because it cannot be checked
-(`storefront_unavailable`, a 503 on the API, a field error in the admin, never
-a silent save without it). An unchanged or cleared icon is not checked, so an
-icon the builder stopped offering blocks no other edit of its category. The
-admin offers the icons by their label in the admin's language (a regional
-variant such as `en-us` reads its language); a form opened with no catalogue
-shows the saved icon unchangeable and the rest of the form saves. A name or a
-language without a label is a catalogue bug, refused when the catalogue is
-read.
+The icons (`icons`, the ones stores use most, and `iconSets`, every name an icon
+setting may hold): [`icons.md`](icons.md).
 
 ## A page's anchor
 
@@ -300,7 +279,8 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   `static_child_missing` (a `static` slot with no node under its id),
   `static_child_type` (a part of another block than its slot's),
   `block_limit_exceeded`, `invalid_settings` (the schema, at the setting's
-  own pointer);
+  own pointer), `unknown_icon` (an icon name the save brings in that no set has,
+  `params` `{icon}`: [`icons.md`](icons.md));
 - the page's working part ("A page's anchor"): `anchor_missing` (at
   `/sections`), `anchor_hidden`, `anchor_repeated` (at each one after the
   first the page draws), and `section_not_accepted` for a section the page does
@@ -337,8 +317,8 @@ upgrades into every stored draft and version, each validated against the
 store's catalogue, then rebuilds the current release's reference index; a run
 that rewrote a version does so in a new release of the same versions, which
 serves the upgraded pages at once. One document that does not pass stops its store with nothing written; a feature
-switched off does not count against a document here,
-but one the platform does not know does. An older storefront leaves out a node
+switched off does not count against a document here, nor does an unknown icon it
+held already, but a feature the platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has
 proved itself: `--dry-run` first, which names each page that would gain its
 anchor (`template:contact gained contact_form@1`) and counts the nodes of each

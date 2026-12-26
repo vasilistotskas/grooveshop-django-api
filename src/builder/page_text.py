@@ -18,13 +18,14 @@ from typing import Any
 from django.conf import settings
 from django.db import connection
 
-from builder import pointers, published, storefront, validation
+from builder import pointers, published, storefront
 from builder.models import (
     BuilderPageText,
     BuilderVersion,
     DocumentKind,
     kind_of_key,
 )
+from builder.stored import VERSIONED_TYPE
 from core.utils.html_text import visible_text
 from core.utils.i18n import available_language_codes
 from meili.batching import collect_reindex
@@ -88,7 +89,7 @@ def _walk_node(
         return
     node_type = node.get("type")
     if isinstance(node_type, str):
-        match = validation.VERSIONED_TYPE.match(node_type)
+        match = VERSIONED_TYPE.match(node_type)
         if match is not None:
             definition = catalogue.get(match.group(1))
             if definition is not None:

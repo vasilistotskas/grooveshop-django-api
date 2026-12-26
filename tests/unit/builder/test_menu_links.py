@@ -13,6 +13,7 @@ from typing import Any
 
 import pytest
 
+from builder.stored import Kept
 from builder.validation import validate_document
 from tests.utils.builder import document, section
 from tests.utils.real_catalogues import DESIGNS, catalogue
@@ -41,7 +42,7 @@ def _menu(design: str, *links: dict[str, Any], version: int | None = None):
         i18n={},
         catalogue=catalogue(design),
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
 

@@ -31,9 +31,9 @@ from builder.models import (
 )
 from builder.services.publishing import lock_release_sequence
 from builder.services.review import current_catalogue
+from builder.stored import VERSIONED_TYPE, Kept
 from builder.storefront import Catalogue
 from builder.validation import (
-    VERSIONED_TYPE,
     Walk,
     collect_data,
     collect_references,
@@ -169,7 +169,7 @@ def _named(
             kind=kind,
             key=key,
             feature_on=lambda _name: True,
-            kept={},
+            kept=Kept(),
         )
         if definition is not None:
             collect_references(walk, definition, settings_, "")

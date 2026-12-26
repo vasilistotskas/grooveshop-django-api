@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import pytest
 
+from builder.stored import Kept
 from builder.storefront import parse_catalogue
 from builder.validation import validate_document
 from tests.utils.builder import (
@@ -162,7 +163,7 @@ class TestDocumentRootSettings:
             i18n={"en": {"@document": {"/seoTitle": "x"}}},
             catalogue=catalogue,
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
 
         assert codes(issues) == {"/i18n/en/@document": "invalid_settings"}
@@ -187,7 +188,7 @@ class TestDocumentRootSettings:
             i18n={"en": {"@document": {"/seoTitle": "x"}}},
             catalogue=catalogue,
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
 
         assert codes(issues) == {"/i18n/en/@document": "unknown_node"}
@@ -225,7 +226,7 @@ class TestDocumentRootSettings:
             i18n={"en": {"@document": {"/seoKeywords": "y"}}},
             catalogue=catalogue,
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
 
         assert codes(issues) == {

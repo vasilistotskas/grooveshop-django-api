@@ -83,8 +83,9 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   guest-to-account `merge_carts`. An empty cart takes the touch,
   replacing an earlier fill's; a cart holding lines keeps its own, so a
   second add never overwrites it; the merge carries the guest cart's
-  touch over only when it is earlier than the account cart's (or the
-  account cart has none). An add with no `attribution` object is
+  touch over only when the guest contributes a line and its touch is
+  earlier than the account cart's (or the account cart has none).
+  An add with no `attribution` object is
   classified like an order with no signal: from the shopper's
   `User-Agent` (an in-app browser names itself there), else `direct`.
   So every cart filled since `0015_cartattribution` has a row, the agent

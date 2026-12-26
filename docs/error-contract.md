@@ -51,9 +51,10 @@ where the serializer nests:
   feature gate. `core.api.schema.publish_error_schemas` writes both, so a
   view keeps declaring `ErrorResponseSerializer` (a 400 of it becomes
   `ApiValidationError` or `ApiError`) or its own body.
-- `ErrorResponse` is `{detail, code}` only. The one plain body that carries
-  more is `PaymentProviderError` (`error`: the provider call's result), sent
-  by the four order actions that call the payment provider.
+- `ErrorResponse` is `{detail, code}` only. `PaymentProviderError` also
+  carries `error` (the provider call's result) on the four order actions
+  that call the payment provider. A cart line refusal also carries `limit`
+  (see below).
 - `tests/unit/core/api/test_error_schema.py` checks real 400, 401, 403, 404,
   409 and 429 bodies against what their operation documents (the `documented`
   fixture in `tests/conftest.py`), and `tests/response_contract.py` judges
@@ -116,6 +117,21 @@ Not coded, on purpose: `NotFound`, `PermissionDenied`, `NotAuthenticated`
 keep their DRF code unless a client tells the cases apart, and the feature
 gate stays a bare `not_found` so a switched-off route is indistinguishable
 from a missing one.
+
+## Cart capacity
+
+`POST /cart/item` (including an agent's cart token) and
+`POST /order/{id}/reorder` return HTTP 400 with `code: cart_line_limit`,
+a translated `detail` and the integer `limit` from `CART_MAX_LINES` if a new
+product would exceed the platform limit. The reorder rolls back as a whole.
+Adding units of a product already there still follows the stock rules.
+Reading a cart and placing an order never check its size.
+
+Sign-in and `POST /cart/claim` keep the destination cart's lines and
+[merge what fits](order/creation-repeats.md). The cart in the response
+carries a translated `mergeWarning` if this request left products out,
+otherwise null. The claim's `merged` still says whether units were added
+to a cart that already held products.
 
 ## Responses a view builds itself
 

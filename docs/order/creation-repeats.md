@@ -157,7 +157,12 @@ and says which file holds each § number used here.
     A product both carts hold
     adds up, while it is in stock to at most the stock and the units of the kept
     cart's own unpaid orders (their units left the stock already); one only the
-    other cart holds moves as it is. The merged cart
+    other cart holds moves as it is while there is room. The destination
+    cart keeps all its products. New products join in source line ID order up to
+    `CART_MAX_LINES`. Products left out contribute no units to
+    `cart_snapshot.units_brought` and their stock holds are released.
+    The [cart response](../error-contract.md#cart-capacity) reports the omission.
+    The merged cart
     keeps its own coupon unless that one would block its order, and only then,
     or with none, takes the other cart's if that one would not
     (`CouponService.merge`: `blocking_rejections` on the merged lines, for the

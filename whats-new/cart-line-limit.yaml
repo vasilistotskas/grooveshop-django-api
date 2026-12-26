@@ -1,0 +1,10 @@
+kind: improved
+area: sales
+audience: staff
+feature: cart
+el:
+  title: Έως 100 διαφορετικά προϊόντα στο καλάθι
+  body: Όταν το καλάθι γεμίσει, μπορείτε να αλλάξετε τις ποσότητες ή να αφαιρέσετε ένα προϊόν για να προσθέσετε άλλο. Όταν ο πελάτης συνδέεται, το καλάθι του διατηρεί τα προϊόντα του λογαριασμού και προσθέτει όσα νέα προϊόντα χωρούν.
+en:
+  title: Up to 100 different products in a cart
+  body: When a cart is full, you can still change quantities or remove a product to make room for another. When a customer signs in, their account keeps its products and takes as many new products from the guest cart as will fit.

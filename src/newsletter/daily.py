@@ -58,14 +58,20 @@ def takes_repeat(attempts: Iterable[datetime | None], now: datetime) -> bool:
 
 
 def goes_on_at(now: datetime) -> datetime:
-    """The next 10:00 in the store's time."""
-    local = timezone.localtime(now)
-    today = datetime.combine(local, GOES_ON_AT, tzinfo=local.tzinfo)
-    if local < today:
+    """When mails go out again, asked when the day's are used up: the first
+    10:00 in the store's time with room of its own. Before ten that is today
+    only when the count began anew in between, at the later of the two
+    midnights, and what went out since the earlier one leaves room."""
+    today = _ten_oclock(now)
+    if now < today and _starts(today) > _starts(now) and room(today) != 0:
         return today
-    return datetime.combine(
-        local + timedelta(days=1), GOES_ON_AT, tzinfo=local.tzinfo
-    )
+    return _ten_oclock(now, days=1)
+
+
+def _ten_oclock(now: datetime, *, days: int = 0) -> datetime:
+    """10:00 of *now*'s day in the store's time, or *days* later."""
+    local = timezone.localtime(now) + timedelta(days=days)
+    return datetime.combine(local, GOES_ON_AT, tzinfo=local.tzinfo)
 
 
 def waits_until(campaign: NewsletterCampaign, now: datetime) -> datetime | None:
@@ -74,16 +80,21 @@ def waits_until(campaign: NewsletterCampaign, now: datetime) -> datetime | None:
     if campaign.status != NewsletterCampaign.Status.SENDING:
         return None
     due = campaign.next_batch_at
-    return due if due == goes_on_at(now) else None
+    if due is None or due <= now:
+        return None
+    return due if timezone.localtime(due).time() == GOES_ON_AT else None
 
 
 def last_batch_at(count: int, starts: datetime) -> datetime:
     """When the last of *count* mails goes out, if they start at *starts* and
     nothing else does: the same moment, or the 10:00 of a later day."""
-    later = days_for(count, starts) - bool(room(starts) or limit() is None)
+    at_once = bool(room(starts) or limit() is None)
+    later = days_for(count, starts) - at_once
     if later <= 0:
         return starts
-    return goes_on_at(starts) + timedelta(days=later - 1)
+    # What goes out at once takes that day's room, so the rest starts a day on.
+    next_day = _ten_oclock(starts, days=1) if at_once else goes_on_at(starts)
+    return next_day + timedelta(days=later - 1)
 
 
 def days_for(count: int, now: datetime) -> int:

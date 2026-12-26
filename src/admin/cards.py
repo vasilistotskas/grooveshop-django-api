@@ -59,19 +59,33 @@ def card_places(model_admin: Any, list_display: Sequence[Any]) -> list[str]:
     return places
 
 
+def _with_attributes(cell: str, attributes: SafeString) -> SafeString:
+    """*cell*, the HTML of a ``<td>`` or ``<th>`` of Unfold's, with
+    *attributes* added to its tag."""
+    end = len("<td")
+    return mark_safe(f"{cell[:end]}{attributes}{cell[end:]}")
+
+
 def card_cell(cell: SafeString, place: str, label: str) -> SafeString:
-    """*cell*, a ``<td>`` or ``<th>`` of Unfold's, with its role, its place
-    on the card and the name of its column.
+    """*cell* with its role, its place on the card and its column's name.
 
     Unfold writes the cells in Python (``unfold_list.items_for_result``), so
     no template can add an attribute to them.
     """
     role = "rowheader" if cell.startswith("<th") else "cell"
-    attributes = format_html(
-        ' role="{}" data-card="{}" data-label="{}"', role, place, label
+    return _with_attributes(
+        cell,
+        format_html(
+            ' role="{}" data-card="{}" data-label="{}"', role, place, label
+        ),
     )
-    end = len("<td")
-    return mark_safe(f"{cell[:end]}{attributes}{cell[end:]}")  # noqa: S308
+
+
+def actions_cell(html: SafeString) -> SafeString:
+    """The cell of a row's own actions with its role, or nothing for a row
+    that has none (Unfold's ``actions_row.html``)."""
+    cell = html.strip()
+    return _with_attributes(cell, mark_safe(' role="cell"')) if cell else html
 
 
 def card_list(

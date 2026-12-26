@@ -85,7 +85,8 @@ every django-unfold upgrade (tests/unit/admin/test_unfold_copies.py). Ours:
                             {{ cell }}
                         {% endfor %}
 
-                        {% include 'unfold/helpers/actions_row.html' with actions=actions_row instance_pk=result.instance.pk %}
+                        {% capture as actions silent %}{% include 'unfold/helpers/actions_row.html' with actions=actions_row instance_pk=result.instance.pk %}{% endcapture %}
+                        {{ actions|actions_cell }}
                     </tr>
 
                     {% if cl.model_admin.list_sections|length > 0 %}

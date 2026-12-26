@@ -6,11 +6,14 @@ from typing import Any
 
 from django import template
 
-from admin.cards import card_list
+from admin import cards as layout
 
 register = template.Library()
 
 
 @register.simple_tag
 def cards(cl: Any, headers: Any, results: Any) -> dict[str, Any]:
-    return card_list(cl.model_admin, cl.list_display, headers, results)
+    return layout.card_list(cl.model_admin, cl.list_display, headers, results)
+
+
+register.filter("actions_cell", layout.actions_cell)

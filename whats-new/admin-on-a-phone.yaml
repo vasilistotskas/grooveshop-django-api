@@ -1,0 +1,11 @@
+kind: improved
+area: sales
+audience: staff
+feature: null
+guide: /admin/getting-started
+el:
+  title: Η διαχείριση χωράει στο κινητό
+  body: Στο κινητό κάθε γραμμή μιας λίστας είναι κάρτα με τα πιο χρήσιμα στοιχεία της, με ταξινόμηση, φίλτρα και μαζικές ενέργειες. Η Αποθήκευση μένει πάντα στο κάτω μέρος της οθόνης και τα κουμπιά πατιούνται πιο εύκολα.
+en:
+  title: The admin fits a phone
+  body: On a phone, each row of a list is a card with its most useful details, with sorting, filters and bulk actions. Save always stays at the bottom of the screen, and buttons are easier to press.

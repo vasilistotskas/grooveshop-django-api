@@ -33,6 +33,7 @@ from tests.integration.product.catalogue.uploads import (
     undone,
     uploaded,
 )
+from tests.utils.page import read_page
 from tests.utils.staff import store_staff
 from vat.models import Vat
 
@@ -205,6 +206,30 @@ class TestThePreview:
         assert codes("?show=errors") == ["nope"]
         assert codes("?show=changes") == ["mug"]
         assert "Skip the 1 row with errors" in text(as_admin.get(page(this)))
+
+    def test_on_a_phone_a_row_shows_its_problem_under_the_product(
+        self, as_admin, owner, mug
+    ):
+        """A row is a card there: what the row does not have takes no line."""
+        this = uploaded(
+            owner, csv_file(["sku", "mpn"], ["mug", "M"], ["nope", "M"])
+        )
+        html = as_admin.get(page(this)).content.decode()
+        (table,) = [
+            each
+            for each in read_page(html).all("table")
+            if each.all(data_label="Problems")
+        ]
+
+        cards = {}
+        for row in table.one("tbody").all("tr", class_="data-row"):
+            title = row.one(data_card="title").words.split()[0]
+            cards[title] = [
+                cell.attrs["data-label"]
+                for place in "123"
+                for cell in row.all("td", data_card=place)
+            ]
+        assert cards == {"nope": ["Row", "Problems"], "mug": ["Row", "Changes"]}
 
     def test_the_page_costs_the_same_for_more_rows(self, as_admin, owner):
         def queries(count: int) -> int:

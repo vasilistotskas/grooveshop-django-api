@@ -241,7 +241,10 @@ therefore dispatched from **two** events and self-gates on both
 conditions: `order_shipment_dispatched` (tracking lands) and the
 `order_status_changed`→SHIPPED transition. Whichever fires first finds
 the other condition unmet and returns a no-op `True` *without* reserving
-the `shipping_notification_email_sent` flag; the second one sends. This
+the `shipping_notification_email_sent` flag; the second one sends. The first
+attempt takes the flag and its retries hold it. A retry that finds nothing to
+send (its voucher was canceled, the parcel arrived) gives it back, as does one
+that gives up, so the next number is emailed. This
 also covers the admin who attaches tracking after flipping to SHIPPED
 (or vice-versa). PROCESSING is never a customer email/toast — the
 order-received (offline) / payment-confirmed (online) notification

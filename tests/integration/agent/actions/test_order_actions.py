@@ -476,7 +476,11 @@ class TrackingTests(OrderActionTestCase):
 
         self._refused(
             "add_tracking",
-            {**self._body(order), "trackingNumber": "9000000001"},
+            {
+                **self._body(order),
+                "trackingNumber": "9000000001",
+                "shippingCarrier": "ACS",
+            },
             "canceled_voucher_number",
         )
         self.assertEqual(self._status(order), OrderStatus.PROCESSING)

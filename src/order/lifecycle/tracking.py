@@ -42,7 +42,9 @@ def add_tracking_info(
     auto_update_status: bool = True,
 ) -> Order:
     order = Order.objects.select_for_update().get(pk=order.pk)
-    if ShippingService.is_canceled_number(order, tracking_number):
+    if ShippingService.is_canceled_number(
+        order, tracking_number, shipping_carrier
+    ):
         raise CanceledVoucherNumberError(tracking_number)
     order.add_tracking_info(tracking_number, shipping_carrier)
 

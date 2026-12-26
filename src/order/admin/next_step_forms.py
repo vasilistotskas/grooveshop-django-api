@@ -60,8 +60,10 @@ class NextStepForm(BaseDialogForm):
 
     @staticmethod
     def state_of(order: Order) -> str:
-        """What the dialog says of *order*, to tell it apart later."""
-        return as_shown(order)
+        """What the dialog says of *order*, to tell it apart later. A dispute
+        moves neither its status nor its payment's, and the dialog warns of
+        it."""
+        return json.dumps([as_shown(order), bool(dispute_note(order))])
 
     def effects(self) -> list[StrOrPromise]:
         return step_effects(self.order, self.step, tracked=False)
@@ -160,7 +162,7 @@ class ShipOrderForm(NextStepForm):
 
     def _holds_a_canceled_number(self) -> bool:
         return ShippingService.is_canceled_number(
-            self.order, self.order.tracking_number
+            self.order, self.order.tracking_number, self.order.shipping_carrier
         )
 
     @staticmethod
@@ -168,7 +170,7 @@ class ShipOrderForm(NextStepForm):
         live = ShippingService.live_voucher(order)
         return json.dumps(
             [
-                as_shown(order),
+                NextStepForm.state_of(order),
                 live
                 and [
                     live.carrier,
@@ -184,8 +186,10 @@ class ShipOrderForm(NextStepForm):
         return step_effects(
             self.order,
             self.step,
-            tracked=self.live is None
-            or bool(self.live.voucher.number)
+            # Asked for here, and may be left empty.
+            tracked=None
+            if self.live is None
+            else bool(self.live.voucher.number)
             or has_tracking_to_send(self.order),
         )
 
@@ -237,7 +241,7 @@ class ShipOrderForm(NextStepForm):
                 )
                 return cleaned
         number = self.cleaned_data.get("tracking_number", "")
-        if ShippingService.is_canceled_number(self.order, number):
+        if ShippingService.is_canceled_number(self.order, number, courier):
             self.add_error(
                 "tracking_number",
                 ValidationError(

@@ -36,6 +36,7 @@ from order.tasks.email import (
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from shipping.models import ShippingProvider
+from shipping.services import ShippingService
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_boxnow.factories import BoxNowShipmentFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -44,6 +45,10 @@ from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
+EMAILED_IF_GIVEN = (
+    "With a courier and a tracking number, the customer is emailed both, "
+    "unless your store turned that email off."
+)
 EMAILED = (
     "The customer is emailed the tracking number, unless your store turned "
     "that email off."
@@ -455,6 +460,7 @@ def test_a_vouchers_number_is_the_shipments_own(client, carrier, said):
 
     assert set(data) == {"_form_submitted", "shown"}
     assert said in _read(page)
+    assert page.context["form"].effects() == [EMAILED]
     assert "ELTA, TYPED-1" not in _read(page)
 
     _answer(
@@ -830,7 +836,7 @@ def test_ship_says_what_follows(client, payment, said):
         context = form.get_before_template_context(None)
 
     assert context["warnings"] == said
-    assert context["effects"] == [EMAILED, RECEIPT]
+    assert context["effects"] == [EMAILED_IF_GIVEN, RECEIPT]
 
 
 DISPUTE = (
@@ -856,6 +862,74 @@ def test_an_open_dispute_warns_and_refuses_nothing(client):
 
     _answer(client, order, "ship_order", data)
     assert _stored(order)[0] == OrderStatus.SHIPPED
+
+
+def test_a_dispute_opened_meanwhile_asks_again(client):
+    """It moves neither the order's status nor its payment's."""
+    order = _order(OrderStatus.PROCESSING, PaymentStatus.COMPLETED)
+    _, data = _dialog(client, order, "ship_order")
+    Order.objects.filter(pk=order.pk).update(
+        metadata={
+            "disputed": True,
+            "dispute_id": "dp_1",
+            "dispute_status": "needs_response",
+        }
+    )
+
+    assert _answer(client, order, "ship_order", data) == _left_alone(
+        order, "Processing", "Completed"
+    )
+    assert _stored(order)[0] == OrderStatus.PROCESSING
+
+
+def test_another_couriers_same_number_is_not_the_canceled_one(client):
+    order = _with_canceled_voucher("acs")
+    _, data = _dialog(client, order, "ship_order")
+
+    _answer(
+        client,
+        order,
+        "ship_order",
+        {**data, "courier": "ELTA", "tracking_number": "9000000001"},
+    )
+
+    assert _stored(order) == (OrderStatus.SHIPPED, "9000000001", "ELTA")
+    assert len(_emails_with("9000000001")) == 1
+
+
+@pytest.mark.parametrize("name", ["ACS", "acs courier"])
+def test_a_canceled_voucher_is_known_by_its_couriers_names(name):
+    ShippingProvider.objects.filter(pk=_acs().pk).update(name="ACS Courier")
+    order = _with_canceled_voucher("acs")
+
+    with pytest.raises(CanceledVoucherNumberError):
+        add_tracking_info(order, "9000000001", name)
+
+
+def test_a_live_number_of_another_courier_does_not_clear_a_canceled_one():
+    order = _with_canceled_voucher("acs")
+    _boxnow()
+    BoxNowShipmentFactory(
+        order=order, parcel_id="9000000001", parcel_state="new"
+    )
+
+    assert not has_tracking_to_send(Order.objects.get(pk=order.pk))
+
+
+def test_a_late_parcel_canceled_at_boxnow_is_a_canceled_number():
+    order = _order(OrderStatus.PROCESSING)
+    _boxnow_request(
+        order,
+        minted_after_cancel=[
+            {"parcel_id": "LATE-1", "canceled_at_boxnow": "2026-12-26T00:00"},
+            {"parcel_id": "LATE-2", "cancel_error": "refused"},
+        ],
+    )
+
+    assert [
+        ShippingService.is_canceled_number(order, number, "boxnow")
+        for number in ("LATE-1", "LATE-2")
+    ] == [True, False]
 
 
 def test_a_cancel_overtaken_by_the_parcel_is_refused_in_plain_words():

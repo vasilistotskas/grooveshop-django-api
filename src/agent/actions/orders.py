@@ -157,7 +157,9 @@ def tracking_now(data: dict[str, Any]) -> dict[str, Any]:
         raise StatusNotAllowed(order.status, allowed)
     if ShippingService.has_live_voucher(order):
         raise OrderHasVoucher()
-    if ShippingService.is_canceled_number(order, data["tracking_number"]):
+    if ShippingService.is_canceled_number(
+        order, data["tracking_number"], data["shipping_carrier"]
+    ):
         raise CanceledVoucherNumber()
     return {
         "status": order.status,

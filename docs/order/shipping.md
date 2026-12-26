@@ -411,6 +411,8 @@ accepting Cyprus orders at the Greek flat rate.
      `canceled_numbers(shipment)` are the numbers no parcel travels under:
      a cancel does not write the order, which can still hold one, so
      `ShippingService.is_canceled_number` keeps it out of the shipping email.
+     It asks for the courier too: another courier's same number is another
+     parcel.
      `admin_order_inline()` is the inline the order change page shows for
      its orders; `admin_order_search_fields` and `admin_order_list_filters`
      join the order changelist's. `order_shipment_field()` gives it a typed

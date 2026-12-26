@@ -274,6 +274,13 @@ class BoxNowCarrier(ShippingCarrierInterface):
             parcel["parcel_id"]
             for parcel in (shipment.metadata or {}).get("previous_parcels", [])
             if parcel["parcel_id"]
+        } | {
+            # Created after the cancel, and canceled at BoxNow too.
+            parcel["parcel_id"]
+            for parcel in (shipment.metadata or {}).get(
+                "minted_after_cancel", []
+            )
+            if "canceled_at_boxnow" in parcel
         }
         if (
             shipment.parcel_id

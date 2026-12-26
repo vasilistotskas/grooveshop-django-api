@@ -23829,6 +23829,9 @@ msgstr "Με το ``reauthentication_required``: οι τρόποι με τους
 msgid "With a comma between them."
 msgstr "Με κόμμα ανάμεσά τους."
 
+msgid "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
+msgstr "Με εταιρεία courier και αριθμό παρακολούθησης, ο πελάτης λαμβάνει email με αυτά, εκτός αν το κατάστημά σας έχει κλείσει αυτό το email."
+
 msgid "With errors"
 msgstr "Με σφάλματα"
 

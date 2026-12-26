@@ -14,18 +14,22 @@ failure. That leaves two holes:
 
 from __future__ import annotations
 
+from smtplib import SMTPResponseException
 from unittest.mock import patch
 
 import pytest
 from celery.exceptions import Retry
+from django.core import mail
 
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from order.tasks.email import (
     SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
+    has_tracking_to_send,
     send_shipping_notification_email,
 )
+from shipping_acs.factories import AcsShipmentFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -47,6 +51,8 @@ def _shipped_order():
         metadata={},
     )
     order.refresh_from_db()
+    # The mails of its creation.
+    mail.outbox.clear()
     return order
 
 
@@ -115,6 +121,103 @@ class TestReservationSurvivesOnlyASuccessfulSend:
 
         order.refresh_from_db()
         assert order.metadata.get(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG)
+
+
+def _flagged(order) -> bool:
+    return SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG in (
+        Order.objects.values_list("metadata", flat=True).get(pk=order.pk) or {}
+    )
+
+
+def _first_send_fails(order, error, raised) -> None:
+    with (
+        patch(
+            "emails.transport.EmailMultiAlternatives.send", side_effect=error
+        ),
+        pytest.raises(raised),
+    ):
+        send_shipping_notification_email.apply(
+            args=[order.id], retries=0, throw=True
+        ).get()
+
+
+def _voucher_is_canceled(order) -> None:
+    AcsShipmentFactory(
+        order=order, voucher_no="TRK-123456", shipment_state="canceled"
+    )
+
+
+class TestARetryThatSendsNothingGivesTheReservationBack:
+    def test_the_number_after_a_canceled_voucher_is_emailed_once(self):
+        """The first send fails, the voucher is canceled before the retry,
+        and staff write the number of the parcel they send instead."""
+        order = _shipped_order()
+        _first_send_fails(order, OSError("relay down"), Retry)
+        assert _flagged(order)
+        _voucher_is_canceled(order)
+
+        assert send_shipping_notification_email.apply(
+            args=[order.id], retries=1
+        ).get()
+        assert mail.outbox == []
+        assert not _flagged(order)
+
+        Order.objects.get(pk=order.pk).add_tracking_info("NEW-2", "ELTA")
+
+        assert ["NEW-2" in m.body for m in mail.outbox] == [True]
+        assert _flagged(order)
+
+    def test_a_number_written_before_the_retry_is_the_retrys_to_send(self):
+        """Its own task found the reservation and stood down, so the retry
+        that holds it has to send the number, not give the reservation up."""
+        order = _shipped_order()
+        _first_send_fails(order, OSError("relay down"), Retry)
+        _voucher_is_canceled(order)
+        judged: list[bool] = []
+
+        def judge_then_a_number_lands(candidate) -> bool:
+            ready = has_tracking_to_send(candidate)
+            judged.append(ready)
+            if len(judged) == 1:
+                Order.objects.get(pk=order.pk).add_tracking_info(
+                    "NEW-2", "ELTA"
+                )
+            return ready
+
+        with patch(
+            "order.tasks.email.has_tracking_to_send",
+            side_effect=judge_then_a_number_lands,
+        ):
+            send_shipping_notification_email.apply(
+                args=[order.id], retries=1
+            ).get()
+
+        assert judged[0] is False
+        assert ["NEW-2" in m.body for m in mail.outbox] == [True]
+        assert _flagged(order)
+
+    def test_a_retry_after_the_parcel_arrived_gives_it_back(self):
+        order = _shipped_order()
+        _first_send_fails(order, OSError("relay down"), Retry)
+        Order.objects.filter(pk=order.pk).update(status=OrderStatus.DELIVERED)
+
+        send_shipping_notification_email.apply(args=[order.id], retries=1).get()
+
+        assert mail.outbox == []
+        assert not _flagged(order)
+
+    def test_a_refusal_no_retry_can_change_gives_it_back(self):
+        """``MonitoredTask.retry`` raises it at once, so the last attempt's
+        release is never reached."""
+        order = _shipped_order()
+
+        _first_send_fails(
+            order,
+            SMTPResponseException(550, b"mailbox unavailable"),
+            SMTPResponseException,
+        )
+
+        assert not _flagged(order)
 
 
 class TestFailureAfterTheMessageIsSent:

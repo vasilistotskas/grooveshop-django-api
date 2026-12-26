@@ -59,8 +59,10 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     payment went back in full, or was canceled with nothing collected) has no
     step, and its page says why.
   - A dialog posts back the order as it showed it, and the answer is judged
-    under the order's row lock. An order that moved since (a second tap, a second
-    person, a page left open, a voucher issued meanwhile) is left as it is and a
+    under the row locks of the order and then its shipments (`shipping.locks`), so
+    a voucher canceled meanwhile waits for the answer. An order that moved since (a
+    second tap, a second person, a page left open, a voucher issued or canceled, a
+    dispute opened) is left as it is and a
     message says so. It is a message and not a refused permission because the
     dialog's request shows nothing of a 403.
     A step opened by its address on an order that does not take it answers with

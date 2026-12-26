@@ -30,6 +30,7 @@ from shipping.interfaces import (
     is_registered,
     registered_providers,
 )
+from shipping.models import ShippingProvider
 lazy from order.models.order import Order
 
 # Defensive cap on free-text notes that ride along to the courier
@@ -389,20 +390,35 @@ class ShippingService:
         )
 
     @classmethod
-    def is_canceled_number(cls, order: Order, number: str) -> bool:
-        """Whether *number* is of a voucher of the order that was canceled:
-        no parcel travels under it. Not one that is live now, which a carrier
-        may issue again or staff adopt after a cancel."""
-        shipments = cls._stored_shipments(order)
+    def is_canceled_number(
+        cls, order: Order, number: str, courier: str
+    ) -> bool:
+        """Whether *number* of *courier* (as ``Order.shipping_carrier`` names
+        it) is of a voucher of the order that was canceled: no parcel travels
+        under it. Not one that is live now, which a carrier may issue again or
+        staff adopt after a cancel, nor the same number of another courier."""
         return any(
             number in adapter.canceled_numbers(shipment)
-            for adapter, shipment in shipments
-        ) and not any(
-            adapter.has_live_voucher(shipment)
-            and (voucher := adapter.voucher(shipment)) is not None
-            and voucher.number == number
-            for adapter, shipment in shipments
+            and cls._names_carrier(courier, adapter)
+            and not (
+                adapter.has_live_voucher(shipment)
+                and (voucher := adapter.voucher(shipment)) is not None
+                and voucher.number == number
+            )
+            for adapter, shipment in cls._stored_shipments(order)
         )
+
+    @staticmethod
+    def _names_carrier(courier: str, adapter: ShippingCarrierInterface) -> bool:
+        """Whether *courier* is *adapter*'s: its code, as it records itself,
+        or the name the store shows for it, as staff and AI apps write it."""
+        name = courier.strip().casefold()
+        return name == adapter.code or name in {
+            each.casefold()
+            for each in ShippingProvider.objects.filter(
+                code=adapter.code
+            ).values_list("name", flat=True)
+        }
 
     @classmethod
     def shipment_has_live_voucher(cls, shipment: Any) -> bool:

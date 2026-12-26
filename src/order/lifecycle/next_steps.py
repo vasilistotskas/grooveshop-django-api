@@ -143,13 +143,19 @@ def shipping_receipt(order: Order) -> list[StrOrPromise]:
     ]
 
 
-def shipping_email(order: Order, *, tracked: bool) -> StrOrPromise:
+def shipping_email(order: Order, *, tracked: bool | None) -> StrOrPromise:
     """What the customer hears of the parcel: one email, once the order is
-    shipped and has its tracking (``send_shipping_notification_email``)."""
+    shipped and has its tracking (``send_shipping_notification_email``).
+    *tracked* is ``None`` while it is still being asked for."""
     if order.metadata.get(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG):
         return _(
             "The shipping email of this order was sent already, or your "
             "store had it turned off then, so the customer gets no other."
+        )
+    if tracked is None:
+        return _(
+            "With a courier and a tracking number, the customer is emailed "
+            "both, unless your store turned that email off."
         )
     if not tracked:
         return _(
@@ -163,11 +169,11 @@ def shipping_email(order: Order, *, tracked: bool) -> StrOrPromise:
 
 
 def step_effects(
-    order: Order, target: str, *, tracked: bool
+    order: Order, target: str, *, tracked: bool | None
 ) -> list[StrOrPromise]:
     """What moving *order* to *target* sets off, besides what is known of
     its payment (:func:`payment_note`). *tracked*: it has its courier and
-    tracking number once it moved."""
+    tracking number once it moved, or ``None`` while they are asked for."""
     if target == OrderStatus.PROCESSING:
         return []
     if target == OrderStatus.SHIPPED:

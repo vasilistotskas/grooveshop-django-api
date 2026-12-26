@@ -23825,6 +23825,9 @@ msgstr "With ``reauthentication_required``: the ways this customer can confirm i
 msgid "With a comma between them."
 msgstr "With a comma between them."
 
+msgid "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
+msgstr "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
+
 msgid "With errors"
 msgstr "With errors"
 

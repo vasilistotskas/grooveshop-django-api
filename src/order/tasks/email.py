@@ -12,6 +12,7 @@ from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import (
     MAIL_TRANSIENT_ERRORS,
+    is_permanent_failure,
 )
 from emails.send import send_email, was_sent
 from order import confirmation_documents
@@ -702,7 +703,9 @@ def has_tracking_to_send(order: Order) -> bool:
     number on the order, and no parcel travels under it."""
     return bool(
         order.tracking_number and order.shipping_carrier
-    ) and not ShippingService.is_canceled_number(order, order.tracking_number)
+    ) and not ShippingService.is_canceled_number(
+        order, order.tracking_number, order.shipping_carrier
+    )
 
 
 def shipped_email_waits(order: Order) -> bool:
@@ -761,6 +764,34 @@ def _release_shipping_notification_email(order_id: int) -> None:
             order.save(update_fields=["metadata"])
 
 
+def _shipped_with_tracking(order: Order) -> bool:
+    return order.status == OrderStatus.SHIPPED and has_tracking_to_send(order)
+
+
+def _keeps_shipping_notification_email(order_id: int) -> bool:
+    """Whether a retry that found nothing to send, and holds the reservation
+    of its first attempt, has an email to send after all; else the reservation
+    is given back.
+
+    Decided under the order's lock, which whoever writes a tracking number
+    takes. A number written before this is the retry's to send: its own task
+    found the reservation and stood down. One written after finds none."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(id=order_id)
+        if _shipped_with_tracking(order):
+            return True
+        _release_shipping_notification_email(order_id)
+        return False
+
+
+def _order_to_email(order_id: int) -> Order:
+    return (
+        Order.objects.select_related("user", "country", "region", "pay_way")
+        .prefetch_related("items__product__translations")
+        .get(id=order_id)
+    )
+
+
 @celery_app.task(
     name="order.tasks.send_shipping_notification_email",
     base=MonitoredTask,
@@ -771,11 +802,7 @@ def _release_shipping_notification_email(order_id: int) -> None:
 def send_shipping_notification_email(self, order_id: int) -> bool:
     email_sent = False
     try:
-        order = (
-            Order.objects.select_related("user", "country", "region", "pay_way")
-            .prefetch_related("items__product__translations")
-            .get(id=order_id)
-        )
+        order = _order_to_email(order_id)
 
         # "Your order has shipped" must stay honest: it only goes out
         # once the parcel is genuinely in transit (status SHIPPED) AND we
@@ -788,7 +815,15 @@ def send_shipping_notification_email(self, order_id: int) -> bool:
         # defers; the second one sends. Deferrals return ``True``
         # (success, no-op) so Celery doesn't retry, and — crucially — we
         # DON'T reserve the idempotency flag on a deferral, or the real
-        # send would be permanently blocked.
+        # send would be permanently blocked. A retry holds the one its first
+        # attempt took, and gives it back when it defers.
+        if (
+            self.request.retries > 0
+            and not _shipped_with_tracking(order)
+            and _keeps_shipping_notification_email(order_id)
+        ):
+            order = _order_to_email(order_id)
+
         if order.status != OrderStatus.SHIPPED.value:
             logger.debug(
                 "Order #%s is %s, not SHIPPED yet — deferring shipped email",
@@ -876,14 +911,17 @@ def send_shipping_notification_email(self, order_id: int) -> bool:
             return True
 
         if self.request.retries < self.max_retries:
+            if is_permanent_failure(e):
+                # ``MonitoredTask.retry`` raises it: this is the last attempt.
+                _release_shipping_notification_email(order_id)
             raise self.retry(exc=e) from e
 
         # Unconditionally, NOT "if this attempt reserved": the slot is
-        # claimed on attempt 0, which always retries while attempts
-        # remain, so by the time control reaches here the claim was made
-        # by an earlier attempt of this same run and a per-attempt flag
-        # is always False. Guarding on one made the release dead code and
-        # left the flag standing for a send that never happened.
+        # claimed on attempt 0, so by the time control reaches here the
+        # claim was made by an earlier attempt of this same run and a
+        # per-attempt flag is always False. Guarding on one made the
+        # release dead code and left the flag standing for a send that
+        # never happened.
         _release_shipping_notification_email(order_id)
         return False
 

@@ -38,6 +38,7 @@ from order.lifecycle.next_steps import staff_steps, why_not_sent
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.tracking import add_tracking_info, advance_to_shipped
 from order.models.order import Order
+from shipping.locks import lock_order_and_shipments
 
 #: The button of each step.
 STEP_ACTIONS: dict[OrderStatus, str] = {
@@ -188,6 +189,10 @@ class OrderNextStepMixin(OrderAdminHelpers):
     ) -> HttpResponse:
         with transaction.atomic():
             order = Order.objects.select_for_update().get(pk=form.order.pk)
+            # Its shipments too, in the order every path takes them: a voucher
+            # canceled now waits, and is not canceled between the comparison
+            # and the write.
+            lock_order_and_shipments(order.pk)
             as_asked = form.cleaned_data["shown"] == form.state_of(order)
             moves = as_asked and form.step in staff_steps(order)
             if moves:

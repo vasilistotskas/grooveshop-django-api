@@ -67,6 +67,33 @@ class TestPricesEndpoint:
         assert by_id[override_product.pk]["final_price"] == Decimal("70.00")
         assert by_id[percent_product.pk]["discount_percent"] == Decimal("10.00")
 
+    def test_a_price_has_its_own_price_per_unit(
+        self, b2b_tenant, enable_wholesale
+    ):
+        group = CustomerGroupFactory(discount_percent=Decimal(10))
+        profile = BusinessProfileFactory(approved=True, customer_group=group)
+        bottle, single = _product("100.00"), _product("100.00")
+        bottle.net_quantity, bottle.net_quantity_unit = Decimal(750), "ml"
+        bottle.save()
+
+        response = _client(profile.user).get(
+            reverse("b2b:b2b-prices"), {"ids": f"{bottle.pk},{single.pk}"}
+        )
+
+        by_id = {
+            row["product_id"]: row["price_per_unit"] for row in response.data
+        }
+        assert by_id == {
+            bottle.pk: {
+                "amount": Decimal("120.00"),
+                "prior_amount": None,
+                "per": "l",
+                "quantity": Decimal("750.00"),
+                "unit": "ml",
+            },
+            single.pk: None,
+        }
+
     def test_unapproved_buyer_gets_empty_array(
         self, b2b_tenant, enable_wholesale
     ):

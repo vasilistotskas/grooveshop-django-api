@@ -25,6 +25,7 @@ from order.accounting.mydata.lookup import find_cancellation_mark
 from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
 from order.accounting.receipt_render import render_credit_pdf
+from order.communications.email_claim import EmailClaim, OrderMark
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
 from order.tasks import mydata as mydata_tasks
@@ -376,8 +377,11 @@ def issue_pending_credits(self, order_id: int) -> list[int]:
     return pending
 
 
-def _credit_email_flag(credit_id: int) -> str:
-    return f"credit_email_sent_{credit_id}"
+def credit_email_mark(credit_id: int) -> OrderMark:
+    return OrderMark(
+        f"credit_email_sent_{credit_id}",
+        pk__in=RetailCredit.objects.filter(pk=credit_id).values("order"),
+    )
 
 
 @celery_app.task(
@@ -388,56 +392,44 @@ def _credit_email_flag(credit_id: int) -> str:
     default_retry_delay=300,
 )
 def send_credit_email(self, credit_id: int) -> bool:
-    """Render a registered credit document's PDF and email it to the buyer.
-
-    Idempotent per credit through a flag in ``Order.metadata``, released on
-    permanent failure so staff can resend.
+    """Render a registered credit document's PDF and email it to the buyer,
+    once per credit (``order.communications.email_claim``).
     """
 
-    credit = (
-        RetailCredit.objects.select_related(
-            "order", "order__user", "order__country", "invoice"
-        )
-        .filter(pk=credit_id)
-        .first()
+    claim = EmailClaim(
+        self,
+        credit_email_mark(credit_id),
+        about=f"email of credit #{credit_id}",
     )
-    if credit is None:
-        logger.error(
-            "Could not send credit email - credit #%s not found", credit_id
-        )
-        return False
-    order = credit.order
-    flag = _credit_email_flag(credit_id)
-    email_sent = False
     try:
-        if (self.request.retries == 0) and (
-            not receipt_tasks.reserve_document_email(order.id, flag)
-        ):
+        credit = RetailCredit.objects.select_related(
+            "order", "order__user", "order__country", "invoice"
+        ).get(pk=credit_id)
+        order = credit.order
+        if not claim.take():
             return True
         # Rendered here, after the MARK landed, so the PDF carries it and
         # AADE's QR; a retry re-renders from the same frozen figures.
         render_credit_pdf(credit)
-        if not receipt_tasks.send_document_email(credit, is_credit=True):
-            logger.info(
-                "Credit email for credit #%s not sent: turned off", credit_id
-            )
+        if not claim.settle(
+            receipt_tasks.send_document_email(credit, is_credit=True)
+        ):
             return True
-        email_sent = True
         OrderHistory.log_note(
             order=order,
             note=f"Credit receipt {credit.credit_number} emailed to "
             f"{order.email}",
         )
         return True
+    except RetailCredit.DoesNotExist:
+        logger.error(
+            "Could not send credit email - credit #%s not found", credit_id
+        )
+        return False
     except Exception as e:
         logger.exception(
             "Error sending credit email for credit #%s",
             credit_id,
             extra={"credit_id": credit_id, "error": str(e)},
         )
-        if email_sent:
-            return True
-        if self.request.retries < self.max_retries:
-            raise self.retry(exc=e) from e
-        receipt_tasks.release_document_email(order.id, flag)
-        return False
+        return claim.failed(e)

@@ -3,7 +3,8 @@
 The page changes under an open form: a platform update rewrites its text, or
 a colleague saves it. Saved as it was, the form put the old text back, and
 after an update the page still counted as holding the new one, so its
-merchant was never asked to review it (django#1225).
+merchant was never asked to review it (django#1225). ``admin.older_page``
+keeps what nobody edited here and refuses what both changed.
 """
 
 from __future__ import annotations
@@ -21,8 +22,9 @@ from django.urls import reverse
 from django.utils import translation
 from django.utils.html import escape
 
+from admin.older_page import MOVED, TEXT_MOVED
 from page_config.content_pages import pending_legal_reviews
-from page_config.forms import LEGAL_UPDATE_SINCE, PAGE_CHANGED
+from page_config.forms import LEGAL_UPDATE_SINCE
 from page_config.legal_documents import current_legal_revision
 from page_config.models import ContentPage, ContentPageTranslation
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -114,9 +116,9 @@ def _open(client: Client, url: str) -> dict[str, object]:
     response = client.get(url)
     assert response.status_code == 200
     data = form_data(response.context["adminform"].form)
-    # The form posts what is drawn in it, so the digest is.
-    digest = f'name="shown_version" value="{data["shown_version"]}"'
-    assert digest in response.content.decode()
+    # The form posts what is drawn in it, so what it says it showed is.
+    drawn = f'name="_shown" value="{escape(data["_shown"])}"'
+    assert drawn in response.content.decode()
     return data
 
 
@@ -132,24 +134,23 @@ def _in_greek(message) -> str:
         return escape(str(message))
 
 
-def _assert_refused(response, **typed: str) -> None:
-    """The save was refused for the page's change alone, and the form still
-    shows what was *typed*, with what to do with it."""
+def _assert_refused(response, body: str, now: str) -> None:
+    """The save was refused for the text alone: its box shows the text of
+    *now*, and the page what was typed, to copy from."""
     assert response.status_code == 200
     form = response.context["adminform"].form
     assert {
         name: [error.code for error in errors]
         for name, errors in form.errors.as_data().items()
-    } == {"__all__": ["page_changed"]}
-    assert {name: form[name].value() for name in typed} == typed
+    } == {"body": ["moved"]}
+    assert form["body"].value() == now
     html = response.content.decode()
-    assert _in_greek(PAGE_CHANGED) in html
-    for text in typed.values():
-        assert escape(text) in html
+    assert _in_greek(TEXT_MOVED) in html
+    assert f'max-w-none">{body}</div>' in html
 
 
 @pytest.mark.parametrize("revision", ROLLOUTS)
-def test_a_form_opened_before_a_platform_update_is_not_saved_after(revision):
+def test_a_form_opened_before_a_platform_update_keeps_the_update(revision):
     slug, stamp, text, rollout = ROLLOUTS[revision]
     tenant = Tenant(schema_name=SCHEMA, name=STORE, store_name=STORE)
     tenant.save()
@@ -171,15 +172,19 @@ def test_a_form_opened_before_a_platform_update_is_not_saved_after(revision):
     assert updated["el"][1] != before
     response = client.post(_url(page), {**data, "title": "Νέος τίτλος"})
 
-    _assert_refused(response, title="Νέος τίτλος", body=before)
-    assert _texts(page) == updated
+    assert response.status_code == 302
+    # A form's text field takes the blank lines around a text off.
+    assert _texts(page) == {
+        **updated,
+        "el": ("Νέος τίτλος", updated["el"][1].strip()),
+    }
     page.refresh_from_db()
     assert page.legal_text_revision == revision
 
 
 def test_two_staff_members_on_one_page():
-    """The second save is refused, again when it is sent again, and goes
-    through from the page opened again."""
+    """The second save is refused, and sent again as it came back it changes
+    nothing: the text of now is in the box, to add to."""
     page = _page(el="<p>Αρχικό.</p>")
     first, second = _signed_in(), _signed_in()
     url = _url(page)
@@ -189,14 +194,13 @@ def test_two_staff_members_on_one_page():
     assert saved.status_code == 302
     typed = {**second_data, "body": "<p>Της δεύτερης.</p>"}
     refused = second.post(url, typed)
-    _assert_refused(refused, body="<p>Της δεύτερης.</p>")
-    again = second.post(url, form_data(refused.context["adminform"].form))
-    _assert_refused(again, body="<p>Της δεύτερης.</p>")
+    _assert_refused(refused, "<p>Της δεύτερης.</p>", "<p>Της πρώτης.</p>")
+    again = form_data(refused.context["adminform"].form)
+    assert second.post(url, again).status_code == 302
     assert _texts(page) == {"el": ("Τίτλος", "<p>Της πρώτης.</p>")}
 
     both = "<p>Της πρώτης.</p><p>Της δεύτερης.</p>"
-    reopened = second.post(url, {**_open(second, url), "body": both})
-    assert reopened.status_code == 302
+    assert second.post(url, {**again, "body": both}).status_code == 302
     assert _texts(page) == {"el": ("Τίτλος", both)}
 
 
@@ -218,19 +222,6 @@ def test_a_second_click_on_save_is_not_refused():
     assert _texts(page) == {"el": ("Νέος", "<p>Νέο.</p>")}
 
 
-def test_a_digest_that_is_no_text_is_refused():
-    page = _page(el="<p>Αρχικό.</p>")
-    client = _signed_in()
-    data = _open(client, _url(page))
-
-    response = client.post(
-        _url(page), {**data, "title": "Νέος", "shown_version": "\x00"}
-    )
-
-    assert response.status_code == 200
-    assert _texts(page) == {"el": ("Τίτλος", "<p>Αρχικό.</p>")}
-
-
 def test_a_page_a_colleague_took_down_is_not_published_again():
     page = _page(el="<p>Αρχικό.</p>")
     client = _signed_in()
@@ -239,7 +230,8 @@ def test_a_page_a_colleague_took_down_is_not_published_again():
 
     response = client.post(_url(page), {**data, "title": "Νέος"})
 
-    _assert_refused(response, title="Νέος")
+    assert response.status_code == 302
+    assert _texts(page) == {"el": ("Νέος", "<p>Αρχικό.</p>")}
     page.refresh_from_db()
     assert page.is_published is False
 
@@ -275,20 +267,13 @@ def test_a_language_a_colleague_added_meanwhile_is_kept():
 
     response = client.post(url, {**data, "title": "Mine", "body": "<p>M</p>"})
 
-    _assert_refused(response, title="Mine", body="<p>M</p>")
+    form = response.context["adminform"].form
+    assert set(form.errors) == {"title", "body"}
+    with translation.override("el"):
+        assert form.errors["title"] == [
+            MOVED % {"typed": "Mine", "now": "Hers"}
+        ]
     assert _texts(page)["en"] == ("Hers", "<p>Hers.</p>")
-
-
-def test_a_form_opened_before_the_release_that_compares_is_refused():
-    page = _page(el="<p>Αρχικό.</p>")
-    client = _signed_in()
-    data = _open(client, _url(page))
-    del data["shown_version"]
-
-    response = client.post(_url(page), {**data, "title": "Νέος"})
-
-    _assert_refused(response, title="Νέος")
-    assert _texts(page) == {"el": ("Τίτλος", "<p>Αρχικό.</p>")}
 
 
 def test_a_new_page_is_added():
@@ -313,7 +298,7 @@ def test_an_address_that_is_no_page_is_not_found():
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_save_waits_for_the_update_being_written_and_compares_with_it():
+def test_a_save_waits_for_the_update_being_written_and_keeps_it():
     """An update holds the page's row while it rewrites the text: a save
     sent meanwhile is compared with what the update leaves."""
     page = _page(el="<p>Αρχικό.</p>")
@@ -348,8 +333,8 @@ def test_a_save_waits_for_the_update_being_written_and_compares_with_it():
 
     assert failures == []
     assert waited
-    _assert_refused(responses[0], title="Νέος", body="<p>Αρχικό.</p>")
-    assert _texts(page) == {"el": ("Τίτλος", "<p>Της πλατφόρμας.</p>")}
+    assert responses[0].status_code == 302
+    assert _texts(page) == {"el": ("Νέος", "<p>Της πλατφόρμας.</p>")}
     page.refresh_from_db()
     assert page.legal_text_revision == 9
 

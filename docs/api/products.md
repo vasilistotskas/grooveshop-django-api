@@ -30,7 +30,7 @@ notify-me controls it renders), the sitemap and the RSS feed read:
 `id`, `translations` (`name` and `description` per language), `slug`,
 `category`, `brandName`, `stock`, `lowStockThreshold`, `active`,
 `finalPrice`, `effectivePrice`, `priorPrice`, `announcedDiscountPercent`,
-`potentialPoints`, `mainImagePath`, `mainImageWidth`, `mainImageHeight`,
+`pricePerUnit`, `potentialPoints`, `mainImagePath`, `mainImageWidth`, `mainImageHeight`,
 `reviewAverage`, `reviewCount`, `createdAt`, `updatedAt` and `uuid` (the RSS
 item GUID).
 
@@ -131,6 +131,16 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
   language's columns. Read them by the column's name, not its position.
 - The write API (`ProductWriteSerializer`) takes neither the manufacturer nor
   the safety information: the admin is the only place that writes them.
+
+## The price per unit in the feeds
+
+`/product/feed` carries `pricePerUnit`; the Google and Meta feeds, which the agent
+gateway writes from it, do not send it yet (grooveshop-agent-gateway#324). What a
+writer needs to know: the pack's `quantity` and `unit` are Google's
+`unit_pricing_measure`, and one of `per` is `unit_pricing_base_measure`. Google
+writes `m2` as `sqm`, `m3` as `cbm` and `piece` as `ct`, and has no unit for a wash
+or a dose. It takes two decimals, and a quantity can have three. The rules behind the
+price are in [`price-per-unit.md`](../price-per-unit.md).
 
 ## Products without identifiers
 

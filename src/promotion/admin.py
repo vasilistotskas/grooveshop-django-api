@@ -128,6 +128,9 @@ class PromotionAdminForm(TranslatableModelForm):
     is saved without it, and one already on is edited whatever it lacks now
     (``promotion.activation``)."""
 
+    # Ten is a percent or an amount in euros.
+    judged_together = (("benefit_type", "benefit_value"),)
+
     def clean(self):
         super().clean()
         cleaned = self.cleaned_data

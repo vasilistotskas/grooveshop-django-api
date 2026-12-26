@@ -12,6 +12,7 @@ from django.db import models, transaction
 from django.db.models import Avg
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
@@ -32,6 +33,7 @@ from core.models import (
 from core.utils.generators import SlugifyConfig, unique_slugify
 from core.weight import zero_weight
 from product.enum.stock import StockState
+from product.enum.unit import NetQuantityUnit
 from product.managers.image import ORDERED_IMAGES
 from product.managers.product import ProductManager
 from product.models.image import ProductImage
@@ -39,7 +41,8 @@ from product.models.manufacturer import Manufacturer
 from product.pricing.evaluation import (
     announced_discount_percent as _announced_discount_percent,
 )
-from product.validators import validate_gtin
+from product.pricing.per_unit import PricePerUnit, price_per_unit
+from product.validators import validate_gtin, validate_net_quantity
 from tag.models.tagged_item import TaggedModel
 from tenant.staff_actors import (
     StaffActor,
@@ -78,6 +81,20 @@ OFF_SALE_FIELDS = ("off_sale_price", "off_sale_own_price", "off_sale_stock")
 #: the admin's history page shows to anyone who can change the product.
 COST_PRICE_FIELDS = ("cost_price", "cost_price_currency")
 COST_PRICE_PERMISSION = "product.manage_cost_price"
+
+#: What a pack holds, for its price per unit. One says nothing alone.
+NET_QUANTITY_FIELDS = ("net_quantity", "net_quantity_unit")
+
+
+def net_quantity_problem(
+    quantity: Decimal | None, unit: str
+) -> tuple[str, StrOrPromise] | None:
+    """The field left empty beside the other, and what to say of it."""
+    if quantity is not None and not unit:
+        return "net_quantity_unit", _("Choose the unit of the quantity.")
+    if unit and quantity is None:
+        return "net_quantity", _("Fill in how much of the unit it holds.")
+    return None
 
 
 def _quantize_cents(value: Decimal) -> Decimal:
@@ -378,6 +395,34 @@ class Product(
         null=True,
         blank=True,
     )
+    # What the pack says it holds. Never derived from ``weight``, which is
+    # the parcel's: the packaging included, and in kilograms for a liquid.
+    net_quantity = models.DecimalField(
+        _("Net quantity"),
+        max_digits=9,
+        decimal_places=3,
+        null=True,
+        blank=True,
+        validators=[validate_net_quantity],
+        help_text=_(
+            "The quantity written on the pack, without the packaging: 750 "
+            "for a bottle of 750 ml. This is not the weight used for "
+            "shipping. For food in liquid, write the drained weight. Leave "
+            "it empty for a single item, such as a mug."
+        ),
+    )
+    net_quantity_unit = models.CharField(
+        _("Unit of the net quantity"),
+        max_length=8,
+        choices=NetQuantityUnit.choices,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "Grams and kilograms give a price per kilogram, millilitres "
+            "and litres a price per litre."
+        ),
+    )
     changed_by_id = models.BigIntegerField(
         _("Changed By"),
         null=True,
@@ -546,6 +591,28 @@ class Product(
             service.record_spells([plan])
             service.tell_shoppers(plan, stored, move, update_fields)
 
+    def clean_fields(self, exclude=None) -> None:
+        """The cost price is judged here and not in ``clean``: a form leaves
+        it out for whoever may not see it, and cannot show its refusal."""
+        errors: dict[str, list[ValidationError]] = {}
+        try:
+            super().clean_fields(exclude=exclude)
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
+        if (
+            "cost_price" not in {*(exclude or ()), *errors}
+            and self.cost_price is not None
+            and self.cost_price.amount < 0
+        ):
+            errors["cost_price"] = [
+                ValidationError(
+                    _("Cost price cannot be negative."),
+                    code="cost_price_negative",
+                )
+            ]
+        if errors:
+            raise ValidationError(errors)
+
     def clean(self):
         super().clean()
         if self.has_no_identifiers and (self.gtin or self.mpn):
@@ -588,6 +655,12 @@ class Product(
 
         if self.stock < 0:
             raise ValidationError({"stock": _("Stock cannot be negative.")})
+
+        if problem := net_quantity_problem(
+            self.net_quantity, self.net_quantity_unit
+        ):
+            field, message = problem
+            raise ValidationError({field: message})
 
     def generate_unique_sku(self) -> str:
         return str(uuid.uuid4())
@@ -692,6 +765,31 @@ class Product(
         ``effective_price``: ``prior_price``, when a reduction may be
         announced (``docs/product-pricing.md``), else ``None``."""
         return self.prior_price if self.announced_discount_percent else None
+
+    @property
+    def price_per_unit(self) -> PricePerUnit | None:
+        """What the price a shopper sees comes to per kilogram, litre,
+        metre, wash, dose or piece, or ``None`` without a net quantity.
+
+        The storefront shows ``final_price`` until ``effective_price`` is
+        recorded, so this follows it."""
+        shown = self.effective_price
+        return self.price_per_unit_at(
+            self.final_price.amount if shown is None else shown,
+            self.prior_price,
+        )
+
+    def price_per_unit_at(
+        self, price: Decimal, prior_price: Decimal | None = None
+    ) -> PricePerUnit | None:
+        """The same for another *price* with VAT: a wholesale one, or the
+        one a message names."""
+        return price_per_unit(
+            price,
+            prior_price,
+            quantity=self.net_quantity,
+            unit=self.net_quantity_unit,
+        )
 
     @property
     @admin.display(description=_("Likes Count"))

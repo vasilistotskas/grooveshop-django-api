@@ -92,6 +92,8 @@ def mug() -> Product:
         length=Distance(cm=7),
         width=Distance(cm=12.5),
         height=None,
+        net_quantity=Decimal("0.33"),
+        net_quantity_unit="l",
     )
     named(
         product,
@@ -184,6 +186,8 @@ def everything(mug: Product) -> dict[str, object]:
         "length_cm": Decimal(7),
         "width_cm": Decimal("12.5"),
         "height_cm": None,
+        "net_quantity": Decimal("0.33"),
+        "net_quantity_unit": "l",
     }
 
 

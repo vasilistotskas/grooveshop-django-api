@@ -50,9 +50,10 @@ Viva handlers (`_handle_account_transaction_event`, and
 `record_chargeback`.
 
 **`RefundNotification`** (`src/order/models/refund_notification.py`) is the
-claim on a refund's confirmation email: one row per REFUND row (a one-to-one,
-so the database arbitrates between two tasks), inserted before the email is
-sent and deleted when the send fails for good. It is a side table, not a column
+claim on a refund's confirmation email: one row per REFUND row, written before
+the email is sent with the id of the task that sends it (`sending_task`, empty
+once it is sent) and deleted when the send fails for good
+([`email-claim.md`](email-claim.md)). It is a side table, not a column
 on the ledger, so the ledger's rows stay the money facts they are and are never
 updated; who has been told about a refund is delivery bookkeeping with a
 lifecycle of its own. It follows its ledger row on delete (`CASCADE`).

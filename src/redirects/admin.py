@@ -177,6 +177,9 @@ class RedirectAdmin(BaseModelAdmin):
                 messages.INFO,
             )
 
+    def lock_first(self, request, pk) -> None:
+        services.lock()
+
     def save_model(self, request, obj, form, change):
         self._moved_message(request, services.save_redirects([obj]))
 

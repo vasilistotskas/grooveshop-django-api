@@ -271,6 +271,32 @@ def test_a_price_is_never_negative(client, typed, status, stored):
     assert product.price == Money(Decimal(stored), "EUR")
 
 
+@pytest.mark.parametrize(
+    ("typed", "status", "stored"),
+    [("-5", 200, "4.00"), ("0", 302, "0"), ("", 302, None)],
+)
+def test_a_cost_price_is_never_negative(client, typed, status, stored):
+    product = ProductFactory(num_images=0, num_reviews=0)
+    product.cost_price = Money(Decimal(4), "EUR")
+    product.save()
+
+    response = submit_change_page(
+        client,
+        reverse("admin:product_product_change", args=[product.pk]),
+        cost_price_0=typed,
+    )
+
+    assert response.status_code == status
+    if status == 200:
+        assert response.context["adminform"].form.errors == {
+            "cost_price": [str(_("Cost price cannot be negative."))]
+        }
+    product.refresh_from_db()
+    assert product.cost_price == (
+        None if stored is None else Money(Decimal(stored), "EUR")
+    )
+
+
 def test_a_product_that_was_never_weighed_is_saved(client):
     """Its weight is 0: an empty box for it refused every save."""
     product = ProductFactory(num_images=0, num_reviews=0, stock=1)
@@ -411,11 +437,76 @@ def test_the_customer_s_price_is_for_those_who_may_write_one(
     assert visitor.get(reverse(PRICE), typed).status_code == 302
 
 
+def test_the_price_per_unit_follows_the_boxes_too(client, vat):
+    """6.00 without VAT is 7.44, and 3.72 at half the price."""
+    typed = {
+        "price_0": "6",
+        "vat": vat.pk,
+        "net_quantity": "750",
+        "net_quantity_unit": "ml",
+    }
+
+    assert figures(client, **typed).startswith("€7.44 €9.92 per litre With VAT")
+    assert figures(client, **typed, discount_percent="50").startswith(
+        "€3.72 €4.96 per litre With VAT"
+    )
+    assert "per litre" not in figures(client, price_0="6", vat=vat.pk)
+
+
+@pytest.mark.parametrize("missing", ["net_quantity", "net_quantity_unit"])
+def test_half_a_quantity_leaves_the_customer_s_price(client, vat, missing):
+    typed = {
+        "price_0": "6",
+        "vat": vat.pk,
+        "net_quantity": "750",
+        "net_quantity_unit": "ml",
+        missing: "",
+    }
+
+    assert figures(client, **typed).startswith(
+        "€7.44 The price per unit shows once the quantity and its unit are "
+        "both filled in. With VAT"
+    )
+    # What a save refuses for another reason is still refused.
+    assert "cannot be saved" in figures(
+        client, **{**typed, "discount_percent": "101"}
+    )
+
+
+def test_a_saved_quantity_of_three_decimals_is_not_unclear(client, vat):
+    product = ProductFactory(
+        vat=vat,
+        net_quantity=Decimal("1.488"),
+        net_quantity_unit="m2",
+        num_images=0,
+        num_reviews=0,
+    )
+    typed = {
+        "price_0": "6",
+        "vat": vat.pk,
+        "net_quantity": "1.488",
+        "net_quantity_unit": "m2",
+    }
+
+    assert "€5.00 per square metre" in figures(
+        client, **typed, product=product.pk
+    )
+    assert "cannot be saved" in figures(client, **typed)
+
+
+def test_the_net_quantity_is_a_tab_of_its_own_after_the_first(client):
+    tabs = tabs_of(client.get(reverse(ADD)))
+
+    assert tabs.index(("net_quantity", "net_quantity_unit")) > 0
+
+
 def test_the_page_shows_the_saved_price_before_any_script_runs(client, vat):
     product = ProductFactory(
         price=Money(Decimal(10), "EUR"),
         discount_percent=Decimal(0),
         vat=vat,
+        net_quantity=Decimal(500),
+        net_quantity_unit="g",
         num_images=0,
         num_reviews=0,
     )
@@ -424,7 +515,10 @@ def test_the_page_shows_the_saved_price_before_any_script_runs(client, vat):
     ).content.decode()
 
     price = page[page.index('id="customer-price"') :]
-    assert "€12,40" in price[: price.index("</div>")]
+    price = price[: price.index("</div>")]
+    assert "€12,40" in price
+    # Written as the price above it is.
+    assert "€24,80 ανά κιλό" in price
 
 
 def test_the_list_shows_the_customer_s_price_over_the_one_without_vat(vat):

@@ -3,6 +3,22 @@
 
 
 
+## v3.370.0 (2026-12-26)
+
+### Features
+
+* feat(product): a price per unit for goods sold by weight, volume, length or area (#1430)
+
+A store writes what a pack holds; every price the API offers for the product then carries its price per kilogram, litre, metre, square or cubic metre, wash, dose or piece (Directive 98/6/EC; decision 91354/2017). Migration product 0098 adds two columns. The shop's own pages show it with the storefront's next release. ([`212e778`](https://github.com/vasilistotskas/grooveshop-django-api/commit/212e77863e3f634bfe4b6615163fc16e3c7e6353))
+
+## v3.369.2 (2026-12-26)
+
+### Bug fixes
+
+* fix(order): an order email is sent once, and never lost to a stopped worker (#1431)
+
+Each of the six order emails holds a mark with the id of the task that sends it, then says sent; every try reads it under the order's lock, and a task gives back only its own. An email with no recipient is never recorded as sent. Migration order 0144 adds one column. ([`5194528`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5194528e229aa62019fb29d6bdf05bc1d295d94c))
+
 ## v3.369.1 (2026-12-26)
 
 ### Bug fixes

@@ -244,6 +244,7 @@ class OrderLifecycleService:
         order.save(update_fields=["metadata"])
 
     @classmethod
+    @transaction.atomic
     def maybe_advance_to_completed(
         cls, order: Order, *, silent_for_customer: bool = False
     ) -> Order:
@@ -277,8 +278,9 @@ class OrderLifecycleService:
         recurses through the manager.
         """
         row = (
-            Order.objects.filter(pk=order.pk)
-            .values("status", "payment_status")
+            Order.objects.select_for_update()
+            .filter(pk=order.pk)
+            .values("status", "payment_status", "metadata")
             .first()
         )
         if not row:
@@ -289,6 +291,10 @@ class OrderLifecycleService:
             return order
         order.status = row["status"]
         order.payment_status = row["payment_status"]
+        # The suppression writes the whole of it back: from the row as it is,
+        # not as the caller read it, or a mark written since is undone (an
+        # email's "sent", ``order.communications.email_claim``).
+        order.metadata = row["metadata"]
         if silent_for_customer:
             cls.suppress_customer_status_notifications(
                 order, OrderStatus.COMPLETED.value

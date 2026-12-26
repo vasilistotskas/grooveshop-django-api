@@ -29,15 +29,14 @@ WS notification + Meta Refund event (a share that goes back onto gift cards and
 points sends `order_stored_value_returned` instead, §7.2 below). The email is
 one per REFUND row: `handle_order_refunded` queues
 `send_refund_confirmation_email(refund.pk)` on commit, and the task CLAIMS the
-row before it sends by inserting a `RefundNotification` (unique per refund,
-[§7.3](payment-ledger.md)). A task delivered twice, or a retry racing its
-original, finds the claim and sends nothing, and one refund's task can never
-stand in for another's. It replaces a count of ledger refunds compared with a
+refund before it sends by writing a `RefundNotification` with its own id (unique
+per refund, [§7.3](payment-ledger.md)). Another task finds the claim and sends
+nothing, and one refund's task can never stand in for another's. It replaces a count of ledger refunds compared with a
 count of emails sent (`metadata["refunds_emailed"]`), which let two workers
-both send and let one task mark another refund's email as done. The claim is
-made before the send, so a worker that dies between the two leaves the refund
-claimed and unsent (the price of never sending twice); a send that fails for
-good releases the claim.
+both send and let one task mark another refund's email as done. A worker that
+dies while it sends leaves its id on the claim, and the copy the broker delivers
+again goes on under it; a send that fails for good releases the claim
+([`email-claim.md`](email-claim.md)).
 
 **Refunds are in the VALUE of what came back** (owner decision).
 `refund_order(amount)` takes the value the customer returned, not a provider

@@ -18,9 +18,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger
-from order.tasks.shipping_email import (
-    SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
-)
+from order.tasks.shipping_email import shipping_email_settled
 
 FORWARD_STATUSES: tuple[OrderStatus, ...] = (
     OrderStatus.PROCESSING,
@@ -149,7 +147,7 @@ def shipping_email(order: Order, *, tracked: bool | None) -> StrOrPromise:
     """What the customer hears of the parcel: one email, once the order is
     shipped and has its tracking (``send_shipping_notification_email``).
     *tracked* is ``None`` while it is still being asked for."""
-    if order.metadata.get(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG):
+    if shipping_email_settled(order):
         return _(
             "The shipping email of this order was sent already, or your "
             "store had it turned off then, so the customer gets no other."

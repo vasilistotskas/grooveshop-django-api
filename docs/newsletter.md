@@ -88,7 +88,9 @@ answers none.
   in stock or not, with the photo every email uses
   (`product.email_photos`), the price of now (`effective_price`) and the date
   it was read. A price that changes between the draft and the send is the new one, and a
-  campaign sent over several days shows each day's. The old price is `prior_price`, shown
+  campaign sent over several days shows each day's. Each price has its
+  price per unit where the product has one ([`price-per-unit.md`](price-per-unit.md)).
+  The old price is `prior_price`, shown
   only when a reduction may be announced ([`product-pricing.md`](product-pricing.md)).
 - **A coupon** (`src/newsletter/coupons.py`): the offer's name, its code, its last day, its
   conditions in one line (least amount, least products, first order only) and a link to the

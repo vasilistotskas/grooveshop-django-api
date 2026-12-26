@@ -29,7 +29,8 @@ from product import safety
 from product.enum.review import RateEnum
 from product.models.brand import Brand
 from product.models.category import ProductCategory
-from product.models.product import Product
+from product.models.product import Product, net_quantity_problem
+from product.serializers.per_unit import PricePerUnitSerializer
 from product.serializers.product_attribute import ProductAttributeSerializer
 from promotion.enum import OfferKind
 from tenant.features import feature_on
@@ -122,6 +123,10 @@ class EffectivePriceFieldsSerializer(serializers.Serializer):
     # When that reduction began: the start of the period ``prior_price``
     # is the reference for. ``null`` whenever ``prior_price`` is.
     reduction_started_at = AnnouncedReductionStartField()
+    # ``null`` for a product without a net quantity. ``required=False``, like
+    # ``offer_kind``: a storefront generated from this schema can be live
+    # before the release that sends it.
+    price_per_unit = PricePerUnitSerializer(required=False, allow_null=True)
 
 
 #: The database range of ``Product.stock``, the bounds its column enforces.
@@ -244,6 +249,7 @@ class ProductCardSerializer(
             "effective_price",
             "prior_price",
             "announced_discount_percent",
+            "price_per_unit",
             "potential_points",
             "main_image_path",
             "main_image_width",
@@ -343,6 +349,7 @@ class ProductSerializer(
             "prior_price",
             "announced_discount_percent",
             "reduction_started_at",
+            "price_per_unit",
             "potential_points",
             "main_image_path",
             "main_image_width",
@@ -605,6 +612,19 @@ class ProductWriteSerializer(
                 ),
                 code="product_has_no_identifiers",
             )
+        if problem := net_quantity_problem(
+            *(
+                attrs.get(name, getattr(self.instance, name, empty))
+                for name, empty in (
+                    ("net_quantity", None),
+                    ("net_quantity_unit", ""),
+                )
+            )
+        ):
+            field, message = problem
+            raise serializers.ValidationError(
+                {field: message}, code="net_quantity_incomplete"
+            )
         return attrs
 
     def validate_price(self, value: Money) -> Money:
@@ -663,6 +683,8 @@ class ProductWriteSerializer(
             "vat",
             "stock",
             "weight",
+            "net_quantity",
+            "net_quantity_unit",
             "discount_percent",
             "active",
         )

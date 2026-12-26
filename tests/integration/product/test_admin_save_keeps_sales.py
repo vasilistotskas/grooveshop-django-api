@@ -18,12 +18,12 @@ from django.urls import reverse
 from django_tenants.utils import schema_context
 from djmoney.money import Money
 
+from admin.older_page import FILES_AGAIN, MOVED, NOT_KNOWN
 from order.enum.stock_log_reason import StockLogReason
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
 from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
-from product.forms import PHOTOS_AGAIN, STOCK_MOVED, STOCK_NOT_KNOWN
 from product.models.product import Product
 from product.signals import product_back_in_stock
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -176,7 +176,7 @@ def test_an_edited_stock_that_moved_is_refused_with_both_numbers(
 
     assert response.status_code == 200
     form = response.context["adminform"].form
-    refusal = STOCK_MOVED % {"typed": 10, "seen": 3, "now": 2}
+    refusal = MOVED % {"typed": 10, "now": 2}
     assert form.errors == {"stock": [refusal]}
     product.refresh_from_db()
     assert (product.stock, product.low_stock_threshold) == (2, 1)
@@ -188,11 +188,10 @@ def test_an_edited_stock_that_moved_is_refused_with_both_numbers(
     )
     page = response.content.decode()
     assert 'name="stock" value="2"' in page
-    assert 'name="initial-stock" value="2"' in page
 
     # Saved again as it stands, it keeps the stock of now; typed again, it is
     # a decision made on that number.
-    again["stock"] = again["initial-stock"] = 2
+    assert again["stock"] == "2"
     assert client.post(url, {**data, **again}).status_code == 302
     product.refresh_from_db()
     assert (product.stock, product.low_stock_threshold) == (2, 2)
@@ -249,8 +248,8 @@ def test_a_refused_save_says_that_new_photos_are_chosen_again(client, product):
 
     assert response.context["adminform"].form.errors == {
         "stock": [
-            STOCK_MOVED % {"typed": 10, "seen": 3, "now": 2},
-            str(PHOTOS_AGAIN),
+            MOVED % {"typed": 10, "now": 2},
+            str(FILES_AGAIN),
         ]
     }
 
@@ -267,7 +266,6 @@ def test_a_save_refused_for_another_field_shows_the_stock_of_now(
     form = response.context["adminform"].form
     assert list(form.errors) == ["price"]
     assert form["stock"].value() == "2"
-    assert 'name="initial-stock" value="2"' in response.content.decode()
 
 
 def test_the_second_click_on_save_is_not_refused(client, product):
@@ -282,22 +280,22 @@ def test_the_second_click_on_save_is_not_refused(client, product):
     assert log_of(product) == [manual(3, 10)]
 
 
-@pytest.mark.parametrize("says", [None, "", "many"])
+@pytest.mark.parametrize("says", [None, "", "many", "[]"])
 def test_a_page_that_does_not_say_what_it_showed_never_moves_the_stock(
     client, product, says
 ):
     url = page_of(product)
     data = shown(client, url)
     if says is None:
-        del data["initial-stock"]
+        del data["_shown"]
     else:
-        data["initial-stock"] = says
+        data["_shown"] = says
     sell(product)
 
     response = client.post(url, data)
 
     assert response.context["adminform"].form.errors == {
-        "stock": [STOCK_NOT_KNOWN % {"typed": 3, "now": 0}]
+        "stock": [NOT_KNOWN % {"typed": 3, "now": 0}]
     }
     product.refresh_from_db()
     assert product.stock == 0

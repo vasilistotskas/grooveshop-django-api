@@ -44,6 +44,7 @@ from product.models.product import Product
 from product.models.review import ProductReview
 from product.tasks import send_review_pending_alert
 from tenant.enum import TenantMembershipRole
+from tests.utils.admin_forms import shown_by
 from tests.utils.concurrency import in_thread
 from tests.utils.staff import (
     bind_store_tenant,
@@ -747,6 +748,7 @@ class TestTheAdmin:
         response = staff_client.post(
             f"{url}?language={DEFAULT_LANGUAGE}",
             {
+                **shown_by(staff_client, f"{url}?language={DEFAULT_LANGUAGE}"),
                 "product": product.pk,
                 "user": owner.pk,
                 "rate": 2,
@@ -771,6 +773,7 @@ class TestTheAdmin:
         response = staff_client.post(
             f"{url}?language={DEFAULT_LANGUAGE}",
             {
+                **shown_by(staff_client, f"{url}?language={DEFAULT_LANGUAGE}"),
                 "product": product.pk,
                 "user": owner.pk,
                 "rate": 6,

@@ -21,6 +21,7 @@ from order.factories import OrderFactory
 from product.factories.product import ProductFactory
 from promotion.factories import PromotionCodeFactory, PromotionFactory
 from promotion.models import PromotionCode, PromotionRedemption
+from tests.utils.admin_forms import shown_by
 from user.factories.account import UserAccountFactory
 
 User = get_user_model()
@@ -220,9 +221,12 @@ def test_erasure_takes_the_address_off_another_accounts_code(
 
 def _switch_on(code: PromotionCode, **owner):
     """The staff member ticks Active on the code's admin page."""
-    return _admin_client().post(
-        reverse("admin:promotion_promotioncode_change", args=[code.pk]),
+    client = _admin_client()
+    url = reverse("admin:promotion_promotioncode_change", args=[code.pk])
+    return client.post(
+        url,
         {
+            **shown_by(client, url),
             "promotion": code.promotion_id,
             "code": code.code,
             "usage_limit": "",

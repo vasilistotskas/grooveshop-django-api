@@ -15,6 +15,7 @@ it cannot read by its own language, and the server then sees no value at all.
 
 from __future__ import annotations
 
+from decimal import Decimal
 from typing import Any
 
 from django import forms
@@ -28,6 +29,7 @@ from core.utils.numbers import (
     may_be_thousands,
     read_number,
     two_readings,
+    without_trailing_zeros,
 )
 
 #: A phone's number keyboard has no minus on an iPhone: a field that takes a
@@ -72,6 +74,13 @@ class ShownNumber(forms.Field):
 class TypedDecimalField(ShownNumber, forms.DecimalField):
     widget = NumberBox
 
+    def prepare_value(self, value: Any) -> Any:
+        # 750.000, as a column of three decimals has it, is 750 thousand to
+        # half the people who see it.
+        if isinstance(value, Decimal) and self.decimal_places != 2:
+            value = without_trailing_zeros(value)
+        return super().prepare_value(value)
+
     def to_python(self, value: Any) -> Any:
         if self.is_typed(value):
             value = self._read(value)
@@ -81,7 +90,8 @@ class TypedDecimalField(ShownNumber, forms.DecimalField):
         if may_be_thousands(text) and self.decimal_places != 2:
             raise _refuse(two_readings(text))
         try:
-            return read_number(text)
+            # ``two_readings`` asks for 1,4880 where 1.488 is meant.
+            return without_trailing_zeros(read_number(text))
         except NumberError as error:
             raise _refuse(error.why) from error
 

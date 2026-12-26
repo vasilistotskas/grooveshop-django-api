@@ -69,7 +69,11 @@ from product.admin.stock_history import (
 from product.admin.variants import STOCK_STATUS_VARIANT
 from product.forms import ApplyDiscountForm, ProductForm
 from product.models.image import ProductImage
-from product.models.product import COST_PRICE_PERMISSION, Product
+from product.models.product import (
+    COST_PRICE_PERMISSION,
+    NET_QUANTITY_FIELDS,
+    Product,
+)
 from product.services import ProductDuplicationError, ProductService
 from tag.admin import TaggedItemInline
 
@@ -253,6 +257,27 @@ class ProductAdmin(
                     "height",
                 ),
                 "classes": ("tab",),
+            },
+        ),
+        (
+            _("Price per unit"),
+            {
+                "fields": NET_QUANTITY_FIELDS,
+                "classes": ("tab",),
+                "description": _(
+                    "For goods sold by weight, volume, length or area, the "
+                    "law asks for the price per kilogram, litre or metre "
+                    "beside the price. Write what the pack holds and the "
+                    "store works it out: a bottle of 750 ml that costs "
+                    "6.00 € comes to 8.00 € per litre. Kitchen and toilet "
+                    "paper, napkins and tissues go by the kilogram, laundry "
+                    "detergents by the wash and fabric softeners by the "
+                    "dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking "
+                    "paper by the square metre. Leave "
+                    "both empty for cosmetics, perfumes and jewellery, for "
+                    "packs up to 50 g or 50 ml that are usually sold by "
+                    "the piece, and for everything sold one by one."
+                ),
             },
         ),
         (

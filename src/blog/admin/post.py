@@ -230,6 +230,12 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
 
     inlines = [BlogQuizQuestionInline, BlogCommentInline]
 
+    def lock_first(self, request, pk) -> None:
+        chosen = request.POST.get("series", "")
+        BlogPost.lock_series_of(
+            pk, *([int(chosen)] if chosen.isdecimal() else [])
+        )
+
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "body":
             kwargs["widget"] = BlogPostBodyTinyMCE()

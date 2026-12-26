@@ -351,6 +351,7 @@ def create_post(user: Any, data: dict[str, Any]) -> BlogPost:
 
 
 def _locked_post(post: BlogPost) -> BlogPost:
+    BlogPost.lock_series_of(post.pk)
     return locked(BlogPost.objects.all(), post, "post")
 
 

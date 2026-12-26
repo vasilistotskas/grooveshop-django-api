@@ -31,7 +31,7 @@ class _VisibleText(HTMLParser):
 
 
 #: Elements after which a reader starts a new line.
-_BLOCKS = frozenset(
+BLOCKS = frozenset(
     {
         "blockquote",
         "br",
@@ -86,7 +86,7 @@ class _LinkedText(HTMLParser):
             self._links.append((attributes.get("href") or "", len(self.parts)))
         elif tag == "img":
             self.parts.append(f" {attributes.get('alt') or ''} ")
-        self.parts.append("\n" if tag in _BLOCKS else " ")
+        self.parts.append("\n" if tag in BLOCKS else " ")
 
     def handle_endtag(self, tag):
         if tag in VOID_ELEMENTS or not self._open:
@@ -100,7 +100,7 @@ class _LinkedText(HTMLParser):
             shown = "".join(self.parts[start:]).strip()
             if href and not href.startswith("#") and href != shown:
                 self.parts.append(f" ({href})")
-        self.parts.append("\n" if tag in _BLOCKS else " ")
+        self.parts.append("\n" if tag in BLOCKS else " ")
 
 
 def text_with_links(html: str) -> str:

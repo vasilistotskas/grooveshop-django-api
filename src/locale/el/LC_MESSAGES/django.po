@@ -873,6 +873,38 @@ msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s το τεμάχιο — σύνολο %(total)s (καθαρό %(net)s)"
 
 #, python-format
+msgid "%(price)s per cubic metre"
+msgstr "%(price)s ανά κυβικό μέτρο"
+
+#, python-format
+msgid "%(price)s per dose"
+msgstr "%(price)s ανά δόση"
+
+#, python-format
+msgid "%(price)s per kilogram"
+msgstr "%(price)s ανά κιλό"
+
+#, python-format
+msgid "%(price)s per litre"
+msgstr "%(price)s ανά λίτρο"
+
+#, python-format
+msgid "%(price)s per metre"
+msgstr "%(price)s ανά μέτρο"
+
+#, python-format
+msgid "%(price)s per piece"
+msgstr "%(price)s ανά τεμάχιο"
+
+#, python-format
+msgid "%(price)s per square metre"
+msgstr "%(price)s ανά τετραγωνικό μέτρο"
+
+#, python-format
+msgid "%(price)s per wash"
+msgstr "%(price)s ανά πλύση"
+
+#, python-format
 msgid "%(price)s without VAT"
 msgstr "%(price)s χωρίς ΦΠΑ"
 
@@ -4723,12 +4755,15 @@ msgstr "Επιλέξτε την εταιρεία courier αυτού του αρ�
 msgid "Choose the lines that came back to put them in stock."
 msgstr "Επιλέξτε τις γραμμές που επιστράφηκαν για να επανέλθουν στο απόθεμα."
 
+msgid "Choose the unit of the quantity."
+msgstr "Επιλέξτε τη μονάδα της ποσότητας."
+
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Επιλέξτε έως %(most)d προϊόντα."
 
-msgid "Choose your new photos again: the browser does not keep them."
-msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες: ο browser δεν τις κρατά."
+msgid "Choose your new photos and files again: the browser does not keep them."
+msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες και τα αρχεία: ο browser δεν τα κρατάει."
 
 msgid "City"
 msgstr "Πόλη"
@@ -5253,6 +5288,9 @@ msgstr "Κόστος πωληθέντων"
 msgid "Cost price"
 msgstr "Τιμή κόστους"
 
+msgid "Cost price cannot be negative."
+msgstr "Η τιμή κόστους δεν μπορεί να είναι αρνητική."
+
 msgid "Could not be read"
 msgstr "Δεν ήταν δυνατή η ανάγνωση"
 
@@ -5535,6 +5573,9 @@ msgstr "Κρίσιμη προτεραιότητα"
 
 msgid "Crypto-random, uppercased; the bearer secret"
 msgstr "Κρυπτογραφικά τυχαίος, με κεφαλαία· το μυστικό του κατόχου"
+
+msgid "Cubic metre (m³)"
+msgstr "Κυβικό μέτρο (m³)"
 
 msgid "Currency"
 msgstr "Νόμισμα"
@@ -6237,6 +6278,9 @@ msgstr "Δεν θέλετε να λαμβάνετε αυτές τις υπενθ
 
 msgid "Dormant"
 msgstr "Αδρανές"
+
+msgid "Dose"
+msgstr "Δόση"
 
 msgid "Download"
 msgstr "Λήψη"
@@ -7220,6 +7264,9 @@ msgstr "Συμπληρώστε ένα email ή μια διεύθυνση ιστ�
 
 msgid "Fill in details"
 msgstr "Συμπλήρωση στοιχείων"
+
+msgid "Fill in how much of the unit it holds."
+msgstr "Συμπληρώστε πόσο περιέχει στη μονάδα αυτή."
 
 msgid "Fill in the email, the web address or both."
 msgstr "Συμπληρώστε το email, τη διεύθυνση ιστοσελίδας ή και τα δύο."
@@ -8479,6 +8526,9 @@ msgstr "Για πάντα"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "Για παράδειγμα ατομική επιχείρηση, ΟΕ, ΙΚΕ ή ΑΕ. Ο νόμος τη ζητά στο κατάστημα."
 
+msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+msgstr "Για είδη που πωλούνται με το βάρος, τον όγκο, το μήκος ή την επιφάνεια, ο νόμος ζητά δίπλα στην τιμή και την τιμή ανά κιλό, λίτρο ή μέτρο. Γράψτε τι περιέχει η συσκευασία και το κατάστημα την υπολογίζει: ένα μπουκάλι 750 ml που κοστίζει 6,00 € βγαίνει 8,00 € ανά λίτρο. Το χαρτί κουζίνας και υγείας, οι χαρτοπετσέτες και τα χαρτομάντιλα πάνε με το κιλό, τα απορρυπαντικά ρούχων με την πλύση και τα μαλακτικά ρούχων με τη δόση, όταν η συσκευασία γράφει πόσες δίνει, οι πάνες και τα υγρομάντηλα με το τεμάχιο, το αλουμινόχαρτο και το χαρτί ψησίματος με το τετραγωνικό μέτρο. Αφήστε και τα δύο κενά για καλλυντικά, αρώματα και κοσμήματα, για συσκευασίες έως 50 g ή 50 ml που πωλούνται συνήθως με το τεμάχιο, και για ό,τι πωλείται ένα ένα."
+
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε. Ένας φίλος που του επιστράφηκαν όλα τα χρήματα παύει να μετράει μόλις επιστραφούν και όλοι οι πόντοι."
 
@@ -9299,6 +9349,12 @@ msgstr "Επαλήθευση ιστότοπου Google"
 
 msgid "Google's ID of the accepted request, to look its status up with."
 msgstr "Το αναγνωριστικό που έδωσε η Google στο αίτημα που δέχτηκε, για να δεις την κατάστασή του."
+
+msgid "Gram (g)"
+msgstr "Γραμμάριο (g)"
+
+msgid "Grams and kilograms give a price per kilogram, millilitres and litres a price per litre."
+msgstr "Τα γραμμάρια και τα κιλά δίνουν τιμή ανά κιλό, τα χιλιοστόλιτρα και τα λίτρα τιμή ανά λίτρο."
 
 msgid "Grant permissions"
 msgstr "Παραχώρηση δικαιωμάτων"
@@ -10617,6 +10673,9 @@ msgstr "Κρυπτογραφικό αποτύπωμα της διεύθυνση�
 msgid "Keyword arguments"
 msgstr "Ονομαστικά ορίσματα"
 
+msgid "Kilogram (kg)"
+msgstr "Κιλό (kg)"
+
 msgid "Kind"
 msgstr "Είδος"
 
@@ -11190,6 +11249,9 @@ msgstr "Δείχνει τις προσφορές του καταστήματος
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Παραθέτει τα voucher που ανέφερε η ACS για το κατάστημα και δεν αντιστοιχούν σε καμία αποστολή του, για υιοθέτηση, διαγραφή στην ACS ή σήμανση ως ελεγμένα."
+
+msgid "Litre (L)"
+msgstr "Λίτρο (L)"
 
 msgid "Live"
 msgstr "Live"
@@ -11819,6 +11881,9 @@ msgstr "Τρόπος"
 msgid "Method not allowed."
 msgstr "Η μέθοδος δεν επιτρέπεται."
 
+msgid "Metre (m)"
+msgstr "Μέτρο (m)"
+
 msgid "Microsoft Clarity project ID"
 msgstr "Αναγνωριστικό έργου Microsoft Clarity"
 
@@ -11830,6 +11895,9 @@ msgstr "Το αναγνωριστικό έργου Microsoft Clarity πρέπε�
 
 msgid "Mid-range (€50-€100)"
 msgstr "Μεσαία κατηγορία (€50-€100)"
+
+msgid "Millilitre (ml)"
+msgstr "Χιλιοστόλιτρο (ml)"
 
 msgid "Minimal"
 msgstr "Ελάχιστο"
@@ -12119,6 +12187,9 @@ msgstr "Καθαρά προϊόντα"
 
 msgid "Net price override"
 msgstr "Καθαρή τιμή (παράκαμψη)"
+
+msgid "Net quantity"
+msgstr "Καθαρή ποσότητα"
 
 msgid "Net revenue"
 msgstr "Καθαρά έσοδα"
@@ -12796,13 +12867,26 @@ msgstr "Τίποτα δεν έχει αλλάξει ακόμη."
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
 
-#, python-format
-msgid "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
-msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε απόθεμα %(typed)d και τώρα είναι %(now)d. Το πεδίο δείχνει το τωρινό απόθεμα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+msgid "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Το πεδίο δείχνει τι ισχύει τώρα, που μπορεί να άλλαξε όσο ήταν ανοιχτή η σελίδα, και από κάτω είναι όσα γράψατε. Αντιγράψτε από εκεί ό,τι χρειάζεστε ακόμα και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+msgid "Nothing is saved yet. You chose to remove this file, but another one may have taken its place while the page was open. The page shows the file of now: choose to remove it again if it should still go. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Επιλέξατε να αφαιρεθεί αυτό το αρχείο, αλλά μπορεί να μπήκε άλλο στη θέση του όσο ήταν ανοιχτή η σελίδα. Η σελίδα δείχνει το τωρινό αρχείο: επιλέξτε ξανά την αφαίρεση αν πρέπει να φύγει κι αυτό. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
 
 #, python-format
-msgid "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
-msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε απόθεμα %(typed)d, αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε από %(seen)d σε %(now)d, για παράδειγμα από μια παραγγελία. Το πεδίο δείχνει το τωρινό απόθεμα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+msgid "Nothing is saved yet. You marked this row for deletion, but it changed while the page was open: %(what)s. It shows what it holds now: mark it again if it should still go. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Σημειώσατε αυτή τη γραμμή για διαγραφή, αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε: %(what)s. Δείχνει τι ισχύει τώρα: σημειώστε την ξανά αν πρέπει να διαγραφεί. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+#, python-format
+msgid "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε «%(typed)s» και τώρα είναι «%(now)s». Το πεδίο δείχνει τι ισχύει τώρα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+#, python-format
+msgid "Nothing is saved yet. You wrote “%(typed)s”, but this changed to “%(now)s” while the page was open: a colleague changed it, or an order for example. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε «%(typed)s», αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε σε «%(now)s», από έναν συνεργάτη ή από μια παραγγελία για παράδειγμα. Το πεδίο δείχνει τι ισχύει τώρα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+msgid "Nothing is saved yet: this row was deleted while the page was open. Save again to leave it deleted. If you still need it, add it as a new row: what you wrote is still here to copy."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα: αυτή η γραμμή διαγράφηκε όσο ήταν ανοιχτή η σελίδα. Αποθηκεύστε ξανά για να μείνει διαγραμμένη. Αν τη χρειάζεστε ακόμα, προσθέστε την ως νέα γραμμή: όσα γράψατε είναι ακόμα εδώ για να τα αντιγράψετε."
 
 msgid "Nothing is written in this language yet."
 msgstr "Δεν έχει γραφτεί τίποτα σε αυτή τη γλώσσα ακόμη."
@@ -14633,6 +14717,9 @@ msgstr "Εικόνες που απέτυχαν"
 msgid "Pictures to do"
 msgstr "Εικόνες που μένουν"
 
+msgid "Piece"
+msgstr "Τεμάχιο"
+
 msgid "Pinterest URL"
 msgstr "URL Pinterest"
 
@@ -15030,6 +15117,9 @@ msgstr "Η τιμή πρέπει να είναι μεγαλύτερη του μ�
 
 msgid "Price of the product when added to cart (for price change validation)"
 msgstr "Τιμή του προϊόντος κατά την προσθήκη στο καλάθι (για επαλήθευση αλλαγής τιμής)"
+
+msgid "Price per unit"
+msgstr "Τιμή ανά μονάδα μέτρησης"
 
 msgid "Price to the shopper"
 msgstr "Τιμή για τον πελάτη"
@@ -17537,6 +17627,9 @@ msgctxt "part of a campaign's page"
 msgid "Sending"
 msgstr "Αποστολή"
 
+msgid "Sending task"
+msgstr "Εργασία που στέλνει"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Στέλνει ένα δοκιμαστικό email σε κάθε διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματός σας και δεν είναι αποκλεισμένη, από τον ίδιο δρόμο με τις ειδοποιήσεις σας. Αν ο διακομιστής email απορρίψει μια διεύθυνση, αυτή αποκλείεται και η πλατφόρμα ενημερώνεται. Μετρά ως ένα από τα δοκιμαστικά email σας της ώρας."
 
@@ -18464,6 +18557,9 @@ msgstr "Συγκεκριμένα προϊόντα"
 
 msgid "Specimen unavailable"
 msgstr "Το δείγμα δεν είναι διαθέσιμο"
+
+msgid "Square metre (m²)"
+msgstr "Τετραγωνικό μέτρο (m²)"
 
 msgid "Stable code for a reason that is always the same text; translated when shown"
 msgstr "Σταθερός κωδικός για αιτία με πάντα το ίδιο κείμενο· μεταφράζεται κατά την εμφάνιση"
@@ -20467,6 +20563,9 @@ msgstr "Το αναγνωριστικό της εμφάνισης με το οπ
 msgid "The id of the tag to rename."
 msgstr "Το αναγνωριστικό της ετικέτας που θα μετονομαστεί."
 
+msgid "The id of the task that is sending the email. Empty when no task is."
+msgstr "Το αναγνωριστικό της εργασίας που στέλνει το email. Κενό όταν δεν το στέλνει καμία."
+
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "Το αναγνωριστικό που επέστρεψε ο πάροχος. Κενό μέσω SMTP, που δεν επιστρέφει κάποιο."
 
@@ -21136,6 +21235,9 @@ msgstr "Η τιμή μειώθηκε!"
 msgid "The price includes an offer that runs now and can end."
 msgstr "Η τιμή περιλαμβάνει προσφορά που ισχύει τώρα και μπορεί να λήξει."
 
+msgid "The price per unit shows once the quantity and its unit are both filled in."
+msgstr "Η τιμή ανά μονάδα μέτρησης εμφανίζεται μόλις συμπληρωθούν και η ποσότητα και η μονάδα της."
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "Η τιμή ανά μονάδα που πληρώνει ο αγοραστής, πριν από τις προωθήσεις."
 
@@ -21290,6 +21392,9 @@ msgstr "Η δημόσια λίστα προσφορών και το πλαίσι
 
 msgid "The quantity exceeds the available stock."
 msgstr "Η ποσότητα υπερβαίνει το διαθέσιμο απόθεμα."
+
+msgid "The quantity written on the pack, without the packaging: 750 for a bottle of 750 ml. This is not the weight used for shipping. For food in liquid, write the drained weight. Leave it empty for a single item, such as a mug."
+msgstr "Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας: 750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για ένα μεμονωμένο είδος, όπως μια κούπα."
 
 msgid "The questions of the post's quiz, in their order. Empty for a post without one."
 msgstr "Οι ερωτήσεις του κουίζ του άρθρου, με τη σειρά τους. Κενό για άρθρο χωρίς κουίζ."
@@ -23141,6 +23246,9 @@ msgstr "Τιμή μονάδας"
 msgid "Unit cost"
 msgstr "Κόστος μονάδας"
 
+msgid "Unit of the net quantity"
+msgstr "Μονάδα της καθαρής ποσότητας"
+
 #, python-format
 msgid "Unit price: %(price)s. Final price: %(final)s. Quantity: %(qty)s. Total: %(total)s."
 msgstr "Τιμή μονάδας: %(price)s. Τελική τιμή: %(final)s. Ποσότητα: %(qty)s. Σύνολο: %(total)s."
@@ -24060,6 +24168,9 @@ msgstr "Προειδοποιήσεις και πληροφορίες ασφάλ�
 msgid "Was this order delivered?"
 msgstr "Παραδόθηκε αυτή η παραγγελία;"
 
+msgid "Wash"
+msgstr "Πλύση"
+
 msgid "We Miss You!"
 msgstr "Μας λείπετε!"
 
@@ -24220,6 +24331,9 @@ msgstr "Τι κάνει αυτή τη στιγμή κάθε συνδεδεμέν
 msgid "What each picture shows, with | between them, in the order of the pictures."
 msgstr "Τι δείχνει κάθε εικόνα, με | ανάμεσά τους, με τη σειρά των εικόνων."
 
+msgid "What finalPrice comes to per kilogram or litre."
+msgstr "Η τιμή finalPrice ανά κιλό ή λίτρο."
+
 msgid "What happened"
 msgstr "Τι συνέβη"
 
@@ -24307,6 +24421,9 @@ msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
 
+msgid "What the pack holds, for the price per kilogram or litre: 750 for a bottle of 750 ml. Empty for a single item, such as a mug."
+msgstr "Τι περιέχει η συσκευασία, για την τιμή ανά κιλό ή λίτρο: 750 για ένα μπουκάλι 750 ml. Κενό για ένα μεμονωμένο είδος, όπως μια κούπα."
+
 msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
 msgstr "Πόσο περισσότερο κοστίζουν τα προϊόντα αυτού του καλαθιού μόλις προστεθεί μία μονάδα, με ΦΠΑ: το itemsSubtotal μείον το discountTotal του επόμενου υπολογισμού αυξάνεται ακριβώς τόσο. Τα μεταφορικά και η χρέωση του τρόπου πληρωμής δεν περιλαμβάνονται."
 
@@ -24368,6 +24485,9 @@ msgstr "Το ποσό προς επιστροφή όταν στάλθηκε η �
 
 msgid "What would be refunded: the value not used."
 msgstr "Τι θα επιστρεφόταν: η αξία που δεν χρησιμοποιήθηκε."
+
+msgid "What you wrote"
+msgstr "Τι γράψατε"
 
 msgid "What your business does, as the tax office has it. It is printed on every receipt."
 msgstr "Το αντικείμενο της επιχείρησής σας, όπως το έχει η εφορία. Τυπώνεται σε κάθε απόδειξη."
@@ -24994,6 +25114,9 @@ msgstr "Γράψτε 1 για ναι ή 0 για όχι."
 msgid "Write a number from 0 up."
 msgstr "Γράψτε έναν αριθμό από 0 και πάνω."
 
+msgid "Write a quantity above zero."
+msgstr "Γράψτε ποσότητα μεγαλύτερη από το μηδέν."
+
 msgid "Write a review"
 msgstr "Γράψτε κριτική"
 
@@ -25008,6 +25131,9 @@ msgstr "Σύνταξη και επεξεργασία άρθρων του blog· 
 
 msgid "Write each attribute as Colour: Red | Blue."
 msgstr "Γράψτε κάθε χαρακτηριστικό όπως Χρώμα: Κόκκινο | Μπλε."
+
+msgid "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes, dose for doses or piece for pieces."
+msgstr "Γράψτε g για γραμμάρια, kg για κιλά, ml για χιλιοστόλιτρα, l για λίτρα, m για μέτρα, m2 για τετραγωνικά μέτρα, m3 για κυβικά μέτρα, wash για πλύσεις, dose για δόσεις ή piece για τεμάχια."
 
 msgid "Write it like this:"
 msgstr "Γράψτε το έτσι:"
@@ -25423,9 +25549,6 @@ msgstr "Το καλάθι σας άλλαξε από τότε που εμφαν�
 
 msgid "Your catalogue file is ready"
 msgstr "Το αρχείο του καταλόγου σας είναι έτοιμο"
-
-msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
-msgstr "Οι αλλαγές σας δεν αποθηκεύτηκαν: η σελίδα άλλαξε ή η πλατφόρμα ενημερώθηκε από τότε που την ανοίξατε. Όσα γράψατε είναι ακόμη εδώ. Αντιγράψτε τα, ανοίξτε ξανά τη σελίδα από τη λίστα και προσθέστε τα στο κείμενο που θα βρείτε εκεί."
 
 msgid "Your confirmation code"
 msgstr "Ο κωδικός επιβεβαίωσής σας"
@@ -27545,6 +27668,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
 #~ msgstr "Μία φορά την εβδομάδα διαγράφει τις ανεβασμένες εικόνες που δεν χρησιμοποιεί κανένα προϊόν, κείμενο ή σελίδα εδώ και 60 ημέρες· δεν επαναφέρονται. Όταν είναι ανενεργό, δεν διαγράφεται τίποτα."
 
+#~ msgid "One of g, kg, ml, l, m, m2, m3, wash, piece."
+#~ msgstr "Ένα από τα g, kg, ml, l, m, m2, m3, wash (πλύση), piece (τεμάχιο)."
+
 #~ msgid "Online"
 #~ msgstr "Online"
 
@@ -28555,6 +28681,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."
 #~ msgstr "Λαμβάνετε αυτό το email επειδή ο χρήστης %(user_display)s έδωσε τη διεύθυνση email σας για να δημιουργήσει λογαριασμό στο %(site_name)s."
+
+#~ msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
+#~ msgstr "Οι αλλαγές σας δεν αποθηκεύτηκαν: η σελίδα άλλαξε ή η πλατφόρμα ενημερώθηκε από τότε που την ανοίξατε. Όσα γράψατε είναι ακόμη εδώ. Αντιγράψτε τα, ανοίξτε ξανά τη σελίδα από τη λίστα και προσθέστε τα στο κείμενο που θα βρείτε εκεί."
 
 #, python-brace-format
 #~ msgid "Your package is being handled by {carrier}. Tracking number: {tracking_number}."

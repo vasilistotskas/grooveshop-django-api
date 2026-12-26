@@ -1,0 +1,11 @@
+kind: new
+area: catalog
+audience: staff
+feature: null
+guide: /admin/catalog/products
+el:
+  title: Γράψτε από τώρα την ποσότητα για την τιμή ανά κιλό ή λίτρο
+  body: Στην καρτέλα «Τιμή ανά μονάδα μέτρησης» του προϊόντος, ή με αρχείο, γράφετε τι περιέχει η συσκευασία. Τα email πτώσης τιμής και τα newsletter δείχνουν ήδη την τιμή ανά κιλό ή λίτρο. Οι σελίδες του καταστήματος δεν τη δείχνουν ακόμη· θα έρθει με την επόμενη έκδοσή τους.
+en:
+  title: Write the quantity now for the price per kilogram or litre
+  body: On the product's "Price per unit" tab, or with a file, you write what the pack holds. Price-drop emails and newsletters already show the price per kilogram or litre. The pages of your shop do not show it yet; that comes with their next release.

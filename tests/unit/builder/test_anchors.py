@@ -680,6 +680,7 @@ class TestTheCatalogue:
             "content-page": "content_text",
             "feedback": "feedback_form",
             "gift-cards": "gift_card_purchase",
+            "group:footer": "footer_menu",
             "loyalty-program": "loyalty_programme",
             "message": "message_result",
             "not-found": "not_found",
@@ -703,5 +704,6 @@ class TestTheCatalogue:
     def test_every_default_document_is_valid(self, design):
         catalogue = real_catalogue(design)
 
-        for page, default in catalogue.template_defaults.items():
-            assert problems(default, f"template:{page}", catalogue) == [], page
+        for place, default in catalogue.template_defaults.items():
+            key = place if place.startswith("group:") else f"template:{place}"
+            assert problems(default, key, catalogue) == [], place

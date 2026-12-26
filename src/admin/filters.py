@@ -1,10 +1,11 @@
 """List filters shared across admins.
 
-Unfold's ``RangeNumericListFilter`` already turns ``?<parameter>_from=``
-and ``?<parameter>_to=`` into ``<parameter>__gte``/``__lte`` on the
-queryset, so a range over a value every row carries (a field, or an
-annotation the admin's ``get_queryset`` always adds) needs nothing but a
-``title`` and a ``parameter_name``. ``AnnotatedRangeFilter`` is for a
+``NumberRangeListFilter`` turns ``?<parameter>_from=`` and
+``?<parameter>_to=`` into ``<parameter>__gte``/``__lte`` on the queryset
+and reads its bounds the way every form of the admin does, so a range over
+a value every row carries (an annotation the admin's ``get_queryset``
+always adds) needs nothing but a ``title`` and a ``parameter_name`` (and
+``whole_numbers = True`` for counts). ``AnnotatedRangeFilter`` is for a
 value that must be annotated first.
 """
 
@@ -13,6 +14,7 @@ from __future__ import annotations
 from collections.abc import Iterator
 from typing import Any
 
+from django import forms
 from django.contrib import messages
 from django.contrib.admin.views.main import ChangeList
 from django.db.models import (
@@ -38,7 +40,7 @@ from unfold.contrib.filters.admin import (
 from unfold.contrib.filters.admin.mixins import RangeNumericMixin
 from unfold.contrib.filters.forms import RangeNumericForm
 
-from core.forms.numbers import NumberBox, TypedDecimalField
+from core.forms.numbers import NumberBox, TypedDecimalField, TypedIntegerField
 from order.checkout.attribution import KNOWN_SOURCES, source_label
 
 ACQUISITION_SOURCE_MAX_CHOICES = 30
@@ -77,13 +79,23 @@ class RelatedDropdownFilter(UnfoldRelatedDropdownFilter):
 class NumberRangeForm(RangeNumericForm):
     """Unfold's two boxes, reading a number as every form of the admin does."""
 
-    def __init__(self, name: str, *args: Any, **kwargs: Any) -> None:
+    def __init__(
+        self,
+        name: str,
+        *args: Any,
+        whole: bool = False,
+        **kwargs: Any,
+    ) -> None:
         super().__init__(name, *args, **kwargs)
+        field_class: type[forms.Field] = (
+            TypedIntegerField if whole else TypedDecimalField
+        )
+        attrs = {"inputmode": "numeric"} if whole else {}
         for end, placeholder in (("from", _("From")), ("to", _("To"))):
-            self.fields[f"{name}_{end}"] = TypedDecimalField(
+            self.fields[f"{name}_{end}"] = field_class(
                 label="",
                 required=False,
-                widget=NumberBox(attrs={"placeholder": placeholder}),
+                widget=NumberBox(attrs={**attrs, "placeholder": placeholder}),
             )
 
 
@@ -94,10 +106,17 @@ class TypedRangeMixin(RangeNumericMixin):
     shows the whole list, which is also what a bulk action then runs on.
     """
 
+    whole_numbers = False
+
+    def is_whole(self) -> bool:
+        return self.whole_numbers
+
     def init_used_parameters(self, params: dict[str, Any]) -> None:
         super().init_used_parameters(params)
         self.bounds = NumberRangeForm(
-            name=self.parameter_name or "", data=self.used_parameters
+            name=self.parameter_name or "",
+            data=self.used_parameters,
+            whole=self.is_whole(),
         )
         for problems in self.bounds.errors.values():
             messages.error(
@@ -128,8 +147,15 @@ class TypedRangeMixin(RangeNumericMixin):
 class NumberRangeFilter(TypedRangeMixin, RangeNumericFilter):
     """A from/to range over a number column."""
 
+    def is_whole(self) -> bool:
+        return isinstance(self.field, IntegerField)
 
-class AnnotatedRangeFilter(TypedRangeMixin, RangeNumericListFilter):
+
+class NumberRangeListFilter(TypedRangeMixin, RangeNumericListFilter):
+    """A from/to range over an already-annotated number."""
+
+
+class AnnotatedRangeFilter(NumberRangeListFilter):
     """A from/to range over a value annotated only when the filter is used.
 
     Django runs every list filter's ``queryset()`` on every changelist
@@ -157,6 +183,7 @@ class LikesCountFilter(AnnotatedRangeFilter):
 
     title = _("Likes")
     parameter_name = "likes_count"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.with_likes_count()

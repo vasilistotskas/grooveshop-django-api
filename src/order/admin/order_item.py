@@ -3,7 +3,6 @@ from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     AutocompleteSelectFilter,
     RangeDateTimeFilter,
-    SliderNumericFilter,
 )
 from unfold.decorators import display
 
@@ -13,6 +12,7 @@ from admin.displays import (
     change_link,
     money,
 )
+from admin.filters import NumberRangeFilter
 from order.models.invoice import Invoice
 from order.models.item import OrderItem
 from order.models.order import Order
@@ -43,7 +43,7 @@ class OrderItemAdmin(BaseModelAdmin):
         "order__status",
         "order__payment_status",
         ("product", AutocompleteSelectFilter),
-        ("quantity", SliderNumericFilter),
+        ("quantity", NumberRangeFilter),
         "is_refunded",
         ("created_at", RangeDateTimeFilter),
         "order__document_type",

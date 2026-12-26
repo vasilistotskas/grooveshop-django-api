@@ -22,7 +22,6 @@ from unfold.contrib.filters.admin import (
     ChoicesDropdownFilter,
     DropdownFilter,
     RangeDateTimeFilter,
-    SliderNumericFilter,
 )
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
@@ -35,7 +34,11 @@ from admin.displays import (
     money,
     source_badge,
 )
-from admin.filters import AcquisitionSourceFilter, AnnotatedRangeFilter
+from admin.filters import (
+    AcquisitionSourceFilter,
+    AnnotatedRangeFilter,
+    NumberRangeFilter,
+)
 from cart.managers.cart import abandoned_cutoff, abandoned_hours
 from cart.models import Cart, CartAttribution, CartItem
 from order.managers.order import awaiting_online_payment_q
@@ -119,6 +122,7 @@ class CheckoutStateFilter(DropdownFilter):
 class TotalItemsFilter(AnnotatedRangeFilter):
     title = _("Total Items")
     parameter_name = "items_quantity_total"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.annotate(
@@ -426,7 +430,7 @@ class CartItemAdmin(BaseModelAdmin):
         # already defined).
         ("cart", AutocompleteSelectFilter),
         ("product", AutocompleteSelectFilter),
-        ("quantity", SliderNumericFilter),
+        ("quantity", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
     )
     search_fields = (

@@ -35,6 +35,7 @@ def product():
     return ProductFactory(
         price=Money(Decimal("9.90"), "EUR"),
         discount_percent=Decimal(0),
+        stock=5,
         num_images=0,
         num_reviews=0,
     )
@@ -170,6 +171,9 @@ def test_the_money_of_a_store_setting(client, setting, typed, status, stored):
         ({"price_from": "9,90"}, True),
         ({"price_from": "9.90", "price_to": "9,90"}, True),
         ({"price_from": "9,91"}, False),
+        ({"stock_from": "1"}, True),
+        ({"stock_from": "1,5"}, False),
+        ({"stock_from": "1.5"}, False),
         ({"stock_from": "1.000"}, False),
         ({"price_from": "1.000"}, False),
         ({"discount_percent_to": "0,5"}, True),
@@ -190,3 +194,15 @@ def test_a_bound_nobody_can_read_shows_no_row_and_says_why(client, product):
     assert list(page.context["cl"].queryset) == []
     [message] = [str(m) for m in page.context["messages"]]
     assert "1000" in message
+
+
+def test_a_decimal_in_the_stock_filter_shows_no_row_and_says_why(
+    client, product
+):
+    page = client.get(
+        reverse("admin:product_product_changelist"), {"stock_from": "1,5"}
+    )
+
+    assert list(page.context["cl"].queryset) == []
+    [message] = [str(m) for m in page.context["messages"]]
+    assert message == "Απόθεμα: Εισάγετε έναν ακέραιο αριθμό."

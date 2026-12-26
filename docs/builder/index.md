@@ -21,7 +21,8 @@ the file for what you are changing. The headings keep their names.
 
 | File | Read it before changing |
 |---|---|
-| [`documents.md`](documents.md) | the model, a document, the storefront's catalogue, a page's anchor (its working part), what a save checks, translations, references, the theme's contrast, typed data props, and what purges a page when a record changes |
+| [`documents.md`](documents.md) | the model, a document, the storefront's catalogue, a page's anchor (its working part), what a save checks, translations, references, the theme's contrast |
+| [`data.md`](data.md) | typed data props (a setting that names a record or asks for a list), and what purges a page when a record changes |
 | [`icons.md`](icons.md) | the icon names a block's setting may hold (`iconSets`), what a page keeps, a blog category's icon |
 | [`publishing.md`](publishing.md) | writes, what a release moves, the API and its declared refusals, the live preview, the editor's link pickers, share-preview links, presence, the feature switches, scheduled publishing |
 | [`media.md`](media.md) | the media library, importing an image the store already shows, resolving media for a draft, a rewrite in place and the way back |

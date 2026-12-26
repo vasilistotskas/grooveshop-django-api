@@ -30,7 +30,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext as _
 
-from builder import contrast, data_sources, pointers, references
+from builder import contrast, data_sources, pointers, references, windows
 from builder.anchors import anchor_issues
 from builder.errors import (
     InvalidCatalogueError,
@@ -104,6 +104,8 @@ class Walk:
     nodes: dict[str, tuple[Spec, pointers.Path]] = field(default_factory=dict)
     block_types: set[str] = field(default_factory=set)
     refs: list[tuple[str, str, str]] = field(default_factory=list)
+    #: The nodes of this document its settings name (``builder.windows``).
+    node_targets: list[windows.NodeTarget] = field(default_factory=list)
     #: How many lists the document asks for (``dataLimits.maxQueriesPerDocument``).
     queries: int = 0
     per_type: dict[str, list[str]] = field(
@@ -349,6 +351,9 @@ def _check_node(
         _check_schema(walk, definition, settings_, settings_where)
         collect_references(walk, definition, settings_, settings_where)
         collect_data(walk, definition, settings_, settings_where)
+        walk.node_targets += windows.targets_of(
+            definition.node_refs, settings_, path
+        )
         _sanitise_rich_text(walk, definition, settings_, settings_where)
         walk.nodes[node_id] = (definition, (*path, "settings"))
 
@@ -851,6 +856,10 @@ def validate_document(
         walk.add(
             "", "too_many_queries", data_sources.message("too_many_queries")
         )
+    walk.refs += [
+        (references.WINDOW, each.target, pointers.format_path(each.path))
+        for each in windows.lost(walk.node_targets, _types_by_id(walk))
+    ]
     overlay = _check_overlay(walk, cleaned, i18n)
 
     if walk.issues:
@@ -864,6 +873,14 @@ def validate_document(
         content_hash=hashlib.sha256(payload).hexdigest(),
         size_bytes=len(payload),
     )
+
+
+def _types_by_id(walk: Walk) -> dict[str, str]:
+    return {
+        node_id: spec.type
+        for node_id, (spec, _path) in walk.nodes.items()
+        if isinstance(spec, BlockDefinition)
+    }
 
 
 def _section_levels(walk: Walk, section: Any, cap: int) -> int:

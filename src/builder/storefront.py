@@ -35,7 +35,7 @@ from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.protocols import Validator
 
 from builder import contrast as contrast_module
-from builder import data_sources, pointers
+from builder import data_sources, pointers, windows
 from builder.icons import format_checker
 from builder.models import DocumentKind, ReferenceKind
 from builder.short_form import full_blocks, full_schema
@@ -129,6 +129,9 @@ class BlockDefinition:
     #: ``{route}`` or ``{ref: {kind, id}}``. Only the last one points at
     #: something of ours, and its kind is in the data, not here.
     link_refs: tuple[str, ...]
+    #: The settings that name another node of the same document, by pointer
+    #: pattern, with the block types that node may be (``builder.windows``).
+    node_refs: dict[str, frozenset[str]]
     max_blocks: int | None
     max_per_template: int | None
     children_allowed: frozenset[str]
@@ -360,6 +363,7 @@ def _parse_block(
         refs=refs,
         data=_parse_data(raw.get("data")),
         link_refs=_parse_link_refs(raw["linkRefs"], translatable),
+        node_refs=windows.node_pointers(schema),
         max_blocks=limits.get("maxBlocks"),
         max_per_template=limits.get("maxPerTemplate"),
         children_allowed=frozenset(

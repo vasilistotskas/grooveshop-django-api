@@ -16,7 +16,10 @@ from order.accounting.mydata.config import (
     MyDataRequirement,
     load_config,
 )
-from order.setting_validators import validate_series_prefix_setting
+from order.setting_validators import (
+    validate_request_timeout_setting,
+    validate_series_prefix_setting,
+)
 from tests.utils.mydata import READY_CONFIG
 from tests.utils.staff import store_tenant
 
@@ -403,3 +406,22 @@ def test_a_store_is_ready_exactly_when_nothing_is_unmet(
     assert (MyDataRequirement.ENVIRONMENT in config.unmet()) is (
         environment is None
     )
+
+
+@pytest.mark.parametrize(
+    ("value", "accepted"),
+    [
+        (1, True),
+        (30, True),
+        (120, True),
+        (0, False),
+        (121, False),
+        (-1, False),
+        (30.0, False),
+        ("30", False),
+        (True, False),
+        (None, False),
+    ],
+)
+def test_the_timeout_is_one_a_receipt_is_issued_with(value, accepted):
+    assert validate_request_timeout_setting(value) is accepted

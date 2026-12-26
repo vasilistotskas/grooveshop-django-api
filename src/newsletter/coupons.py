@@ -92,9 +92,11 @@ def coupon_of(promotion_id: int) -> Coupon | None:
         )
         .first()
     )
-    if offer is None:
+    # The codes are read after the offer: its last use may fall in between.
+    codes = [] if offer is None else vars(offer)["publishable_codes"]
+    if offer is None or not codes:
         return None
-    return Coupon(offer=offer, code=vars(offer)["publishable_codes"][0].code)
+    return Coupon(offer=offer, code=codes[0].code)
 
 
 def shown_coupons(

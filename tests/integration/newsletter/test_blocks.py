@@ -21,7 +21,7 @@ from PIL import Image
 from emails.recipients import Recipient
 from emails.render import render
 from emails.types import RenderEnv
-from newsletter import daily, sending
+from newsletter import coupons, daily, sending
 from newsletter.audience import audience_of
 from newsletter.blocks import TYPES, clean_content, lacking, new_block
 from newsletter.emails import CAMPAIGN
@@ -470,6 +470,16 @@ class TestCoupon:
 
         assert len(self._blockers(campaign)) == 1
         assert "SPRING10" not in render(CAMPAIGN, campaign, _env()).html
+
+    def test_a_code_used_up_after_its_offer_was_read_is_none(self):
+        """The offer is read first and its codes after it."""
+        offer = coupon()
+        offer.codes.update(usage_limit=0)
+
+        with patch.object(
+            coupons, "showable_offers", return_value=Promotion.objects.all()
+        ):
+            assert coupons.coupon_of(offer.pk) is None
 
     def test_a_code_at_its_limit_moves_to_the_next_or_blocks(self, topic):
         offer = PromotionFactory(trigger=PromotionTrigger.CODE, is_active=True)

@@ -88,10 +88,11 @@ class PublicPromotionListView(APIView):
         description=_(
             "Currently-live promotions that a shopper can act on: every "
             "AUTOMATIC promotion, plus CODE promotions that have at "
-            "least one publicly advertisable code. Personal coupons, "
-            "single-use codes, and promotions that have reached their "
-            "total usage limit are excluded. Returns 404 when the store "
-            "has promotions disabled at either tier."
+            "least one publicly advertisable code with uses left. Personal "
+            "coupons, single-use codes, codes that have used up their own "
+            "limit, and promotions that have reached their total usage "
+            "limit are excluded. Returns 404 when the store has promotions "
+            "disabled at either tier."
         ),
         tags=["Promotions"],
         parameters=[LANGUAGE_PARAMETER],

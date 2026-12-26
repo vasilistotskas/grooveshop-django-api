@@ -529,6 +529,30 @@ class TestASiteThatWantsToBeLeftAlone:
 
         assert became(this) == [("ADDED", "")]
 
+    def test_trying_again_is_a_round_beside_a_picture_that_was_never_busy(
+        self, owner, sites, monkeypatch
+    ):
+        """A picture that is gone never says busy, so nothing is taken off
+        for its site: the busy one still gets more than its first answer."""
+        monkeypatch.setattr(pauses, "PAUSES", (timedelta(0),) * 4)
+        plain_product("solo")
+        gone = "https://shop.example.com/gone.png"
+        address = "https://shop.example.com/solo.png"
+        sites.there[address] = FetchBusyError("x")
+        this = begun(
+            owner,
+            csv_file(["sku", "images"], ["solo", f"{gone} | {address}"]),
+        )
+        apply_the_rest(this)
+        assert [state for state, _why in became(this)] == ["FAILED", "FAILED"]
+
+        attempts = iter([FetchBusyError("x"), picture(size=20)])
+        sites.there[address] = lambda: next(attempts)
+        imports.go_on_with_pictures(this.job_id)
+        apply_the_rest(this)
+
+        assert [state for state, _why in became(this)] == ["FAILED", "ADDED"]
+
 
 def _volume(free: int):
     return mock.patch.object(

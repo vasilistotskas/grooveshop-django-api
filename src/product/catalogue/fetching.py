@@ -614,9 +614,9 @@ def try_again(this: CatalogueImport) -> None:
 
     Pictures whose site was busy before stay behind those not yet asked, so a
     run of always-busy pictures does not spend the new round's pauses before
-    the good ones are reached. The lowest busy count of each site is taken off
-    so that once every remaining picture of a site has been busy, the new
-    round starts from zero again.
+    the good ones are reached. They keep one busy answer, no more, however many
+    the last round counted: with all of them this round would give up at the
+    first. When every picture left of a site has been busy, none does.
     """
     left = this.pictures.all().left()
     CatalogueImportRow.objects.filter(pictures__in=left).update(
@@ -629,6 +629,7 @@ def try_again(this: CatalogueImport) -> None:
             this.pictures.filter(
                 pk__in=left.filter(site=site).values("pk")
             ).update(busy=F("busy") - least)
+    this.pictures.filter(pk__in=left.values("pk"), busy__gt=1).update(busy=1)
     this.pictures.filter(pk__in=left.values("pk")).update(
         state=CataloguePictureState.WAITING, tries=0, why=""
     )

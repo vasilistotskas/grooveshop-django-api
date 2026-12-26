@@ -309,6 +309,22 @@ def anchor_default(type_name: str) -> dict[str, Any]:
     return document((type_name, section(f"{type_name}@1")))
 
 
+def group_anchor_block(type_name: str, group: str) -> dict[str, Any]:
+    """A block that is the working part of section group *group*."""
+    raw = anchor_block(type_name, group)
+    del raw["templates"], raw["anchorOf"], raw["limits"]["maxPerTemplate"]
+    return {**raw, "groups": [group]}
+
+
+def group_anchor_keys(type_name: str, group: str) -> dict[str, Any]:
+    """What the catalogue says of a group with a working part."""
+    return {
+        "groupAnchors": {group: type_name},
+        "groupDefaults": {group: anchor_default(type_name)},
+        "groupAccepts": {group: ["columns"]},
+    }
+
+
 class FakeCatalogue:
     """``requests.get`` for ``/api/builder/catalogue``."""
 
@@ -331,6 +347,9 @@ class FakeCatalogue:
         self.template_defaults: dict[str, Any] | None = None
         #: ``templatesAnchorFirst``; a storefront from before it has no key.
         self.templates_anchor_first: list[str] | None = []
+        #: ``groupAnchors``, ``groupDefaults`` and ``groupAccepts``; a
+        #: storefront whose groups have no working part has none of them.
+        self.groups: dict[str, Any] = {}
         #: ``$defs`` and ``childGroups``; the long form has neither key.
         self.short_form: dict[str, Any] = {}
 
@@ -342,6 +361,13 @@ class FakeCatalogue:
             page: anchor_default(type_name),
         }
         self.hash = f"{self.hash}-{type_name}"
+        clear_catalogue_cache()
+
+    def gain_group_anchor(self) -> None:
+        """The storefront's release that gives the footer its working part."""
+        self.blocks.append(group_anchor_block("store_footer", "footer"))
+        self.groups = group_anchor_keys("store_footer", "footer")
+        self.hash = f"{self.hash}-store_footer"
         clear_catalogue_cache()
 
     def get(self, url: str, **kwargs: Any) -> mock.Mock:
@@ -365,6 +391,7 @@ class FakeCatalogue:
             "pageSlugPattern": PAGE_SLUG_PATTERN,
             "icons": self.icons,
             "templateAccepts": {},
+            **self.groups,
             **self.short_form,
         }
         # ``None`` is a storefront from before the key.

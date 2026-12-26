@@ -214,6 +214,22 @@ FAILURE_MESSAGES = {
     ),
 }
 
+#: The same about a section group (``params["template"]`` is its key): its
+#: working part is every page's, not what one page is for.
+GROUP_MESSAGES = {
+    "anchor_missing": _(
+        "The %(type)s section is missing: every page of the store needs it."
+    ),
+    "anchor_hidden": _(
+        "The %(type)s section cannot be hidden: every page of the store "
+        "needs it."
+    ),
+    "anchor_repeated": _(
+        "The %(type)s section is on every page of the store and can be here "
+        "only once."
+    ),
+}
+
 
 def per_language(name: str, language: str) -> str:
     """The key of a param written once per language (``label-el``): a name
@@ -235,7 +251,13 @@ def _in_active_language(params: dict[str, str]) -> dict[str, str]:
 
 def message_for(code: str, params: dict[str, str] | None, fallback: str) -> str:
     """The sentence for *code* in the active language, else *fallback*."""
-    template = FAILURE_MESSAGES.get(code)
+    place = (params or {}).get("template", "")
+    messages = (
+        GROUP_MESSAGES
+        if place.startswith("group:") and code in GROUP_MESSAGES
+        else FAILURE_MESSAGES
+    )
+    template = messages.get(code)
     if template is None or (params is None and "%(" in str(template)):
         return fallback
     return str(template) % _in_active_language(params or {})

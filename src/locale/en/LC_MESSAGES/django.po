@@ -19622,12 +19622,24 @@ msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not remov
 msgstr "The %(slot)s part of %(type)s is missing: a part can be hidden, not removed."
 
 #, python-format
+msgid "The %(type)s section cannot be hidden: every page of the store needs it."
+msgstr "The %(type)s section cannot be hidden: every page of the store needs it."
+
+#, python-format
 msgid "The %(type)s section cannot be hidden: it is what this page is for."
 msgstr "The %(type)s section cannot be hidden: it is what this page is for."
 
 #, python-format
+msgid "The %(type)s section is missing: every page of the store needs it."
+msgstr "The %(type)s section is missing: every page of the store needs it."
+
+#, python-format
 msgid "The %(type)s section is missing: it is what this page is for."
 msgstr "The %(type)s section is missing: it is what this page is for."
+
+#, python-format
+msgid "The %(type)s section is on every page of the store and can be here only once."
+msgstr "The %(type)s section is on every page of the store and can be here only once."
 
 #, python-format
 msgid "The %(type)s section is what this page is for and can be on it only once."

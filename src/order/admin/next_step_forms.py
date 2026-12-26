@@ -199,8 +199,9 @@ class ShipOrderForm(NextStepForm):
             "carrier": names.get(
                 order.shipping_carrier, order.shipping_carrier
             ),
+            # With a voucher asked for again there is no number to write.
             "canceled_number": order.tracking_number
-            if self._holds_a_canceled_number()
+            if self.live is None and self._holds_a_canceled_number()
             else None,
         }
         if self.live is not None:

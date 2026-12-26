@@ -551,6 +551,40 @@ def test_a_lost_voucher_is_not_said_to_be_on_its_way(
     assert mail.outbox == []
 
 
+@pytest.mark.parametrize(
+    ("asked_again", "said"),
+    [
+        ({}, NOT_ANSWERED.format("ACS Courier")),
+        (
+            {"voucher_request_unknown_at": timezone.now()},
+            NOT_KNOWN.format("ACS Courier"),
+        ),
+    ],
+)
+def test_a_voucher_asked_for_again_asks_for_no_number(
+    client, asked_again, said
+):
+    """The order holds the canceled number until the new voucher comes."""
+    order = _order(
+        OrderStatus.PROCESSING,
+        tracking_number="9000000001",
+        shipping_carrier="acs",
+    )
+    _acs_request(
+        order,
+        metadata={
+            "previous_vouchers": ["9000000001"],
+            "mint_started_at": timezone.now().isoformat(),
+        },
+        **asked_again,
+    )
+
+    page = _read(client.get(_url(order, "ship_order")))
+
+    assert said in page
+    assert "was canceled. Write the number" not in page
+
+
 def test_a_typed_number_is_named_beside_a_lost_voucher(client):
     order = _order(
         OrderStatus.PROCESSING,

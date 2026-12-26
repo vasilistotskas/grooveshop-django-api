@@ -9,62 +9,41 @@ from typing import Any
 import pytest
 
 from builder.block_upgrades import (
-    UPGRADES,
     NoUpgradePath,
-    SchemaUpgrade,
-    _leave_out,
-    _leave_out_defaults,
     upgrade_node,
 )
-from builder.storefront import (
-    parse_catalogue,
-)
-from tests.utils.builder import PAGE_ADDRESS
+from builder.upgrade_steps import run_steps
+from tests.utils.block_upgrades import catalogue
 
 
 def icon_upgrade(
-    node: dict[str, Any],
-    *names: str,
-    version: int = 2,
-    presets: list[dict[str, Any]] | None = None,
+    node: dict[str, Any], *names: str, version: int = 2
 ) -> dict[str, Any]:
     """*node* upgraded to its block's *version* in a catalogue that offers the
-    icons *names* (its ``icons``, the storefront's ``BUILDER_ICONS``) and
-    gives the block the *presets*. The block states no icon setting: the
-    icons are the catalogue's, as in the storefront, whatever the block holds
-    now."""
+    icons *names* (its ``icons``, the storefront's ``BUILDER_ICONS``). The
+    block states no icon setting: the icons are the catalogue's, as in the
+    storefront, whatever the block holds now."""
     name = node["type"].partition("@")[0]
-    offered = parse_catalogue(
-        {
-            "hash": "h",
-            **PAGE_ADDRESS,
-            "icons": [
-                {"name": icon, "labels": {"el": icon, "en": icon}}
-                for icon in names
-            ],
-            "blocks": [
-                {
-                    "type": name,
-                    "version": version,
-                    "schema": {
-                        "type": "object",
-                        "properties": {"label": {"type": "string"}},
-                    },
-                    "translatable": [],
-                    "linkRefs": [],
-                    "kinds": ["block"],
-                    "presets": presets or [],
-                }
-            ],
-        }
+    offered = catalogue(
+        icons=[
+            {"name": icon, "labels": {"el": icon, "en": icon}} for icon in names
+        ],
+        **{name: version},
     )
-    return upgrade_node(node, offered.get(name), "n", offered)
+    definition = offered.get(name)
+    assert definition is not None
+    return upgrade_node(node, definition, "n", offered)
+
+
+def run(settings: dict[str, Any], *steps: dict[str, Any]) -> dict[str, Any]:
+    """*settings* after *steps*."""
+    return run_steps({"settings": settings}, steps, "n", ())["settings"]
 
 
 class TestIconOntoTheList:
     """The icon settings took the storefront's list (``BUILDER_ICONS``): what
     a node saved before writes as is the list's entry, read off the catalogue
-    the store is checked against, so the port keeps what the storefront keeps
+    the store is checked against, so this service keeps what the storefront keeps
     however the list grows."""
 
     def node(self, **settings):
@@ -119,22 +98,6 @@ class TestIconOntoTheList:
         with pytest.raises(NoUpgradePath, match="lists no icons"):
             icon_upgrade(self.node(icon="i-lucide-shield"))
 
-    @pytest.mark.parametrize(
-        "name",
-        [
-            "blog_posts_grid",
-            "feature_item",
-            "footer_column",
-            "nav_link",
-            "timeline_entry",
-            "trust_badge",
-        ],
-    )
-    def test_every_block_with_an_icon_setting_takes_the_step(self, name):
-        steps = UPGRADES[name].values()
-
-        assert any(isinstance(step, SchemaUpgrade) for step in steps)
-
 
 class TestNavLinkOntoTheOneLink:
     """The storefront's cases are in the pinned ``upgrade-cases.json``; this
@@ -161,48 +124,16 @@ class TestNavLinkOntoTheOneLink:
 
 class TestTrustBadgeKeepsAMark:
     """A trust badge needs a mark (an image or an icon): when an upgrade
-    leaves it with neither, its preset icon takes its place."""
-
-    presets = [
-        {
-            "id": "default",
-            "settings": {"kind": "custom", "icon": "i-lucide-shield-check"},
-        }
-    ]
-
-    def test_the_kept_mark_is_the_default_preset_s_icon_the_catalogue_states(
-        self,
-    ):
-        upgraded = icon_upgrade(
-            {"type": "trust_badge@1", "settings": {"icon": "i-lucide-star"}},
-            "i-heroicons-truck",
-            "i-lucide-shield",
-            presets=[
-                {"id": "default", "settings": {"icon": "i-lucide-shield"}}
-            ],
-        )
-
-        assert upgraded["settings"] == {"icon": "i-lucide-shield"}
-
-    def test_a_default_preset_without_an_icon_is_refused_not_guessed_at(self):
-        with pytest.raises(NoUpgradePath, match="names no icon"):
-            icon_upgrade(
-                {
-                    "type": "trust_badge@1",
-                    "settings": {"icon": "i-lucide-star"},
-                },
-                "i-heroicons-truck",
-            )
+    leaves it with neither, the icon its step names takes their place."""
 
     def upgraded(self, **settings):
         return icon_upgrade(
             {"type": "trust_badge@1", "settings": settings},
             "i-lucide-shield-check",
             "i-heroicons-truck",
-            presets=self.presets,
         )["settings"]
 
-    def test_a_badge_whose_only_mark_was_an_icon_off_the_list_takes_its_preset(
+    def test_a_badge_whose_only_mark_was_an_icon_off_the_list_takes_the_step_s(
         self,
     ):
         assert self.upgraded(
@@ -243,11 +174,11 @@ class TestTrustBadgeKeepsAMark:
 
 class TestLeavingOut:
     """A setting taken out of a block leaves stored documents through its next
-    version; shapes no real block's case reaches, as the storefront's
-    ``defaultUpgrades.spec.ts`` runs them."""
+    version (``drop``)."""
 
-    upgrade = staticmethod(
-        _leave_out("/imageUrl", "/images", "/alt", "/nested/key")
+    steps = tuple(
+        {"do": "drop", "at": pointer}
+        for pointer in ("/imageUrl", "/images", "/alt", "/nested/key")
     )
 
     def test_every_named_setting_goes_whatever_its_value_and_the_rest_stays(
@@ -257,76 +188,103 @@ class TestLeavingOut:
             "imageUrl": "https://example.com/a.jpg",
             "images": ["https://example.com/1.jpg"],
             "alt": "",
-            "nested": {"key": "gone", "kept": 1},
+            "nested": {"key": None, "kept": 1},
             "image": 7,
             "heading": "Νέα",
         }
 
-        assert self.upgrade(settings) == {
+        assert run(settings, *self.steps) == {
             "nested": {"kept": 1},
             "image": 7,
             "heading": "Νέα",
         }
 
     def test_a_missing_setting_or_a_parent_that_is_no_object_passes(self):
-        assert self.upgrade({"image": 7}) == {"image": 7}
-        assert self.upgrade({"nested": ["key"]}) == {"nested": ["key"]}
+        assert run({"image": 7}, *self.steps) == {"image": 7}
+        assert run({"nested": ["key"]}, *self.steps) == {"nested": ["key"]}
 
     def test_the_settings_it_was_given_are_not_touched(self):
-        settings = {
-            "imageUrl": "https://example.com/a.jpg",
-            "nested": {"key": "gone", "kept": 1},
-        }
+        settings = {"alt": "x", "nested": {"key": "gone", "kept": 1}}
 
-        assert self.upgrade(settings) == {"nested": {"kept": 1}}
-        assert settings == {
-            "imageUrl": "https://example.com/a.jpg",
-            "nested": {"key": "gone", "kept": 1},
-        }
+        assert run(settings, *self.steps) == {"nested": {"kept": 1}}
+        assert settings == {"alt": "x", "nested": {"key": "gone", "kept": 1}}
 
 
-class TestLeavingOutDefaults:
-    """A choice lost the value its section draws when the setting is left
-    out; the shapes no real block's case reaches, as the storefront's
-    ``defaultUpgrades.spec.ts`` runs them."""
+class TestAValueUnderAnotherName:
+    """A choice whose value was renamed, or lost the value its section draws
+    when the setting is left out (``map``)."""
 
-    upgrade = staticmethod(
-        _leave_out_defaults({"/surface": "default", "/products/stock": "any"})
+    steps = (
+        {"do": "map", "at": "/surface", "values": {"default": None}},
+        {
+            "do": "map",
+            "at": "/products/stock",
+            "values": {"any": None, "inStock": "inStockOnly"},
+        },
     )
 
-    def test_a_default_goes_at_the_top_and_inside_a_data_setting(self):
-        settings = {
-            "surface": "default",
-            "heading": "Νέα",
-            "products": {"mode": "filter", "stock": "any", "limit": 8},
-        }
-
-        assert self.upgrade(settings) == {
-            "heading": "Νέα",
-            "products": {"mode": "filter", "limit": 8},
+    def test_a_listed_value_is_renamed_or_goes_inside_a_data_setting_too(self):
+        assert run(
+            {"surface": "default", "products": {"stock": "any", "limit": 8}},
+            *self.steps,
+        ) == {"products": {"limit": 8}}
+        assert run({"products": {"stock": "inStock"}}, *self.steps) == {
+            "products": {"stock": "inStockOnly"}
         }
 
     def test_any_other_value_stays(self):
-        settings = {
-            "surface": "muted",
-            "products": {"mode": "filter", "stock": "inStockOnly"},
-        }
+        settings = {"surface": "muted", "products": {"stock": "inStockOnly"}}
 
-        assert self.upgrade(settings) == settings
+        assert run(settings, *self.steps) == settings
 
-    def test_a_missing_setting_or_a_parent_that_is_no_object_passes(self):
-        assert self.upgrade({}) == {}
-        assert self.upgrade({"products": ["any"]}) == {"products": ["any"]}
+    @pytest.mark.parametrize("value", [None, True, 3, ["any"], {"any": 1}])
+    def test_a_value_that_is_no_text_stays(self, value):
+        assert run({"surface": value}, *self.steps) == {"surface": value}
+        assert run({"products": value}, *self.steps) == {"products": value}
 
-    def test_the_settings_it_was_given_are_not_touched(self):
-        settings = {"surface": "default", "products": {"stock": "any"}}
 
-        assert self.upgrade(settings) == {"products": {}}
-        assert settings == {"surface": "default", "products": {"stock": "any"}}
+class TestANewName:
+    """``rename`` and ``set``, on the values that only look empty."""
 
-    def test_every_value_that_draws_the_default_goes(self):
-        upgrade = _leave_out_defaults({"/layout": ("tiles", "grid")})
+    rename = {"do": "rename", "at": "/old", "to": "/new"}
 
-        assert upgrade({"layout": "tiles"}) == {}
-        assert upgrade({"layout": "grid"}) == {}
-        assert upgrade({"layout": "slider"}) == {"layout": "slider"}
+    @pytest.mark.parametrize("value", [False, 0, None, [], {}])
+    def test_what_somebody_chose_is_carried_though_it_looks_empty(self, value):
+        assert run({"old": value}, self.rename) == {"new": value}
+        assert run({"old": "x", "new": value}, self.rename) == {"new": value}
+
+    def test_an_empty_text_holds_nothing(self):
+        assert run({"old": "x", "new": ""}, self.rename) == {"new": "x"}
+        assert run({"old": "", "new": ""}, self.rename) == {}
+
+    def test_a_value_is_set_only_where_there_is_none(self):
+        step = {"do": "set", "at": "/a/b", "value": 3}
+
+        assert run({}, step) == {"a": {"b": 3}}
+        assert run({"a": {"b": None}}, step) == {"a": {"b": None}}
+        assert run({"a": "text"}, step) == {"a": "text"}
+
+    def test_each_node_gets_its_own_copy_of_what_is_set(self):
+        step = {"do": "set", "at": "/posts", "value": {"limit": 10}}
+
+        run({}, step)["posts"]["limit"] = 99
+
+        assert run({}, step) == {"posts": {"limit": 10}}
+
+
+class TestAStepThisReleaseCannotRun:
+    """A newer storefront may state a kind of step this release has not
+    learnt, or one with more to say. It is refused, never passed over."""
+
+    @pytest.mark.parametrize(
+        ("step", "said"),
+        [
+            ({"do": "split", "at": "/title"}, "does not know .* 'split'"),
+            ({"at": "/title"}, "does not know .* None"),
+            ({"do": "drop", "at": "/title", "unless": "/x"}, "'unless'"),
+            ({"do": "rename", "at": "/title"}, "says \\['at'\\]"),
+        ],
+    )
+    def test_is_refused(self, step, said):
+        with pytest.raises(NoUpgradePath, match=said):
+            run({"title": "Νέα"}, step)

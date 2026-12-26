@@ -1,56 +1,72 @@
-"""The block upgrades exist twice, and both must agree.
+"""The storefront and this service run the same upgrades.
 
-The storefront upgrades a node when it reads one (``upgradeNode``); this
-module's port writes the same upgrades into what is stored.
+A block's upgrade is written once, as steps that are data, which the
+catalogue states. The storefront runs them when it reads a node
+(``upgradeNode``) and ``builder.upgrade_steps`` runs them on what is stored.
 ``upgrade-cases.json`` is the storefront's list of cases, a pinned copy
 (``.github/scripts/sync_upstream_sources.py``) its own spec proves against the
-real blocks. Running the port over the same cases means a change on one side
-that the other does not make fails one of the two suites.
+real blocks; the same cases run here, so a step that one side runs otherwise
+fails one of the two suites. A case with a ``block`` states its own: a step no
+real block needs yet, an update of Nuxt UI among them.
 """
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
+from functools import cache
 from typing import Any
 
 import pytest
 
 from builder.block_upgrades import (
-    UPGRADES,
     NoUpgradePath,
     upgrade_node,
     upgrade_translations,
 )
 from builder.published import localised
-from tests.utils.block_upgrades import catalogue
-from tests.utils.real_catalogues import DESIGNS, block
+from builder.storefront import BlockDefinition, Catalogue, parse_catalogue
+from builder.upgrade_steps import run_steps
+from tests.utils.block_upgrades import CASES, catalogue
+from tests.utils.real_catalogues import DESIGNS, block, payload
 from tests.utils.real_catalogues import catalogue as real_catalogue
 
-CASES: list[dict[str, Any]] = json.loads(
-    (
-        Path(__file__).parents[2]
-        / "fixtures"
-        / "builder"
-        / "upgrade-cases.json"
-    ).read_text(encoding="utf-8")
-)
+
+def name_of(case: dict[str, Any]) -> str:
+    return case["before"]["type"].partition("@")[0]
 
 
-def block_of(case: dict[str, Any]):
-    # A design's own block (``contact_panel``) is in its design's catalogue.
-    return block(case["before"]["type"].partition("@")[0])
+@cache
+def _with_own_block(index: int) -> Catalogue:
+    """The default design's catalogue with the block the case at *index*
+    states in the place of the real one."""
+    served, own = payload("default"), CASES[index]["block"]
+    return parse_catalogue(
+        {
+            **served,
+            "blocks": [
+                {**real, **own} if real["type"] == own["type"] else real
+                for real in served["blocks"]
+            ],
+        }
+    )
 
 
-def catalogue_of(case: dict[str, Any]):
-    """The catalogue of a design that draws the case's block: where the
-    blocks of the parts its upgrade makes are read."""
-    name = case["before"]["type"].partition("@")[0]
+def catalogue_of(case: dict[str, Any]) -> Catalogue:
+    """The catalogue of a design that draws the case's block (a design's own,
+    ``contact_panel``, is in its design's alone): where the blocks of the parts
+    its upgrade makes are read."""
+    if "block" in case:
+        return _with_own_block(CASES.index(case))
     return next(
         real_catalogue(design)
         for design in DESIGNS
-        if real_catalogue(design).get(name) is not None
+        if real_catalogue(design).get(name_of(case)) is not None
     )
+
+
+def block_of(case: dict[str, Any]) -> BlockDefinition:
+    definition = catalogue_of(case).get(name_of(case))
+    assert definition is not None
+    return definition
 
 
 def id_of(case: dict[str, Any]) -> str:
@@ -119,7 +135,7 @@ def test_a_language_reads_what_it_read_across_an_upgrade(case):
             child_id,
             upgraded["blocks"][child_id],
             read["blocks"][child_id],
-            block(upgraded["blocks"][child_id]["type"].partition("@")[0]),
+            design.get(upgraded["blocks"][child_id]["type"].partition("@")[0]),
         )
         for child_id in made
     ]
@@ -160,38 +176,18 @@ def test_the_translations_of_a_node_already_current_stay_as_they_are():
     assert moved["n"] is translations
 
 
-def _steps_a_case_runs() -> set[tuple[str, int]]:
-    """``(block, version)`` of every step some pinned case runs through: from
-    the version a case starts at up to the one before it ends."""
-    ran: set[tuple[str, int]] = set()
-    for case in CASES:
-        name, _, before = case["before"]["type"].partition("@")
-        after = int(case["after"]["type"].partition("@")[2])
-        ran |= {(name, version) for version in range(int(before), after)}
-    return ran
-
-
-def test_every_upgrade_here_has_a_case():
-    steps = {
-        (name, version) for name, held in UPGRADES.items() for version in held
-    }
-
-    assert steps <= _steps_a_case_runs()
-
-
 @pytest.mark.parametrize("design", DESIGNS)
-def test_every_older_version_a_catalogue_names_has_a_step_here(design):
-    """The other way round from the test above: each block the storefront
-    serves can be brought here from every version below its current one, so
-    ``persist_block_upgrades`` never meets a version it has no step for."""
-    missing = [
-        f"{definition.type}@{version}"
-        for definition in real_catalogue(design).blocks
-        for version in range(1, definition.version)
-        if version not in UPGRADES.get(definition.type, {})
-    ]
-
-    assert missing == []
+def test_every_older_version_a_catalogue_names_can_be_brought_on(design):
+    """Each block the storefront serves states the steps from every version
+    below its own, and each is a step this release runs, so
+    ``persist_block_upgrades`` never meets one it cannot. Steps that find
+    nothing to work on change nothing or draw the default: they never fail."""
+    served = real_catalogue(design)
+    icons = tuple(icon.name for icon in served.icons)
+    for definition in served.blocks:
+        assert list(definition.upgrade) == list(range(1, definition.version))
+        for steps in definition.upgrade.values():
+            run_steps({"settings": {}}, steps, "node", icons)
 
 
 def test_a_node_at_its_current_version_is_left_alone():

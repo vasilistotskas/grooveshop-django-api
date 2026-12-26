@@ -1851,6 +1851,23 @@ EXTRA_SETTINGS_DEFAULTS = [
         "none": _("As long as the message"),
     },
     {
+        "name": "FORM_ANSWERS_RETENTION_DAYS",
+        "type": "int",
+        "value": 365,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
+        "subject": "data",
+        "label": _("Keep the answers to your forms"),
+        "help": _(
+            "After how many days an answer to a form you made in the Page "
+            "Builder is deleted for good, handled or not. A lower number "
+            "deletes the older ones the next night; 0 keeps them for ever, "
+            "though the law lets you keep personal data only as long as you "
+            "need it. The copy that arrived in your own inbox is not deleted."
+        ),
+        "unit": "days",
+        "none": _("For ever"),
+    },
+    {
         "name": "EMAIL_LOG_RETENTION_DAYS",
         "type": "int",
         "value": 90,

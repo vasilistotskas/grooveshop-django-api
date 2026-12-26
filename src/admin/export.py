@@ -17,6 +17,7 @@ import re
 import traceback
 import xml.dom.minidom
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
 
 from django.conf import settings
 from django.contrib import admin, messages
@@ -86,6 +87,13 @@ class ExportActionMixin(admin.ModelAdmin):
         {"password", "private_metadata"}
     )
 
+    def export_extra_columns(
+        self, queryset: QuerySet
+    ) -> list[tuple[str, Callable[[models.Model], str]]]:
+        """More columns of the CSV, after the model's own: each a header and
+        what a row holds there."""
+        return []
+
     def _get_exportable_fields(self, opts: Options) -> list:
         excluded = set(self.export_exclude_fields)
         return [
@@ -148,7 +156,10 @@ class ExportActionMixin(admin.ModelAdmin):
                 for field_name in translated_field_names:
                     header.append(f"{field_name}_{lang_code}")
 
-        writer.writerow(header)
+        extra_columns = self.export_extra_columns(queryset)
+        header += [name for name, _value_of in extra_columns]
+
+        writer.writerow([csv_cell(name) for name in header])
 
         for obj in queryset:
             data_row = []
@@ -179,6 +190,7 @@ class ExportActionMixin(admin.ModelAdmin):
                         )
                         data_row.append(str(value) if value is not None else "")
 
+            data_row += [value_of(obj) for _name, value_of in extra_columns]
             writer.writerow([csv_cell(cell) for cell in data_row])
 
         messages.success(request, _("CSV export successful."))

@@ -301,6 +301,9 @@ FORM_ANSWERS_PER_FORM_PER_HOUR = int(
     getenv("FORM_ANSWERS_PER_FORM_PER_HOUR", "200")
 )
 FORM_ANSWERS_MAX_KEPT = int(getenv("FORM_ANSWERS_MAX_KEPT", "50000"))
+# How many emails about answers a store gets within an hour; the last one says
+# that the next answers wait in the admin.
+FORM_ANSWER_EMAILS_PER_HOUR = int(getenv("FORM_ANSWER_EMAILS_PER_HOUR", "20"))
 # The size of one answer as it is kept, its labels included.
 FORM_ANSWER_MAX_BYTES = int(getenv("FORM_ANSWER_MAX_BYTES", str(64 * 1024)))
 # Named saves kept per document that no release points at; older ones go.

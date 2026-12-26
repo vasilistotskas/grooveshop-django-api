@@ -36,6 +36,8 @@ from forms.errors import (
     FormNotFound,
 )
 from forms.models import FormAnswer
+from forms.tasks import send_form_answer_email
+from tenant import celery as tenant_celery
 lazy from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
@@ -90,7 +92,9 @@ def take(submission: Submission, user: UserAccount | None) -> None:
         if _is_kept(submission):
             return
         _refuse_a_flood(submission)
-        FormAnswer.objects.create(
+        suspected_spam = submission.trapped or _has_many_links(answers)
+        emails_left = 0 if suspected_spam else _emails_left()
+        answer = FormAnswer.objects.create(
             answer_id=submission.answer_id,
             document_key=submission.document,
             version_number=submission.version,
@@ -102,8 +106,13 @@ def take(submission: Submission, user: UserAccount | None) -> None:
             answers=answers,
             email=_email_of(form, answers),
             user=user,
-            suspected_spam=submission.trapped or _has_many_links(answers),
+            suspected_spam=suspected_spam,
+            emailed=emails_left > 0,
         )
+        if answer.emailed:
+            tenant_celery.dispatch_on_commit(
+                send_form_answer_email, [answer.pk, emails_left == 1]
+            )
 
 
 def _is_kept(submission: Submission) -> bool:
@@ -196,6 +205,16 @@ def _refuse_a_flood(submission: Submission) -> None:
             db.connection.schema_name, settings.FORM_ANSWERS_MAX_KEPT
         )
         raise AnswersFull()
+
+
+def _emails_left() -> int:
+    """How many emails about answers the store may still get within the hour,
+    the one about this answer included: a flood fills the list, not the
+    store's inbox."""
+    emailed = FormAnswer.objects.filter(
+        emailed=True, created_at__gt=timezone.now() - _HOUR
+    ).count()
+    return max(0, settings.FORM_ANSWER_EMAILS_PER_HOUR - emailed)
 
 
 def _email_of(form: Form, answers: list[dict[str, Any]]) -> str:

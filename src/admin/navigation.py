@@ -346,6 +346,12 @@ def store_sidebar(request: Any) -> list[Item]:
                 "mail",
                 **_count_badge(counts["new_contact_messages"]),
             ),
+            page(
+                "forms.FormAnswer",
+                _("Form answers"),
+                "assignment",
+                **_count_badge(counts["form_answers_waiting"]),
+            ),
             page("contact.Feedback", _("Feedback"), "reviews"),
             page(
                 "product.ProductFavourite",

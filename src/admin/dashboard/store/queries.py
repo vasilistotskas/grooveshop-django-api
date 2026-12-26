@@ -424,7 +424,7 @@ def recent_orders() -> list[dict[str, Any]]:
 
 
 @dashboard_query(
-    "store:attention:v5",
+    "store:attention:v6",
     ttl=60,
     depends_on=(
         "order.Order",
@@ -434,6 +434,7 @@ def recent_orders() -> list[dict[str, Any]]:
         "product.Product",
         "blog.BlogComment",
         "contact.Contact",
+        "forms.FormAnswer",
         "b2b.BusinessProfile",
         # ``ORDER_FOLLOW_UP_DAYS`` moves the follow-up count.
         "extra_settings.Setting",
@@ -493,6 +494,9 @@ def attention_counts() -> dict[str, int]:
         .count(),
         "new_contact_messages": model("contact.Contact")
         .objects.filter(created_at__gte=now - timedelta(days=NEW_MESSAGES_DAYS))
+        .count(),
+        "form_answers_waiting": model("forms.FormAnswer")
+        .objects.waiting()
         .count(),
         "pending_business_profiles": model("b2b.BusinessProfile")
         .objects.filter(status=BusinessProfileStatus.PENDING)

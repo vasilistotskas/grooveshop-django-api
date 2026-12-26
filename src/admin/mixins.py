@@ -131,6 +131,26 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
             )
 
 
+class RetentionNoticeMixin(DjangoModelAdmin):
+    """Say, above the list, how long the store keeps these rows, so the page
+    that holds the personal data states when it goes."""
+
+    list_before_template = "admin/retention_notice.html"
+
+    def retention_notice(self) -> str:
+        """The sentence, from the store's own setting."""
+        raise NotImplementedError
+
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(
+            request,
+            {
+                **(extra_context or {}),
+                "retention_notice": self.retention_notice(),
+            },
+        )
+
+
 class AdminFooterMixin(AdminSite):
     """The footer every admin site renders (``admin/footer.html``).
 

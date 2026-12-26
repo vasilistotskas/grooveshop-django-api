@@ -181,6 +181,7 @@ class TestEmailHelperCallSites:
         "src/giftcard/tasks.py",
         "src/b2b/tasks.py",
         "src/contact/tasks.py",
+        "src/forms/tasks.py",
         "src/user/tasks.py",
         "src/user/services/subscription_mail.py",
     )

@@ -35,6 +35,8 @@ from contact.tasks import (
     send_contact_notification_email_task,
     send_feedback_notification_email_task,
 )
+from forms.factories import FormAnswerFactory
+from forms.tasks import send_form_answer_email
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from giftcard.tasks import send_gift_card_purchase_receipt
@@ -126,6 +128,10 @@ def _business_profile_reviewed(tenant) -> Dispatch:
 def _business_profile_received(tenant) -> Dispatch:
     profile = BusinessProfileFactory()
     return Dispatch(send_admin_new_business_profile_email, [profile.id], {})
+
+
+def _form_answer(tenant) -> Dispatch:
+    return Dispatch(send_form_answer_email, [FormAnswerFactory().pk, False], {})
 
 
 def _contact(tenant) -> Dispatch:
@@ -256,6 +262,7 @@ DISPATCHES: dict[str, Callable[[Any], Dispatch]] = {
     "business profile reviewed": _business_profile_reviewed,
     "business profile received": _business_profile_received,
     "contact": _contact,
+    "form_answer": _form_answer,
     "feedback": _feedback,
     "staff password reset": _staff_password_reset,
     "allauth": _allauth,

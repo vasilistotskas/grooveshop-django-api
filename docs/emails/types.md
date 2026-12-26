@@ -209,6 +209,14 @@ Declared in `src/contact/emails.py` (the submitter is `Reply-To`):
 | `team.contact_message` | the `Contact` | switchable, store staff |
 | `team.feedback` | the `Feedback` | switchable, store staff; `FeatureGate("feedback")` |
 
+Declared in `src/forms/emails.py` (the visitor is `Reply-To` when the form asked for
+an address; at most `FORM_ANSWER_EMAILS_PER_HOUR` an hour,
+[`forms.md`](../builder/forms.md)):
+
+| Key | About | Requirement / gates |
+|---|---|---|
+| `team.form_answer` | a `FormAnswerNotice` (the `FormAnswer`, and whether it is the last mailed for now) | switchable, store staff |
+
 Declared in `src/emails/emails.py` (templates in `emails/team/`), about one
 of the store's own inboxes on the suppression list (`inboxes.SuppressedInbox`):
 

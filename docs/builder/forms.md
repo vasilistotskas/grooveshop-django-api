@@ -6,7 +6,8 @@ checks what a visitor sends against the form **as it was published**, and keeps
 it. Source: `src/builder/forms.py` (what Django reads of a form, and what stops
 its release), `src/builder/published.py` (`released_document`), `src/forms/`
 (`answering.py`, the only writer of an answer; `values.py`, one check per field;
-`views.py`, `errors.py`, `models.py`). The code wins over this page.
+`emails.py`, `tasks.py`, `admin.py`, `views.py`, `errors.py`, `models.py`). The code
+wins over this page.
 
 **This page is the contract with the storefront.** Until its catalogue has a
 block called `form`, no form can be placed and nothing below happens.
@@ -184,8 +185,34 @@ an answer that vanishes is worse than one to look through. There is no timed tok
 pages are cached for everybody, so it would cost a request per visitor, and a program
 can wait.
 
+**How long.** The store setting `FORM_ANSWERS_RETENTION_DAYS` (365; `0` keeps them),
+handled or not. `forms.tasks.purge_expired_form_answers` runs nightly in every store,
+suspended ones too.
+
 The answers of a customer are in their data export and go with their account
 ([`gdpr-erasure.md`](../gdpr-erasure.md)). A staging refresh deletes all of them.
+
+## What the store sees
+
+**The email** `team.form_answer` ([`types.md`](../emails/types.md)), with the store's
+own switch: every question and its answer, the page's path and a link to the answer
+in the admin. `Reply-To` is the address in the form's email field, when it has one.
+
+- It goes to the store's inboxes and nowhere else. A page's settings are public and an
+  AI app may write them: an address there would be published, and would let anyone who
+  edits a page have our server mail a stranger.
+- The visitor gets no copy. The address is whatever was typed, so a copy would let
+  anyone send a text of theirs to any mailbox in the store's name. The page itself says
+  that the answer arrived.
+- At most `FORM_ANSWER_EMAILS_PER_HOUR` (20) an hour for the whole store, and the last
+  one says that the next answers wait in the admin. Suspected spam is never mailed.
+
+**The admin** (`src/forms/admin.py`): "Form answers", newest first, by form, page, state
+and time; the search reads the answers, the visitor's address and the path, not the
+questions. An answer is read, marked as handled (who and when are kept) or as not
+handled, exported (a CSV with a column per question) and, by an admin or the owner,
+deleted; nothing of it is edited. Those to look at are counted in the sidebar and on
+the dashboard.
 
 ## Not a store feature
 

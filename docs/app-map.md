@@ -509,7 +509,9 @@ catalogue is the storefront's. Read `docs/builder/index.md`.
 `FormAnswer`: what visitors answered to the forms a store makes in the page
 builder. A form itself is part of a page's document
 (`src/builder/forms.py` reads it); `src/forms/answering.py` checks an answer
-against the released page and is the only writer. Read `docs/builder/forms.md`.
+against the released page and is the only writer. The store is mailed
+(`src/forms/emails.py`), reads them in its admin and keeps them for
+`FORM_ANSWERS_RETENTION_DAYS` (`src/forms/tasks.py`). Read `docs/builder/forms.md`.
 
 ### `recommendation/`
 

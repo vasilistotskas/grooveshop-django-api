@@ -13,9 +13,18 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
+from tenant.staff_actors import StaffActor
+
+
+class FormAnswerQuerySet(models.QuerySet["FormAnswer"]):
+    def waiting(self):
+        """What someone of the store has still to look at."""
+        return self.filter(handled_at__isnull=True, suspected_spam=False)
+
 
 class FormAnswer(models.Model):
-    """One sent form. Written only by ``forms.answering.take``.
+    """One sent form. Written only by ``forms.answering.take``; the store's
+    team marks it as handled in the admin and changes nothing else.
 
     It holds no IP address and no browser: what limits abuse counts visitors
     in Redis, for a minute (``forms.throttles``).
@@ -64,7 +73,23 @@ class FormAnswer(models.Model):
     suspected_spam = models.BooleanField(
         _("Suspected spam"), default=False, db_default=False
     )
+    emailed = models.BooleanField(
+        _("Emailed"),
+        default=False,
+        db_default=False,
+        help_text=_(
+            "An email about it was asked for: none is for suspected spam, nor "
+            "past the hourly limit."
+        ),
+    )
+    handled_at = models.DateTimeField(_("Handled at"), null=True, blank=True)
+    handled_by_staff_id = models.BigIntegerField(
+        _("Handled by (staff)"), null=True, blank=True
+    )
+    handled_by_staff = StaffActor()
     created_at = models.DateTimeField(_("Sent at"), auto_now_add=True)
+
+    objects = FormAnswerQuerySet.as_manager()
 
     class Meta(TypedModelMeta):
         verbose_name = _("Form answer")

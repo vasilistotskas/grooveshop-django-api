@@ -470,6 +470,16 @@ class StoreAttention(DashboardWidget):
                 ),
             ),
             (
+                True,
+                "form_answers_waiting",
+                "assignment",
+                "default",
+                _("Form answers to look at"),
+                _("Sent through the forms of your pages"),
+                "forms.FormAnswer",
+                "state=waiting",
+            ),
+            (
                 features.live("wholesale"),
                 "pending_business_profiles",
                 "business_center",

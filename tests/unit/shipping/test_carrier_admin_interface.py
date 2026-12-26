@@ -250,10 +250,10 @@ class TestAttention:
 
     def test_a_carriers_models_clear_the_cached_counts(self, fake_carrier):
         assert keys_depending_on("shipping.ShippingRate") == [
-            "admin:dashboard:store:attention:v5"
+            queries.attention_counts.key()
         ]
         assert keys_depending_on("shipping_acs.AcsVoucherHold") == [
-            "admin:dashboard:store:attention:v5"
+            queries.attention_counts.key()
         ]
 
 

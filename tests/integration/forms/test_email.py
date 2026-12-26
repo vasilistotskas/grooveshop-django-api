@@ -173,6 +173,11 @@ class TestLittleRoomLeft:
         send(body(version))
 
         assert self._subjects() == ["nearly", "full"]
+        self._a_week_later()
+
+        assert send(body(version)).status_code == 503
+
+        assert self._subjects() == ["nearly", "full"]
 
     def test_full_again_too_soon_is_told_when_the_week_is_over(self, version):
         """No answer is kept then: the refusal has to carry it."""

@@ -17,10 +17,11 @@ platform has never heard of does.
 
 A storefront release that brings a new version of a block has this run as one
 of its steps, right after it is live: an AI app's write sends the whole page
-back, and an older block in it is refused. A run that only adds working parts waits until
-the release it follows has proved itself. An older storefront leaves out a node newer than it knows, and Django refuses to save a
-page that holds a block that storefront does not have, so going back to the
-older storefront after a run means restoring the run's backup too.
+back, and an older block in it is refused. A run that only adds working parts
+waits until the release it follows has proved itself. An older storefront
+leaves out a node newer than it knows, and Django refuses to save a page that
+holds a block that storefront does not have, so going back to the older
+storefront after a run means restoring the run's backup too.
 (``docs/builder/documents.md``.)
 What each draft and version held is kept as a backup of the run, whose id is
 printed: ``builder_rewrite_backups`` puts a run back, and deletes its backups

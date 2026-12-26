@@ -257,16 +257,16 @@ def _in_active_language(params: dict[str, str]) -> dict[str, str]:
 def message_for(code: str, params: dict[str, str] | None, fallback: str) -> str:
     """The sentence for *code* in the active language, else *fallback*."""
     given = params or {}
-    group = given.get("template", "").startswith("group:")
     messages = (
         GROUP_MESSAGES
-        if group and code in GROUP_MESSAGES
+        if given.get("template", "").startswith("group:")
+        and code in GROUP_MESSAGES
         else FAILURE_MESSAGES
     )
     template = messages.get(f"{code}:{given.get('kind')}") or messages.get(code)
     if template is None or (params is None and "%(" in str(template)):
         return fallback
-    return str(template) % _in_active_language(params or {})
+    return str(template) % _in_active_language(given)
 
 
 class DocumentInvalid(BuilderError):

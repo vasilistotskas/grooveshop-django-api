@@ -636,7 +636,7 @@ def test_does_not_touch_a_reduction_in_force(shop):
     shop.days(10)
     shop.forgets()
     # As the release before it did: it knew of no offer.
-    with patch("product.pricing.service.lower_offer", return_value=None):
+    with patch.object(PromotionEngine, "is_enabled", return_value=False):
         shop.save(discount_percent=Decimal(50))
     assert shop.product.prior_price == Decimal("12.40")
 

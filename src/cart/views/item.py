@@ -254,6 +254,7 @@ class CartItemViewSet(BaseModelViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["cart"] = self.cart_service.cart
+        context["merge_warning"] = self.cart_service.merge_warning
         return context
 
     def list(self, request, *args, **kwargs):

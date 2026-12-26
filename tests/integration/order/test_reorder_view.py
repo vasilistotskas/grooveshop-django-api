@@ -90,6 +90,26 @@ class TestReorderAccess:
 
 
 class TestReorderToCart:
+    def test_overflow_refuses_the_whole_reorder(self, settings):
+        settings.CART_MAX_LINES = 2
+        user = UserAccountFactory()
+        cart = Cart.objects.create(user=user)
+        own, first, extra = ProductFactory.create_batch(3, stock=5, active=True)
+        CartItem.objects.create(cart=cart, product=own, quantity=1)
+        order = _order_with(user, (first, 1), (extra, 1))
+
+        response = _client(user).post(_url(order), HTTP_ACCEPT_LANGUAGE="el")
+
+        assert response.status_code == 400
+        assert response.json() == {
+            "code": "cart_line_limit",
+            "limit": 2,
+            "detail": "Το καλάθι σας χωράει έως 2 διαφορετικά προϊόντα.",
+        }
+        assert list(cart.items.values_list("product_id", "quantity")) == [
+            (own.id, 1)
+        ]
+
     def test_every_line_in_stock_is_added_to_the_users_cart(self):
         user = UserAccountFactory()
         first = ProductFactory(stock=10, active=True)

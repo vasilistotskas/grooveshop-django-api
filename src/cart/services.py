@@ -4,15 +4,18 @@ import logging
 import uuid
 from datetime import datetime
 
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.db.models import Q
 from django.http import HttpRequest
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from rest_framework.request import Request
 
 from b2b.services import B2BPricingService
 from cart.agent_token import CartTokenNotPermitted, resolve_cart_token
+from cart.limits import remaining_lines
 from cart.models import Cart, CartAttribution, CartItem
 from core.cart_id import cart_token_from_request, cart_uuid_from_request
 from order.checkout.attribution import ClassifiedAttribution
@@ -164,6 +167,7 @@ class CartService:
         self.cart_items: list[CartItem] = []
         #: What :meth:`merge_carts` said of the guest cart X-Cart-Id named.
         self.header_cart_added = False
+        self.merge_warning: str | None = None
 
         self._extract_cart_info()
 
@@ -292,7 +296,9 @@ class CartService:
             self.header_cart_added = self.merge_carts(guest_cart, cart)
 
     @staticmethod
-    def _join_awaiting_orders(*, source_cart: Cart, target_cart: Cart) -> int:
+    def _join_awaiting_orders(
+        *, source_cart: Cart, target_cart: Cart, held: dict[int, dict[int, int]]
+    ) -> int:
         """Make the orders awaiting an online payment on either cart ready
         for one cart to hold both carts' lines, before any line moves.
         Returns how many moved from *source_cart* to *target_cart*.
@@ -309,14 +315,6 @@ class CartService:
         named = Q(
             metadata__contains={"cart_snapshot": {"cart_uuid": source_name}}
         ) | CartService._awaiting_on(target_cart)
-        held = {
-            cart.pk: dict(
-                CartItem.objects.filter(cart_id=cart.pk).values_list(
-                    "product_id", "quantity"
-                )
-            )
-            for cart in (source_cart, target_cart)
-        }
         moved = 0
         for order in (
             Order.objects.awaiting_online_payment()
@@ -478,17 +476,35 @@ class CartService:
             .order_by("pk")
             .values_list("pk", flat=True)
         )
-        held_lines = CartItem.objects.filter(cart_id=target_cart.pk).exists()
+        # Decide what each cart brings before repointing unpaid orders.
+        # A later settlement must never take a product that did not fit.
+        held = {
+            cart.pk: dict(
+                CartItem.objects.filter(cart_id=cart.pk)
+                .order_by("pk")
+                .values_list("product_id", "quantity")
+            )
+            for cart in (source_cart, target_cart)
+        }
+        target = held[target_cart.pk]
+        source = held[source_cart.pk]
+        room = remaining_lines(len(target))
+        new_products = [pk for pk in source if pk not in target]
+        omitted = set(new_products[room:])
+        if omitted:
+            self.merge_warning = _(
+                "Some products were left out because your cart can hold "
+                "up to %(limit)s different products."
+            ) % {"limit": settings.CART_MAX_LINES}
+            for product_id in omitted:
+                del source[product_id]
 
         # Before any line moves: whether the target already holds lines
         # is what decides which source the merged cart keeps. A guest
         # cart that was emptied brings no lines, so its source brings
         # nothing either.
         source_touch = CartAttribution.objects.filter(pk=source_cart.pk).first()
-        if (
-            source_touch is not None
-            and CartItem.objects.filter(cart_id=source_cart.pk).exists()
-        ):
+        if source_touch is not None and source:
             CartAttributionService.capture(
                 target_cart,
                 ClassifiedAttribution(
@@ -510,7 +526,7 @@ class CartService:
         # shopper's cart for a second order. Locked after both carts and
         # before any cart line, the order settlement and checkout lock in.
         repointed = self._join_awaiting_orders(
-            source_cart=source_cart, target_cart=target_cart
+            source_cart=source_cart, target_cart=target_cart, held=held
         )
         # Their units are out of ``stock`` already (checkout took them), as
         # are those of the target cart's own orders awaiting a payment, so
@@ -518,10 +534,10 @@ class CartService:
         # line capped at the stock left would lose the shopper's own units
         # when a settlement takes an order's out of it. The orders just
         # moved name the target by now, so they are among its own.
-        held: dict[int, int] = {}
+        reserved: dict[int, int] = {}
         for order in self.orders_awaiting_on(target_cart):
             for product_id, quantity in ordered_cart_quantities(order).items():
-                held[product_id] = held.get(product_id, 0) + quantity
+                reserved[product_id] = reserved.get(product_id, 0) + quantity
 
         lines_moved = 0
         lines_combined = 0
@@ -534,8 +550,8 @@ class CartService:
         # the same products in pk order deadlocks with.
         for item in (
             source_cart.items.select_for_update(of=("self",))
+            .exclude(product_id__in=omitted)
             .select_related("product")
-            .all()
         ):
             existing_item = (
                 CartItem.objects.select_for_update()
@@ -553,7 +569,7 @@ class CartService:
                 # out-of-stock product's line isn't zeroed mid-merge.
                 merged_quantity = existing_item.quantity + item.quantity
                 stock = item.product.stock if item.product else 0
-                available = stock + held.get(item.product_id, 0)
+                available = stock + reserved.get(item.product_id, 0)
                 if stock > 0 and merged_quantity > available:
                     merged_quantity = available
                     lines_capped += 1
@@ -585,24 +601,27 @@ class CartService:
         # `reserved_by` (null for a guest) or the CURRENT cart's uuid.
         # So they move with the cart, and gain the owner they now have. Last:
         # this locks their products, which checkout locks after the lines.
-        rehomed = StockReservations.rehome_cart_holds(source_cart, target_cart)
+        rehomed = StockReservations.rehome_cart_holds(
+            source_cart, target_cart, omitted=omitted
+        )
         source_cart.delete()
         # One line per merge answers "why did my cart change after
         # logging in" without DB archaeology — especially which lines
         # were quantity-capped at stock.
         logger.info(
             "Merged guest cart %s into cart %s: moved=%s combined=%s "
-            "capped_at_stock=%s rehomed_reservations=%s "
+            "capped_at_stock=%s omitted=%s rehomed_reservations=%s "
             "repointed_orders=%s",
             source_uuid,
             target_cart.id,
             lines_moved,
             lines_combined,
             lines_capped,
+            len(omitted),
             rehomed,
             repointed,
         )
-        return held_lines and bool(lines_moved or lines_raised)
+        return bool(target) and bool(lines_moved or lines_raised)
 
     @staticmethod
     def load_for_detail(cart: Cart) -> Cart:

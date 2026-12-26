@@ -42907,6 +42907,10 @@ components:
           items:
             $ref: '#/components/schemas/CartItem'
           readOnly: true
+        mergeWarning:
+          type: string
+          nullable: true
+          readOnly: true
         totalPrice:
           type: number
           format: double
@@ -43234,6 +43238,7 @@ components:
       - id
       - items
       - lastActivity
+      - mergeWarning
       - payableTotal
       - promotionDiscount
       - promotionFreeShipping

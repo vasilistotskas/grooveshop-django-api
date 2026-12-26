@@ -4,6 +4,7 @@ from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from cart.limits import require_new_line
 from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
 from order.checkout.attribution_service import OrderAttributionService
@@ -203,8 +204,10 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
                     CartItem.objects.filter(cart=cart, product=product)
                     .values_list("quantity", flat=True)
                     .first()
-                    or 0
                 )
+                if existing_quantity is None:
+                    require_new_line(cart)
+                    existing_quantity = 0
             _refuse_beyond_stock(cart, product, existing_quantity + quantity)
         return attrs
 

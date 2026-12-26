@@ -513,6 +513,23 @@ class TestCartItemInline:
 
 @pytest.mark.django_db
 class TestCartItemAdmin:
+    def test_cannot_add_to_a_full_cart(
+        self, settings, cart_item_admin, admin_request
+    ):
+        settings.CART_MAX_LINES = 2
+        cart = Cart.objects.create()
+        for product in ProductFactory.create_batch(2):
+            CartItemFactory(cart=cart, product=product)
+        form = cart_item_admin.get_form(admin_request)(
+            data={
+                "cart": cart.pk,
+                "product": ProductFactory().pk,
+                "quantity": 1,
+            }
+        )
+        assert not form.is_valid()
+        assert form.errors.as_data()["cart"][0].code == "cart_line_limit"
+
     def test_cart_info_display(self, cart_item_admin):
         user = UserAccountFactory()
         cart = CartFactory(user=user)

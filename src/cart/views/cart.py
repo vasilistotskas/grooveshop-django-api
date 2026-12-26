@@ -246,6 +246,7 @@ class CartViewSet(BaseModelViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["cart"] = self.cart_service.cart
+        context["merge_warning"] = self.cart_service.merge_warning
         return context
 
     def create(self, request, *args, **kwargs):
@@ -261,14 +262,7 @@ class CartViewSet(BaseModelViewSet):
         cart = self.cart_service.cart or self.cart_service.get_or_create_cart()
         if not cart:
             return self._cart_not_found()
-        # Re-load through for_detail() so the items are prefetched and the
-        # totals are annotated: the cart_service returns a bare row whose
-        # total_* properties would otherwise re-run get_items() several
-        # times and the nested items serializer would N+1 per line (G0081).
-        cart = CartService.load_for_detail(cart)
-        response_serializer_class = self.get_response_serializer()
-        response_serializer = response_serializer_class(cart)
-        return Response(response_serializer.data, status=status.HTTP_200_OK)
+        return self._cart_detail_response(cart)
 
     def update(self, request, *args, **kwargs):
         cart = self.cart_service.get_or_create_cart()

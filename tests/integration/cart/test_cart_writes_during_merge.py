@@ -248,6 +248,24 @@ def test_emptying_a_cart_that_was_joined_is_not_reported_done(
     assert _units() == {(own_cart.pk, product.pk): 3}
 
 
+def test_an_add_waiting_for_a_merge_sees_the_last_place_taken(
+    settings, during_a_merge, own_cart, product
+):
+    settings.CART_MAX_LINES = 1
+    extra = ProductFactory(num_images=0, num_reviews=0, stock=10, active=True)
+    response = during_a_merge(
+        lambda: _as_owner(own_cart).post(
+            reverse("cart-item-list"),
+            {"product": extra.pk, "quantity": 1},
+            format="json",
+        )
+    )
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert response.json()["code"] == "cart_line_limit"
+    assert _units() == {(own_cart.pk, product.pk): 2}
+
+
 def test_an_add_waits_for_the_merge_that_brings_the_product(
     during_a_merge, own_cart, product
 ):

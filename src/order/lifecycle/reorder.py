@@ -6,6 +6,7 @@ from typing import Any
 
 from django.db import transaction
 
+from cart.limits import require_new_line
 from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
 from order.checkout.attribution import (
@@ -96,6 +97,10 @@ class OrderReorder:
             if to_add == 0:
                 continue
 
+            # A capacity refusal rolls the whole reorder back, including
+            # any earlier increments, so it is safe to try again.
+            if existing is None:
+                require_new_line(cart)
             if not captured:
                 CartAttributionService.capture(cart, touch)
                 captured = True

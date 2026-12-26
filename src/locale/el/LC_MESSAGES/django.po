@@ -1478,8 +1478,8 @@ msgstr "Ένα ρεαλιστικό παράδειγμα αριθμού κινη
 msgid "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
 msgstr "Η απόδειξη δεν φέρει φορολογικά στοιχεία αγοραστή. Διαγράψτε τα ή κάντε το παραστατικό τιμολόγιο."
 
-msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
-msgstr "Η απόδειξη μιας παραγγελίας με courier ή locker πρέπει να φέρει τη διακίνηση των αγαθών και να εκδίδεται πριν παραλάβει ο μεταφορέας το δέμα. Μέχρι να οριστεί ο τόπος φόρτωσης, οι αποδείξεις εκδίδονται όταν αποστέλλεται η παραγγελία, χωρίς αυτήν. Συμπληρώστε τα MYDATA_LOADING_POSTAL_CODE και MYDATA_LOADING_CITY (και την οδό)."
+msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in its street, number, postcode and city."
+msgstr "Η απόδειξη μιας παραγγελίας με courier ή θυρίδα πρέπει να δηλώνει τη διακίνηση των αγαθών και να εκδίδεται πριν παραλάβει ο courier το δέμα. Μέχρι να οριστεί ο τόπος φόρτωσης, οι αποδείξεις εκδίδονται όταν φεύγει η παραγγελία, χωρίς αυτήν. Συμπληρώστε την οδό, τον αριθμό, τον ταχυδρομικό κώδικα και την πόλη του."
 
 msgid "A refund by lines is worth what its lines are worth: do not give an amount with them."
 msgstr "Η επιστροφή ανά γραμμή αξίζει όσο οι γραμμές της: μην δίνετε ποσό μαζί τους."
@@ -2366,38 +2366,38 @@ msgstr "Προσιτό (€20-€50)"
 msgid "After"
 msgstr "Μετά"
 
-msgid "After how many days a contact message or feedback is deleted for good, with its files. A lower number deletes the older ones the next night; 0 keeps them for ever."
-msgstr "Μετά από πόσες ημέρες διαγράφεται οριστικά ένα μήνυμα επικοινωνίας ή ένα Feedback, μαζί με τα αρχεία του. Μικρότερος αριθμός διαγράφει τα παλαιότερα το επόμενο βράδυ· το 0 τα κρατά για πάντα."
+msgid "After how many days a contact message or feedback is deleted for good, with its files. A lower number deletes the older ones the next night; 0 keeps them for ever. The copy that arrived in your own inbox is not deleted."
+msgstr "Μετά από πόσες ημέρες διαγράφεται οριστικά ένα μήνυμα επικοινωνίας ή ένα Feedback, μαζί με τα αρχεία του. Μικρότερος αριθμός διαγράφει τα παλαιότερα το επόμενο βράδυ· το 0 τα κρατά για πάντα. Το αντίγραφο που ήρθε στο δικό σας email δεν διαγράφεται."
 
-msgid "After how many days a file sent with a contact message is deleted, while the message and the file's name stay. 0 keeps the files as long as their message."
-msgstr "Μετά από πόσες ημέρες διαγράφεται ένα αρχείο που στάλθηκε με μήνυμα επικοινωνίας, ενώ το μήνυμα και το όνομα του αρχείου μένουν. Το 0 κρατά τα αρχεία όσο και το μήνυμά τους."
+msgid "After how many days a file sent with a contact message is deleted for good, while the message and the file's name stay. A lower number deletes the older ones the next night, so raise it if you must keep such files longer; 0 keeps them as long as their message."
+msgstr "Μετά από πόσες ημέρες διαγράφεται οριστικά ένα αρχείο που στάλθηκε με μήνυμα επικοινωνίας, ενώ το μήνυμα και το όνομα του αρχείου μένουν. Μικρότερος αριθμός διαγράφει τα παλαιότερα το επόμενο βράδυ, γι' αυτό αυξήστε τον αν πρέπει να κρατάτε τέτοια αρχεία περισσότερο· το 0 τα κρατά όσο και το μήνυμά τους."
 
-msgid "After how many days a line of the email log, which email went to whom, is deleted. Keep at least 30, or an address can get more reminders than it should; 0 keeps the log for ever."
-msgstr "Μετά από πόσες ημέρες διαγράφεται μια γραμμή από το αρχείο των email, ποιο email πήγε σε ποιον. Κρατήστε τουλάχιστον 30, αλλιώς μια διεύθυνση μπορεί να πάρει περισσότερες υπενθυμίσεις από όσες πρέπει· το 0 κρατά το αρχείο για πάντα."
+msgid "After how many days a line of the email log is deleted for good. It says which email went to whom, with a masked address and never the text of the email. A lower number deletes the older ones the next night; 0 keeps the log for ever. Keep at least 30, or an address can get more reminders than it should."
+msgstr "Μετά από πόσες ημέρες διαγράφεται οριστικά μια γραμμή από το αρχείο των email. Λέει ποιο email πήγε σε ποιον, με κρυμμένη τη διεύθυνση και ποτέ το κείμενο του email. Μικρότερος αριθμός διαγράφει τις παλαιότερες το επόμενο βράδυ· το 0 κρατά το αρχείο για πάντα. Κρατήστε τουλάχιστον 30, αλλιώς μια διεύθυνση μπορεί να πάρει περισσότερες υπενθυμίσεις από όσες πρέπει."
 
-msgid "After how many days a new gift card expires; cards already issued keep their date. The law asks for at least five years, which is 1825 days; 0 means it never expires."
-msgstr "Μετά από πόσες ημέρες λήγει μια νέα δωροκάρτα· όσες έχουν εκδοθεί κρατούν την ημερομηνία τους. Ο νόμος ζητά τουλάχιστον πέντε χρόνια, δηλαδή 1825 ημέρες· 0 σημαίνει ότι δεν λήγει ποτέ."
+msgid "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
+msgstr "Μετά από πόσες ημέρες λήγει μια νέα δωροκάρτα· όσες έχουν εκδοθεί κρατούν την ημερομηνία τους. Οι 1825 ημέρες είναι πέντε χρόνια· 0 σημαίνει ότι δεν λήγει ποτέ."
 
 msgid "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 msgstr "Μετά από πόσες ημέρες λήγουν οι πόντοι που κερδήθηκαν από παραγγελία· 0 σημαίνει ποτέ. Μικρότερος αριθμός μπορεί να λήξει πόντους που έχουν ήδη οι πελάτες, το επόμενο βράδυ."
 
-msgid "After how many days the record of who added, changed or deleted what is deleted, with the changes made by AI apps. 0 keeps it for ever."
-msgstr "Μετά από πόσες ημέρες διαγράφεται η καταγραφή του ποιος πρόσθεσε, άλλαξε ή διέγραψε τι, μαζί με τις αλλαγές από εφαρμογές AI. Το 0 την κρατά για πάντα."
+msgid "After how many days the record of who added, changed or deleted what is deleted for good, with the changes made by AI apps. A lower number deletes the older ones the next night; 0 keeps the record for ever."
+msgstr "Μετά από πόσες ημέρες διαγράφεται οριστικά η καταγραφή του ποιος πρόσθεσε, άλλαξε ή διέγραψε τι, μαζί με τις αλλαγές από εφαρμογές AI. Μικρότερος αριθμός διαγράφει τις παλαιότερες το επόμενο βράδυ· το 0 την κρατά για πάντα."
 
-msgid "After how many days without a change an empty guest cart is deleted. Nobody sees a difference: it only keeps the table small."
-msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται ένα άδειο καλάθι επισκέπτη. Κανείς δεν βλέπει διαφορά: απλώς κρατά μικρό τον πίνακα."
+msgid "After how many days without a change an empty guest cart is deleted, at least 1. Nobody sees a difference: it only keeps the table small."
+msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται ένα άδειο καλάθι επισκέπτη, τουλάχιστον 1. Κανείς δεν βλέπει διαφορά: απλώς κρατά μικρό τον πίνακα."
 
-msgid "After how many days without a change the cart of a visitor without an account is deleted. Your privacy policy states this number."
-msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται το καλάθι ενός επισκέπτη χωρίς λογαριασμό. Τον αριθμό αυτό τον γράφει η πολιτική απορρήτου σας."
+msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1; 0 deletes them all the next night. While checkout reminders are on, your privacy policy states this number."
+msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται το καλάθι ενός επισκέπτη χωρίς λογαριασμό. Τουλάχιστον 1· με 0 διαγράφονται όλα το επόμενο βράδυ. Όσο οι υπενθυμίσεις αγοράς είναι ενεργές, τον αριθμό αυτό τον γράφει η πολιτική απορρήτου σας."
 
-msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out; 0 turns the mark off."
-msgstr "Μετά από πόσες ημέρες χωρίς παράδοση μια παραγγελία σημειώνεται προς παρακολούθηση, στον Πίνακα ελέγχου και στη λίστα παραγγελιών. Οι απλήρωτες online παραγγελίες δεν μετρούν· το 0 το κλείνει."
+msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
+msgstr "Μετά από πόσες ημέρες χωρίς παράδοση μια παραγγελία σημειώνεται προς παρακολούθηση, στον Πίνακα ελέγχου και στη λίστα παραγγελιών. Οι απλήρωτες online παραγγελίες δεν μετρούν. Με 0 καμία δεν σημειώνεται για τις ημέρες της· όποια έχει ακυρωμένο δέμα BOX NOW σημειώνεται πάντα."
 
 msgid "After how many days without signing in a customer who has bought from you gets the “We miss you” email. A lower number writes to more customers; the email itself is turned off in Emails."
 msgstr "Μετά από πόσες ημέρες χωρίς σύνδεση παίρνει το email «Μας λείψατε» ένας πελάτης που έχει αγοράσει από εσάς. Μικρότερος αριθμός σημαίνει περισσότερους παραλήπτες· το ίδιο το email κλείνει από τη σελίδα Email."
 
-msgid "After how many hours without a change a cart is shown as abandoned in the Carts list. It sends no email and deletes nothing."
-msgstr "Μετά από πόσες ώρες χωρίς αλλαγή ένα καλάθι φαίνεται ως εγκαταλελειμμένο στη λίστα Καλάθια. Δεν στέλνει email και δεν διαγράφει τίποτα."
+msgid "After how many hours without a change a cart is listed with the abandoned carts, in the Carts list. It sends no email and deletes nothing."
+msgstr "Μετά από πόσες ώρες χωρίς αλλαγή ένα καλάθι μπαίνει στα εγκαταλελειμμένα, στη λίστα Καλάθια. Δεν στέλνει email και δεν διαγράφει τίποτα."
 
 msgid "After this a waiting proposal can no longer be applied."
 msgstr "Μετά από αυτό, μια πρόταση που περιμένει δεν μπορεί πλέον να εφαρμοστεί."
@@ -5764,9 +5764,6 @@ msgstr "Προεπιλεγμένη Γλώσσα"
 msgid "Default Subscription"
 msgstr "Προεπιλεγμένη συνδρομή"
 
-msgid "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: 5 years); empty means never expires"
-msgstr "Προεπιλογή: GIFT_CARD_VALIDITY_DAYS μετά την έκδοση (ελληνική νομοθεσία: 5 έτη)· κενό σημαίνει ότι δεν λήγει ποτέ"
-
 msgid "Deferred dispatch"
 msgstr "Αναβληθείσα αποστολή"
 
@@ -6336,8 +6333,8 @@ msgstr "Κάθε όρος που δεν μεταφράζεται μπορεί ν
 msgid "Each never-translate term must be text."
 msgstr "Κάθε όρος που δεν μεταφράζεται πρέπει να είναι κείμενο."
 
-msgid "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted advertising cookies, and only after the platform has linked your Google Ads account."
-msgstr "Κάθε πληρωμένη παραγγελία δηλώνεται και από το ίδιο το κατάστημα, ώστε να μη χάνεται από πρόγραμμα αποκλεισμού ή κλειστή καρτέλα. Μόνο για πελάτες που δέχτηκαν τα cookies διαφήμισης, και μόνο αφού η πλατφόρμα συνδέσει τον λογαριασμό σας στο Google Ads."
+msgid "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted advertising cookies. First add the email shown in the Store Profile as a user of your Google Ads account, and wait until the platform has linked it."
+msgstr "Κάθε πληρωμένη παραγγελία δηλώνεται και από το ίδιο το κατάστημα, ώστε να μη χάνεται από πρόγραμμα αποκλεισμού ή κλειστή καρτέλα. Μόνο για πελάτες που δέχτηκαν τα cookies διαφήμισης. Πρώτα προσθέστε το email που δείχνει το Προφίλ καταστήματος ως χρήστη στον λογαριασμό σας στο Google Ads, και περιμένετε να τον συνδέσει η πλατφόρμα."
 
 msgid "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted analytics cookies, and only with the measurement ID and API secret in the Store Profile."
 msgstr "Κάθε πληρωμένη παραγγελία δηλώνεται και από το ίδιο το κατάστημα, ώστε να μη χάνεται από πρόγραμμα αποκλεισμού ή κλειστή καρτέλα. Μόνο για πελάτες που δέχτηκαν τα cookies στατιστικών, και μόνο με αναγνωριστικό μέτρησης και μυστικό API στο Προφίλ καταστήματος."
@@ -6542,6 +6539,9 @@ msgstr "Κενό όταν δεν ήρθε απάντηση HTTP."
 
 msgid "Empty when only its end was reported."
 msgstr "Κενό όταν αναφέρθηκε μόνο το τέλος της."
+
+msgid "Empty when the card is issued: set from the store setting “How long a gift card lasts”. Empty on an issued card: never expires."
+msgstr "Αν μείνει κενό κατά την έκδοση, ορίζεται από τη ρύθμιση «Διάρκεια δωροκάρτας». Κενό σε κάρτα που έχει εκδοθεί σημαίνει ότι δεν λήγει ποτέ."
 
 msgid "Empty while this is the current price."
 msgstr "Κενό όσο αυτή είναι η τρέχουσα τιμή."
@@ -8428,8 +8428,8 @@ msgstr "Για πάντα"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "Για παράδειγμα ατομική επιχείρηση, ΟΕ, ΙΚΕ ή ΑΕ. Ο νόμος τη ζητά στο κατάστημα."
 
-msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more."
-msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους."
+msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to."
+msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε."
 
 msgid "For how many quizzes one customer earns points in a day. 0 rewards none."
 msgstr "Για πόσα κουίζ κερδίζει πόντους ένας πελάτης μέσα σε μία ημέρα. Με 0 δεν ανταμείβεται κανένα."
@@ -9568,8 +9568,8 @@ msgstr "Πώς λειτουργεί"
 msgid "How long a change proposed by a team member's AI app waits for somebody to confirm it in AI Changes. From 10 to 10080, which is a week; then it expires and the app must ask again."
 msgstr "Πόση ώρα περιμένει μια αλλαγή που προτείνει η εφαρμογή AI ενός μέλους της ομάδας σας μέχρι να την επιβεβαιώσει κάποιος στις Αλλαγές AI. Από 10 έως 10080, δηλαδή μία εβδομάδα· μετά λήγει και η εφαρμογή πρέπει να τη ζητήσει ξανά."
 
-msgid "How long a customer has to pay an online order, and how long its stock is kept meanwhile. From 30 to 1092; then the order is canceled and the stock is free again."
-msgstr "Πόση ώρα έχει ο πελάτης για να πληρώσει μια online παραγγελία, και πόσο κρατιέται στο μεταξύ το απόθεμά της. Από 30 έως 1092· μετά η παραγγελία ακυρώνεται και το απόθεμα ελευθερώνεται."
+msgid "How long a customer has to pay an online order, and how long its stock is kept meanwhile; then the order is canceled and the stock is free again. From 30 to 1092. It never exceeds the longest time to pay; raise that one first."
+msgstr "Πόση ώρα έχει ο πελάτης για να πληρώσει μια online παραγγελία, και πόσο κρατιέται στο μεταξύ το απόθεμά της· μετά η παραγγελία ακυρώνεται και το απόθεμα ελευθερώνεται. Από 30 έως 1092. Δεν ξεπερνά τον «Μέγιστο χρόνο πληρωμής»· αυξήστε πρώτα εκείνον."
 
 msgid "How long a gift card lasts"
 msgstr "Διάρκεια δωροκάρτας"
@@ -9595,11 +9595,11 @@ msgstr "Πόση ώρα περιμένει το κατάστημα απάντη�
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
 
-msgid "How many days after delivery a customer can return a product, up to 365. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
-msgstr "Πόσες ημέρες μετά την παράδοση μπορεί ο πελάτης να επιστρέψει ένα προϊόν, έως 365. Πάνω από 14 μεγαλώνει και η νόμιμη προθεσμία υπαναχώρησης, μόνο για τις παραγγελίες που γίνονται από εκεί και πέρα· με 0 δεν δηλώνεται διάστημα, και ισχύουν πάντα οι 14 ημέρες του νόμου."
+msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
+msgstr "Πόσες ημέρες μετά την παράδοση μπορεί ο πελάτης να επιστρέψει ένα προϊόν, έως 365· να συμφωνεί με το κείμενο της σελίδας επιστροφών, γιατί αυτόν τον αριθμό μαθαίνει η Google. Πάνω από 14 μεγαλώνει και η νόμιμη προθεσμία υπαναχώρησης, μόνο για τις παραγγελίες που γίνονται από εκεί και πέρα· με 0 δεν δηλώνεται διάστημα, και ισχύουν πάντα οι 14 ημέρες του νόμου."
 
-msgid "How many days after delivery a customer gets one email asking them to review what they bought, up to 365. 0 sends none; customers who opted out of marketing email never get it."
-msgstr "Πόσες ημέρες μετά την παράδοση παίρνει ο πελάτης ένα email που του ζητά να αξιολογήσει όσα αγόρασε, έως 365. Με 0 δεν φεύγει κανένα· όσοι δεν θέλουν διαφημιστικά email δεν το παίρνουν ποτέ."
+msgid "How many days after delivery a customer gets one email asking them to review what they bought, up to 365. 0 sends none; customers who opted out of marketing email never get it, and nobody does while product reviews are off."
+msgstr "Πόσες ημέρες μετά την παράδοση παίρνει ο πελάτης ένα email που του ζητά να αξιολογήσει όσα αγόρασε, έως 365. Με 0 δεν φεύγει κανένα· όποιος αρνήθηκε τα διαφημιστικά email δεν το παίρνει ποτέ, και κανείς δεν το παίρνει όσο οι κριτικές προϊόντων είναι ανενεργές."
 
 msgid "How many days before a gift card expires its holder gets one email about it. 0 sends none."
 msgstr "Πόσες ημέρες πριν λήξει μια δωροκάρτα παίρνει ο κάτοχός της ένα email γι' αυτό. Με 0 δεν φεύγει κανένα."
@@ -9607,8 +9607,8 @@ msgstr "Πόσες ημέρες πριν λήξει μια δωροκάρτα π
 msgid "How many files one contact message can carry, from 1 to 20. More than that are refused."
 msgstr "Πόσα αρχεία χωράει ένα μήνυμα επικοινωνίας, από 1 έως 20. Τα παραπάνω δεν γίνονται δεκτά."
 
-msgid "How many hours after leaving the checkout a shopper gets an email about their cart: [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before; only past customers and guests who asked for it get them."
-msgstr "Πόσες ώρες αφού φύγει κάποιος από την ολοκλήρωση αγοράς παίρνει email για το καλάθι του: το [1, 24] στέλνει ένα μετά από μία ώρα και ένα μετά από μία ημέρα, και το [] κανένα. Έως πέντε αριθμοί από 1 έως 168, ο καθένας μεγαλύτερος από τον προηγούμενο· τα παίρνουν μόνο παλιοί πελάτες και επισκέπτες που το ζήτησαν."
+msgid "How many hours after leaving the checkout a shopper gets an email about their abandoned cart: [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before. Only past customers and guests who asked for it get them, never somebody who opted out of marketing email. A guest is first sent an email that says so, and the first reminder waits about 12 hours after it; a reminder you add later does not reach a guest already told."
+msgstr "Πόσες ώρες αφού φύγει κάποιος από την ολοκλήρωση αγοράς παίρνει email για το καλάθι του (εγκαταλελειμμένα καλάθια): το [1, 24] στέλνει ένα μετά από μία ώρα και ένα μετά από μία ημέρα, και το [] κανένα. Έως πέντε αριθμοί από 1 έως 168, ο καθένας μεγαλύτερος από τον προηγούμενο. Τα παίρνουν μόνο παλιοί πελάτες και επισκέπτες που το ζήτησαν, ποτέ όποιος αρνήθηκε τα διαφημιστικά email. Ο επισκέπτης παίρνει πρώτα ένα email που τον ενημερώνει, και η πρώτη υπενθύμιση περιμένει περίπου 12 ώρες μετά από αυτό· μια υπενθύμιση που προσθέτετε αργότερα δεν πηγαίνει σε επισκέπτη που έχει ήδη ενημερωθεί."
 
 msgid "How many online orders one customer can have waiting for payment at the same time, since each one keeps stock. Past it they must pay or cancel one, or choose another way to pay; 0 means no limit."
 msgstr "Πόσες online παραγγελίες που περιμένουν πληρωμή μπορεί να έχει ταυτόχρονα ένας πελάτης, αφού η καθεμία κρατά απόθεμα. Πάνω από αυτό πρέπει να πληρώσει ή να ακυρώσει μία, ή να διαλέξει άλλον τρόπο πληρωμής· 0 σημαίνει χωρίς όριο."
@@ -10616,6 +10616,9 @@ msgstr "Γλώσσες"
 msgid "Languages must be an object keyed by language code."
 msgstr "Οι γλώσσες πρέπει να είναι αντικείμενο με κλειδί τον κωδικό γλώσσας."
 
+msgid "Languages of the store"
+msgstr "Γλώσσες του καταστήματος"
+
 msgid "Large locker"
 msgstr "Μεγάλη θυρίδα"
 
@@ -10846,14 +10849,14 @@ msgstr "Επιτρέπει στις πλατφόρμες AI πρακτόρων �
 msgid "Lets AI shopping assistants see your products and place orders for a customer. Off, the store's own chat assistant and the product lists for Google, Meta and TikTok stop too; your plan must include it."
 msgstr "Οι βοηθοί αγορών AI βλέπουν τα προϊόντα σας και παραγγέλνουν για λογαριασμό ενός πελάτη. Όταν είναι ανενεργό, σταματούν και ο βοηθός συνομιλίας του καταστήματος και οι λίστες προϊόντων για Google, Meta και TikTok· πρέπει να το περιλαμβάνει και το πλάνο σας."
 
-msgid "Lets a customer ask for an invoice instead of a receipt, giving a VAT number, company name, tax office and activity. Off, every order gets a receipt."
-msgstr "Ο πελάτης μπορεί να ζητήσει τιμολόγιο αντί για απόδειξη, δίνοντας ΑΦΜ, επωνυμία, ΔΟΥ και δραστηριότητα. Όταν είναι ανενεργό, κάθε παραγγελία παίρνει απόδειξη."
+msgid "Lets a customer ask for an invoice instead of a receipt, giving a VAT number, company name, tax office and activity. The platform does not issue invoices: you issue them in AADE's timologio or with your provider. Off, every order gets a receipt."
+msgstr "Ο πελάτης μπορεί να ζητήσει τιμολόγιο αντί για απόδειξη, δίνοντας ΑΦΜ, επωνυμία, ΔΟΥ και δραστηριότητα. Τα τιμολόγια δεν εκδίδονται από την πλατφόρμα: τα εκδίδετε εσείς στο timologio της ΑΑΔΕ ή στον πάροχό σας. Όταν είναι ανενεργό, κάθε παραγγελία παίρνει απόδειξη."
 
 msgid "Lets a visitor ask for an email when a product is back in stock or its price drops. Off, nobody can ask and no such email is sent."
 msgstr "Ο επισκέπτης ζητά email όταν ένα προϊόν ξαναμπεί σε απόθεμα ή πέσει η τιμή του. Όταν είναι ανενεργό, κανείς δεν μπορεί να το ζητήσει και δεν φεύγει τέτοιο email."
 
-msgid "Lets anybody attach files to a message on the contact form. Only your team can open them, from the message in the admin."
-msgstr "Όποιος στέλνει μήνυμα από τη φόρμα επικοινωνίας μπορεί να επισυνάψει αρχεία. Τα ανοίγει μόνο η ομάδα σας, από το μήνυμα στο διαχειριστικό."
+msgid "Lets anybody, without signing in, attach files to a message on the contact form. The files get no public address: only your team can open them, from the message in the admin."
+msgstr "Οποιοσδήποτε, χωρίς σύνδεση, μπορεί να επισυνάψει αρχεία στο μήνυμα της φόρμας επικοινωνίας. Τα αρχεία δεν έχουν δημόσια διεύθυνση: τα ανοίγει μόνο η ομάδα σας, από το μήνυμα στο διαχειριστικό."
 
 msgid "Lets customers buy gift cards and pay with them. Off, they can do neither and no card expires meanwhile; your plan must include them too."
 msgstr "Οι πελάτες αγοράζουν δωροκάρτες και πληρώνουν με αυτές. Όταν είναι ανενεργό, δεν γίνεται τίποτα από τα δύο και καμία κάρτα δεν λήγει στο μεταξύ· πρέπει να τις περιλαμβάνει και το πλάνο σας."
@@ -11372,13 +11375,6 @@ msgstr "Τύπος MIME του πεδίου data (αναμενόμενος: 'app
 msgid "MPN"
 msgstr "MPN"
 
-msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
-msgstr "Το MYDATA_ENVIRONMENT πρέπει να είναι 'dev' (το δοκιμαστικό περιβάλλον της ΑΑΔΕ) ή 'prod'. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
-
-#, python-format
-msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
-msgstr "Το MYDATA_REQUEST_TIMEOUT_SECONDS πρέπει να είναι από 1 έως %(most)s. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
-
 msgid "Machine-readable reason, e.g. gift_card_invalid"
 msgstr "Αιτία σε μηχαναγνώσιμη μορφή, π.χ. gift_card_invalid"
 
@@ -11652,8 +11648,8 @@ msgstr "Μέλος"
 msgid "Members"
 msgstr "Μέλη"
 
-msgid "Members of your team can connect an AI app such as Claude or ChatGPT to the store, each with what their role allows. What the app reads, customers' details too, goes to the company behind it; off, every connected app is refused at once."
-msgstr "Τα μέλη της ομάδας σας συνδέουν μια εφαρμογή AI, όπως το Claude ή το ChatGPT, με το κατάστημα, καθένας με όσα επιτρέπει ο ρόλος του. Ό,τι διαβάζει η εφαρμογή, και στοιχεία πελατών, πηγαίνει στην εταιρεία της· όταν το κλείσετε, όλες οι συνδεδεμένες εφαρμογές μπλοκάρονται αμέσως."
+msgid "Members of your team can connect an AI app such as Claude or ChatGPT to the store, each with what their role allows: orders, products, customers, reviews, messages and, by role, sales and profit. What the app reads goes to the company behind it; off, every connected app is refused at its next request."
+msgstr "Τα μέλη της ομάδας σας συνδέουν μια εφαρμογή AI, όπως το Claude ή το ChatGPT, με το κατάστημα, καθένας με όσα επιτρέπει ο ρόλος του: παραγγελίες, προϊόντα, πελάτες, κριτικές, μηνύματα και, ανάλογα με τον ρόλο, πωλήσεις και κέρδος. Ό,τι διαβάζει η εφαρμογή πηγαίνει στην εταιρεία της· όταν το κλείσετε, κάθε συνδεδεμένη εφαρμογή μπλοκάρεται στο επόμενο αίτημά της."
 
 msgid "Memberships"
 msgstr "Συμμετοχές"
@@ -12333,6 +12329,9 @@ msgstr "Κανένα email δεν ταιριάζει."
 msgid "No email: the order was never confirmed, so its customer was not told about it."
 msgstr "Χωρίς email: η παραγγελία δεν επιβεβαιώθηκε ποτέ, οπότε ο πελάτης δεν είχε ενημερωθεί για αυτή."
 
+msgid "No end date"
+msgstr "Χωρίς ημερομηνία λήξης"
+
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "Δεν απέμεινε υπόλοιπο δωροκάρτας ή πόντοι Loyalty προς επιστροφή για αυτή την παραγγελία."
 
@@ -12925,8 +12924,8 @@ msgstr "Στη λίστα παραλαβής %(no)s"
 msgid "On sale"
 msgstr "Σε πώληση"
 
-msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
-msgstr "Μία φορά την εβδομάδα διαγράφει τις ανεβασμένες εικόνες που δεν χρησιμοποιεί κανένα προϊόν, κείμενο ή σελίδα εδώ και 60 ημέρες· δεν επαναφέρονται. Όταν είναι ανενεργό, δεν διαγράφεται τίποτα."
+msgid "Once a week, deletes the uploaded pictures that nothing has used for 60 days; they cannot be brought back. A picture in the image library, in a text, or in a page or an older version of it counts as used. The 60 days count while this is off too, so the first check can delete at once. Off, nothing is deleted."
+msgstr "Μία φορά την εβδομάδα διαγράφει τις ανεβασμένες εικόνες που δεν χρησιμοποιεί τίποτα εδώ και 60 ημέρες· δεν επαναφέρονται. Μια εικόνα στη βιβλιοθήκη εικόνων, σε κείμενο, σε σελίδα ή σε παλαιότερη έκδοσή της θεωρείται ότι χρησιμοποιείται. Οι 60 ημέρες μετρούν και όσο είναι ανενεργό, οπότε ο πρώτος έλεγχος μπορεί να διαγράψει αμέσως. Όταν είναι ανενεργό, δεν διαγράφεται τίποτα."
 
 msgid "Once your store is active again, open the campaign and press Continue."
 msgstr "Όταν το κατάστημά σας είναι ξανά ενεργό, ανοίξτε την καμπάνια και πατήστε Συνέχεια."
@@ -17679,9 +17678,6 @@ msgstr "Κλειδί συνεδρίας"
 msgid "Sessions"
 msgstr "Συνεδρίες"
 
-msgid "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
-msgstr "Ορίστε το MYDATA_ENVIRONMENT σε 'prod' όταν είστε έτοιμοι."
-
 msgid "Set ``Locker External ID`` to ``4`` for stage testing per BoxNow's onboarding email."
 msgstr "Ορίστε το ``Locker External ID`` σε ``4`` για δοκιμές στο stage σύμφωνα με το email onboarding της BoxNow."
 
@@ -17763,6 +17759,10 @@ msgstr "Ορίζεται όταν το αίτημα voucher δεν στάλθη�
 
 msgid "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
 msgstr "Ορίζεται όσο το βιβλίο πληρωμών κρατά περισσότερα χρήματα για την παραγγελία από την αξία της (ο πελάτης πλήρωσε δύο φορές). Σβήνει όταν οι επιστροφές το επαναφέρουν. Τίποτα δεν επιστρέφεται αυτόματα."
+
+#, python-format
+msgid "Set “%(setting)s” to “%(real)s” when you are ready."
+msgstr "Βάλτε τη ρύθμιση «%(setting)s» στο «%(real)s» όταν είστε έτοιμοι."
 
 msgid "Sets the stock whatever was sold"
 msgstr "Ορίζει το απόθεμα ό,τι κι αν πουλήθηκε"
@@ -19461,6 +19461,9 @@ msgstr "Ο πάροχος AI που χρησιμοποιείται από τον
 msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
 msgstr "Ο πάροχος AI, το μοντέλο, το κλειδί API και η προσπάθεια συλλογισμού που χρησιμοποιούν ο βοηθός συνομιλίας του καταστήματος και τα εργαλεία AI του Page Builder, και το μηνιαίο όριο tokens που τηρούν. Αδειάστε τον πάροχο, το μοντέλο και την προσπάθεια συλλογισμού για να απενεργοποιήσετε τις λειτουργίες AI· το αποθηκευμένο κλειδί αφαιρείται μαζί τους. Δεν υπάρχει εναλλακτική ρύθμιση της πλατφόρμας. Ένα αποθηκευμένο κλειδί δεν εμφανίζεται ποτέ ξανά."
 
+msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
+msgstr "Τα πεδία Cloudflare αφορούν μόνο κατάστημα με δικό του domain σε δικό του λογαριασμό Cloudflare. Αφήστε τα κενά αν χρησιμοποιείτε hostname της πλατφόρμας."
+
 msgid "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
 msgstr "Το αναγνωριστικό πελάτη GA όπως το χρησιμοποιεί η ετικέτα: δύο αριθμοί ενωμένοι με τελεία, π.χ. ``1234567890.1234567890`` (το cookie ``_ga`` χωρίς το πρόθεμα ``GA1.1.``)."
 
@@ -20447,8 +20450,8 @@ msgstr "Η επιστροφή του καθολικού που παρήγαγε 
 msgid "The ledger refund this document credits. One document per refund; empty for the settlement of a closed order."
 msgstr "Η επιστροφή του καθολικού που πιστώνει αυτό το παραστατικό. Ένα παραστατικό ανά επιστροφή· κενό για τον συμψηφισμό κλειστής παραγγελίας."
 
-msgid "The legal ground that frees your business from a fiscal device (ΦΗΜ), with the accountant who confirmed it and the date. While it is empty, no receipt for a real order is issued."
-msgstr "Η νομική βάση που απαλλάσσει την επιχείρησή σας από φορολογικό μηχανισμό (ΦΗΜ), με τον λογιστή που τη βεβαίωσε και την ημερομηνία. Όσο είναι κενό, δεν εκδίδεται καμία απόδειξη για πραγματική παραγγελία."
+msgid "The legal ground that frees your business from a fiscal device (ΦΗΜ), with the accountant who confirmed it and the date. Online sales are not exempt as such. Your accountant must also confirm that issuing through the platform is still allowed. While it is empty, no receipt for a real order is issued."
+msgstr "Η νομική βάση που απαλλάσσει την επιχείρησή σας από φορολογικό μηχανισμό (ΦΗΜ), με τον λογιστή που τη βεβαίωσε και την ημερομηνία. Οι online πωλήσεις δεν απαλλάσσονται από μόνες τους. Ο λογιστής σας να βεβαιώσει και ότι επιτρέπεται ακόμη η έκδοση μέσω της πλατφόρμας. Όσο είναι κενό, δεν εκδίδεται καμία απόδειξη για πραγματική παραγγελία."
 
 msgid "The legal obligation the retention rests on."
 msgstr "Η νομική υποχρέωση στην οποία βασίζεται η διατήρηση."
@@ -20509,11 +20512,11 @@ msgstr "Ο κωδικός BOX NOW του locker, ακριβώς."
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email):"
 
-msgid "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; the width and height are the picture's own, in pixels."
-msgstr "Τα λογότυπα ενός προγράμματος της ΕΕ ή του ΕΣΠΑ στην κορυφή κάθε σελίδας, με σύνδεσμο στη σελίδα που το περιγράφει. Με enabled ίσο με false κρύβεται· το width και το height είναι οι διαστάσεις της εικόνας σε pixel."
+msgid "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; while it is true, the image, its description (alt) and the link are required. The width and height are the picture's own, in pixels."
+msgstr "Τα λογότυπα ενός προγράμματος της ΕΕ ή του ΕΣΠΑ στην κορυφή κάθε σελίδας, με σύνδεσμο στη σελίδα που το περιγράφει. Με enabled ίσο με false κρύβεται· με true χρειάζονται οπωσδήποτε η εικόνα, η περιγραφή της (alt) και ο σύνδεσμος. Το width και το height είναι οι διαστάσεις της εικόνας σε pixel."
 
-msgid "The longest an unpaid online order can keep its stock when the customer tries to pay again, counted from when it was placed. At least 31 and not less than the time to pay online; after it the customer orders again."
-msgstr "Το μέγιστο διάστημα που μια απλήρωτη online παραγγελία κρατά το απόθεμά της όταν ο πελάτης ξαναπροσπαθεί να πληρώσει, από τη στιγμή που έγινε. Τουλάχιστον 31 και όχι λιγότερο από τον χρόνο για online πληρωμή· μετά ο πελάτης παραγγέλνει ξανά."
+msgid "The longest an unpaid online order can keep its stock, counted from when it was placed, also when the customer tries to pay again; after it the customer orders again. From 31 to 1092, and not less than the time to pay online."
+msgstr "Το μέγιστο διάστημα που μια απλήρωτη online παραγγελία κρατά το απόθεμά της από τη στιγμή που έγινε, ακόμη κι όταν ο πελάτης ξαναπροσπαθεί να πληρώσει· μετά παραγγέλνει ξανά. Από 31 έως 1092, και όχι λιγότερο από τον χρόνο για online πληρωμή."
 
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "Ο μικρότερος αριθμός είναι το πρώτο μέρος. Ένα άρθρο που μπαίνει σε σειρά πηγαίνει τελευταίο. Η σειρά αλλάζει σύροντας τα άρθρα στη σελίδα της σειράς."
@@ -20633,8 +20636,8 @@ msgstr "Η νέα διεύθυνση της %(source)s θα ήταν υπερβ�
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "Τα πιο πρόσφατα δημοσιευμένα άρθρα με ολόκληρο το κείμενό τους, σε μία απάντηση, για το RSS feed του καταστήματος."
 
-msgid "The newsletter sign-up on the store and the subscriptions page in the customer's account. Off, both are hidden; the unsubscribe links in emails already sent keep working."
-msgstr "Η εγγραφή στο newsletter από το κατάστημα και η σελίδα συνδρομών στον λογαριασμό του πελάτη. Όταν είναι ανενεργό, κρύβονται και τα δύο· οι σύνδεσμοι απεγγραφής σε email που έχουν φύγει λειτουργούν πάντα."
+msgid "The newsletter sign-up on the store and the subscriptions page in the customer's account. Off, both are hidden and no campaign is sent; the unsubscribe links in emails already sent keep working."
+msgstr "Η εγγραφή στο newsletter από το κατάστημα και η σελίδα συνδρομών στον λογαριασμό του πελάτη. Όταν είναι ανενεργό, κρύβονται και τα δύο και δεν φεύγει καμία καμπάνια· οι σύνδεσμοι απεγγραφής σε email που έχουν φύγει λειτουργούν πάντα."
 
 msgid "The newsletter topic to subscribe to. The store's default when left out."
 msgstr "Το θέμα newsletter στο οποίο γίνεται η εγγραφή. Το προεπιλεγμένο του καταστήματος όταν παραλείπεται."
@@ -20927,14 +20930,15 @@ msgstr "Η πλατφόρμα άλλαξε τα νομικά της έγγραφ
 msgid "The platform has updated its legal text, and these pages wait for your review, because their text is yours in at least one language:"
 msgstr "Η πλατφόρμα ενημέρωσε το νομικό της κείμενο και αυτές οι σελίδες περιμένουν τον έλεγχό σας, επειδή σε μία τουλάχιστον γλώσσα το κείμενό τους είναι δικό σας:"
 
-msgid "The platform issues your retail receipts and credit documents and sends them to AADE. Off, you issue them yourself in your fiscal device or provider; agree it with your accountant before turning it on."
-msgstr "Η πλατφόρμα εκδίδει τις αποδείξεις λιανικής και τα πιστωτικά σας και τα στέλνει στην ΑΑΔΕ. Όταν είναι ανενεργό, τα εκδίδετε εσείς στην ταμειακή ή στον πάροχό σας· συμφωνήστε το με τον λογιστή σας πριν το ενεργοποιήσετε."
+msgid "The platform issues your retail receipts and credit documents and sends them to AADE. This is only for a business exempt from a fiscal device (ΦΗΜ), so agree it with your accountant first. The platform does not issue invoices: you issue them in AADE's timologio or with your provider. Off, you issue everything yourself."
+msgstr "Η πλατφόρμα εκδίδει τις αποδείξεις λιανικής και τα πιστωτικά σας και τα στέλνει στην ΑΑΔΕ. Επιτρέπεται μόνο σε επιχείρηση που απαλλάσσεται από φορολογικό μηχανισμό (ΦΗΜ), γι' αυτό συμφωνήστε το πρώτα με τον λογιστή σας. Τα τιμολόγια δεν εκδίδονται από την πλατφόρμα: τα εκδίδετε εσείς στο timologio της ΑΑΔΕ ή στον πάροχό σας. Όταν είναι ανενεργό, τα εκδίδετε όλα εσείς."
 
 msgid "The platform manages this text (legal, consent, cookie or error wording), so it cannot be changed here."
 msgstr "Αυτό το κείμενο διαχειρίζεται η πλατφόρμα (νομική διατύπωση, συναίνεση, cookies ή μηνύματα σφάλματος), οπότε δεν αλλάζει από εδώ."
 
-msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
-msgstr "Η πλατφόρμα μπορεί να εκδίδει αποδείξεις λιανικής μόνο για επιχείρηση που απαλλάσσεται από τον φορολογικό ηλεκτρονικό μηχανισμό (ΦΗΜ). Καταχωρίστε τη νομική βάση στο MYDATA_FHM_EXEMPTION_GROUND ή απενεργοποιήστε το MYDATA_ENABLED και εκδίδετε τις αποδείξεις από τον ΦΗΜ ή τον πάροχο ηλεκτρονικής τιμολόγησής σας."
+#, python-format
+msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in “%(ground)s”, or switch “%(mydata)s” off and issue receipts in your fiscal device or e-invoicing provider."
+msgstr "Η πλατφόρμα επιτρέπεται να εκδίδει αποδείξεις λιανικής μόνο για επιχείρηση που απαλλάσσεται από φορολογικό μηχανισμό (ΦΗΜ). Γράψτε τη νομική βάση στη ρύθμιση «%(ground)s», ή κλείστε τη ρύθμιση «%(mydata)s» και εκδίδετε τις αποδείξεις στην ταμειακή ή στον πάροχό σας."
 
 #, python-format
 msgid "The platform rewrote its own version of this document; the new text is below. A language whose text is yours was not changed automatically. Still without the new text: %(languages)s. There, replace your text with it, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
@@ -20955,8 +20959,8 @@ msgstr "Οι πόντοι που κερδίζει ένας πελάτης ότα
 msgid "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. Before turning it on, name the quiz in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers; 0 gives none."
 msgstr "Οι πόντοι που κερδίζει ένας πελάτης με επιβεβαιωμένο email όταν τελειώνει το κουίζ ενός άρθρου, μία φορά για το καθένα. Πριν το ενεργοποιήσετε, γράψτε το κουίζ στους όρους του Loyalty και, αν γράψατε δική σας πολιτική απορρήτου, προσθέστε την ενότητα που προτείνει η σελίδα της· με 0 δεν δίνονται."
 
-msgid "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides."
-msgstr "Οι πόντοι που κερδίζει ο φίλος που προσκλήθηκε, όταν ολοκληρωθεί η πρώτη του παραγγελία. Το 0 κλείνει τις προσκλήσεις και για τους δύο."
+msgid "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides: the store remembers who invited a visitor before they accept cookies, which is allowed only for a reward the visitor gets too."
+msgstr "Οι πόντοι που κερδίζει ο φίλος που προσκλήθηκε, όταν ολοκληρωθεί η πρώτη του παραγγελία. Το 0 κλείνει τις προσκλήσεις και για τους δύο: το κατάστημα θυμάται ποιος προσκάλεσε έναν επισκέπτη πριν αυτός δεχτεί cookies, και αυτό επιτρέπεται μόνο για ανταμοιβή που παίρνει και ο ίδιος."
 
 msgid "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 msgstr "Οι πόντοι που θα κέρδιζε ο συνδεδεμένος πελάτης ανά προϊόν, για κάθε προϊόν της λίστας που υπάρχει. Ένα προϊόν που δεν υπάρχει παραλείπεται."
@@ -21165,8 +21169,8 @@ msgstr "Ο λόγος που επιλέχθηκε από τη σταθερή λ�
 msgid "The receipt holds %(held)s of the %(owed)s this refund or chargeback would credit: no credit document can be issued for the rest."
 msgstr "Η απόδειξη κρατά %(held)s από τα %(owed)s που θα πιστωνόταν αυτή η επιστροφή ή αμφισβήτηση: για το υπόλοιπο δεν μπορεί να εκδοθεί πιστωτικό παραστατικό."
 
-msgid "The receipt is issued by itself when an order leaves, and the credit document when money goes back. Off, your team issues each one from the order's page."
-msgstr "Η απόδειξη εκδίδεται μόνη της όταν φεύγει η παραγγελία, και το πιστωτικό όταν επιστρέφονται χρήματα. Όταν είναι ανενεργό, η ομάδα σας εκδίδει το καθένα από τη σελίδα της παραγγελίας."
+msgid "The receipt is issued by itself when an order ships, or, for a courier or locker order once the dispatch point is filled in, when its voucher is created; the credit document is issued when money goes back. Off, your team issues each one from the order's page."
+msgstr "Η απόδειξη εκδίδεται μόνη της όταν φεύγει η παραγγελία ή, σε παραγγελία με courier ή θυρίδα και συμπληρωμένο τον τόπο φόρτωσης, όταν δημιουργείται το voucher της· το πιστωτικό εκδίδεται όταν επιστρέφονται χρήματα. Όταν είναι ανενεργό, η ομάδα σας εκδίδει το καθένα από τη σελίδα της παραγγελίας."
 
 #, python-format
 msgid "The receipt of order #%(order_id)s is deferred: it waits for %(blockers)s to be settled, and is issued by itself once it is."
@@ -21474,6 +21478,10 @@ msgstr "Το κατάστημα είναι σε αναστολή"
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "Η γραμμή του καταστήματος στις υπόλοιπες γλώσσες του storefront, ανά γλώσσα, π.χ. {\"en\": \"...\"}. Η γραμμή της προεπιλεγμένης γλώσσας είναι η Περιγραφή Καταστήματος· μια γλώσσα που λείπει χρησιμοποιεί αυτήν."
 
+#, python-format
+msgid "The store must wait from 1 to %(most)s seconds for AADE's answer. Until it does, no receipt is issued. The platform's team sets this."
+msgstr "Το κατάστημα πρέπει να περιμένει την απάντηση της ΑΑΔΕ από 1 έως %(most)s δευτερόλεπτα. Μέχρι τότε δεν εκδίδεται καμία απόδειξη. Το ορίζει η ομάδα της πλατφόρμας."
+
 msgid "The store tries again every morning. If this goes on, contact support."
 msgstr "Το κατάστημα ξαναδοκιμάζει κάθε πρωί. Αν συνεχιστεί, επικοινωνήστε με την υποστήριξη."
 
@@ -21570,8 +21578,8 @@ msgstr "Η ονομασία της ετικέτας ανά κωδικό γλώσ
 msgid "The tax number of your business. It is printed on every receipt and shown on the store, and without it no receipt can be sent to myDATA."
 msgstr "Ο αριθμός φορολογικού μητρώου της επιχείρησής σας. Τυπώνεται σε κάθε απόδειξη και φαίνεται στο κατάστημα, και χωρίς αυτόν δεν στέλνεται καμία απόδειξη στο myDATA."
 
-msgid "The tax office your business belongs to. It is printed on every receipt."
-msgstr "Η εφορία όπου ανήκει η επιχείρησή σας. Τυπώνεται σε κάθε απόδειξη."
+msgid "The tax office your business belongs to. The law requires it on every receipt."
+msgstr "Η εφορία όπου ανήκει η επιχείρησή σας. Ο νόμος τη ζητά σε κάθε απόδειξη."
 
 msgid "The team at the email provider of the store's own sending key"
 msgstr "Η ομάδα στον πάροχο email του δικού κλειδιού αποστολής του καταστήματος"
@@ -24239,8 +24247,8 @@ msgstr "Όταν ανοίγει ένα άρθρο, η πρώτη απάντησ�
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "Πότε ένας χειριστής κατέγραψε ότι ο έμπορος έλαβε τα χρήματα αντικαταβολής αυτού του δέματος με τρόπο που η ACS δεν ανέφερε ποτέ. Καθαρίζει την ειδοποίηση μη αποδοθείσας αντικαταβολής για το δέμα· οι εγγραφές αποδόσεων της ACS δεν αλλάζουν."
 
-msgid "When an order is canceled or refunded, all its points are taken back, even if the customer has spent them: the balance goes below zero and later orders make it up. Off, it stops at zero and you bear the points already spent."
-msgstr "Όταν μια παραγγελία ακυρώνεται ή επιστρέφονται τα χρήματά της, αφαιρούνται όλοι οι πόντοι της, ακόμη κι αν ο πελάτης τους ξόδεψε: το υπόλοιπο πέφτει κάτω από το μηδέν και το καλύπτουν οι επόμενες παραγγελίες. Όταν είναι ανενεργό, σταματά στο μηδέν και οι ξοδεμένοι πόντοι βαραίνουν εσάς."
+msgid "When an order is canceled or refunded, all its points are taken back, even if the customer has spent them: the balance goes below zero, later orders make it up, and the customer spends no points until it is above zero. Off, it stops at zero and you bear the points already spent."
+msgstr "Όταν μια παραγγελία ακυρώνεται ή επιστρέφονται τα χρήματά της, αφαιρούνται όλοι οι πόντοι της, ακόμη κι αν ο πελάτης τους ξόδεψε: το υπόλοιπο πέφτει κάτω από το μηδέν, το καλύπτουν οι επόμενες παραγγελίες, και ο πελάτης δεν ξοδεύει πόντους μέχρι να ανέβει πάνω από το μηδέν. Όταν είναι ανενεργό, σταματά στο μηδέν και οι ξοδεμένοι πόντοι βαραίνουν εσάς."
 
 msgid "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
 msgstr "Όταν μια παραγγελία μένει ανολοκλήρωτη στην ολοκλήρωση αγοράς, το κατάστημα στέλνει υπενθύμιση για τα προϊόντα που έμειναν στο καλάθι."
@@ -25482,6 +25490,10 @@ msgid "Your store has too many names for an import: %(count)d categories, brands
 msgstr "Το κατάστημά σας έχει υπερβολικά πολλά ονόματα για μια εισαγωγή: %(count)d κατηγορίες, μάρκες, ετικέτες, χαρακτηριστικά και τιμές. Διαγράψτε όσα δεν έχει κανένα προϊόν."
 
 #, python-format
+msgid "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
+msgstr "Το κατάστημά σας δεν εμφανίζεται ακόμη σε αυτή τη γλώσσα. Διαλέξτε μία από τις γλώσσες του: %(languages)s. Νέα γλώσσα προσθέτει η ομάδα της πλατφόρμας."
+
+#, python-format
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Το κατάστημά σας δεν έχει πια «%(name)s»."
 
@@ -26125,6 +26137,10 @@ msgstr "Μεσαίο"
 msgid "Μικρό"
 msgstr "Μικρό"
 
+#, python-format
+msgid "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."
+msgstr "Η ρύθμιση «%(setting)s» πρέπει να είναι «%(test)s» ή «%(real)s». Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
+
 msgid "“We miss you” email: after how long"
 msgstr "Email «Μας λείψατε»: μετά από πόσο"
 
@@ -26665,6 +26681,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Default"
 #~ msgstr "Προεπιλογή"
 
+#~ msgid "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: 5 years); empty means never expires"
+#~ msgstr "Προεπιλογή: GIFT_CARD_VALIDITY_DAYS μετά την έκδοση (ελληνική νομοθεσία: 5 έτη)· κενό σημαίνει ότι δεν λήγει ποτέ"
+
 #~ msgid "Delegated card payment is not configured for this store."
 #~ msgstr "Η εξουσιοδοτημένη πληρωμή με κάρτα δεν είναι διαμορφωμένη για αυτό το κατάστημα."
 
@@ -27139,6 +27158,13 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Loyalty redemption failed after payment verification."
 #~ msgstr "Η εξαργύρωση πόντων απέτυχε μετά την επαλήθευση πληρωμής."
 
+#~ msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
+#~ msgstr "Το MYDATA_ENVIRONMENT πρέπει να είναι 'dev' (το δοκιμαστικό περιβάλλον της ΑΑΔΕ) ή 'prod'. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
+
+#, python-format
+#~ msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+#~ msgstr "Το MYDATA_REQUEST_TIMEOUT_SECONDS πρέπει να είναι από 1 έως %(most)s. Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
+
 #~ msgid "Main"
 #~ msgstr "Κύρια"
 
@@ -27241,9 +27267,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "No configuration"
 #~ msgstr "Χωρίς διαμόρφωση"
 
-#~ msgid "No data"
-#~ msgstr "Χωρίς δεδομένα"
-
 #~ msgid "No payment ID found for order"
 #~ msgstr "Δεν βρέθηκε ID πληρωμής για την παραγγελία"
 
@@ -27313,6 +27336,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Old (7+ days)"
 #~ msgstr "Παλιό (7+ ημέρες)"
+
+#~ msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
+#~ msgstr "Μία φορά την εβδομάδα διαγράφει τις ανεβασμένες εικόνες που δεν χρησιμοποιεί κανένα προϊόν, κείμενο ή σελίδα εδώ και 60 ημέρες· δεν επαναφέρονται. Όταν είναι ανενεργό, δεν διαγράφεται τίποτα."
 
 #~ msgid "Online"
 #~ msgstr "Online"
@@ -27742,6 +27768,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Serialized representation of the related content object"
 #~ msgstr "Σειριοποιημένη αναπαράσταση του σχετικού αντικειμένου περιεχομένου"
 
+#~ msgid "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
+#~ msgstr "Ορίστε το MYDATA_ENVIRONMENT σε 'prod' όταν είστε έτοιμοι."
+
 #, python-format
 #~ msgid "Setting '%(key)s' not found"
 #~ msgstr "Δεν βρέθηκε η ρύθμιση '%(key)s'"
@@ -27924,9 +27953,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgstr ""
 #~ "Ευχαριστούμε που χρησιμοποιείτε το %(site_name)s!\n"
 #~ "%(site_domain)s"
-
-#~ msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
-#~ msgstr "Τα πεδία Cloudflare αφορούν μόνο κατάστημα με δικό του domain σε δικό του λογαριασμό Cloudflare. Αφήστε τα κενά αν χρησιμοποιείτε hostname της πλατφόρμας."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "Οι εφαρμοσμένες εκπτώσεις και δωροκάρτες καλύπτουν ολόκληρο το σύνολο· δεν απαιτείται payment intent."

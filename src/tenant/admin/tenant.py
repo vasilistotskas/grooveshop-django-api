@@ -11,10 +11,12 @@ store's alert addresses in ``tenant.admin.inbox_test``.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from django import db, forms
 from django.contrib import admin, messages
 from django.db import transaction
-from django.utils import timezone
+from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from django_tenants import utils as tenant_utils
@@ -27,6 +29,7 @@ from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
 from admin.dashboard.alert import inbox_alerts
 from admin.displays import format_dt, header_two_line
+from core.utils.tenant_urls import storefront_language_choices
 from emails import inboxes, setup
 from google_ads_dm import client as google_ads_dm_client
 from redirects import services as redirect_services
@@ -82,18 +85,30 @@ def self_service_tenant(request):
     return tenant_membership.get_current_tenant()
 
 
-#: What a store's own team sees in the place of a platform field it needs the
-#: answer of: whether what it typed itself is in use yet.
+#: What a store's own team reads in the place of a platform field whose answer
+#: it needs: its term and languages, and whether what it typed itself is in use
+#: yet.
 _STORE_ANSWERS = {
+    "paid_until": "display_paid_until",
+    "available_locales": "display_languages",
     "from_email_verified": "display_from_email_in_use",
     "google_ads_purchase_conversion_action_id": "display_google_ads_linked",
 }
 
 
+def _language_names(codes: Iterable[str]) -> str:
+    names = dict(storefront_language_choices())
+    return ", ".join(str(names[code]) for code in codes)
+
+
 def _store_shows(field: str) -> bool:
     """Whether a store's own team sees *field* on its profile: what it may
-    change, and the computed ``display_*`` rows made for it."""
-    return field in TENANT_SELF_EDITABLE_FIELDS or field.startswith("display_")
+    change, its plan, and the computed ``display_*`` rows made for it."""
+    return (
+        field in TENANT_SELF_EDITABLE_FIELDS
+        or field == "plan"
+        or field.startswith("display_")
+    )
 
 
 class TenantAdminForm(forms.ModelForm):
@@ -115,6 +130,7 @@ class TenantAdminForm(forms.ModelForm):
 
     def clean(self):
         super().clean()
+        self._refuse_an_unserved_default_language()
         cleaned = self.cleaned_data
         if (
             "ai_api_key" not in self.fields
@@ -129,6 +145,28 @@ class TenantAdminForm(forms.ModelForm):
             "" if switched_off else self._stored_ai_api_key()
         )
         return cleaned
+
+    def _refuse_an_unserved_default_language(self) -> None:
+        """On a store's own profile, which has no field for the languages it
+        is served in: the model's refusal names that field, and a form that
+        lacks it answers with a server error."""
+        if "available_locales" in self.fields:
+            return
+        served = self.instance.available_locales
+        chosen = self.cleaned_data.get("default_locale")
+        if chosen and served and chosen not in served:
+            self.add_error(
+                "default_locale",
+                forms.ValidationError(
+                    _(
+                        "Your store is not served in this language yet. "
+                        "Choose one it is served in: %(languages)s. The "
+                        "platform's team adds a language."
+                    )
+                    % {"languages": _language_names(served)},
+                    code="language_not_served",
+                ),
+            )
 
     def _stored_ai_api_key(self) -> str:
         """The key saved now, not when the form was loaded.
@@ -183,6 +221,8 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         "display_google_ads_service_account",
         "display_google_ads_linked",
         "display_from_email_in_use",
+        "display_paid_until",
+        "display_languages",
     ]
     inlines = [TenantDomainInline]
 
@@ -254,6 +294,16 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         server can report its purchases (``google_ads_dm``). Without that
         step Google answers 403 for every order."""
         return google_ads_dm_client.service_account_email()
+
+    @admin.display(description=_("Paid Until"))
+    def display_paid_until(self, obj):
+        if obj.paid_until is None:
+            return _("No end date")
+        return formats.date_format(obj.paid_until, "SHORT_DATE_FORMAT")
+
+    @admin.display(description=_("Languages of the store"))
+    def display_languages(self, obj):
+        return _language_names(obj.served_locales)
 
     @admin.display(
         boolean=True, description=_("Google Ads linked by the platform")
@@ -570,8 +620,8 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                 level=messages.INFO,
             )
 
-    # Eight tabs, not seventeen collapsed sections: Unfold gives every
-    # tabbed fieldset its own tab, and the tab bar does not wrap.
+    # Tabs, not collapsed sections: Unfold gives every tabbed fieldset its own
+    # tab, and the tab bar does not wrap, so keep them few.
     fieldsets = [
         (
             _("Store"),
@@ -601,19 +651,6 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
             },
         ),
         (
-            _("Plan & Billing"),
-            {
-                "classes": ["tab"],
-                "fields": [
-                    "plan",
-                    "paid_until",
-                    "billing_notice_stage",
-                    "billing_notice_term",
-                    "stripe_connect_account_id",
-                ],
-            },
-        ),
-        (
             _("Identity and contact"),
             {
                 "classes": ["tab"],
@@ -637,6 +674,19 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                     "socials_tiktok",
                     "socials_twitter",
                     "socials_youtube",
+                ],
+            },
+        ),
+        (
+            _("Plan & Billing"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "plan",
+                    "paid_until",
+                    "billing_notice_stage",
+                    "billing_notice_term",
+                    "stripe_connect_account_id",
                 ],
             },
         ),
@@ -701,9 +751,21 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                     "resend_webhook_secret",
                     "totp_issuer",
                     "allowed_csp_sources",
-                    "cloudflare_zone_id",
-                    "cloudflare_api_token",
                 ],
+            },
+        ),
+        # A tab of its own, so that its explanation goes with its fields: a
+        # store's own team sees neither.
+        (
+            "Cloudflare",
+            {
+                "classes": ["tab"],
+                "fields": ["cloudflare_zone_id", "cloudflare_api_token"],
+                "description": _(
+                    "The Cloudflare fields are only for a store on its own "
+                    "domain in its own Cloudflare account. Leave them empty "
+                    "on a platform hostname."
+                ),
             },
         ),
         (

@@ -36,6 +36,8 @@ from admin.setting_texts import (
 )
 from tenant.membership import is_platform_superuser
 
+_NUMBERS = frozenset({"int", "decimal"})
+
 
 def setting_name(row: Setting) -> str:
     """The name its owner knows a setting by: what ``str()`` of a row says in
@@ -74,6 +76,9 @@ class SettingValueForm(forms.ModelForm):
         elif text.type == "json":
             self.fields[self.box] = IndentedJSONField(required=False)
         field = self.fields[self.box]
+        if text.type in _NUMBERS:
+            # The library's columns may be blank but not null.
+            field.required = True
         field.label = text.box_label
         field.help_text = _("At the start: %(value)s.") % {
             "value": text.in_words(text.default)
@@ -99,6 +104,10 @@ class SettingValueForm(forms.ModelForm):
         validator's path."""
         cleaned = super().clean() or {}
         if self.box in cleaned:
+            text = SETTING_TEXTS[self.instance.name]
+            if text.type == "json" and cleaned[self.box] is None:
+                # An emptied box: nothing is configured.
+                cleaned[self.box] = type(text.default)()
             self.instance.value = cleaned[self.box]
             try:
                 self.instance.validate()

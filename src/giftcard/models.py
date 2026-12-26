@@ -250,8 +250,8 @@ class GiftCard(TimeStampMixinModel, UUIDModel):
         null=True,
         blank=True,
         help_text=_(
-            "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: "
-            "5 years); empty means never expires"
+            "Empty when the card is issued: set from the store setting “How "
+            "long a gift card lasts”. Empty on an issued card: never expires."
         ),
     )
     source = models.CharField(

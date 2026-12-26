@@ -1472,8 +1472,8 @@ msgstr "A real-shaped example mobile number, national format (e.g. GR '691234567
 msgid "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
 msgstr "A receipt carries no buyer tax identity. Clear it, or make the document an invoice."
 
-msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
-msgstr "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY (and the street)."
+msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in its street, number, postcode and city."
+msgstr "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in its street, number, postcode and city."
 
 msgid "A refund by lines is worth what its lines are worth: do not give an amount with them."
 msgstr "A refund by lines is worth what its lines are worth: do not give an amount with them."
@@ -2360,38 +2360,38 @@ msgstr "Affordable (€20-€50)"
 msgid "After"
 msgstr "After"
 
-msgid "After how many days a contact message or feedback is deleted for good, with its files. A lower number deletes the older ones the next night; 0 keeps them for ever."
-msgstr "After how many days a contact message or feedback is deleted for good, with its files. A lower number deletes the older ones the next night; 0 keeps them for ever."
+msgid "After how many days a contact message or feedback is deleted for good, with its files. A lower number deletes the older ones the next night; 0 keeps them for ever. The copy that arrived in your own inbox is not deleted."
+msgstr "After how many days a contact message or feedback is deleted for good, with its files. A lower number deletes the older ones the next night; 0 keeps them for ever. The copy that arrived in your own inbox is not deleted."
 
-msgid "After how many days a file sent with a contact message is deleted, while the message and the file's name stay. 0 keeps the files as long as their message."
-msgstr "After how many days a file sent with a contact message is deleted, while the message and the file's name stay. 0 keeps the files as long as their message."
+msgid "After how many days a file sent with a contact message is deleted for good, while the message and the file's name stay. A lower number deletes the older ones the next night, so raise it if you must keep such files longer; 0 keeps them as long as their message."
+msgstr "After how many days a file sent with a contact message is deleted for good, while the message and the file's name stay. A lower number deletes the older ones the next night, so raise it if you must keep such files longer; 0 keeps them as long as their message."
 
-msgid "After how many days a line of the email log, which email went to whom, is deleted. Keep at least 30, or an address can get more reminders than it should; 0 keeps the log for ever."
-msgstr "After how many days a line of the email log, which email went to whom, is deleted. Keep at least 30, or an address can get more reminders than it should; 0 keeps the log for ever."
+msgid "After how many days a line of the email log is deleted for good. It says which email went to whom, with a masked address and never the text of the email. A lower number deletes the older ones the next night; 0 keeps the log for ever. Keep at least 30, or an address can get more reminders than it should."
+msgstr "After how many days a line of the email log is deleted for good. It says which email went to whom, with a masked address and never the text of the email. A lower number deletes the older ones the next night; 0 keeps the log for ever. Keep at least 30, or an address can get more reminders than it should."
 
-msgid "After how many days a new gift card expires; cards already issued keep their date. The law asks for at least five years, which is 1825 days; 0 means it never expires."
-msgstr "After how many days a new gift card expires; cards already issued keep their date. The law asks for at least five years, which is 1825 days; 0 means it never expires."
+msgid "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
+msgstr "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
 
 msgid "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 msgstr "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 
-msgid "After how many days the record of who added, changed or deleted what is deleted, with the changes made by AI apps. 0 keeps it for ever."
-msgstr "After how many days the record of who added, changed or deleted what is deleted, with the changes made by AI apps. 0 keeps it for ever."
+msgid "After how many days the record of who added, changed or deleted what is deleted for good, with the changes made by AI apps. A lower number deletes the older ones the next night; 0 keeps the record for ever."
+msgstr "After how many days the record of who added, changed or deleted what is deleted for good, with the changes made by AI apps. A lower number deletes the older ones the next night; 0 keeps the record for ever."
 
-msgid "After how many days without a change an empty guest cart is deleted. Nobody sees a difference: it only keeps the table small."
-msgstr "After how many days without a change an empty guest cart is deleted. Nobody sees a difference: it only keeps the table small."
+msgid "After how many days without a change an empty guest cart is deleted, at least 1. Nobody sees a difference: it only keeps the table small."
+msgstr "After how many days without a change an empty guest cart is deleted, at least 1. Nobody sees a difference: it only keeps the table small."
 
-msgid "After how many days without a change the cart of a visitor without an account is deleted. Your privacy policy states this number."
-msgstr "After how many days without a change the cart of a visitor without an account is deleted. Your privacy policy states this number."
+msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1; 0 deletes them all the next night. While checkout reminders are on, your privacy policy states this number."
+msgstr "After how many days without a change the cart of a visitor without an account is deleted. At least 1; 0 deletes them all the next night. While checkout reminders are on, your privacy policy states this number."
 
-msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out; 0 turns the mark off."
-msgstr "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out; 0 turns the mark off."
+msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
+msgstr "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
 
 msgid "After how many days without signing in a customer who has bought from you gets the “We miss you” email. A lower number writes to more customers; the email itself is turned off in Emails."
 msgstr "After how many days without signing in a customer who has bought from you gets the “We miss you” email. A lower number writes to more customers; the email itself is turned off in Emails."
 
-msgid "After how many hours without a change a cart is shown as abandoned in the Carts list. It sends no email and deletes nothing."
-msgstr "After how many hours without a change a cart is shown as abandoned in the Carts list. It sends no email and deletes nothing."
+msgid "After how many hours without a change a cart is listed with the abandoned carts, in the Carts list. It sends no email and deletes nothing."
+msgstr "After how many hours without a change a cart is listed with the abandoned carts, in the Carts list. It sends no email and deletes nothing."
 
 msgid "After this a waiting proposal can no longer be applied."
 msgstr "After this a waiting proposal can no longer be applied."
@@ -5758,9 +5758,6 @@ msgstr "Default Locale"
 msgid "Default Subscription"
 msgstr "Default Subscription"
 
-msgid "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: 5 years); empty means never expires"
-msgstr "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: 5 years); empty means never expires"
-
 msgid "Deferred dispatch"
 msgstr "Deferred dispatch"
 
@@ -6330,8 +6327,8 @@ msgstr "Each never-translate term may be at most %(limit)s characters."
 msgid "Each never-translate term must be text."
 msgstr "Each never-translate term must be text."
 
-msgid "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted advertising cookies, and only after the platform has linked your Google Ads account."
-msgstr "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted advertising cookies, and only after the platform has linked your Google Ads account."
+msgid "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted advertising cookies. First add the email shown in the Store Profile as a user of your Google Ads account, and wait until the platform has linked it."
+msgstr "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted advertising cookies. First add the email shown in the Store Profile as a user of your Google Ads account, and wait until the platform has linked it."
 
 msgid "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted analytics cookies, and only with the measurement ID and API secret in the Store Profile."
 msgstr "Each paid order is also reported by the store itself, so an ad blocker or a closed tab does not lose it. Only for customers who accepted analytics cookies, and only with the measurement ID and API secret in the Store Profile."
@@ -6536,6 +6533,9 @@ msgstr "Empty when no HTTP response arrived."
 
 msgid "Empty when only its end was reported."
 msgstr "Empty when only its end was reported."
+
+msgid "Empty when the card is issued: set from the store setting “How long a gift card lasts”. Empty on an issued card: never expires."
+msgstr "Empty when the card is issued: set from the store setting “How long a gift card lasts”. Empty on an issued card: never expires."
 
 msgid "Empty while this is the current price."
 msgstr "Empty while this is the current price."
@@ -8422,8 +8422,8 @@ msgstr "For ever"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 
-msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more."
-msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more."
+msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to."
+msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to."
 
 msgid "For how many quizzes one customer earns points in a day. 0 rewards none."
 msgstr "For how many quizzes one customer earns points in a day. 0 rewards none."
@@ -9559,8 +9559,8 @@ msgstr "How it works"
 msgid "How long a change proposed by a team member's AI app waits for somebody to confirm it in AI Changes. From 10 to 10080, which is a week; then it expires and the app must ask again."
 msgstr "How long a change proposed by a team member's AI app waits for somebody to confirm it in AI Changes. From 10 to 10080, which is a week; then it expires and the app must ask again."
 
-msgid "How long a customer has to pay an online order, and how long its stock is kept meanwhile. From 30 to 1092; then the order is canceled and the stock is free again."
-msgstr "How long a customer has to pay an online order, and how long its stock is kept meanwhile. From 30 to 1092; then the order is canceled and the stock is free again."
+msgid "How long a customer has to pay an online order, and how long its stock is kept meanwhile; then the order is canceled and the stock is free again. From 30 to 1092. It never exceeds the longest time to pay; raise that one first."
+msgstr "How long a customer has to pay an online order, and how long its stock is kept meanwhile; then the order is canceled and the stock is free again. From 30 to 1092. It never exceeds the longest time to pay; raise that one first."
 
 msgid "How long a gift card lasts"
 msgstr "How long a gift card lasts"
@@ -9586,11 +9586,11 @@ msgstr "How long the store waits for AADE to answer, from 1 to 120. With any oth
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
-msgid "How many days after delivery a customer can return a product, up to 365. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
-msgstr "How many days after delivery a customer can return a product, up to 365. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
+msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
+msgstr "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
 
-msgid "How many days after delivery a customer gets one email asking them to review what they bought, up to 365. 0 sends none; customers who opted out of marketing email never get it."
-msgstr "How many days after delivery a customer gets one email asking them to review what they bought, up to 365. 0 sends none; customers who opted out of marketing email never get it."
+msgid "How many days after delivery a customer gets one email asking them to review what they bought, up to 365. 0 sends none; customers who opted out of marketing email never get it, and nobody does while product reviews are off."
+msgstr "How many days after delivery a customer gets one email asking them to review what they bought, up to 365. 0 sends none; customers who opted out of marketing email never get it, and nobody does while product reviews are off."
 
 msgid "How many days before a gift card expires its holder gets one email about it. 0 sends none."
 msgstr "How many days before a gift card expires its holder gets one email about it. 0 sends none."
@@ -9598,8 +9598,8 @@ msgstr "How many days before a gift card expires its holder gets one email about
 msgid "How many files one contact message can carry, from 1 to 20. More than that are refused."
 msgstr "How many files one contact message can carry, from 1 to 20. More than that are refused."
 
-msgid "How many hours after leaving the checkout a shopper gets an email about their cart: [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before; only past customers and guests who asked for it get them."
-msgstr "How many hours after leaving the checkout a shopper gets an email about their cart: [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before; only past customers and guests who asked for it get them."
+msgid "How many hours after leaving the checkout a shopper gets an email about their abandoned cart: [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before. Only past customers and guests who asked for it get them, never somebody who opted out of marketing email. A guest is first sent an email that says so, and the first reminder waits about 12 hours after it; a reminder you add later does not reach a guest already told."
+msgstr "How many hours after leaving the checkout a shopper gets an email about their abandoned cart: [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before. Only past customers and guests who asked for it get them, never somebody who opted out of marketing email. A guest is first sent an email that says so, and the first reminder waits about 12 hours after it; a reminder you add later does not reach a guest already told."
 
 msgid "How many online orders one customer can have waiting for payment at the same time, since each one keeps stock. Past it they must pay or cancel one, or choose another way to pay; 0 means no limit."
 msgstr "How many online orders one customer can have waiting for payment at the same time, since each one keeps stock. Past it they must pay or cancel one, or choose another way to pay; 0 means no limit."
@@ -10606,6 +10606,9 @@ msgstr "Languages"
 msgid "Languages must be an object keyed by language code."
 msgstr "Languages must be an object keyed by language code."
 
+msgid "Languages of the store"
+msgstr "Languages of the store"
+
 msgid "Large locker"
 msgstr "Large locker"
 
@@ -10836,14 +10839,14 @@ msgstr "Let AI-agent platforms choose an online payment method, placing the orde
 msgid "Lets AI shopping assistants see your products and place orders for a customer. Off, the store's own chat assistant and the product lists for Google, Meta and TikTok stop too; your plan must include it."
 msgstr "Lets AI shopping assistants see your products and place orders for a customer. Off, the store's own chat assistant and the product lists for Google, Meta and TikTok stop too; your plan must include it."
 
-msgid "Lets a customer ask for an invoice instead of a receipt, giving a VAT number, company name, tax office and activity. Off, every order gets a receipt."
-msgstr "Lets a customer ask for an invoice instead of a receipt, giving a VAT number, company name, tax office and activity. Off, every order gets a receipt."
+msgid "Lets a customer ask for an invoice instead of a receipt, giving a VAT number, company name, tax office and activity. The platform does not issue invoices: you issue them in AADE's timologio or with your provider. Off, every order gets a receipt."
+msgstr "Lets a customer ask for an invoice instead of a receipt, giving a VAT number, company name, tax office and activity. The platform does not issue invoices: you issue them in AADE's timologio or with your provider. Off, every order gets a receipt."
 
 msgid "Lets a visitor ask for an email when a product is back in stock or its price drops. Off, nobody can ask and no such email is sent."
 msgstr "Lets a visitor ask for an email when a product is back in stock or its price drops. Off, nobody can ask and no such email is sent."
 
-msgid "Lets anybody attach files to a message on the contact form. Only your team can open them, from the message in the admin."
-msgstr "Lets anybody attach files to a message on the contact form. Only your team can open them, from the message in the admin."
+msgid "Lets anybody, without signing in, attach files to a message on the contact form. The files get no public address: only your team can open them, from the message in the admin."
+msgstr "Lets anybody, without signing in, attach files to a message on the contact form. The files get no public address: only your team can open them, from the message in the admin."
 
 msgid "Lets customers buy gift cards and pay with them. Off, they can do neither and no card expires meanwhile; your plan must include them too."
 msgstr "Lets customers buy gift cards and pay with them. Off, they can do neither and no card expires meanwhile; your plan must include them too."
@@ -11362,13 +11365,6 @@ msgstr "MIME type of the data field (expected: 'application/json')"
 msgid "MPN"
 msgstr "MPN"
 
-msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
-msgstr "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
-
-#, python-format
-msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
-msgstr "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
-
 msgid "Machine-readable reason, e.g. gift_card_invalid"
 msgstr "Machine-readable reason, e.g. gift_card_invalid"
 
@@ -11642,8 +11638,8 @@ msgstr "Member"
 msgid "Members"
 msgstr "Members"
 
-msgid "Members of your team can connect an AI app such as Claude or ChatGPT to the store, each with what their role allows. What the app reads, customers' details too, goes to the company behind it; off, every connected app is refused at once."
-msgstr "Members of your team can connect an AI app such as Claude or ChatGPT to the store, each with what their role allows. What the app reads, customers' details too, goes to the company behind it; off, every connected app is refused at once."
+msgid "Members of your team can connect an AI app such as Claude or ChatGPT to the store, each with what their role allows: orders, products, customers, reviews, messages and, by role, sales and profit. What the app reads goes to the company behind it; off, every connected app is refused at its next request."
+msgstr "Members of your team can connect an AI app such as Claude or ChatGPT to the store, each with what their role allows: orders, products, customers, reviews, messages and, by role, sales and profit. What the app reads goes to the company behind it; off, every connected app is refused at its next request."
 
 msgid "Memberships"
 msgstr "Memberships"
@@ -12324,6 +12320,9 @@ msgstr "No email matches."
 msgid "No email: the order was never confirmed, so its customer was not told about it."
 msgstr "No email: the order was never confirmed, so its customer was not told about it."
 
+msgid "No end date"
+msgstr "No end date"
+
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "No gift card credit or loyalty points were left to return for this order."
 
@@ -12917,8 +12916,8 @@ msgstr "On pickup list %(no)s"
 msgid "On sale"
 msgstr "On sale"
 
-msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
-msgstr "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
+msgid "Once a week, deletes the uploaded pictures that nothing has used for 60 days; they cannot be brought back. A picture in the image library, in a text, or in a page or an older version of it counts as used. The 60 days count while this is off too, so the first check can delete at once. Off, nothing is deleted."
+msgstr "Once a week, deletes the uploaded pictures that nothing has used for 60 days; they cannot be brought back. A picture in the image library, in a text, or in a page or an older version of it counts as used. The 60 days count while this is off too, so the first check can delete at once. Off, nothing is deleted."
 
 msgid "Once your store is active again, open the campaign and press Continue."
 msgstr "Once your store is active again, open the campaign and press Continue."
@@ -17670,9 +17669,6 @@ msgstr "Session key"
 msgid "Sessions"
 msgstr "Sessions"
 
-msgid "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
-msgstr "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
-
 msgid "Set ``Locker External ID`` to ``4`` for stage testing per BoxNow's onboarding email."
 msgstr "Set ``Locker External ID`` to ``4`` for stage testing per BoxNow's onboarding email."
 
@@ -17754,6 +17750,10 @@ msgstr "Set when the voucher request was not sent because ACS was failing (an AC
 
 msgid "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
 msgstr "Set while the payment ledger holds more money for the order than it is for (a customer paid twice). Cleared when refunds bring it back. Nothing is refunded automatically."
+
+#, python-format
+msgid "Set “%(setting)s” to “%(real)s” when you are ready."
+msgstr "Set “%(setting)s” to “%(real)s” when you are ready."
 
 msgid "Sets the stock whatever was sold"
 msgstr "Sets the stock whatever was sold"
@@ -19457,6 +19457,9 @@ msgstr "The AI provider used by this store's chat assistant and page-builder AI 
 msgid "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
 msgstr "The AI provider, model, API key and reasoning effort used by the storefront chat assistant and page-builder AI tools, and the monthly token budget they are held to. Clear the provider, the model and the reasoning effort to switch AI features off; the saved key is removed with them. There is no platform fallback. A saved key is never shown again."
 
+msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
+msgstr "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
+
 msgid "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
 msgstr "The GA client id as the tag uses it: two numbers joined by a dot, e.g. ``1234567890.1234567890`` (the ``_ga`` cookie without its ``GA1.1.`` prefix)."
 
@@ -20443,8 +20446,8 @@ msgstr "The ledger refund this attempt produced."
 msgid "The ledger refund this document credits. One document per refund; empty for the settlement of a closed order."
 msgstr "The ledger refund this document credits. One document per refund; empty for the settlement of a closed order."
 
-msgid "The legal ground that frees your business from a fiscal device (ΦΗΜ), with the accountant who confirmed it and the date. While it is empty, no receipt for a real order is issued."
-msgstr "The legal ground that frees your business from a fiscal device (ΦΗΜ), with the accountant who confirmed it and the date. While it is empty, no receipt for a real order is issued."
+msgid "The legal ground that frees your business from a fiscal device (ΦΗΜ), with the accountant who confirmed it and the date. Online sales are not exempt as such. Your accountant must also confirm that issuing through the platform is still allowed. While it is empty, no receipt for a real order is issued."
+msgstr "The legal ground that frees your business from a fiscal device (ΦΗΜ), with the accountant who confirmed it and the date. Online sales are not exempt as such. Your accountant must also confirm that issuing through the platform is still allowed. While it is empty, no receipt for a real order is issued."
 
 msgid "The legal obligation the retention rests on."
 msgstr "The legal obligation the retention rests on."
@@ -20505,11 +20508,11 @@ msgstr "The locker's BOX NOW id, exactly."
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 
-msgid "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; the width and height are the picture's own, in pixels."
-msgstr "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; the width and height are the picture's own, in pixels."
+msgid "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; while it is true, the image, its description (alt) and the link are required. The width and height are the picture's own, in pixels."
+msgstr "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; while it is true, the image, its description (alt) and the link are required. The width and height are the picture's own, in pixels."
 
-msgid "The longest an unpaid online order can keep its stock when the customer tries to pay again, counted from when it was placed. At least 31 and not less than the time to pay online; after it the customer orders again."
-msgstr "The longest an unpaid online order can keep its stock when the customer tries to pay again, counted from when it was placed. At least 31 and not less than the time to pay online; after it the customer orders again."
+msgid "The longest an unpaid online order can keep its stock, counted from when it was placed, also when the customer tries to pay again; after it the customer orders again. From 31 to 1092, and not less than the time to pay online."
+msgstr "The longest an unpaid online order can keep its stock, counted from when it was placed, also when the customer tries to pay again; after it the customer orders again. From 31 to 1092, and not less than the time to pay online."
 
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
@@ -20629,8 +20632,8 @@ msgstr "The new address of %(source)s would be too long."
 msgid "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 msgstr "The newest published posts with their full body, in one response, for the storefront's RSS feed."
 
-msgid "The newsletter sign-up on the store and the subscriptions page in the customer's account. Off, both are hidden; the unsubscribe links in emails already sent keep working."
-msgstr "The newsletter sign-up on the store and the subscriptions page in the customer's account. Off, both are hidden; the unsubscribe links in emails already sent keep working."
+msgid "The newsletter sign-up on the store and the subscriptions page in the customer's account. Off, both are hidden and no campaign is sent; the unsubscribe links in emails already sent keep working."
+msgstr "The newsletter sign-up on the store and the subscriptions page in the customer's account. Off, both are hidden and no campaign is sent; the unsubscribe links in emails already sent keep working."
 
 msgid "The newsletter topic to subscribe to. The store's default when left out."
 msgstr "The newsletter topic to subscribe to. The store's default when left out."
@@ -20923,14 +20926,15 @@ msgstr "The platform has changed its legal documents. These pages wait for your 
 msgid "The platform has updated its legal text, and these pages wait for your review, because their text is yours in at least one language:"
 msgstr "The platform has updated its legal text, and these pages wait for your review, because their text is yours in at least one language:"
 
-msgid "The platform issues your retail receipts and credit documents and sends them to AADE. Off, you issue them yourself in your fiscal device or provider; agree it with your accountant before turning it on."
-msgstr "The platform issues your retail receipts and credit documents and sends them to AADE. Off, you issue them yourself in your fiscal device or provider; agree it with your accountant before turning it on."
+msgid "The platform issues your retail receipts and credit documents and sends them to AADE. This is only for a business exempt from a fiscal device (ΦΗΜ), so agree it with your accountant first. The platform does not issue invoices: you issue them in AADE's timologio or with your provider. Off, you issue everything yourself."
+msgstr "The platform issues your retail receipts and credit documents and sends them to AADE. This is only for a business exempt from a fiscal device (ΦΗΜ), so agree it with your accountant first. The platform does not issue invoices: you issue them in AADE's timologio or with your provider. Off, you issue everything yourself."
 
 msgid "The platform manages this text (legal, consent, cookie or error wording), so it cannot be changed here."
 msgstr "The platform manages this text (legal, consent, cookie or error wording), so it cannot be changed here."
 
-msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
-msgstr "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in MYDATA_FHM_EXEMPTION_GROUND, or switch MYDATA_ENABLED off and issue receipts in your fiscal device or e-invoicing provider."
+#, python-format
+msgid "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in “%(ground)s”, or switch “%(mydata)s” off and issue receipts in your fiscal device or e-invoicing provider."
+msgstr "The platform may issue retail receipts only for a business exempt from the fiscal device (ΦΗΜ). Record the legal ground in “%(ground)s”, or switch “%(mydata)s” off and issue receipts in your fiscal device or e-invoicing provider."
 
 #, python-format
 msgid "The platform rewrote its own version of this document; the new text is below. A language whose text is yours was not changed automatically. Still without the new text: %(languages)s. There, replace your text with it, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
@@ -20951,8 +20955,8 @@ msgstr "The points a customer earns when a friend they invited completes a first
 msgid "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. Before turning it on, name the quiz in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers; 0 gives none."
 msgstr "The points a customer with a confirmed email earns for finishing the quiz of an article, once for each. Before turning it on, name the quiz in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers; 0 gives none."
 
-msgid "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides."
-msgstr "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides."
+msgid "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides: the store remembers who invited a visitor before they accept cookies, which is allowed only for a reward the visitor gets too."
+msgstr "The points an invited friend earns when their first order is completed. 0 turns invitations off for both sides: the store remembers who invited a visitor before they accept cookies, which is allowed only for a reward the visitor gets too."
 
 msgid "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
 msgstr "The points the signed-in customer would earn per product, for every listed product that exists. A product that does not exist is left out."
@@ -21161,8 +21165,8 @@ msgstr "The reason picked from the fixed list; empty on refunds made before the 
 msgid "The receipt holds %(held)s of the %(owed)s this refund or chargeback would credit: no credit document can be issued for the rest."
 msgstr "The receipt holds %(held)s of the %(owed)s this refund or chargeback would credit: no credit document can be issued for the rest."
 
-msgid "The receipt is issued by itself when an order leaves, and the credit document when money goes back. Off, your team issues each one from the order's page."
-msgstr "The receipt is issued by itself when an order leaves, and the credit document when money goes back. Off, your team issues each one from the order's page."
+msgid "The receipt is issued by itself when an order ships, or, for a courier or locker order once the dispatch point is filled in, when its voucher is created; the credit document is issued when money goes back. Off, your team issues each one from the order's page."
+msgstr "The receipt is issued by itself when an order ships, or, for a courier or locker order once the dispatch point is filled in, when its voucher is created; the credit document is issued when money goes back. Off, your team issues each one from the order's page."
 
 #, python-format
 msgid "The receipt of order #%(order_id)s is deferred: it waits for %(blockers)s to be settled, and is issued by itself once it is."
@@ -21470,6 +21474,10 @@ msgstr "The store is suspended"
 msgid "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 msgstr "The store line in the storefront's other languages, keyed by locale, e.g. {\"en\": \"...\"}. The default locale line is Store Description; a locale left out falls back to it."
 
+#, python-format
+msgid "The store must wait from 1 to %(most)s seconds for AADE's answer. Until it does, no receipt is issued. The platform's team sets this."
+msgstr "The store must wait from 1 to %(most)s seconds for AADE's answer. Until it does, no receipt is issued. The platform's team sets this."
+
 msgid "The store tries again every morning. If this goes on, contact support."
 msgstr "The store tries again every morning. If this goes on, contact support."
 
@@ -21566,8 +21574,8 @@ msgstr "The tag's label by language code."
 msgid "The tax number of your business. It is printed on every receipt and shown on the store, and without it no receipt can be sent to myDATA."
 msgstr "The tax number of your business. It is printed on every receipt and shown on the store, and without it no receipt can be sent to myDATA."
 
-msgid "The tax office your business belongs to. It is printed on every receipt."
-msgstr "The tax office your business belongs to. It is printed on every receipt."
+msgid "The tax office your business belongs to. The law requires it on every receipt."
+msgstr "The tax office your business belongs to. The law requires it on every receipt."
 
 msgid "The team at the email provider of the store's own sending key"
 msgstr "The team at the email provider of the store's own sending key"
@@ -24235,8 +24243,8 @@ msgstr "When an article opens, the first answer of its first FAQ block is alread
 msgid "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 msgstr "When an operator recorded that the merchant received this parcel's COD money by a route ACS never reported. Clears the unremitted-COD alert for the parcel; ACS's own payout rows are untouched."
 
-msgid "When an order is canceled or refunded, all its points are taken back, even if the customer has spent them: the balance goes below zero and later orders make it up. Off, it stops at zero and you bear the points already spent."
-msgstr "When an order is canceled or refunded, all its points are taken back, even if the customer has spent them: the balance goes below zero and later orders make it up. Off, it stops at zero and you bear the points already spent."
+msgid "When an order is canceled or refunded, all its points are taken back, even if the customer has spent them: the balance goes below zero, later orders make it up, and the customer spends no points until it is above zero. Off, it stops at zero and you bear the points already spent."
+msgstr "When an order is canceled or refunded, all its points are taken back, even if the customer has spent them: the balance goes below zero, later orders make it up, and the customer spends no points until it is above zero. Off, it stops at zero and you bear the points already spent."
 
 msgid "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
 msgstr "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
@@ -25478,6 +25486,10 @@ msgid "Your store has too many names for an import: %(count)d categories, brands
 msgstr "Your store has too many names for an import: %(count)d categories, brands, tags, attributes and values. Delete those that no product uses."
 
 #, python-format
+msgid "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
+msgstr "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
+
+#, python-format
 msgid "Your store no longer has \"%(name)s\"."
 msgstr "Your store no longer has \"%(name)s\"."
 
@@ -26121,6 +26133,10 @@ msgstr "Medium"
 msgid "Μικρό"
 msgstr "Small"
 
+#, python-format
+msgid "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."
+msgstr "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."
+
 msgid "“We miss you” email: after how long"
 msgstr "“We miss you” email: after how long"
 
@@ -26467,6 +26483,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Default"
 #~ msgstr "Default"
 
+#~ msgid "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: 5 years); empty means never expires"
+#~ msgstr "Defaults to GIFT_CARD_VALIDITY_DAYS after issue (Greek law: 5 years); empty means never expires"
+
 #~ msgid "Delegated card payment is not configured for this store."
 #~ msgstr "Delegated card payment is not configured for this store."
 
@@ -26763,6 +26782,13 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Loyalty redemption failed after payment verification."
 #~ msgstr "Loyalty redemption failed after payment verification."
 
+#~ msgid "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
+#~ msgstr "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) or 'prod'. Until it is, no receipt is issued."
+
+#, python-format
+#~ msgid "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+#~ msgstr "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to %(most)s. Until it is, no receipt is issued."
+
 #~ msgid "Maximum total number of results to return"
 #~ msgstr "Maximum total number of results to return"
 
@@ -26874,6 +26900,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Old (7+ days)"
 #~ msgstr "Old (7+ days)"
+
+#~ msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
+#~ msgstr "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
 
 #~ msgid "Only an address your store's alerts go to can be lifted here."
 #~ msgstr "Only an address your store's alerts go to can be lifted here."
@@ -27147,6 +27176,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Serialized representation of the related content object"
 #~ msgstr "Serialized representation of the related content object"
 
+#~ msgid "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
+#~ msgstr "Set MYDATA_ENVIRONMENT to 'prod' when you are ready."
+
 #, python-format
 #~ msgid "Setting '%(key)s' not found"
 #~ msgstr "Setting '%(key)s' not found"
@@ -27253,9 +27285,6 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr ""
 #~ "Thank you for using %(site_name)s!\n"
 #~ "%(site_domain)s"
-
-#~ msgid "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
-#~ msgstr "The Cloudflare fields are only for a store on its own domain in its own Cloudflare account. Leave them empty on a platform hostname."
 
 #~ msgid "The applied discounts and gift cards cover the full total; no payment intent is needed."
 #~ msgstr "The applied discounts and gift cards cover the full total; no payment intent is needed."

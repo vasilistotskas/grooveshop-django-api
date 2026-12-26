@@ -182,7 +182,8 @@ class TestTheList:
 
 class TestTheSearch:
     @pytest.mark.parametrize(
-        "term", ["μεταφορικά", "μεταφορικα", "shipping", "ACS_", "ΦΠΑ"]
+        "term",
+        ["μεταφορικά", "μεταφορικα", "metaforika", "shipping", "ACS_", "ΦΠΑ"],
     )
     def test_the_list_and_the_palette_find_the_same_settings(
         self, ask, owner, term
@@ -373,6 +374,74 @@ class TestOneSetting:
         form = response.context["adminform"].form
         assert list(form.errors) == ["value_json"]
         assert form["value_json"].value() == "{oops"
+
+
+def test_every_setting_takes_an_emptied_box_or_says_why_not(
+    model_admin, platform
+):
+    """An emptied number or JSON box was a server error: the library's columns
+    are never null."""
+    request = RequestFactory().get("/")
+    request.user = platform
+    stored: dict[str, object] = {}
+    refused: set[str] = set()
+
+    for row in Setting.objects.filter(name__in=SETTING_TEXTS):
+        form = model_admin.get_form(request, row, change=True)(
+            {row.value_field_name: ""}, instance=row
+        )
+        if form.is_valid():
+            form.save()
+            row.refresh_from_db()
+            stored[row.name] = row.value
+        else:
+            assert list(form.errors) == [row.value_field_name], row.name
+            refused.add(row.name)
+
+    types = {name: text.type for name, text in SETTING_TEXTS.items()}
+    assert refused == {
+        *(name for name, kind in types.items() if kind in {"int", "decimal"}),
+        # A text that has to be one of its choices, or one kind of file.
+        "BLOG_COVER_CROP_POSITION",
+        "CONTACT_ATTACHMENTS_TYPES",
+        "LOYALTY_PRICE_BASIS",
+        "MYDATA_ENVIRONMENT",
+        # Off is said with ``enabled``.
+        "FUNDING_BANNER",
+    }
+    assert stored == {
+        name: {
+            "bool": False,
+            "string": "",
+            "json": type(SETTING_TEXTS[name].default)(),
+        }[kind]
+        for name, kind in types.items()
+        if name not in refused
+    }
+
+
+@pytest.mark.parametrize(
+    ("name", "status", "value"),
+    [
+        ("CART_ABANDONED_HOURS", 200, 24),
+        ("GIFT_CARD_MAX_AMOUNT", 200, 500),
+        ("BUSINESS_HOURS", 302, {}),
+        ("STORE_OFFICES", 302, []),
+        ("INVOICE_SELLER_CITY", 302, ""),
+    ],
+)
+def test_the_page_answers_an_emptied_box(client, name, status, value):
+    row = _row(name)
+
+    response = submit_change_page(
+        client,
+        reverse(CHANGE, args=[row.pk]),
+        **{row.value_field_name: ""},
+    )
+
+    assert response.status_code == status
+    row.refresh_from_db()
+    assert row.value == value
 
 
 def test_no_text_is_stored_in_a_stores_row():

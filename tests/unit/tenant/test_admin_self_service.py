@@ -12,6 +12,8 @@ per MODEL, not per object.
 
 from __future__ import annotations
 
+from datetime import date
+
 import pytest
 from django.contrib.admin import site as admin_site
 from django.db import connection
@@ -24,6 +26,7 @@ from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
 from tenant.models.tenant_rules import GOOGLE_ADS_LABEL_FIELDS
 from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
+from tests.utils.admin_forms import form_data
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
@@ -137,6 +140,7 @@ class TestTenantAdminScoping:
 
         assert [title for title, _fields in profile] == [
             "Identity and contact",
+            "Plan & Billing",
             "Marketing",
             "Email & Security",
             "Payments",
@@ -150,6 +154,7 @@ class TestTenantAdminScoping:
             "store_description_i18n",
             "contact_email",
         ]
+        assert profile[1][1] == ["plan", "display_paid_until"]
 
     def test_a_store_is_shown_only_what_it_may_change(
         self, tenant, bind_tenant_and_schema, monkeypatch
@@ -176,8 +181,81 @@ class TestTenantAdminScoping:
                 "display_google_ads_service_account",
                 "display_google_ads_linked",
                 "display_from_email_in_use",
+                "plan",
+                "display_paid_until",
+                "display_languages",
             }
         )
+
+    def test_a_store_reads_its_term_and_languages_in_words(self):
+        store = Tenant(
+            default_locale="el",
+            available_locales=["el", "en"],
+            paid_until=date(2027, 3, 1),
+        )
+        bare = Tenant(default_locale="el", available_locales=[])
+
+        with translation.override("en"):
+            assert self._admin().display_languages(store) == "Greek, English"
+            assert self._admin().display_languages(bare) == "Greek"
+            assert self._admin().display_paid_until(store) == "03/01/2027"
+            assert str(self._admin().display_paid_until(bare)) == "No end date"
+
+    @pytest.mark.parametrize(
+        ("served", "refused"),
+        [(["el"], True), (["el", "en"], False), ([], False)],
+    )
+    def test_a_default_language_the_store_is_not_served_in_is_refused(
+        self, bind_tenant_and_schema, served, refused
+    ):
+        """The model names ``available_locales``, which a store's own page
+        has no field for: that was a server error."""
+        tenant = store_tenant(
+            "own_language", default_locale="el", available_locales=served
+        )
+        user = _store_operator(tenant)
+        bind_tenant_and_schema(tenant)
+        form_class = self._admin().get_form(_request(user), tenant, change=True)
+        data = form_data(form_class(instance=tenant))
+
+        with translation.override("en"):
+            form = form_class({**data, "default_locale": "en"}, instance=tenant)
+            errors = form.errors
+
+        assert errors == (
+            {
+                "default_locale": [
+                    (
+                        "Your store is not served in this language yet. Choose "
+                        "one it is served in: Greek. The platform's team adds a "
+                        "language."
+                    )
+                ]
+            }
+            if refused
+            else {}
+        )
+
+    def test_the_platform_reads_what_the_cloudflare_fields_are_for(
+        self, tenant, bind_tenant_and_schema
+    ):
+        bind_tenant_and_schema(tenant)
+        described = {}
+        for name, user in (
+            ("platform", _superuser()),
+            ("store", _store_operator(tenant)),
+        ):
+            described[name] = [
+                str(options["description"])
+                for _title, options in self._admin().get_fieldsets(
+                    _request(user), tenant
+                )
+                if "cloudflare_zone_id" in options["fields"]
+                or "Cloudflare" in str(options.get("description", ""))
+            ]
+
+        assert len(described["platform"]) == 1
+        assert described["store"] == []
 
     @pytest.mark.parametrize(
         ("address", "verified", "answer"),

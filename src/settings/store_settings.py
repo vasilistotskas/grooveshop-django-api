@@ -205,8 +205,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "store",
         "label": _("Files on the contact form"),
         "help": _(
-            "Lets anybody attach files to a message on the contact form. "
-            "Only your team can open them, from the message in the admin."
+            "Lets anybody, without signing in, attach files to a message on "
+            "the contact form. The files get no public address: only your "
+            "team can open them, from the message in the admin."
         ),
     },
     {
@@ -303,8 +304,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "The logos of an EU or ΕΣΠΑ programme at the very top of every "
             "page, with a link to the page about it. Enabled set to false "
-            "hides it; the width and height are the picture's own, in "
-            "pixels."
+            "hides it; while it is true, the image, its description (alt) "
+            "and the link are required. The width and height are the "
+            "picture's own, in pixels."
         ),
         "example": (
             "{\n"
@@ -503,8 +505,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Time to pay online"),
         "help": _(
             "How long a customer has to pay an online order, and how long "
-            "its stock is kept meanwhile. From 30 to 1092; then the order "
-            "is canceled and the stock is free again."
+            "its stock is kept meanwhile; then the order is canceled and "
+            "the stock is free again. From 30 to 1092. It never exceeds the "
+            "longest time to pay; raise that one first."
         ),
         "unit": "minutes",
     },
@@ -516,10 +519,10 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "orders",
         "label": _("Longest time to pay, with retries"),
         "help": _(
-            "The longest an unpaid online order can keep its stock when the "
-            "customer tries to pay again, counted from when it was placed. "
-            "At least 31 and not less than the time to pay online; after it "
-            "the customer orders again."
+            "The longest an unpaid online order can keep its stock, counted "
+            "from when it was placed, also when the customer tries to pay "
+            "again; after it the customer orders again. From 31 to 1092, "
+            "and not less than the time to pay online."
         ),
         "unit": "minutes",
     },
@@ -574,7 +577,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "After how many days without delivery an order is marked for "
             "follow-up, on the dashboard and in the order list. Unpaid "
-            "online orders are left out; 0 turns the mark off."
+            "online orders are left out. With 0 no order is marked for its "
+            "days; one whose BOX NOW parcel was canceled is always marked."
         ),
         "unit": "days",
         "none": _("Off"),
@@ -586,9 +590,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "orders",
         "label": _("When a cart counts as abandoned"),
         "help": _(
-            "After how many hours without a change a cart is shown as "
-            "abandoned in the Carts list. It sends no email and deletes "
-            "nothing."
+            "After how many hours without a change a cart is listed with "
+            "the abandoned carts, in the Carts list. It sends no email and "
+            "deletes nothing."
         ),
         "unit": "hours",
     },
@@ -601,7 +605,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "Lets a customer ask for an invoice instead of a receipt, "
             "giving a VAT number, company name, tax office and activity. "
-            "Off, every order gets a receipt."
+            "The platform does not issue invoices: you issue them in AADE's "
+            "timologio or with your provider. Off, every order gets a "
+            "receipt."
         ),
     },
     # ── shipping ──────────────────────────────────────────────────────────
@@ -673,9 +679,10 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Days to return a product"),
         "help": _(
             "How many days after delivery a customer can return a product, "
-            "up to 365. More than 14 also lengthens the legal withdrawal "
-            "period, only for orders placed from then on; 0 states no "
-            "period, and the 14 days of the law still hold."
+            "up to 365; keep it the same as the text of your returns page, "
+            "since Google is told this number. More than 14 also lengthens "
+            "the legal withdrawal period, only for orders placed from then "
+            "on; 0 states no period, and the 14 days of the law still hold."
         ),
         "unit": "days",
         "none": _("Not stated"),
@@ -758,8 +765,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "business",
         "label": _("Tax office (ΔΟΥ)"),
         "help": _(
-            "The tax office your business belongs to. It is printed on "
-            "every receipt."
+            "The tax office your business belongs to. The law requires it "
+            "on every receipt."
         ),
     },
     {
@@ -899,9 +906,11 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Receipts issued by the platform (myDATA)"),
         "help": _(
             "The platform issues your retail receipts and credit documents "
-            "and sends them to AADE. Off, you issue them yourself in your "
-            "fiscal device or provider; agree it with your accountant "
-            "before turning it on."
+            "and sends them to AADE. This is only for a business exempt "
+            "from a fiscal device (ΦΗΜ), so agree it with your accountant "
+            "first. The platform does not issue invoices: you issue them in "
+            "AADE's timologio or with your provider. Off, you issue "
+            "everything yourself."
         ),
     },
     {
@@ -913,6 +922,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "The legal ground that frees your business from a fiscal device "
             "(ΦΗΜ), with the accountant who confirmed it and the date. "
+            "Online sales are not exempt as such. Your accountant must also "
+            "confirm that issuing through the platform is still allowed. "
             "While it is empty, no receipt for a real order is issued."
         ),
     },
@@ -923,9 +934,11 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "receipts",
         "label": _("Issue receipts automatically"),
         "help": _(
-            "The receipt is issued by itself when an order leaves, and the "
-            "credit document when money goes back. Off, your team issues "
-            "each one from the order's page."
+            "The receipt is issued by itself when an order ships, or, for a "
+            "courier or locker order once the dispatch point is filled in, "
+            "when its voucher is created; the credit document is issued "
+            "when money goes back. Off, your team issues each one from the "
+            "order's page."
         ),
     },
     {
@@ -1137,8 +1150,6 @@ EXTRA_SETTINGS_DEFAULTS = [
         "unit": "money",
     },
     {
-        # Greek law caps gift-card validity at 5 years minimum for
-        # consumer protection; 0 disables expiry entirely.
         "name": "GIFT_CARD_VALIDITY_DAYS",
         "type": "int",
         "value": 1825,
@@ -1146,8 +1157,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("How long a gift card lasts"),
         "help": _(
             "After how many days a new gift card expires; cards already "
-            "issued keep their date. The law asks for at least five years, "
-            "which is 1825 days; 0 means it never expires."
+            "issued keep their date. 1825 days are five years; 0 means it "
+            "never expires."
         ),
         "unit": "days",
         "none": _("Never expires"),
@@ -1277,8 +1288,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "When an order is canceled or refunded, all its points are "
             "taken back, even if the customer has spent them: the balance "
-            "goes below zero and later orders make it up. Off, it stops at "
-            "zero and you bear the points already spent."
+            "goes below zero, later orders make it up, and the customer "
+            "spends no points until it is above zero. Off, it stops at zero "
+            "and you bear the points already spent."
         ),
     },
     {
@@ -1339,7 +1351,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Invite a friend: the friend's points"),
         "help": _(
             "The points an invited friend earns when their first order is "
-            "completed. 0 turns invitations off for both sides."
+            "completed. 0 turns invitations off for both sides: the store "
+            "remembers who invited a visitor before they accept cookies, "
+            "which is allowed only for a reward the visitor gets too."
         ),
         "unit": "points",
         "none": _("Off"),
@@ -1371,7 +1385,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "For how many friends one customer is rewarded. After that the "
             "friends still earn their own points and the customer earns no "
-            "more."
+            "more. Nobody is rewarded when the friend's order goes to an "
+            "address the customer uses, or to one a rewarded friend's order "
+            "already went to."
         ),
         "unit": "friends",
     },
@@ -1464,10 +1480,14 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Reminders for an unfinished order"),
         "help": _(
             "How many hours after leaving the checkout a shopper gets an "
-            "email about their cart: [1, 24] sends one after an hour and "
-            "one after a day, and [] sends none. Up to five numbers from 1 "
-            "to 168, each larger than the one before; only past customers "
-            "and guests who asked for it get them."
+            "email about their abandoned cart: [1, 24] sends one after an "
+            "hour and one after a day, and [] sends none. Up to five "
+            "numbers from 1 to 168, each larger than the one before. Only "
+            "past customers and guests who asked for it get them, never "
+            "somebody who opted out of marketing email. A guest is first "
+            "sent an email that says so, and the first reminder waits about "
+            "12 hours after it; a reminder you add later does not reach a "
+            "guest already told."
         ),
         "unit": "hours",
         "none": _("Off"),
@@ -1483,7 +1503,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "How many days after delivery a customer gets one email asking "
             "them to review what they bought, up to 365. 0 sends none; "
-            "customers who opted out of marketing email never get it."
+            "customers who opted out of marketing email never get it, and "
+            "nobody does while product reviews are off."
         ),
         "unit": "days",
         "none": _("Off"),
@@ -1534,8 +1555,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Newsletter"),
         "help": _(
             "The newsletter sign-up on the store and the subscriptions page "
-            "in the customer's account. Off, both are hidden; the "
-            "unsubscribe links in emails already sent keep working."
+            "in the customer's account. Off, both are hidden and no "
+            "campaign is sent; the unsubscribe links in emails already sent "
+            "keep working."
         ),
     },
     {
@@ -1689,9 +1711,11 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Your team's own AI apps"),
         "help": _(
             "Members of your team can connect an AI app such as Claude or "
-            "ChatGPT to the store, each with what their role allows. What "
-            "the app reads, customers' details too, goes to the company "
-            "behind it; off, every connected app is refused at once."
+            "ChatGPT to the store, each with what their role allows: "
+            "orders, products, customers, reviews, messages and, by role, "
+            "sales and profit. What the app reads goes to the company "
+            "behind it; off, every connected app is refused at its next "
+            "request."
         ),
     },
     {
@@ -1768,8 +1792,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "Each paid order is also reported by the store itself, so an ad "
             "blocker or a closed tab does not lose it. Only for customers "
-            "who accepted advertising cookies, and only after the platform "
-            "has linked your Google Ads account."
+            "who accepted advertising cookies. First add the email shown in "
+            "the Store Profile as a user of your Google Ads account, and "
+            "wait until the platform has linked it."
         ),
     },
     # ── data ──────────────────────────────────────────────────────────────
@@ -1782,7 +1807,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "After how many days a contact message or feedback is deleted "
             "for good, with its files. A lower number deletes the older "
-            "ones the next night; 0 keeps them for ever."
+            "ones the next night; 0 keeps them for ever. The copy that "
+            "arrived in your own inbox is not deleted."
         ),
         "unit": "days",
         "none": _("For ever"),
@@ -1795,8 +1821,10 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Keep the files of contact messages"),
         "help": _(
             "After how many days a file sent with a contact message is "
-            "deleted, while the message and the file's name stay. 0 keeps "
-            "the files as long as their message."
+            "deleted for good, while the message and the file's name stay. "
+            "A lower number deletes the older ones the next night, so raise "
+            "it if you must keep such files longer; 0 keeps them as long as "
+            "their message."
         ),
         "unit": "days",
         "none": _("As long as the message"),
@@ -1809,9 +1837,11 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "data",
         "label": _("Keep the email log"),
         "help": _(
-            "After how many days a line of the email log, which email went "
-            "to whom, is deleted. Keep at least 30, or an address can get "
-            "more reminders than it should; 0 keeps the log for ever."
+            "After how many days a line of the email log is deleted for "
+            "good. It says which email went to whom, with a masked address "
+            "and never the text of the email. A lower number deletes the "
+            "older ones the next night; 0 keeps the log for ever. Keep at "
+            "least 30, or an address can get more reminders than it should."
         ),
         "unit": "days",
         "none": _("For ever"),
@@ -1824,8 +1854,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Keep the history of your team's changes"),
         "help": _(
             "After how many days the record of who added, changed or "
-            "deleted what is deleted, with the changes made by AI apps. 0 "
-            "keeps it for ever."
+            "deleted what is deleted for good, with the changes made by AI "
+            "apps. A lower number deletes the older ones the next night; 0 "
+            "keeps the record for ever."
         ),
         "unit": "days",
         "none": _("For ever"),
@@ -1838,8 +1869,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Keep the carts of guests"),
         "help": _(
             "After how many days without a change the cart of a visitor "
-            "without an account is deleted. Your privacy policy states this "
-            "number."
+            "without an account is deleted. At least 1; 0 deletes them all "
+            "the next night. While checkout reminders are on, your privacy "
+            "policy states this number."
         ),
         "unit": "days",
     },
@@ -1850,9 +1882,12 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "data",
         "label": _("Delete pictures nothing uses"),
         "help": _(
-            "Once a week, deletes the uploaded pictures that no product, "
-            "text or page has used for 60 days; they cannot be brought "
-            "back. Off, nothing is deleted."
+            "Once a week, deletes the uploaded pictures that nothing has "
+            "used for 60 days; they cannot be brought back. A picture in "
+            "the image library, in a text, or in a page or an older version "
+            "of it counts as used. The 60 days count while this is off too, "
+            "so the first check can delete at once. Off, nothing is "
+            "deleted."
         ),
     },
     # ── platform ──────────────────────────────────────────────────────────
@@ -1864,8 +1899,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Clean up empty guest carts"),
         "help": _(
             "After how many days without a change an empty guest cart is "
-            "deleted. Nobody sees a difference: it only keeps the table "
-            "small."
+            "deleted, at least 1. Nobody sees a difference: it only keeps "
+            "the table small."
         ),
         "unit": "days",
     },

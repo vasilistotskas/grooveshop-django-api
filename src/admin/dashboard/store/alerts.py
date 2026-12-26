@@ -23,6 +23,7 @@ from admin.dashboard.base import DashboardWidget
 from admin.displays import link_cell
 from admin.features import RETAIL_DOCUMENTS, store_features
 from admin.navigation import changelist_link
+from admin.setting_texts import SETTING_TEXTS
 from builder.models import BuilderScheduledPublish, document_label
 from builder.services.access import PUBLISH_PERMISSION
 from core import store_settings
@@ -562,6 +563,8 @@ class StoreAlerts(DashboardWidget):
             return []
         config = load_config()
         unmet = config.unmet()
+        # A setting is named as the settings page names it.
+        environment = SETTING_TEXTS["MYDATA_ENVIRONMENT"]
         alerts = []
         settings_link = (
             self.changelist_url("extra_settings.Setting", "q=MYDATA_"),
@@ -574,9 +577,14 @@ class StoreAlerts(DashboardWidget):
                     "cloud_off",
                     _("myDATA has no valid environment"),
                     _(
-                        "MYDATA_ENVIRONMENT must be 'dev' (the AADE sandbox) "
-                        "or 'prod'. Until it is, no receipt is issued."
-                    ),
+                        "“%(setting)s” must be “%(test)s” or “%(real)s”. "
+                        "Until it is, no receipt is issued."
+                    )
+                    % {
+                        "setting": environment.label,
+                        "test": environment.in_words("dev"),
+                        "real": environment.in_words("prod"),
+                    },
                     link=settings_link,
                 )
             )
@@ -592,11 +600,16 @@ class StoreAlerts(DashboardWidget):
                     _(
                         "The platform may issue retail receipts only for a "
                         "business exempt from the fiscal device (ΦΗΜ). "
-                        "Record the legal ground in "
-                        "MYDATA_FHM_EXEMPTION_GROUND, or switch "
-                        "MYDATA_ENABLED off and issue receipts in your "
-                        "fiscal device or e-invoicing provider."
-                    ),
+                        "Record the legal ground in “%(ground)s”, or switch "
+                        "“%(mydata)s” off and issue receipts in your fiscal "
+                        "device or e-invoicing provider."
+                    )
+                    % {
+                        "ground": SETTING_TEXTS[
+                            "MYDATA_FHM_EXEMPTION_GROUND"
+                        ].label,
+                        "mydata": SETTING_TEXTS["MYDATA_ENABLED"].label,
+                    },
                     link=settings_link,
                 )
             )
@@ -607,8 +620,9 @@ class StoreAlerts(DashboardWidget):
                     "timer_off",
                     _("myDATA has no valid request timeout"),
                     _(
-                        "MYDATA_REQUEST_TIMEOUT_SECONDS must be from 1 to "
-                        "%(most)s. Until it is, no receipt is issued."
+                        "The store must wait from 1 to %(most)s seconds for "
+                        "AADE's answer. Until it does, no receipt is issued. "
+                        "The platform's team sets this."
                     )
                     % {"most": REQUEST_TIMEOUT_MAX_SECONDS},
                     link=settings_link,
@@ -696,9 +710,8 @@ class StoreAlerts(DashboardWidget):
                         "the movement of goods and be issued before the "
                         "courier collects the parcel. Until the dispatch "
                         "point is set, receipts are issued when the order "
-                        "ships, without it. Fill in "
-                        "MYDATA_LOADING_POSTAL_CODE and MYDATA_LOADING_CITY "
-                        "(and the street)."
+                        "ships, without it. Fill in its street, number, "
+                        "postcode and city."
                     ),
                     link=(
                         self.changelist_url(
@@ -714,7 +727,11 @@ class StoreAlerts(DashboardWidget):
                     "info",
                     "science",
                     _("myDATA is using the AADE sandbox"),
-                    _("Set MYDATA_ENVIRONMENT to 'prod' when you are ready."),
+                    _("Set “%(setting)s” to “%(real)s” when you are ready.")
+                    % {
+                        "setting": environment.label,
+                        "real": environment.in_words("prod"),
+                    },
                 )
             )
         return alerts

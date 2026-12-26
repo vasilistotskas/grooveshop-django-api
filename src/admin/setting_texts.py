@@ -22,6 +22,11 @@ from django_stubs_ext import StrOrPromise
 
 from admin.displays import money
 from admin.search import ANYWHERE, fold, rank
+from search.transliteration import (
+    greeklish_shadow,
+    greeklish_shadow_alt,
+    greeklish_variants,
+)
 
 #: The subject of the settings only the platform changes.
 PLATFORM = "platform"
@@ -191,12 +196,25 @@ def names_for(*, platform: bool) -> frozenset[str]:
     )
 
 
+def _spellings(text: str) -> tuple[str, ...]:
+    """*text* as it is searched: folded, and its Greek words in the Latin
+    letters people type them in, as the store's own search indexes them
+    (``search.transliteration``)."""
+    greeklish = (
+        greeklish_shadow(text),
+        greeklish_shadow_alt(text),
+        greeklish_variants(text),
+    )
+    return (fold(text), *(fold(each) for each in greeklish if each))
+
+
 def matching_names(term: str) -> list[str]:
     """The settings *term* means, best first.
 
     Every word of it is found in the setting's name, text, subject or code
     name, in any of the admin's languages, whatever the page's own, without
-    case or accents: «μεταφορικα», "shipping" and "ACS_" all find ACS. A name
+    case or accents, and Greek typed in Latin letters: «μεταφορικα»,
+    "metaforika", "shipping" and "ACS_" all find ACS. A name
     that says the term comes first, then the settings of a subject that says
     it, then a text that mentions it.
     """
@@ -207,23 +225,26 @@ def matching_names(term: str) -> list[str]:
     for language, _name in settings.LANGUAGES:
         with translation.override(language):
             for text in SETTING_TEXTS.values():
-                label = str(text.label)
-                subject = fold(str(SUBJECTS[text.subject]))
-                haystack = fold(
-                    " ".join(
-                        (
-                            text.name,
-                            label,
-                            str(text.help),
-                            subject,
-                        )
+                labels = _spellings(str(text.label))
+                subject = " ".join(_spellings(str(SUBJECTS[text.subject])))
+                haystack = " ".join(
+                    (
+                        fold(text.name),
+                        *labels,
+                        subject,
+                        *_spellings(str(text.help)),
                     )
                 )
                 if not all(word in haystack for word in words):
                     continue
-                place = rank(label, folded)
-                if place is None:
-                    place = in_subject if folded in subject else in_text
+                place = min(
+                    (
+                        found_at
+                        for label in labels
+                        if (found_at := rank(label, folded)) is not None
+                    ),
+                    default=in_subject if folded in subject else in_text,
+                )
                 found[text.name] = min(found.get(text.name, in_text), place)
     order = list(SETTING_TEXTS)
     return sorted(found, key=lambda name: (found[name], order.index(name)))

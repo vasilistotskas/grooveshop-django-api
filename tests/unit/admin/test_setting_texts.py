@@ -36,7 +36,7 @@ DECLARED = {entry["name"]: entry for entry in settings.EXTRA_SETTINGS_DEFAULTS}
 #: Names the glossary keeps in English in the Greek admin.
 ENGLISH_IN_GREEK = {"Newsletter"}
 
-GREEK = re.compile(r"[α-ωά-ώ]", re.IGNORECASE)
+GREEK = re.compile(r"[ά-ώ]", re.IGNORECASE)
 
 
 @pytest.fixture(scope="module")
@@ -176,6 +176,15 @@ def test_the_range_a_text_states_is_the_one_accepted(name, lowest, highest):
     assert {str(lowest), str(highest)} <= set(re.findall(r"\d+", text))
 
 
+@pytest.mark.django_db
+def test_the_longest_time_to_pay_states_its_own_limit():
+    entry = DECLARED["ORDER_ONLINE_PAYMENT_MAX_HOLD_MINUTES"]
+    accepts = import_function(entry["validator"])
+
+    assert [accepts(1092), accepts(1093)] == [True, False]
+    assert "to 1092" in english(entry["help"])
+
+
 @pytest.mark.parametrize(
     ("name", "value", "greek", "english"),
     [
@@ -267,7 +276,8 @@ SHIPPING = {
 
 @pytest.mark.parametrize("page_language", ["el", "en"])
 @pytest.mark.parametrize(
-    "term", ["μεταφορικά", "μεταφορικα", "ΜΕΤΑΦΟΡΙΚΑ", "shipping"]
+    "term",
+    ["μεταφορικά", "μεταφορικα", "ΜΕΤΑΦΟΡΙΚΑ", "metaforika", "shipping"],
 )
 def test_shipping_is_found_in_either_language_with_or_without_accents(
     term, page_language
@@ -288,6 +298,10 @@ def test_shipping_is_found_in_either_language_with_or_without_accents(
         ("wholesale prices", "B2B_WHOLESALE_ENABLED"),
         ("DISPATCH_CUTOFF", "DISPATCH_CUTOFF"),
         ("αφμ", "INVOICE_SELLER_VAT_ID"),
+        # Greek in Latin letters, in more than one way of typing it.
+        ("dorokartes", "GIFT_CARDS_ENABLED"),
+        ("dwrokartes", "GIFT_CARDS_ENABLED"),
+        ("kritikes proionton", "PRODUCT_REVIEWS_ENABLED"),
     ],
 )
 def test_a_name_that_says_the_term_comes_before_a_text(term, first):
@@ -301,6 +315,21 @@ def test_the_settings_of_a_subject_come_before_a_text_that_mentions_it():
     assert found[0] == "ACS_DYNAMIC_PRICING_ENABLED"
     assert set(found[:6]) == SHIPPING
     assert found[6:] == ["ANNOUNCEMENT_BAR", "PRODUCT_ASSURANCES_ENABLED"]
+
+
+@pytest.mark.parametrize(
+    "term",
+    [
+        "εγκαταλελειμμένα καλάθια",
+        "egkataleleimmena kalathia",
+        "abandoned carts",
+    ],
+)
+def test_abandoned_carts_are_found_as_people_say_them(term):
+    assert set(matching_names(term)) == {
+        "CART_ABANDONED_HOURS",
+        "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
+    }
 
 
 def test_a_code_name_finds_its_settings():

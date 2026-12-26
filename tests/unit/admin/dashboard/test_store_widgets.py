@@ -602,6 +602,61 @@ class TestAlerts:
 
         assert "myDATA has no valid request timeout" in titles
 
+    @pytest.mark.parametrize(
+        ("ground", "environment", "timeout", "said"),
+        [
+            (
+                "",
+                "prod",
+                30,
+                [
+                    "“Why you need no fiscal device”",
+                    "“Receipts issued by the platform (myDATA)”",
+                ],
+            ),
+            (
+                "ground",
+                "production",
+                30,
+                ["“Test or real receipts” must be “Test” or “Real”"],
+            ),
+            ("ground", "dev", 30, ["Set “Test or real receipts” to “Real”"]),
+            ("ground", "prod", 300, ["The platform's team sets this."]),
+        ],
+    )
+    def test_an_alert_uses_the_names_the_settings_page_shows(
+        self, bind_tenant, settings, ground, environment, timeout, said
+    ):
+        settings.REAL_ORDERS_DEPLOYMENT = True
+        Setting.objects.update_or_create(
+            name="MYDATA_REQUEST_TIMEOUT_SECONDS",
+            defaults={"value_type": "int", "value_int": timeout},
+        )
+        ShippingProvider.objects.filter(code="acs").update(is_active=True)
+        self._mydata_titles(
+            store_tenant(
+                "widget_mydata_names",
+                mydata_user_id="u",
+                mydata_subscription_key="k",
+            ),
+            bind_tenant,
+            ground=ground,
+            environment=environment,
+        )
+
+        with translation.override("en"):
+            texts = [
+                str(alert["text"])
+                for alert in _context(
+                    StoreAlerts, UserAccountFactory(admin=True)
+                )["alerts"]
+            ]
+
+        for words in said:
+            assert any(words in text for text in texts), words
+        # No alert names a setting by its code name.
+        assert not [text for text in texts if "MYDATA_" in text]
+
     def test_an_invalid_environment_is_a_danger_alert(self, bind_tenant):
         titles = self._mydata_titles(
             store_tenant(

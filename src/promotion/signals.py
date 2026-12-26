@@ -150,14 +150,24 @@ def reprice_on_code_save(sender, instance, raw=False, **kwargs):
 @receiver(
     pre_delete,
     sender=PromotionCode,
+    dispatch_uid="promotion.remember_deleted_code",
+)
+def remember_deleted_code(sender, instance, origin, **kwargs):
+    # A promotion deleted with its codes marks its products itself.
+    alone = getattr(origin, "model", type(origin)) is PromotionCode
+    instance._was_published_in = _published_in(instance.pk) if alone else None
+
+
+@receiver(
+    post_delete,
+    sender=PromotionCode,
     dispatch_uid="promotion.reprice_on_code_delete",
 )
-def reprice_on_code_delete(sender, instance, origin, **kwargs):
-    if getattr(origin, "model", type(origin)) is not PromotionCode:
-        # Its promotion is deleted with it, which marks the products itself.
-        return
-    if (promotion_id := _published_in(instance.pk)) is not None:
-        queue_code_refresh([promotion_id], code_ids=[instance.pk])
+def reprice_on_code_delete(sender, instance, **kwargs):
+    """After the delete: of several deleted together, each would find the
+    others still there before it."""
+    if instance._was_published_in is not None:
+        queue_code_refresh([instance._was_published_in], code_ids=[instance.pk])
 
 
 def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:

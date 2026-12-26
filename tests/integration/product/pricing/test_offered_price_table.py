@@ -18,23 +18,35 @@ from unittest.mock import patch
 import pytest
 from django.conf import settings
 from django.core.cache import cache
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from djmoney.money import Money
 from extra_settings.models import Setting
+from rest_framework.test import APIClient
 
 from b2b.factories import PriceListItemFactory
+from cart.factories import CartFactory, CartItemFactory
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.factories.variant_group import ProductVariantGroupFactory
 from product.models import ProductCategory, ProductOfferSpell
-from product.models.product import Product
+from product.models.product import PRICING_DERIVED_FIELDS, Product
 from product.tasks import reevaluate_price_episodes, sync_price_records
 from promotion import offer_sync
+from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion, PromotionCode, PromotionRedemption
+from promotion.models import (
+    CartPromotionCode,
+    Promotion,
+    PromotionCode,
+    PromotionRedemption,
+)
+from promotion.offers import scope_product_ids
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
 
@@ -573,3 +585,83 @@ def test_the_case(shop, name):
         _amount(product.announced_prior_price),
         "none" if percent is None else str(percent),
     ) == ROWS[name]
+
+
+class TestNothingShoppersSeeMoves:
+    def test_the_page_and_the_index_stay_as_they_are(self, shop):
+        before = shop.product
+        shop.code(20)
+        ProductOfferSpell.objects.all().delete()
+
+        with (
+            patch("product.pricing.service.mark_surface_stale") as purged,
+            patch("product.signals.reindex_products_by_pk") as reindexed,
+        ):
+            moved = offer_sync.refresh_catalogue()
+
+        assert shop.product.offer_spells.get().price == Money("9.92", "EUR")
+        assert (moved, purged.called, reindexed.called) == (0, False, False)
+        after = shop.product
+        assert [getattr(after, name) for name in PRICING_DERIVED_FIELDS] == [
+            getattr(before, name) for name in PRICING_DERIVED_FIELDS
+        ]
+        assert shop.product.price_spells.count() == 1
+
+    def test_the_public_history_does_not_show_it(self, shop):
+        shop.code(20)
+        shop.days(5)
+
+        body = (
+            APIClient()
+            .get(reverse("product-price-history", args=[shop.pk]))
+            .json()
+        )
+
+        assert [spell["price"] for spell in body["spells"]] == [12.4]
+
+
+def test_a_run_that_finds_the_price_recorded_writes_nothing(shop):
+    shop.code(20)
+    rows = list(shop.product.offer_spells.values())
+    shop.days(3)
+
+    assert list(shop.product.offer_spells.values()) == rows
+
+
+def test_switching_promotions_off_ends_it(shop, monkeypatch):
+    shop.code(20)
+    shop.days(3)
+    monkeypatch.setattr(PromotionEngine, "is_enabled", lambda: False)
+
+    reevaluate_price_episodes()
+
+    assert shop.product.offer_spells.get().valid_to == shop.now
+
+
+def test_what_is_recorded_is_what_a_cart_with_the_code_pays(shop):
+    shop.percent(10, stackable=True)
+    code = shop.code(20, stackable=True)
+    product = shop.product
+    cart = CartFactory(user=None)
+    cart.items.all().delete()
+    CartItemFactory(cart=cart, product=product, quantity=1)
+    CartPromotionCode.objects.create(cart=cart, code=code)
+
+    taken_off = PromotionEngine.evaluate(cart).discount_total.amount
+
+    [row] = [row for row in product.offer_spells.all() if not row.valid_to]
+    assert product.final_price.amount - taken_off == row.price.amount
+    assert row.price.amount == Decimal("8.68")
+
+
+def test_the_products_of_a_promotion_are_found_without_the_others(shop):
+    """One read with an OR over names and categories goes through the whole
+    catalogue: each is read by its own index."""
+    promotion = shop.amount(5)
+    promotion.categories.set([shop.category])
+
+    with CaptureQueriesContext(connection) as queries:
+        found = scope_product_ids([promotion.pk])
+
+    assert found == {shop.pk}
+    assert [query["sql"] for query in queries if " OR " in query["sql"]] == []

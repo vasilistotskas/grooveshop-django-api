@@ -695,6 +695,15 @@ class TestPublishedCodes:
         code.delete()
         assert marked() == {str(promotion.pk)}
 
+    def test_all_of_them_deleted_together(self, promotion, marked):
+        PromotionCodeFactory(promotion=promotion)
+        PromotionCodeFactory(promotion=promotion)
+        marked()
+
+        PromotionCode.objects.filter(promotion=promotion).delete()
+
+        assert marked() == {str(promotion.pk)}
+
     def test_a_save_that_publishes_nothing_marks_nothing(
         self, promotion, marked
     ):

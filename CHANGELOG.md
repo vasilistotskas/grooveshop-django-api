@@ -3,6 +3,14 @@
 
 
 
+## v3.369.2 (2026-12-26)
+
+### Bug fixes
+
+* fix(order): an order email is sent once, and never lost to a stopped worker (#1431)
+
+Each of the six order emails holds a mark with the id of the task that sends it, then says sent; every try reads it under the order's lock, and a task gives back only its own. An email with no recipient is never recorded as sent. Migration order 0144 adds one column. ([`5194528`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5194528e229aa62019fb29d6bdf05bc1d295d94c))
+
 ## v3.369.1 (2026-12-26)
 
 ### Bug fixes

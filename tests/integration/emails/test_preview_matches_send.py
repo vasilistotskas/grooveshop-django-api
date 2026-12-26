@@ -29,6 +29,8 @@ from order.tasks.email import (
     send_order_confirmation_email,
     send_order_status_update_email,
     send_refund_confirmation_email,
+)
+from order.tasks.shipping_email import (
     send_shipping_notification_email,
 )
 from pay_way.factories import PayWayFactory

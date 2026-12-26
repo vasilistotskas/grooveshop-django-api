@@ -1,6 +1,6 @@
 """The order admin: its fieldsets, querysets, URLs and downloads, over the
 mixins that hold its displays and actions (``order_displays``,
-``order_status_actions``, ``order_payment_actions``, ``order_fiscal_actions``,
+``order_next_step``, ``order_status_actions``, ``order_payment_actions``, ``order_fiscal_actions``,
 ``order_click_id_export``, all but the last on ``order_helpers``)."""
 
 from django.contrib import admin
@@ -46,13 +46,18 @@ from order.admin.order_inlines import (
     RetailCreditInline,
     ReturnReceiptInline,
 )
+from order.admin.order_next_step import OrderNextStepMixin
 from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
 from order.checkout.google_ads_context import order_click_id
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.lifecycle.next_steps import dispute_note, why_not_sent
 from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
+from order.tasks.shipping_email import (
+    shipped_email_waits,
+)
 from shipping.admin_locks import OrderRowLockedAdmin
 from shipping.interfaces import registered_providers, shipment_relations
 from shipping.services import ShippingService
@@ -84,6 +89,7 @@ TIMOLOGIO_FIELDS = (
 @admin.register(Order)
 class OrderAdmin(
     OrderDisplaysMixin,
+    OrderNextStepMixin,
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
     OrderFiscalActionsMixin,
@@ -135,19 +141,23 @@ class OrderAdmin(
         ),
     )
 
+    # Which order and whose, both the way into it, then what staff scan for;
+    # where the shopper came from is read last.
     list_display = [
+        "number",
+        "customer",
+        "created",
         "status_label",
         "follow_up_flag",
-        "customer",
-        "order_summary",
-        "order_source",
-        "order_cart_source",
+        "total",
         "payment_status_label",
         "payment_method_label",
         "shipment_state",
         "shipping_info",
-        "created",
+        "order_source",
+        "order_cart_source",
     ]
+    list_display_links = ["number", "customer"]
     list_filter = [
         # Multi-select: a status "group" (active, problematic, needs
         # attention) is just several statuses picked together.
@@ -398,11 +408,16 @@ class OrderAdmin(
         "mark_as_canceled",
         "export_ad_clicks",
     ]
+    # The order's next step comes first (``order_next_step``).
     # Detail header had 5 long English buttons that overflowed the
     # title bar. Group invoice + myDATA ops under one dropdown, keep
     # the shipping-voucher button top-level (it's the most-used
     # one-click op and reads cleaner with a short label).
     actions_detail = [
+        "start_processing",
+        "ship_order",
+        "record_delivered",
+        "complete_order",
         "confirm_offline_payment",
         "refund_payment",
         "record_refund_outcome",
@@ -455,6 +470,11 @@ class OrderAdmin(
         # lines. A row typed into a form has none of that behind it.
         return False
 
+    def has_delete_permission(self, request, obj=None):
+        # An order is a record. Its lines cannot be deleted
+        # (``OrderItemInline``), so the page behind the button only refused.
+        return False
+
     def get_search_fields(self, request):
         # The carriers register after this class is defined, so their
         # fields are read per request.
@@ -494,7 +514,7 @@ class OrderAdmin(
         # ``with_total_amounts()`` annotates ``items_total`` which
         # ``Order.total_price_items`` reads from ``self.__dict__``
         # to short-circuit a per-row Sum aggregation. Without this
-        # annotation, every row in ``order_summary`` fired one
+        # annotation, every row in ``total`` fired one
         # ``SUM(price*qty)`` query + one ``price_currency`` query
         # — 106 queries for 53 orders on the changelist.
         return (
@@ -525,6 +545,15 @@ class OrderAdmin(
     ):
         if obj is not None:
             context["order_summary"] = self._summary(request, obj)
+            context["customer_not_told"] = shipped_email_waits(obj)
+            context["order_warnings"] = [
+                why
+                for why in (why_not_sent(obj), *dispute_note(obj))
+                if why is not None
+            ]
+            context["next_steps"] = self._steps_on_the_page(
+                context["actions_detail"]
+            )
         return super().render_change_form(
             request, context, add, change, form_url, obj
         )
@@ -546,6 +575,28 @@ class OrderAdmin(
                 },
             )
             for title, options in fieldsets
+        ]
+
+    def get_actions_detail(self, request, object_id):
+        """The page's buttons that fit the order: the steps it takes now,
+        and the voucher's download once its carrier issued one."""
+        actions = super().get_actions_detail(request, object_id)
+        # Not ``get_object``: the page reads its object once, under the locks
+        # a save takes first (``shipping.admin_locks``).
+        order = (
+            Order.objects.select_related("pay_way", "shipping_provider")
+            .filter(pk=object_id)
+            .first()
+        )
+        if order is None:
+            return actions
+        actions = self._fitting_steps(order, actions)
+        if self._has_voucher_to_print(order):
+            return actions
+        return [
+            each
+            for each in actions
+            if each.action_name != "order_order_download_shipping_voucher"
         ]
 
     # --- Invoice detail actions ---------------------------------------

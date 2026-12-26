@@ -26,6 +26,7 @@ Exception Hierarchy:
     ├── OrderCartChangedError
     ├── OrderNotFoundError
     ├── InvalidStatusTransitionError
+    ├── CanceledVoucherNumberError
     ├── OrderCancellationError
     │   └── OrderNotCancelableError
     │   └── ParcelWithCourierError
@@ -594,6 +595,17 @@ class InvalidStatusTransitionError(OrderServiceError):
         )
 
 
+class CanceledVoucherNumberError(OrderServiceError):
+    """The tracking number given for an order is of a voucher of its own that
+    was canceled: no parcel travels under it."""
+
+    def __init__(self, tracking_number: str):
+        self.tracking_number = tracking_number
+        super().__init__(
+            f"Tracking number {tracking_number} is of a canceled voucher"
+        )
+
+
 class OrderCancellationError(OrderServiceError):
     """
     Raised when an order cannot be cancelled.
@@ -629,6 +641,13 @@ class OrderNotCancelableError(OrderCancellationError):
     cancel that failed on the way (a lock that timed out, a write that
     did not go through) and may succeed when it is tried again, so a
     caller that drops refusals must catch this class, not its parent.
+    """
+
+
+class OrderMovedError(OrderNotCancelableError):
+    """
+    Raised when a cancel was agreed to for an order in one state, and its
+    status or payment changed before the cancel took the order's lock.
     """
 
 

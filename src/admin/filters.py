@@ -10,6 +10,11 @@ value that must be annotated first.
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from typing import Any
+
+from django.contrib import messages
+from django.contrib.admin.views.main import ChangeList
 from django.db.models import (
     Case,
     Count,
@@ -19,13 +24,21 @@ from django.db.models import (
     Value,
     When,
 )
+from django.http import HttpRequest
 from django.utils.translation import gettext_lazy as _
 from parler.models import TranslatableModel
-from unfold.contrib.filters.admin import DropdownFilter, RangeNumericListFilter
+from unfold.contrib.filters.admin import (
+    DropdownFilter,
+    RangeNumericFilter,
+    RangeNumericListFilter,
+)
 from unfold.contrib.filters.admin import (
     RelatedDropdownFilter as UnfoldRelatedDropdownFilter,
 )
+from unfold.contrib.filters.admin.mixins import RangeNumericMixin
+from unfold.contrib.filters.forms import RangeNumericForm
 
+from core.forms.numbers import NumberBox, TypedDecimalField
 from order.checkout.attribution import KNOWN_SOURCES, source_label
 
 ACQUISITION_SOURCE_MAX_CHOICES = 30
@@ -61,7 +74,62 @@ class RelatedDropdownFilter(UnfoldRelatedDropdownFilter):
         return [(getattr(row, attname), str(row)) for row in queryset]
 
 
-class AnnotatedRangeFilter(RangeNumericListFilter):
+class NumberRangeForm(RangeNumericForm):
+    """Unfold's two boxes, reading a number as every form of the admin does."""
+
+    def __init__(self, name: str, *args: Any, **kwargs: Any) -> None:
+        super().__init__(name, *args, **kwargs)
+        for end, placeholder in (("from", _("From")), ("to", _("To"))):
+            self.fields[f"{name}_{end}"] = TypedDecimalField(
+                label="",
+                required=False,
+                widget=NumberBox(attrs={"placeholder": placeholder}),
+            )
+
+
+class TypedRangeMixin(RangeNumericMixin):
+    """A from/to range whose bounds are typed as prices are (24,90 or 24.90).
+
+    A bound nobody can read shows no row, and says why. Unfold drops it and
+    shows the whole list, which is also what a bulk action then runs on.
+    """
+
+    def init_used_parameters(self, params: dict[str, Any]) -> None:
+        super().init_used_parameters(params)
+        self.bounds = NumberRangeForm(
+            name=self.parameter_name or "", data=self.used_parameters
+        )
+        for problems in self.bounds.errors.values():
+            messages.error(
+                self.request,
+                f"{self.title}: {' '.join(map(str, problems))}",
+                fail_silently=True,
+            )
+
+    def queryset(self, request: HttpRequest, queryset: QuerySet) -> QuerySet:
+        if not self.bounds.is_valid():
+            return queryset.none()
+        for end, lookup in (("from", "gte"), ("to", "lte")):
+            bound = self.bounds.cleaned_data[f"{self.parameter_name}_{end}"]
+            if bound is not None:
+                queryset = queryset.filter(
+                    **{f"{self.parameter_name}__{lookup}": bound}
+                )
+        return queryset
+
+    def choices(self, changelist: ChangeList) -> Iterator:
+        yield {
+            "request": self.request,
+            "parameter_name": self.parameter_name,
+            "form": self.bounds,
+        }
+
+
+class NumberRangeFilter(TypedRangeMixin, RangeNumericFilter):
+    """A from/to range over a number column."""
+
+
+class AnnotatedRangeFilter(TypedRangeMixin, RangeNumericListFilter):
     """A from/to range over a value annotated only when the filter is used.
 
     Django runs every list filter's ``queryset()`` on every changelist

@@ -13,16 +13,21 @@ from rest_framework.exceptions import APIException
 
 from agent.actions import proposals
 from agent.actions.areas import REGISTRY
+from agent.actions.order_reads import OrderStatusesSerializer
 from agent.enum import Tier
 from agent.models import AgentChange
 from agent.proposal_page import read_proposal
+from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.tasks.email import SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG
+from order.tasks.shipping_email import (
+    SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
+)
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from shipping_acs.factories import AcsShipmentFactory
+from tests.utils.mydata import mydata_enabled
 from tests.utils.real_actions import RealActionsTestCase
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -30,7 +35,17 @@ from user.factories.account import UserAccountFactory
 
 class OrderActionTestCase(RealActionsTestCase):
     def _order(self, current: OrderStatus, **fields: object) -> Any:
-        return OrderFactory(status=current, num_order_items=0, **fields)
+        # The factory draws both at random, and an online payment that went
+        # back in full stops the order from shipping.
+        return OrderFactory(
+            **{
+                "status": current,
+                "payment_status": PaymentStatus.PENDING,
+                "pay_way": PayWayFactory(settlement=PaySettlement.COURIER_CASH),
+                "num_order_items": 0,
+                **fields,
+            }
+        )
 
     def _refused(self, name: str, body: dict, code: str) -> None:
         response = self._run(name, body)
@@ -152,7 +167,7 @@ class StatusTests(OrderActionTestCase):
             (
                 PaymentStatus.REFUNDED,
                 cash,
-                "Its payment is not recorded as received: Refunded.",
+                "Its payment went back to the customer.",
             ),
         ):
             for current, name, body in (
@@ -207,6 +222,35 @@ class StatusTests(OrderActionTestCase):
 
                 self.assertEqual(raised.exception.get_codes(), "proposal_stale")
                 self.assertEqual(self._status(order), OrderStatus.PROCESSING)
+
+    def test_an_online_order_paid_back_in_full_does_not_ship(self) -> None:
+        for current in (OrderStatus.PENDING, OrderStatus.PROCESSING):
+            order = self._order(
+                current,
+                payment_status=PaymentStatus.REFUNDED,
+                pay_way=PayWayFactory.create_online_payment("viva_wallet"),
+            )
+            target = (
+                "PROCESSING" if current == OrderStatus.PENDING else "SHIPPED"
+            )
+            with self.subTest(current=current):
+                self.assertEqual(
+                    OrderStatusesSerializer(order).data["next_statuses"], []
+                )
+                self._refused(
+                    "set_order_status",
+                    {"order": order.pk, "status": target},
+                    "invalid_status_transition",
+                )
+        self._refused(
+            "add_tracking",
+            {
+                "order": order.pk,
+                "trackingNumber": "TRK-1",
+                "shippingCarrier": "ELTA",
+            },
+            "invalid_status_transition",
+        )
 
     def test_the_page_says_what_the_customer_gets(self) -> None:
         self.tenant.loyalty_enabled = True
@@ -349,10 +393,11 @@ class TrackingTests(OrderActionTestCase):
         order = self._order(
             OrderStatus.PROCESSING,
             payment_status=PaymentStatus.COMPLETED,
+            document_type=OrderDocumentTypeEnum.RECEIPT,
             user=UserAccountFactory(num_addresses=0),
         )
         change = self._proposal("add_tracking", self._body(order))
-        with translation.override("en"):
+        with translation.override("en"), mydata_enabled():
             self.assertEqual(
                 read_proposal(
                     REGISTRY.get("add_tracking"), change.input
@@ -383,6 +428,26 @@ class TrackingTests(OrderActionTestCase):
             (OrderStatus.SHIPPED, "TRK-1", "ELTA"),
         )
 
+    def test_the_receipt_is_named_only_where_the_platform_issues_it(
+        self,
+    ) -> None:
+        receipt = (
+            "The order's receipt can be issued and sent to myDATA when it "
+            "ships."
+        )
+        for ready, document, said in (
+            (True, OrderDocumentTypeEnum.RECEIPT, True),
+            (False, OrderDocumentTypeEnum.RECEIPT, False),
+            (True, OrderDocumentTypeEnum.INVOICE, False),
+        ):
+            with self.subTest(ready=ready, document=document):
+                order = self._order(
+                    OrderStatus.PROCESSING, document_type=document
+                )
+                with mydata_enabled(ready=ready):
+                    effects = self._effects("add_tracking", self._body(order))
+                self.assertEqual(receipt in effects, said)
+
     def test_an_order_waiting_for_payment_is_not_shipped(self) -> None:
         order = self._order(OrderStatus.PENDING)
 
@@ -398,6 +463,36 @@ class TrackingTests(OrderActionTestCase):
         AcsShipmentFactory(order=order, voucher_no="9000000001")
 
         self._refused("add_tracking", self._body(order), "order_has_voucher")
+
+    def test_a_canceled_vouchers_number_is_refused_and_never_promised(
+        self,
+    ) -> None:
+        order = self._order(
+            OrderStatus.PROCESSING,
+            tracking_number="9000000001",
+            shipping_carrier="acs",
+        )
+        AcsShipmentFactory(
+            order=order, voucher_no="9000000001", shipment_state="canceled"
+        )
+
+        self._refused(
+            "add_tracking",
+            {
+                **self._body(order),
+                "trackingNumber": "9000000001",
+                "shippingCarrier": "ACS",
+            },
+            "canceled_voucher_number",
+        )
+        self.assertEqual(self._status(order), OrderStatus.PROCESSING)
+        self.assertEqual(
+            self._effects(
+                "set_order_status", {"order": order.pk, "status": "SHIPPED"}
+            )[1],
+            "The customer is not emailed that it shipped until a tracking "
+            "number is added.",
+        )
 
     def test_a_number_added_since_is_not_overwritten(self) -> None:
         order = self._order(OrderStatus.SHIPPED)

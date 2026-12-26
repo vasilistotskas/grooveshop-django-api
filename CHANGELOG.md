@@ -3,6 +3,94 @@
 
 
 
+## v3.367.0 (2026-12-26)
+
+### Bug fixes
+
+* fix(order): the ship dialog tells a lost or canceled voucher from an issued one, and a canceled number is never sent ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* fix(order): why an order is not sent, an open dispute and a part refund are said on its page, and the bulk move leaves it ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* fix(admin): the Ship dialog asks for no number while a canceled voucher is asked for again ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* fix(order): a shipping email that never left does not block the next one, and Ship holds the voucher it was asked about ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Documentation
+
+* docs(order): the order page's steps, and the What's new entry ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Features
+
+* feat(admin): an order moves on, and ships, from its own page (#1422) ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* feat(order): an order moves on, and ships, from its own page ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Refactoring
+
+* refactor(order): the shipping email has a module of its own, and the order page's tests a package ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Testing
+
+* test(order): the order page's steps, one test per rule ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+## v3.366.0 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): a bulk edit reads its rows under their locks, so its history never logs a stock nobody moved ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(product): saving a product in the admin keeps the sales made while its page was open ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(admin): a product that was never weighed can be saved ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(product): hiding and emptying a product in one save keeps the stock shoppers saw last ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(admin): the history page asks for the change permission ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(product): a negative price is refused, and the form shows no customer's price for what a save refuses ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+### Documentation
+
+* docs(admin): the product's page in the admin, and its what's new entry ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+### Features
+
+* feat(admin): a product's form starts with name, price and photo, and saving it never undoes a sale (#1424) ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* feat(admin): a product's form starts with name, price and photo, and says what the customer pays ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+### Testing
+
+* test(product): the derived prices are on no form ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+## v3.365.0 (2026-12-25)
+
+### Bug fixes
+
+* fix(admin): money fields take a comma, a bulk cancel asks first, and a campaign can be written on every screen (#1418) ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* fix(admin): the campaign's subject has a box, editors fit the form, the save bar covers no field ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* fix(admin): ask about every unclear number, name the orders that moved, say who gets no email ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* fix(admin): the cancel checks an order again under its lock, at most 500 at once, and a price list refuses a number no price holds ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+### Documentation
+
+* docs(admin): what's new, catalogues and the reference for the admin changes ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* docs(admin): the weight example in grams ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+### Features
+
+* feat(admin): decimal and money fields take a comma and a point, and refuse what is two numbers ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+* feat(order): ask before a bulk cancel, return or refund, and say when the customer was not told ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
+### Refactoring
+
+* refactor(admin): name the typed number box apart from Django's NumberInput ([`b7262c0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b7262c0a106694deb9e4952de787353e88425389))
+
 ## v3.364.2 (2026-12-25)
 
 ### Bug fixes

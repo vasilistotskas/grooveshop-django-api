@@ -14,7 +14,7 @@ and says which file holds each § number used here.
 | Card payment failed | — | nothing is sent: the failure is recorded (`FAILED`, a history row) | n/a |
 | Status changed → DELIVERED / CANCELED / COMPLETED / REFUNDED / RETURNED | `send_order_status_update_email` | `order_status_changed` signal | `status_update_email_sent_<status>` |
 | Status changed → PENDING / PROCESSING | — | (internal milestones — never a customer email) | n/a |
-| Order genuinely SHIPPED (status SHIPPED **and** tracking present) | `send_shipping_notification_email` | `order_status_changed`→SHIPPED **or** `order_shipment_dispatched`, whichever completes both conditions | `shipping_notification_email_sent` |
+| Order genuinely SHIPPED (status SHIPPED **and** tracking present) | `send_shipping_notification_email` | `order_status_changed`→SHIPPED **or** `order_shipment_dispatched`, whichever completes both conditions; until then the admin says that the customer has not been told (`shipped_email_waits`: a message when the order is marked as shipped, a notice on its page) | `shipping_notification_email_sent` |
 | Refund (in-app, staff action or webhook): one per refund | `send_refund_confirmation_email(refund_id)` | `order_refunded` signal, queued on commit once per REFUND ledger row | a `RefundNotification` row per refund, inserted to claim the email before it is sent ([§7.2](refunds.md), [§7.3](payment-ledger.md)) |
 | Retail receipt registered with myDATA | `send_invoice_email` | from `send_invoice_to_mydata`, once the MARK is persisted ([§7.4](fiscal-mydata.md)) | `invoice_email_sent` |
 | Retail credit document registered with myDATA | `send_credit_email(credit_id)` | from `send_credit_to_mydata` ([§7.4](fiscal-mydata.md)) | `credit_email_sent_<credit id>` in `Order.metadata` |
@@ -230,7 +230,9 @@ product in the worker's language. Do not prefetch `items` in the task.
 
 **The "your order has shipped" email is honest about timing.** It only
 goes out once the order is *genuinely in transit* — `status == SHIPPED`
-**and** a tracking number is present — never at voucher-mint. The
+**and** a courier and a tracking number are present, the number not
+of a canceled voucher (`order.tasks.shipping_email.has_tracking_to_send`: a cancel leaves
+its number on the order) — never at voucher-mint. The
 courier voucher mints during checkout (COD) or payment-success (online),
 which sets the tracking number while the order is still PROCESSING; the
 parcel only becomes SHIPPED later, when the carrier reports it moving
@@ -239,7 +241,8 @@ therefore dispatched from **two** events and self-gates on both
 conditions: `order_shipment_dispatched` (tracking lands) and the
 `order_status_changed`→SHIPPED transition. Whichever fires first finds
 the other condition unmet and returns a no-op `True` *without* reserving
-the `shipping_notification_email_sent` flag; the second one sends. This
+the `shipping_notification_email_sent` flag; the second one sends. A retry
+that sends nothing (canceled voucher, given up) gives the flag back. This
 also covers the admin who attaches tracking after flipping to SHIPPED
 (or vice-versa). PROCESSING is never a customer email/toast — the
 order-received (offline) / payment-confirmed (online) notification
@@ -297,8 +300,8 @@ emails / toasts within ms:
    `maybe_advance_to_completed(silent_for_customer=True)` → COMPLETED.
 2. `handle_payment_succeeded` → PENDING → PROCESSING (then the
    confirmation, `OrderLifecycleService.confirm`, covers the same ground).
-3. `order.lifecycle.tracking.add_tracking_info` admin path → PENDING → PROCESSING →
-   SHIPPED.
+3. `order.lifecycle.tracking.advance_to_shipped` ("Ship" on the order's page,
+   `add_tracking_info`) → PENDING → PROCESSING → SHIPPED.
 
 `OrderLifecycleService.suppress_customer_status_notifications(order, status)`
 pre-stamps two metadata flags:

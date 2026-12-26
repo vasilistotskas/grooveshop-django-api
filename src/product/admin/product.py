@@ -1,9 +1,11 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db import transaction
 from django.db.models import Count, Prefetch, Sum
 from django.http import HttpRequest, HttpResponse
+from django.template.defaultfilters import floatformat
 from django.template.response import TemplateResponse
 from django.urls import path, reverse
 from django.utils import timezone
@@ -14,8 +16,6 @@ from parler.admin import TranslatableAdmin
 from simple_history.admin import SimpleHistoryAdmin
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
-    RangeNumericFilter,
-    SliderNumericFilter,
 )
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -34,6 +34,7 @@ from admin.displays import (
 from admin.features import Gate, Kind
 from admin.filters import (
     LikesCountFilter,
+    NumberRangeFilter,
     RelatedDropdownFilter,
 )
 from admin.responses import hx_redirect
@@ -42,6 +43,7 @@ from core.measurement import DistanceUnits, WeightUnits
 from order.models.stock_log import StockLog
 from order.models.stock_reservation import StockReservation
 from product.admin.catalogue_files import CatalogueFilesMixin
+from product.admin.customer_price import CustomerPriceMixin
 from product.admin.filters import (
     DiscountStatusFilter,
     ManufacturerFilter,
@@ -59,12 +61,13 @@ from product.admin.product_inlines import (
     ProductRelationInline,
     StockReservationInline,
 )
+from product.admin.saving import ProductSavingMixin
 from product.admin.stock_history import (
     StockHistoryAdminMixin,
     StockLogDataset,
 )
 from product.admin.variants import STOCK_STATUS_VARIANT
-from product.forms import ApplyDiscountForm
+from product.forms import ApplyDiscountForm, ProductForm
 from product.models.image import ProductImage
 from product.models.product import COST_PRICE_PERMISSION, Product
 from product.services import ProductDuplicationError, ProductService
@@ -73,14 +76,17 @@ from tag.admin import TaggedItemInline
 
 @admin.register(Product)
 class ProductAdmin(
+    ProductSavingMixin,
+    CustomerPriceMixin,
     StockHistoryAdminMixin,
     CatalogueFilesMixin,
     TranslatableAdmin,
     SimpleHistoryAdmin,
     BaseModelAdmin,
 ):
-    """Parler owns forms/urls (first in the MRO, matching
-    ``BaseTranslatableAdmin``'s contract). ``CatalogueFilesMixin`` only
+    """``ProductSavingMixin`` wraps every save, so it is first. Parler owns
+    forms/urls (ahead of unfold, matching ``BaseTranslatableAdmin``'s
+    contract). ``CatalogueFilesMixin`` only
     adds the export actions (no cooperative-``super()`` methods of its
     own) and ``SimpleHistoryAdmin`` adds the audit-history view without
     redefining unfold's plumbing, so it sits between parler and
@@ -89,6 +95,11 @@ class ProductAdmin(
     parler then ``BaseModelAdmin``), which is why this one admin lists
     the bases itself.
     """
+
+    form = ProductForm
+
+    class Media:
+        js = ("admin/js/product_customer_price.js",)
 
     # A feature that is off keeps its surface off the product form: its
     # setup (points, the alert switch) for those who can switch it on,
@@ -116,11 +127,11 @@ class ProductAdmin(
     prefetch_translations = ("category__translations",)
     list_display = (
         "product_info",
-        "category_display",
-        "variant_group_display",
         "pricing_info",
         "stock_status",
         "active",
+        "category_display",
+        "variant_group_display",
         "created_display",
     )
     search_fields = [
@@ -144,10 +155,10 @@ class ProductAdmin(
         ("brand", RelatedDropdownFilter),
         ManufacturerFilter,
         ("vat", RelatedDropdownFilter),
-        ("stock", RangeNumericFilter),
-        ("price", RangeNumericFilter),
-        ("discount_percent", SliderNumericFilter),
-        ("view_count", RangeNumericFilter),
+        ("stock", NumberRangeFilter),
+        ("price", NumberRangeFilter),
+        ("discount_percent", NumberRangeFilter),
+        ("view_count", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
         ("updated_at", RangeDateTimeFilter),
         LikesCountFilter,
@@ -173,17 +184,17 @@ class ProductAdmin(
         "view_count",
         "likes_count",
         "stock_reservation_summary",
-        # Derived by ``product.pricing.service``; shown, never edited.
-        "effective_price",
+        # Worked out by ``product.pricing.service``; shown, never edited.
+        "customer_price",
         "prior_price",
         "reduction_started_at",
         # Stamped from the saving admin (``Product._history_user``).
         "changed_by",
     )
     list_select_related = ["category", "vat", "brand"]
+    # Not the VAT: a store has a handful of rates, and a plain box is one tap.
     autocomplete_fields = [
         "category",
-        "vat",
         "variant_group",
         "brand",
         "manufacturer",
@@ -207,21 +218,49 @@ class ProductAdmin(
 
     fieldsets = (
         (
-            _("Product Information"),
+            _("Product"),
             {
                 "fields": (
+                    "name",
+                    "price",
+                    "customer_price",
+                    "vat",
+                    "category",
+                    "stock",
+                    "active",
+                    "description",
+                ),
+                "classes": ("tab",),
+            },
+        ),
+        (
+            _("Discount, stock alert and size"),
+            {
+                "fields": (
+                    "discount_percent",
+                    "prior_price",
+                    "reduction_started_at",
+                    "low_stock_threshold",
+                    "weight",
+                    "length",
+                    "width",
+                    "height",
+                ),
+                "classes": ("tab",),
+            },
+        ),
+        (
+            _("Brand, codes and variants"),
+            {
+                "fields": (
+                    "brand",
                     "sku",
                     "external_reference",
-                    "category",
-                    "variant_group",
-                    "brand",
                     "gtin",
                     "mpn",
                     "has_no_identifiers",
-                    "active",
-                    "name",
                     "feed_title",
-                    "description",
+                    "variant_group",
                 ),
                 "classes": ("tab",),
                 "description": _(
@@ -230,26 +269,6 @@ class ProductAdmin(
                     "attributes (Colour, Memory) as variant axes under "
                     "Attributes for them to render as storefront selectors."
                 ),
-            },
-        ),
-        (
-            _("Pricing & Inventory"),
-            {
-                "fields": (
-                    "price",
-                    "discount_percent",
-                    "vat",
-                    "effective_price",
-                    "prior_price",
-                    "reduction_started_at",
-                    "stock",
-                    "weight",
-                    "length",
-                    "width",
-                    "height",
-                    "low_stock_threshold",
-                ),
-                "classes": ("tab",),
             },
         ),
         (
@@ -340,32 +359,50 @@ class ProductAdmin(
     )
 
     def get_fieldsets(self, request, obj=None):
-        """The cost price sits under the price, for the OWNER only.
+        """The cost price sits under the price, for the OWNER only: it is left
+        out of the form altogether for everyone else, so a crafted POST cannot
+        write it either. A new product has only what can be filled in."""
+        with_cost = request.user.has_perm(COST_PRICE_PERMISSION)
+        left_out = (
+            set(self.get_readonly_fields(request)) - {"customer_price"}
+            if obj is None
+            else set()
+        )
+        fieldsets = []
+        for title, options in super().get_fieldsets(request, obj):
+            fields = [
+                name for name in options["fields"] if name not in left_out
+            ]
+            if with_cost and "price" in fields:
+                fields.insert(fields.index("customer_price") + 1, "cost_price")
+            if fields:
+                fieldsets.append((title, {**options, "fields": tuple(fields)}))
+        return fieldsets
 
-        The field is left out of the form altogether for everyone else, so a
-        crafted POST cannot write it either.
-        """
-        fieldsets = super().get_fieldsets(request, obj)
-        if not request.user.has_perm(COST_PRICE_PERMISSION):
-            return fieldsets
+    def get_inlines(self, request, obj):
+        """A new product has nothing to read yet."""
+        if obj is not None:
+            return self.inlines
         return [
-            (
-                title,
-                {
-                    **options,
-                    "fields": tuple(
-                        name
-                        for field in options["fields"]
-                        for name in (
-                            (field, "cost_price")
-                            if field == "price"
-                            else (field,)
-                        )
-                    ),
-                },
-            )
-            for title, options in fieldsets
+            inline
+            for inline in self.inlines
+            if inline not in (StockReservationInline, ProductPriceSpellInline)
         ]
+
+    def get_changeform_initial_data(self, request):
+        """An empty price box, not one that holds 0.00: a product nobody
+        priced is refused, not sold for nothing."""
+        return {
+            "price": [None, settings.DEFAULT_CURRENCY],
+            **super().get_changeform_initial_data(request),
+        }
+
+    def get_formset_kwargs(self, request, obj, inline, prefix):
+        """The first photo of a new product is its main one."""
+        kwargs = super().get_formset_kwargs(request, obj, inline, prefix)
+        if obj.pk is None and isinstance(inline, ProductImageInline):
+            kwargs["initial"] = [{"is_main": True}]
+        return kwargs
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, **kwargs)
@@ -450,6 +487,7 @@ class ProductAdmin(
             "price",
             "price_currency",
             "discount_percent",
+            "effective_price",
             "stock",
             "low_stock_threshold",
             "view_count",
@@ -514,15 +552,22 @@ class ProductAdmin(
             label=_("variants"),
         )
 
-    @admin.display(description=_("Pricing"), ordering="price")
+    @display(
+        description=_("The customer pays"),
+        header=True,
+        ordering="effective_price",
+    )
     def pricing_info(self, obj):
+        """What a customer pays now, as recorded with the product
+        (``product.pricing.service``), over the price without VAT."""
+        net = _("%(price)s without VAT") % {"price": money(obj.price.amount)}
         if obj.discount_percent > 0:
-            return _("%(price)s -> %(final)s (-%(discount)s%%)") % {
-                "price": money(obj.price.amount),
-                "final": money(obj.final_price.amount),
-                "discount": obj.discount_percent,
+            net = _("%(net)s, -%(discount)s%%") % {
+                "net": net,
+                "discount": floatformat(obj.discount_percent, -2),
             }
-        return money(obj.price.amount)
+        paid = obj.effective_price
+        return ["—" if paid is None else money(paid), net]
 
     @display(
         description=_("Stock"), label=STOCK_STATUS_VARIANT, ordering="stock"

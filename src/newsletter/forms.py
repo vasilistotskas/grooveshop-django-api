@@ -19,7 +19,6 @@ from unfold.widgets import (
 
 from core.utils.i18n import active_language_code
 from newsletter.editor import SEEN, BlocksEditor, EditorWidget
-from newsletter.models import NewsletterCampaign
 from newsletter.part import Part
 from newsletter.starts import start_content
 from product.models import ProductCategory
@@ -126,10 +125,6 @@ class CampaignForm(TranslatableModelForm):
     content_editor = forms.Field(
         label=_("Blocks"), required=False, widget=EditorWidget
     )
-
-    class Meta:
-        model = NewsletterCampaign
-        exclude = ("part", "content")
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

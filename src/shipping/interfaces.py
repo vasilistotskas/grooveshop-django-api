@@ -35,7 +35,7 @@ from rest_framework.serializers import BaseSerializer, Field
 
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ParcelOutcome, ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
 from shipping.exceptions import ShippingProviderNotFoundError
 lazy from order.models.order import Order
 lazy from shipping.models import ShippingRate
@@ -51,6 +51,16 @@ class PostalAddress:
     street_number: str
     postal_code: str
     city: str
+
+
+@dataclass(frozen=True)
+class Voucher:
+    """A carrier's voucher or parcel for a shipment
+    (:meth:`ShippingCarrierInterface.voucher`). Only an issued or a canceled
+    one has a number."""
+
+    state: VoucherState
+    number: str = ""
 
 
 @dataclass(frozen=True)
@@ -378,6 +388,12 @@ class ShippingCarrierInterface(ABC):
         receipt_issuable``)."""
 
     @abstractmethod
+    def voucher(self, shipment: Any) -> Voucher | None:
+        """What the carrier knows of the voucher or parcel of *shipment*, or
+        ``None`` when none was asked for. A canceled one is reported only when
+        nothing took its place, neither another nor a request for one. Read
+        from the shipment row only, no carrier call."""
+
     def has_live_voucher(self, shipment: Any) -> bool:
         """Whether *shipment* has a voucher or parcel at the carrier that
         is not canceled, or a request for one that may have reached the
@@ -386,8 +402,20 @@ class ShippingCarrierInterface(ABC):
         as it was when it was requested, and the carrier is not told of a
         later edit. A canceled voucher releases the lock, which is why this
         is not :meth:`holds_the_parcel`: ACS keeps the number of a canceled
-        voucher on the row. Read from the shipment row only, no carrier
-        call."""
+        voucher on the row."""
+        voucher = self.voucher(shipment)
+        return (
+            voucher is not None and voucher.state is not VoucherState.CANCELED
+        )
+
+    def canceled_numbers(self, shipment: Any) -> frozenset[str]:
+        """The numbers of the vouchers or parcels of *shipment* that were
+        canceled, the ones a new request replaced among them. The order can
+        still hold one (``Order.tracking_number``): a cancel does not write
+        the order.
+
+        Default: none, for a carrier that issues no vouchers."""
+        return frozenset()
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel

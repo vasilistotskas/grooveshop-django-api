@@ -39,7 +39,7 @@ def _flat_fields(admin):
     ]
 
 
-def test_dimensions_sit_after_weight_in_the_pricing_and_inventory_tab(
+def test_dimensions_sit_after_weight(
     product_admin,
 ):
     fields = _flat_fields(product_admin)

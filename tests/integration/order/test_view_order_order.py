@@ -30,6 +30,7 @@ from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from region.factories import RegionFactory
+from shipping_acs.factories import AcsShipmentFactory
 from tests.utils import TestURLFixerMixin
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST, quoted_body
 from tests.utils.legal import shown_legal_documents
@@ -472,6 +473,28 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
         self.order.refresh_from_db()
         self.assertEqual(self.order.tracking_number, "TRACK123456")
         self.assertEqual(self.order.shipping_carrier, "FedEx")
+
+    def test_add_tracking_refuses_a_canceled_vouchers_number(self):
+        self.client.force_authenticate(user=self.admin_user)
+        Order.objects.filter(id=self.order.id).update(
+            status=OrderStatus.PROCESSING
+        )
+        AcsShipmentFactory(
+            order=self.order,
+            voucher_no="9000000001",
+            shipment_state="canceled",
+        )
+
+        response = self.client.post(
+            reverse("order-add-tracking", kwargs={"pk": self.order.id}),
+            {"tracking_number": "9000000001", "shipping_carrier": "acs"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(response.json()["code"], "canceled_voucher_number")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, OrderStatus.PROCESSING)
 
     def test_add_tracking_leaves_an_unexpected_error_to_django(self):
         # A real error is a 500 Django logs, never a body of ours that

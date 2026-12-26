@@ -15,6 +15,7 @@ from unfold.widgets import (
     UnfoldAdminTextInputWidget,
 )
 
+from core.forms.numbers import TypedFloatField
 from core.measurement import get_measurement
 
 
@@ -42,7 +43,10 @@ class MeasurementWidget(forms.MultiWidget):
         super().__init__(widgets, attrs)
 
     def decompress(self, value):
-        if value:
+        # A measure of zero is falsy, and is a value all the same: a weight
+        # nobody filled in is stored as 0, and an empty box for it made a
+        # required field refuse every save of that product.
+        if isinstance(value, MeasureBase) or value:
             if isinstance(value, str):
                 try:
                     literal_value = ast.literal_eval(value)
@@ -130,7 +134,7 @@ class MeasurementFormField(forms.MultiValueField):
                 raise ValueError(msg)
             validators += [MaxValueValidator(max_value)]
 
-        float_field = forms.FloatField(*args, **kwargs)
+        float_field = TypedFloatField(*args, **kwargs)
         choice_field = forms.ChoiceField(choices=unit_choices)
 
         widget = MeasurementWidget(
@@ -145,6 +149,16 @@ class MeasurementFormField(forms.MultiValueField):
         kwargs["validators"] = validators
 
         super().__init__(fields, **kwargs)
+
+    def get_bound_field(self, form, field_name):
+        # The number's own field is never on a form, so what its half of the
+        # box showed is told to it here.
+        bound = super().get_bound_field(form, field_name)
+        number, _unit = self.widget.decompress(bound.initial)
+        number_field = self.fields[0]
+        assert isinstance(number_field, TypedFloatField)
+        number_field.remember(number)
+        return bound
 
     def compress(self, data_list):
         if not data_list:

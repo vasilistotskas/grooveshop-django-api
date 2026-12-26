@@ -68,13 +68,15 @@ from order.tasks.email import (
     send_order_confirmation_email,
     send_order_status_update_email,
     send_refund_confirmation_email,
-    send_shipping_notification_email,
 )
 from order.tasks.mydata import send_invoice_to_mydata
 from order.tasks.receipts import (
     generate_order_invoice,
     issue_receipt_for_pickup,
     send_invoice_email,
+)
+from order.tasks.shipping_email import (
+    send_shipping_notification_email,
 )
 from order.withdrawals.service import WithdrawalService
 from tenant.celery import dispatch_on_commit

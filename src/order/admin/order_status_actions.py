@@ -5,6 +5,7 @@ import logging
 from django import urls
 from django.conf import settings
 from django.contrib import messages
+from django.db import transaction
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
 from django.utils.translation import gettext_lazy as _
@@ -13,16 +14,17 @@ from unfold.decorators import action
 from unfold.enums import ActionVariant
 
 from admin.displays import money
-from order.admin import return_refund
+from order.admin import bulk_question, return_refund
 from order.admin.forms import RestockReturnedForm
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.status import OrderStatus
 from order.exceptions import (
+    InvalidStatusTransitionError,
     OrderCancellationError,
-    OrderServiceError,
     RefundOutstandingError,
 )
 from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.next_steps import why_not_sent
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
@@ -30,9 +32,27 @@ from order.lifecycle.shipment_cancel import (
     shipment_cancel_wait_minutes,
 )
 from order.models.order import Order
+from order.tasks.shipping_email import (
+    shipped_email_waits,
+)
 from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
+
+
+def _why_not(refusal: InvalidStatusTransitionError) -> str:
+    """Why the order does not take that status, in the store's own words."""
+    status = OrderStatus(refusal.current_status).label
+    if not refusal.allowed:
+        return _("It is “%(status)s”, which does not change any more.") % {
+            "status": status
+        }
+    return _("It is “%(status)s” and can only become: %(allowed)s.") % {
+        "status": status,
+        "allowed": ", ".join(
+            str(OrderStatus(each).label) for each in refusal.allowed
+        ),
+    }
 
 
 class OrderStatusActionsMixin(OrderAdminHelpers):
@@ -104,9 +124,14 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # Stock is deliberately untouched: the goods come back days later
         # and may be damaged, so restocking is a staff decision on the
         # physical parcel (docs/order/shipping-acs.md §5.1).
+        answer = bulk_question.ask_first(
+            self, request, queryset, bulk_question.RETURN
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
         self._bulk_update_status(
             request,
-            queryset,
+            answer,
             OrderStatus.RETURNED,
             _("Order %(order_id)s marked as returned"),
         )
@@ -123,31 +148,65 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # ``RefundService.refund_order``) or the provider's refund webhook,
         # neither of which changes ``status``
         # (docs/order/payments.md §4.2).
+        answer = bulk_question.ask_first(
+            self, request, queryset, bulk_question.REFUND
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
         self._bulk_update_status(
             request,
-            queryset,
+            answer,
             OrderStatus.REFUNDED,
             _("Order %(order_id)s marked as refunded"),
         )
 
     def _bulk_update_status(
-        self, request, queryset, target_status, success_message
+        self, request, orders, target_status, success_message
     ):
         # No outer ``transaction.atomic``: ``update_order_status`` is atomic
         # per row, so a batch-wide rollback would undo successful updates
         # just because one selected row is in a terminal/invalid state.
         # ``update_order_status`` raises ``InvalidStatusTransitionError`` (an
         # ``OrderServiceError``, NOT a ``ValueError``) for an illegal
-        # transition — catching only ``ValueError`` let that bubble to a 500
-        # and roll back the whole batch (G0245). Mirrors ``mark_as_canceled``.
+        # transition: uncaught, it was a 500 that rolled back the whole
+        # batch (G0245). Mirrors ``mark_as_canceled``.
 
-        for order in queryset:
+        for order in orders:
             try:
-                OrderLifecycleService.update_order_status(order, target_status)
+                with transaction.atomic():
+                    # The order as it is now, not as the list read it.
+                    refusal = why_not_sent(
+                        Order.objects.select_for_update().get(pk=order.pk)
+                    )
+                    if refusal is None:
+                        OrderLifecycleService.update_order_status(
+                            order, target_status
+                        )
+                if refusal is not None:
+                    self.message_user(
+                        request,
+                        _("Order %(order_id)s skipped: %(reason)s")
+                        % {"order_id": order.id, "reason": refusal},
+                        level="warning",
+                    )
+                    continue
                 self.message_user(
                     request,
                     success_message % {"order_id": order.id},
                 )
+                if shipped_email_waits(order):
+                    self.message_user(
+                        request,
+                        _(
+                            "The customer of order %(order_id)s has not been "
+                            "told yet: the email leaves when the order has a "
+                            "courier and a tracking number that is not of a "
+                            "canceled voucher. Fill them in on its page, "
+                            "under “Shipping & Tracking”."
+                        )
+                        % {"order_id": order.id},
+                        level="warning",
+                    )
             except RefundOutstandingError as e:
                 self.message_user(
                     request,
@@ -164,11 +223,11 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
                     % {"order_id": order.id},
                     level="warning",
                 )
-            except (ValueError, OrderServiceError) as e:
+            except InvalidStatusTransitionError as e:
                 self.message_user(
                     request,
                     _("Order %(order_id)s skipped: %(reason)s")
-                    % {"order_id": order.id, "reason": str(e)},
+                    % {"order_id": order.id, "reason": _why_not(e)},
                     level="warning",
                 )
 
@@ -187,11 +246,18 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
         # COMPLETED orders raised ``OrderCancellationError`` for the
         # COMPLETED row, bubbled up to a 500, and rolled back the
         # earlier successful cancel.
+        answer = bulk_question.ask_first(
+            self, request, queryset, bulk_question.CANCEL
+        )
+        if isinstance(answer, HttpResponse):
+            return answer
 
-        for order in queryset:
+        for order in answer:
             try:
+                # A batch waits on a payment provider and a courier for each
+                # order, so a later one can be paid meanwhile.
                 canceled, refund_info = OrderCancellation.cancel_order(
-                    order, customer_initiated=False
+                    order, customer_initiated=False, only_as_given=True
                 )
                 self.message_user(
                     request,
@@ -355,10 +421,16 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             }
         )
 
+    @staticmethod
+    def _has_voucher_to_print(order: Order) -> bool:
+        """Whether the order's carrier has issued a voucher."""
+        adapter = ShippingService.adapter_for_order(order)
+        shipment = adapter.shipment_for_order(order) if adapter else None
+        return shipment is not None and adapter.has_label(shipment)
+
     @action(
         description=_("Download shipping voucher (PDF)"),
         permissions=["change"],
-        variant=ActionVariant.PRIMARY,
         icon="download",
     )
     def download_shipping_voucher(self, request, object_id):

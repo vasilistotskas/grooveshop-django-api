@@ -1,0 +1,53 @@
+{% load i18n unfold %}
+
+{% comment %}
+What a step of the order sets off, above the fields of its dialog
+(``order.admin.next_step_forms.NextStepForm``).
+{% endcomment %}
+
+{% for each in warnings %}
+    {% include "unfold/helpers/messages/warning.html" with message=each class="mb-0" %}
+{% endfor %}
+
+{% if canceled_number %}
+    {% blocktrans trimmed asvar notice %}
+        The voucher {{ canceled_number }} on this order was canceled. Write the
+        number of the parcel you send now.
+    {% endblocktrans %}
+    {% include "unfold/helpers/messages/warning.html" with message=notice class="mb-0" %}
+{% endif %}
+
+{% if voucher_state == "issued" %}
+    {% component "unfold/components/text.html" with class="font-semibold text-important" %}
+        {% blocktrans trimmed with number=voucher.number %}
+            The parcel already has its voucher: {{ voucher_carrier }}, {{ number }}.
+        {% endblocktrans %}
+    {% endcomponent %}
+{% elif voucher_state == "requested" %}
+    {% component "unfold/components/text.html" with class="font-semibold text-important" %}
+        {% blocktrans trimmed %}
+            {{ voucher_carrier }} was asked for the voucher and has not answered
+            yet. Its number is added to the order when it does.
+        {% endblocktrans %}
+    {% endcomponent %}
+{% elif voucher_state == "unknown" %}
+    {% blocktrans trimmed asvar notice %}
+        It is not known whether {{ voucher_carrier }} issued a voucher for this
+        order, so no number can be written here. Settle it first on the
+        shipment's page.
+    {% endblocktrans %}
+    {% include "unfold/helpers/messages/warning.html" with message=notice class="mb-0" %}
+    {% component "unfold/components/button.html" with href=shipment_url variant="default" %}{% trans "Open the shipment" %}{% endcomponent %}
+{% endif %}
+
+{% if voucher and voucher_state != "issued" and typed_number %}
+    {% component "unfold/components/text.html" %}
+        {% blocktrans trimmed with number=order.tracking_number %}
+            The order has this number meanwhile: {{ carrier }}, {{ number }}.
+        {% endblocktrans %}
+    {% endcomponent %}
+{% endif %}
+
+{% for each in effects %}
+    {% component "unfold/components/text.html" %}{{ each }}{% endcomponent %}
+{% endfor %}

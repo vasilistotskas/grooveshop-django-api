@@ -24,6 +24,7 @@ from django.urls import reverse
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
+from order.admin.bulk_question import CONFIRMED, as_shown
 from order.admin.order import OrderAdmin
 from order.admin.order_inlines import OrderItemInline
 from order.admin.order_item import OrderItemAdmin
@@ -145,7 +146,9 @@ class TestADisputeHoldsTheRefundOfACancel:
     def test_the_admin_says_the_refund_waits_for_the_dispute(self):
         order = self._disputed()
         admin = OrderAdmin(Order, AdminSite())
-        request = RequestFactory().post("/admin/order/order/")
+        request = RequestFactory().post(
+            "/admin/order/order/", {CONFIRMED: as_shown(order)}
+        )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}
         request._messages = FallbackStorage(request)
@@ -198,7 +201,9 @@ class TestMarkingAnOrderRefunded:
     def test_the_admin_action_says_which_payment_to_refund_first(self):
         order, _charge = _paid_order(status=OrderStatus.RETURNED)
         admin = OrderAdmin(Order, AdminSite())
-        request = RequestFactory().post("/admin/order/order/")
+        request = RequestFactory().post(
+            "/admin/order/order/", {CONFIRMED: as_shown(order)}
+        )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}
         request._messages = FallbackStorage(request)
@@ -284,7 +289,9 @@ class TestAPaidOrderTheLedgerNeverRecorded:
     def test_the_admin_says_to_refund_it_first(self):
         order = self._unrecorded()
         admin = OrderAdmin(Order, AdminSite())
-        request = RequestFactory().post("/admin/order/order/")
+        request = RequestFactory().post(
+            "/admin/order/order/", {CONFIRMED: as_shown(order)}
+        )
         request.user = UserAccountFactory(is_staff=True, is_superuser=True)
         request.session = {}
         request._messages = FallbackStorage(request)

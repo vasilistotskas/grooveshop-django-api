@@ -33,7 +33,7 @@ from product.admin.product_inlines import ProductPriceSpellInline
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models.price_spell import ProductPriceSpell
-from product.models.product import Product
+from product.models.product import PRICING_DERIVED_FIELDS, Product
 from product.tasks import reevaluate_price_episodes
 from promotion import offer_sync
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
@@ -800,8 +800,13 @@ class TestAdmin:
         assert not inline.has_add_permission(request)
         assert not inline.has_change_permission(request)
         assert not inline.has_delete_permission(request)
+        # ``customer_price`` is the page's own figure of ``effective_price``.
         assert {
-            "effective_price",
+            "customer_price",
             "prior_price",
             "reduction_started_at",
         } <= set(product_admin.readonly_fields)
+        assert not any(
+            Product._meta.get_field(name).editable
+            for name in PRICING_DERIVED_FIELDS
+        )

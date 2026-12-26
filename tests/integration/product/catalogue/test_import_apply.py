@@ -251,6 +251,19 @@ class TestBackOnSale:
         logs = StockLog.objects.filter(reason_code="catalogue_import")
         assert logs.count() == 1
 
+    def test_hidden_and_emptied_by_one_row(self, owner, mug, told):
+        """Shoppers saw it in stock last: its return is no restock."""
+        Product.objects.filter(pk=mug.pk).update(active=True, stock=3)
+        head = ["sku", "active", "stock"]
+
+        apply_all(uploaded(owner, csv_file(head, ["mug", 0, 0])), owner)
+        mug.refresh_from_db()
+        assert (mug.active, mug.stock, mug.off_sale_stock) == (False, 0, 3)
+        apply_all(uploaded(owner, csv_file(head, ["mug", 1, 5])), owner)
+
+        mug.refresh_from_db()
+        assert (mug.active, mug.stock, told) == (True, 5, [])
+
 
 class TestChangedMeanwhile:
     def test_a_field_someone_edited_is_left_and_the_rest_is_written(

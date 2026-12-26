@@ -405,6 +405,14 @@ accepting Cyprus orders at the Greek flat rate.
      (`for_detail`). `shipment_state(shipment)` is the state the order
      changelist labels, `last_reported_at(shipment)` the last report the
      follow-up rule reads (`order.lifecycle.follow_up`).
+     `voucher(shipment)` is its one answer about the voucher or parcel
+     (`VoucherState`: issued, requested, unknown to be settled by staff,
+     canceled) and has to be written; `has_live_voucher` follows from it.
+     `canceled_numbers(shipment)` are the numbers no parcel travels under:
+     a cancel does not write the order, which can still hold one, so
+     `ShippingService.is_canceled_number` keeps it out of the shipping email.
+     It asks for the courier too: another courier's same number is another
+     parcel.
      `admin_order_inline()` is the inline the order change page shows for
      its orders; `admin_order_search_fields` and `admin_order_list_filters`
      join the order changelist's. `order_shipment_field()` gives it a typed
@@ -420,7 +428,8 @@ accepting Cyprus orders at the Greek flat rate.
      its fields among the carriers' in every API body, the order detail's
      included (BOX NOW 0, ACS 1). `tracking_url_template` (`{number}`) is
      its parcel's public tracking page, the order's `tracking_url` when
-     `shipping_carrier` is its `code`.
+     `shipping_carrier` is its `code` (`src/order/couriers.py`, which also
+     holds the couriers with no adapter here).
    - Its API errors subclass `shipping.exceptions.CarrierAPIError` and
      return the courier's message from `text`: the order's cancel view
      answers a refusal with it.

@@ -54,8 +54,20 @@ msgid "%(amount)s at %(rate)s%% VAT"
 msgstr "%(amount)s at %(rate)s%% VAT"
 
 #, python-format
+msgid "%(amount)s goes back onto their gift card or points."
+msgstr "%(amount)s goes back onto their gift card or points."
+
+#, python-format
+msgid "%(amount)s goes back the way it was paid."
+msgstr "%(amount)s goes back the way it was paid."
+
+#, python-format
 msgid "%(amount)s of goods the receipt is short of, after a refund was reversed, was acknowledged as corrected outside the receipt by %(who)s."
 msgstr "%(amount)s of goods the receipt is short of, after a refund was reversed, was acknowledged as corrected outside the receipt by %(who)s."
+
+#, python-format
+msgid "%(amount)s of theirs stays with you until you refund it."
+msgstr "%(amount)s of theirs stays with you until you refund it."
 
 #, python-format
 msgid "%(amount)s points are worth less than one cent. Redeem at least %(minimum)s points."
@@ -64,6 +76,10 @@ msgstr "%(amount)s points are worth less than one cent. Redeem at least %(minimu
 #, python-format
 msgid "%(amount)s refunded beyond the receipt was acknowledged as handled outside the credit documents by %(who)s."
 msgstr "%(amount)s refunded beyond the receipt was acknowledged as handled outside the credit documents by %(who)s."
+
+#, python-format
+msgid "%(amount)s was paid to you directly: you have to give it back yourself."
+msgstr "%(amount)s was paid to you directly: you have to give it back yourself."
 
 #, python-format
 msgid "%(balance)d points"
@@ -414,10 +430,10 @@ msgid "%(count)s failure(s) acknowledged."
 msgstr "%(count)s failure(s) acknowledged."
 
 #, python-format
-msgid "%(count)s item, qty %(qty)s — %(total)s"
-msgid_plural "%(count)s items, qty %(qty)s — %(total)s"
-msgstr[0] "%(count)s item, qty %(qty)s — %(total)s"
-msgstr[1] "%(count)s items, qty %(qty)s — %(total)s"
+msgid "%(count)s item, qty %(qty)s"
+msgid_plural "%(count)s items, qty %(qty)s"
+msgstr[0] "%(count)s item, qty %(qty)s"
+msgstr[1] "%(count)s items, qty %(qty)s"
 
 #, python-format
 msgid "%(count)s order · %(share)s"
@@ -729,6 +745,10 @@ msgstr[0] "%(name)s: starts on %(when)s, goes out on %(days)s day."
 msgstr[1] "%(name)s: starts on %(when)s, goes out over %(days)s days."
 
 #, python-format
+msgid "%(net)s, -%(discount)s%%"
+msgstr "%(net)s, -%(discount)s%%"
+
+#, python-format
 msgid "%(num)d day"
 msgid_plural "%(num)d days"
 msgstr[0] "%(num)d day"
@@ -777,12 +797,12 @@ msgid "%(percent)s of paying customers ordered again"
 msgstr "%(percent)s of paying customers ordered again"
 
 #, python-format
-msgid "%(price)s -> %(final)s (-%(discount)s%%)"
-msgstr "%(price)s -> %(final)s (-%(discount)s%%)"
-
-#, python-format
 msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s each — total %(total)s (net %(net)s)"
+
+#, python-format
+msgid "%(price)s without VAT"
+msgstr "%(price)s without VAT"
 
 #, python-format
 msgid "%(price)s → %(final)s"
@@ -975,6 +995,10 @@ msgstr "%(value)s%% VAT"
 #, python-format
 msgid "%(value)s%% is not a myDATA-recognised VAT rate. Allowed rates: %(allowed)s."
 msgstr "%(value)s%% is not a myDATA-recognised VAT rate. Allowed rates: %(allowed)s."
+
+#, python-format
+msgid "%(voucher_carrier)s was asked for the voucher and has not answered yet. Its number is added to the order when it does."
+msgstr "%(voucher_carrier)s was asked for the voucher and has not answered yet. Its number is added to the order when it does."
 
 #, python-format
 msgid "%(why)s It was hidden instead."
@@ -1173,6 +1197,9 @@ msgstr "A daily billing task walks the estate and notifies the store owner at th
 msgid "A discounted product needs a price above zero."
 msgstr "A discounted product needs a price above zero."
 
+msgid "A dispute is open on its payment: the customer's bank may take the money back."
+msgstr "A dispute is open on its payment: the customer's bank may take the money back."
+
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 
@@ -1361,6 +1388,9 @@ msgstr "A promotion for specific categories names at least one."
 
 msgid "A promotion for specific products names at least one."
 msgstr "A promotion for specific products names at least one."
+
+msgid "A promotion that runs now is taken off."
+msgstr "A promotion that runs now is taken off."
 
 #, python-format
 msgid "A publish can be scheduled at most %(days)s days ahead."
@@ -2500,6 +2530,10 @@ msgstr "An order is canceled through its cancel action, which releases its stock
 msgid "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 msgstr "An order placed from this cart is already waiting for its payment. Pay for it or cancel it before placing another."
 
+#, python-brace-format
+msgid "An order that is “{status}” cannot be canceled, only one that has not been sent."
+msgstr "An order that is “{status}” cannot be canceled, only one that has not been sent."
+
 msgid "An undo cannot be undone."
 msgstr "An undo cannot be undone."
 
@@ -2528,6 +2562,9 @@ msgstr "Another campaign is being sent. Wait until it ends, or pause it."
 
 msgid "Another campaign was still being sent"
 msgstr "Another campaign was still being sent"
+
+msgid "Another courier"
+msgstr "Another courier"
 
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Another import is being checked or applied. Try again when it has ended."
@@ -2663,6 +2700,9 @@ msgstr "Approve, hide and answer product reviews, each after you confirm it in t
 
 msgid "Approved"
 msgstr "Approved"
+
+msgid "Approved wholesale customers pay the price of their group."
+msgstr "Approved wholesale customers pay the price of their group."
 
 msgid "Are you sure?"
 msgstr "Are you sure?"
@@ -3466,6 +3506,9 @@ msgstr "Brand guide payload must be an object."
 msgid "Brand guides"
 msgstr "Brand guides"
 
+msgid "Brand, codes and variants"
+msgstr "Brand, codes and variants"
+
 msgid "Branding"
 msgstr "Branding"
 
@@ -3815,6 +3858,9 @@ msgstr "Cancel the receipt in myDATA"
 
 msgid "Cancel the return receipt in myDATA"
 msgstr "Cancel the return receipt in myDATA"
+
+msgid "Cancel these orders?"
+msgstr "Cancel these orders?"
 
 msgid "Cancel this campaign"
 msgstr "Cancel this campaign"
@@ -4442,8 +4488,15 @@ msgstr "Choose at least one item."
 msgid "Choose at least one thing the app may view."
 msgstr "Choose at least one thing the app may view."
 
+#, python-format
+msgid "Choose at most %(most)d orders at a time."
+msgstr "Choose at most %(most)d orders at a time."
+
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Choose lines to refund, or enter a goodwill amount, not both."
+
+msgid "Choose the courier of this tracking number."
+msgstr "Choose the courier of this tracking number."
 
 msgid "Choose the lines that came back to put them in stock."
 msgstr "Choose the lines that came back to put them in stock."
@@ -4451,6 +4504,9 @@ msgstr "Choose the lines that came back to put them in stock."
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Choose up to %(most)d products."
+
+msgid "Choose your new photos again: the browser does not keep them."
+msgstr "Choose your new photos again: the browser does not keep them."
 
 msgid "City"
 msgstr "City"
@@ -4516,6 +4572,9 @@ msgstr "Close the dispute"
 
 msgid "Close the voucher check"
 msgstr "Close the voucher check"
+
+msgid "Close these orders as refunded?"
+msgstr "Close these orders as refunded?"
 
 msgid "Close to"
 msgstr "Close to"
@@ -5042,6 +5101,9 @@ msgstr "Coupon code to apply (case-insensitive)"
 
 msgid "Coupon codes currently attached to this cart"
 msgstr "Coupon codes currently attached to this cart"
+
+msgid "Courier"
+msgstr "Courier"
 
 msgid "Courier could not be reached"
 msgstr "Courier could not be reached"
@@ -5796,6 +5858,9 @@ msgstr "Discount percent cannot be greater than 0 if price is 0."
 msgid "Discount percent must be between 0 and 100."
 msgstr "Discount percent must be between 0 and 100."
 
+msgid "Discount, stock alert and size"
+msgstr "Discount, stock alert and size"
+
 #, python-format
 msgid "Discount: %(percent)s%%. You save %(value)s per item (%(total)s total)."
 msgstr "Discount: %(percent)s%%. You save %(value)s per item (%(total)s total)."
@@ -6017,6 +6082,15 @@ msgstr "Each attribute with its values: Colour: Red | Blue; Size: M. An import c
 
 msgid "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone."
 msgstr "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone."
+
+msgid "Each customer gets an email that their order came back to the store. No money goes back and no product goes back in stock: do both from the order's own page. This cannot be undone."
+msgstr "Each customer gets an email that their order came back to the store. No money goes back and no product goes back in stock: do both from the order's own page. This cannot be undone."
+
+msgid "Each customer gets an email that their order was canceled, unless it says otherwise below. The products go back in stock. This cannot be undone."
+msgstr "Each customer gets an email that their order was canceled, unless it says otherwise below. The products go back in stock. This cannot be undone."
+
+msgid "Each customer gets an email that their order was refunded. This moves no money: it closes orders whose money has already gone back. This cannot be undone."
+msgstr "Each customer gets an email that their order was refunded. This moves no money: it closes orders whose money has already gone back. This cannot be undone."
 
 msgid "Each email type may appear once."
 msgstr "Each email type may appear once."
@@ -9830,6 +9904,9 @@ msgstr "Is active"
 msgid "Is removed"
 msgstr "Is removed"
 
+msgid "Is this order completed?"
+msgstr "Is this order completed?"
+
 msgid "Issue"
 msgstr "Issue"
 
@@ -9896,6 +9973,9 @@ msgstr "Issues today's ACS pickup list now, without waiting for the daily run. A
 msgid "Issuing receipts through myDATA"
 msgstr "Issuing receipts through myDATA"
 
+msgid "It changed while you were being asked."
+msgstr "It changed while you were being asked."
+
 msgid "It changes the prices shoppers see."
 msgstr "It changes the prices shoppers see."
 
@@ -9928,6 +10008,10 @@ msgstr "It is a service, and your store sends goods."
 msgid "It is in use: %(what)s."
 msgstr "It is in use: %(what)s."
 
+#, python-format
+msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
+msgstr "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
+
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "It is not sent at its time, and you can edit it again."
 
@@ -9940,6 +10024,18 @@ msgstr "It is paid on delivery, and not collected yet."
 
 msgid "It is sold on another site."
 msgstr "It is sold on another site."
+
+#, python-format
+msgid "It is “%(status)s” and can only become: %(allowed)s."
+msgstr "It is “%(status)s” and can only become: %(allowed)s."
+
+#, python-format
+msgid "It is “%(status)s”, which does not change any more."
+msgstr "It is “%(status)s”, which does not change any more."
+
+#, python-format
+msgid "It is “%(status)s”."
+msgstr "It is “%(status)s”."
 
 msgid "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
 msgstr "It looks like you started a checkout but didn't complete it. Your items are still waiting in your cart."
@@ -9999,12 +10095,21 @@ msgstr "Items: %(items)d total, %(unique)d unique. Total price: %(price)s. Total
 msgid "Its id is not its own."
 msgstr "Its id is not its own."
 
+msgid "Its payment has not gone back yet: refund it first."
+msgstr "Its payment has not gone back yet: refund it first."
+
 #, python-format
 msgid "Its payment is not recorded as received: %(status)s."
 msgstr "Its payment is not recorded as received: %(status)s."
 
 msgid "Its payment is received."
 msgstr "Its payment is received."
+
+msgid "Its payment was received, and part of it went back to the customer."
+msgstr "Its payment was received, and part of it went back to the customer."
+
+msgid "Its payment went back to the customer."
+msgstr "Its payment went back to the customer."
 
 msgid "Its row could not be applied."
 msgstr "Its row could not be applied."
@@ -10267,6 +10372,9 @@ msgstr "Layout"
 msgid "Learn weights"
 msgstr "Learn weights"
 
+msgid "Leave both empty if you deliver the order yourself. The shipping email does not leave without them."
+msgstr "Leave both empty if you deliver the order yourself. The shipping email does not leave without them."
+
 msgid "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 msgstr "Leave empty to cover the whole country. Choose regions to cover only those: their rates replace the whole-country zone's there."
 
@@ -10379,6 +10487,10 @@ msgstr "Line %(line)d has the same old address."
 #, python-format
 msgid "Line %(line)d: %(why)s"
 msgstr "Line %(line)d: %(why)s"
+
+#, python-format
+msgid "Line %(line)d: a price has at most two decimals, got %(price)r."
+msgstr "Line %(line)d: a price has at most two decimals, got %(price)r."
 
 #, python-format
 msgid "Line %(line)d: expected 'sku;net_price', got %(text)r."
@@ -10949,6 +11061,9 @@ msgstr "Mark specific notifications as unseen for the authenticated user."
 
 msgid "Mark the withdrawal as refunded"
 msgstr "Mark the withdrawal as refunded"
+
+msgid "Mark these orders as returned?"
+msgstr "Mark these orders as returned?"
 
 msgid "Mark this voucher as checked"
 msgstr "Mark this voucher as checked"
@@ -11749,6 +11864,9 @@ msgstr "No dispute"
 msgid "No email matches."
 msgstr "No email matches."
 
+msgid "No email: the order was never confirmed, so its customer was not told about it."
+msgstr "No email: the order was never confirmed, so its customer was not told about it."
+
 msgid "No gift card credit or loyalty points were left to return for this order."
 msgstr "No gift card credit or loyalty points were left to return for this order."
 
@@ -11778,6 +11896,9 @@ msgstr "No manufacturer"
 
 msgid "No message"
 msgstr "No message"
+
+msgid "No money for now: a dispute is open on the payment. Refund it once the dispute closes."
+msgstr "No money for now: a dispute is open on the payment. Refund it once the dispute closes."
 
 #, python-format
 msgid "No myDATA MARK on file for order #%(order_id)s — nothing to cancel."
@@ -11935,6 +12056,9 @@ msgstr "No voucher needed: close"
 msgid "No vouchers are waiting for a pickup list."
 msgstr "No vouchers are waiting for a pickup list."
 
+msgid "No, back to the orders"
+msgstr "No, back to the orders"
+
 msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 msgstr "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 
@@ -12061,6 +12185,9 @@ msgstr "Not shipped yet"
 msgid "Not shown to shoppers now"
 msgstr "Not shown to shoppers now"
 
+msgid "Not shown: something filled in here cannot be saved as it is."
+msgstr "Not shown: something filled in here cannot be saved as it is."
+
 msgid "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 msgstr "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 
@@ -12088,6 +12215,9 @@ msgstr "Nothing has been changed yet."
 msgid "Nothing has been deleted — your products, orders, and settings are all intact."
 msgstr "Nothing has been deleted — your products, orders, and settings are all intact."
 
+msgid "Nothing has been paid, so no money goes back."
+msgstr "Nothing has been paid, so no money goes back."
+
 msgid "Nothing has been sent yet."
 msgstr "Nothing has been sent yet."
 
@@ -12100,6 +12230,14 @@ msgstr "Nothing has changed yet."
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Nothing is changed. The AI app has to ask again if it should be made."
 
+#, python-format
+msgid "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+
+#, python-format
+msgid "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+
 msgid "Nothing is written in this language yet."
 msgstr "Nothing is written in this language yet."
 
@@ -12111,6 +12249,10 @@ msgstr "Nothing retained"
 
 msgid "Nothing to issue"
 msgstr "Nothing to issue"
+
+#, python-format
+msgid "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
+msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened it. It is now “%(status)s” and its payment “%(payment)s”."
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Nothing was saved. Fix the marked texts."
@@ -12537,6 +12679,9 @@ msgstr "Open the orders"
 msgid "Open the products"
 msgstr "Open the products"
 
+msgid "Open the shipment"
+msgstr "Open the shipment"
+
 msgid "Open the shipment timeline"
 msgstr "Open the shipment timeline"
 
@@ -12874,6 +13019,12 @@ msgstr "Order %(order_id)s: unexpected error (%(error)s) — check logs"
 msgid "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 msgstr "Order %(orders)s also has a shipment for the same recipient, so the name cannot tell which order voucher %(voucher)s is for. If you checked in the ACS portal that it is this order's parcel, try again and write how you confirmed it."
 
+#, python-format
+msgid "Order %(orders)s changed while you were being asked and was left as it is. Look at it again."
+msgid_plural "Orders %(orders)s changed while you were being asked and were left as they are. Look at them again."
+msgstr[0] "Order %(orders)s changed while you were being asked and was left as it is. Look at it again."
+msgstr[1] "Orders %(orders)s changed while you were being asked and were left as they are. Look at them again."
+
 msgid "Order & Locker"
 msgstr "Order & Locker"
 
@@ -12986,10 +13137,6 @@ msgstr "Order email"
 
 msgid "Order emails can render one of the recent orders."
 msgstr "Order emails can render one of the recent orders."
-
-#, python-brace-format
-msgid "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
-msgstr "Order in status {status} cannot be canceled. Only orders in PENDING or PROCESSING status can be canceled."
 
 msgid "Order in the series"
 msgstr "Order in the series"
@@ -13999,9 +14146,6 @@ msgstr "Please confirm your email address"
 msgid "Please enter a discount percentage."
 msgstr "Please enter a discount percentage."
 
-msgid "Please enter a valid number."
-msgstr "Please enter a valid number."
-
 #, python-format
 msgid "Please find attached the credit receipt (%(document_number)s) for the refund of your order #%(order_id)s."
 msgstr "Please find attached the credit receipt (%(document_number)s) for the refund of your order #%(order_id)s."
@@ -14311,9 +14455,6 @@ msgstr "Prices on %(date)s."
 msgid "Pricing"
 msgstr "Pricing"
 
-msgid "Pricing & Inventory"
-msgstr "Pricing & Inventory"
-
 msgid "Pricing Breakdown"
 msgstr "Pricing Breakdown"
 
@@ -14428,9 +14569,6 @@ msgstr "Product Image"
 
 msgid "Product Images"
 msgstr "Product Images"
-
-msgid "Product Information"
-msgstr "Product Information"
 
 msgid "Product Review"
 msgstr "Product Review"
@@ -17069,6 +17207,12 @@ msgstr "Shared by every share of one refund made by lines, so a retry of that re
 msgid "Shared text"
 msgstr "Shared text"
 
+msgid "Ship"
+msgstr "Ship"
+
+msgid "Ship this order"
+msgstr "Ship this order"
+
 msgid "Shipment"
 msgstr "Shipment"
 
@@ -17255,6 +17399,9 @@ msgstr "Shown on the page of every product of this brand, unless the product nam
 
 msgid "Shown on the product pages"
 msgstr "Shown on the product pages"
+
+msgid "Shown once the price and the VAT are filled in."
+msgstr "Shown once the price and the VAT are filled in."
 
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
@@ -17662,6 +17809,12 @@ msgstr "Start from"
 
 msgid "Start of movement"
 msgstr "Start of movement"
+
+msgid "Start processing"
+msgstr "Start processing"
+
+msgid "Start processing this order?"
+msgstr "Start processing this order?"
 
 msgid "Started At"
 msgstr "Started At"
@@ -18693,6 +18846,9 @@ msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NU
 msgid "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. No platform fallback — empty disables myDATA."
 msgstr "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. No platform fallback — empty disables myDATA."
 
+msgid "The VAT is zero."
+msgstr "The VAT is zero."
+
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "The VAT on the invoice, kept for your accountant."
 
@@ -19040,6 +19196,9 @@ msgstr "The coupon that earned the entry; null for an automatic promotion."
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "The courier cannot be reached right now. Try again in a moment."
 
+msgid "The courier's name"
+msgstr "The courier's name"
+
 msgid "The courier's name."
 msgstr "The courier's name."
 
@@ -19058,6 +19217,9 @@ msgstr "The customer gets a message about it in their store account."
 msgid "The customer has already checked out and is waiting. You can also cancel the order and contact the customer."
 msgstr "The customer has already checked out and is waiting. You can also cancel the order and contact the customer."
 
+msgid "The customer has not been told that this order was shipped: the email leaves when it has a courier and a tracking number that is not of a canceled voucher. Fill both in under “Shipping & Tracking”."
+msgstr "The customer has not been told that this order was shipped: the email leaves when it has a courier and a tracking number that is not of a canceled voucher. Fill both in under “Shipping & Tracking”."
+
 msgid "The customer is emailed the tracking number, unless your store turned that email off."
 msgstr "The customer is emailed the tracking number, unless your store turned that email off."
 
@@ -19070,11 +19232,24 @@ msgstr "The customer is not eligible for this promotion"
 msgid "The customer is not emailed that it shipped until a tracking number is added."
 msgstr "The customer is not emailed that it shipped until a tracking number is added."
 
+msgid "The customer is not told of this step."
+msgstr "The customer is not told of this step."
+
 msgid "The customer kept the product"
 msgstr "The customer kept the product"
 
+#, python-format
+msgid "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
+msgstr "The customer of order %(order_id)s has not been told yet: the email leaves when the order has a courier and a tracking number that is not of a canceled voucher. Fill them in on its page, under “Shipping & Tracking”."
+
 msgid "The customer paid more than the order is for: refund it"
 msgstr "The customer paid more than the order is for: refund it"
+
+msgid "The customer pays"
+msgstr "The customer pays"
+
+msgid "The customer sees the name and the number, without a link to the parcel's page."
+msgstr "The customer sees the name and the number, without a link to the parcel's page."
 
 msgid "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
 msgstr "The customer this code was assigned to deleted their account. Assign it again before you switch it on."
@@ -19111,6 +19286,10 @@ msgstr "The delivery region's code, once the shopper has chosen it. A home deliv
 
 msgid "The destination this option was priced for."
 msgstr "The destination this option was priced for."
+
+#, python-format
+msgid "The discount of %(percent)s%% is taken off."
+msgstr "The discount of %(percent)s%% is taken off."
 
 msgid "The dispute closed against you and the money was taken back. It is recorded as a chargeback on the order's payment ledger, so it can no longer be refunded. The order status and payment status have NOT been changed."
 msgstr "The dispute closed against you and the money was taken back. It is recorded as a chargeback on the order's payment ledger, so it can no longer be refunded. The order status and payment status have NOT been changed."
@@ -19785,6 +19964,10 @@ msgstr "The order has a courier voucher, so its delivery can't change: the addre
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 
+#, python-format
+msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
+msgstr "The order has this number meanwhile: %(carrier)s, %(number)s."
+
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 
@@ -19853,6 +20036,10 @@ msgstr "The pages, theme and sections a store published with the page builder, a
 msgid "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 msgstr "The paid_until value the notice stage refers to. A mismatch with the current paid_until means the stage is stale and resets to 0 on the next billing run."
 
+#, python-format
+msgid "The parcel already has its voucher: %(voucher_carrier)s, %(number)s."
+msgstr "The parcel already has its voucher: %(voucher_carrier)s, %(number)s."
+
 msgid "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
 msgstr "The parcel creation had an uncertain outcome and BoxNow lists no parcel for the order after the settle time, so none was created"
 
@@ -19899,6 +20086,9 @@ msgstr "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) is bei
 #, python-format
 msgid "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(sum)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
 msgstr "The payment for gift card purchase %(purchase_uuid)s (%(amount)s) was reversed by the provider. The unspent balance was voided, but %(sum)s had already been spent from the card or paid back to the buyer, and cannot be recovered automatically."
+
+msgid "The payment goes back the way it was paid."
+msgstr "The payment goes back the way it was paid."
 
 msgid "The payment is disputed, and the buyer's bank may return the same money. Do not pay the buyer now: answer the dispute in your payment provider's dashboard. If you win it, refund again or pay the buyer another way."
 msgstr "The payment is disputed, and the buyer's bank may return the same money. Do not pay the buyer now: answer the dispute in your payment provider's dashboard. If you win it, refund again or pay the buyer another way."
@@ -20744,6 +20934,10 @@ msgstr "The version of the store's terms of use the purchase was made under. Emp
 msgid "The visitor ticked the consent box. Must be true."
 msgstr "The visitor ticked the consent box. Must be true."
 
+#, python-format
+msgid "The voucher %(canceled_number)s on this order was canceled. Write the number of the parcel you send now."
+msgstr "The voucher %(canceled_number)s on this order was canceled. Write the number of the parcel you send now."
+
 msgid "The voucher check was closed."
 msgstr "The voucher check was closed."
 
@@ -20911,6 +21105,9 @@ msgstr "These refunds stopped before the value went back onto the customer's gif
 msgid "These regions are not in the zone's country: %(regions)s"
 msgstr "These regions are not in the zone's country: %(regions)s"
 
+msgid "These stay as they are:"
+msgstr "These stay as they are:"
+
 msgid "These system components failed their health checks:"
 msgstr "These system components failed their health checks:"
 
@@ -20960,6 +21157,10 @@ msgstr "This attachment is withheld pending its scan result."
 
 msgid "This campaign did not start"
 msgstr "This campaign did not start"
+
+#, python-format
+msgid "This can be %(large)s or %(small)s. Write %(large)s for the first, or %(clear)s for the second."
+msgstr "This can be %(large)s or %(small)s. Write %(large)s for the first, or %(clear)s for the second."
 
 msgid "This can't change once the order is placed: the shipping cost and VAT were priced for it."
 msgstr "This can't change once the order is placed: the shipping cost and VAT were priced for it."
@@ -21015,6 +21216,10 @@ msgstr "This dispute changed meanwhile. Open the dialog again."
 
 msgid "This document has no such block."
 msgstr "This document has no such block."
+
+#, python-format
+msgid "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
+msgstr "This does not fit the order as it is now: “%(status)s”. Someone may have changed it while you had its page open."
 
 msgid "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
 msgstr "This drops the Postgres schema and every row inside it — for good. It cannot be undone."
@@ -21135,6 +21340,9 @@ msgstr "This is the external reference of another product than the one with this
 msgid "This is the new draft."
 msgstr "This is the new draft."
 
+msgid "This is the number of a voucher that was canceled. Give the number of the parcel that is sent."
+msgstr "This is the number of a voucher that was canceled. Give the number of the parcel that is sent."
+
 msgid "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 msgstr "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 
@@ -21222,6 +21430,12 @@ msgstr "This order is no longer open for payment."
 
 msgid "This order is not configured for online payments."
 msgstr "This order is not configured for online payments."
+
+msgid "This order is not to be sent: its online payment was canceled and nothing was collected."
+msgstr "This order is not to be sent: its online payment was canceled and nothing was collected."
+
+msgid "This order is not to be sent: its online payment went back to the customer in full."
+msgstr "This order is not to be sent: its online payment went back to the customer in full."
 
 msgid "This order is not waiting for a payment."
 msgstr "This order is not waiting for a payment."
@@ -22916,6 +23130,9 @@ msgstr "Warnings"
 msgid "Warnings and safety information"
 msgstr "Warnings and safety information"
 
+msgid "Was this order delivered?"
+msgstr "Was this order delivered?"
+
 msgid "We Miss You!"
 msgstr "We Miss You!"
 
@@ -23633,6 +23850,10 @@ msgstr "Wishlist"
 msgid "With VAT"
 msgstr "With VAT"
 
+#, python-format
+msgid "With VAT %(rate)s%%."
+msgstr "With VAT %(rate)s%%."
+
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "With VAT and before the discount. It follows from the price."
 
@@ -23644,6 +23865,9 @@ msgstr "With ``reauthentication_required``: the ways this customer can confirm i
 
 msgid "With a comma between them."
 msgstr "With a comma between them."
+
+msgid "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
+msgstr "With a courier and a tracking number, the customer is emailed both, unless your store turned that email off."
 
 msgid "With errors"
 msgstr "With errors"
@@ -23804,6 +24028,12 @@ msgstr "Write it without a mark for thousands and with two decimals: 1.250 can b
 msgid "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 msgstr "Write it without a mark for thousands: 2.000 can be 2000 or 2."
 
+msgid "Write the courier's name."
+msgstr "Write the courier's name."
+
+msgid "Write the courier's tracking number, or choose no courier."
+msgstr "Write the courier's tracking number, or choose no courier."
+
 msgid "Write the name in this language too: the product has none."
 msgstr "Write the name in this language too: the product has none."
 
@@ -23890,6 +24120,30 @@ msgstr "Yes"
 
 msgid "Yes (USA)"
 msgstr "Yes (USA)"
+
+#, python-format
+msgid "Yes, cancel %(count)d order"
+msgid_plural "Yes, cancel %(count)d orders"
+msgstr[0] "Yes, cancel %(count)d order"
+msgstr[1] "Yes, cancel %(count)d orders"
+
+#, python-format
+msgid "Yes, close %(count)d order as refunded"
+msgid_plural "Yes, close %(count)d orders as refunded"
+msgstr[0] "Yes, close %(count)d order as refunded"
+msgstr[1] "Yes, close %(count)d orders as refunded"
+
+msgid "Yes, it is completed"
+msgstr "Yes, it is completed"
+
+msgid "Yes, it was delivered"
+msgstr "Yes, it was delivered"
+
+#, python-format
+msgid "Yes, mark %(count)d order as returned"
+msgid_plural "Yes, mark %(count)d orders as returned"
+msgstr[0] "Yes, mark %(count)d order as returned"
+msgstr[1] "Yes, mark %(count)d orders as returned"
 
 msgid "Yes, permanently destroy"
 msgstr "Yes, permanently destroy"
@@ -25106,6 +25360,10 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr[1] "%(counter)s products were not changed, or not in full. Import this file to go on with them."
 
 #, python-format
+#~ msgid "%(price)s -> %(final)s (-%(discount)s%%)"
+#~ msgstr "%(price)s -> %(final)s (-%(discount)s%%)"
+
+#, python-format
 #~ msgid "%(slot)s navigation"
 #~ msgstr "%(slot)s navigation"
 
@@ -25936,8 +26194,17 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 #~ msgstr "Phone number for BoxNow shipment notifications. No platform fallback — empty disables BoxNow."
 
+#~ msgid "Please enter a valid number."
+#~ msgstr "Please enter a valid number."
+
+#~ msgid "Pricing & Inventory"
+#~ msgstr "Pricing & Inventory"
+
 #~ msgid "Primary Color"
 #~ msgstr "Primary Color"
+
+#~ msgid "Product Information"
+#~ msgstr "Product Information"
 
 #~ msgid "Products Grid"
 #~ msgstr "Products Grid"

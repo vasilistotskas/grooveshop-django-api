@@ -27,8 +27,8 @@ class ContentPageForm(TranslatableModelForm):
 
     The form carries a digest of what the page held when it was opened: the
     page's own fields and its text in the form's language. A save compares it
-    with what the page holds now, so ``ContentPageAdmin.changeform_view``
-    locks the row before the page is read. A change to another language is
+    with what the page holds now, so ``ContentPageAdmin`` locks the row
+    before the page is read (``admin.mixins.RowLockedOnSaveAdmin``). A change to another language is
     none of this form's: it saves its own language alone.
 
     What the page already holds is saved whatever the form showed: the second

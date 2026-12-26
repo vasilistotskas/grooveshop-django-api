@@ -44,3 +44,50 @@
     top: 1rem;
   }
 }
+
+/* Unfold's save bar (and a list's page numbers) sticks to the bottom from its
+   ``lg`` width up, 65px tall. Without this, Tab scrolled the next field only
+   to the window's edge, under the bar. */
+@media (min-width: 1024px) {
+  html {
+    scroll-padding-bottom: 5rem;
+  }
+}
+
+/* "Ship" on an order: the courier's name is asked only for one that is not in
+   the list (order.admin.next_step_forms). */
+#dialog-form:has(select[name="courier"]):not(:has(select[name="courier"] option[value="another"]:checked))
+  .form-field:has(input[name="courier_name"]) {
+  display: none;
+}
+
+/* A browser never makes a <fieldset> narrower than its widest child
+   (``min-inline-size: min-content`` in every browser's own sheet). One wide
+   child, such as an editor or a long unbroken value, so stretched every row
+   of the form, and their help texts ran on past the card. */
+fieldset.module {
+  min-width: 0;
+}
+
+.form-row > .grow {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* The tabs of a form. Under its ``md`` width Unfold stacks them, a row each:
+   a form with seven of them began half a screen down. One line that scrolls
+   sideways instead, the next tab cut at the edge to say so. */
+@media (max-width: 767.98px) {
+  [x-data*="activeFieldsetTab"] > div > nav {
+    flex-direction: row;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  [x-data*="activeFieldsetTab"] > div > nav > a {
+    border-bottom-width: 0;
+    flex: none;
+    white-space: nowrap;
+    width: auto;
+  }
+}

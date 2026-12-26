@@ -1,6 +1,6 @@
 """Write the block upgrades into every stored draft and version of a store,
-and the anchor (a page's working part, ``builder.anchors``) into each page
-stored before it had one.
+and the working part (``builder.anchors``: a page's anchor, the footer's) into
+each document that lacks one.
 
     uv run python manage.py persist_block_upgrades --tenant webside --dry-run
     uv run python manage.py persist_block_upgrades --all-tenants
@@ -17,9 +17,8 @@ platform has never heard of does.
 
 A storefront release that brings a new version of a block has this run as one
 of its steps, right after it is live: an AI app's write sends the whole page
-back, and an older block in it is refused. A run that only gives pages their
-anchor waits until the release it follows has proved itself. An older
-storefront leaves out a node newer than it knows, and Django refuses to save a
+back, and an older block in it is refused. A run that only adds working parts waits until
+the release it follows has proved itself. An older storefront leaves out a node newer than it knows, and Django refuses to save a
 page that holds a block that storefront does not have, so going back to the
 older storefront after a run means restoring the run's backup too.
 (``docs/builder/documents.md``.)
@@ -32,8 +31,8 @@ otherwise immutable: a version keeps its number and what it renders, the storefr
 having upgraded the same node on read until now. A draft moves to a new
 revision, so an editor that has it open is told it changed, and stays
 published if it was, so a store is not told it has unpublished changes. A run
-that rewrote a version ends with a new release of the same versions, so
-visitors get the upgraded pages at once and not when the cached ones expire.
+that rewrote a published version ends with a new release of the same versions,
+so visitors get the upgraded pages at once and not when the cached ones expire.
 The current release's reference index is rebuilt either way, which is what
 records the dependency rows of a page published before its blocks took data
 settings.
@@ -45,6 +44,7 @@ import uuid
 
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
+from django.utils.translation import gettext_lazy as _
 
 from builder import references, storefront
 from builder.block_upgrades import upgrade_document
@@ -57,7 +57,7 @@ from builder.services.publishing import release_again
 from builder.services.releases import published_versions
 from core.management.tenant_mixin import TenantCommandMixin
 
-RELEASE_NOTE = "The stored documents moved to the current blocks"
+RELEASE_NOTE = _("The stored documents moved to the current blocks")
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -102,7 +102,7 @@ class Command(TenantCommandMixin, BaseCommand):
             )
             if result.problems:
                 rolled_back = True
-            elif result.versions:
+            elif result.released_versions:
                 release_again(RELEASE_NOTE)
             else:
                 references.rebuild_index(published_versions())

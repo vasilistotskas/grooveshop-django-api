@@ -154,8 +154,8 @@ def upgrade_document(
     key: str, data: dict[str, Any], i18n: dict[str, Any], catalogue: Catalogue
 ) -> tuple[dict[str, Any], dict[str, Any], Counter[str]]:
     """Copies of document *data* of *key* with every node at its block's
-    current version and its page's anchor in it (``anchors.with_anchor``), and
-    of its overlay *i18n* moved with them; and what moved: how many nodes of
+    current version and its working part in it (``anchors.with_anchor``: a
+    page's anchor, or the footer's), and of its overlay *i18n* moved with them; and what moved: how many nodes of
     each older ``type@version``, and the anchor the document gained. A node is upgraded before its children, which are
     then read from the upgraded node, so the static parts an upgrade makes are
     brought to their own block's current version too. A node of a block the

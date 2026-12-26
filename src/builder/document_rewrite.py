@@ -137,6 +137,8 @@ class Rewritten:
 
     drafts: int = 0
     versions: int = 0
+    #: Rewritten versions that the current release holds.
+    released_versions: int = 0
     moved: Counter[str] = field(default_factory=Counter)
     problems: list[str] = field(default_factory=list)
     #: A deleted page's draft that cannot be rewritten, left as it is.
@@ -414,6 +416,8 @@ def rewrite_store(
         if validated is None:
             continue
         result.versions += 1
+        if version.pk in released:
+            result.released_versions += 1
         _replace(
             version,
             {

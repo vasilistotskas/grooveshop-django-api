@@ -657,6 +657,10 @@ msgid "%(email)s (invalid)"
 msgstr "%(email)s (invalid)"
 
 #, python-format
+msgid "%(email)s already objected to choosing newsletters by purchases."
+msgstr "%(email)s already objected to choosing newsletters by purchases."
+
+#, python-format
 msgid "%(err)d shipment(s) failed and were skipped — see server logs."
 msgstr "%(err)d shipment(s) failed and were skipped — see server logs."
 
@@ -1584,6 +1588,9 @@ msgstr "A return of %(amount)s onto gift cards and loyalty points stopped before
 
 msgid "A review is waiting for approval"
 msgstr "A review is waiting for approval"
+
+msgid "A rewrite of the stored documents was undone"
+msgstr "A rewrite of the stored documents was undone"
 
 msgid "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 msgstr "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
@@ -4757,6 +4764,12 @@ msgstr "Choose up to %(most)d products."
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Choose your new photos and files again: the browser does not keep them."
 
+msgid "Choosing newsletters by purchases"
+msgstr "Choosing newsletters by purchases"
+
+msgid "Choosing newsletters by your purchases"
+msgstr "Choosing newsletters by your purchases"
+
 msgid "City"
 msgstr "City"
 
@@ -5656,6 +5669,9 @@ msgstr "Customer kept them"
 
 msgid "Customer last name"
 msgstr "Customer last name"
+
+msgid "Customer not found."
+msgstr "Customer not found."
 
 msgid "Customer notes or special instructions"
 msgstr "Customer notes or special instructions"
@@ -16064,6 +16080,9 @@ msgstr "Record a suggestion impression or click"
 msgid "Record each one from its order"
 msgstr "Record each one from its order"
 
+msgid "Record objection to selection by purchases"
+msgstr "Record objection to selection by purchases"
+
 msgid "Record refund outcome"
 msgstr "Record refund outcome"
 
@@ -16072,6 +16091,10 @@ msgstr "Record returned parcel (myDATA)"
 
 msgid "Record the returned parcel"
 msgstr "Record the returned parcel"
+
+#, python-format
+msgid "Recorded objection to choosing newsletters by purchases for %(email)s."
+msgstr "Recorded objection to choosing newsletters by purchases for %(email)s."
 
 msgid "Recorded on the ledger row"
 msgstr "Recorded on the ledger row"
@@ -16096,6 +16119,12 @@ msgstr "Recordings of how visitors use the pages (clicks, scrolling, movements) 
 
 msgid "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
 msgstr "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
+
+msgid "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
+msgstr "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
+
+msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
+msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
@@ -19040,6 +19069,9 @@ msgstr "Subscription Topic"
 msgid "Subscription Topics"
 msgstr "Subscription Topics"
 
+msgid "Subscription not found."
+msgstr "Subscription not found."
+
 msgid "Subscription pending confirmation."
 msgstr "Subscription pending confirmation."
 
@@ -19622,12 +19654,24 @@ msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not remov
 msgstr "The %(slot)s part of %(type)s is missing: a part can be hidden, not removed."
 
 #, python-format
+msgid "The %(type)s section cannot be hidden: every page of the store needs it."
+msgstr "The %(type)s section cannot be hidden: every page of the store needs it."
+
+#, python-format
 msgid "The %(type)s section cannot be hidden: it is what this page is for."
 msgstr "The %(type)s section cannot be hidden: it is what this page is for."
 
 #, python-format
+msgid "The %(type)s section is missing: every page of the store needs it."
+msgstr "The %(type)s section is missing: every page of the store needs it."
+
+#, python-format
 msgid "The %(type)s section is missing: it is what this page is for."
 msgstr "The %(type)s section is missing: it is what this page is for."
+
+#, python-format
+msgid "The %(type)s section is on every page of the store and can be here only once."
+msgstr "The %(type)s section is on every page of the store and can be here only once."
 
 #, python-format
 msgid "The %(type)s section is what this page is for and can be on it only once."
@@ -19693,6 +19737,9 @@ msgstr "The Google Ads click id of the visit (``gclid``). Leave it out when the 
 
 msgid "The Greek postcode of the place your parcels leave from. AADE requires it together with the street, number and city."
 msgstr "The Greek postcode of the place your parcels leave from. AADE requires it together with the street, number and city."
+
+msgid "The JSON body is nested too deeply."
+msgstr "The JSON body is nested too deeply."
 
 msgid "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
 msgstr "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
@@ -21768,6 +21815,9 @@ msgstr "The store's terms of use or privacy policy cannot be shown right now, so
 
 msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
 msgstr "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
+
+msgid "The stored documents moved to the current blocks"
+msgstr "The stored documents moved to the current blocks"
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
@@ -27224,6 +27274,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Number of pending-order reminder emails sent."
 #~ msgstr "Number of pending-order reminder emails sent."
+
+#~ msgid "Object to newsletter selection by purchases"
+#~ msgstr "Object to newsletter selection by purchases"
 
 #~ msgid "Offers"
 #~ msgstr "Offers"

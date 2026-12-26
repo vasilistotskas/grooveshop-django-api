@@ -662,6 +662,10 @@ msgid "%(email)s (invalid)"
 msgstr "%(email)s (μη έγκυρο)"
 
 #, python-format
+msgid "%(email)s already objected to choosing newsletters by purchases."
+msgstr "Ο %(email)s έχει ήδη αντιταχθεί στην επιλογή newsletter με βάση τις αγορές."
+
+#, python-format
 msgid "%(err)d shipment(s) failed and were skipped — see server logs."
 msgstr "%(err)d αποστολή/ές απέτυχαν και παραλείφθηκαν — δείτε τα logs του server."
 
@@ -1590,6 +1594,9 @@ msgstr "Μια επιστροφή %(amount)s σε δωροκάρτες και π
 
 msgid "A review is waiting for approval"
 msgstr "Μια κριτική περιμένει έγκριση"
+
+msgid "A rewrite of the stored documents was undone"
+msgstr "Αναιρέθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
 
 msgid "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 msgstr "Μια σειρά στην αρχική σελίδα με τα προϊόντα που είδε πριν ο επισκέπτης. Τη βλέπουν μόνο όσοι αποδέχτηκαν την εξατομίκευση στις επιλογές για τα cookies."
@@ -4765,6 +4772,12 @@ msgstr "Επιλέξτε έως %(most)d προϊόντα."
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες και τα αρχεία: ο browser δεν τα κρατάει."
 
+msgid "Choosing newsletters by purchases"
+msgstr "Επιλογή newsletter με βάση τις αγορές"
+
+msgid "Choosing newsletters by your purchases"
+msgstr "Επιλογή newsletter με βάση τις αγορές σας"
+
 msgid "City"
 msgstr "Πόλη"
 
@@ -5661,6 +5674,9 @@ msgstr "Ο πελάτης τα κράτησε"
 
 msgid "Customer last name"
 msgstr "Επώνυμο πελάτη"
+
+msgid "Customer not found."
+msgstr "Ο πελάτης δεν βρέθηκε."
 
 msgid "Customer notes or special instructions"
 msgstr "Σημειώσεις πελάτη ή ειδικές οδηγίες"
@@ -16074,6 +16090,9 @@ msgstr "Καταγραφή προβολής ή κλικ πρότασης"
 msgid "Record each one from its order"
 msgstr "Καταγράψτε το καθένα από την παραγγελία του"
 
+msgid "Record objection to selection by purchases"
+msgstr "Καταγραφή εναντίωσης στην επιλογή από αγορές"
+
 msgid "Record refund outcome"
 msgstr "Καταγραφή αποτελέσματος επιστροφής"
 
@@ -16082,6 +16101,10 @@ msgstr "Καταγραφή επιστροφής δέματος (myDATA)"
 
 msgid "Record the returned parcel"
 msgstr "Καταγραφή της επιστροφής του δέματος"
+
+#, python-format
+msgid "Recorded objection to choosing newsletters by purchases for %(email)s."
+msgstr "Καταγράφηκε εναντίωση στην επιλογή newsletter με βάση τις αγορές για το %(email)s."
 
 msgid "Recorded on the ledger row"
 msgstr "Καταγράφεται στη γραμμή του καθολικού"
@@ -16106,6 +16129,12 @@ msgstr "Καταγραφές του τρόπου με τον οποίο οι ε�
 
 msgid "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
 msgstr "Καταγράφει ότι ο συνδεδεμένος πελάτης ολοκλήρωσε το κουίζ του άρθρου και δίνει τους πόντους του καταστήματος γι' αυτό, μία φορά ανά άρθρο. Δεν δέχεται σώμα αιτήματος. Όταν δεν δίνονται πόντοι, η απάντηση λέει γιατί."
+
+msgid "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
+msgstr "Καταγράφει ότι ο πελάτης αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Οι εγγραφές του σε newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο πελάτης μπορεί να άρει αυτή την εναντίωση."
+
+msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
+msgstr "Καταγράφει ότι ο συνδρομητής αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Η εγγραφή του στο newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο συνδρομητής μπορεί να επιτρέψει ξανά αυτή την επιλογή, από τον λογαριασμό του."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Μόνο για παραγγελία τραπεζικής μεταφοράς που περιμένει ακόμη την πληρωμή της."
@@ -19045,6 +19074,9 @@ msgstr "Θεματική συνδρομής"
 msgid "Subscription Topics"
 msgstr "Θεματικές συνδρομών"
 
+msgid "Subscription not found."
+msgstr "Η εγγραφή δεν βρέθηκε."
+
 msgid "Subscription pending confirmation."
 msgstr "Η εγγραφή εκκρεμεί επιβεβαίωσης."
 
@@ -19626,12 +19658,24 @@ msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not remov
 msgstr "Λείπει το τμήμα %(slot)s του %(type)s: ένα τμήμα μπορεί να κρυφτεί, όχι να αφαιρεθεί."
 
 #, python-format
+msgid "The %(type)s section cannot be hidden: every page of the store needs it."
+msgstr "Η ενότητα %(type)s δεν μπορεί να κρυφτεί: τη χρειάζεται κάθε σελίδα του καταστήματος."
+
+#, python-format
 msgid "The %(type)s section cannot be hidden: it is what this page is for."
 msgstr "Η ενότητα %(type)s δεν μπορεί να κρυφτεί: για αυτήν υπάρχει η σελίδα."
 
 #, python-format
+msgid "The %(type)s section is missing: every page of the store needs it."
+msgstr "Λείπει η ενότητα %(type)s: τη χρειάζεται κάθε σελίδα του καταστήματος."
+
+#, python-format
 msgid "The %(type)s section is missing: it is what this page is for."
 msgstr "Λείπει η ενότητα %(type)s: για αυτήν υπάρχει η σελίδα."
+
+#, python-format
+msgid "The %(type)s section is on every page of the store and can be here only once."
+msgstr "Η ενότητα %(type)s υπάρχει σε κάθε σελίδα του καταστήματος και μπαίνει εδώ μόνο μία φορά."
 
 #, python-format
 msgid "The %(type)s section is what this page is for and can be on it only once."
@@ -19697,6 +19741,9 @@ msgstr "Το αναγνωριστικό κλικ Google Ads της επίσκε�
 
 msgid "The Greek postcode of the place your parcels leave from. AADE requires it together with the street, number and city."
 msgstr "Ο ελληνικός ταχυδρομικός κώδικας του τόπου από όπου φεύγουν τα δέματά σας. Η ΑΑΔΕ τον ζητά μαζί με την οδό, τον αριθμό και την πόλη."
+
+msgid "The JSON body is nested too deeply."
+msgstr "Το JSON της κλήσης έχει υπερβολικά πολλά επίπεδα."
 
 msgid "The MARK of the return in myDATA. Empty for a movement that was closed already when the platform asked."
 msgstr "Το MARK της επιστροφής στο myDATA. Κενό για διακίνηση που ήταν ήδη κλειστή όταν ρώτησε η πλατφόρμα."
@@ -21772,6 +21819,9 @@ msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου τ�
 
 msgid "The store's terms of use or privacy policy changed after you read them. Read them again and complete the purchase."
 msgstr "Οι όροι χρήσης ή η πολιτική απορρήτου του καταστήματος άλλαξαν αφού τους διαβάσατε. Διαβάστε τους ξανά και ολοκληρώστε την αγορά."
+
+msgid "The stored documents moved to the current blocks"
+msgstr "Τα αποθηκευμένα έγγραφα μεταφέρθηκαν στα τρέχοντα μπλοκ"
 
 msgid "The storefront cannot be reached, so the change cannot be checked. Try again in a moment."
 msgstr "Δεν ήταν δυνατή η επικοινωνία με το κατάστημα για τον έλεγχο της αλλαγής. Δοκίμασε ξανά σε λίγο."
@@ -27645,6 +27695,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Number of pending-order reminder emails sent."
 #~ msgstr "Αριθμός emails υπενθύμισης εκκρεμούς παραγγελίας που εστάλησαν."
+
+#~ msgid "Object to newsletter selection by purchases"
+#~ msgstr "Εναντίωση στην επιλογή newsletter από αγορές"
 
 #~ msgid "Oceania Countries"
 #~ msgstr "Χώρες Ωκεανίας"

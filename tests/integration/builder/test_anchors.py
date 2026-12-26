@@ -19,7 +19,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.utils import timezone
 
-from builder import scheduling
+from builder import published, scheduling
 from builder.errors import DocumentInvalid, StorefrontUnavailableError
 from builder.models import (
     BuilderDocument,
@@ -35,6 +35,8 @@ from tenant.staff_actors import AGENT_CLIENT_ATTR
 from tests.utils.builder import (
     catalogue_reads_at_release_locks,
     document,
+    group_anchor_block,
+    group_anchor_keys,
     reviewed_now,
     section,
 )
@@ -668,3 +670,84 @@ class TestThePagesANewPageTypeWouldTake:
         assert run("builder_page_keys_taken", "cart").splitlines()[-1] == "none"
         with pytest.raises(CommandError, match="page:Not A Key"):
             run("builder_page_keys_taken", "Not A Key")
+
+
+FOOTER_KEY = "group:footer"
+FOOTER = section("store_footer@1")
+COLUMNS = section("columns@1")
+
+
+class TestTheFooter:
+    """A section group with a working part: its document of today, the menu
+    alone, is what the store goes on with; one without it gains it as a page
+    does."""
+
+    @pytest.fixture
+    def footer(self, admin, catalogue, features_on):
+        catalogue.gain_group_anchor()
+
+        def store(*sections, revision=0):
+            return drafts.save_draft(
+                admin,
+                key=FOOTER_KEY,
+                draft=document(*sections),
+                i18n={},
+                expected_revision=revision,
+            )
+
+        return store
+
+    def test_a_footer_is_published_with_the_stores_sections_around_it(
+        self, admin, footer
+    ):
+        footer(("above", COLUMNS), ("menu", FOOTER), ("below", COLUMNS))
+
+        publish(admin, FOOTER_KEY)
+
+        groups = published.published_index("el")["groups"]
+        assert groups["footer"]["order"] == ["above", "menu", "below"]
+
+    def test_a_save_without_it_is_refused(self, footer):
+        with pytest.raises(DocumentInvalid) as refused:
+            footer(("above", COLUMNS))
+
+        assert refusals(refused) == [(None, "/sections", "anchor_missing")]
+
+    def test_the_stored_menu_alone_is_not_rewritten(self, admin, footer, run):
+        footer(("menu", FOOTER))
+        publish(admin, FOOTER_KEY)
+
+        out = run("persist_block_upgrades")
+
+        assert "upgraded 0 draft(s), 0 version(s): {}" in out
+        assert BuilderDocument.objects.get(key=FOOTER_KEY).draft_revision == 1
+
+    def test_one_saved_empty_gains_it_in_the_draft_and_the_version(
+        self, admin, catalogue, features_on, run
+    ):
+        """What a store that took its menu out had saved: the storefront drew
+        the standard links, and draws the same with the footer's own part."""
+        catalogue.blocks.append(group_anchor_block("store_footer", "footer"))
+        catalogue.hash = "the-block-alone"
+        clear_catalogue_cache()
+        drafts.save_draft(
+            admin,
+            key=FOOTER_KEY,
+            draft=document(),
+            i18n={},
+            expected_revision=0,
+        )
+        publish(admin, FOOTER_KEY)
+        catalogue.groups = group_anchor_keys("store_footer", "footer")
+        catalogue.hash = "with-the-anchor"
+        clear_catalogue_cache()
+
+        dry = run("persist_block_upgrades", "--dry-run")
+        out = run("persist_block_upgrades")
+
+        gained = "{'group:footer gained store_footer@1': 2}"
+        assert f"would upgrade 1 draft(s), 1 version(s): {gained}" in dry
+        assert f"upgraded 1 draft(s), 1 version(s): {gained}" in out
+        footer = BuilderDocument.objects.get(key=FOOTER_KEY)
+        assert footer.draft == document(("store_footer", FOOTER))
+        assert footer.versions.get().data == footer.draft

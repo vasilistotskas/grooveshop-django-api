@@ -3,7 +3,11 @@
 The contact page's form, the withdrawal the law asks every store to offer: a
 section of the page's document like any other, which the storefront's catalogue
 names (``anchorOf``, ``storefront.Catalogue.anchors``), and which a stored
-document holds exactly once, at the top level and shown. Two rules live here:
+document holds exactly once, at the top level and shown. A section group may
+have one too (``groupAnchors``): the footer's holds what the law wants on every
+page (the seller's identity, the way to withdraw, the consent settings), so a
+store puts its own sections above and below it and never loses it. Two rules
+live here:
 
 * :func:`anchor_issues`, what a save, a publish and every release of a stored
   version refuse;
@@ -26,7 +30,7 @@ from builder.storefront import (
     NODE_ID_MAX_LENGTH,
     BlockDefinition,
     Catalogue,
-    page_type_of,
+    place_of,
     sections_of_type,
     static_child_id,
 )
@@ -40,7 +44,7 @@ def anchor_issues(
     anchor = catalogue.anchor_of(key)
     if anchor is None:
         return []
-    params = {"type": anchor.type, "template": page_type_of(key) or ""}
+    params = {"type": anchor.type, "template": place_of(key)}
 
     def issue(path: str, code: str) -> Issue:
         return Issue(
@@ -115,14 +119,14 @@ def with_anchor(
     anchor = catalogue.anchor_of(key)
     if anchor is None or sections_of_type(data, anchor.type):
         return data
-    page = page_type_of(key) or ""
+    place = place_of(key)
     first = catalogue.templates_anchor_first
     if first is None and data["order"]:
         raise AnchorPlaceUnknown(
             f"the storefront's catalogue does not say where a missing "
             f"{anchor.type} goes (templatesAnchorFirst)"
         )
-    default = catalogue.template_defaults[page]
+    default = catalogue.template_defaults[place]
     ((node_id, node),) = sections_of_type(default, anchor.type)
     taken, free, count = set(_node_ids(data["sections"])), node_id, 1
     while not taken.isdisjoint(
@@ -138,6 +142,6 @@ def with_anchor(
             free: _with_id(node, node_id, free, anchor),
         },
         "order": [free, *data["order"]]
-        if first and page in first
+        if first and place in first
         else [*data["order"], free],
     }

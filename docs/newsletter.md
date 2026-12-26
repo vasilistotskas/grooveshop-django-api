@@ -157,11 +157,16 @@ readers above and never beyond them. `{}` is the whole topic.
   on the order, or its account's. A guest who opened an account later is one
   customer, and so is one who wrote another address on an order.
 - *An address on two rows* is one reader, by the account's row, whose language counts.
-- *Whoever refused marketing they did not consent to* (`MARKETING_WITHOUT_CONSENT`:
-  the box at the checkout or the sign-up), or all marketing (`EVERY_MARKETING_TYPE`)
+- *Whoever objected to being chosen by their purchases* (`NEWSLETTER_BY_PURCHASES`),
+  refused marketing they did not consent to (`MARKETING_WITHOUT_CONSENT`:
+  the box at the checkout or the sign-up), or stopped all marketing (`EVERY_MARKETING_TYPE`)
   and subscribed to the newsletter again since, meets no condition on purchases, "never
-  bought" included: article 21(2) and (3) of the GDPR end the choosing with the
-  marketing it is for. They still get what goes to the whole topic or by language. A
+  bought" included (unless they turned purchase-based selection back on in their email
+  preferences): article 21(2) and (3) of the GDPR end the choosing with the
+  marketing it is for. They still get what goes to the whole topic or by language. Staff
+  can record `NEWSLETTER_BY_PURCHASES` on the customer's page (`UserAdmin`) or the
+  newsletter subscriber's page (`UserSubscriptionAdmin`) without ending the newsletter
+  itself, and a customer can switch it in `GET`/`PATCH /api/v1/user/email-preferences`. A
   refusal after Send holds for whoever still waits (`audience.check`).
 - *Every write* is checked against the schema (`NewsletterCampaign.save`): no other
   key, no free query. "Never bought" beside a last purchase or a category is refused.

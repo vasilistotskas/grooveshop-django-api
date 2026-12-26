@@ -2,12 +2,28 @@ from __future__ import annotations
 
 from django import forms
 from django.conf import settings
+from django.contrib.auth.forms import UsernameField
 from django.utils.translation import gettext_lazy as _
-from unfold.forms import UserCreationForm
+from unfold.forms import UserChangeForm, UserCreationForm
 from unfold.widgets import UnfoldAdminTextInputWidget
 
 from user.generators import UserNameGenerator
 from user.models import UserAccount
+
+
+class NullableUsernameField(UsernameField):
+    """Django normalizes nonblank handles but expects a string even when blank."""
+
+    def to_python(self, value: str | None) -> str | None:
+        if value is None or not value.strip():
+            return None
+        return super().to_python(value)
+
+
+class UserAccountChangeForm(UserChangeForm):
+    class Meta(UserChangeForm.Meta):
+        model = UserAccount
+        field_classes = {"username": NullableUsernameField}
 
 
 class UserAccountCreationForm(UserCreationForm):

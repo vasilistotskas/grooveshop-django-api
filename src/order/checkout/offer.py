@@ -33,6 +33,7 @@ from promotion.engine.results import (
     SimulatedLine,
 )
 from promotion.models import Promotion
+lazy from product.pricing.per_unit import PricePerUnit
 
 # How many offers are priced before the checkout shows none. Pricing one runs
 # the engine twice, on every quote.
@@ -55,6 +56,12 @@ class CheckoutOffer:
     product: Product
     price: Money
     offer_price: Money
+
+    @property
+    def price_per_unit(self) -> PricePerUnit | None:
+        return self.product.price_per_unit_at(
+            self.offer_price.amount, self.price.amount
+        )
 
 
 class CheckoutOfferService:

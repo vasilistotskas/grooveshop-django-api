@@ -9,8 +9,10 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from builder import storefront
+from core.api.parsers import MAX_JSON_DEPTH
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero, reviewed_now, section
+from tests.utils.json_bodies import nested_objects
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -29,6 +31,17 @@ def put(client, body, *, revision="0", key: str = HOME):
 
 def body_of(*sections, i18n=None):
     return {"draft": document(*sections), "i18n": i18n or {}}
+
+
+def deep_body(field: str, depth: int) -> str:
+    """A raw draft save *depth* levels deep, the excess inside *field*: the
+    body is one level, *field*'s object the next."""
+    inner = nested_objects(depth - 2)
+    bodies = {
+        "draft": '{"draft":{"sections":{},"order":[],"extra":%s},"i18n":{}}',
+        "i18n": '{"draft":{"sections":{},"order":[]},"i18n":{"en":%s}}',
+    }
+    return bodies[field] % inner
 
 
 @pytest.fixture
@@ -117,6 +130,42 @@ class TestDraft:
         assert {(e["path"], e["code"]) for e in body["errors"]} == {
             ("/sections/a/settings", "invalid_settings"),
             ("/sections/b/type", "unknown_block_type"),
+        }
+
+    @pytest.mark.parametrize(
+        ("field", "path"), [("draft", "/extra"), ("i18n", "/i18n/en/a")]
+    )
+    def test_a_body_at_the_depth_bound_reaches_the_validator(
+        self, client, field, path
+    ):
+        response = client.put(
+            draft_url(),
+            deep_body(field, MAX_JSON_DEPTH),
+            content_type="application/json",
+            headers={"If-Match": "0"},
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        body = response.json()
+        assert body["code"] == "invalid_document"
+        assert [e["path"] for e in body["errors"]] == [path]
+
+    @pytest.mark.parametrize("depth", [MAX_JSON_DEPTH + 1, 950, 1200, 5000])
+    @pytest.mark.parametrize("field", ["draft", "i18n"])
+    def test_a_body_past_the_depth_bound_is_refused_unread(
+        self, client, field, depth
+    ):
+        response = client.put(
+            draft_url(),
+            deep_body(field, depth),
+            content_type="application/json",
+            headers={"If-Match": "0", "Accept-Language": "en"},
+        )
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        assert response.json() == {
+            "detail": "The JSON body is nested too deeply.",
+            "code": "json_too_deep",
         }
 
     def test_the_body_must_have_a_draft(self, client):

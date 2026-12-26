@@ -1,15 +1,18 @@
 """The newsletter admins: topics and who is subscribed to them."""
 
 from django import urls
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.db import transaction
 from django.db.models import Count, Q
-from django.utils.html import format_html
+from django.http import HttpResponse
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
 )
+from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
 
@@ -22,9 +25,27 @@ from admin.filters import RelatedDropdownFilter
 from emails import optout
 from emails.models import EVERY_MARKETING_TYPE, EmailOptOut
 from user.models.subscription import SubscriptionTopic, UserSubscription
+from user.services.purchase_selection import object_to_choosing_by_purchases
 from user.services.subscription import (
     dispatch_confirmation,
 )
+
+
+def format_refused_marketing(address: str):
+    """What *address* refused, where and when, for a customer or subscriber
+    page."""
+    if not address:
+        return _("Nothing")
+    refusals = [
+        (row.covers, row.get_source_display(), format_dt(row.created_at))
+        for row in EmailOptOut.objects.filter(
+            address_hash=optout.address_hash(address)
+        ).order_by("created_at", "pk")
+    ]
+    if not refusals:
+        return _("Nothing")
+    return format_html_join(mark_safe("<br>"), "{} · {} · {}", refusals)
+
 
 # ── Local (single-app) TextChoices variant maps ────────────────────────
 
@@ -264,10 +285,12 @@ class UserSubscriptionAdmin(BaseModelAdmin):
         "already_subscribed_notice_sent_at",
         "confirmed_at",
         "confirmed_ip",
+        "refused_marketing",
     ]
     list_select_related = ["user", "topic"]
 
     actions = ["resend_confirmation", "deactivate_subscriptions"]
+    actions_detail = ["object_to_purchase_selection"]
 
     fieldsets = (
         (
@@ -280,6 +303,7 @@ class UserSubscriptionAdmin(BaseModelAdmin):
                     "status",
                     "source",
                     "language",
+                    "refused_marketing",
                 ),
             },
         ),
@@ -352,6 +376,95 @@ class UserSubscriptionAdmin(BaseModelAdmin):
                 "unsub": format_dt(obj.unsubscribed_at),
             }
         return _("Subscribed %(sub)s") % {"sub": format_dt(obj.subscribed_at)}
+
+    @display(description=_("Refused marketing email"))
+    def refused_marketing(self, obj):
+        return format_refused_marketing(obj.recipient_email)
+
+    @action(
+        description=_("Record objection to selection by purchases"),
+        url_path="object-to-purchase-selection",
+        permissions=["change", "object_to_purchase_selection"],
+        icon="block",
+        dialog=ActionDialog(
+            title=_("Record objection to selection by purchases"),
+            description=_(
+                "Records that this subscriber objects to being chosen for a "
+                "newsletter campaign by what they bought. Their newsletter "
+                "subscription and other emails are not affected. Only the "
+                "subscriber can allow it again, from their account."
+            ),
+        ),
+    )
+    def object_to_purchase_selection(
+        self, request, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        subscription = (
+            UserSubscription.objects.select_related("user")
+            .filter(pk=object_id)
+            .first()
+            if object_id and str(object_id).isdecimal()
+            else None
+        )
+        if subscription is None:
+            messages.error(request, _("Subscription not found."))
+            return HttpResponse(
+                headers={
+                    "HX-Redirect": urls.reverse(
+                        f"{self.admin_site.name}:user_usersubscription_changelist"
+                    )
+                }
+            )
+        recorded = object_to_choosing_by_purchases(
+            subscription.recipient_email,
+            account_pk=subscription.user_id,
+            source=EmailOptOut.Source.STAFF,
+        )
+        email = subscription.recipient_email
+        if recorded:
+            self.message_user(
+                request,
+                _(
+                    "Recorded objection to choosing newsletters by purchases "
+                    "for %(email)s."
+                )
+                % {"email": email},
+                messages.SUCCESS,
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "%(email)s already objected to choosing newsletters by "
+                    "purchases."
+                )
+                % {"email": email},
+                messages.INFO,
+            )
+        return HttpResponse(
+            headers={
+                "HX-Redirect": urls.reverse(
+                    f"{self.admin_site.name}:user_usersubscription_change",
+                    args=[object_id],
+                ),
+            }
+        )
+
+    def has_object_to_purchase_selection_permission(
+        self, request, object_id=None
+    ) -> bool:
+        if not object_id or not str(object_id).isdecimal():
+            return False
+        subscription = (
+            UserSubscription.objects.select_related("user")
+            .filter(pk=object_id)
+            .first()
+        )
+        if subscription is None or not subscription.recipient_email:
+            return False
+        return not optout.is_choosing_by_purchases_refused(
+            subscription.recipient_email
+        )
 
     def has_add_permission(self, request):
         # Subscriptions are made by subscribers (account, signup, the

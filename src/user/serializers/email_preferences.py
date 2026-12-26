@@ -1,8 +1,8 @@
 from django.utils.translation import gettext_lazy as _
 from rest_framework import serializers
 
-from emails.models import UNKNOWN_EMAIL_TYPE
-from emails.preferences import offered_types
+from emails.models import NEWSLETTER_BY_PURCHASES, UNKNOWN_EMAIL_TYPE
+from emails.preferences import offered_types, offers_choosing_by_purchases
 
 DUPLICATE_EMAIL_TYPE = "duplicate_email_type"
 
@@ -27,6 +27,8 @@ class EmailPreferencesWriteSerializer(serializers.Serializer):
 
     def validate_types(self, value):
         offered = {email_type.key for email_type in offered_types()}
+        if offers_choosing_by_purchases():
+            offered.add(NEWSLETTER_BY_PURCHASES)
         keys = [choice["key"] for choice in value]
         if unknown := [key for key in keys if key not in offered]:
             raise serializers.ValidationError(

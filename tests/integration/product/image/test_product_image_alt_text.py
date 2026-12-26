@@ -4,7 +4,7 @@ from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import translation
 
-from admin.base import BaseTranslatableTabularInline
+from admin.base import BaseTranslatableStackedInline
 from product.admin.category_image import ProductCategoryImageAdmin
 from product.admin.image import ProductImageAdmin
 from product.admin.product import ProductAdmin
@@ -78,7 +78,7 @@ class TestAltTextInAdmin:
     def test_the_product_page_inline_edits_alt_text(self):
         inline = ProductImageInline(Product, AdminSite())
 
-        assert issubclass(inline.__class__, BaseTranslatableTabularInline)
+        assert issubclass(inline.__class__, BaseTranslatableStackedInline)
         assert inline.fields == ("image", "is_main", "alt_text")
 
     def test_the_inline_is_registered_on_the_product_page(self):

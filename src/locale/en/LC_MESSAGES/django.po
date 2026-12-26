@@ -745,6 +745,10 @@ msgstr[0] "%(name)s: starts on %(when)s, goes out on %(days)s day."
 msgstr[1] "%(name)s: starts on %(when)s, goes out over %(days)s days."
 
 #, python-format
+msgid "%(net)s, -%(discount)s%%"
+msgstr "%(net)s, -%(discount)s%%"
+
+#, python-format
 msgid "%(num)d day"
 msgid_plural "%(num)d days"
 msgstr[0] "%(num)d day"
@@ -793,12 +797,12 @@ msgid "%(percent)s of paying customers ordered again"
 msgstr "%(percent)s of paying customers ordered again"
 
 #, python-format
-msgid "%(price)s -> %(final)s (-%(discount)s%%)"
-msgstr "%(price)s -> %(final)s (-%(discount)s%%)"
-
-#, python-format
 msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s each — total %(total)s (net %(net)s)"
+
+#, python-format
+msgid "%(price)s without VAT"
+msgstr "%(price)s without VAT"
 
 #, python-format
 msgid "%(price)s → %(final)s"
@@ -1384,6 +1388,9 @@ msgstr "A promotion for specific categories names at least one."
 
 msgid "A promotion for specific products names at least one."
 msgstr "A promotion for specific products names at least one."
+
+msgid "A promotion that runs now is taken off."
+msgstr "A promotion that runs now is taken off."
 
 #, python-format
 msgid "A publish can be scheduled at most %(days)s days ahead."
@@ -2694,6 +2701,9 @@ msgstr "Approve, hide and answer product reviews, each after you confirm it in t
 msgid "Approved"
 msgstr "Approved"
 
+msgid "Approved wholesale customers pay the price of their group."
+msgstr "Approved wholesale customers pay the price of their group."
+
 msgid "Are you sure?"
 msgstr "Are you sure?"
 
@@ -3495,6 +3505,9 @@ msgstr "Brand guide payload must be an object."
 
 msgid "Brand guides"
 msgstr "Brand guides"
+
+msgid "Brand, codes and variants"
+msgstr "Brand, codes and variants"
 
 msgid "Branding"
 msgstr "Branding"
@@ -4491,6 +4504,9 @@ msgstr "Choose the lines that came back to put them in stock."
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Choose up to %(most)d products."
+
+msgid "Choose your new photos again: the browser does not keep them."
+msgstr "Choose your new photos again: the browser does not keep them."
 
 msgid "City"
 msgstr "City"
@@ -5841,6 +5857,9 @@ msgstr "Discount percent cannot be greater than 0 if price is 0."
 
 msgid "Discount percent must be between 0 and 100."
 msgstr "Discount percent must be between 0 and 100."
+
+msgid "Discount, stock alert and size"
+msgstr "Discount, stock alert and size"
 
 #, python-format
 msgid "Discount: %(percent)s%%. You save %(value)s per item (%(total)s total)."
@@ -12166,6 +12185,9 @@ msgstr "Not shipped yet"
 msgid "Not shown to shoppers now"
 msgstr "Not shown to shoppers now"
 
+msgid "Not shown: something filled in here cannot be saved as it is."
+msgstr "Not shown: something filled in here cannot be saved as it is."
+
 msgid "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 msgstr "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 
@@ -12207,6 +12229,14 @@ msgstr "Nothing has changed yet."
 
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Nothing is changed. The AI app has to ask again if it should be made."
+
+#, python-format
+msgid "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+
+#, python-format
+msgid "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
 
 msgid "Nothing is written in this language yet."
 msgstr "Nothing is written in this language yet."
@@ -14425,9 +14455,6 @@ msgstr "Prices on %(date)s."
 msgid "Pricing"
 msgstr "Pricing"
 
-msgid "Pricing & Inventory"
-msgstr "Pricing & Inventory"
-
 msgid "Pricing Breakdown"
 msgstr "Pricing Breakdown"
 
@@ -14542,9 +14569,6 @@ msgstr "Product Image"
 
 msgid "Product Images"
 msgstr "Product Images"
-
-msgid "Product Information"
-msgstr "Product Information"
 
 msgid "Product Review"
 msgstr "Product Review"
@@ -17376,6 +17400,9 @@ msgstr "Shown on the page of every product of this brand, unless the product nam
 msgid "Shown on the product pages"
 msgstr "Shown on the product pages"
 
+msgid "Shown once the price and the VAT are filled in."
+msgstr "Shown once the price and the VAT are filled in."
+
 msgid "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 msgstr "Shown to shoppers and sent to shopping platforms (Google's item group title) for every product in the group. Use the product's title without the variation, per language."
 
@@ -18819,6 +18846,9 @@ msgstr "The Nuxt purge endpoint is not configured (NUXT_INTERNAL_BASE_URL and NU
 msgid "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. No platform fallback — empty disables myDATA."
 msgstr "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. No platform fallback — empty disables myDATA."
 
+msgid "The VAT is zero."
+msgstr "The VAT is zero."
+
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "The VAT on the invoice, kept for your accountant."
 
@@ -19215,6 +19245,9 @@ msgstr "The customer of order %(order_id)s has not been told yet: the email leav
 msgid "The customer paid more than the order is for: refund it"
 msgstr "The customer paid more than the order is for: refund it"
 
+msgid "The customer pays"
+msgstr "The customer pays"
+
 msgid "The customer sees the name and the number, without a link to the parcel's page."
 msgstr "The customer sees the name and the number, without a link to the parcel's page."
 
@@ -19253,6 +19286,10 @@ msgstr "The delivery region's code, once the shopper has chosen it. A home deliv
 
 msgid "The destination this option was priced for."
 msgstr "The destination this option was priced for."
+
+#, python-format
+msgid "The discount of %(percent)s%% is taken off."
+msgstr "The discount of %(percent)s%% is taken off."
 
 msgid "The dispute closed against you and the money was taken back. It is recorded as a chargeback on the order's payment ledger, so it can no longer be refunded. The order status and payment status have NOT been changed."
 msgstr "The dispute closed against you and the money was taken back. It is recorded as a chargeback on the order's payment ledger, so it can no longer be refunded. The order status and payment status have NOT been changed."
@@ -23813,6 +23850,10 @@ msgstr "Wishlist"
 msgid "With VAT"
 msgstr "With VAT"
 
+#, python-format
+msgid "With VAT %(rate)s%%."
+msgstr "With VAT %(rate)s%%."
+
 msgid "With VAT and before the discount. It follows from the price."
 msgstr "With VAT and before the discount. It follows from the price."
 
@@ -25319,6 +25360,10 @@ msgstr "…and {count} more lines with errors."
 #~ msgstr[1] "%(counter)s products were not changed, or not in full. Import this file to go on with them."
 
 #, python-format
+#~ msgid "%(price)s -> %(final)s (-%(discount)s%%)"
+#~ msgstr "%(price)s -> %(final)s (-%(discount)s%%)"
+
+#, python-format
 #~ msgid "%(slot)s navigation"
 #~ msgstr "%(slot)s navigation"
 
@@ -26152,8 +26197,14 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Please enter a valid number."
 #~ msgstr "Please enter a valid number."
 
+#~ msgid "Pricing & Inventory"
+#~ msgstr "Pricing & Inventory"
+
 #~ msgid "Primary Color"
 #~ msgstr "Primary Color"
+
+#~ msgid "Product Information"
+#~ msgstr "Product Information"
 
 #~ msgid "Products Grid"
 #~ msgstr "Products Grid"

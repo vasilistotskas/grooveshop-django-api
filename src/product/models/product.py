@@ -196,7 +196,7 @@ class Product(
     )
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     price = MoneyField(
-        _("Price"),
+        _("Price without VAT"),
         max_digits=11,
         decimal_places=2,
         default=0,
@@ -553,6 +553,14 @@ class Product(
                 {
                     "has_no_identifiers": _(
                         "Clear the GTIN and MPN before you tick this box."
+                    )
+                }
+            )
+        if self.price.amount < 0:
+            raise ValidationError(
+                {
+                    "price": ValidationError(
+                        _("Price cannot be negative."), code="price_negative"
                     )
                 }
             )

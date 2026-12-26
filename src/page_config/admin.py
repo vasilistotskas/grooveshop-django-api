@@ -1,7 +1,5 @@
 from django.conf import settings
 from django.contrib import admin, messages
-from django.contrib.admin.utils import unquote
-from django.db import transaction
 from django.utils.html import escape, format_html, format_html_join
 from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
@@ -12,6 +10,7 @@ from admin.base import (
     BaseModelAdmin,
     BaseTranslatableAdmin,
 )
+from admin.mixins import RowLockedOnSaveAdmin
 from core.store_settings import store_settings
 from core.utils.html_text import visible_text
 from core.utils.sanitize import sanitize_html
@@ -92,7 +91,12 @@ class LegalDocumentVersionAdmin(BaseModelAdmin):
 
 
 @admin.register(ContentPage)
-class ContentPageAdmin(BaseTranslatableAdmin):
+class ContentPageAdmin(RowLockedOnSaveAdmin, BaseTranslatableAdmin):
+    """A save holds the page's row (``RowLockedOnSaveAdmin``): the form
+    compares what it showed with what the page holds (``ContentPageForm``),
+    and a platform update that rewrites the text locks the same row first.
+    """
+
     form = ContentPageForm
     action_form = ContentPageActionForm
     # The form's hidden field: Unfold draws only the fields of a fieldset.
@@ -142,29 +146,6 @@ class ContentPageAdmin(BaseTranslatableAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("translations")
-
-    def changeform_view(
-        self, request, object_id=None, form_url="", extra_context=None
-    ):
-        """A save holds the page's row from before it is read to the commit:
-        the form compares what it showed with what the page holds
-        (``ContentPageForm``), and a platform update that rewrites the text
-        locks the same row first. ``no_key``: the checkout that records the
-        page's text as accepted only refers to the row, and never waits."""
-        if request.method != "POST" or object_id is None:
-            return super().changeform_view(
-                request, object_id, form_url, extra_context
-            )
-        with transaction.atomic():
-            try:
-                ContentPage.objects.select_for_update(no_key=True).filter(
-                    pk=unquote(object_id)
-                ).first()
-            except ValueError:
-                pass  # a malformed key: ``get_object`` answers "not found"
-            return super().changeform_view(
-                request, object_id, form_url, extra_context
-            )
 
     def get_changelist_formset(self, request, **kwargs):
         """The list posts what its published boxes showed as well, so a box

@@ -107,6 +107,8 @@ can tell it from a malformed body (`parse_error`):
   4,300 digits, so the body used to answer 500. A multipart body cannot reach
   that: Django refuses a part whose headers pass 1,024 bytes first
   (`parse_error`).
+- `json_too_deep` (the same module): a JSON body nested deeper than Python
+  recurses. A view that names a JSON parser of its own takes it from there too.
 
 Not coded, on purpose: `NotFound`, `PermissionDenied`, `NotAuthenticated`
 keep their DRF code unless a client tells the cases apart, and the feature

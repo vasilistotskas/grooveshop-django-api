@@ -3,6 +3,14 @@
 
 
 
+## v3.369.1 (2026-12-26)
+
+### Bug fixes
+
+* fix: a used-up coupon code is no longer advertised, and small finds of December (#1420)
+
+A coupon code that used up its own limit is no longer advertised; the daily count of code attempts, the retry of an import's pictures, a campaign's dialogs and the number settings (each with a check of its own) are put right; the storefront's newest catalogue is pinned. ([`369eb86`](https://github.com/vasilistotskas/grooveshop-django-api/commit/369eb866eab7716fa091466f28f0e02740205719))
+
 ## v3.369.0 (2026-12-26)
 
 ### Bug fixes

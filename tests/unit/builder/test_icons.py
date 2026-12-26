@@ -182,7 +182,7 @@ class TestTheSentence:
 
         assert near.message == (
             'Δεν υπάρχει εικονίδιο με όνομα "i-lucide-zap-fast". '
-            "Κοντινά ονόματα: i-lucide-zap."
+            "Παρόμοια ονόματα: i-lucide-zap."
         )
         assert alone.message == (
             'Δεν υπάρχει εικονίδιο με όνομα "i-lucide-gear".'

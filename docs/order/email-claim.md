@@ -50,5 +50,6 @@ pipeline finds the delivery sent and sends nothing.
 
 The release before this rule marked an email `true` (a refund's row without a
 task; not a confirmation, marked once it was sent) as it took it. Such a mark
-counts as sent, except to a retry that release had queued: it lacks the header `MARKS_NAME_THEIR_TASK`, the mark is its own,
-and it goes on. That exception goes with the next release.
+counts as sent, except to a retry that release had queued: it lacks the header
+`MARKS_NAME_THEIR_TASK`, the mark is its own, and it goes on. That exception
+goes with the next release.

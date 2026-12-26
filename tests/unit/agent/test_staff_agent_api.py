@@ -39,6 +39,7 @@ from tests.utils.staff import stamp_platform_identity
 from tests.utils.staff_agent import DOMAIN, StaffAgentTestCase
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
+from vat.factories import VatFactory
 
 ALL_READ = list(STAFF_SCOPE_PERMISSIONS)
 
@@ -296,6 +297,33 @@ class StaffAgentAPITestCase(StaffAgentTestCase):
         self.assertEqual(len(response.data["rows"]), len(expected))
         self.assertEqual(response.data["bucket"], "month")
 
+    def test_price_per_unit_uses_the_final_price_with_vat(self) -> None:
+        staff = self._member(TenantMembershipRole.STAFF)
+        self._bearer(staff, ["admin:catalog:read"])
+        ProductFactory(
+            price=Decimal("6.00"),
+            vat=VatFactory(value=25),
+            discount_percent=Decimal(0),
+            net_quantity=Decimal(750),
+            net_quantity_unit="ml",
+        )
+
+        response = self.client.get(reverse("agent-staff-products"))
+
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        [row] = response.json()
+        self.assertEqual(row["finalPrice"], 7.5)
+        self.assertEqual(
+            row["pricePerUnit"],
+            {
+                "amount": 10,
+                "priorAmount": None,
+                "per": "l",
+                "quantity": 750,
+                "unit": "ml",
+            },
+        )
+
     def test_low_stock_lists_only_products_at_their_threshold(self) -> None:
         staff = self._member(TenantMembershipRole.STAFF)
         self._bearer(staff, ["admin:catalog:read"])
@@ -309,6 +337,7 @@ class StaffAgentAPITestCase(StaffAgentTestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual([row["id"] for row in response.data], [low.id])
         self.assertTrue(response.data[0]["low_stock"])
+        self.assertIsNone(response.json()[0]["pricePerUnit"])
 
     def test_customers_carry_no_address_or_phone(self) -> None:
         staff = self._member(TenantMembershipRole.STAFF)

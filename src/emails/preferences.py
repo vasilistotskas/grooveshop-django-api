@@ -9,7 +9,7 @@ that does not exist. Opt-out rows of the types left out are kept.
 
 from __future__ import annotations
 
-from emails.registry import registry
+from emails.registry import UnknownEmailType, registry
 from emails.send import switched_off_keys
 from emails.types import Audience, EmailType, Owner
 
@@ -26,4 +26,17 @@ def offered_types() -> tuple[EmailType, ...]:
         and email_type.audience is Audience.CUSTOMER
         and email_type.key not in switched_off
         and all(gate.is_open() for gate in email_type.gates)
+    )
+
+
+def offers_choosing_by_purchases() -> bool:
+    """Whether the bound store may choose newsletter readers by their
+    purchases: i.e. ``newsletter.campaign`` is registered, not switched off
+    and all its gates are open."""
+    try:
+        campaign = registry.get("newsletter.campaign")
+    except UnknownEmailType:
+        return False
+    return campaign.key not in switched_off_keys() and all(
+        gate.is_open() for gate in campaign.gates
     )

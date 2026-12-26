@@ -10,9 +10,9 @@ class PricePerUnitSerializer(serializers.Serializer):
     """The price of one kilogram, litre, metre, wash, dose or piece, with VAT, for
     the price it stands beside (Directive 98/6/EC).
 
-    ``priorAmount`` is the same for ``priorPrice`` and null without one:
-    a reduction shows both. ``quantity`` and ``unit`` are the net quantity
-    of the pack.
+    ``priorAmount`` is the unit price for ``priorPrice``, or for the standalone
+    ``price`` beside a checkout offer's ``offerPrice``. It is null without a
+    comparison price. ``quantity`` and ``unit`` are the net quantity of the pack.
     """
 
     amount = serializers.DecimalField(max_digits=_DIGITS, decimal_places=2)

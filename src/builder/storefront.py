@@ -144,7 +144,8 @@ class BlockDefinition:
     groups: frozenset[str] | None
     templates: frozenset[str] | None
     #: ``anchorOf``: the page types whose ANCHOR it is, the section that is
-    #: the page's working part (:attr:`Catalogue.anchors`).
+    #: the page's working part (:attr:`Catalogue.anchors`). A section group's
+    #: is named by ``groupAnchors`` instead.
     anchor_of: frozenset[str]
     feature: str | None
     deprecated: bool
@@ -226,13 +227,14 @@ class Catalogue:
     #: the block upgrade that put an icon setting onto the list
     #: (``block_upgrades._icon_names``).
     icons: tuple[CatalogueIcon, ...] = ()
-    #: The anchor of each page type that has one (a block's ``anchorOf``): the
-    #: section that is the page's working part, which a document of the page
-    #: holds exactly once, at the top level and shown. Read by
-    #: :meth:`anchor_of`.
+    #: The anchor of each page type and section group that has one, by place
+    #: (:func:`place_of`): a page's from its block's ``anchorOf``, a group's
+    #: from ``groupAnchors`` (``group:footer``: the store's footer). It is the
+    #: section that is the working part, which the document holds exactly
+    #: once, at the top level and shown. Read by :meth:`anchor_of`.
     anchors: dict[str, BlockDefinition] = field(default_factory=dict)
-    #: The document of each page type with an anchor, as a store that saved
-    #: none has it (``templateDefaults``).
+    #: The document of each place with an anchor, as a store that saved none
+    #: has it (``templateDefaults``, ``groupDefaults``), by place.
     template_defaults: dict[str, dict[str, Any]] = field(default_factory=dict)
     #: The page types a missing anchor is added to first, before the sections
     #: the page has (``templatesAnchorFirst``: a product, a post); on the others
@@ -243,6 +245,10 @@ class Catalogue:
     #: (``templateAccepts``); one that is not listed takes every section its
     #: blocks' own ``templates`` let in. Read by :meth:`accepts_section`.
     template_accepts: dict[str, frozenset[str]] = field(default_factory=dict)
+    #: The sections a group takes besides those whose own ``groups`` name it
+    #: (``groupAccepts``), which stay a page's too. Read by
+    #: :meth:`group_takes`.
+    group_accepts: dict[str, frozenset[str]] = field(default_factory=dict)
     #: The body the storefront answered, as it answered it (its short form
     #: too, ``builder.short_form``): what an AI app is shown to write blocks
     #: with (``builder.services.review.offered_catalogue``).
@@ -257,11 +263,20 @@ class Catalogue:
         return self._index.get(type_name)
 
     def anchor_of(self, key: str) -> BlockDefinition | None:
-        """The anchor of the page document *key* is drawn on, if the page has
-        one. ``page:contact`` is drawn on the contact page as
+        """The anchor of the page or section group document *key* is drawn
+        on, if it has one. ``page:contact`` is drawn on the contact page as
         ``template:contact`` is, and before it
         (``published._page_document_key``), so both hold the anchor."""
-        return self.anchors.get(page_type_of(key) or "")
+        return self.anchors.get(place_of(key))
+
+    def group_takes(self, key: str, type_name: str) -> bool:
+        """Whether the section group of document *key* takes a section whose
+        block does not name the group itself."""
+        kind, _, name = key.partition(":")
+        return (
+            kind == DocumentKind.GROUP.value
+            and type_name in self.group_accepts.get(name, ())
+        )
 
     def accepts_section(self, key: str, type_name: str) -> bool:
         """Whether the page of document *key* takes a section of this type:
@@ -302,6 +317,13 @@ def page_type_of(key: str) -> str | None:
     that is no page (the theme, a section group)."""
     kind, _, name = key.partition(":")
     return name if kind in {DocumentKind.TEMPLATE, DocumentKind.PAGE} else None
+
+
+def place_of(key: str) -> str:
+    """Where the document *key* is drawn, as :attr:`Catalogue.anchors` names
+    it: the page type (:func:`page_type_of`), or for a section group its own
+    key, whose ``:`` no page type has."""
+    return page_type_of(key) or key
 
 
 def sections_of_type(
@@ -508,6 +530,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
         if declares_data and raw_limits is None:
             raise ValueError("data is declared without dataLimits")
         _check_static_types(blocks)
+        by_type = {block.type: block for block in blocks}
         # Absent from a storefront that has no anchors.
         template_defaults = {
             str(name): dict(document)
@@ -516,6 +539,11 @@ def parse_catalogue(payload: Any) -> Catalogue:
             ).items()
         }
         anchors = _parse_anchors(blocks, template_defaults)
+        # Absent from a storefront whose groups have no working part.
+        group_defaults = _by_group(payload.get("groupDefaults") or {})
+        group_anchors = _parse_group_anchors(
+            payload.get("groupAnchors") or {}, blocks, group_defaults
+        )
         return Catalogue(
             hash=str(payload["hash"]),
             blocks=blocks,
@@ -535,13 +563,18 @@ def parse_catalogue(payload: Any) -> Catalogue:
             ),
             page_slug=re.compile(str(payload["pageSlugPattern"])),
             icons=tuple(_parse_icon(raw) for raw in payload["icons"]),
-            anchors=anchors,
-            template_defaults=template_defaults,
+            anchors=anchors | group_anchors,
+            template_defaults=template_defaults | group_defaults,
             templates_anchor_first=_parse_anchor_first(
                 payload.get("templatesAnchorFirst"), anchors
             ),
             template_accepts=_parse_template_accepts(
-                payload["templateAccepts"], payload.get("templates") or ()
+                payload["templateAccepts"],
+                payload.get("templates") or (),
+                by_type.keys(),
+            ),
+            group_accepts=_parse_group_accepts(
+                payload.get("groupAccepts") or {}, blocks
             ),
             data_limits=(
                 data_sources.DataLimits.parse(raw_limits)
@@ -549,7 +582,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
                 else None
             ),
             payload=dict(payload),
-            _index={block.type: block for block in blocks},
+            _index=by_type,
         )
     except (
         KeyError,
@@ -580,11 +613,59 @@ def _parse_anchors(
                 or block.feature is not None
             ):
                 raise ValueError(f"{block.type} cannot be the anchor of {name}")
-            held = sections_of_type(defaults[name], block.type)
-            if len(held) != 1 or held[0][1].get("disabled"):
-                raise ValueError(f"the default {name} must show its anchor")
+            _check_default(name, block, defaults)
             anchors[name] = block
     return anchors
+
+
+def _check_default(
+    place: str, block: BlockDefinition, defaults: dict[str, dict[str, Any]]
+) -> None:
+    held = sections_of_type(defaults[place], block.type)
+    if len(held) != 1 or held[0][1].get("disabled"):
+        raise ValueError(f"the default {place} must show its anchor")
+
+
+def _by_group(raw: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """What the catalogue says of each group, by the group's document key."""
+    return {
+        f"{DocumentKind.GROUP.value}:{name}": dict(document)
+        for name, document in raw.items()
+    }
+
+
+def _parse_group_anchors(
+    raw: dict[str, str],
+    blocks: tuple[BlockDefinition, ...],
+    defaults: dict[str, dict[str, Any]],
+) -> dict[str, BlockDefinition]:
+    """``groupAnchors``: the anchor of each section group that has one, by the
+    group's document key, held to what a page's is (:func:`_parse_anchors`)."""
+    by_type = {block.type: block for block in blocks}
+    anchors: dict[str, BlockDefinition] = {}
+    for name, type_name in raw.items():
+        block = by_type[type_name]
+        if (
+            block.kinds != {KIND_SECTION}
+            or name not in (block.groups or ())
+            or block.feature is not None
+        ):
+            raise ValueError(f"{type_name} cannot be the anchor of {name}")
+        key = f"{DocumentKind.GROUP.value}:{name}"
+        _check_default(key, block, defaults)
+        anchors[key] = block
+    return anchors
+
+
+def _parse_group_accepts(
+    raw: dict[str, Any], blocks: tuple[BlockDefinition, ...]
+) -> dict[str, frozenset[str]]:
+    """``groupAccepts``. A group no block names is a misspelt one, whose real
+    group would refuse the sections, so it is refused."""
+    known = {group for block in blocks for group in (block.groups or ())}
+    if unknown := sorted(raw.keys() - known):
+        raise ValueError(f"groupAccepts lists unknown groups {unknown}")
+    return {name: frozenset(types) for name, types in raw.items()}
 
 
 def _parse_anchor_first(
@@ -603,13 +684,28 @@ def _parse_anchor_first(
 
 
 def _parse_template_accepts(
-    raw: dict[str, Any], templates: Collection[str]
+    raw: dict[str, Any],
+    templates: Collection[str],
+    block_types: Collection[str],
 ) -> dict[str, frozenset[str]]:
-    """``templateAccepts``. A page the catalogue does not have is a misspelt
-    one, whose real page would take any section, so it is refused."""
+    """``templateAccepts``. A page or a block the catalogue does not have is a
+    misspelt name, so it is refused."""
+    if not isinstance(raw, dict):
+        raise TypeError("templateAccepts must be a mapping")
     if unknown := sorted(raw.keys() - set(templates)):
         raise ValueError(f"templateAccepts lists unknown pages {unknown}")
-    return {name: frozenset(types) for name, types in raw.items()}
+    known = set(block_types)
+    accepted: dict[str, frozenset[str]] = {}
+    for name, types in raw.items():
+        if not isinstance(types, list):
+            raise TypeError(f"templateAccepts[{name!r}] must be a list")
+        items = frozenset(str(t) for t in types)
+        if missing := sorted(items - known):
+            raise ValueError(
+                f"templateAccepts[{name!r}] lists unknown blocks {missing}"
+            )
+        accepted[str(name)] = items
+    return accepted
 
 
 def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:

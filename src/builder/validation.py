@@ -144,7 +144,8 @@ def _placement_allowed(
     is the group ``theme``; a block restricted to templates lives only in
     those (a page is the template ``page``); a block that names neither
     goes in any template or page. A page's anchor goes on that page under
-    either of its keys (``Catalogue.anchor_of``).
+    either of its keys (``Catalogue.anchor_of``). What else a group takes is
+    the catalogue's to say (``Catalogue.group_takes``).
     """
     name = key.partition(":")[2]
     if kind is DocumentKind.THEME:
@@ -424,7 +425,10 @@ def _check_placement(
             "not_a_section" if depth == 1 else "not_a_block",
             _("%(type)s cannot be used here.") % {"type": definition.type},
         )
-    elif depth == 1 and not _placement_allowed(definition, walk.kind, walk.key):
+    elif depth == 1 and not (
+        _placement_allowed(definition, walk.kind, walk.key)
+        or walk.catalogue.group_takes(walk.key, definition.type)
+    ):
         walk.add(
             f"{where}/type",
             "block_not_allowed_here",

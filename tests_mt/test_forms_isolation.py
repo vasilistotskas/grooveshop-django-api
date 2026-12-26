@@ -5,9 +5,12 @@ another store's."""
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 
 import pytest
+from django.utils import timezone
 from django_tenants.utils import tenant_context
+from extra_settings.models import Setting
 from rest_framework.exceptions import ValidationError
 
 from builder.factories import (
@@ -18,7 +21,9 @@ from builder.factories import (
 from builder.models import BuilderDocument, BuilderRelease
 from forms.answering import Submission, take
 from forms.errors import FormNotFound
+from forms.factories import FormAnswerFactory
 from forms.models import FormAnswer
+from forms.tasks import purge_expired_form_answers
 from tests.utils.builder_forms import form, form_page, node
 
 pytestmark = pytest.mark.django_db
@@ -110,3 +115,24 @@ def test_one_stores_limit_is_not_anothers(two_stores, settings):
             take(_sent(uuid.uuid4(), roof="tiles"), None)
 
     assert (_labels(first), _labels(second)) == (["Roof"], ["Roof"])
+
+
+def test_one_stores_period_deletes_only_its_own_answers(two_stores):
+    short, long = two_stores
+    for tenant, days in ((short, 30), (long, 365)):
+        with tenant_context(tenant):
+            Setting.objects.update_or_create(
+                name="FORM_ANSWERS_RETENTION_DAYS",
+                defaults={"value_type": Setting.TYPE_INT, "value_int": days},
+            )
+            FormAnswerFactory()
+            FormAnswer.objects.update(
+                created_at=timezone.now() - timedelta(days=90)
+            )
+
+    # ``.run`` is the task's body, in the schema bound here.
+    with tenant_context(short):
+        assert purge_expired_form_answers.run() == 1
+
+    assert _labels(short) == []
+    assert _labels(long) == ["Your name", "Email"]

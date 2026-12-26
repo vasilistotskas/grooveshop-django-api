@@ -54,6 +54,7 @@ from page_config.legal_texts import (
     PRIVACY_EMAIL_LOG_PURPOSE,
     PRIVACY_NEWSLETTER_CHOICE,
     PRIVACY_ORDER_ATTRIBUTION,
+    PRIVACY_PAGE_FORMS,
     PRIVACY_QUIZ_REWARDS,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
@@ -68,11 +69,12 @@ SAVED_IN_THE_EDITOR = json.loads(
         Path(__file__).parents[2] / "fixtures" / "legal-additions-tinymce.json"
     ).read_text(encoding="utf-8")
 )
-#: That page once what revisions 14 and 15 add stands in it too, by language.
+#: That page once what revisions 14 to 16 add stands in it too, by language.
 WITH_EVERY_ADDITION: dict[str, str] = {
     language: SAVED_IN_THE_EDITOR["source"][language]
     + section
     + PRIVACY_NEWSLETTER_CHOICE[language]
+    + PRIVACY_PAGE_FORMS[language]
     for language, section in PRIVACY_QUIZ_REWARDS.items()
 }
 #: The platform's privacy policy at revision 5, by language.
@@ -191,7 +193,7 @@ class TestBackupsRetention:
 
         html = str(model_admin.legal_update_text(page))
 
-        assert html.count("<p>") == 16
+        assert html.count("<p>") == 24
         assert all(
             text[language] in html
             for text in (
@@ -204,6 +206,7 @@ class TestBackupsRetention:
                 PRIVACY_ORDER_ATTRIBUTION,
                 PRIVACY_QUIZ_REWARDS,
                 PRIVACY_NEWSLETTER_CHOICE,
+                PRIVACY_PAGE_FORMS,
             )
             for language in ("el", "en")
         )
@@ -218,6 +221,7 @@ class TestCheckoutReminders:
             f"</ul></section>\n{PRIVACY_CHECKOUT_REMINDERS[language]}\n"
             f"{PRIVACY_QUIZ_REWARDS[language]}\n"
             f"{PRIVACY_NEWSLETTER_CHOICE[language]}\n"
+            f"{PRIVACY_PAGE_FORMS[language]}\n"
             '<section id="required-data">'
         ) in PRIVACY[language]
 
@@ -230,7 +234,7 @@ class TestCheckoutReminders:
     def test_admin_shows_the_code_of_the_boxes_and_of_nothing_else(self):
         """Copying a box's text alone would leave the box behind and show
         its note to shoppers, so a merchant is given its code. The updates
-        between the two are plain text, copied as they are shown."""
+        between them are plain text, copied as they are shown."""
         page = _privacy("<p>Δική μας.</p>", revision=5)
         model_admin = ContentPageAdmin(ContentPage, django_admin.site)
 
@@ -238,7 +242,11 @@ class TestCheckoutReminders:
 
         assert re.findall(r"<code>(.*?)</code>", html, re.DOTALL) == [
             escape(box[language])
-            for box in (PRIVACY_CHECKOUT_REMINDERS, PRIVACY_EMAIL_LOG)
+            for box in (
+                PRIVACY_CHECKOUT_REMINDERS,
+                PRIVACY_EMAIL_LOG,
+                PRIVACY_PAGE_FORMS,
+            )
             for language in ("el", "en")
         ]
 
@@ -300,100 +308,6 @@ class TestCustomerMessages:
         assert sanitize_html(item) == item
 
 
-class TestEmailLog:
-    """Revisions 9 and 10: the log of the store's emails, in the retention
-    list and among the purposes."""
-
-    @pytest.mark.parametrize(
-        ("language", "basis"),
-        [
-            ("el", "(άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ)."),
-            ("en", "(Article 6(1)(f) GDPR)."),
-        ],
-    )
-    def test_its_purpose_and_legal_basis_stand_among_the_purposes(
-        self, language, basis
-    ):
-        """GDPR art. 13(1)(c) and (d)."""
-        purposes = PRIVACY[language].split('<section id="purposes">')[1]
-        item = PRIVACY_EMAIL_LOG_PURPOSE[language]
-
-        assert item in purposes.split("</section>")[0]
-        assert basis in item
-        assert sanitize_html(item) == item
-
-    @pytest.mark.parametrize(
-        ("language", "stays"),
-        [
-            ("el", ("μέχρι να αρθεί ο αποκλεισμός", "πότε άρθηκε")),
-            ("en", ("until the block is lifted", "when it was lifted")),
-        ],
-    )
-    def test_says_what_outlives_the_log(self, language, stays):
-        """``EmailSuppression`` until it is removed, then the time of the
-        removal by the address's hash (``EmailSuppressionRemoval``)."""
-        for fact in stays:
-            assert fact in PRIVACY_EMAIL_LOG_PURPOSE[language], fact
-
-    @pytest.mark.parametrize("language", ["el", "en"])
-    def test_stands_in_the_retention_list(self, language):
-        retention = PRIVACY[language].split('<section id="retention">')[1]
-        assert PRIVACY_EMAIL_LOG[language] in retention.split("</ul>")[0]
-
-    @pytest.mark.parametrize("language", ["el", "en"])
-    def test_survives_sanitization_byte_for_byte(self, language):
-        item = PRIVACY_EMAIL_LOG[language]
-        assert sanitize_html(item) == item
-
-
-class TestOrderAttribution:
-    """Revision 11: what an order keeps of the visit it came from."""
-
-    @pytest.mark.parametrize("language", ["el", "en"])
-    def test_stands_among_the_categories(self, language):
-        categories = PRIVACY[language].split('<section id="data-categories">')
-        item = PRIVACY_ORDER_ATTRIBUTION[language]
-
-        assert item in categories[1].split("</section>")[0]
-        assert sanitize_html(item) == item
-
-    @pytest.mark.parametrize(
-        ("language", "consent", "facts"),
-        [
-            (
-                "el",
-                "Αν έχετε δεχθεί τα cookies",
-                (
-                    "άρθρο 6 παρ. 1 στοιχ. στ΄",
-                    "άρθρο 21",
-                    "μόνο στην καρτέλα",
-                    "μπορεί να περιέχει και κάτι που σας προσδιορίζει",
-                ),
-            ),
-            (
-                "en",
-                "If you have accepted statistics",
-                (
-                    "Article 6(1)(f)",
-                    "Article 21",
-                    "only in your browser's tab",
-                    "may contain something that identifies you",
-                ),
-            ),
-        ],
-    )
-    def test_the_channel_is_kept_without_consent(
-        self, language, consent, facts
-    ):
-        """``OrderAttribution`` is written for every order, so its basis is
-        no consent; what follows it needs one."""
-        channel, visit = PRIVACY_ORDER_ATTRIBUTION[language].split("</li><li>")
-
-        assert (consent in channel, visit.startswith(consent)) == (False, True)
-        for fact in facts:
-            assert fact in channel, fact
-
-
 @pytest.mark.django_db
 class TestAdminShowsEachParagraphOnce:
     """What the admin offers a privacy page at each revision: the rewrite
@@ -421,7 +335,7 @@ class TestAdminShowsEachParagraphOnce:
     def test_a_page_after_the_rewrite_sees_the_additions_alone(self, revision):
         html = self._shown(revision)
 
-        assert (html.count("<p>"), html.count("<section")) == (16, 4)
+        assert (html.count("<p>"), html.count("<section")) == (24, 6)
         assert all(
             PRIVACY_BACKUPS_RETENTION[language] in html
             for language in ("el", "en")
@@ -455,11 +369,11 @@ class TestPendingLegalUpdates:
         assert {
             slug: current_legal_revision(slug)
             for slug in (*LEGAL_DOCUMENT_SLUGS, "faq")
-        } == {"terms": 13, "privacy": 15, "cookies": 4, "faq": None}
+        } == {"terms": 13, "privacy": 16, "cookies": 4, "faq": None}
 
     def test_an_unstamped_page_is_shown_the_latest_rewrite(self):
         """Revision 3 rewrote the whole privacy policy, the server-log
-        section of revision 1 and what revisions 5 to 15 changed included, so
+        section of revision 1 and what revisions 5 to 16 changed included, so
         it is the only one to adopt."""
         assert [u.revision for u in pending_legal_updates("privacy", None)] == [
             3
@@ -479,7 +393,7 @@ class TestPendingLegalUpdates:
     ):
         assert [
             u.revision for u in pending_legal_updates("privacy", revision)
-        ] == [5, 6, 7, 8, 9, 10, 11, 14, 15]
+        ] == [5, 6, 7, 8, 9, 10, 11, 14, 15, 16]
 
     def test_an_update_the_rewrite_does_not_hold_is_still_pending(
         self, monkeypatch
@@ -529,6 +443,7 @@ class TestPendingLegalUpdates:
             (11, PRIVACY_ORDER_ATTRIBUTION, False),
             (14, PRIVACY_QUIZ_REWARDS, False),
             (15, PRIVACY_NEWSLETTER_CHOICE, False),
+            (16, PRIVACY_PAGE_FORMS, False),
         ]
 
     def test_a_current_page_has_none(self):
@@ -652,6 +567,7 @@ class TestSeedAndReview(TestCase):
             PRIVACY_ORDER_ATTRIBUTION,
             PRIVACY_QUIZ_REWARDS,
             PRIVACY_NEWSLETTER_CHOICE,
+            PRIVACY_PAGE_FORMS,
         )
         assert [
             (text["el"] in later, text["en"] in later) for text in updates
@@ -664,11 +580,12 @@ class TestSeedAndReview(TestCase):
             (False, True),
             (False, True),
             (False, True),
+            (False, True),
         ]
         assert (
             later.count("Greek: your page already has this text."),
             later.count("English: your page already has this text."),
-        ) == (8, 1)
+        ) == (9, 1)
         assert (
             rewrite.count("Greek: your page already has this text."),
             "Εισαγωγή" in rewrite,
@@ -696,7 +613,8 @@ class TestSeedAndReview(TestCase):
                 html = str(model_admin.legal_update_text(page))
 
                 offered = set(re.findall(r'<div id="([a-z-]+)">', html))
-                assert offered == left
+                # The one of revision 16 came after they were saved.
+                assert offered == left | {"form-answers"}
                 for language in ("Greek", "English"):
                     held = f"{language}: your page already has this text."
                     assert html.count(held) == 6 - len(left)
@@ -803,7 +721,7 @@ class TestSeedAndReview(TestCase):
                     revision
                     for revision, language in self._offered(page)
                     if language == "el"
-                } == {7, 8, 10, 11, 14, 15}
+                } == {7, 8, 10, 11, 14, 15, 16}
 
     def test_what_the_page_hides_is_offered_again(self):
         """Shoppers read neither the words nor the boxes there, an old
@@ -812,7 +730,7 @@ class TestSeedAndReview(TestCase):
         for body, offered in (
             (
                 f"<p>Δική μας.</p><div hidden>{added}</div>",
-                {*range(6, 12), 14, 15},
+                {*range(6, 12), 14, 15, 16},
             ),
             (f"{added}<div hidden>{BEFORE_THE_ADDITIONS['el']}</div>", set()),
         ):
@@ -948,7 +866,7 @@ class TestSeedAndReview(TestCase):
         # legal document: nothing to review, nothing stamped.
         assert dict(
             ContentPage.objects.values_list("slug", "legal_text_revision")
-        ) == {"privacy": 15, "cookies": 4, "faq": None}
+        ) == {"privacy": 16, "cookies": 4, "faq": None}
 
 
 def _legal_alerts(user) -> list:

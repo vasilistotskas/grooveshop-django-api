@@ -23,6 +23,7 @@ from core.utils.sanitize import sanitize_html
 from page_config.content_pages import pending_legal_reviews
 from page_config.legal_texts import (
     PRIVACY_NEWSLETTER_CHOICE,
+    PRIVACY_PAGE_FORMS,
     PRIVACY_QUIZ_REWARDS,
 )
 from page_config.models import ContentPage, ContentPageTranslation
@@ -189,6 +190,7 @@ class TestPrivacyQuizRewards(TestCase):
         ] == [
             ("privacy", 14, PRIVACY_QUIZ_REWARDS),
             ("privacy", 15, PRIVACY_NEWSLETTER_CHOICE),
+            ("privacy", 16, PRIVACY_PAGE_FORMS),
         ]
 
     def test_a_merchant_translation_keeps_the_page_flagged(self):

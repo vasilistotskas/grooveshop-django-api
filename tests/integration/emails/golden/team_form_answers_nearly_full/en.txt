@@ -1,0 +1,9 @@
+Your forms will soon stop taking answers
+Acme Gadgets
+================================================================================
+
+Your store keeps 40000 form answers and can keep up to 50000. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer.
+
+Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once.
+
+See the answers: https://api.shop.example/en/admin/forms/formanswer/

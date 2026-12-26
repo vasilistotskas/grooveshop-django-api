@@ -1,0 +1,20 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% blocktrans %}New answer to the form {{ form }}{% endblocktrans %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% blocktrans %}New answer to the form {{ form }}{% endblocktrans %}</h1>
+
+<div class="email-card">
+    {% for question, reply in answers %}<p><strong>{{ question }}</strong><br>{% if reply %}{{ reply|linebreaksbr }}{% else %}-{% endif %}</p>
+    {% endfor %}<p><strong>{% trans "Page" %}:</strong> {{ answer.path }}</p>
+</div>
+
+<p><a href="{{ admin_url }}" class="btn">{% trans "See it in the admin" %}</a></p>
+
+{% if is_last %}
+<p>{% blocktrans count counter=emails_per_hour %}You have had {{ counter }} email about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed.{% plural %}You have had {{ counter }} emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed.{% endblocktrans %}</p>
+{% endif %}
+{% if answer.email %}<p class="text-muted" style="font-size: 13px;">{% trans "Reply to this email to answer the visitor." %}</p>{% endif %}
+{% endblock %}

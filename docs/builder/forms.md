@@ -6,7 +6,8 @@ checks what a visitor sends against the form **as it was published**, and keeps
 it. Source: `src/builder/forms.py` (what Django reads of a form, and what stops
 its release), `src/builder/published.py` (`released_document`), `src/forms/`
 (`answering.py`, the only writer of an answer; `values.py`, one check per field;
-`views.py`, `errors.py`, `models.py`). The code wins over this page.
+`emails.py`, `tasks.py`, `admin.py`, `views.py`, `errors.py`, `models.py`). The code
+wins over this page.
 
 **This page is the contract with the storefront.** Until its catalogue has a
 block called `form`, no form can be placed and nothing below happens.
@@ -87,9 +88,17 @@ problem at the setting's own pointer: `form_name_missing`, `form_purpose_missing
 default language's, as all content does.
 
 **The purpose is always needed,** not only where a form asks for personal data:
-any text can hold some, and Django cannot tell. Beside it the storefront always
-draws the link to the store's privacy policy, which says who the controller is and
-what rights the visitor has (GDPR art. 13). The editor's help tells the store not
+any text can hold some, and Django cannot tell. Beside it, before the button, the
+storefront always draws two more things (GDPR art. 13):
+
+- **how long the answers are kept**: `values.formAnswersRetentionDays` of
+  `GET /api/v1/settings/public`, a whole number of days; `0` is no limit, and says so;
+- the link to the store's privacy policy, which says who the controller is, on which
+  basis an answer is kept and what rights the visitor has. Its section on the pages'
+  forms is `PRIVACY_PAGE_FORMS` in `src/page_config/legal_texts.py`: a new thing kept of
+  an answer is a new revision of it.
+
+The editor's help tells the store not
 to ask for health data or other special categories (art. 9), nor for passwords or
 card numbers.
 
@@ -187,14 +196,15 @@ real answer's.
 | Budget | Whose | How many |
 |---|---|---|
 | `form_answer` | one visitor, over all forms | 10 a minute |
-| `form_answer_hour` | the same | 40 an hour, a fifth of a form's |
+| `FORM_ANSWERS_PER_VISITOR_PER_HOUR` | the same: answers that were kept | 40 an hour, a fifth of a form's |
 | `FORM_ANSWERS_PER_FORM_PER_HOUR` | one form, from everybody | 200 |
 | `FORM_ANSWERS_MAX_KEPT` | the store | 50,000 kept |
 | `FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR` | one form's suspected spam | 50 |
 | `FORM_ANSWERS_MAX_SPAM_KEPT` | the store's suspected spam | 5,000 kept |
 
 A visitor is `client_ip_or_peer` ([`client-ip.md`](../client-ip.md)), an IPv6 one by
-its /64; a refused answer counts too. What is full, and who is stopped by it
+its /64. A refused try counts to the minute and not to the hour: an office or a school
+is one visitor. What is full, and who is stopped by it
 (`tests/integration/forms/test_budgets.py` is this table):
 
 | Full | An answer | One held as spam |
@@ -208,6 +218,14 @@ its /64; a refused answer counts too. What is full, and who is stopped by it
 | this visitor's own | 429 | 429 |
 | another visitor's own | 201 | 201 |
 
+**The store is told before it is full, and when it is.** The answer that brings it to
+`FORM_ANSWERS_NOTICE_AT_PERCENT` (80%) of what it may keep mails its inboxes
+(`team.form_answers_nearly_full`), and the one that fills it does again
+(`team.form_answers_full`). Each is told once more when the count passes its mark after
+having been below it, at most once in 7 days; one that comes due sooner goes with the
+first answer or refusal after that (`FormAnswersNotice`, claimed under the lock). Spam
+fills no part of it.
+
 ## What is kept
 
 One `forms.FormAnswer` per answer, in the store's schema: every question as it was
@@ -218,7 +236,7 @@ path, the time, the customer when signed in, and the address in the form's first
 readable when the page is edited or deleted.
 
 **No IP address and no browser is kept.** The visitor's budget counts addresses in
-Redis for a minute (`forms.throttles`), and nothing else needs one.
+Redis for an hour at most (`forms.throttles`), and nothing else needs one.
 
 **Spam is marked, never dropped** (`suspected_spam`): a filled `trap`, or more than
 three links in one answer. A browser can fill a hidden field for a real person, and
@@ -226,8 +244,38 @@ an answer that vanishes is worse than one to look through. There is no timed tok
 pages are cached for everybody, so it would cost a request per visitor, and a program
 can wait.
 
+**How long.** The store setting `FORM_ANSWERS_RETENTION_DAYS` (365; `0` keeps them),
+handled or not. Suspected spam that nobody handled goes after
+`FORM_ANSWERS_SPAM_RETENTION_DAYS` (30) in any store.
+`forms.tasks.purge_expired_form_answers` runs nightly in every store, suspended ones
+too.
+
 The answers of a customer are in their data export and go with their account
 ([`gdpr-erasure.md`](../gdpr-erasure.md)). A staging refresh deletes all of them.
+
+## What the store sees
+
+**The email** `team.form_answer` ([`types.md`](../emails/types.md)), with the store's
+own switch: every question and its answer, the page's path and a link to the answer
+in the admin. `Reply-To` is the address in the form's email field, when it has one.
+
+- It goes to the store's inboxes and nowhere else. A page's settings are public and an
+  AI app may write them: an address there would be published, and would let anyone who
+  edits a page have our server mail a stranger.
+- The visitor gets no copy. The address is whatever was typed, so a copy would let
+  anyone send a text of theirs to any mailbox in the store's name. The page itself says
+  that the answer arrived.
+- At most `FORM_ANSWER_EMAILS_PER_HOUR` (20) an hour for the whole store, and the last
+  one says that the next answers wait in the admin. Suspected spam is never mailed.
+
+**The admin** (`src/forms/admin.py`): "Form answers", newest first, by form, page, state
+and time; the search reads the form's name, the answers, the visitor's address and the
+path, not the questions, without case or accents (`FormAnswer.search_text`, written
+with the answer, under a trigram index). An answer is read, marked as handled (who and when are kept) or as not
+handled, exported (a CSV with a column per question) and, by an admin or the owner,
+deleted; nothing of it is edited. Those to look at are counted in the sidebar and on
+the dashboard; suspected spam nobody looked at has a count of its own there, since it is
+not mailed and is deleted unread.
 
 ## Not a store feature
 

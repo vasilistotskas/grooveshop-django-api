@@ -51,3 +51,7 @@ class AnswersFull(APIException):
         "The store cannot take more answers right now. Please contact it "
         "another way."
     )
+
+    def __init__(self, *, suspected_spam: bool) -> None:
+        super().__init__()
+        self.suspected_spam = suspected_spam

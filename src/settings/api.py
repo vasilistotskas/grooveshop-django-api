@@ -4,6 +4,14 @@ from os import getenv
 
 from settings.env import DEBUG
 
+# How many answers to the forms of a store's pages one visitor may have kept
+# within an hour (``forms.throttles.FormAnswerHourThrottle``): a fifth of what
+# one form takes from everybody (``FORM_ANSWERS_PER_FORM_PER_HOUR``), so nobody
+# closes it for the others. An office or a school is one visitor.
+FORM_ANSWERS_PER_VISITOR_PER_HOUR = int(
+    getenv("FORM_ANSWERS_PER_VISITOR_PER_HOUR", "40")
+)
+
 # Rest Framework
 REST_FRAMEWORK = {
     # Every error gains ``code`` (and ``fields`` for validation); see
@@ -60,9 +68,10 @@ REST_FRAMEWORK = {
         # A form a store made in the page builder. A refused answer counts
         # too, so there is room to correct a field.
         "form_answer": None if DEBUG else "10/minute",
-        # And within an hour: a fifth of what one form takes from everybody
-        # (FORM_ANSWERS_PER_FORM_PER_HOUR), so no visitor closes it for others.
-        "form_answer_hour": None if DEBUG else "40/hour",
+        # And how many of those are kept within an hour.
+        "form_answer_hour": (
+            None if DEBUG else f"{FORM_ANSWERS_PER_VISITOR_PER_HOUR}/hour"
+        ),
         # The anonymous newsletter form. Each accepted request can send
         # an email to an arbitrary address, so it is budgeted like the
         # contact form (the confirmation resend also has its own

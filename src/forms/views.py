@@ -85,9 +85,10 @@ class FormAnswerView(APIView):
         serializer = FormAnswerSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         submission = serializer.submission()
-        answering.take(
+        if answering.take(
             submission, request.user if request.user.is_authenticated else None
-        )
+        ):
+            FormAnswerHourThrottle().count(request, self)
         return Response(
             FormAnswerTakenSerializer({"answer_id": submission.answer_id}).data,
             status=status.HTTP_201_CREATED,

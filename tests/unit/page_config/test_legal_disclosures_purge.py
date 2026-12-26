@@ -52,6 +52,7 @@ def in_a_store(bind_tenant_and_schema):
         "DATA_PROTECTION_OFFICER_CONTACT",
         "OLD_GUEST_CART_CLEANUP_DAYS",
         "EMAIL_LOG_RETENTION_DAYS",
+        "FORM_ANSWERS_RETENTION_DAYS",
         "CART_ENABLED",
         "CATALOGUE_ENABLED",
         "CUSTOMER_ACCOUNTS_ENABLED",

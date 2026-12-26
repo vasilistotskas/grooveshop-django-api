@@ -127,6 +127,18 @@ msgid "%(code)s on cart %(cart)s"
 msgstr "%(code)s στο καλάθι %(cart)s"
 
 #, python-format
+msgid "%(count)d answer is to be looked at again."
+msgid_plural "%(count)d answers are to be looked at again."
+msgstr[0] "%(count)d απάντηση είναι ξανά προς έλεγχο."
+msgstr[1] "%(count)d απαντήσεις είναι ξανά προς έλεγχο."
+
+#, python-format
+msgid "%(count)d answer was marked as handled."
+msgid_plural "%(count)d answers were marked as handled."
+msgstr[0] "%(count)d απάντηση σημειώθηκε ως διεκπεραιωμένη."
+msgstr[1] "%(count)d απαντήσεις σημειώθηκαν ως διεκπεραιωμένες."
+
+#, python-format
 msgid "%(count)d attribute value was successfully activated."
 msgid_plural "%(count)d attribute values were successfully activated."
 msgstr[0] "%(count)d τιμή χαρακτηριστικού ενεργοποιήθηκε επιτυχώς."
@@ -2434,6 +2446,9 @@ msgstr "Μετά από πόσες ημέρες διαγράφεται ορισ�
 msgid "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
 msgstr "Μετά από πόσες ημέρες λήγει μια νέα δωροκάρτα· όσες έχουν εκδοθεί κρατούν την ημερομηνία τους. Οι 1825 ημέρες είναι πέντε χρόνια· 0 σημαίνει ότι δεν λήγει ποτέ."
 
+msgid "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. Suspected spam that nobody marks as handled is deleted after 30 days at the latest. The form and your privacy policy tell visitors the number set here. The copy that arrived in your own inbox is not deleted."
+msgstr "Μετά από πόσες ημέρες διαγράφεται οριστικά μια απάντηση σε φόρμα που φτιάξατε στον Page Builder, διεκπεραιωμένη ή όχι. Μικρότερος αριθμός διαγράφει τις παλαιότερες το επόμενο βράδυ. Το 0 τις κρατά για πάντα, όμως ο νόμος επιτρέπει να κρατάτε προσωπικά δεδομένα μόνο για όσο τα χρειάζεστε. Το πιθανό spam που δεν διεκπεραιώνει κανείς διαγράφεται το αργότερο μετά από 30 ημέρες. Τον αριθμό που ορίζετε εδώ τον διαβάζουν οι επισκέπτες στη φόρμα και στην πολιτική απορρήτου σας. Το αντίγραφο που ήρθε στο δικό σας email δεν διαγράφεται."
+
 msgid "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 msgstr "Μετά από πόσες ημέρες λήγουν οι πόντοι που κερδήθηκαν από παραγγελία· 0 σημαίνει ποτέ. Μικρότερος αριθμός μπορεί να λήξει πόντους που έχουν ήδη οι πελάτες, το επόμενο βράδυ."
 
@@ -2653,6 +2668,12 @@ msgstr "Μια κινούμενη εικόνα δεν μπορεί να αλλά
 msgid "An answer has at most %(limit)d characters; this has %(size)d."
 msgstr "Μια απάντηση έχει το πολύ %(limit)d χαρακτήρες· αυτή έχει %(size)d."
 
+#, python-format
+msgid "An answer is deleted %(days)d day after it was sent, handled or not. Change the period in the store settings."
+msgid_plural "An answer is deleted %(days)d days after it was sent, handled or not. Change the period in the store settings."
+msgstr[0] "Μια απάντηση διαγράφεται %(days)d ημέρα αφού σταλεί, διεκπεραιωμένη ή όχι. Το διάστημα αλλάζει στις ρυθμίσεις του καταστήματος."
+msgstr[1] "Μια απάντηση διαγράφεται %(days)d ημέρες αφού σταλεί, διεκπεραιωμένη ή όχι. Το διάστημα αλλάζει στις ρυθμίσεις του καταστήματος."
+
 msgid "An article can have only one place for the inside-the-article section. Remove the extra ones."
 msgstr "Ένα άρθρο μπορεί να έχει μόνο μία θέση για την ενότητα μέσα στο άρθρο. Αφαιρέστε τις επιπλέον."
 
@@ -2667,6 +2688,9 @@ msgstr "Κωδικός εφαρμογής ταυτοποίησης ή αχρησ
 
 msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
 msgstr "Μια προηγούμενη παραγγελία από αυτό το καλάθι μπορεί να έχει ήδη πληρωθεί, γι' αυτό δεν καταχωρίστηκε νέα παραγγελία. Αν πληρώσατε, περιμένετε την επιβεβαίωσή της. Αν όχι, δοκιμάστε ξανά σε λίγα λεπτά ή επικοινωνήστε με το κατάστημα."
+
+msgid "An email about it was asked for: none is for suspected spam, nor past the hourly limit."
+msgstr "Ζητήθηκε να σταλεί email για αυτήν: δεν στέλνεται για πιθανό spam, ούτε πάνω από το όριο της ώρας."
 
 msgid "An email address is required for guest alerts."
 msgstr "Απαιτείται διεύθυνση email για ειδοποιήσεις επισκεπτών."
@@ -2797,6 +2821,9 @@ msgstr "Αναγνωριστικό απάντησης"
 msgid "Answer the review"
 msgstr "Απάντηση στην κριτική"
 
+msgid "Answer to a form"
+msgstr "Απάντηση σε φόρμα"
+
 msgid "Answer to a review"
 msgstr "Απάντηση σε κριτική"
 
@@ -2805,6 +2832,9 @@ msgstr "Απαντήστε με ναι ή όχι."
 
 msgid "Answers"
 msgstr "Απαντήσεις"
+
+msgid "Answers are kept for ever: the store settings say so."
+msgstr "Οι απαντήσεις κρατιούνται για πάντα: έτσι ορίζουν οι ρυθμίσεις του καταστήματος."
 
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Απαντά στις ερωτήσεις που γράφετε στον βοηθό αγορών του καταστήματος: λαμβάνει τα μηνύματα που γράφετε σε αυτόν."
@@ -5942,6 +5972,9 @@ msgstr "Διαγραφή καλαθιού"
 msgid "Delete pictures nothing uses"
 msgstr "Διαγραφή εικόνων που δεν χρησιμοποιούνται"
 
+msgid "Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once."
+msgstr "Διαγράψτε τις απαντήσεις που δεν χρειάζεστε πια ή ορίστε στις ρυθμίσεις του καταστήματος να κρατιούνται για λιγότερες ημέρες. Αν πολλές μοιάζουν με spam, απενεργοποιήστε τη φόρμα στη σελίδα της: σταματά αμέσως."
+
 msgid "Delete this voucher at ACS"
 msgstr "Διαγραφή αυτού του voucher στην ACS"
 
@@ -6406,6 +6439,9 @@ msgstr "Δοκιμαστική εκτέλεση"
 msgid "Dry run: %(d)s Django + %(n)s Nuxt keys would be removed across %(s)s surface(s)."
 msgstr "Δοκιμαστική εκτέλεση: θα αφαιρούνταν %(d)s κλειδιά Django + %(n)s κλειδιά Nuxt σε %(s)s επιφάνεια/ες."
 
+msgid "Due"
+msgstr "Εκκρεμεί"
+
 msgid "Duplicate"
 msgstr "Αντιγραφή"
 
@@ -6639,6 +6675,9 @@ msgstr "Τύπος email"
 
 msgid "Email when back in stock or cheaper"
 msgstr "Email για επιστροφή αποθέματος ή πτώση τιμής"
+
+msgid "Emailed"
+msgstr "Στάλθηκε email"
 
 msgid "Emails"
 msgstr "Email"
@@ -8603,6 +8642,9 @@ msgstr "Για παράδειγμα ατομική επιχείρηση, ΟΕ, �
 msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
 msgstr "Για είδη που πωλούνται με το βάρος, τον όγκο, το μήκος ή την επιφάνεια, ο νόμος ζητά δίπλα στην τιμή και την τιμή ανά κιλό, λίτρο ή μέτρο. Γράψτε τι περιέχει η συσκευασία και το κατάστημα την υπολογίζει: ένα μπουκάλι 750 ml που κοστίζει 6,00 € βγαίνει 8,00 € ανά λίτρο. Το χαρτί κουζίνας και υγείας, οι χαρτοπετσέτες και τα χαρτομάντιλα πάνε με το κιλό, τα απορρυπαντικά ρούχων με την πλύση και τα μαλακτικά ρούχων με τη δόση, όταν η συσκευασία γράφει πόσες δίνει, οι πάνες και τα υγρομάντηλα με το τεμάχιο, το αλουμινόχαρτο και το χαρτί ψησίματος με το τετραγωνικό μέτρο. Αφήστε και τα δύο κενά για καλλυντικά, αρώματα και κοσμήματα, για συσκευασίες έως 50 g ή 50 ml που πωλούνται συνήθως με το τεμάχιο, και για ό,τι πωλείται ένα ένα."
 
+msgid "For how long."
+msgstr "Για πόσο."
+
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε. Ένας φίλος που του επιστράφηκαν όλα τα χρήματα παύει να μετράει μόλις επιστραφούν και όλοι οι πόντοι."
 
@@ -8655,6 +8697,12 @@ msgstr "Απάντηση φόρμας"
 
 msgid "Form answers"
 msgstr "Απαντήσεις φορμών"
+
+msgid "Form answers held as spam"
+msgstr "Απαντήσεις φορμών που κρατήθηκαν ως spam"
+
+msgid "Form answers to look at"
+msgstr "Απαντήσεις φορμών προς έλεγχο"
 
 msgid "Form id"
 msgstr "Αναγνωριστικό φόρμας"
@@ -8761,6 +8809,10 @@ msgstr[1] "Από το αρχείο των email του, το κατάστημα
 
 msgid "Fulfilment kind of the chosen delivery; omit while none is chosen."
 msgstr "Είδος εκπλήρωσης της επιλεγμένης παράδοσης· παραλείψτε το όσο δεν έχει επιλεγεί καμία."
+
+# Greek translations added by fill_admin_greek_translations.py
+msgid "Full"
+msgstr "Γεμάτο"
 
 msgid "Full delivery-request response and diagnostics from BoxNow"
 msgstr "Πλήρης απόκριση αιτήματος παράδοσης και διαγνωστικά από το BoxNow"
@@ -9551,6 +9603,15 @@ msgstr "ΠΩΣ ΝΑ ΟΛΟΚΛΗΡΩΣΕΤΕ ΤΗΝ ΠΛΗΡΩΜΗ ΣΑΣ"
 
 msgid "HTTP status"
 msgstr "Κατάσταση HTTP"
+
+msgid "Handled"
+msgstr "Διεκπεραιωμένη"
+
+msgid "Handled at"
+msgstr "Διεκπεραιώθηκε στις"
+
+msgid "Handled by (staff)"
+msgstr "Διεκπεραιώθηκε από (ομάδα)"
 
 msgid "Handling non-payment"
 msgstr "Διαχείριση μη πληρωμής"
@@ -10729,6 +10790,9 @@ msgstr "Το μεταβλητό της προϊόν δεν είναι στο α�
 msgid "Keep contact messages and feedback"
 msgstr "Διατήρηση μηνυμάτων επικοινωνίας και Feedback"
 
+msgid "Keep the answers to your forms"
+msgstr "Διατήρηση των απαντήσεων στις φόρμες σας"
+
 msgid "Keep the carts of guests"
 msgstr "Διατήρηση καλαθιών επισκεπτών"
 
@@ -11348,6 +11412,9 @@ msgstr "Παραθέτει τα voucher που ανέφερε η ACS για το
 msgid "Litre (L)"
 msgstr "Λίτρο (L)"
 
+msgid "Little room left for form answers"
+msgstr "Λίγος χώρος για απαντήσεις φορμών"
+
 msgid "Live"
 msgstr "Live"
 
@@ -11687,6 +11754,12 @@ msgstr "Σήμανση όλων των ειδοποιήσεων του συνδ�
 
 msgid "Mark as checked"
 msgstr "Σήμανση ως ελεγμένο"
+
+msgid "Mark as handled"
+msgstr "Σήμανση ως διεκπεραιωμένη"
+
+msgid "Mark as not handled"
+msgstr "Σήμανση ως μη διεκπεραιωμένη"
 
 msgid "Mark as reconciled"
 msgstr "Σήμανση ως συμφωνημένη"
@@ -12256,6 +12329,9 @@ msgstr "Τα ονόματα των παραμέτρων click-id διαφημί�
 msgid "Namespace"
 msgstr "Χώρος ονομάτων"
 
+msgid "Nearly full"
+msgstr "Σχεδόν γεμάτο"
+
 msgid "Needs attention"
 msgstr "Χρειάζονται προσοχή"
 
@@ -12355,6 +12431,14 @@ msgstr "Νέα διεύθυνση"
 
 msgid "New and improved user interface"
 msgstr "Νέα και βελτιωμένη διεπαφή χρήστη"
+
+#, python-format
+msgid "New answer to the form %(form)s"
+msgstr "Νέα απάντηση στη φόρμα %(form)s"
+
+#, python-brace-format
+msgid "New answer to the form {form}"
+msgstr "Νέα απάντηση στη φόρμα {form}"
 
 msgid "New business application"
 msgstr "Νέα αίτηση εταιρικού λογαριασμού"
@@ -12714,6 +12798,9 @@ msgstr "Χωρίς υπενθύμιση"
 msgid "No request waits: the next one goes alone"
 msgstr "Κανένα αίτημα σε αναμονή: το επόμενο θα σταλεί μόνο του"
 
+msgid "No room left for form answers"
+msgstr "Δεν υπάρχει άλλος χώρος για απαντήσεις φορμών"
+
 msgid "No sales in the same period last year"
 msgstr "Καμία πώληση την ίδια περίοδο πέρυσι"
 
@@ -12765,6 +12852,9 @@ msgstr "Χωρίς όριο"
 
 msgid "No tier"
 msgstr "Χωρίς βαθμίδα"
+
+msgid "No time limit is set for your answers in the store's system. You can ask for them to be deleted at any time."
+msgstr "Δεν έχει οριστεί χρονικό όριο για τις απαντήσεις σας στο σύστημα του καταστήματος. Μπορείτε να ζητήσετε τη διαγραφή τους οποτεδήποτε."
 
 msgid "No title"
 msgstr "Χωρίς τίτλο"
@@ -12872,6 +12962,10 @@ msgstr "Δεν μετριόταν ακόμη όταν στάλθηκε αυτή 
 
 msgid "Not delivered or lost in transit"
 msgstr "Δεν παραδόθηκε ή χάθηκε στη μεταφορά"
+
+#, python-format
+msgid "Not emailed, and deleted unread within %(days)s days"
+msgstr "Δεν στέλνονται με email και διαγράφονται αδιάβαστες μέσα σε %(days)s ημέρες"
 
 #, python-brace-format
 msgid "Not enough stock available. Only {product_stock} remaining."
@@ -13017,8 +13111,14 @@ msgstr "Δεν αποθηκεύτηκε τίποτα. Διορθώστε τα κ
 msgid "Notice of consent to checkout reminders"
 msgstr "Ενημέρωση για τη συγκατάθεση σε υπενθυμίσεις ολοκλήρωσης αγοράς"
 
+msgid "Notice of the place for form answers"
+msgstr "Ειδοποίηση για τον χώρο των απαντήσεων φορμών"
+
 msgid "Notices"
 msgstr "Επισημάνσεις"
+
+msgid "Notices of the place for form answers"
+msgstr "Ειδοποιήσεις για τον χώρο των απαντήσεων φορμών"
 
 msgid "Notification"
 msgstr "Ειδοποίηση"
@@ -13237,6 +13337,12 @@ msgstr "Στέλνεται μία καμπάνια κάθε φορά. Αυτές
 
 msgid "One entry per promotion that took money off; the amounts sum to discountTotal."
 msgstr "Μία εγγραφή ανά προσφορά που αφαίρεσε χρήματα· τα ποσά αθροίζουν στο discountTotal."
+
+#, python-format
+msgid "One held as suspected spam is not emailed to you, and is deleted after %(days)d day if nobody marks it as handled: look through them now and then."
+msgid_plural "One held as suspected spam is not emailed to you, and is deleted after %(days)d days if nobody marks it as handled: look through them now and then."
+msgstr[0] "Όποια κρατήθηκε ως πιθανό spam δεν σας στέλνεται με email και διαγράφεται μετά από %(days)d ημέρα αν δεν τη διεκπεραιώσει κανείς: ρίχνετε μια ματιά σε αυτές κάθε τόσο."
+msgstr[1] "Όποια κρατήθηκε ως πιθανό spam δεν σας στέλνεται με email και διαγράφεται μετά από %(days)d ημέρες αν δεν τη διεκπεραιώσει κανείς: ρίχνετε μια ματιά σε αυτές κάθε τόσο."
 
 msgid "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 msgstr "Ένα αίτημα voucher που ήταν σε αναμονή στέλνεται στην ACS. Τα υπόλοιπα ακολουθούν μόλις η ACS το απαντήσει."
@@ -16729,6 +16835,9 @@ msgstr "Αντικαθιστά την αλυσίδα, τα βάρη, την εκ
 msgid "Reply to this email to answer the customer."
 msgstr "Απαντήστε σε αυτό το email για να απαντήσετε στον πελάτη."
 
+msgid "Reply to this email to answer the visitor."
+msgstr "Απαντήστε σε αυτό το email για να γράψετε στον επισκέπτη."
+
 msgid "Report"
 msgstr "Αναφορά"
 
@@ -17563,6 +17672,9 @@ msgstr "Αναζήτηση προϊόντων με προηγμένα φίλτρ
 msgid "Search query string"
 msgstr "String αναζήτησης"
 
+msgid "Search text"
+msgstr "Κείμενο αναζήτησης"
+
 msgid "Search timeout in milliseconds (searchCutoffMs)"
 msgstr "Χρονικό όριο αναζήτησης σε χιλιοστά του δευτερολέπτου (searchCutoffMs)"
 
@@ -17602,8 +17714,14 @@ msgstr "Προστέθηκε κλειδί ασφαλείας"
 msgid "Security key removed"
 msgstr "Αφαιρέθηκε κλειδί ασφαλείας"
 
+msgid "See it in the admin"
+msgstr "Δείτε την στη διαχείριση"
+
 msgid "See the answer"
 msgstr "Δείτε την απάντηση"
+
+msgid "See the answers"
+msgstr "Δείτε τις απαντήσεις"
 
 msgid "See the comment in the admin"
 msgstr "Δείτε το σχόλιο στη διαχείριση"
@@ -17806,6 +17924,9 @@ msgstr "Στέλνεται μία φορά, λίγες ημέρες μετά τ�
 
 msgid "Sent once, shortly before an unused gift card expires."
 msgstr "Αποστέλλεται μία φορά, λίγο πριν λήξει μια αχρησιμοποίητη δωροκάρτα."
+
+msgid "Sent through the forms of your pages"
+msgstr "Στάλθηκαν από τις φόρμες των σελίδων σας"
 
 msgid "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
 msgstr "Αποστέλλεται σε πελάτη που έχει αγοράσει από το κατάστημα και δεν έχει συνδεθεί για αρκετό καιρό, το πολύ λίγες φορές."
@@ -19554,6 +19675,9 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that someone left feedback."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι κάποιος άφησε feedback."
 
+msgid "Tells the store's staff that someone sent a form you made in the Page Builder."
+msgstr "Ενημερώνει την ομάδα του καταστήματος ότι κάποιος έστειλε μια φόρμα που φτιάξατε στον Page Builder."
+
 msgid "Tells the store's staff that someone used the contact form."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι κάποιος χρησιμοποίησε τη φόρμα επικοινωνίας."
 
@@ -19563,8 +19687,14 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that the recipient's address refuses a gift card's email, so that they correct it."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι η διεύθυνση του παραλήπτη αρνείται το email μιας δωροκάρτας, ώστε να τη διορθώσει."
 
+msgid "Tells the store's staff that their forms take no more answers."
+msgstr "Ενημερώνει την ομάδα του καταστήματος ότι οι φόρμες του δεν δέχονται άλλες απαντήσεις."
+
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ποια προϊόντα έφτασαν στο όριο χαμηλού αποθέματος."
+
+msgid "Tells the store's staff, before it happens, that their forms will stop taking answers."
+msgstr "Ενημερώνει την ομάδα του καταστήματος, πριν συμβεί, ότι οι φόρμες θα πάψουν να δέχονται απαντήσεις."
 
 msgid "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 msgstr "Λέει στην ομάδα σας ότι μια καμπάνια σταμάτησε πριν τη λάβουν όλοι, γιατί και τι να κάνετε."
@@ -19957,6 +20087,12 @@ msgstr "Η απάντηση έχει σύνδεσμο: «%(link)s». Αφαιρ�
 #, python-format
 msgid "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
 msgstr "Η απάντηση έχει διεύθυνση email ή αριθμό που μπορεί να είναι τηλέφωνο: «%(detail)s». Τη διαβάζουν όλοι στη σελίδα του προϊόντος, οπότε αφαιρέστε το."
+
+msgid "The answer is one to look at again."
+msgstr "Η απάντηση θα είναι ξανά προς έλεγχο."
+
+msgid "The answer stays in the list and is no longer counted as one to look at."
+msgstr "Η απάντηση μένει στη λίστα και δεν μετριέται πια σε όσες είναι προς έλεγχο."
 
 msgid "The answer was removed."
 msgstr "Η απάντηση αφαιρέθηκε."
@@ -20606,6 +20742,9 @@ msgstr "Η φόρμα δεν έχει κανένα πεδίο για συμπλ�
 msgid "The form has no such field."
 msgstr "Η φόρμα δεν έχει τέτοιο πεδίο."
 
+msgid "The form, the address, the email and the answers, without case or accents: what the list's search reads."
+msgstr "Η φόρμα, η διεύθυνση, το email και οι απαντήσεις, χωρίς κεφαλαία και τόνους: αυτά διαβάζει η αναζήτηση της λίστας."
+
 msgid "The friend and the referrer use the same email address"
 msgstr "Ο φίλος και ο πελάτης που έκανε τη σύσταση χρησιμοποιούν την ίδια διεύθυνση email"
 
@@ -20969,6 +21108,9 @@ msgstr "Ο κωδικός εξαρτήματος του κατασκευαστή
 
 msgid "The manufacturer's part number."
 msgstr "Ο κωδικός του κατασκευαστή."
+
+msgid "The mark was passed and the team is not told yet."
+msgstr "Το όριο ξεπεράστηκε και η ομάδα δεν έχει ενημερωθεί ακόμη."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "Τα προωθητικά email που στέλνει αυτό το κατάστημα, με ένδειξη αν η διεύθυνση του λογαριασμού σας τα λαμβάνει ακόμη."
@@ -23059,6 +23201,9 @@ msgstr "Προκειμένου να ασκήσετε το δικαίωμα υπ�
 
 msgid "To issue in timologio"
 msgstr "Για έκδοση στο timologio"
+
+msgid "To look at"
+msgstr "Προς έλεγχο"
 
 msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
 msgstr "Για να τηρήσετε την προθεσμία υπαναχώρησης, είναι αρκετό να στείλετε τη δήλωσή σας περί άσκησης του δικαιώματος υπαναχώρησής σας πριν λήξει η προθεσμία υπαναχώρησης."
@@ -25639,6 +25784,12 @@ msgid "You have already reviewed this product."
 msgstr "Έχετε ήδη αξιολογήσει αυτό το προϊόν."
 
 #, python-format
+msgid "You have had %(counter)s email about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
+msgid_plural "You have had %(counter)s emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
+msgstr[0] "Σας έχει έρθει %(counter)s email για απαντήσεις φορμών μέσα σε μία ώρα. Οι επόμενες περιμένουν στη διαχείριση χωρίς email, μέχρι να περάσει η ώρα."
+msgstr[1] "Σας έχουν έρθει %(counter)s email για απαντήσεις φορμών μέσα σε μία ώρα. Οι επόμενες περιμένουν στη διαχείριση χωρίς email, μέχρι να περάσει η ώρα."
+
+#, python-format
 msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day of the conclusion of the contract."
 msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day of the conclusion of the contract."
 msgstr[0] "Δικαιούστε να υπαναχωρήσετε από την παρούσα σύμβαση εντός %(days)s ημέρας χωρίς να δώσετε οποιαδήποτε εξήγηση. Η προθεσμία υπαναχώρησης λήγει %(days)s ημέρα από την επομένη της ημέρας σύναψης της σύμβασης."
@@ -25783,6 +25934,12 @@ msgstr "Ο λογαριασμός σας παραμένει ενεργός κα�
 msgid "Your alerts are not reaching an address"
 msgstr "Οι ειδοποιήσεις σας δεν φτάνουν σε μια διεύθυνση"
 
+#, python-format
+msgid "Your answers in the store's system are deleted at the latest %(days)s day after you send them."
+msgid_plural "Your answers in the store's system are deleted at the latest %(days)s days after you send them."
+msgstr[0] "Οι απαντήσεις σας στο σύστημα του καταστήματος διαγράφονται το αργότερο %(days)s ημέρα αφού τις στείλετε."
+msgstr[1] "Οι απαντήσεις σας στο σύστημα του καταστήματος διαγράφονται το αργότερο %(days)s ημέρες αφού τις στείλετε."
+
 msgid "Your business account has been approved"
 msgstr "Ο εταιρικός σας λογαριασμός εγκρίθηκε"
 
@@ -25820,6 +25977,15 @@ msgstr "Το email σας άλλαξε από %(from_email)s σε %(to_email)s."
 
 msgid "Your email verification code is listed below. Please enter it in your open browser window."
 msgstr "Ο κωδικός επαλήθευσης του email σας εμφανίζεται παρακάτω. Εισαγάγετέ τον στο ανοιχτό παράθυρο του προγράμματος περιήγησης."
+
+msgid "Your forms take answers again as soon as you delete some you no longer need. You can also keep them for fewer days in the store settings: the older ones are deleted the next night. If many of them look like spam, switch the form off on its page: it stops at once."
+msgstr "Οι φόρμες σας δέχονται πάλι απαντήσεις μόλις διαγράψετε μερικές που δεν χρειάζεστε πια. Μπορείτε επίσης να ορίσετε στις ρυθμίσεις του καταστήματος να κρατιούνται για λιγότερες ημέρες: οι παλαιότερες διαγράφονται το επόμενο βράδυ. Αν πολλές μοιάζουν με spam, απενεργοποιήστε τη φόρμα στη σελίδα της: σταματά αμέσως."
+
+msgid "Your forms take no more answers"
+msgstr "Οι φόρμες σας δεν δέχονται άλλες απαντήσεις"
+
+msgid "Your forms will soon stop taking answers"
+msgstr "Οι φόρμες σας σύντομα δεν θα δέχονται απαντήσεις"
 
 msgid "Your gift card"
 msgstr "Η δωροκάρτα σας"
@@ -26052,6 +26218,14 @@ msgstr "Το κατάστημά σας έχει υπερβολικά πολλά 
 #, python-format
 msgid "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
 msgstr "Το κατάστημά σας δεν εμφανίζεται ακόμη σε αυτή τη γλώσσα. Διαλέξτε μία από τις γλώσσες του: %(languages)s. Νέα γλώσσα προσθέτει η ομάδα της πλατφόρμας."
+
+#, python-format
+msgid "Your store keeps %(kept)s form answers and can keep up to %(most)s. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer."
+msgstr "Το κατάστημά σας κρατά %(kept)s απαντήσεις φορμών και μπορεί να κρατήσει έως %(most)s. Όταν φτάσει σε αυτόν τον αριθμό, οι φόρμες των σελίδων σας λένε στους επισκέπτες ότι το κατάστημα δεν μπορεί να δεχτεί την απάντησή τους."
+
+#, python-format
+msgid "Your store keeps %(kept)s form answers, the most it can. The forms on your pages now tell visitors that the store cannot take their answer."
+msgstr "Το κατάστημά σας κρατά %(kept)s απαντήσεις φορμών, όσες περισσότερες μπορεί. Οι φόρμες των σελίδων σας λένε τώρα στους επισκέπτες ότι το κατάστημα δεν μπορεί να δεχτεί την απάντησή τους."
 
 #, python-format
 msgid "Your store no longer has \"%(name)s\"."

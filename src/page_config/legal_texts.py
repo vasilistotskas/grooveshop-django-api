@@ -1,7 +1,7 @@
 """The platform's legal documents, in each language it writes them.
 
 The text of the terms of use, the privacy policy and the cookie policy as
-of revisions 2 to 15 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
+of revisions 2 to 16 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
 the 2026-12-18 compliance review (grooveshop-django-api#1131): no
 acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
@@ -17,6 +17,7 @@ what YouTube asks of a site that shows its videos, and 13 states in them that
 the legal guarantee lasts at least two years. Revision 14 adds to the privacy
 policy what is kept of a Blog quiz the store gave points for, and 15 that a
 newsletter may go to some of its subscribers, chosen by their purchases.
+Revision 16 adds what is kept of an answer to a form of a page.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -258,6 +259,15 @@ PRIVACY_NEWSLETTER_CHOICE: dict[str, str] = {
     "en": '<section id="newsletter-choice"><h2>Choosing who receives a newsletter</h2><p>A newsletter may be sent to only some of those who subscribed, by their language and by their purchases from the store: whether they have bought, when they last bought and from which product category. This way you receive fewer messages that do not concern you. The legal basis is our legitimate interest in addressing each message to those it interests (Article 6(1)(f) GDPR). It is not sent to anyone who has not subscribed.</p><p><strong>Your right to object.</strong> You can object at any time, without saying why, to being chosen by your purchases (Article 21(2) and (3) GDPR). If you state, with an order or when you create your account, that you do not want emails about similar products and offers, we no longer choose you by your purchases and you receive only the newsletters that do not depend on them. If you unsubscribe from the newsletters, you receive none. You can also write to us at the store\'s contact details.</p></section>',
 }
 
+# The forms a store makes in the page builder (``forms``): what an answer keeps
+# (``forms.models.FormAnswer``), why, and for how long. The days are a store
+# setting, so that sentence is a generated block. Before a visitor sends a form
+# the storefront shows its purpose, that period and a link to this page.
+PRIVACY_PAGE_FORMS: dict[str, str] = {
+    "el": '<section id="page-forms"><h2>Οι φόρμες στις σελίδες του καταστήματος</h2><p>Εκτός από τη φόρμα επικοινωνίας, την εγγραφή στο newsletter και την παραγγελία, κάποιες σελίδες μπορεί να έχουν και δική τους φόρμα, για παράδειγμα για να ζητήσετε μια προσφορά. Για αυτές τις φόρμες ισχύουν τα παρακάτω. Κάθε μία γράφει για ποιον σκοπό ζητά τα στοιχεία. Δεν είστε υποχρεωμένοι να τη συμπληρώσετε· χωρίς όσα σημειώνει ως υποχρεωτικά δεν μπορεί να σταλεί.</p><p><strong>Τι κρατάμε.</strong> Τις ερωτήσεις της φόρμας και τις απαντήσεις σας, τον σκοπό που γράφει, τη σελίδα και τη γλώσσα της, πότε τη στείλατε και, αν έχετε συνδεθεί, τον λογαριασμό σας. Μαζί με τις απαντήσεις σε αυτές τις φόρμες δεν κρατάμε τη διεύθυνση IP σας ούτε την ταυτότητα του προγράμματος περιήγησής σας. Οι απαντήσεις μπορεί να σταλούν και με email στο κατάστημα.</p><p><strong>Νομική βάση.</strong> Η εκτέλεση της σύμβασης, ή τα μέτρα που ζητάτε πριν από αυτήν, όταν η φόρμα αφορά παραγγελία ή προσφορά (άρθρο 6 παρ. 1 στοιχ. β΄ ΓΚΠΔ), αλλιώς το έννομο συμφέρον μας να ανταποκριθούμε στο αίτημά σας (άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ).</p><div id="form-answers">Για πόσες ημέρες κρατιούνται οι απαντήσεις, όπως ορίζουν οι ρυθμίσεις του καταστήματος. Ο αριθμός τους συμπληρώνεται εδώ αυτόματα.</div><p>Αν το κατάστημα έλαβε και email με τις απαντήσεις, το κρατά για όσο χρειάζεται για να εξυπηρετηθεί το αίτημά σας και η τυχόν συνέχειά του.</p></section>',
+    "en": '<section id="page-forms"><h2>The forms on the store\'s pages</h2><p>Apart from the contact form, the newsletter sign-up and the order, some pages may have a form of their own, for example to ask for an offer. The following is about these forms. Each one says for what purpose it asks for your details. You do not have to fill it in; without what it marks as required it cannot be sent.</p><p><strong>What we keep.</strong> The questions of the form and your answers, the purpose it states, the page and its language, when you sent it and, if you are signed in, your account. With the answers to these forms we keep neither your IP address nor the identification of your browser. The answers may also be sent to the store by email.</p><p><strong>Legal basis.</strong> Performance of the contract, or the steps you ask for before it, when the form concerns an order or an offer (Article 6(1)(b) GDPR), otherwise our legitimate interest in responding to your request (Article 6(1)(f) GDPR).</p><div id="form-answers">For how many days the answers are kept, as the store\'s settings say. Their number is filled in here automatically.</div><p>If the store also received an email with your answers, it keeps it for as long as needed to deal with your request and any follow-up.</p></section>',
+}
+
 PRIVACY: dict[str, str] = {
     "el": f"""
 <section id="intro"><h2>Εισαγωγή</h2><p>Η παρούσα πολιτική εξηγεί ποια προσωπικά δεδομένα επεξεργάζεται το κατάστημα {{store_name}} όταν επισκέπτεστε τον ιστότοπο {{site_host}}, αγοράζετε ή επικοινωνείτε μαζί του, για ποιους σκοπούς και με ποια νομική βάση, σε ποιους τα διαβιβάζει, για πόσο τα τηρεί και ποια δικαιώματα έχετε, σύμφωνα με τον Γενικό Κανονισμό για την Προστασία Δεδομένων (ΕΕ) 2016/679 (ΓΚΠΔ).</p></section>
@@ -267,6 +277,7 @@ PRIVACY: dict[str, str] = {
 {PRIVACY_CHECKOUT_REMINDERS["el"]}
 {PRIVACY_QUIZ_REWARDS["el"]}
 {PRIVACY_NEWSLETTER_CHOICE["el"]}
+{PRIVACY_PAGE_FORMS["el"]}
 <section id="required-data"><h2>Ποια στοιχεία είναι υποχρεωτικά</h2><p>Τα στοιχεία που η φόρμα της παραγγελίας σημειώνει ως υποχρεωτικά είναι απαραίτητα για τη σύναψη και την εκτέλεση της σύμβασης: χωρίς αυτά δεν μπορούμε να εκτελέσουμε την παραγγελία σας. Η παροχή των υπόλοιπων είναι προαιρετική.</p></section>
 <section id="recipients"><h2>Σε ποιους διαβιβάζονται τα δεδομένα</h2><p>Τα δεδομένα σας λαμβάνουν μόνο όσοι τα χρειάζονται για τους σκοπούς που περιγράφονται παραπάνω. Ο πίνακας ενημερώνεται αυτόματα όταν το κατάστημα ενεργοποιεί ή απενεργοποιεί μια υπηρεσία:</p>{_block("data-recipients", "el")}<p>Στοιχεία μπορεί επίσης να δοθούν σε δημόσιες αρχές, όταν το επιβάλλει ο νόμος, και στους νομικούς και λογιστικούς συμβούλους του καταστήματος, που δεσμεύονται από υποχρέωση εχεμύθειας.</p></section>
 <section id="transfers"><h2>Διαβιβάσεις εκτός της Ευρωπαϊκής Ένωσης</h2><p>Όπου ο πίνακας σημειώνει διαβίβαση εκτός της ΕΕ, αυτή στηρίζεται σε απόφαση επάρκειας της Ευρωπαϊκής Επιτροπής (για τις ΗΠΑ, στο Πλαίσιο Προστασίας Δεδομένων ΕΕ-ΗΠΑ, για τους αποδέκτες που είναι πιστοποιημένοι σε αυτό) ή στις τυποποιημένες συμβατικές ρήτρες που έχει εγκρίνει η Επιτροπή (άρθρα 45 και 46 παρ. 2 στοιχ. γ΄ ΓΚΠΔ). Μπορείτε να ζητήσετε πληροφορίες για τις εγγυήσεις αυτές στα στοιχεία επικοινωνίας του καταστήματος.</p></section>
@@ -284,6 +295,7 @@ PRIVACY: dict[str, str] = {
 {PRIVACY_CHECKOUT_REMINDERS["en"]}
 {PRIVACY_QUIZ_REWARDS["en"]}
 {PRIVACY_NEWSLETTER_CHOICE["en"]}
+{PRIVACY_PAGE_FORMS["en"]}
 <section id="required-data"><h2>Which details are required</h2><p>The details the order form marks as required are necessary to conclude and perform the contract: without them we cannot carry out your order. Providing the others is optional.</p></section>
 <section id="recipients"><h2>Who receives the data</h2><p>Your data are received only by those who need them for the purposes described above. The table is updated automatically when the store switches a service on or off:</p>{_block("data-recipients", "en")}<p>Data may also be given to public authorities where the law requires it, and to the store's legal and accounting advisers, who are bound by a duty of confidentiality.</p></section>
 <section id="transfers"><h2>Transfers outside the European Union</h2><p>Where the table marks a transfer outside the EU, it relies on an adequacy decision of the European Commission (for the United States, the EU-U.S. Data Privacy Framework, for recipients certified under it) or on the standard contractual clauses adopted by the Commission (Articles 45 and 46(2)(c) GDPR). You can ask for information about these safeguards at the store's contact details.</p></section>

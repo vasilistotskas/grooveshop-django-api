@@ -7,7 +7,7 @@ import importlib
 
 import pytest
 from django.db import connection
-from django.db.migrations.loader import MigrationLoader
+from django_tenants import utils as tenant_utils
 
 from emails.recipients import Recipient
 from emails.render import render
@@ -17,6 +17,7 @@ from newsletter.emails import CAMPAIGN
 from newsletter.mail import has_text
 from newsletter.models import NewsletterCampaign
 from tests.integration.newsletter.conftest import campaign_of, shown_product
+from tests.utils.migrations import migrate_to
 
 pytestmark = pytest.mark.django_db
 
@@ -28,13 +29,12 @@ EMPTY = {"blocks": []}
 
 @pytest.fixture
 def before():
-    """The models as the migration sees them: the old columns are still in
-    the database until the next release."""
-    return (
-        MigrationLoader(connection)
-        .project_state([("newsletter", "0010_content")])
-        .apps
-    )
+    """The database and models at ``0010_content``: ``0013`` dropped the old
+    columns and table, so roll back inside the test's transaction."""
+    with tenant_utils.schema_context("public"):
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        return migrate_to(("newsletter", "0010_content"))
 
 
 def _written_before(before, topic, *products, button_url="", texts):

@@ -62,19 +62,11 @@ history. Translated: `subject` and `preheader`.
 - These are not the page builder's blocks: the storefront owns those, and draws them as Vue
   components.
 
-**Until the next release** the old columns (`body`, `button_label`, `button_url`) and the
-`CampaignProduct` table stay in the database, out of Django's state
-(`newsletter/0010` to `0012`), for the pods still serving. An edit such a pod saves after
-the migration is lost.
-
-**While the release with the blocks rolls out, and after a rollback past it, send
-nothing and delete no draft.** An older pod reads the old columns: it sends a campaign as it
-was before its last edits, and pauses one made only of blocks. It cannot delete a draft that
-shows products: it does not know their relation, the database refuses, and nothing is lost.
-Before either, pause what is being sent and
-put scheduled campaigns back to draft; go on when every pod knows the blocks. A campaign
-that had left the draft when the migration ran, with no words for its button in one of its
-languages, keeps the button as a link in its text, or that language could not be mailed.
+The old columns (`body`, `button_label`, `button_url`) and the `CampaignProduct` table
+were dropped in `newsletter/0013` after checking that every campaign has its blocks
+document. After that migration runs, the API cannot roll back past the release that
+introduced blocks (`newsletter/0012`): pods before it still read the dropped columns and
+table ([`migrations.md`](migrations.md)).
 
 STAFF write drafts; `newsletter.send_campaign` reaches ADMIN and OWNER only, by
 the role rules (`tenant.auth_backends`: STAFF get no custom permission).

@@ -38826,6 +38826,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          nullable: true
         productId:
           type: integer
           description: ID προϊόντος
@@ -39425,6 +39429,11 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           description: Πραγματικό ποσοστό έκπτωσης επί της τελικής λιανικής τιμής
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          nullable: true
+          description: Η τιμή finalPrice ανά κιλό ή λίτρο.
       required:
       - discountPercent
       - finalPrice
@@ -43332,6 +43341,10 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          nullable: true
         discountValue:
           type: number
           format: double
@@ -43484,6 +43497,10 @@ components:
           exclusiveMaximum: true
           exclusiveMinimum: true
           readOnly: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          nullable: true
         discountValue:
           type: number
           format: double
@@ -46531,6 +46548,28 @@ components:
       - registrationNumber
       - taxOffice
       - vatId
+    NetQuantityUnitEnum:
+      enum:
+      - g
+      - kg
+      - ml
+      - l
+      - m
+      - m2
+      - m3
+      - wash
+      - piece
+      type: string
+      description: |-
+        * `g` - Γραμμάριο (g)
+        * `kg` - Κιλό (kg)
+        * `ml` - Χιλιοστόλιτρο (ml)
+        * `l` - Λίτρο (L)
+        * `m` - Μέτρο (m)
+        * `m2` - Τετραγωνικό μέτρο (m²)
+        * `m3` - Κυβικό μέτρο (m³)
+        * `wash` - Πλύση
+        * `piece` - Τεμάχιο
     NewsletterAvailability:
       type: object
       properties:
@@ -51532,6 +51571,35 @@ components:
             unit: kg
             value: 1.0
           nullable: true
+        netQuantity:
+          type: number
+          format: double
+          maximum: 1000000
+          minimum: 0.01
+          exclusiveMaximum: true
+          nullable: true
+          title: Καθαρή ποσότητα
+          description: 'Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας:
+            750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για
+            τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για προϊόν
+            που πωλείται με το τεμάχιο.'
+        netQuantityUnit:
+          title: Μονάδα της καθαρής ποσότητας
+          description: |-
+            Τα γραμμάρια και τα κιλά δίνουν τιμή ανά κιλό, τα χιλιοστόλιτρα και τα λίτρα τιμή ανά λίτρο.
+
+            * `g` - Γραμμάριο (g)
+            * `kg` - Κιλό (kg)
+            * `ml` - Χιλιοστόλιτρο (ml)
+            * `l` - Λίτρο (L)
+            * `m` - Μέτρο (m)
+            * `m2` - Τετραγωνικό μέτρο (m²)
+            * `m3` - Κυβικό μέτρο (m³)
+            * `wash` - Πλύση
+            * `piece` - Τεμάχιο
+          oneOf:
+          - $ref: '#/components/schemas/NetQuantityUnitEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         discountPercent:
           type: number
           format: double
@@ -52474,6 +52542,48 @@ components:
             $ref: '#/components/schemas/PreviewCopyRequest'
       required:
       - pageKey
+    PricePerUnit:
+      type: object
+      description: |-
+        The price of one kilogram, litre, metre, wash or piece, with VAT, for
+        the price it stands beside (Directive 98/6/EC).
+
+        ``priorAmount`` is the same for ``priorPrice`` and null without one:
+        a reduction shows both. ``quantity`` and ``unit`` are the net quantity
+        of the pack.
+      properties:
+        amount:
+          type: number
+          format: double
+          maximum: 1000000000000000
+          minimum: -1000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        priorAmount:
+          type: number
+          format: double
+          maximum: 1000000000000000
+          minimum: -1000000000000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+          nullable: true
+        per:
+          $ref: '#/components/schemas/ReferenceUnitEnum'
+        quantity:
+          type: number
+          format: double
+          maximum: 1000000
+          minimum: -1000000
+          exclusiveMaximum: true
+          exclusiveMinimum: true
+        unit:
+          $ref: '#/components/schemas/NetQuantityUnitEnum'
+      required:
+      - amount
+      - per
+      - priorAmount
+      - quantity
+      - unit
     PriorityEnum:
       enum:
       - LOW
@@ -52662,6 +52772,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+          nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
           nullable: true
         potentialPoints:
           type: integer
@@ -53023,6 +53137,10 @@ components:
         announcedDiscountPercent:
           type: integer
           readOnly: true
+          nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
           nullable: true
         potentialPoints:
           type: integer
@@ -53712,6 +53830,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          nullable: true
         potentialPoints:
           type: integer
           minimum: 0
@@ -53993,6 +54115,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+          nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
           nullable: true
         potentialPoints:
           type: integer
@@ -54402,6 +54528,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+          nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
           nullable: true
         potentialPoints:
           type: integer
@@ -54815,6 +54945,10 @@ components:
           nullable: true
         announcedDiscountPercent:
           type: integer
+          nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
           nullable: true
         offerKind:
           nullable: true
@@ -55318,6 +55452,10 @@ components:
           type: string
           format: date-time
           readOnly: true
+          nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
           nullable: true
         potentialPoints:
           type: integer
@@ -55879,6 +56017,10 @@ components:
           format: date-time
           readOnly: true
           nullable: true
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          nullable: true
         mainImagePath:
           type: string
           readOnly: true
@@ -56007,6 +56149,35 @@ components:
             unit: kg
             value: 1.0
           nullable: true
+        netQuantity:
+          type: number
+          format: double
+          maximum: 1000000
+          minimum: 0.01
+          exclusiveMaximum: true
+          nullable: true
+          title: Καθαρή ποσότητα
+          description: 'Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας:
+            750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για
+            τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για προϊόν
+            που πωλείται με το τεμάχιο.'
+        netQuantityUnit:
+          title: Μονάδα της καθαρής ποσότητας
+          description: |-
+            Τα γραμμάρια και τα κιλά δίνουν τιμή ανά κιλό, τα χιλιοστόλιτρα και τα λίτρα τιμή ανά λίτρο.
+
+            * `g` - Γραμμάριο (g)
+            * `kg` - Κιλό (kg)
+            * `ml` - Χιλιοστόλιτρο (ml)
+            * `l` - Λίτρο (L)
+            * `m` - Μέτρο (m)
+            * `m2` - Τετραγωνικό μέτρο (m²)
+            * `m3` - Κυβικό μέτρο (m³)
+            * `wash` - Πλύση
+            * `piece` - Τεμάχιο
+          oneOf:
+          - $ref: '#/components/schemas/NetQuantityUnitEnum'
+          - $ref: '#/components/schemas/BlankEnum'
         discountPercent:
           type: number
           format: double
@@ -57028,6 +57199,24 @@ components:
       - discountAmount
       - pointsRedeemed
       - remainingBalance
+    ReferenceUnitEnum:
+      enum:
+      - kg
+      - l
+      - m
+      - m2
+      - m3
+      - wash
+      - piece
+      type: string
+      description: |-
+        * `kg` - Κιλό (kg)
+        * `l` - Λίτρο (L)
+        * `m` - Μέτρο (m)
+        * `m2` - Τετραγωνικό μέτρο (m²)
+        * `m3` - Κυβικό μέτρο (m³)
+        * `wash` - Πλύση
+        * `piece` - Τεμάχιο
     ReferralSummary:
       type: object
       description: |-

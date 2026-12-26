@@ -769,7 +769,13 @@ class Checker:
         for key in ("slug", REFERENCE):
             if (after := row.changes.get(key, (None, None))[1]) is not None:
                 self.given[key, str(after)].append(row.number)
-        if not row.changes or not self._whole(row, product):
+        # A value that was refused is not on the product, so a rule between
+        # two columns would blame the other one.
+        if (
+            not row.changes
+            or row.is_refused
+            or not self._whole(row, product)
+        ):
             return False
         if not row.changes.keys().isdisjoint((PRICE, "vat")):
             row.with_vat = (gross, _gross_of(product))
@@ -805,7 +811,7 @@ class Checker:
         )
         if (slug := row.changes.get("slug", (None, None))[1]) is not None:
             self.given["slug", str(slug)].append(row.number)
-        if any(problem.blocks for problem in row.problems):
+        if row.is_refused:
             # Its rate or its price may be what is wrong.
             return
         product = Product()

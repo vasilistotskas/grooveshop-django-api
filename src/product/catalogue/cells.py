@@ -127,6 +127,10 @@ def _tidy(value: Decimal) -> Decimal:
     return Decimal(f"{value.normalize():f}")
 
 
+def _read_unit(cell: Cell) -> str:
+    return unicodedata.normalize("NFKC", _read_text(cell)).strip().lower()
+
+
 def _write_number(value: Decimal | None) -> Cell:
     return None if value is None else _tidy(value)
 
@@ -320,6 +324,8 @@ def _read_attributes(cell: Cell) -> list[tuple[Name, list[Name]]]:
 
 TEXT = CellKind(_write_text, _read_text)
 CODE = CellKind(_write_text, _read_text, "@")
+#: The unit of a quantity, however it is typed: ``KG``, ``m²``.
+UNIT = CellKind(_write_text, _read_unit)
 MONEY = CellKind(_write_number, _read_money, "0.00")
 NUMBER = CellKind(_write_number, _read_number)
 MEASURE = CellKind(_write_measure, _read_number)

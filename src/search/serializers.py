@@ -6,6 +6,7 @@ from rest_framework import serializers
 
 from blog.models.post import BlogPostTranslation
 from product.models.translation import ProductTranslation
+from product.serializers.per_unit import PricePerUnitSerializer
 from promotion.enum import OfferKind
 from tenant.features import feature_on
 
@@ -78,6 +79,7 @@ class ProductTranslationSerializer(
     effective_price = serializers.SerializerMethodField()
     prior_price = serializers.SerializerMethodField()
     announced_discount_percent = serializers.SerializerMethodField()
+    price_per_unit = serializers.SerializerMethodField()
     offer_kind = serializers.SerializerMethodField()
     stock = serializers.SerializerMethodField()
     likes_count = serializers.SerializerMethodField()
@@ -112,6 +114,7 @@ class ProductTranslationSerializer(
             "effective_price",
             "prior_price",
             "announced_discount_percent",
+            "price_per_unit",
             "offer_kind",
             "stock",
             "likes_count",
@@ -215,6 +218,12 @@ class ProductTranslationSerializer(
     def get_announced_discount_percent(self, obj):
         return obj.master.announced_discount_percent if obj.master else None
 
+    def get_price_per_unit(self, obj):
+        per_unit = obj.master.price_per_unit if obj.master else None
+        return (
+            None if per_unit is None else PricePerUnitSerializer(per_unit).data
+        )
+
     def get_offer_kind(self, obj):
         return obj.master.offer_kind if obj.master else None
 
@@ -273,6 +282,7 @@ class ProductMeiliSearchResultSerializer(serializers.Serializer):
     effective_price = serializers.FloatField(allow_null=True)
     prior_price = serializers.FloatField(allow_null=True)
     announced_discount_percent = serializers.IntegerField(allow_null=True)
+    price_per_unit = PricePerUnitSerializer(required=False, allow_null=True)
     offer_kind = serializers.ChoiceField(
         choices=OfferKind.choices, allow_null=True, required=False
     )

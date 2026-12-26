@@ -110,6 +110,44 @@ def test_a_change(owner, mug, column, cell, change):
     assert found.changes == {column: change}
 
 
+@pytest.mark.parametrize("unit", ["m2", "M2", " m² "])
+def test_a_unit_is_read_however_it_is_typed(owner, mug, unit):
+    found = row(owner, net_quantity="8,25", net_quantity_unit=unit)
+
+    assert (found.action, found.problems) == ("UPDATE", [])
+    assert found.changes == {
+        "net_quantity": [None, "8.25"],
+        "net_quantity_unit": [None, "m2"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("cells", "column", "why"),
+    [
+        ({"net_quantity": 750}, "net_quantity_unit", "Choose the unit"),
+        ({"net_quantity_unit": "ml"}, "net_quantity", "Fill in how much"),
+        (
+            {"net_quantity": 750, "net_quantity_unit": "κιλό"},
+            "net_quantity_unit",
+            "is not a valid choice",
+        ),
+        (
+            {"net_quantity": 0, "net_quantity_unit": "ml"},
+            "net_quantity",
+            "greater than or equal to 0.01",
+        ),
+    ],
+)
+def test_a_quantity_that_gives_no_price_per_unit(
+    owner, mug, cells, column, why
+):
+    found = row(owner, **cells)
+
+    [problem] = found.problems
+    assert (found.action, problem["column"]) == ("ERROR", column)
+    assert why in problem["text"]
+
+
 @pytest.mark.parametrize("cell", [None, "", "  "])
 def test_an_empty_cell_changes_nothing(owner, mug, cell):
     found = row(owner, price=cell, name_el=cell, stock=cell, active=cell)

@@ -10,6 +10,7 @@ from djmoney.money import Money
 
 from cart.managers.item import CartItemManager
 from core.models import TimeStampMixinModel, UUIDModel
+lazy from product.pricing.per_unit import PricePerUnit
 
 
 class CartItem(TimeStampMixinModel, UUIDModel):
@@ -107,6 +108,12 @@ class CartItem(TimeStampMixinModel, UUIDModel):
     @property
     def final_price(self) -> Money:
         return self.cart.unit_price_of(self.product)
+
+    @property
+    def price_per_unit(self) -> PricePerUnit | None:
+        """What ``final_price``, the price of the line, comes to per
+        kilogram or litre: the group's under wholesale pricing."""
+        return self.product.price_per_unit_at(self.final_price.amount)
 
     @property
     def discount_value(self) -> Money:

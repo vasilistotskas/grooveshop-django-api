@@ -16,11 +16,11 @@
     <h2>{{ product_name }}</h2>
     <p>
         <strong>{% trans "New price:" %}</strong>
-        <span style="font-size: 1.4em; font-weight: bold; color: #059669;">{{ new_price }}</span>
+        <span style="font-size: 1.4em; font-weight: bold; color: #059669;">{{ new_price }}{% if per_unit %}<br>{{ per_unit.text }}{% endif %}</span>
     </p>
     {% if offer %}<p>{% trans "The price includes an offer that runs now and can end." %}</p>
     {% endif %}{% if prior_price %}<p>
-        <strong>{% trans "Lowest price of the 30 days before the reduction:" %}</strong> {{ prior_price }}
+        <strong>{% trans "Lowest price of the 30 days before the reduction:" %}</strong> {{ prior_price }}{% if per_unit %} ({{ per_unit.prior_text }}){% endif %}
     </p>
     {% endif %}<p>
         <strong>{% trans "Your target:" %}</strong> {{ target_price }}

@@ -122,6 +122,8 @@ class TestAProductTheImportChanged:
             length_cm=3,
             width_cm=4,
             height_cm=5,
+            net_quantity=750,
+            net_quantity_unit="ml",
             category="Νέο",
             brand="Νέο",
             tags="Νέο | Και άλλο",
@@ -346,6 +348,31 @@ class TestAProductTheImportChanged:
         found = now(mug)
         assert (found.has_no_identifiers, found.mpn) == (False, "by hand")
         assert found.price.amount == 10
+
+    def test_a_quantity_goes_back_with_its_unit_or_not_at_all(self, owner):
+        mug = product("mug")
+        this = changed(
+            owner, net_quantity=750, net_quantity_unit="ml", price=5
+        )
+        edited = now(mug)
+        assert (edited.net_quantity, edited.net_quantity_unit) == (750, "ml")
+        edited.net_quantity_unit = "g"
+        edited.save()
+
+        undone(this, owner)
+
+        found = now(mug)
+        assert (found.net_quantity, found.net_quantity_unit) == (750, "g")
+        assert found.price.amount == 10
+
+    def test_a_quantity_the_import_gave_is_taken_back(self, owner):
+        mug = product("mug")
+        this = changed(owner, net_quantity=750, net_quantity_unit="ml")
+
+        undone(this, owner)
+
+        found = now(mug)
+        assert (found.net_quantity, found.net_quantity_unit) == (None, "")
 
     def test_a_product_deleted_since(self, owner, mug):
         this = changed(owner, mpn="M")

@@ -873,6 +873,34 @@ msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s το τεμάχιο — σύνολο %(total)s (καθαρό %(net)s)"
 
 #, python-format
+msgid "%(price)s per cubic metre"
+msgstr "%(price)s ανά κυβικό μέτρο"
+
+#, python-format
+msgid "%(price)s per kilogram"
+msgstr "%(price)s ανά κιλό"
+
+#, python-format
+msgid "%(price)s per litre"
+msgstr "%(price)s ανά λίτρο"
+
+#, python-format
+msgid "%(price)s per metre"
+msgstr "%(price)s ανά μέτρο"
+
+#, python-format
+msgid "%(price)s per piece"
+msgstr "%(price)s ανά τεμάχιο"
+
+#, python-format
+msgid "%(price)s per square metre"
+msgstr "%(price)s ανά τετραγωνικό μέτρο"
+
+#, python-format
+msgid "%(price)s per wash"
+msgstr "%(price)s ανά πλύση"
+
+#, python-format
 msgid "%(price)s without VAT"
 msgstr "%(price)s χωρίς ΦΠΑ"
 
@@ -4723,6 +4751,9 @@ msgstr "Επιλέξτε την εταιρεία courier αυτού του αρ�
 msgid "Choose the lines that came back to put them in stock."
 msgstr "Επιλέξτε τις γραμμές που επιστράφηκαν για να επανέλθουν στο απόθεμα."
 
+msgid "Choose the unit of the quantity."
+msgstr "Επιλέξτε τη μονάδα της ποσότητας."
+
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Επιλέξτε έως %(most)d προϊόντα."
@@ -5529,6 +5560,9 @@ msgstr "Κρίσιμη προτεραιότητα"
 
 msgid "Crypto-random, uppercased; the bearer secret"
 msgstr "Κρυπτογραφικά τυχαίος, με κεφαλαία· το μυστικό του κατόχου"
+
+msgid "Cubic metre (m³)"
+msgstr "Κυβικό μέτρο (m³)"
 
 msgid "Currency"
 msgstr "Νόμισμα"
@@ -7209,6 +7243,9 @@ msgstr "Συμπληρώστε ένα email ή μια διεύθυνση ιστ�
 msgid "Fill in details"
 msgstr "Συμπλήρωση στοιχείων"
 
+msgid "Fill in how much of the unit it holds."
+msgstr "Συμπληρώστε πόσο περιέχει στη μονάδα αυτή."
+
 msgid "Fill in the email, the web address or both."
 msgstr "Συμπληρώστε το email, τη διεύθυνση ιστοσελίδας ή και τα δύο."
 
@@ -8467,6 +8504,9 @@ msgstr "Για πάντα"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "Για παράδειγμα ατομική επιχείρηση, ΟΕ, ΙΚΕ ή ΑΕ. Ο νόμος τη ζητά στο κατάστημα."
 
+msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € shows 8.00 € per litre. Laundry detergents go by the wash, a pack of nappies by the piece. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+msgstr "Για είδη που πωλούνται με το βάρος, τον όγκο, το μήκος ή την επιφάνεια, ο νόμος ζητά δίπλα στην τιμή και την τιμή ανά κιλό, λίτρο ή μέτρο. Γράψτε τι περιέχει η συσκευασία και το κατάστημα την υπολογίζει: ένα μπουκάλι 750 ml που κοστίζει 6,00 € δείχνει 8,00 € ανά λίτρο. Τα απορρυπαντικά πλυντηρίου πάνε με την πλύση, ένα πακέτο πάνες με το τεμάχιο. Αφήστε και τα δύο κενά για καλλυντικά, αρώματα και κοσμήματα, για συσκευασίες έως 50 g ή 50 ml που πωλούνται συνήθως με το τεμάχιο, και για ό,τι πωλείται ένα ένα."
+
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε. Ένας φίλος που του επιστράφηκαν όλα τα χρήματα παύει να μετράει μόλις επιστραφούν και όλοι οι πόντοι."
 
@@ -9287,6 +9327,12 @@ msgstr "Επαλήθευση ιστότοπου Google"
 
 msgid "Google's ID of the accepted request, to look its status up with."
 msgstr "Το αναγνωριστικό που έδωσε η Google στο αίτημα που δέχτηκε, για να δεις την κατάστασή του."
+
+msgid "Gram (g)"
+msgstr "Γραμμάριο (g)"
+
+msgid "Grams and kilograms give a price per kilogram, millilitres and litres a price per litre."
+msgstr "Τα γραμμάρια και τα κιλά δίνουν τιμή ανά κιλό, τα χιλιοστόλιτρα και τα λίτρα τιμή ανά λίτρο."
 
 msgid "Grant permissions"
 msgstr "Παραχώρηση δικαιωμάτων"
@@ -10602,6 +10648,9 @@ msgstr "Κρυπτογραφικό αποτύπωμα της διεύθυνση�
 msgid "Keyword arguments"
 msgstr "Ονομαστικά ορίσματα"
 
+msgid "Kilogram (kg)"
+msgstr "Κιλό (kg)"
+
 msgid "Kind"
 msgstr "Είδος"
 
@@ -11175,6 +11224,9 @@ msgstr "Δείχνει τις προσφορές του καταστήματος
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Παραθέτει τα voucher που ανέφερε η ACS για το κατάστημα και δεν αντιστοιχούν σε καμία αποστολή του, για υιοθέτηση, διαγραφή στην ACS ή σήμανση ως ελεγμένα."
+
+msgid "Litre (L)"
+msgstr "Λίτρο (L)"
 
 msgid "Live"
 msgstr "Live"
@@ -11801,6 +11853,9 @@ msgstr "Τρόπος"
 msgid "Method not allowed."
 msgstr "Η μέθοδος δεν επιτρέπεται."
 
+msgid "Metre (m)"
+msgstr "Μέτρο (m)"
+
 msgid "Microsoft Clarity project ID"
 msgstr "Αναγνωριστικό έργου Microsoft Clarity"
 
@@ -11812,6 +11867,9 @@ msgstr "Το αναγνωριστικό έργου Microsoft Clarity πρέπε�
 
 msgid "Mid-range (€50-€100)"
 msgstr "Μεσαία κατηγορία (€50-€100)"
+
+msgid "Millilitre (ml)"
+msgstr "Χιλιοστόλιτρο (ml)"
 
 msgid "Minimal"
 msgstr "Ελάχιστο"
@@ -12095,6 +12153,9 @@ msgstr "Καθαρά προϊόντα"
 
 msgid "Net price override"
 msgstr "Καθαρή τιμή (παράκαμψη)"
+
+msgid "Net quantity"
+msgstr "Καθαρή ποσότητα"
 
 msgid "Net revenue"
 msgstr "Καθαρά έσοδα"
@@ -13035,6 +13096,9 @@ msgstr "Μία γραμμή πάνω από την κεφαλίδα σε κάθ�
 
 msgid "One more product at checkout"
 msgstr "Ένα ακόμη προϊόν στην ολοκλήρωση αγοράς"
+
+msgid "One of g, kg, ml, l, m, m2, m3, wash, piece."
+msgstr "Ένα από τα g, kg, ml, l, m, m2, m3, wash (πλύση), piece (τεμάχιο)."
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "Ένα από τα αρχεία δεν είναι πλέον διαθέσιμο. Επισυνάψτε το ξανά."
@@ -14609,6 +14673,9 @@ msgstr "Εικόνες που απέτυχαν"
 msgid "Pictures to do"
 msgstr "Εικόνες που μένουν"
 
+msgid "Piece"
+msgstr "Τεμάχιο"
+
 msgid "Pinterest URL"
 msgstr "URL Pinterest"
 
@@ -15006,6 +15073,9 @@ msgstr "Η τιμή πρέπει να είναι μεγαλύτερη του μ�
 
 msgid "Price of the product when added to cart (for price change validation)"
 msgstr "Τιμή του προϊόντος κατά την προσθήκη στο καλάθι (για επαλήθευση αλλαγής τιμής)"
+
+msgid "Price per unit"
+msgstr "Τιμή ανά μονάδα μέτρησης"
 
 msgid "Price to the shopper"
 msgstr "Τιμή για τον πελάτη"
@@ -18431,6 +18501,9 @@ msgstr "Συγκεκριμένα προϊόντα"
 msgid "Specimen unavailable"
 msgstr "Το δείγμα δεν είναι διαθέσιμο"
 
+msgid "Square metre (m²)"
+msgstr "Τετραγωνικό μέτρο (m²)"
+
 msgid "Stable code for a reason that is always the same text; translated when shown"
 msgstr "Σταθερός κωδικός για αιτία με πάντα το ίδιο κείμενο· μεταφράζεται κατά την εμφάνιση"
 
@@ -21257,6 +21330,9 @@ msgstr "Η δημόσια λίστα προσφορών και το πλαίσι
 msgid "The quantity exceeds the available stock."
 msgstr "Η ποσότητα υπερβαίνει το διαθέσιμο απόθεμα."
 
+msgid "The quantity written on the pack, without the packaging: 750 for a bottle of 750 ml. This is not the weight used for shipping. For food in liquid, write the drained weight. Leave it empty for a product sold by the piece."
+msgstr "Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας: 750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για προϊόν που πωλείται με το τεμάχιο."
+
 msgid "The questions of the post's quiz, in their order. Empty for a post without one."
 msgstr "Οι ερωτήσεις του κουίζ του άρθρου, με τη σειρά τους. Κενό για άρθρο χωρίς κουίζ."
 
@@ -23104,6 +23180,9 @@ msgstr "Τιμή μονάδας"
 msgid "Unit cost"
 msgstr "Κόστος μονάδας"
 
+msgid "Unit of the net quantity"
+msgstr "Μονάδα της καθαρής ποσότητας"
+
 #, python-format
 msgid "Unit price: %(price)s. Final price: %(final)s. Quantity: %(qty)s. Total: %(total)s."
 msgstr "Τιμή μονάδας: %(price)s. Τελική τιμή: %(final)s. Ποσότητα: %(qty)s. Σύνολο: %(total)s."
@@ -24023,6 +24102,9 @@ msgstr "Προειδοποιήσεις και πληροφορίες ασφάλ�
 msgid "Was this order delivered?"
 msgstr "Παραδόθηκε αυτή η παραγγελία;"
 
+msgid "Wash"
+msgstr "Πλύση"
+
 msgid "We Miss You!"
 msgstr "Μας λείπετε!"
 
@@ -24183,6 +24265,9 @@ msgstr "Τι κάνει αυτή τη στιγμή κάθε συνδεδεμέν
 msgid "What each picture shows, with | between them, in the order of the pictures."
 msgstr "Τι δείχνει κάθε εικόνα, με | ανάμεσά τους, με τη σειρά των εικόνων."
 
+msgid "What finalPrice comes to per kilogram or litre."
+msgstr "Η τιμή finalPrice ανά κιλό ή λίτρο."
+
 msgid "What happened"
 msgstr "Τι συνέβη"
 
@@ -24269,6 +24354,9 @@ msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε
 
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
+
+msgid "What the pack holds, for the price per kilogram or litre: 750 for a bottle of 750 ml. Empty for a product sold by the piece."
+msgstr "Τι περιέχει η συσκευασία, για την τιμή ανά κιλό ή λίτρο: 750 για ένα μπουκάλι 750 ml. Κενό για προϊόν που πωλείται με το τεμάχιο."
 
 msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
 msgstr "Πόσο περισσότερο κοστίζουν τα προϊόντα αυτού του καλαθιού μόλις προστεθεί μία μονάδα, με ΦΠΑ: το itemsSubtotal μείον το discountTotal του επόμενου υπολογισμού αυξάνεται ακριβώς τόσο. Τα μεταφορικά και η χρέωση του τρόπου πληρωμής δεν περιλαμβάνονται."

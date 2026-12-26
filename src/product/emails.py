@@ -135,6 +135,9 @@ def _price_drop(drop: PriceDrop, env: RenderEnv) -> dict[str, Any]:
             if drop.prior_price is None
             else Money(drop.prior_price, currency)
         ),
+        "per_unit": drop.alert.product.price_per_unit_at(
+            drop.new_price, drop.prior_price
+        ),
         "offer": drop.offer,
         "target_price": target,
     }

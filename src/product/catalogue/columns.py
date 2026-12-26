@@ -352,6 +352,24 @@ COLUMNS: tuple[Column, ...] = (
             ("height", _("Height (cm)")),
         )
     ),
+    Column(
+        "net_quantity",
+        _("Net quantity"),
+        _(
+            "What the pack holds, for the price per kilogram or litre: 750 "
+            "for a bottle of 750 ml. Empty for a product sold by the piece."
+        ),
+        cells.NUMBER,
+        lambda row: row.product.net_quantity,
+    ),
+    Column(
+        "net_quantity_unit",
+        _("Unit of the net quantity"),
+        # The codes are what the cell holds, whatever the language.
+        _("One of g, kg, ml, l, m, m2, m3, wash, piece."),
+        cells.UNIT,
+        lambda row: row.product.net_quantity_unit,
+    ),
 )
 
 #: What a file does not hold, as its instructions say it.

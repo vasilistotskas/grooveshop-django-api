@@ -2,7 +2,7 @@
 
 The figure is ``product.pricing.service.price_paid``, worked out by the server
 for what the form holds now: the page asks for it as it opens and each time
-the price, the VAT, the discount or the category changes. The page itself does
+the price, the VAT, the discount, the category or the net quantity changes. The page itself does
 no arithmetic.
 """
 
@@ -20,13 +20,19 @@ from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
 
 from admin.displays import money
-from product.models.product import Product
+from product.models.product import NET_QUANTITY_FIELDS, Product
 from product.pricing.service import price_paid
 from tenant import features
 
 #: The boxes the customer's price follows from. A promotion can cover the
-#: category.
-PRICED_BY = ("price", "vat", "discount_percent", "category")
+#: category, and the net quantity gives the price per unit.
+PRICED_BY = (
+    "price",
+    "vat",
+    "discount_percent",
+    "category",
+    *NET_QUANTITY_FIELDS,
+)
 
 
 class CustomerPriceMixin(admin.ModelAdmin):
@@ -118,6 +124,7 @@ def customer_figures(product: Product) -> dict[str, Any]:
     paid = price_paid(product)
     return {
         "paid": money(paid),
+        "per_unit": product.price_per_unit_at(paid),
         "vat": product.vat.value,
         "discount": product.discount_percent,
         # What is off after the product's own discount is a promotion's.

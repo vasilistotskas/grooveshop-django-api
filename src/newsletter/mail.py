@@ -227,6 +227,9 @@ def _card(
         "old_price": (
             None if prior_price is None else Money(prior_price, currency)
         ),
+        "per_unit": product.price_per_unit_at(
+            product.effective_price, prior_price
+        ),
     }
 
 

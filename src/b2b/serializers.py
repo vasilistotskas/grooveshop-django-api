@@ -3,6 +3,7 @@ from rest_framework import serializers
 
 from b2b.models import BusinessProfile
 from b2b.validators import normalise_greek_vat
+from product.serializers.per_unit import PricePerUnitSerializer
 
 
 class B2BErrorResponseSerializer(serializers.Serializer):
@@ -80,4 +81,9 @@ class B2BPriceSerializer(serializers.Serializer):
         max_digits=5,
         decimal_places=2,
         help_text=_("Effective percent off the retail final price"),
+    )
+    price_per_unit = PricePerUnitSerializer(
+        required=False,
+        allow_null=True,
+        help_text=_("What finalPrice comes to per kilogram or litre."),
     )

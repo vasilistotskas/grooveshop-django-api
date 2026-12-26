@@ -1,7 +1,7 @@
 <div id="customer-price"
      hx-get="{{ url }}"
-     hx-trigger="refresh, input delay:300ms from:#id_price_0, input delay:300ms from:#id_discount_percent, change from:#id_price_1, change from:#id_vat"
-     hx-include="#id_price_0, #id_price_1, #id_vat, #id_discount_percent, #id_category"
+     hx-trigger="refresh, input delay:300ms from:#id_price_0, input delay:300ms from:#id_discount_percent, change from:#id_price_1, change from:#id_vat, input delay:300ms from:#id_net_quantity, change from:#id_net_quantity_unit"
+     hx-include="#id_price_0, #id_price_1, #id_vat, #id_discount_percent, #id_category, #id_net_quantity, #id_net_quantity_unit"
      {% if product_id %}hx-vals='{"product": "{{ product_id }}"}'{% endif %}
      hx-sync="this:replace"
      aria-live="polite">{% include "admin/product/customer_price_figures.html" %}</div>

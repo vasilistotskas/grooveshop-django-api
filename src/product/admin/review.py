@@ -13,7 +13,6 @@ from django_stubs_ext import StrOrPromise
 from simple_history.utils import get_history_manager_for_model
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
-    SliderNumericFilter,
 )
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action, display
@@ -31,6 +30,7 @@ from admin.displays import (
     format_dt,
     header_two_line,
 )
+from admin.filters import NumberRangeFilter
 from admin.responses import hx_redirect
 from core.utils.i18n import store_language
 from core.utils.translations import translation_rows
@@ -126,7 +126,7 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
     date_hierarchy = "created_at"
     list_filter = [
         ReviewStatusFilter,
-        ("rate", SliderNumericFilter),
+        ("rate", NumberRangeFilter),
         ("created_at", RangeDateTimeFilter),
         # Removed RelatedDropdownFilter for product and user - too expensive with 1.2M products
         # Use search instead to find specific products/users

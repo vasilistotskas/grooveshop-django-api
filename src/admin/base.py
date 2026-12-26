@@ -30,7 +30,7 @@ from parler.forms import TranslatableModelForm
 from parler.models import TranslatableModel
 from tinymce.models import HTMLField
 from tinymce.widgets import AdminTinyMCE
-from unfold.admin import ModelAdmin, TabularInline
+from unfold.admin import ModelAdmin
 from unfold.admin.base import BaseInlineMixin
 from unfold.admin.mixins import FormFieldModelAdminMixin
 from unfold.contrib.filters.admin import (
@@ -207,6 +207,13 @@ class BaseModelAdmin(
         inlines = super().get_inline_instances(request, obj)
         for inline in inlines:
             inline.form = for_older_pages(inline.form)
+            overrides = inline.formfield_overrides
+            assert isinstance(overrides, dict)
+            for db_field, override in NUMBER_OVERRIDES.items():
+                overrides[db_field] = {
+                    **overrides.get(db_field, {}),
+                    **override,
+                }
         return inlines
 
     def get_inline_formsets(
@@ -346,12 +353,6 @@ class TranslatableRowForm(TranslatableModelForm):
     def save_translated_fields(self):
         if not self.left_untranslated:
             super().save_translated_fields()
-
-
-class BaseTabularInline(TabularInline):
-    """Unfold's inline for rows that hold a price or another decimal."""
-
-    formfield_overrides = NUMBER_OVERRIDES
 
 
 class BaseTranslatableTabularInline(

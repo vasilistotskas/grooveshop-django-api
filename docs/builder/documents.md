@@ -574,8 +574,9 @@ Publish dialog read the same `label`. A rule's other keys (the editor's `fix`)
 are not read. The theme stores its colour scales, so the rules read stored
 colours; the one colour derived is a mix, `contrast.mix_oklab` (OKLab with CSS
 Color 4's matrices, clipped to sRGB, rounded to 8 bits) or `contrast.mix_srgb`
-(sRGB channels interpolated and rounded half up to 8 bits), held to the same
-`mixes` vectors as the storefront.
+(sRGB channels interpolated and rounded half up to 8 bits). The OKLab mix is
+held to the same `mixes` vectors as the storefront; no rule of the catalogue
+mixes in sRGB yet (#1410).
 
 - **Saving never refuses for contrast.** The editor shows every rule.
 - **A release blocks on the `error` rules** (`validation.check_before_release`,

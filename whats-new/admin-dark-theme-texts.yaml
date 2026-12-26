@@ -4,7 +4,7 @@ audience: staff
 feature: null
 el:
   title: Τα κείμενα της πλατφόρμας διαβάζονται και στο σκούρο θέμα
-  body: Στο σκούρο θέμα της διαχείρισης, το κείμενο που προτείνει η πλατφόρμα για τις σελίδες σας (όροι, απόρρητο) έμενε σκούρο πάνω σε σκούρο φόντο. Τώρα φαίνεται κανονικά.
+  body: Στο σκούρο θέμα της διαχείρισης, το κείμενο που προτείνει η πλατφόρμα για τις σελίδες σας (όροι, απόρρητο) έμενε σκούρο πάνω σε σκούρο φόντο. Τώρα φαίνεται κανονικά, όπως και όσα είχατε γράψει όταν δύο άτομα αποθηκεύουν την ίδια σελίδα.
 en:
   title: The platform's texts read in the dark theme too
-  body: In the admin's dark theme, the text the platform suggests for your pages (terms, privacy) stayed dark on a dark background. It now reads as it should.
+  body: In the admin's dark theme, the text the platform suggests for your pages (terms, privacy) stayed dark on a dark background. It now reads as it should, and so does what you had written when two people save the same page.

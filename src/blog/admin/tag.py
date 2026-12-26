@@ -1,19 +1,18 @@
 from django.contrib import admin
 from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
-from unfold.contrib.filters.admin import (
-    RangeNumericListFilter,
-)
 
 from admin.base import BaseTranslatableAdmin
+from admin.filters import NumberRangeListFilter
 from blog.models.tag import BlogTag
 
 
-class PostsCountFilter(RangeNumericListFilter):
+class PostsCountFilter(NumberRangeListFilter):
     """Over ``posts_count``, which ``BlogTagAdmin`` always annotates."""
 
     title = _("Posts")
     parameter_name = "posts_count"
+    whole_numbers = True
 
 
 @admin.register(BlogTag)

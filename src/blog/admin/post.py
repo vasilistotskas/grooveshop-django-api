@@ -7,7 +7,6 @@ from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
-    SliderNumericFilter,
 )
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
@@ -19,6 +18,7 @@ from admin.export import ExportActionMixin
 from admin.filters import (
     AnnotatedRangeFilter,
     LikesCountFilter,
+    NumberRangeFilter,
     RelatedDropdownFilter,
 )
 from admin.mixins import FeatureInline
@@ -39,6 +39,7 @@ SEO_SCORE_VARIANT: dict[str, str] = {
 class CommentsCountFilter(AnnotatedRangeFilter):
     title = _("Comments")
     parameter_name = "comments_count"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.with_comments_count(approved_only=True)
@@ -47,6 +48,7 @@ class CommentsCountFilter(AnnotatedRangeFilter):
 class TagsCountFilter(AnnotatedRangeFilter):
     title = _("Tags")
     parameter_name = "tags_count"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.with_tags_count(active_only=True)
@@ -124,7 +126,7 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         ("category", RelatedDropdownFilter),
         ("author", RelatedDropdownFilter),
         ("tags", RelatedDropdownFilter),
-        ("view_count", SliderNumericFilter),
+        ("view_count", NumberRangeFilter),
         LikesCountFilter,
         CommentsCountFilter,
         TagsCountFilter,

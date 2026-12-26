@@ -1,0 +1,11 @@
+kind: fixed
+area: marketing
+audience: staff
+feature: null
+guide: /admin/marketing/coupon-codes
+el:
+  title: Ένα κουπόνι που εξαντλήθηκε δεν διαφημίζεται πια
+  body: Όταν ένας κωδικός κουπονιού φτάσει το όριο χρήσεών του, δεν εμφανίζεται πια στις προσφορές, στις σελίδες των προϊόντων και στο newsletter. Αν η προσφορά έχει κι άλλον δημόσιο κωδικό με χρήσεις, δείχνει εκείνον.
+en:
+  title: A used-up coupon is no longer advertised
+  body: When a coupon code reaches its usage limit, it no longer shows on the offers, on product pages and in newsletters. If the promotion has another public code with uses left, that one shows instead.

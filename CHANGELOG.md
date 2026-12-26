@@ -3,6 +3,22 @@
 
 
 
+## v3.372.0 (2026-12-26)
+
+### Features
+
+* feat(builder): a button's window must be on the page to publish (#1450)
+
+A publish, a schedule and a check refuse a button whose window is not in the same document, with a problem at the button. Drafts save as before. The pinned catalogue has the windows and menus, and the page on documents is split in two. ([`74e713c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/74e713ceb0a1345fc17d5505326bbfc9cc8e6616))
+
+* feat(newsletter): a customer can object to being chosen by what they bought, and small finds (#1448)
+
+The objection is kept per address, by the customer or by staff, and read when an audience is made and again at sending. The checkout's quote and the staff's product list carry the price per unit. A body nested too deep answers 400. A customer without a username can be saved. IndexNow and the rewrite of stored versions announce and release only what changed. ([`7d7d1d4`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7d7d1d40264ea754d918e44f994edb4053b5c52d))
+
+* feat(builder): the footer has a working part, with the store's sections around it (#1449)
+
+A section group can have a working part, a default document and page sections beside it, as the storefront's catalogue says. A footer without its part is refused at save and publish. Without the catalogue's keys nothing changes. ([`8467ac5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8467ac5a44f3891601ffefaa2cf34c7bdd9351ad))
+
 ## v3.371.1 (2026-12-26)
 
 ### Bug fixes

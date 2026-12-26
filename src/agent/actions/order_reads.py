@@ -11,27 +11,8 @@ from rest_framework.relations import PrimaryKeyRelatedField
 from agent.actions.registry import Action
 from agent.enum import Tier
 from agent.staff import SCOPE_STAFF_ORDERS_READ
-from order.enum.status import OrderStatus
-from order.lifecycle.service import ALLOWED_TRANSITIONS
+from order.lifecycle.next_steps import next_statuses
 from order.models.order import Order
-
-#: The forward moves an AI app may ask for. Canceling, returning and
-#: refunding move money, stock or loyalty points and stay in the admin.
-AGENT_STATUSES: tuple[OrderStatus, ...] = (
-    OrderStatus.PROCESSING,
-    OrderStatus.SHIPPED,
-    OrderStatus.DELIVERED,
-    OrderStatus.COMPLETED,
-)
-
-
-def next_statuses(order: Order) -> list[str]:
-    """The statuses an AI app may move *order* to now."""
-    return [
-        status.value
-        for status in ALLOWED_TRANSITIONS.get(order.status, [])
-        if status in AGENT_STATUSES
-    ]
 
 
 class GetOrderStatusesInputSerializer(serializers.Serializer):
@@ -47,7 +28,7 @@ class OrderStatusesSerializer(serializers.Serializer):
     next_statuses = serializers.SerializerMethodField()
 
     def get_next_statuses(self, order: Order) -> list[str]:
-        return next_statuses(order)
+        return [status.value for status in next_statuses(order)]
 
 
 def get_order_next_statuses(user: Any, data: dict[str, Any]) -> Order:

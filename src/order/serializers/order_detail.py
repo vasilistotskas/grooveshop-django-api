@@ -10,6 +10,7 @@ from ga4_mp.figures import PurchaseFigures, purchase_figures
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
 from order.checkout.discounts import DiscountSnapshotMismatch
+from order.couriers import tracking_url
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment_hold import (
@@ -23,13 +24,10 @@ from order.serializers.item import (
     OrderTrackingItemSerializer,
 )
 from order.serializers.order import (
-    OTHER_COURIER_TRACKING_URLS,
     CarrierShipmentField,
     OrderSerializer,
 )
 from shipping.interfaces import (
-    get_provider,
-    is_registered,
     providers_by_field_rank,
 )
 from shipping.services import ShippingService
@@ -667,17 +665,6 @@ class OrderDetailSerializer(OrderSerializer):
         }
     )
     def get_tracking_details(self, obj) -> dict | None:
-        tracking_url = None
-        if obj.tracking_number and obj.shipping_carrier:
-            courier = obj.shipping_carrier.lower()
-            template = (
-                get_provider(courier).tracking_url_template
-                if is_registered(courier)
-                else OTHER_COURIER_TRACKING_URLS.get(courier)
-            )
-            if template:
-                tracking_url = template.format(number=obj.tracking_number)
-
         return {
             "tracking_number": obj.tracking_number,
             "shipping_carrier": obj.shipping_carrier,
@@ -687,7 +674,9 @@ class OrderDetailSerializer(OrderSerializer):
                 if obj.estimated_delivery
                 else None
             ),
-            "tracking_url": tracking_url,
+            "tracking_url": tracking_url(
+                obj.shipping_carrier, obj.tracking_number
+            ),
         }
 
     class Meta(OrderSerializer.Meta):

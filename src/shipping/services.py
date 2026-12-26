@@ -21,14 +21,16 @@ from django import db
 from django.db import transaction
 from django.db.models import Q
 
-from shipping.enum import ParcelOutcome, ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
 from shipping.interfaces import (
     PostalAddress,
     ShippingCarrierInterface,
+    Voucher,
     get_provider,
     is_registered,
     registered_providers,
 )
+from shipping.models import ShippingProvider
 lazy from order.models.order import Order
 
 # Defensive cap on free-text notes that ride along to the courier
@@ -106,6 +108,17 @@ class CourierNotes:
         """The customer's note as :attr:`sent` carries it: cut to make room
         for the floor and the address line, not cut again on its own."""
         return self._parts()[2]
+
+
+@dataclass(frozen=True, slots=True)
+class LiveVoucher:
+    """An order's voucher that nobody canceled, or the request for one."""
+
+    #: The carrier's code, as it records itself on the order
+    #: (``Order.shipping_carrier``).
+    carrier: str
+    shipment: Any
+    voucher: Voucher
 
 
 class ShippingService:
@@ -337,20 +350,75 @@ class ShippingService:
         return reduce(operator.or_, rules, Q(pk__in=[]))
 
     @classmethod
+    def _stored_shipments(
+        cls, order: Order
+    ) -> list[tuple[ShippingCarrierInterface, Any]]:
+        """Every registered carrier's shipment of the order, as stored, not
+        only the one its provider names now: a voucher binds the order whoever
+        the provider is."""
+        return [
+            (adapter, type(shipment)._default_manager.get(pk=shipment.pk))
+            for adapter in registered_providers()
+            if (shipment := adapter.shipment_for_order(order)) is not None
+        ]
+
+    @classmethod
     def has_live_voucher(cls, order: Order) -> bool:
         """Whether the order has a courier voucher nobody canceled, or a
-        request for one in flight (``has_live_voucher``): what locks its
-        delivery (``order.edit_rules``). Asked of every registered
-        carrier's shipment of the order, not only the one its provider
-        names now: the voucher binds the order whoever the provider is.
-        Local data only, no carrier call."""
-        for adapter in registered_providers():
-            shipment = adapter.shipment_for_order(order)
-            if shipment is not None and adapter.has_live_voucher(
-                type(shipment)._default_manager.get(pk=shipment.pk)
-            ):
-                return True
-        return False
+        request for one that may have reached the courier
+        (:meth:`ShippingCarrierInterface.has_live_voucher`): what locks its
+        delivery (``order.edit_rules``). Local data only, no carrier call."""
+        return any(
+            adapter.has_live_voucher(shipment)
+            for adapter, shipment in cls._stored_shipments(order)
+        )
+
+    @classmethod
+    def live_voucher(cls, order: Order) -> LiveVoucher | None:
+        """The voucher behind :meth:`has_live_voucher`, with its carrier and
+        shipment; an issued one before a request for another."""
+        found = [
+            LiveVoucher(adapter.code, shipment, voucher)
+            for adapter, shipment in cls._stored_shipments(order)
+            if adapter.has_live_voucher(shipment)
+            and (voucher := adapter.voucher(shipment)) is not None
+        ]
+        return min(
+            found,
+            key=lambda each: each.voucher.state is not VoucherState.ISSUED,
+            default=None,
+        )
+
+    @classmethod
+    def is_canceled_number(
+        cls, order: Order, number: str, courier: str
+    ) -> bool:
+        """Whether *number* of *courier* (as ``Order.shipping_carrier`` names
+        it) is of a voucher of the order that was canceled: no parcel travels
+        under it. Not one that is live now, which a carrier may issue again or
+        staff adopt after a cancel, nor the same number of another courier."""
+        return any(
+            number in adapter.canceled_numbers(shipment)
+            and cls._names_carrier(courier, adapter)
+            and not (
+                adapter.has_live_voucher(shipment)
+                and (voucher := adapter.voucher(shipment)) is not None
+                and voucher.number == number
+            )
+            for adapter, shipment in cls._stored_shipments(order)
+        )
+
+    @staticmethod
+    def _names_carrier(courier: str, adapter: ShippingCarrierInterface) -> bool:
+        """Whether *courier* is *adapter*'s: its code, as it records itself,
+        or the name the store shows for it, as staff and AI apps write it."""
+        name = courier.strip().casefold()
+        return name == adapter.code or name in {
+            each.casefold()
+            for each in ShippingProvider.objects.filter(
+                code=adapter.code
+            ).values_list("name", flat=True)
+        }
 
     @classmethod
     def shipment_has_live_voucher(cls, shipment: Any) -> bool:

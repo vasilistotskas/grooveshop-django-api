@@ -18,7 +18,7 @@ from core import store_settings
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ParcelOutcome, ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
@@ -28,6 +28,7 @@ from shipping.interfaces import (
     PickupPointUnknown,
     PostalAddress,
     ShippingCarrierInterface,
+    Voucher,
     register_provider,
 )
 from shipping.models import ShippingRate
@@ -47,6 +48,7 @@ from shipping_acs.models import (
 from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
 from shipping_acs.services.documents import AcsDocuments
+from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
 from shipping_acs.services.stations import AcsStations
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
@@ -203,11 +205,12 @@ class AcsCarrier(ShippingCarrierInterface):
         """ACS minted (or staff adopted) the voucher."""
         return bool(shipment.voucher_no)
 
-    def has_live_voucher(self, shipment: Any) -> bool:
-        """A voucher ACS minted (or staff adopted) that nobody canceled, or
-        a request for one that may have reached ACS: a mint claim is out, or
-        its outcome is unknown (``AcsMintClaims``). A request the voucher
-        hold keeps from ACS holds no claim and was never sent.
+    def voucher(self, shipment: Any) -> Voucher | None:
+        """The voucher ACS minted (or staff adopted), else the request for
+        one that may have reached ACS: a mint claim is out, or its outcome is
+        unknown (``AcsMintClaims``). A claim past its time is unknown too: its
+        worker stopped. A request the voucher hold keeps from ACS holds no
+        claim and was never sent.
 
         A cancel leaves ``voucher_no`` on the row, so it ends the voucher
         and not a request: canceled before staff resolved a lost request,
@@ -215,13 +218,31 @@ class AcsCarrier(ShippingCarrierInterface):
         for the address it was sent with (a late answer saves it), until
         staff adopt it, request again or close the check
         (``AcsVoucherRepairs``)."""
-        request_outstanding = (
-            shipment.voucher_request_unknown_at is not None
-            or (shipment.metadata or {}).get("mint_started_at") is not None
-        )
-        if shipment.shipment_state == AcsShipmentState.CANCELED:
-            return request_outstanding
-        return bool(shipment.voucher_no) or request_outstanding
+        canceled = shipment.shipment_state == AcsShipmentState.CANCELED
+        if shipment.voucher_no and not canceled:
+            return Voucher(VoucherState.ISSUED, shipment.voucher_no)
+        metadata = shipment.metadata or {}
+        claim = metadata.get("mint_started_at")
+        if shipment.voucher_request_unknown_at is not None or (
+            claim is not None
+            and AcsMintClaims._claim_in_flight(metadata, "mint_started_at")
+            is None
+        ):
+            return Voucher(VoucherState.UNKNOWN)
+        if claim is not None:
+            return Voucher(VoucherState.REQUESTED)
+        if shipment.voucher_no:
+            return Voucher(VoucherState.CANCELED, shipment.voucher_no)
+        return None
+
+    def canceled_numbers(self, shipment: Any) -> frozenset[str]:
+        numbers = set((shipment.metadata or {}).get("previous_vouchers", []))
+        if (
+            shipment.voucher_no
+            and shipment.shipment_state == AcsShipmentState.CANCELED
+        ):
+            numbers.add(shipment.voucher_no)
+        return frozenset(numbers)
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The station's address, only from the catalogue row of the exact

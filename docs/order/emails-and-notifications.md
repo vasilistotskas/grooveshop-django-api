@@ -230,7 +230,9 @@ product in the worker's language. Do not prefetch `items` in the task.
 
 **The "your order has shipped" email is honest about timing.** It only
 goes out once the order is *genuinely in transit* — `status == SHIPPED`
-**and** a tracking number is present — never at voucher-mint. The
+**and** a courier and a tracking number are present, the number not
+of a canceled voucher (`order.tasks.shipping_email.has_tracking_to_send`: a cancel leaves
+its number on the order) — never at voucher-mint. The
 courier voucher mints during checkout (COD) or payment-success (online),
 which sets the tracking number while the order is still PROCESSING; the
 parcel only becomes SHIPPED later, when the carrier reports it moving
@@ -239,7 +241,8 @@ therefore dispatched from **two** events and self-gates on both
 conditions: `order_shipment_dispatched` (tracking lands) and the
 `order_status_changed`→SHIPPED transition. Whichever fires first finds
 the other condition unmet and returns a no-op `True` *without* reserving
-the `shipping_notification_email_sent` flag; the second one sends. This
+the `shipping_notification_email_sent` flag; the second one sends. A retry
+that sends nothing (canceled voucher, given up) gives the flag back. This
 also covers the admin who attaches tracking after flipping to SHIPPED
 (or vice-versa). PROCESSING is never a customer email/toast — the
 order-received (offline) / payment-confirmed (online) notification
@@ -297,8 +300,8 @@ emails / toasts within ms:
    `maybe_advance_to_completed(silent_for_customer=True)` → COMPLETED.
 2. `handle_payment_succeeded` → PENDING → PROCESSING (then the
    confirmation, `OrderLifecycleService.confirm`, covers the same ground).
-3. `order.lifecycle.tracking.add_tracking_info` admin path → PENDING → PROCESSING →
-   SHIPPED.
+3. `order.lifecycle.tracking.advance_to_shipped` ("Ship" on the order's page,
+   `add_tracking_info`) → PENDING → PROCESSING → SHIPPED.
 
 `OrderLifecycleService.suppress_customer_status_notifications(order, status)`
 pre-stamps two metadata flags:

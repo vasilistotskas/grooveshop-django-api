@@ -88,7 +88,7 @@ and answers `{count, results}`.
 | `list_brands` | the same | `id`, `name`. |
 | `list_vat_rates` | the same | `id`, `value` (percent). |
 | `get_product` | the same | Texts, ids (`category`, `brand`, `tags`, `vat`), `sku`, `slug`, `gtin`, `mpn`, `price` (before VAT), `discountPercent`, `finalPrice` (with VAT and the discount), `effectivePrice` (an automatic promotion included; null until computed), `stock`, `active`, `imagePaths`. Never the cost price (`product.manage_cost_price` is the owner's). A deleted product is a 400 on `product`. |
-| `get_order_next_statuses` | `admin:orders:read`, `order.view_order` | `status` and `nextStatuses`: the moves `ALLOWED_TRANSITIONS` (`order.lifecycle.service`) admits, kept to processing, shipped, delivered and completed. |
+| `get_order_next_statuses` | `admin:orders:read`, `order.view_order` | `status` and `nextStatuses`: the moves `ALLOWED_TRANSITIONS` (`order.lifecycle.service`) admits, kept to processing, shipped, delivered and completed (`order.lifecycle.next_steps.next_statuses`, which the order's admin page reads too). An order that has not left is offered none when its online payment went back in full, or was canceled with nothing collected (`Order.ships_nothing`). |
 | `list_promotions` | `admin:promotions:read`, `promotion.view_promotion`, `promotions` | Newest first: name, `state` (draft, scheduled, live or ended: `Promotion.state`), benefit, scope, window. |
 | `get_promotion` | the same | All of the above, the description, the products and categories it names and excludes (each list as `{ids, count}`, at most `STAFF_AGENT_LIST_LIMIT` ids, deleted products left out), its conditions and limits, and the newest coupon codes no customer is named on (at most `STAFF_AGENT_LIST_LIMIT`, with `codeCount`). A personal code is only counted (`personalCodeCount`). |
 
@@ -165,8 +165,8 @@ Both are tier C: they reach the customer.
 
 | Action | What it does |
 |---|---|
-| `set_order_status` | Forward only: processing, shipped, delivered, completed, through `OrderLifecycleService.update_order_status`. A move the order's status does not allow is 409 `invalid_status_transition` and names the allowed ones. Canceling, returning and refunding stay in the admin (money, stock, return documents, loyalty points). |
-| `add_tracking` | `trackingNumber` and `shippingCarrier`, through `add_tracking_info`, which also moves a processing order to shipped. Only an order in processing or shipped (409 `order_not_ready_for_tracking`: a pending one may still be waiting for its card payment), and never one with a live courier voucher from this platform (409 `order_has_voucher`). |
+| `set_order_status` | Forward only: processing, shipped, delivered, completed, through `OrderLifecycleService.update_order_status`. A move the order's status does not allow is 409 `invalid_status_transition` and names the allowed ones, as is preparing or shipping an order that is not to be sent (`Order.ships_nothing`: its online payment went back in full, or was canceled with nothing collected). Canceling, returning and refunding stay in the admin (money, stock, return documents, loyalty points). |
+| `add_tracking` | `trackingNumber` and `shippingCarrier`, through `add_tracking_info`, which also moves a processing order to shipped. Only an order in processing or shipped (409 `order_not_ready_for_tracking`: a pending one may still be waiting for its card payment), not a processing one that is not to be sent (409 `invalid_status_transition`, as above), never the number of a canceled voucher of the order (409 `canceled_voucher_number`), and never one with a live courier voucher from this platform (409 `order_has_voucher`). |
 
 The proposal's page says what is known of the payment, for every move: an
 unpaid or refunded order moves as a paid one does. The payment status is part

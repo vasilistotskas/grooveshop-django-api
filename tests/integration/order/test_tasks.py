@@ -26,11 +26,13 @@ from order.tasks.email import (
     send_admin_new_order_email,
     send_order_confirmation_email,
     send_order_status_update_email,
-    send_shipping_notification_email,
 )
 from order.tasks.receipts import (
     generate_order_invoice,
     send_invoice_email,
+)
+from order.tasks.shipping_email import (
+    send_shipping_notification_email,
 )
 from pay_way.factories import PayWayFactory
 from tests.utils.dispatch import assert_published_once
@@ -615,7 +617,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         mock_email_instance.send.assert_called_once()
         self.assertTrue(mock_log_note.called)
 
-    @patch("order.tasks.email.logger.warning")
+    @patch("order.tasks.shipping_email.logger.warning")
     def test_send_shipping_notification_email_shipped_without_tracking_defers(
         self, mock_logger
     ):
@@ -641,7 +643,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             "shipping_notification_email_sent", self.order.metadata or {}
         )
 
-    @patch("order.tasks.email.logger.debug")
+    @patch("order.tasks.shipping_email.logger.debug")
     def test_send_shipping_notification_email_not_shipped_defers(
         self, mock_logger
     ):
@@ -661,7 +663,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             "shipping_notification_email_sent", self.order.metadata or {}
         )
 
-    @patch("order.tasks.email.logger.error")
+    @patch("order.tasks.shipping_email.logger.error")
     def test_send_shipping_notification_email_order_not_found(
         self, mock_logger
     ):

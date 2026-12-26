@@ -718,6 +718,49 @@ class TestAtTheSameMoment:
         assert failures == []
         assert seen == [TASK]
 
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("name", EMAILS)
+    @pytest.mark.parametrize("outcome", ["sent", "failed"])
+    def test_the_connection_breaks_as_the_line_is_written(self, name, outcome):
+        """The mark is rolled back with the line, and both are written on the
+        second try."""
+        email = EMAILS[name]()
+        mail.outbox.clear()
+        OrderHistory.objects.filter(order=email.order).delete()
+        broken: list[int] = []
+        failures: list[BaseException] = []
+        log_note = OrderHistory.log_note
+
+        def end_the_session(pid: int) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_terminate_backend(%s, 5000)", [pid])
+
+        def broken_once(*args: Any, **details: Any) -> Any:
+            if not broken:
+                broken.append(connection.connection.info.backend_pid)
+                in_thread(partial(end_the_session, broken[0]), failures).finish(
+                    10
+                )
+            return log_note(*args, **details)
+
+        with patch.object(OrderHistory, "log_note", broken_once):
+            if outcome == "sent":
+                assert email.run() is True
+            else:
+                _fails(email, _refusal(), SMTPRecipientsRefused)
+
+        assert (len(broken), failures) == (1, [])
+        assert [
+            row.new_value["status"]
+            for row in OrderHistory.objects.filter(
+                order=email.order, new_value__has_key=NOTE_OF_EMAIL
+            )
+        ] == [outcome]
+        assert email.state() is (SENT if outcome == "sent" else None)
+
+        assert email.run(OTHER) is True
+        assert _sent_to() == [ADDRESS]
+
     @staticmethod
     def _run_together(email: Email, task_ids: list[str]) -> list[Any]:
         barrier = threading.Barrier(len(task_ids))

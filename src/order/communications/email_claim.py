@@ -438,7 +438,9 @@ class EmailClaim:
     ) -> None:
         """Add the line to the history of *order*, which is locked. It records
         a send and never decides one: one that cannot be written is logged, like
-        an ``EmailLog`` row, and the mark stands."""
+        an ``EmailLog`` row, and the mark stands. When the connection broke the
+        mark goes with the line, so that is raised, for the second try
+        (:meth:`_twice`)."""
         recipient = self.delivery.recipient if self.delivery else None
         if order.personal_data_erased_at is not None:
             to = REDACTED
@@ -465,6 +467,8 @@ class EmailClaim:
                     },
                 )
         except Exception:
+            if transaction.get_rollback():
+                raise
             logger.exception(
                 "The order's history has no line of the %s", self.about
             )
@@ -473,7 +477,8 @@ class EmailClaim:
         """How a try that raised *error* ends: with a retry, or, when none
         follows, with the email given back. Returns what the task returns."""
         if self.sent:
-            # The customer has the message. What failed after it must not send them a second one.
+            # The customer has the message. What failed after it must not send
+            # them a second one.
             logger.error(
                 "The %s was sent, but the bookkeeping after it failed: %s",
                 self.about,

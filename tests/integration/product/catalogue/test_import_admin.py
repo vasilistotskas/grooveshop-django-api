@@ -179,9 +179,8 @@ class TestThePreview:
         content = csv_file(["sku", "net_quantity"], ["mug", "0,5"])
 
         # In Greek: a number left as it is stored has a point.
-        response = as_admin.get(
-            page(uploaded(owner, content)), headers={"accept-language": "el"}
-        )
+        with translation.override("el"):
+            response = as_admin.get(page(uploaded(owner, content)))
 
         assert "<del>1,488</del> → <ins" in text(response)
         assert ">0,5</ins>" in text(response)

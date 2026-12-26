@@ -12,6 +12,7 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.admin.models import LogEntry
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
 from django.utils.translation import override
@@ -21,6 +22,7 @@ from measurement.measures import Weight
 
 from admin.older_page import (
     FILE_MOVED,
+    FILES_AGAIN,
     MOVED,
     NOT_KNOWN,
     ROW_GONE,
@@ -33,6 +35,7 @@ from country.factories import CountryFactory
 from pay_way.factories import PayWayFactory
 from pay_way.models import PayWay
 from product.factories.category import ProductCategoryFactory
+from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.highlight import ProductHighlight
 from product.models.product import Product
@@ -391,6 +394,118 @@ def test_a_plain_text_is_shown_back_escaped(client, product):
     assert "<b>x</b>" not in page
 
 
+# --- Boxes that say one thing together ----------------------------------------
+
+
+@pytest.fixture
+def bottle(product):
+    product.net_quantity = Decimal(750)
+    product.net_quantity_unit = "l"
+    product.save()
+    return product
+
+
+def _quantity(product) -> tuple[Decimal | None, str]:
+    product.refresh_from_db()
+    return product.net_quantity, product.net_quantity_unit
+
+
+def _colleague_sets(product, **values) -> None:
+    Product.objects.filter(pk=product.pk).update(**values)
+
+
+def test_a_quantity_and_its_unit_are_one_value(client, bottle):
+    """750 litres is wrong. One corrects the unit, the other the quantity."""
+    posts = _open(client, bottle)
+    _colleague_sets(bottle, net_quantity_unit="ml")
+
+    refused = _save(client, bottle, posts, net_quantity="0.75")
+
+    assert _errors(refused) == {
+        "net_quantity": [
+            MOVED % {"typed": "0.75 Litre (L)", "now": "750 Millilitre (ml)"}
+        ]
+    }
+    assert _quantity(bottle) == (750, "ml")
+    again = browser_posts(refused)
+    assert again["net_quantity"] == ["750"]
+    assert again["net_quantity_unit"] == ["ml"]
+    assert _save(client, bottle, again).status_code == 302
+    assert _quantity(bottle) == (750, "ml")
+
+
+def test_a_unit_changed_beside_a_quantity_that_moved(client, bottle):
+    posts = _open(client, bottle)
+    _colleague_sets(bottle, net_quantity=Decimal("0.75"))
+
+    refused = _save(client, bottle, posts, net_quantity_unit="ml")
+
+    assert _errors(refused) == {
+        "net_quantity_unit": [
+            MOVED % {"typed": "750 Millilitre (ml)", "now": "0.75 Litre (L)"}
+        ]
+    }
+    assert _quantity(bottle) == (Decimal("0.75"), "l")
+
+
+def test_both_boxes_changed_by_both_are_refused_once(client, bottle):
+    posts = _open(client, bottle)
+    _colleague_sets(bottle, net_quantity=Decimal(70), net_quantity_unit="ml")
+
+    refused = _save(
+        client, bottle, posts, net_quantity="0.7", net_quantity_unit="kg"
+    )
+
+    assert _errors(refused) == {
+        "net_quantity": [
+            MOVED % {"typed": "0.7 Kilogram (kg)", "now": "70 Millilitre (ml)"}
+        ]
+    }
+
+
+def test_a_quantity_nobody_else_touched_is_saved_at_once(client, bottle):
+    """Twice, as the second of two clicks finds its own values there."""
+    posts = _open(client, bottle)
+    typed = {"net_quantity": "750", "net_quantity_unit": "ml"}
+
+    assert _save(client, bottle, posts, **typed).status_code == 302
+    assert _save(client, bottle, posts, **typed).status_code == 302
+
+    assert _quantity(bottle) == (750, "ml")
+
+
+def test_a_quantity_nobody_edited_here_keeps_both_boxes(client, bottle):
+    posts = _open(client, bottle)
+    _colleague_sets(bottle, net_quantity_unit="ml")
+
+    assert _save(client, bottle, posts, gtin="").status_code == 302
+
+    assert _quantity(bottle) == (750, "ml")
+
+
+def test_what_a_promotion_gives_is_one_value(client):
+    """Ten percent, or ten euros."""
+    promotion = PromotionFactory(
+        is_active=False, benefit_type="PERCENTAGE", benefit_value=Decimal(10)
+    )
+    posts = _open(client, promotion)
+    type(promotion).objects.filter(pk=promotion.pk).update(
+        benefit_type="FIXED_AMOUNT"
+    )
+
+    refused = _save(client, promotion, posts, benefit_value="50")
+
+    assert _errors(refused) == {
+        "benefit_value": [
+            MOVED
+            % {
+                "typed": "Percentage off 50",
+                "now": "Fixed amount off 10.00",
+            }
+        ]
+    }
+
+
 # --- Several choices, and rows ----------------------------------------------
 
 
@@ -576,6 +691,31 @@ def test_deleting_a_row_a_colleague_rewrote_is_asked_about_once(
     assert _texts(product) == ["Three"]
 
 
+def test_a_photo_for_a_row_a_colleague_deleted_is_not_lost_unsaid(
+    client, product
+):
+    image = ProductImageFactory(product=product, is_main=False)
+    posts = _open(client, product)
+    at = _row_of(posts, "images", image.pk)
+    image.delete()
+
+    refused = client.post(
+        _page_of(product),
+        {**posts, f"{at}-image": SimpleUploadedFile("new.png", b"a photo")},
+    )
+
+    assert refused.status_code == 200
+    [rows] = [
+        inline.formset
+        for inline in refused.context["inline_admin_formsets"]
+        if inline.formset.prefix == "images"
+    ]
+    assert rows.initial_forms[0].non_field_errors() == [
+        str(ROW_GONE),
+        str(FILES_AGAIN),
+    ]
+
+
 # --- Files -------------------------------------------------------------------
 
 
@@ -592,6 +732,8 @@ def test_removing_a_picture_a_colleague_replaced_is_asked_about_once(client):
     assert pay_way.icon.name == "uploads/hers.png"
     again = browser_posts(refused)
     assert "icon-clear" not in again
+    # The page shows the picture there is, not a box without one.
+    assert "uploads/hers.png" in refused.content.decode()
 
     # Untouched it stays; ticked again, it is the new one that goes.
     assert _save(client, pay_way, again).status_code == 302

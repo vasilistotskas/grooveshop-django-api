@@ -14,7 +14,10 @@ from django.db import connection, transaction
 from django.test import Client
 from django.urls import reverse
 from django_tenants.utils import schema_context
+from rest_framework.test import APIClient
 
+from agent.actions.blog import update_draft_post
+from blog.enum import BlogPostLevel
 from blog.factories.post import BlogPostFactory
 from blog.factories.series import BlogSeriesFactory
 from blog.models.post import BlogPost
@@ -90,6 +93,54 @@ def test_the_page_waits_for_the_first_lock_without_its_row(
         assert saving.blocked_within(WAIT)
         # Raises at once when the page holds it.
         model._base_manager.select_for_update(nowait=True).get(pk=pk)
+    saving.finish(WAIT)
+
+    assert failures == []
+
+
+def _through_the_api(post: BlogPost) -> None:
+    client = APIClient()
+    client.force_authenticate(UserAccountFactory(admin=True))
+    response = client.patch(
+        reverse("blog-post-detail", args=[post.pk]),
+        {"featured": True},
+        format="json",
+    )
+    assert response.status_code == 200, response.content
+
+
+def _through_a_like(post: BlogPost) -> None:
+    client = APIClient()
+    client.force_authenticate(UserAccountFactory())
+    response = client.put(reverse("blog-post-like", args=[post.pk]))
+    assert response.status_code == 200, response.content
+
+
+def _through_an_ai_app(post: BlogPost) -> None:
+    update_draft_post(None, {"post": post, "level": BlogPostLevel.EASY})
+
+
+@pytest.mark.parametrize(
+    "save", [_through_the_api, _through_a_like, _through_an_ai_app]
+)
+def test_every_save_of_a_post_waits_for_its_series_without_the_post(save):
+    """As the page does: each writes the post, which places it in its
+    series."""
+    published = save is not _through_an_ai_app
+    series = BlogSeriesFactory()
+    post = BlogPostFactory(series=series, is_published=published)
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+
+    def run() -> None:
+        with schema_context(schema):
+            save(post)
+
+    with transaction.atomic():
+        _hold(BlogSeries, series.pk)
+        saving = in_thread(run, failures)
+        assert saving.blocked_within(WAIT), failures
+        BlogPost.objects.select_for_update(nowait=True).get(pk=post.pk)
     saving.finish(WAIT)
 
     assert failures == []

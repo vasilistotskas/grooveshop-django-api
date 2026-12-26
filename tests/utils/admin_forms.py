@@ -77,7 +77,12 @@ def browser_posts(response: HttpResponseBase) -> dict[str, list[str]]:
     page.feed(response.content.decode())
     return {
         name: [
-            "\r\n".join(value.removeprefix("\n").split("\n"))
+            "\r\n".join(
+                value.replace("\r\n", "\n")
+                .replace("\r", "\n")
+                .removeprefix("\n")
+                .split("\n")
+            )
             for value in values
         ]
         for name, values in page.posts.items()

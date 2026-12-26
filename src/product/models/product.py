@@ -591,6 +591,28 @@ class Product(
             service.record_spells([plan])
             service.tell_shoppers(plan, stored, move, update_fields)
 
+    def clean_fields(self, exclude=None) -> None:
+        """The cost price is judged here and not in ``clean``: a form leaves
+        it out for whoever may not see it, and cannot show its refusal."""
+        errors: dict[str, list[ValidationError]] = {}
+        try:
+            super().clean_fields(exclude=exclude)
+        except ValidationError as error:
+            errors = error.update_error_dict(errors)
+        if (
+            "cost_price" not in {*(exclude or ()), *errors}
+            and self.cost_price is not None
+            and self.cost_price.amount < 0
+        ):
+            errors["cost_price"] = [
+                ValidationError(
+                    _("Cost price cannot be negative."),
+                    code="cost_price_negative",
+                )
+            ]
+        if errors:
+            raise ValidationError(errors)
+
     def clean(self):
         super().clean()
         if self.has_no_identifiers and (self.gtin or self.mpn):
@@ -606,15 +628,6 @@ class Product(
                 {
                     "price": ValidationError(
                         _("Price cannot be negative."), code="price_negative"
-                    )
-                }
-            )
-        if self.cost_price is not None and self.cost_price.amount < 0:
-            raise ValidationError(
-                {
-                    "cost_price": ValidationError(
-                        _("Cost price cannot be negative."),
-                        code="cost_price_negative",
                     )
                 }
             )

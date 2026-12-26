@@ -665,11 +665,13 @@ class LockTests(PublishedPostTestCase):
         with CaptureQueriesContext(connection) as queries:
             proposals.apply(change.pk, self.approver)
 
-        locked_posts = [
-            query["sql"]
+        locked = [
+            table
             for query in queries.captured_queries
-            if 'FROM "blog_blogpost"' in query["sql"]
-            and "FOR UPDATE" in query["sql"]
+            if "FOR UPDATE" in query["sql"]
+            for table in ("blog_blogseries", "blog_blogpost")
+            if query["sql"].startswith(f'SELECT "{table}"')
         ]
-        # What is compared, and again what is written.
-        self.assertEqual(len(locked_posts), 2, locked_posts)
+        # What is compared, and again what is written; its series first, as
+        # every save of a post takes them.
+        self.assertEqual(locked, ["blog_blogseries", "blog_blogpost"] * 2)

@@ -6,7 +6,7 @@ from parler.forms import TranslatableModelForm
 from unfold.widgets import UnfoldBooleanSwitchWidget
 
 from core.forms.numbers import TypedDecimalField
-from product.models.product import Product
+from product.models.product import NET_QUANTITY_FIELDS, Product
 
 
 class ProductForm(TranslatableModelForm):
@@ -19,6 +19,8 @@ class ProductForm(TranslatableModelForm):
     ``ProductSavingMixin`` locks the row before the form reads it and writes
     the stock through ``StockManager``.
     """
+
+    judged_together = (NET_QUANTITY_FIELDS,)
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

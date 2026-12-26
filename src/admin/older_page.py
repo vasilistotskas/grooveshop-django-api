@@ -11,6 +11,8 @@ goes field by field:
 - one that was edited while the row moved too is refused. The box then shows
   the value of now and the message holds what was typed, so saving again
   without looking undoes nothing;
+- boxes that say one thing together, a quantity and its unit, are judged as
+  one: a form names them in ``judged_together``, a tuple of tuples of names;
 - one that moved to the value that was typed is saved: the second of two
   clicks on Save;
 - one the page did not show (a release added it since) keeps its value of now.
@@ -149,6 +151,10 @@ class OlderPageForm(forms.BaseModelForm):
         is_a_page = isinstance(self.data, QueryDict)
         #: Edited here and moved in the row: what was typed, by field.
         self._contested: dict[str, Posted] = {}
+        #: What the page posted in the boxes that are judged together, and
+        #: those of them that were edited here.
+        self._posted_together: dict[str, Posted] = {}
+        self._edited_together: set[str] = set()
         #: What the row holds is not what the page showed: the names of the
         #: boxes and files.
         self._moved: list[str] = []
@@ -164,9 +170,12 @@ class OlderPageForm(forms.BaseModelForm):
             and self._says is not None
             and not self._has_a_row()
         )
-        self._edits_a_gone_row = self._is_gone and any(
-            self._is_edited(bound, self._typed(self._now(bound)))
-            for bound in self._boxes()
+        self._edits_a_gone_row = self._is_gone and (
+            any(
+                self._is_edited(bound, self._typed(self._now(bound)))
+                for bound in self._boxes()
+            )
+            or self._brings_a_file()
         )
         if is_a_page and self._has_a_row():
             self._bring_up_to_date()
@@ -243,10 +252,19 @@ class OlderPageForm(forms.BaseModelForm):
         assert self._says is not None
         return self._says.get(name, digest) != digest
 
+    def _brings_a_file(self) -> bool:
+        return any(bound.html_name in self.files for bound in self._files())
+
+    def _groups(self) -> tuple[tuple[str, ...], ...]:
+        """The names a form declares: what this class has stands before the
+        form's own, so it is asked for past it."""
+        return getattr(super(), "judged_together", ())
+
     # --- The save ---------------------------------------------------------
 
     def _bring_up_to_date(self) -> None:
         """Have the page post what one opened now would, with its edits."""
+        together = {name for group in self._groups() for name in group}
         for bound in self._boxes():
             # A column whose default is a callable has Django's own hidden
             # copy of what the box showed, which ``shown`` replaces.
@@ -254,6 +272,12 @@ class OlderPageForm(forms.BaseModelForm):
             now = self._now(bound)
             typed = self._typed(now)
             digest = _digest(bound.field, now)
+            if bound.name in together:
+                self._posted_together[bound.name] = typed
+                if _digest(bound.field, typed) != digest and (
+                    self._says is None or self._is_edited(bound, typed)
+                ):
+                    self._edited_together.add(bound.name)
             if _digest(bound.field, typed) == digest:
                 self._untouched.add(bound.name)
             elif self._says is not None and not self._is_edited(bound, typed):
@@ -325,6 +349,10 @@ class OlderPageForm(forms.BaseModelForm):
             self.add_prefix(DELETION_FIELD_NAME)
         ):
             self.add_error(None, ValidationError(ROW_GONE, code="row_gone"))
+            if self._brings_a_file():
+                self.add_error(
+                    None, ValidationError(FILES_AGAIN, code="row_gone")
+                )
 
     def _clean_fields(self) -> None:
         super()._clean_fields()
@@ -334,21 +362,52 @@ class OlderPageForm(forms.BaseModelForm):
             self._ask_about_the_deletion()
             return
         for name in self._clears_another:
-            self._ask_about_the_file(self[name])
+            self.add_error(name, ValidationError(FILE_MOVED, code="moved"))
         files_too = bool(self.files)
-        for name, typed in self._contested.items():
-            bound = self[name]
-            now = self._now(bound)
-            if name in self.cleaned_data and self._holds_it_already(bound, now):
+        for names in self._to_judge():
+            boxes = [self[name] for name in names]
+            edited = [box for box in boxes if self._is_an_edit(box)]
+            if not edited:
                 continue
-            # The box's own refusal, of a text that is no number say, would
-            # leave out that the value moved.
-            self.errors.pop(name, None)
-            self.add_error(
-                name, self._refusal(bound, typed, now, files_too=files_too)
-            )
+            refusal = self._refusal(boxes, files_too=files_too)
             files_too = False  # said once
-            self._post(now)
+            for box in boxes:
+                # The box's own refusal, of a text that is no number say,
+                # would leave out that the value moved.
+                self.errors.pop(box.name, None)
+                self.cleaned_data.pop(box.name, None)
+                self._post(self._now(box))
+            self.add_error(edited[0].name, refusal)
+
+    def _to_judge(self) -> Iterator[tuple[str, ...]]:
+        """The boxes both sides may have changed, those that say one thing
+        together as one."""
+        alone = dict.fromkeys(self._contested)
+        for group in self._groups():
+            names = tuple(
+                name for name in group if name in self._posted_together
+            )
+            for name in names:
+                alone.pop(name, None)
+            if any(self._is_behind(self[name]) for name in names):
+                yield names
+        for name in alone:
+            yield (name,)
+
+    def _is_behind(self, bound: forms.BoundField) -> bool:
+        """Whether the page posted another value than the row moved to."""
+        return bound.name in self._moved and _digest(
+            bound.field, self._posted_together[bound.name]
+        ) != _digest(bound.field, self._now(bound))
+
+    def _is_an_edit(self, bound: forms.BoundField) -> bool:
+        """Whether it was edited here to what the row does not hold."""
+        name = bound.name
+        if name not in self._contested and name not in self._edited_together:
+            return False
+        return name not in self.cleaned_data or not self._holds_it_already(
+            bound, self._now(bound)
+        )
 
     def _ask_about_the_deletion(self) -> None:
         for name in self._contested:
@@ -360,12 +419,6 @@ class OlderPageForm(forms.BaseModelForm):
         self.add_error(
             None, ValidationError(ROW_MOVED % {"what": what}, code="moved")
         )
-
-    def _ask_about_the_file(self, bound: forms.BoundField) -> None:
-        widget = bound.field.widget
-        assert isinstance(widget, forms.ClearableFileInput)
-        self._own_data().pop(widget.clear_checkbox_name(bound.html_name))
-        self.add_error(bound.name, ValidationError(FILE_MOVED, code="moved"))
 
     def _holds_it_already(self, bound: forms.BoundField, now: Posted) -> bool:
         """Whether the row holds what was typed, as the form reads it (``12``
@@ -379,16 +432,13 @@ class OlderPageForm(forms.BaseModelForm):
         )
 
     def _refusal(
-        self,
-        bound: forms.BoundField,
-        typed: Posted,
-        now: Posted,
-        *,
-        files_too: bool,
+        self, boxes: list[forms.BoundField], *, files_too: bool
     ) -> ValidationError:
-        wrote, holds = _in_words(bound, typed), _in_words(bound, now)
+        posted = self._contested | self._posted_together
+        wrote = _all_in_words((box, posted[box.name]) for box in boxes)
+        holds = _all_in_words((box, self._now(box)) for box in boxes)
         messages: list[Any]
-        if _is_rich(bound.field):
+        if any(_is_rich(box.field) for box in boxes):
             messages = [_to_copy(rich=sanitize_html(wrote))]
         elif len(wrote) > QUOTED or len(holds) > QUOTED:
             messages = [_to_copy(text=wrote)]
@@ -496,6 +546,13 @@ def _plain(field: forms.Field, value: str) -> str:
 
 def _is_rich(field: forms.Field) -> bool:
     return isinstance(field.widget, TinyMCE)
+
+
+def _all_in_words(boxes: Iterable[tuple[forms.BoundField, Posted]]) -> str:
+    """What the boxes say together, the empty ones left out."""
+    empty = gettext("empty")
+    said = [_in_words(bound, posted) for bound, posted in boxes]
+    return " ".join(words for words in said if words != empty) or empty
 
 
 def _in_words(bound: forms.BoundField, posted: Posted) -> str:

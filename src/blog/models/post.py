@@ -229,6 +229,26 @@ class BlogPost(
         """Remember the order this instance was read or saved with."""
         self._read_position = self.__dict__.get("series_position")
 
+    @staticmethod
+    def lock_series_of(pk: object, *joining: int) -> None:
+        """Lock the series the post *pk* is in, and those it is *joining*.
+
+        Called before the post itself is locked, by whoever will save it: the
+        series' page saves the series and then its posts, and
+        :meth:`place_in_series` locks the series of the post it saves. Taken
+        the other way round, two saves at once would wait for each other."""
+        series = (
+            BlogPost.objects.filter(pk=pk, series__isnull=False)
+            .order_by()
+            .values("series_id")
+        )
+        list(
+            BlogSeries.objects.select_for_update()
+            .filter(models.Q(pk__in=series) | models.Q(pk__in=joining))
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+
     def place_in_series(self) -> None:
         """A post in a series has a place in it; a post outside one has none.
 

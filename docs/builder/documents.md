@@ -295,6 +295,9 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
 - translations: `unknown_locale`, `unknown_node`, `untranslatable_setting`,
   `unknown_setting`, `invalid_i18n`.
 
+A release checks a page's forms too, which a save does not:
+[`forms.md`](forms.md), "What stops a release".
+
 Placement: a top-level section of a `group:<name>` document must name that
 group in `groups`; the theme takes sections naming `theme`; in a
 `template:<name>` or `page:` document a block with `templates` must list the

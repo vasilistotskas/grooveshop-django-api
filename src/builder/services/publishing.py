@@ -20,6 +20,7 @@ from django.utils.translation import gettext as _
 
 from builder import page_text, references, storefront, validation
 from builder.errors import DocumentInvalid, Issue, NotFoundError
+from builder.forms import form_issues
 from builder.models import (
     BuilderDocument,
     BuilderRelease,
@@ -340,8 +341,9 @@ def publish_version(
     The version was valid when it was made (a checkpoint is validated, a
     published one was released), and the storefront upgrades old blocks
     when it renders, so it is not checked against the catalogue again; its
-    references are, as for any publish, and so is its page's anchor
-    (``review.anchor_refusals``)."""
+    references are, as for any publish, and so are its forms, which a
+    checkpoint may hold unfinished (``forms.form_issues``), and its page's
+    anchor (``review.anchor_refusals``)."""
     require_permission(user, PUBLISH_PERMISSION)
     # A version never changes: what it names, and so whether the catalogue
     # is needed, is known before the lock.
@@ -375,7 +377,10 @@ def publish_version(
             )
         problems = [
             replace(issue, document=key)
-            for issue in validation.check_references(version.refs, catalogue)
+            for issue in (
+                *validation.check_references(version.refs, catalogue),
+                *form_issues(version.data),
+            )
         ] + anchor_refusals(anchored_versions({key: version.pk}), catalogue)
         if problems:
             raise DocumentInvalid(problems)

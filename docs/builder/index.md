@@ -23,6 +23,7 @@ the file for what you are changing. The headings keep their names.
 |---|---|
 | [`documents.md`](documents.md) | the model, a document, the storefront's catalogue, a page's anchor (its working part), what a save checks, translations, references, the theme's contrast, typed data props, and what purges a page when a record changes |
 | [`icons.md`](icons.md) | the icon names a block's setting may hold (`iconSets`), what a page keeps, a blog category's icon |
+| [`forms.md`](forms.md) | the forms a store makes: the blocks and settings Django reads (the contract with the storefront), what stops a release, sending an answer and its refusals, what is kept |
 | [`publishing.md`](publishing.md) | writes, what a release moves, the API and its declared refusals, the live preview, the editor's link pickers, share-preview links, presence, the feature switches, scheduled publishing |
 | [`media.md`](media.md) | the media library, importing an image the store already shows, resolving media for a draft, a rewrite in place and the way back |
 | [`brand-guide.md`](brand-guide.md) | the store's brand guide (tone, form of address, never-translate terms), its caps, staff API, history, restore and AI-app rules |

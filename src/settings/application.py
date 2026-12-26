@@ -164,6 +164,9 @@ TENANT_APPS = [
     # The storefront page builder: versioned documents, releases and the
     # staff API (the block catalogue is the storefront's, ``builder.storefront``)
     "builder",
+    # What visitors answered to the forms of those pages
+    # (``docs/builder/forms.md``)
+    "forms",
     # Agent surface (OIDC-bearer API over tenant-schema data, and the
     # order events owed to the agent gateway — per-store, like the orders)
     "agent",

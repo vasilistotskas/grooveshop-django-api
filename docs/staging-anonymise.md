@@ -122,7 +122,8 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   `STAGING_DOMAIN_SUFFIXES`. The label is `staging` with optional hyphenated
   parts around it (`staging`, `<name>-staging`, `staging-<name>`), matched whole, never as a
   substring.
-- **Deleted**: sessions, Knox tokens, MFA and WebAuthn authenticators, social
+- **Deleted**: the answers to the forms of a store's pages (a store asks what
+  it likes, so no rule can tell a name from a colour), sessions, Knox tokens, MFA and WebAuthn authenticators, social
   accounts and tokens, e-mail confirmations, OIDC tokens, GDPR export rows,
   search queries, notifications, stock reservations, admin log entries, the email log, its provider
   events and the suppression list (hashes under the production key),

@@ -13,6 +13,7 @@ from django.db.models import Q
 from cart.models.checkout_visit import CheckoutVisit, ReminderConsent
 from contact.models import Contact
 from emails import optout
+from forms.models import FormAnswer
 from order.models.order import Order
 from product.models.alert import ProductAlert
 from user.models.subscription import UserSubscription
@@ -106,6 +107,16 @@ def subject_contact_messages(user):
     if match is None:
         return Contact.objects.none()
     return Contact.objects.filter(match)
+
+
+def subject_form_answers(user):
+    """The answers ``user`` sent to the forms of the store's pages: signed in,
+    or with a verified address in the form's email field."""
+    own = Q(user=user)
+    match = verified_email_match(user)
+    if match is None:
+        return FormAnswer.objects.filter(own)
+    return FormAnswer.objects.filter(own | (Q(user__isnull=True) & match))
 
 
 def subject_subscriptions(user):

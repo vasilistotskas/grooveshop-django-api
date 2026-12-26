@@ -57,6 +57,9 @@ REST_FRAMEWORK = {
         # apply on top.
         "contact": None if DEBUG else "5/minute",
         "feedback": None if DEBUG else "5/minute",
+        # A form a store made in the page builder. A refused answer counts
+        # too, so there is room to correct a field.
+        "form_answer": None if DEBUG else "10/minute",
         # The anonymous newsletter form. Each accepted request can send
         # an email to an arbitrary address, so it is budgeted like the
         # contact form (the confirmation resend also has its own

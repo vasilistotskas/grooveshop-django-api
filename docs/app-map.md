@@ -504,6 +504,13 @@ It serves the staff API and the public read of the current release
 `src/builder/services/` and `src/builder/brand_guide.py`. The block
 catalogue is the storefront's. Read `docs/builder/index.md`.
 
+### `forms/`
+
+`FormAnswer`: what visitors answered to the forms a store makes in the page
+builder. A form itself is part of a page's document
+(`src/builder/forms.py` reads it); `src/forms/answering.py` checks an answer
+against the released page and is the only writer. Read `docs/builder/forms.md`.
+
 ### `recommendation/`
 
 `RecommendationSlot`, `RecommendationCandidate` and `RecommendationEvent`;

@@ -596,6 +596,9 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # Names of production's files (a customer's photo among them), and since
     # when they are unreferenced there: staging counts its own grace period.
     "core.UnreferencedFile": Delete(),
+    # A store asks what it likes in its forms, so no rule can say which of
+    # the answers are a name and which a colour.
+    "forms.FormAnswer": Delete(),
     # A share-preview link is a bearer credential to unpublished pages.
     "builder.BuilderPreviewLink": Delete(),
 }

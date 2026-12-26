@@ -72,6 +72,9 @@ FAIL_OPEN = {
     "GatewayAnonThrottle",
     "ContactCreateThrottle",
     "FeedbackCreateThrottle",
+    # A form of a store's page: messages to the store, like the two above.
+    # The table counts what one form and one store take (forms.answering).
+    "FormAnswerThrottle",
     "CartMutationThrottle",
     "CartMutationAnonThrottle",
     # The checkout quote is a read: a shopper keeps seeing a total

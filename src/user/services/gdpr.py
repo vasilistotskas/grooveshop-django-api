@@ -83,6 +83,7 @@ from user.services.subject_records import (
     guest_subscriptions,
     subject_checkout_visits,
     subject_contact_messages,
+    subject_form_answers,
     subject_orders,
     subject_product_alerts,
     subject_reminder_consents,
@@ -389,6 +390,22 @@ def compile_user_data(user) -> dict[str, Any]:
         for c in subject_contact_messages(user)
     ]
 
+    form_answers = [
+        {
+            "id": answer.id,
+            "form": answer.form_name,
+            "purpose": answer.purpose,
+            "page": answer.path,
+            "language": answer.locale,
+            "answers": [
+                {"question": each["label"], "answer": each["value"]}
+                for each in answer.answers
+            ],
+            "created_at": _iso(answer.created_at),
+        }
+        for answer in subject_form_answers(user)
+    ]
+
     loyalty: dict[str, Any] = {
         "transactions": [
             {
@@ -501,6 +518,7 @@ def compile_user_data(user) -> dict[str, Any]:
         ),
         "product_alerts": product_alerts,
         "contact_messages": contact_messages,
+        "form_answers": form_answers,
         "loyalty": loyalty,
         "search_history": search_history,
         "cart": cart,
@@ -813,6 +831,10 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # ``contact.signals.delete_attachment_file`` has their bytes removed once
     # this commits.
     counts["contact_messages"] = subject_contact_messages(user).delete()[0]
+
+    # The answers to the forms of the store's pages: the account's own, which
+    # a plain delete of it only unlinks, and those with a verified address.
+    counts["form_answers"] = subject_form_answers(user).delete()[0]
 
     # The account's own subscriptions cascade with the user row; guest
     # newsletter rows made with one of its verified addresses do not,

@@ -3,6 +3,14 @@
 
 
 
+## v3.371.0 (2026-12-26)
+
+### Features
+
+* feat(builder): a save refuses an icon that does not exist (#1443)
+
+An icon setting is held to the names the storefront's catalogue lists, whole, on every path that validates a page, and the refusal suggests near ones. What a page holds already stays. The catalogue with every icon is pinned. Closes #1442. ([`9a414bf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9a414bfd7df2c281312ea5891bc68e48ba151f32))
+
 ## v3.370.3 (2026-12-26)
 
 ### Bug fixes

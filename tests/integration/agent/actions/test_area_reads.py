@@ -22,7 +22,7 @@ from rest_framework import status
 from agent.staff import STAFF_SCOPE_PERMISSIONS
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.tag import BlogTagFactory
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from product.factories.brand import BrandFactory
 from product.factories.category import ProductCategoryFactory
@@ -298,7 +298,13 @@ class OrderTests(AreaReadTestCase):
             (OrderStatus.RETURNED, []),
             (OrderStatus.CANCELED, []),
         ):
-            order = OrderFactory(status=current, num_order_items=0)
+            # A random payment status may say the store keeps nothing of an
+            # online payment, and such a pending order goes nowhere.
+            order = OrderFactory(
+                status=current,
+                payment_status=PaymentStatus.PENDING,
+                num_order_items=0,
+            )
 
             result = self._read("get_order_next_statuses", order=order.pk)
 

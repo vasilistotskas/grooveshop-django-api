@@ -12,7 +12,8 @@ goes field by field:
   the value of now and the message holds what was typed, so saving again
   without looking undoes nothing;
 - boxes that say one thing together, a quantity and its unit, are judged as
-  one: a form names them in ``judged_together``, a tuple of tuples of names;
+  one: a form names them in ``judged_together``, a tuple of tuples of names,
+  and always shows them together;
 - one that moved to the value that was typed is saved: the second of two
   clicks on Save;
 - one the page did not show (a release added it since) keeps its value of now.

@@ -1958,12 +1958,11 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "MYDATA_REQUEST_TIMEOUT_SECONDS",
         "type": "int",
         "value": 30,
-        "validator": "core.setting_validators.validate_whole_from_one_setting",
+        "validator": "order.setting_validators.validate_request_timeout_setting",
         "subject": "platform",
         "label": _("Wait for an answer from AADE"),
         "help": _(
-            "How long the store waits for AADE to answer, from 1 to 120. "
-            "With any other number no receipt is issued."
+            "How long the store waits for AADE to answer, from 1 to 120."
         ),
         "unit": "seconds",
     },

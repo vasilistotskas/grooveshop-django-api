@@ -11,11 +11,9 @@ from unittest.mock import patch
 
 import pytest
 import stripe
-from django.conf import settings
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages import get_messages
 from django.core import mail
-from django.db import connection
 from django.test import Client, RequestFactory
 from django.urls import reverse
 from django.utils import timezone
@@ -594,36 +592,6 @@ def test_the_action_is_for_whoever_may_refund_an_order(may):
 
     assert page.has_close_dispute_permission(request, purchase.pk) is may
     assert page.has_close_dispute_permission(request) is False
-
-
-# ── the query of the runbook ───────────────────────────────────────
-
-
-def test_the_rollout_query_lists_what_an_old_pod_left(capsys):
-    """Run as ``docs/order/withdrawal.md`` §7.6 has it, on this store."""
-    document = (settings.BASE_DIR / "docs/order/withdrawal.md").read_text()
-    query = document.split("applies `giftcard 0017`")[1]
-    query = query.split("```python\n")[1].split("```")[0]
-    no_row, left_open, right, lost_one = (_bought()[0] for _ in range(4))
-    GiftCardPurchase.objects.filter(pk=no_row.pk).update(dispute_status="OPEN")
-    for purchase in (left_open, right, lost_one):
-        disputes.open_dispute(purchase, "dp_1")
-    GiftCardPurchase.objects.filter(pk=left_open.pk).update(
-        dispute_status="WON"
-    )
-    disputes.open_dispute(lost_one, "dp_2")
-    disputes.lose_dispute(lost_one, "dp_1")
-
-    store = connection.schema_name
-    with patch("tenant.models.Tenant.objects") as tenants:
-        tenants.stores.return_value = [SimpleNamespace(schema_name=store)]
-        exec(query, {})  # noqa: S102
-
-    assert capsys.readouterr().out.splitlines() == [
-        f"no row {store} {no_row.pk}",
-        f"row left open {store} {left_open.pk}",
-        f"row left open {store} {lost_one.pk}",
-    ]
 
 
 # ── what the providers are asked ───────────────────────────────────

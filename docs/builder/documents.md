@@ -133,12 +133,15 @@ counts). `tests/unit/builder/test_real_catalogue.py` holds the pinned real
 catalogue to this: each `linkRefs` is exactly the settings its schema marks
 `x-builder-link`.
 
-The elements (`badge`, `separator`, `alert`, `avatar`) are blocks of kind
-`block` with no children and no parts, each starting at version 1, so no
-upgrade step is ported for them. A section places one by listing it in its
-`children.allowed`; a node of an element at the top level is `not_a_section`.
-Only `avatar` has `data`: `/src`, a media reference that renders empty when the
-asset is gone (so a publish refuses a missing one, like any reference).
+The elements (`badge`, `separator`, `alert`, `avatar` and the others the
+storefront generates from Nuxt UI) are blocks of kind `block`, each starting at
+version 1, so no upgrade step is ported for them. An `alert` takes up to three
+`button` children; `badge`, `separator` and `avatar` take none, and none of the
+four has a part. A section places an element by listing it in its
+`children.allowed`; a node of one at the top level is `not_a_section`. The four
+name a record only as a picture, `/src` of `avatar` and `/avatar/src` of the
+others: a media reference that renders empty when the asset is gone (so a
+publish refuses a missing one, like any reference).
 `tests/unit/builder/test_catalogue_elements.py` holds the pinned catalogues to
 this.
 

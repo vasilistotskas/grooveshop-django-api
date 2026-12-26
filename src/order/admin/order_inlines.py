@@ -124,6 +124,9 @@ class OrderHistoryInline(TabularInline):
 
     @admin.display(description=_("Description"))
     def description_display(self, obj):
+        # A note's row says only that there is one.
+        if obj.change_type == OrderHistory.OrderHistoryChangeType.NOTE:
+            return obj.new_value["note"]
         description = obj.safe_translation_getter(
             "description", any_language=True
         ) or _("No description")

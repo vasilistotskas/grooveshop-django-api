@@ -91,6 +91,13 @@ def is_paid_online(order: Order) -> bool:
     )
 
 
+def confirmation_type(order: Order) -> str:
+    """The key of the confirmation *order* is sent."""
+    return (
+        "order.payment_confirmed" if is_paid_online(order) else "order.received"
+    )
+
+
 # The translated rows an order email prints through the order:
 # ``{{ order.country }}``, the region, the pay way's name, its payment
 # instructions and its confirmation note.

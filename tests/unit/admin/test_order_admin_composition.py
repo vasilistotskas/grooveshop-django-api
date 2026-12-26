@@ -17,6 +17,7 @@ from django.contrib import admin as django_admin
 
 from order.admin.order import OrderAdmin
 from order.admin.order_displays import OrderDisplaysMixin
+from order.admin.order_email_again import OrderEmailAgainMixin
 from order.admin.order_fiscal_actions import OrderFiscalActionsMixin
 from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
@@ -25,6 +26,7 @@ from tests.unit.admin.test_actions_declare_permissions import _slot_entries
 
 MIXINS = (
     OrderDisplaysMixin,
+    OrderEmailAgainMixin,
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
     OrderFiscalActionsMixin,
@@ -90,6 +92,7 @@ def test_the_slots_name_actions(order_admin, slot):
 @pytest.mark.parametrize(
     "mixin",
     [
+        OrderEmailAgainMixin,
         OrderStatusActionsMixin,
         OrderPaymentActionsMixin,
         OrderFiscalActionsMixin,

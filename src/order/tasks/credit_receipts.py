@@ -391,14 +391,16 @@ def credit_email_mark(credit_id: int) -> OrderMark:
     max_retries=3,
     default_retry_delay=300,
 )
-def send_credit_email(self, credit_id: int) -> bool:
+def send_credit_email(self, credit_id: int, again: bool = False) -> bool:
     """Render a registered credit document's PDF and email it to the buyer,
-    once per credit (``order.communications.email_claim``).
+    once per credit (``order.communications.email_claim``), and once more each
+    time staff ask for it (*again*, ``order.communications.send_again``).
     """
 
     claim = EmailClaim(
         self,
         credit_email_mark(credit_id),
+        email_type="order.credit_issued",
         about=f"email of credit #{credit_id}",
     )
     try:
@@ -409,16 +411,19 @@ def send_credit_email(self, credit_id: int) -> bool:
         if not claim.take():
             return True
         # Rendered here, after the MARK landed, so the PDF carries it and
-        # AADE's QR; a retry re-renders from the same frozen figures.
-        render_credit_pdf(credit)
+        # AADE's QR. Only once: every later send carries the document the
+        # customer was given.
+        if not credit.has_document():
+            render_credit_pdf(credit)
         if not claim.settle(
-            receipt_tasks.send_document_email(credit, is_credit=True)
+            receipt_tasks.send_document_email(
+                credit, is_credit=True, again=again
+            )
         ):
             return True
-        OrderHistory.log_note(
-            order=order,
-            note=f"Credit receipt {credit.credit_number} emailed to "
-            f"{order.email}",
+        claim.note(
+            order,
+            f"Credit receipt {credit.credit_number} emailed to {order.email}",
         )
         return True
     except RetailCredit.DoesNotExist:

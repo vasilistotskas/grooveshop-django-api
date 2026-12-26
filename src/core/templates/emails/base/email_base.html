@@ -356,7 +356,7 @@
             </div>
 
             <!-- Main Content -->
-            <div class="email-body">
+            <div class="email-body">{% if again %}<div class="email-card"><p>{{ again }}</p></div>{% endif %}
                 {% block email_content %}
                 <!-- Email content goes here -->
                 {% endblock %}

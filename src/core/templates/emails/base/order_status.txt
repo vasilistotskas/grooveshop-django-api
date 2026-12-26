@@ -1,4 +1,6 @@
-{% load i18n %}{% blocktrans with first_name=order.first_name last_name=order.last_name %}Dear {{ first_name }} {{ last_name }},{% endblocktrans %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}{% blocktrans with first_name=order.first_name last_name=order.last_name %}Dear {{ first_name }} {{ last_name }},{% endblocktrans %}
 
 {% blocktrans with order_id=order.id %}Your order #{{ order_id }} has been updated.{% endblocktrans %}
 

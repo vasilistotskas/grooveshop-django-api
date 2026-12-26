@@ -91,7 +91,7 @@
 
 {% include "emails/base/_suggestions.html" %}
 
-<p class="mt-3">{% trans "We will notify you again once your order ships." %}</p>
+{% if not again %}<p class="mt-3">{% trans "We will notify you again once your order ships." %}</p>{% endif %}
 <p>{% trans "Thank you for shopping with us!" %}</p>
 
 {% include "emails/base/_contract_terms.html" %}

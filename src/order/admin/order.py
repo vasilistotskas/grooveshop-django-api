@@ -1,6 +1,7 @@
 """The order admin: its fieldsets, querysets, URLs and downloads, over the
 mixins that hold its displays and actions (``order_displays``,
-``order_next_step``, ``order_status_actions``, ``order_payment_actions``, ``order_fiscal_actions``,
+``order_next_step``, ``order_email_again``, ``order_status_actions``,
+``order_payment_actions``, ``order_fiscal_actions``,
 ``order_click_id_export``, all but the last on ``order_helpers``)."""
 
 from django.contrib import admin
@@ -21,6 +22,7 @@ from admin.filters import RelatedDropdownFilter
 from order.admin.forms import OrderChangeForm
 from order.admin.order_click_id_export import OrderClickIdExportMixin
 from order.admin.order_displays import CLICK_ID_FIELDS, OrderDisplaysMixin
+from order.admin.order_email_again import OrderEmailAgainMixin
 from order.admin.order_filters import (
     BooksFilter,
     ChargebackDecisionFilter,
@@ -90,6 +92,7 @@ TIMOLOGIO_FIELDS = (
 class OrderAdmin(
     OrderDisplaysMixin,
     OrderNextStepMixin,
+    OrderEmailAgainMixin,
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
     OrderFiscalActionsMixin,
@@ -433,6 +436,7 @@ class OrderAdmin(
         "restock_returned",
         "decide_chargeback",
         "download_shipping_voucher",
+        "send_email_again",
         {
             "title": _("Invoicing & myDATA"),
             "icon": "receipt_long",

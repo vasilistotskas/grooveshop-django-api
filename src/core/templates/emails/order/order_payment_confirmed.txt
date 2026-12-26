@@ -1,4 +1,6 @@
-{% load i18n %}{% trans "PAYMENT CONFIRMED" %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}{% trans "PAYMENT CONFIRMED" %}
 
 {% trans "Thank you! Your payment has been received and your order is now being processed." %}
 
@@ -32,8 +34,8 @@
 {% endif %}{% if order.loyalty_discount.amount > 0 %}{% trans "Loyalty discount" %}: -{{ order.loyalty_discount }}
 {% endif %}{% if order.gift_card_amount.amount > 0 %}{% trans "Gift card" %}: -{{ order.gift_card_amount }}
 {% endif %}{% trans "Total Paid" %}: {{ order.amount_due }}
-{% include "emails/base/_suggestions.txt" %}{% trans "We will notify you again once your order ships." %}
-
+{% include "emails/base/_suggestions.txt" %}{% if not again %}{% trans "We will notify you again once your order ships." %}
+{% endif %}
 {% include "emails/base/_contract_terms.txt" %}
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}

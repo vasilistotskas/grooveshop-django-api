@@ -176,7 +176,8 @@ the email log, until `EMAIL_LOG_RETENTION_DAYS` after the campaign ended.
    refund's reason), the stock log, the refund attempts, the ledger rows and
    staff's note on a withdrawal statement (`core.utils.redaction`). The
    values are the order's and each statement's name, reason and email (the
-   order's when it was sent, which may since have changed), longest first
+   order's when it was sent, which may since have changed) and every address
+   the order's emails went to, one staff corrected since included, longest first
    across all of them, so a name inside a reason goes with the reason. A copy
    cut at its column's length is matched by its start. The orders are locked
    first, so no statement or staff note is written between the read and the

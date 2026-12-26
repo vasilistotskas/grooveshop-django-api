@@ -1,9 +1,11 @@
-{% load i18n %}{% trans "YOUR ORDER HAS BEEN DELIVERED" %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}{% trans "YOUR ORDER HAS BEEN DELIVERED" %}
 
 {% blocktrans with order_id=order.id %}Great news! Your order #{{ order_id }} has been delivered.{% endblocktrans %}
 
 {% trans "DELIVERY INFORMATION" %}
-{% trans "Date" %}: {{ order.status_updated_at|date:"SHORT_DATETIME_FORMAT" }}
+{% trans "Date" %}: {{ reached_at|date:"SHORT_DATETIME_FORMAT" }}
 
 {% trans "DELIVERY ADDRESS" %}
 {{ order.first_name }} {{ order.last_name }}

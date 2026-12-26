@@ -1,4 +1,6 @@
-{% load i18n %}{% trans "YOUR ORDER HAS BEEN CANCELED" %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}{% trans "YOUR ORDER HAS BEEN CANCELED" %}
 
 {% blocktrans with order_id=order.id %}Your order #{{ order_id }} has been canceled as requested.{% endblocktrans %}
 

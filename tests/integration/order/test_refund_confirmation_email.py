@@ -199,7 +199,7 @@ class TestAFailedSend:
         refund = _refund(order, "30.00", "re_1")
 
         with patch(
-            "order.tasks.email.OrderHistory.log_note",
+            "order.communications.email_claim.OrderHistory.log_note",
             side_effect=RuntimeError("db"),
         ):
             assert send_refund_confirmation_email(refund.pk) is True

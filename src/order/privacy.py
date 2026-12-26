@@ -22,6 +22,7 @@ from django.utils import timezone
 
 from core.utils.json_paths import drop_paths, pick_paths
 from core.utils.redaction import redact, redaction_texts
+from order.communications.email_claim import NOTE_OF_EMAIL
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
@@ -291,8 +292,9 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
     """Each order's email, name, phone (also its national ten digits, as a
     carrier or a note writes it) and typed cancel reason, and the name,
     email (the order's when it was sent, which the order may since have
-    changed) and reason of its withdrawal statements, the texts its copies
-    are found by."""
+    changed) and reason of its withdrawal statements, and every address its
+    emails went to (one staff corrected since), the texts its copies are
+    found by."""
 
     found: dict[int, list[object]] = {}
     for order_id, email, first, last, phone, reason in (
@@ -318,6 +320,10 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
         order_id__in=order_ids
     ).values_list("order_id", "full_name", "email", "reason"):
         found.setdefault(order_id, []).extend((full_name, email, reason))
+    for order_id, address in OrderHistory.objects.filter(
+        order_id__in=order_ids, new_value__has_key=NOTE_OF_EMAIL
+    ).values_list("order_id", "new_value__to"):
+        found.setdefault(order_id, []).append(address)
     # Sorted once over all of an order's values, longest first: a name
     # inside a statement's reason must not be cut out before the reason.
     return {

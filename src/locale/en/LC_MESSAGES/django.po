@@ -989,6 +989,10 @@ msgid "%(source)s would then send visitors round in a loop. Change or switch off
 msgstr "%(source)s would then send visitors round in a loop. Change or switch off %(source)s first."
 
 #, python-format
+msgid "%(staff)s asked for the email “%(email)s” to be sent again, to %(to)s."
+msgstr "%(staff)s asked for the email “%(email)s” to be sent again, to %(to)s."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 
@@ -4761,6 +4765,9 @@ msgstr "Choose a time."
 msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
 msgstr "Choose a topic that has subscribers, then send the campaign or schedule it again."
 
+msgid "Choose an email."
+msgstr "Choose an email."
+
 msgid "Choose at least one document to publish."
 msgstr "Choose at least one document to publish."
 
@@ -5339,6 +5346,10 @@ msgstr "Cost price cannot be negative."
 
 msgid "Could not be read"
 msgstr "Could not be read"
+
+#, python-format
+msgid "Could not be sent on %(when)s to %(to)s."
+msgstr "Could not be sent on %(when)s to %(to)s."
 
 #, python-format
 msgid "Could not print voucher %(voucher)s (order #%(order)s): %(error)s"
@@ -10575,6 +10586,9 @@ msgid_plural "It goes out over %(days)s days: the store sends up to %(limit)s ne
 msgstr[0] "It goes out on %(days)s day: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
 msgstr[1] "It goes out over %(days)s days: the store sends up to %(limit)s newsletter emails a day and goes on each morning after 10:00."
 
+msgid "It goes to the order's address as it is now:"
+msgstr "It goes to the order's address as it is now:"
+
 msgid "It goes to whoever is subscribed when it starts, with the prices of that moment."
 msgstr "It goes to whoever is subscribed when it starts, with the prices of that moment."
 
@@ -10642,6 +10656,9 @@ msgstr "It stays hidden while a category above it is hidden."
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
 msgstr "It was bought with gift card purchase number %(number)s."
+
+msgid "It was sent earlier, or your store had it turned off then: there is no record here of when and where to."
+msgstr "It was sent earlier, or your store had it turned off then: there is no record here of when and where to."
 
 #, python-format
 msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
@@ -11024,6 +11041,10 @@ msgstr "Left as it was"
 
 msgid "Left as they were"
 msgstr "Left as they were"
+
+#, python-format
+msgid "Left on %(when)s for %(to)s."
+msgstr "Left on %(when)s for %(to)s."
 
 msgid "Left the store"
 msgstr "Left the store"
@@ -12909,6 +12930,17 @@ msgstr "Not sent"
 msgid "Not sent in the last 30 days"
 msgstr "Not sent in the last 30 days"
 
+#, python-format
+msgid "Not sent on %(when)s: %(to)s does not take email."
+msgstr "Not sent on %(when)s: %(to)s does not take email."
+
+#, python-format
+msgid "Not sent on %(when)s: the order had no address then."
+msgstr "Not sent on %(when)s: the order had no address then."
+
+msgid "Not sent yet."
+msgstr "Not sent yet."
+
 msgid "Not set"
 msgstr "Not set"
 
@@ -13005,6 +13037,15 @@ msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Nothing was saved. Fix the marked texts."
+
+msgid "Nothing was sent: the order, its address or its emails changed since you opened the list. Open it again."
+msgstr "Nothing was sent: the order, its address or its emails changed since you opened the list. Open it again."
+
+msgid "Nothing was sent: this changed since you opened it. Look at the emails as they are now and choose again."
+msgstr "Nothing was sent: this changed since you opened it. Look at the emails as they are now and choose again."
+
+msgid "Nothing was sent: this email is already on its way out."
+msgstr "Nothing was sent: this email is already on its way out."
 
 msgid "Notice of consent to checkout reminders"
 msgstr "Notice of consent to checkout reminders"
@@ -13201,6 +13242,9 @@ msgstr "On credit"
 
 msgid "On hold"
 msgstr "On hold"
+
+msgid "On its way out now."
+msgstr "On its way out now."
 
 #, python-format
 msgid "On pickup list %(no)s"
@@ -17698,8 +17742,14 @@ msgstr "Send a withdrawal statement for a gift card purchase. The card is blocke
 msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 msgstr "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 
+msgid "Send again"
+msgstr "Send again"
+
 msgid "Send again now"
 msgstr "Send again now"
+
+msgid "Send an email again"
+msgstr "Send an email again"
 
 msgid "Send as the X-Cart-Token header."
 msgstr "Send as the X-Cart-Token header."
@@ -17776,6 +17826,26 @@ msgstr "Sent from the admin's Send test, to the staff member."
 
 msgid "Sent on"
 msgstr "Sent on"
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, and came back: it did not arrive."
+msgstr "Sent on %(when)s to %(to)s, and came back: it did not arrive."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, and delivered."
+msgstr "Sent on %(when)s to %(to)s, and delivered."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, and delivered. The customer marked it as spam."
+msgstr "Sent on %(when)s to %(to)s, and delivered. The customer marked it as spam."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, but not delivered yet."
+msgstr "Sent on %(when)s to %(to)s, but not delivered yet."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s."
+msgstr "Sent on %(when)s to %(to)s."
 
 msgid "Sent once for every refund paid back to the customer."
 msgstr "Sent once for every refund paid back to the customer."
@@ -19896,6 +19966,10 @@ msgstr "The acknowledgement the law requires of a buyer's withdrawal from a gift
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 
+#, python-format
+msgid "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, ask the platform's support to unblock it."
+msgstr "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, ask the platform's support to unblock it."
+
 msgid "The address a guest agreed to be reminded at."
 msgstr "The address a guest agreed to be reminded at."
 
@@ -20313,6 +20387,9 @@ msgstr "The customer whose code it was."
 msgid "The customer wrote: %(comment)s"
 msgstr "The customer wrote: %(comment)s"
 
+msgid "The customer's personal data has been erased from this order, so there is nobody to write to."
+msgstr "The customer's personal data has been erased from this order, so there is nobody to write to."
+
 #, python-format
 msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
 msgstr "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
@@ -20414,6 +20491,9 @@ msgstr "The email provider took them."
 msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of the platform's alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address of its scope gives it that event's team."
 msgstr "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of the platform's alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address of its scope gives it that event's team."
 
+msgid "The email says that it is sent again and shows the order as it is today. A receipt or a credit receipt is the one already issued, not a new one."
+msgstr "The email says that it is sent again and shows the order as it is today. A receipt or a credit receipt is the one already issued, not a new one."
+
 msgid "The email the order was placed with."
 msgstr "The email the order was placed with."
 
@@ -20429,6 +20509,18 @@ msgstr "The email types the person turned back on, which this row no longer stop
 #, python-format
 msgid "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
 msgstr "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
+
+#, python-format
+msgid "The email “%(email)s” could not be sent to %(to)s."
+msgstr "The email “%(email)s” could not be sent to %(to)s."
+
+#, python-format
+msgid "The email “%(email)s” was not sent to %(to)s: that address does not take email."
+msgstr "The email “%(email)s” was not sent to %(to)s: that address does not take email."
+
+#, python-format
+msgid "The email “%(email)s” was not sent: the order had no email address."
+msgstr "The email “%(email)s” was not sent: the order had no email address."
 
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
@@ -22648,6 +22740,12 @@ msgstr "This order has no credit receipt to send."
 msgid "This order has no dispute to report."
 msgstr "This order has no dispute to report."
 
+msgid "This order has no email address. Write it under “Customer Information”, save the order and try again."
+msgstr "This order has no email address. Write it under “Customer Information”, save the order and try again."
+
+msgid "This order has no email to send again as it is now. An order whose online payment has not arrived has not been announced to its customer, and an email your store turned off is not sent."
+msgstr "This order has no email to send again as it is now. An order whose online payment has not arrived has not been announced to its customer, and an email your store turned off is not sent."
+
 msgid "This order has no payment ID."
 msgstr "This order has no payment ID."
 
@@ -24395,6 +24493,19 @@ msgstr "We Miss You!"
 msgid "We are happy to tell you that your order #%(order_id)s is out for delivery and should arrive today."
 msgstr "We are happy to tell you that your order #%(order_id)s is out for delivery and should arrive today."
 
+#, python-format
+msgid "We are sending you the confirmation of the order you placed on %(date)s again, in case it did not reach you the first time. The addresses and the payment are shown as they are today."
+msgstr "We are sending you the confirmation of the order you placed on %(date)s again, in case it did not reach you the first time. The addresses and the payment are shown as they are today."
+
+msgid "We are sending you this email again, in case it did not reach you the first time. It is about the same refund, not a second one."
+msgstr "We are sending you this email again, in case it did not reach you the first time. It is about the same refund, not a second one."
+
+msgid "We are sending you this email again, in case it did not reach you the first time. It shows your order as it is today."
+msgstr "We are sending you this email again, in case it did not reach you the first time. It shows your order as it is today."
+
+msgid "We are sending you this email again, in case it did not reach you the first time. The attached document is the one already issued, not a new one."
+msgstr "We are sending you this email again, in case it did not reach you the first time. The attached document is the one already issued, not a new one."
+
 msgid "We cannot confirm yet that this locker takes your order's size. Choose another one."
 msgstr "We cannot confirm yet that this locker takes your order's size. Choose another one."
 
@@ -25041,6 +25152,9 @@ msgstr "Whether you asked to be told when the store answers; null on somebody el
 
 msgid "Which BoxNow environment this tenant's keys belong to: production when on, stage when off. BoxNow stage and production keys only work against their own API, so set this to match the keys entered here. There is NO platform fallback: off means stage."
 msgstr "Which BoxNow environment this tenant's keys belong to: production when on, stage when off. BoxNow stage and production keys only work against their own API, so set this to match the keys entered here. There is NO platform fallback: off means stage."
+
+msgid "Which email?"
+msgstr "Which email?"
 
 msgid "Which kinds of files are accepted, separated by commas: application/pdf, image/jpeg, image/png, application/zip or image/vnd.dwg. The store looks inside the file, not at its name, and refuses every other kind."
 msgstr "Which kinds of files are accepted, separated by commas: application/pdf, image/jpeg, image/png, application/zip or image/vnd.dwg. The store looks inside the file, not at its name, and refuses every other kind."
@@ -26703,6 +26817,10 @@ msgid "Μικρό"
 msgstr "Small"
 
 #, python-format
+msgid "“%(email)s” is on its way to %(to)s. Open “Send an email again” in a while to see how it went."
+msgstr "“%(email)s” is on its way to %(to)s. Open “Send an email again” in a while to see how it went."
+
+#, python-format
 msgid "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."
 msgstr "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."
 
@@ -27766,9 +27884,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Sent when order is canceled"
 #~ msgstr "Sent when order is canceled"
-
-#~ msgid "Sent when order is delivered"
-#~ msgstr "Sent when order is delivered"
 
 #~ msgid "Serialized representation of the related content object"
 #~ msgstr "Serialized representation of the related content object"

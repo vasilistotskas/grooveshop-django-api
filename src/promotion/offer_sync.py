@@ -165,6 +165,23 @@ def queue_code_refresh(
     )
 
 
+def queue_limit_refresh(promotion_id: int) -> None:
+    """Refresh the products of a promotion whose uses reached its total limit,
+    or are below it again.
+
+    An automatic one also decides which products are on offer, so they are
+    all reindexed. One with a code only has a price to record, if it lowers
+    any.
+    """
+    limited = Promotion.objects.filter(pk=promotion_id)
+    queue_refresh(
+        promotion_ids=limited.automatic().values_list("pk", flat=True),
+        price_promotion_ids=limited.filter(
+            OFFERS_PRICE, trigger=PromotionTrigger.CODE
+        ).values_list("pk", flat=True),
+    )
+
+
 def _catalogue_mark() -> str:
     """Each its own: a run settles those it started for, and leaves one made
     meanwhile to the run after it."""
@@ -359,6 +376,11 @@ def record_catalogue_slice(token: str, marks: list[str], after: int) -> int:
         start_catalogue_run()
     elif _catalogue_lease().acquire(token=(following := uuid4().hex)):
         _queue_slice(following, marks, after=ids[-1])
+    else:
+        # In the moment it was free. That run claimed these marks too.
+        logger.warning(
+            "Catalogue prices: another run took over after %s", ids[-1]
+        )
     return moved
 
 

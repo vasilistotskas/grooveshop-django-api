@@ -582,6 +582,35 @@ def _(shop):
     shop.now += timedelta(minutes=5)
 
 
+@case("automatic-ended-by-the-markdown")
+def _(shop):
+    shop.percent(
+        60,
+        exclude_discounted_products=True,
+        starts_at=shop.now + timedelta(minutes=1),
+    )
+    shop.now += timedelta(minutes=5)
+    assert shop.product.effective_price == Decimal("12.40")
+
+
+@case("automatic-begun-before-it-is-recorded")
+def _(shop):
+    shop.percent(10, starts_at=shop.now + timedelta(minutes=1))
+    shop.now += timedelta(minutes=5)
+
+
+@case("automatic-ended-before-it-is-recorded")
+def _(shop):
+    shop.save(discount_percent=Decimal(20))
+    shop.days(5)
+    promotion = shop.percent(30)
+    shop.days(5)
+    promotion.ends_at = shop.now + timedelta(minutes=2)
+    promotion.save()
+    shop.now += timedelta(minutes=4)
+    assert shop.product.effective_price == Decimal("6.94")
+
+
 @case("category-moved-under-it")
 def _(shop):
     other = ProductCategoryFactory()
@@ -701,7 +730,7 @@ def test_the_case(shop, name):
     # All but what is offered beside the new price.
     lowest = min(
         product.offer_spells.exclude(
-            valid_from=shop.now, valid_to=None
+            valid_from__gte=shop.now, valid_to=None
         ).values_list("price", flat=True),
         default=None,
     )
@@ -755,7 +784,7 @@ def test_a_run_that_finds_the_price_recorded_writes_nothing(shop):
     assert list(shop.product.offer_spells.values()) == rows
 
 
-def test_one_the_save_ends_is_recorded_as_seen_at_that_moment(shop):
+def test_one_the_save_ends_is_recorded_until_that_moment(shop):
     """Published minutes before, and recorded by no run yet."""
     shop.code(20, starts_at=shop.now + timedelta(minutes=1))
     shop.now += timedelta(minutes=5)
@@ -766,9 +795,30 @@ def test_one_the_save_ends_is_recorded_as_seen_at_that_moment(shop):
         (row.price.amount, row.valid_from, row.valid_to)
         for row in shop.product.offer_spells.order_by("id")
     ] == [
-        (Decimal("9.92"), shop.now, shop.now),
-        (Decimal("4.96"), shop.now, None),
+        (Decimal("9.92"), shop.now, shop.now + timedelta.resolution),
+        (Decimal("4.96"), shop.now + timedelta.resolution, None),
     ]
+
+
+def test_an_automatic_one_a_save_finds_starts_the_reduction_itself(shop):
+    """No run had recorded it, and the save changes no price: the page takes
+    the promotion's price over, from the earlier one."""
+    shop.percent(10, starts_at=shop.now + timedelta(minutes=1))
+    shop.now += timedelta(minutes=5)
+
+    shop.save(price=Decimal("10.00"))
+
+    product = shop.product
+    assert (
+        product.effective_price,
+        product.prior_price,
+        product.reduction_started_at,
+    ) == (Decimal("11.16"), Decimal("12.40"), shop.now)
+    assert list(
+        product.price_spells.order_by("id").values_list(
+            "price", "valid_from", "valid_to"
+        )
+    )[-1] == (Decimal("11.16"), shop.now, None)
 
 
 def test_a_save_that_changes_no_price_records_it_from_then(shop):

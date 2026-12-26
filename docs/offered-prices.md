@@ -128,6 +128,9 @@ amounts from this table).
 | `already-reduced-and-made-automatic` | the same, made automatic the day before instead | 7.94 | 4.96 | 12.40 | 60 |
 | `reduced-before-it-is-recorded` | the code 20% off the order began 4 minutes before the markdown, recorded by no run yet | 9.92 | 6.20 | 9.92 | 37 |
 | `reduced-before-it-is-recorded-below-its-minimum` | the same, from 10.00 | 9.92 | 6.20 | 9.92 | 37 |
+| `automatic-ended-by-the-markdown` | 60% off the order but for discounted products began 4 minutes before the markdown, recorded by no run yet: the markdown ends it | none | 6.20 | none | none |
+| `automatic-begun-before-it-is-recorded` | 10% off the order began 4 minutes before the markdown, recorded by no run yet | none | 5.58 | 12.40 | 55 |
+| `automatic-ended-before-it-is-recorded` | a 20% markdown; after 5 days 30% off the order for 5 days, ended 2 minutes before the markdown goes deeper, its end recorded by no run yet | none | 6.20 | 6.94 | 10 |
 | `category-moved-under-it` | the code 20% off another category, which the product's own is moved under after 3 days | 9.92 | 6.20 | 9.92 | 37 |
 | `category-moved-away` | 5.00 off the products of the category above its own, which is moved away 31 days before the markdown | 7.40 | 6.20 | 12.40 | 50 |
 | `category-deleted` | the code 20% off its category, which is deleted 31 days before the markdown | 9.92 | 6.20 | 12.40 | 50 |
@@ -183,17 +186,18 @@ the next under a new token and queues it, so other tasks get their turn between 
 - the sweep only asks for a run, so its cursor moves at once and the next sweep
   asks for nothing more.
 
-**The index is told only of what moved.** A code published, withdrawn, used up, or
-whose window opens or closes changes no page: its products have a price to record,
+**The index is told only of what moved.** A code published, withdrawn, or used up (its
+own limit or its promotion's in total), or whose window opens or closes changes no page: its products have a price to record,
 and only those whose page shows another one are reindexed. An automatic promotion
 also decides whether a product is on offer, so its products are reindexed, moved or
 not.
 
 **A save knows more than the last run.** A promotion is recorded seconds to five
-minutes after it starts or ends. A markdown saved in that time works out what
-everybody was offered until then from the price it replaces: a code no run had
-recorded gets a row that begins and ends at the save, which says only that it was so
-at that moment, and one that had ended is closed before it.
+minutes after it starts or ends, and a cart does not wait for that. So a save first
+brings both records up to what everybody could pay until that moment, as a run would
+have, and its own change follows a microsecond later (`service.py: plan_for_save`).
+A markdown saved in those minutes counts a promotion that began in them, automatic
+or with a code, and goes deeper as a new reduction when one ended in them.
 
 ## The backfill
 

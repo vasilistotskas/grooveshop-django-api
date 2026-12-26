@@ -13,8 +13,12 @@ from unittest.mock import patch
 import pytest
 from django.core.cache import cache
 from django.utils import timezone
+from djmoney.money import Money
 from extra_settings.models import Setting
 
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
+from order.models.order import Order
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models import ProductCategory
@@ -24,7 +28,11 @@ from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion, PromotionCode
+from promotion.models import Promotion, PromotionCode, PromotionRedemption
+from promotion.signals import (
+    reindex_offer_on_order_canceled,
+    remember_published_code,
+)
 from promotion.tasks import (
     reindex_offer_products_task,
     reindex_offer_window_changes_task,
@@ -351,3 +359,80 @@ class TestPublishedCodes:
         [product] = promotion.products.all()
         assert product.offer_spells.count() == 1
         assert _ids(reindexed) == set()
+
+    def test_a_code_not_saved_yet_costs_no_query(
+        self, promotion, django_assert_num_queries
+    ):
+        with django_assert_num_queries(0):
+            remember_published_code(PromotionCode, PromotionCode())
+
+
+@pytest.mark.django_db
+class TestTheTotalLimit:
+    """Reached or freed, it ends or begins what a promotion offers. The index
+    knows an automatic one (``on_offer``), and none with a code."""
+
+    @pytest.fixture(params=["used", "deleted", "canceled"])
+    def happens(self, request):
+        """The use that reaches the limit, or one given back below it."""
+
+        def happens(promotion: Promotion, code: PromotionCode | None) -> None:
+            def use() -> PromotionRedemption:
+                return PromotionRedemption.objects.create(
+                    promotion=promotion,
+                    code=code,
+                    order=OrderFactory(
+                        status=OrderStatus.PENDING,
+                        payment_status=PaymentStatus.PENDING,
+                    ),
+                    amount=Money(1, "EUR"),
+                )
+
+            use()
+            last = None if request.param == "used" else use()
+            offer_sync.settle_marks(offer_sync.claim_pending())
+            if last is None:
+                use()
+            elif request.param == "deleted":
+                last.delete()
+            else:
+                Order.objects.filter(pk=last.order_id).update(
+                    status=OrderStatus.CANCELED,
+                    payment_status=PaymentStatus.CANCELED,
+                    status_updated_at=timezone.now(),
+                )
+                last.order.refresh_from_db()
+                reindex_offer_on_order_canceled(sender=Order, order=last.order)
+
+        return happens
+
+    def _marked(self) -> tuple[frozenset[str], frozenset[str]]:
+        claimed = offer_sync.claim_pending()
+        return claimed.promotions, claimed.prices
+
+    def test_of_one_with_a_code_marks_its_prices_alone(self, happens):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE, usage_limit_total=2
+        )
+
+        happens(promotion, PromotionCodeFactory(promotion=promotion))
+
+        assert self._marked() == (frozenset(), {str(promotion.pk)})
+
+    def test_of_an_automatic_one_marks_its_products(self, happens):
+        promotion = _promotion(usage_limit_total=2)
+
+        happens(promotion, None)
+
+        assert self._marked() == ({str(promotion.pk)}, frozenset())
+
+    def test_of_a_code_that_lowers_no_price_marks_nothing(self, happens):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE,
+            usage_limit_total=2,
+            first_order_only=True,
+        )
+
+        happens(promotion, PromotionCodeFactory(promotion=promotion))
+
+        assert self._marked() == (frozenset(), frozenset())

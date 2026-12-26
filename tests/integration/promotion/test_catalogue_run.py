@@ -194,6 +194,45 @@ def test_a_slice_that_outlasted_its_lease_leaves_the_rest_to_the_new_run(
     assert queue.recorded == [products[:2], products[2:4], products[4:]]
 
 
+def test_a_run_that_takes_over_at_the_hand_over_is_logged(
+    products, queue, monkeypatch, caplog
+):
+    """It starts in the moment between one slice's lease and the next's."""
+    offer_sync.request_catalogue_run()
+    [first] = queue.waiting
+    queue.waiting.clear()
+    lease_of = offer_sync._catalogue_lease
+
+    def lease(token=None):
+        lock = lease_of(token)
+        if token == first["token"]:
+            release = lock.release
+
+            def released():
+                release()
+                offer_sync.start_catalogue_run()
+
+            monkeypatch.setattr(lock, "release", released)
+        return lock
+
+    monkeypatch.setattr(offer_sync, "_catalogue_lease", lease)
+
+    with caplog.at_level("WARNING", logger="promotion.offer_sync"):
+        queue.run(first)
+
+    assert [record.getMessage() for record in caplog.records] == [
+        f"Catalogue prices: another run took over after {products[1]}"
+    ]
+    assert [message["after"] for message in queue.waiting] == [0]
+    queue.run_all()
+    assert queue.recorded == [
+        products[:2],
+        products[:2],
+        products[2:4],
+        products[4:],
+    ]
+
+
 def _order_wide(**fields: Any) -> Promotion:
     return PromotionFactory(
         **{

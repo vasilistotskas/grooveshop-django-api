@@ -55,6 +55,7 @@ from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from promotion.offer_sync import (
     announce_listing_change,
     queue_code_refresh,
+    queue_limit_refresh,
     queue_refresh,
 )
 from promotion.offers import any_order_wide, scope_product_ids
@@ -202,7 +203,10 @@ def refresh_deleted_category(sender, instance, **kwargs):
 
 
 def _published_in(code_id: int | None) -> int | None:
-    """The promotion of a code shoppers may be shown now, else ``None``."""
+    """The promotion of a code shoppers may be shown now, else ``None``: also
+    of one not saved yet, which nobody was shown."""
+    if code_id is None:
+        return None
     return (
         PromotionCode.objects.publishable()
         .filter(pk=code_id)
@@ -343,7 +347,7 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     total = _limit_and_uses(instance.promotion_id)
     total_reached = total is not None and total[1] >= total[0]
     if total_reached:
-        queue_refresh(promotion_ids=[instance.promotion_id])
+        queue_limit_refresh(instance.promotion_id)
     code_reached = False
     if not total_reached:
         code = _code_limit_and_uses(instance.code_id)
@@ -365,7 +369,7 @@ def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
     total = _limit_and_uses(instance.promotion_id)
     total_freed = total is not None and total[1] < total[0]
     if total_freed:
-        queue_refresh(promotion_ids=[instance.promotion_id])
+        queue_limit_refresh(instance.promotion_id)
     code_freed = False
     if not total_freed:
         code = _code_limit_and_uses(instance.code_id)
@@ -394,7 +398,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
         purge = False
         total = _limit_and_uses(promotion_id)
         if total is not None and total[1] < total[0]:
-            queue_refresh(promotion_ids=[promotion_id])
+            queue_limit_refresh(promotion_id)
             if _had_reached(promotion_id, *total, order):
                 purge = True
         if not purge and code_id is not None:

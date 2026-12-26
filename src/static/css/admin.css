@@ -769,6 +769,12 @@ div.parler-language-tabs a.deletelink::before {
   color: var(--color-font-subtle-dark);
 }
 
+/* A message box. What it says can hold an address or a number longer than a
+   phone is wide, and ran off its edge. */
+.rounded-default.leading-\[18px\] {
+  overflow-wrap: anywhere;
+}
+
 /* Formatted text (`prose`) in the dark theme. Unfold's stylesheet has the light
    text colours of the typography plugin (`--tw-prose-invert-*`) and no class
    that uses them, and ours is built without the plugin, so `dark:prose-invert`

@@ -25,20 +25,34 @@ own, which must never find the mark held by a task about to give it back.
 
 An email that was given back goes out only when something asks for it again. A
 new tracking number asks for the shipping email. Correcting the address asks for
-nothing, and staff have no "send again".
+nothing; staff do, with "Send an email again" on the order's page
+([`email-again.md`](email-again.md)). That is a claim of its own: the mark, sent
+or given back, goes to a new task's id under the order's lock, and is refused
+while another task holds it. A mark below that "keeps the task's id" for good is
+taken over by staff once that task can no longer be there
+([The press](email-again.md#the-press)). A confirmation being sent again holds
+both its task's id and `confirmation_email_sent_at`, and the id counts.
+
+How each send ended, sent or not, is a line in the order's history
+([The record](email-again.md#the-record)).
 
 The order's page and the "Ship" dialog say that the shipping email went out only
-once its mark says sent (`order.tasks.shipping_email.shipping_email_settled`).
+once its mark says sent, and go on saying so while staff have it sent again
+(`order.tasks.shipping_email.shipping_email_settled`).
+
+"Given back" below is: the mark as it was before this task had it. An email that
+had never gone is nobody's, and the next task that asks sends it. One that staff
+asked for after it had gone goes back to sent, so no event sends it a second time.
 
 | How the task ends | The mark |
 |---|---|
-| Sent | sent, and the history note is written by the copy that marked it |
+| Sent | sent, with a line in the order's history, by the copy that marked it. The line is written with the mark, in one transaction. One that cannot be written is logged and the mark stands; when the connection broke, both are written on a second try |
 | A failure a retry can fix | keeps the task's id until the retry |
-| Out of retries; refused for good (an SMTP 5xx, an HTTP 4xx); the retry could not be queued | given back: the next task that asks sends |
-| The address is suppressed, or there is none | given back |
-| The mail left, and the mark cannot be written (the order's lock is held for longer than a statement may wait, the connection broke) | written on a second try, at once. When that fails too it keeps the task's id: no other task sends the email again, the history note is missing, and the page does not say that it was sent |
+| Out of retries; refused for good (an SMTP 5xx, an HTTP 4xx); the retry could not be queued | given back, with a line in the order's history |
+| The address is suppressed, or there is none | given back, with a line in the order's history |
+| The mail left, and the mark cannot be written (the order's lock is held for longer than a statement may wait, the connection broke) | written on a second try, at once. When that fails too it keeps the task's id: no other task sends the email again, the history line is missing, and the page does not say that it was sent |
 | The mark cannot be given back | given back on a second try, at once. When that fails too it keeps the task's id, and the email is not sent |
-| The store turned the email off | sent, so turning it on sends nothing about the past; the confirmation's is given back, since `confirmation_email_sent_at` is the proof that the customer was told |
+| The store turned the email off | sent, so turning it on sends nothing about the past, with a line in the history only when staff had asked for it; the confirmation's is given back, since `confirmation_email_sent_at` is the proof that the customer was told |
 | The worker is killed | keeps the task's id: the message is delivered again under the same id, and goes on |
 | The hard time limit (`CELERY_TASK_TIME_LIMIT`, 30 minutes) ends it | keeps the task's id, and nothing delivers the message again: the task's failure is on record and the email is not sent |
 

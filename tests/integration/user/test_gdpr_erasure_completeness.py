@@ -20,6 +20,7 @@ tokens synchronously, broadcasts a force-logout, and answers
 
 from __future__ import annotations
 
+import json
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -39,7 +40,13 @@ from cart.models import CartAttribution
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCard
 from meta_capi.models import MetaCapiEventLog
+from order.communications.send_again import (
+    choice_of,
+    emails_due,
+    send_again,
+)
 from order.enum.attribution import OrderSourceType
+from order.enum.status import OrderStatus
 from order.factories import (
     OrderAttributionFactory,
     OrderFactory,
@@ -51,6 +58,7 @@ from order.models import OrderItem
 from order.models.attribution import OrderAttribution
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.tasks.shipping_email import send_shipping_notification_email
 from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from product.enum.review import ReviewStatus
@@ -771,6 +779,79 @@ def test_a_withdrawal_statement_keeps_nothing_of_the_subject(subject):
     )
     for value in ("Alice", "Clinic Delta", "alice.first", "alice.later"):
         assert not any(value in text for text in kept), value
+
+
+def test_an_address_corrected_since_goes_from_the_orders_history(subject):
+    """An email was sent to the address the order had, staff corrected it and
+    sent it again: the history names both."""
+    order = OrderFactory(
+        user=subject,
+        status=OrderStatus.SHIPPED,
+        tracking_number="TRK-1",
+        shipping_carrier="ELTA",
+        email="alice.first@example.gr",
+        num_order_items=0,
+    )
+    send_shipping_notification_email.apply(args=[order.pk])
+    order.email = "alice.later@example.gr"
+    order.save(update_fields=["email"])
+    [shipped] = [
+        each for each in emails_due(order) if each.type_key == "order.shipped"
+    ]
+    send_again(order.pk, choice_of(order, shipped), by="staff@example.com")
+
+    def named() -> list[str]:
+        history = json.dumps(
+            list(
+                OrderHistory.objects.filter(order=order).values_list(
+                    "new_value", flat=True
+                )
+            )
+        )
+        return [
+            address
+            for address in ("alice.first", "alice.later")
+            if address in history
+        ]
+
+    assert named() == ["alice.first", "alice.later"]
+
+    anonymise_and_delete_user(subject)
+
+    assert named() == []
+
+
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Order confirmation email sent to {} — subject: Order Received - #1",
+        "Status update email sent to {} for DELIVERED status — subject: x",
+        "Shipping confirmation email sent to {} with tracking number 1 via ACS",
+        "Refund confirmation email sent to {} (€10.00)",
+        "Receipt INV-1 emailed to {}",
+        "Credit receipt CRD-1 emailed to {}",
+    ],
+)
+def test_an_older_note_of_an_email_loses_its_address_too(subject, note):
+    """Its address is only in its text, and the order has another one now.
+    A staff member's address in another note is not the customer's."""
+    order = OrderFactory(
+        user=subject, email="alice.later@example.gr", num_order_items=0
+    )
+    OrderHistory.log_note(order, note.format("alice.first@example.gr"))
+    OrderHistory.log_note(order, "Confirmed by staff@example.com")
+
+    anonymise_and_delete_user(subject)
+
+    said = set(
+        OrderHistory.objects.filter(order=order).values_list(
+            "new_value__note", flat=True
+        )
+    )
+    assert {
+        note.format("[deleted]"),
+        "Confirmed by staff@example.com",
+    } <= said
 
 
 @pytest.mark.django_db(transaction=True)

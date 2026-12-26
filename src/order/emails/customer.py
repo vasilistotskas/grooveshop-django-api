@@ -8,10 +8,12 @@ from __future__ import annotations
 import logging
 import re
 from collections.abc import Callable
+from datetime import datetime
 from decimal import Decimal
 from html import unescape
 from typing import Any
 
+from django.utils import formats, timezone
 from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
@@ -57,6 +59,7 @@ from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.confirmation import payment_went_through
 from order.models import (
     Order,
+    OrderHistory,
     OrderWithdrawal,
     PaymentTransaction,
 )
@@ -253,10 +256,38 @@ def _contract_terms_context(order: Order, env: RenderEnv) -> dict[str, Any]:
 # Builders: ``build_context(obj, env)`` of each type
 # ---------------------------------------------------------------------------
 
+#: The first words of an email staff sent again (``RenderEnv.again``): what
+#: of it is as it was, and what is as it is now.
+_ORDER_AGAIN = _(
+    "We are sending you this email again, in case it did not reach you the "
+    "first time. It shows your order as it is today."
+)
+_CONFIRMATION_AGAIN = _(
+    "We are sending you the confirmation of the order you placed on %(date)s "
+    "again, in case it did not reach you the first time. The addresses and "
+    "the payment are shown as they are today."
+)
+_REFUND_AGAIN = _(
+    "We are sending you this email again, in case it did not reach you the "
+    "first time. It is about the same refund, not a second one."
+)
+_DOCUMENT_AGAIN = _(
+    "We are sending you this email again, in case it did not reach you the "
+    "first time. The attached document is the one already issued, not a new "
+    "one."
+)
+
 
 def _confirmation(order: Order, env: RenderEnv) -> dict[str, Any]:
     with email_language(order, env.language):
-        return _confirmation_context(order, env)
+        placed = timezone.localtime(order.created_at)
+        return {
+            **_confirmation_context(order, env),
+            "again": _CONFIRMATION_AGAIN
+            % {"date": formats.date_format(placed, "SHORT_DATE_FORMAT")}
+            if env.again
+            else "",
+        }
 
 
 def unreviewed_products(order: Order) -> dict[int, Product]:
@@ -313,9 +344,27 @@ def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
     ]
 
 
+def _reached_at(order: Order, status: str) -> datetime | None:
+    """When *order* reached *status*, or ``None`` when that is not known (an
+    order created already delivered). ``status_updated_at`` is of the status it
+    has now: a delivered order moves on to completed by itself."""
+    if order.status == status:
+        return order.status_updated_at
+    return (
+        OrderHistory.objects.for_order(order)
+        .status_changes()
+        .filter(new_value__status=status)
+        .order_by("-pk")
+        .values_list("created_at", flat=True)
+        .first()
+    )
+
+
 def _status_update(order: Order, env: RenderEnv, status: str) -> dict[str, Any]:
     with email_language(order, env.language):
         return {
+            "again": _ORDER_AGAIN if env.again else "",
+            "reached_at": _reached_at(order, status),
             "order_id": order.id,
             "order": order,
             "items": order_lines(order),
@@ -344,6 +393,7 @@ def _review_request(order: Order, env: RenderEnv) -> dict[str, Any]:
 def _order_shipped(order: Order, env: RenderEnv) -> dict[str, Any]:
     with email_language(order, env.language):
         return {
+            "again": _ORDER_AGAIN if env.again else "",
             "order_id": order.id,
             "order": order,
             "tracking_number": order.tracking_number,
@@ -370,6 +420,7 @@ def _refund_confirmation(
             )
         )
         return {
+            "again": _REFUND_AGAIN if env.again else "",
             "order_id": order.id,
             "order": order,
             "status": "REFUNDED",
@@ -397,6 +448,7 @@ def _document_issued(
     order = document.order
     with email_language(order, env.language):
         return {
+            "again": _DOCUMENT_AGAIN if env.again else "",
             "order_id": order.id,
             "order": order,
             "document_number": document.document_number,

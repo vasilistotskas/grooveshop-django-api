@@ -3,6 +3,14 @@
 
 
 
+## v3.375.0 (2026-12-26)
+
+### Features
+
+* feat(order): staff send an order's email again (#1451)
+
+Staff send any email an order has had, or should have had, again from the order's page, and see for each whether it went, when and why not. It goes to the order's present address only if that is the one staff saw, never twice for one press, and never after the customer's data were erased. Closes #1432. ([`b9d5943`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b9d59439e540334bb6339a4b57b6cf7c3d08f401))
+
 ## v3.374.1 (2026-12-26)
 
 ### Bug fixes

@@ -1,4 +1,6 @@
-{% load i18n %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}
 ========================================
 {% if is_credit %}{% trans "YOUR CREDIT RECEIPT" %}{% else %}{% trans "YOUR RECEIPT" %}{% endif %}
 ========================================

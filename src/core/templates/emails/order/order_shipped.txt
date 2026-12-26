@@ -1,4 +1,6 @@
-{% load i18n %}{% trans "YOUR ORDER HAS SHIPPED" %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}{% trans "YOUR ORDER HAS SHIPPED" %}
 
 {% blocktrans with order_id=order.id %}Good news! Your order #{{ order_id }} has been shipped and is on its way to you.{% endblocktrans %}
 

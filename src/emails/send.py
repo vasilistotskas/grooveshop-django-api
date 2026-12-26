@@ -63,6 +63,9 @@ class Delivery:
     #: The subject that went out, for ``SENT``: the one thing a customer
     #: quotes back, so a caller's log and order note can carry it.
     subject: str = ""
+    #: The uuid of its ``EmailLog`` row, which goes on to say what the
+    #: provider reports of it.
+    log: uuid.UUID | None = None
 
 
 def was_sent(deliveries: Sequence[Delivery]) -> bool:
@@ -102,6 +105,7 @@ def send_email(
     recipient: Recipient | None = None,
     attachments: Sequence[Attachment] = (),
     ref: uuid.UUID | None = None,
+    again: bool = False,
 ) -> list[Delivery]:
     """Send the email of type *type_key* about *obj*.
 
@@ -115,12 +119,15 @@ def send_email(
     *ref* names the delivery of a mail to one recipient that another run of
     the caller may attempt again, under another task id
     (``emails.log.delivering``).
+
+    *again*: staff asked for a mail that was due before, and its body says so
+    (``RenderEnv.again``). It changes nothing of whether it is sent.
     """
     email_type = registry.get(type_key)
     if email_type.owner is Owner.STORE and bound_tenant() is None:
         raise StoreRequired(type_key)
     with owner_schema(email_type):
-        return _send(email_type, obj, recipient, attachments, ref)
+        return _send(email_type, obj, recipient, attachments, ref, again=again)
 
 
 def _send(
@@ -129,6 +136,8 @@ def _send(
     recipient: Recipient | None,
     attachments: Sequence[Attachment],
     ref: uuid.UUID | None,
+    *,
+    again: bool,
 ) -> list[Delivery]:
     """Each recipient's :class:`Delivery`, every recipient tried.
 
@@ -161,7 +170,9 @@ def _send(
     failures: list[Exception] = []
     for each in recipients:
         try:
-            deliveries.append(_send_to(email_type, obj, each, attachments, ref))
+            deliveries.append(
+                _send_to(email_type, obj, each, attachments, ref, again=again)
+            )
         except Exception as error:
             failures.append(error)
     if failures:
@@ -183,6 +194,8 @@ def _send_to(
     recipient: Recipient,
     attachments: Sequence[Attachment],
     ref: uuid.UUID | None,
+    *,
+    again: bool,
 ) -> Delivery:
     if optout.is_declined_by(recipient, email_type):
         return _skip(email_type, Status.SKIPPED_OPTED_OUT, recipient=recipient)
@@ -203,7 +216,9 @@ def _send_to(
             # The store's own alerts are being lost: tell the store.
             inboxes.report(blocked_by)
         return skipped
-    return deliver_to(email_type, obj, recipient, attachments, ref=ref)
+    return deliver_to(
+        email_type, obj, recipient, attachments, ref=ref, again=again
+    )
 
 
 def _require_subscription(email_type: EmailType, recipient: Recipient) -> None:
@@ -221,6 +236,8 @@ def build_message(
     obj: Any,
     recipient: Recipient,
     attachments: Sequence[Attachment] = (),
+    *,
+    again: bool = False,
 ) -> Message:
     """One recipient's mail, rendered in their language, with its sender and
     headers."""
@@ -232,6 +249,7 @@ def build_message(
                 language=recipient.language,
                 recipient=recipient,
                 attachments=attachments,
+                again=again,
             ),
         ),
         from_email=sender.from_address_of(email_type),
@@ -290,18 +308,22 @@ def deliver_to(
     *,
     test_by: Any = None,
     ref: uuid.UUID | None = None,
+    again: bool = False,
 ) -> Delivery:
     """Render, log and hand one recipient's message to the transport: the
     part of a send after the gates, the switch, the opt-out and the
     suppression list. ``test_by`` (the staff member of the admin's Send
     test) marks the row as a test and prefixes the subject; a test goes
     through the same transport, so it proves the real path. ``ref`` is the
-    row's uuid (``emails.log.delivering``).
+    row's uuid (``emails.log.delivering``), ``again`` as in
+    :func:`send_email`.
 
     A test of a ``by_topic`` mail belongs to no subscription."""
     if test_by is None:
         _require_subscription(email_type, recipient)
-    message = build_message(email_type, obj, recipient, attachments)
+    message = build_message(
+        email_type, obj, recipient, attachments, again=again
+    )
     rendered = message.rendered
     if test_by is not None:
         with translation.override(recipient.language):
@@ -324,6 +346,7 @@ def deliver_to(
                 Status.SENT,
                 recipient=recipient,
                 subject=rendered.subject,
+                log=entry.uuid,
             )
         try:
             receipt = transport.deliver(
@@ -360,6 +383,7 @@ def deliver_to(
         Status.SENT,
         recipient=recipient,
         subject=rendered.subject,
+        log=entry.uuid,
     )
 
 
@@ -380,5 +404,5 @@ def _skip(
             "reason": reason,
         },
     )
-    log.record_skip(email_type.key, status, reason, recipient=recipient)
-    return Delivery(email_type.key, status, reason, recipient)
+    row = log.record_skip(email_type.key, status, reason, recipient=recipient)
+    return Delivery(email_type.key, status, reason, recipient, log=row)

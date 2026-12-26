@@ -1,0 +1,17 @@
+{% load i18n unfold %}
+
+{% comment %}
+Where the email goes and what it shows, above the choice of the dialog
+(``order.admin.order_email_again.SendEmailAgainForm``).
+{% endcomment %}
+
+{% component "unfold/components/text.html" %}
+    {% trans "It goes to the order's address as it is now:" %}
+    <strong class="break-all font-semibold text-important">{{ order.email }}</strong>
+{% endcomponent %}
+{% component "unfold/components/text.html" %}
+    {% blocktrans trimmed %}
+        The email says that it is sent again and shows the order as it is today.
+        A receipt or a credit receipt is the one already issued, not a new one.
+    {% endblocktrans %}
+{% endcomponent %}

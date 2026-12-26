@@ -1,0 +1,13 @@
+{% comment %}
+One email of the choice (``order.admin.order_email_again.EmailChoice``): the
+first line of its label is its name, the second how it went.
+{% endcomment %}
+{% with lines=widget.label.splitlines %}
+    <label{% if widget.attrs.id %} for="{{ widget.attrs.id }}"{% endif %} class="flex flex-row gap-2 items-start">
+        {% include "django/forms/widgets/input.html" %}
+        <span class="leading-relaxed min-w-0 text-sm">
+            <span class="block font-semibold text-important">{{ lines.0 }}</span>
+            <span class="block wrap-anywhere">{{ lines.1 }}</span>
+        </span>
+    </label>
+{% endwith %}

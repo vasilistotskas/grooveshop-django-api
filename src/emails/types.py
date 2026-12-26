@@ -97,6 +97,8 @@ class RenderEnv:
     is_preview: bool = False
     #: The files the message travels with, for a body that names them.
     attachments: Sequence[Attachment] = ()
+    #: Staff asked for a mail that was due before: its body says so.
+    again: bool = False
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

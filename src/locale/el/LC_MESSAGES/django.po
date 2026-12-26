@@ -1007,6 +1007,10 @@ msgid "%(source)s would then send visitors round in a loop. Change or switch off
 msgstr "Τότε η διεύθυνση %(source)s θα έστελνε τους επισκέπτες σε κύκλο. Αλλάξτε ή απενεργοποιήστε πρώτα την ανακατεύθυνση από %(source)s."
 
 #, python-format
+msgid "%(staff)s asked for the email “%(email)s” to be sent again, to %(to)s."
+msgstr "Ο χρήστης %(staff)s ζήτησε να σταλεί ξανά το email «%(email)s», στη διεύθυνση %(to)s."
+
+#, python-format
 msgid "%(state)s (%(stock)s)"
 msgstr "%(state)s (%(stock)s)"
 
@@ -4799,6 +4803,9 @@ msgstr "Επιλέξτε ώρα."
 msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
 msgstr "Διαλέξτε θεματική που έχει συνδρομητές και μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
 
+msgid "Choose an email."
+msgstr "Επιλέξτε ένα email."
+
 msgid "Choose at least one document to publish."
 msgstr "Επίλεξε τουλάχιστον ένα έγγραφο για δημοσίευση."
 
@@ -5374,6 +5381,10 @@ msgstr "Η τιμή κόστους δεν μπορεί να είναι αρνη�
 
 msgid "Could not be read"
 msgstr "Δεν ήταν δυνατή η ανάγνωση"
+
+#, python-format
+msgid "Could not be sent on %(when)s to %(to)s."
+msgstr "Δεν μπόρεσε να σταλεί στις %(when)s στη διεύθυνση %(to)s."
 
 #, python-format
 msgid "Could not print voucher %(voucher)s (order #%(order)s): %(error)s"
@@ -10645,6 +10656,9 @@ msgid_plural "It goes out over %(days)s days: the store sends up to %(limit)s ne
 msgstr[0] "Θα σταλεί σε %(days)s ημέρα: το κατάστημα στέλνει έως %(limit)s email newsletter την ημέρα και συνεχίζει κάθε πρωί μετά τις 10:00."
 msgstr[1] "Θα σταλεί σε %(days)s ημέρες: το κατάστημα στέλνει έως %(limit)s email newsletter την ημέρα και συνεχίζει κάθε πρωί μετά τις 10:00."
 
+msgid "It goes to the order's address as it is now:"
+msgstr "Πηγαίνει στη διεύθυνση email που έχει τώρα η παραγγελία:"
+
 msgid "It goes to whoever is subscribed when it starts, with the prices of that moment."
 msgstr "Πηγαίνει σε όσους είναι συνδρομητές όταν ξεκινά, με τις τιμές εκείνης της στιγμής."
 
@@ -10712,6 +10726,9 @@ msgstr "Μένει κρυφή όσο είναι κρυφή μια κατηγορ
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
 msgstr "Αγοράστηκε με την αγορά δωροκάρτας αριθμός %(number)s."
+
+msgid "It was sent earlier, or your store had it turned off then: there is no record here of when and where to."
+msgstr "Έχει σταλεί παλαιότερα, ή το κατάστημα το είχε τότε απενεργοποιημένο: εδώ δεν υπάρχει καταγραφή για το πότε και πού."
 
 #, python-format
 msgid "It was to be sent on %(when)s and nobody got it. Reason: %(reason)s."
@@ -11098,6 +11115,10 @@ msgstr "Έμεινε όπως ήταν"
 
 msgid "Left as they were"
 msgstr "Έμειναν όπως ήταν"
+
+#, python-format
+msgid "Left on %(when)s for %(to)s."
+msgstr "Έφυγε στις %(when)s για τη διεύθυνση %(to)s."
 
 msgid "Left the store"
 msgstr "Έφυγε από το κατάστημα"
@@ -13011,6 +13032,29 @@ msgstr "Μη απεσταλμένο"
 msgid "Not sent in the last 30 days"
 msgstr "Δεν στάλθηκε τις τελευταίες 30 ημέρες"
 
+#, python-format
+msgid "Not sent on %(when)s: %(to)s does not take email."
+msgstr "Δεν στάλθηκε στις %(when)s: η διεύθυνση %(to)s δεν δέχεται email."
+
+#, python-format
+msgid "Not sent on %(when)s: the order had changed and no longer called for it."
+msgstr "Δεν στάλθηκε στις %(when)s: η παραγγελία είχε αλλάξει και το email δεν χρειαζόταν πια."
+
+#, python-format
+msgid "Not sent on %(when)s: the order had no address then."
+msgstr "Δεν στάλθηκε στις %(when)s: η παραγγελία δεν είχε τότε διεύθυνση email."
+
+#, python-format
+msgid "Not sent on %(when)s: the order's address changed after it was asked for. If the address is right now, send it again."
+msgstr "Δεν στάλθηκε στις %(when)s: η διεύθυνση της παραγγελίας άλλαξε στο μεταξύ. Αν τώρα είναι σωστή, στείλτε το ξανά."
+
+#, python-format
+msgid "Not sent on %(when)s: your store had this email turned off."
+msgstr "Δεν στάλθηκε στις %(when)s: το κατάστημα είχε απενεργοποιημένο αυτό το email."
+
+msgid "Not sent yet."
+msgstr "Δεν έχει σταλεί ακόμη."
+
 msgid "Not set"
 msgstr "Δεν έχει οριστεί"
 
@@ -13107,6 +13151,15 @@ msgstr "Δεν άλλαξε τίποτα: η παραγγελία %(order_id)s �
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Δεν αποθηκεύτηκε τίποτα. Διορθώστε τα κείμενα που επισημαίνονται."
+
+msgid "Nothing was sent: the order, its address or its emails changed since you opened the list. Open it again."
+msgstr "Δεν στάλθηκε τίποτα: η παραγγελία, η διεύθυνσή της ή τα email της άλλαξαν αφού ανοίξατε τη λίστα. Ανοίξτε την ξανά."
+
+msgid "Nothing was sent: this changed since you opened it. Look at the emails as they are now and choose again."
+msgstr "Δεν στάλθηκε τίποτα: κάτι άλλαξε αφού ανοίξατε τη λίστα. Δείτε τα email όπως είναι τώρα και επιλέξτε ξανά."
+
+msgid "Nothing was sent: this email is already on its way out."
+msgstr "Δεν στάλθηκε τίποτα: αυτό το email φεύγει ήδη."
 
 msgid "Notice of consent to checkout reminders"
 msgstr "Ενημέρωση για τη συγκατάθεση σε υπενθυμίσεις ολοκλήρωσης αγοράς"
@@ -13309,6 +13362,9 @@ msgstr "Επί πιστώσει"
 
 msgid "On hold"
 msgstr "Σε αναμονή"
+
+msgid "On its way out now."
+msgstr "Φεύγει αυτή τη στιγμή."
 
 #, python-format
 msgid "On pickup list %(no)s"
@@ -17825,8 +17881,14 @@ msgstr "Στείλτε δήλωση υπαναχώρησης για μια αγ�
 msgid "Send a withdrawal statement: for a guest's order by the order number and email, for an account's order as its signed-in owner by the order number alone. The statement is final: an acknowledgement is emailed with its content and time."
 msgstr "Αποστολή δήλωσης υπαναχώρησης: για παραγγελία επισκέπτη με τον αριθμό παραγγελίας και το email, για παραγγελία λογαριασμού από τον συνδεδεμένο κάτοχό της μόνο με τον αριθμό παραγγελίας. Η δήλωση είναι οριστική: στέλνεται email επιβεβαίωσης με το περιεχόμενο και την ώρα της."
 
+msgid "Send again"
+msgstr "Αποστολή ξανά"
+
 msgid "Send again now"
 msgstr "Αποστολή ξανά τώρα"
+
+msgid "Send an email again"
+msgstr "Αποστολή email ξανά"
 
 msgid "Send as the X-Cart-Token header."
 msgstr "Στείλτε το ως κεφαλίδα X-Cart-Token."
@@ -17903,6 +17965,26 @@ msgstr "Στάλθηκε από την Αποστολή δοκιμής του ad
 
 msgid "Sent on"
 msgstr "Στάλθηκε στις"
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, and came back: it did not arrive."
+msgstr "Στάλθηκε στις %(when)s στη διεύθυνση %(to)s και γύρισε πίσω: δεν έφτασε."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, and delivered."
+msgstr "Στάλθηκε στις %(when)s στη διεύθυνση %(to)s και παραδόθηκε."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, and delivered. The customer marked it as spam."
+msgstr "Στάλθηκε στις %(when)s στη διεύθυνση %(to)s και παραδόθηκε. Ο πελάτης το σημείωσε ως ανεπιθύμητο."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s, but not delivered yet."
+msgstr "Στάλθηκε στις %(when)s στη διεύθυνση %(to)s, αλλά δεν έχει παραδοθεί ακόμη."
+
+#, python-format
+msgid "Sent on %(when)s to %(to)s."
+msgstr "Στάλθηκε στις %(when)s στη διεύθυνση %(to)s."
 
 msgid "Sent once for every refund paid back to the customer."
 msgstr "Αποστέλλεται μία φορά για κάθε επιστροφή χρημάτων στον πελάτη."
@@ -19827,6 +19909,9 @@ msgstr "Ευχαριστούμε — λάβαμε την παραγγελία σ
 msgid "Thank you! Your payment has been received and your order is now being processed."
 msgstr "Ευχαριστούμε! Η πληρωμή σας έχει ληφθεί και η παραγγελία σας βρίσκεται τώρα υπό επεξεργασία."
 
+msgid "Thank you! Your payment has been received."
+msgstr "Ευχαριστούμε! Η πληρωμή σας έχει ληφθεί."
+
 msgid "Thank you. Check your inbox for a link to confirm your subscription."
 msgstr "Ευχαριστούμε. Θα βρείτε στα εισερχόμενά σας έναν σύνδεσμο για να επιβεβαιώσετε την εγγραφή σας."
 
@@ -20029,6 +20114,10 @@ msgstr "Η επιβεβαίωση που απαιτεί ο νόμος για τ�
 
 msgid "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 msgstr "Η επιβεβαίωση της υπαναχώρησης που απαιτεί ο νόμος: από τι υπαναχώρησε ο πελάτης και πότε."
+
+#, python-format
+msgid "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, ask the platform's support to unblock it."
+msgstr "Η διεύθυνση %(address)s δεν δέχεται email: ένα προηγούμενο μήνυμα γύρισε πίσω, οπότε δεν στέλνουμε πια τίποτα εκεί. Αν είναι λάθος, διορθώστε την στα «Στοιχεία Πελάτη», αποθηκεύστε την παραγγελία και δοκιμάστε ξανά. Αν είναι σωστή, ζητήστε από την υποστήριξη της πλατφόρμας να την ξεμπλοκάρει."
 
 msgid "The address a guest agreed to be reminded at."
 msgstr "Η διεύθυνση στην οποία ο επισκέπτης συμφώνησε να λάβει υπενθύμιση."
@@ -20453,6 +20542,9 @@ msgstr "Ο πελάτης στον οποίο ανήκει ο κωδικός."
 msgid "The customer wrote: %(comment)s"
 msgstr "Ο πελάτης έγραψε: %(comment)s"
 
+msgid "The customer's personal data has been erased from this order, so there is nobody to write to."
+msgstr "Τα προσωπικά στοιχεία του πελάτη έχουν διαγραφεί από αυτή την παραγγελία, οπότε δεν υπάρχει παραλήπτης."
+
 #, python-format
 msgid "The daily limit of %(limit)s emails holds here too: what is left goes on each morning after 10:00."
 msgstr "Το όριο των %(limit)s email την ημέρα ισχύει κι εδώ: όσα μένουν συνεχίζουν κάθε πρωί μετά τις 10:00."
@@ -20553,6 +20645,9 @@ msgstr "Τα παρέλαβε ο πάροχος email."
 
 msgid "The email provider's team whose suppression list holds the address, from the endpoint that reported it. No provider: a hold of the platform's alone, written when the mail server refused a store's test, which only a deletion here lifts. Empty: the team is unknown, a hold written before holds had teams. A removal at the provider by either team lifts it, and the next event about the address of its scope gives it that event's team."
 msgstr "Η ομάδα του παρόχου email στη λίστα αποκλεισμών της οποίας βρίσκεται η διεύθυνση, όπως τη δήλωσε το endpoint που ανέφερε τον αποκλεισμό. Χωρίς πάροχο: αποκλεισμός μόνο της πλατφόρμας, που γράφτηκε όταν ο διακομιστής email απέρριψε τη δοκιμή ενός καταστήματος, και τον αίρει μόνο η διαγραφή του εδώ. Κενό: η ομάδα είναι άγνωστη, ένας αποκλεισμός που γράφτηκε πριν οι αποκλεισμοί αποκτήσουν ομάδα. Τον αίρει μια αφαίρεση στον πάροχο από οποιαδήποτε από τις δύο ομάδες, και παίρνει την ομάδα του επόμενου συμβάντος για τη διεύθυνση με το ίδιο εύρος."
+
+msgid "The email says that it is sent again and shows the order as it is today. A receipt or a credit receipt is the one already issued, not a new one."
+msgstr "Το email λέει ότι στέλνεται ξανά και δείχνει την παραγγελία όπως είναι σήμερα. Η απόδειξη ή η πιστωτική απόδειξη είναι αυτή που έχει ήδη εκδοθεί, όχι νέα."
 
 msgid "The email the order was placed with."
 msgstr "Το email με το οποίο έγινε η παραγγελία."
@@ -22420,6 +22515,9 @@ msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επισ
 msgid "There is no picture at this address."
 msgstr "Δεν υπάρχει εικόνα σε αυτή τη διεύθυνση."
 
+msgid "There is no record that it went out."
+msgstr "Δεν υπάρχει καταγραφή ότι στάλθηκε."
+
 msgid "There is no room for more pictures now. Try the missing pictures again later."
 msgstr "Δεν υπάρχει χώρος για άλλες εικόνες τώρα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
 
@@ -22793,6 +22891,12 @@ msgstr "Η παραγγελία δεν έχει πιστωτική απόδει�
 
 msgid "This order has no dispute to report."
 msgstr "Η παραγγελία δεν έχει αμφισβήτηση πληρωμής προς αναφορά."
+
+msgid "This order has no email address. Write it under “Customer Information”, save the order and try again."
+msgstr "Αυτή η παραγγελία δεν έχει διεύθυνση email. Γράψτε την στα «Στοιχεία Πελάτη», αποθηκεύστε την παραγγελία και δοκιμάστε ξανά."
+
+msgid "This order has no email to send again as it is now. An order whose online payment has not arrived has not been announced to its customer, and an email your store turned off is not sent."
+msgstr "Όπως είναι τώρα η παραγγελία, δεν έχει email για να σταλεί ξανά. Όσο δεν έχει έρθει η online πληρωμή, ο πελάτης δεν έχει λάβει email για την παραγγελία, και όσα email έχει απενεργοποιήσει το κατάστημα δεν στέλνονται."
 
 msgid "This order has no payment ID."
 msgstr "Αυτή η παραγγελία δεν έχει ID πληρωμής."
@@ -24544,6 +24648,19 @@ msgstr "Μας λείπετε!"
 msgid "We are happy to tell you that your order #%(order_id)s is out for delivery and should arrive today."
 msgstr "Χαρούμενοι να σας ενημερώσουμε ότι η παραγγελία σας #%(order_id)s είναι σε διανομή και αναμένεται να παραδοθεί σήμερα."
 
+#, python-format
+msgid "We are sending you the confirmation of the order you placed on %(date)s again, in case it did not reach you the first time. The addresses and the payment are shown as they are today."
+msgstr "Σας στέλνουμε ξανά την επιβεβαίωση της παραγγελίας που κάνατε στις %(date)s, μήπως δεν έφτασε την πρώτη φορά. Οι διευθύνσεις και η πληρωμή εμφανίζονται όπως είναι σήμερα."
+
+msgid "We are sending you this email again, in case it did not reach you the first time. It is about the same refund, not a second one."
+msgstr "Σας στέλνουμε ξανά αυτό το email, μήπως δεν έφτασε την πρώτη φορά. Αφορά την ίδια επιστροφή χρημάτων, όχι δεύτερη."
+
+msgid "We are sending you this email again, in case it did not reach you the first time. It shows your order as it is today."
+msgstr "Σας στέλνουμε ξανά αυτό το email, μήπως δεν έφτασε την πρώτη φορά. Δείχνει την παραγγελία σας όπως είναι σήμερα."
+
+msgid "We are sending you this email again, in case it did not reach you the first time. The attached document is the one already issued, not a new one."
+msgstr "Σας στέλνουμε ξανά αυτό το email, μήπως δεν έφτασε την πρώτη φορά. Το συνημμένο παραστατικό είναι αυτό που έχει ήδη εκδοθεί, όχι νέο."
+
 msgid "We cannot confirm yet that this locker takes your order's size. Choose another one."
 msgstr "Δεν μπορούμε ακόμη να επιβεβαιώσουμε ότι αυτό το locker δέχεται το μέγεθος της παραγγελίας σας. Διαλέξτε άλλο."
 
@@ -25190,6 +25307,9 @@ msgstr "Αν ζητήσατε να ενημερωθείτε όταν απαντ�
 
 msgid "Which BoxNow environment this tenant's keys belong to: production when on, stage when off. BoxNow stage and production keys only work against their own API, so set this to match the keys entered here. There is NO platform fallback: off means stage."
 msgstr "Σε ποιο περιβάλλον BoxNow ανήκουν τα κλειδιά αυτού του καταστήματος: παραγωγή όταν είναι ενεργό, stage όταν είναι ανενεργό. Τα κλειδιά stage και παραγωγής λειτουργούν μόνο στο δικό τους API, γι' αυτό ρυθμίστε το ώστε να ταιριάζει με τα κλειδιά που έχουν καταχωριστεί εδώ. ΔΕΝ υπάρχει εφεδρική τιμή πλατφόρμας: ανενεργό σημαίνει stage."
+
+msgid "Which email?"
+msgstr "Ποιο email;"
 
 msgid "Which kinds of files are accepted, separated by commas: application/pdf, image/jpeg, image/png, application/zip or image/vnd.dwg. The store looks inside the file, not at its name, and refuses every other kind."
 msgstr "Ποια είδη αρχείων γίνονται δεκτά, χωρισμένα με κόμμα: application/pdf, image/jpeg, image/png, application/zip ή image/vnd.dwg. Το κατάστημα κοιτάζει μέσα στο αρχείο, όχι το όνομά του, και απορρίπτει κάθε άλλο είδος."
@@ -26881,6 +27001,14 @@ msgid "Μικρό"
 msgstr "Μικρό"
 
 #, python-format
+msgid "“%(email)s” is on its way to %(to)s. Open “Send an email again” in a while to see how it went."
+msgstr "Το email «%(email)s» φεύγει για τη διεύθυνση %(to)s. Ανοίξτε σε λίγο ξανά την «Αποστολή email ξανά» για να δείτε αν έφτασε."
+
+#, python-format
+msgid "“%(email)s”: %(how)s"
+msgstr "«%(email)s»: %(how)s"
+
+#, python-format
 msgid "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."
 msgstr "Η ρύθμιση «%(setting)s» πρέπει να είναι «%(test)s» ή «%(real)s». Μέχρι τότε δεν εκδίδεται καμία απόδειξη."
 
@@ -27049,9 +27177,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "A release was published by a staff member."
 #~ msgstr "Μια κυκλοφορία δημοσιεύτηκε από μέλος του προσωπικού."
-
-#~ msgid "A user with this email already exists."
-#~ msgstr "Υπάρχει ήδη χρήστης με αυτό το email."
 
 #~ msgid "A validation error occurred while restocking the item. Please check your input and try again."
 #~ msgstr "Παρουσιάστηκε σφάλμα επικύρωσης κατά την επαναφορά του προϊόντος στο απόθεμα. Ελέγξτε τα στοιχεία σας και δοκιμάστε ξανά."
@@ -28532,9 +28657,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Sent when order is canceled"
 #~ msgstr "Αποστέλλεται όταν η παραγγελία ακυρωθεί"
-
-#~ msgid "Sent when order is delivered"
-#~ msgstr "Αποστέλλεται όταν η παραγγελία παραδοθεί"
 
 #~ msgid "Serialized representation of the related content object"
 #~ msgstr "Σειριοποιημένη αναπαράσταση του σχετικού αντικειμένου περιεχομένου"

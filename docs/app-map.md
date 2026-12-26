@@ -315,7 +315,8 @@ function, [`docs/order/withdrawal.md`](order/withdrawal.md)),
 `src/order/signals/handlers.py` (the side effects of a change),
 `src/order/webhooks/` (the Stripe receivers and the Viva webhook),
 `src/order/tasks/`, `src/order/emails/`, `src/order/communications/notifications.py`
-(live toasts), `src/order/accounting/mydata/` and `src/order/views/`. The
+(live toasts), `src/order/communications/email_claim.py` (which task sends an
+order's email), `src/order/accounting/mydata/` and `src/order/views/`. The
 admin is the package `src/order/admin/`, one module per model admin (its
 forms in `forms.py`); `OrderAdmin` (`order.py`) is composed of mixins, one
 per concern: displays, status, payment and fiscal actions, each with the

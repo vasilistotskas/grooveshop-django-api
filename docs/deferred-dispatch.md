@@ -242,6 +242,9 @@ outside a task.
   derived from the task id (`emails.log.delivery_id`); a second copy finds
   the delivery sent, and copies that run at the same moment send under an
   advisory lock on it (`docs/emails/delivery.md`).
+- **An order's email**: the order, or the refund, holds the id of the task that
+  is sending it, so another task stands down while a copy of the same one goes
+  on (`order.communications.email_claim`, `docs/order/email-claim.md`).
 - **In-app notification**: every notification is written by
   `notification.services.create_user_notification`, under a unique
   `Notification.dispatch_key`; a second copy gets the first one's row back,

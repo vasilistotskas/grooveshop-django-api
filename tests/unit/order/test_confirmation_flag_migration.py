@@ -18,9 +18,9 @@ from datetime import UTC, datetime
 import pytest
 from django.db import connection
 
+from order.communications.email_claim import SENT, ConfirmationMark
 from order.factories.order import OrderFactory
 from order.models.order import Order
-from order.tasks.email import _confirmation_already_sent
 
 pytestmark = pytest.mark.django_db
 
@@ -134,4 +134,4 @@ def test_the_converted_row_reads_as_sent():
     _run()
 
     order.refresh_from_db()
-    assert _confirmation_already_sent(order.metadata) is True
+    assert ConfirmationMark(order.pk).read(order) is SENT

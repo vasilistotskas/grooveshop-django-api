@@ -21,8 +21,6 @@ from order.lifecycle.confirmation import CONFIRMATION_EMAIL_SENT_AT_KEY
 from order.models.invoice import Invoice, InvoiceCounter
 from order.models.order import Order, status_update_reservation_key
 from order.tasks.email import (
-    _confirmation_already_sent,
-    _confirmation_lock_key,
     send_admin_new_order_email,
     send_order_confirmation_email,
     send_order_status_update_email,
@@ -116,20 +114,14 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertFalse(result)
         mock_logger.assert_called_once()
 
-    # ``order.tasks.email.cache`` is mocked in the three tests below for the
-    # reason spelled out in the worker-kill test: the lock key collides
-    # across xdist workers on the shared Redis.
-
-    @patch("order.tasks.email.cache")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template", return_value="content")
     def test_confirmation_send_failure_schedules_a_retry(
-        self, mock_render, mock_email, mock_cache
+        self, mock_render, mock_email
     ):
         """A failed send is retried later with the error attached, and
         the order is not marked as emailed in the meantime."""
 
-        mock_cache.add.return_value = True
         error = ConnectionError("SMTP relay unreachable")
         mock_email.return_value.send.side_effect = error
 
@@ -143,55 +135,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
         self.assertIsNone(
             (self.order.metadata or {}).get(CONFIRMATION_EMAIL_SENT_AT_KEY)
         )
-
-    @patch("order.tasks.email.cache")
-    @patch("emails.transport.EmailMultiAlternatives")
-    @patch("emails.render.render_template", return_value="content")
-    def test_confirmation_send_gives_up_after_its_retries(
-        self, mock_render, mock_email, mock_cache
-    ):
-        """On the last attempt it stops retrying: the lock is released so
-        an admin can resend, and the order is NOT marked as emailed —
-        nothing was sent."""
-        mock_cache.add.return_value = True
-        mock_email.return_value.send.side_effect = ConnectionError(
-            "SMTP relay unreachable"
-        )
-
-        result = send_order_confirmation_email.apply(
-            args=[self.order.id],
-            retries=send_order_confirmation_email.max_retries,
-        ).get()
-
-        self.assertFalse(result)
-        mock_email.return_value.send.assert_called_once()
-        mock_cache.delete.assert_called_once_with(
-            _confirmation_lock_key(self.order.id)
-        )
-        self.order.refresh_from_db()
-        self.assertIsNone(
-            (self.order.metadata or {}).get(CONFIRMATION_EMAIL_SENT_AT_KEY)
-        )
-
-    @patch("order.tasks.email.cache")
-    @patch("emails.transport.EmailMultiAlternatives")
-    def test_order_deleted_while_taking_the_lock_sends_nothing(
-        self, mock_email, mock_cache
-    ):
-        """The order passed the existence check, then vanished before
-        the full fetch: a clean ``False``, no email, no retry."""
-        order_id = self.order.id
-
-        def _lock_after_the_order_is_gone(*args, **kwargs):
-            Order.objects.filter(pk=order_id).delete()
-            return True
-
-        mock_cache.add.side_effect = _lock_after_the_order_is_gone
-
-        result = send_order_confirmation_email.apply(args=[order_id]).get()
-
-        self.assertFalse(result)
-        mock_email.assert_not_called()
 
     @override_settings(
         SITE_NAME="GrooveShop",
@@ -388,85 +331,6 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             "permanent sent_at timestamp must be set after a successful send",
         )
 
-    @patch("emails.transport.EmailMultiAlternatives")
-    @patch("emails.render.render_template")
-    @override_settings(
-        SITE_NAME="GrooveShop",
-        INFO_EMAIL="support@example.com",
-        NUXT_BASE_URL="http://example.com",
-        STATIC_BASE_URL="http://example.com",
-        DEFAULT_FROM_EMAIL="no-reply@example.com",
-    )
-    @patch("order.tasks.email.cache")
-    def test_send_order_confirmation_email_worker_kill_recovery(
-        self, mock_cache, mock_render, mock_email
-    ):
-        """Simulate a worker OOM-kill mid-send.
-
-        The old pattern set a boolean metadata flag before the send; a
-        worker kill left the flag permanently set so the customer never
-        received the confirmation.
-
-        The new pattern uses a Redis execution lock with a short TTL:
-        - Acquire lock → send → write permanent DB timestamp → release lock.
-        - If the worker is killed the lock auto-expires; the next invocation
-          can acquire the lock and complete the send.
-
-        ``order.tasks.email.cache`` is mocked (not exercised via the live ``cache``
-        proxy) because the cache proxy in this test suite is bound to the
-        production Redis backend — keys clash across xdist workers whose
-        per-worker DBs both mint ``order.id=1`` and target the same
-        ``confirmation_email_lock:1`` Redis key, leaving the lock state
-        race-prone. The mock makes the worker-kill simulation deterministic
-        by directly controlling ``cache.add``'s return value across the two
-        call legs (held → released).
-        """
-        mock_email_instance = Mock()
-        mock_email.return_value = mock_email_instance
-        mock_render.side_effect = ["Email content", "HTML content"]
-
-        # Leg 1: dead worker's lock is still active → cache.add (atomic
-        # set-if-not-exists) returns False → task skips without sending.
-        mock_cache.add.return_value = False
-        result_while_locked = send_order_confirmation_email(self.order.id)
-        self.assertTrue(result_while_locked)  # skips gracefully, not an error
-        mock_email_instance.send.assert_not_called()
-
-        # Leg 2: lock TTL expired (dead worker's key evicted) → cache.add
-        # returns True → task acquires the lock, sends, sets the permanent
-        # sent_at timestamp.
-        mock_cache.add.return_value = True
-        result_after_expiry = send_order_confirmation_email(self.order.id)
-        self.assertTrue(result_after_expiry)
-        mock_email_instance.send.assert_called_once()
-
-        self.order.refresh_from_db()
-        self.assertIsNotNone(
-            self.order.metadata.get(CONFIRMATION_EMAIL_SENT_AT_KEY),
-            "permanent sent_at timestamp must be set after successful send",
-        )
-        # Third call: permanent DB flag present → skip without touching Redis.
-        mock_email_instance.send.reset_mock()
-        result_already_sent = send_order_confirmation_email(self.order.id)
-        self.assertTrue(result_already_sent)
-        mock_email_instance.send.assert_not_called()
-
-    def test_confirmation_dedupe_reads_the_timestamp(self):
-        """One spelling of "already sent": the timestamp key.
-
-        Migration 0051 rewrote the older boolean rows into it, so the
-        reader no longer has to know two shapes for one fact.
-        """
-        self.assertTrue(
-            _confirmation_already_sent(
-                {CONFIRMATION_EMAIL_SENT_AT_KEY: "2026-01-01T00:00:00+00:00"}
-            )
-        )
-        # Brand-new order with no email-sent state yet — dedupe must
-        # return False so the first send fires.
-        self.assertFalse(_confirmation_already_sent({}))
-        self.assertFalse(_confirmation_already_sent(None))
-
     @patch("order.tasks.email.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
@@ -596,7 +460,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
 
         # The save() above fires order_shipment_dispatched, which under
         # EAGER Celery already invoked the task once and stamped the
-        # idempotency flag (see _reserve_shipping_notification_email).
+        # idempotency flag (order.communications.email_claim).
         # Clear the flag so the explicit task call in this test
         # exercises the actual send path instead of short-circuiting.
         order_with_tracking.refresh_from_db()

@@ -3,6 +3,36 @@
 
 
 
+## v3.366.0 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): a bulk edit reads its rows under their locks, so its history never logs a stock nobody moved ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(product): saving a product in the admin keeps the sales made while its page was open ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(admin): a product that was never weighed can be saved ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(product): hiding and emptying a product in one save keeps the stock shoppers saw last ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(admin): the history page asks for the change permission ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* fix(product): a negative price is refused, and the form shows no customer's price for what a save refuses ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+### Documentation
+
+* docs(admin): the product's page in the admin, and its what's new entry ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+### Features
+
+* feat(admin): a product's form starts with name, price and photo, and saving it never undoes a sale (#1424) ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+* feat(admin): a product's form starts with name, price and photo, and says what the customer pays ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
+### Testing
+
+* test(product): the derived prices are on no form ([`ae363e2`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ae363e257bc7c3527a2b3a274bb5fcdeb87ce99d))
+
 ## v3.365.0 (2026-12-25)
 
 ### Bug fixes

@@ -42,8 +42,8 @@ class _DummyCarrier(ShippingCarrierInterface):
     def holds_the_parcel(self, shipment):
         return False
 
-    def has_live_voucher(self, shipment):
-        return False
+    def voucher(self, shipment):
+        return None
 
     def serialize_shipment(self, shipment, *, context):
         return None

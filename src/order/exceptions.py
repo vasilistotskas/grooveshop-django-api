@@ -26,6 +26,7 @@ Exception Hierarchy:
     ├── OrderCartChangedError
     ├── OrderNotFoundError
     ├── InvalidStatusTransitionError
+    ├── CanceledVoucherNumberError
     ├── OrderCancellationError
     │   └── OrderNotCancelableError
     │   └── ParcelWithCourierError
@@ -591,6 +592,17 @@ class InvalidStatusTransitionError(OrderServiceError):
         super().__init__(
             f"Cannot transition from {current_status} to {new_status}. "
             f"Allowed transitions: {', '.join(allowed)}"
+        )
+
+
+class CanceledVoucherNumberError(OrderServiceError):
+    """The tracking number given for an order is of a voucher of its own that
+    was canceled: no parcel travels under it."""
+
+    def __init__(self, tracking_number: str):
+        self.tracking_number = tracking_number
+        super().__init__(
+            f"Tracking number {tracking_number} is of a canceled voucher"
         )
 
 

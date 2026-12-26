@@ -29,6 +29,46 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   stock stayed held and a paid order kept the customer's money
   (`tests/integration/order/test_update_status_does_not_cancel.py`).
 - Terminal states: `COMPLETED`, `CANCELED`, `REFUNDED`. No exit.
+- **Who moves an order on by hand** reads one set of rules,
+  `src/order/lifecycle/next_steps.py`: `next_statuses` (the moves forward of the
+  table; none for an order that has not left and ships nothing,
+  `why_not_sent`), `step_effects` (what the move sets off), `payment_note` (what
+  is known of the payment) and `dispute_note` (a dispute open on it, a warning
+  and not a refusal). An AI app
+  (`src/agent/actions/orders.py`) and the order's admin page use them.
+  - **The order's page** (`src/order/admin/order_next_step.py`, its dialogs in
+    `next_step_forms.py`) shows the steps of `staff_steps` as its first buttons,
+    the next one primary, and on a narrow screen also above the summary cards:
+    "Start processing" and "Ship" (pending), "Ship" (processing), "Delivered"
+    (shipped), "Completed" (delivered). "Ship" from PENDING goes through
+    PROCESSING in one act, with nothing said to the customer of it
+    (`order.lifecycle.tracking.advance_to_shipped`).
+  - "Ship" takes a courier and a tracking number, both or neither. The couriers
+    offered are the ones with a tracking link (`src/order/couriers.py`, which the
+    API's `tracking_url` reads too); another one is written by name. With
+    neither, the order's page says that the customer was not told
+    ([§6](emails-and-notifications.md)).
+  - With a live voucher (`ShippingService.live_voucher`) none is asked for, and
+    the dialog says what its carrier knows (`VoucherState`): issued, with the
+    shipment's own number, which is what goes on the order; requested, its number
+    still to come; or unknown, with a link to the shipment, where staff settle
+    it. The number of a canceled voucher is not offered and is refused when typed
+    (`add_tracking_info`, `CanceledVoucherNumberError`; the API answers
+    `canceled_voucher_number`).
+  - An order that ships nothing (`Order.ships_nothing` before it left: its online
+    payment went back in full, or was canceled with nothing collected) has no
+    step, and its page says why.
+  - A dialog posts back the order as it showed it, and the answer is judged
+    under the row locks of the order and then its shipments (`shipping.locks`), so
+    a voucher canceled meanwhile waits for the answer. An order that moved since (a
+    second tap, a second person, a page left open, a voucher issued or canceled, a
+    dispute opened) is left as it is and a
+    message says so. It is a message and not a refused permission because the
+    dialog's request shows nothing of a 403.
+    A step opened by its address on an order that does not take it answers with
+    the reason and nothing to press.
+  - The list's bulk actions stay. They move one status at a time and leave an
+    order that ships nothing as it is, with the same reason.
 - `→ REFUNDED` is refused (`RefundOutstandingError`, in `update_order_status`,
   so the admin "Mark as refunded" action and every other caller) while
   `PaymentLedger.refund_open(order)` (refundable money, or a paid provider

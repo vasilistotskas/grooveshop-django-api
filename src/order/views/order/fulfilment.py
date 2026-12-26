@@ -25,11 +25,15 @@ from order.enum.status import (
     OrderStatus,
 )
 from order.exceptions import (
+    CanceledVoucherNumberError,
     InvalidStatusTransitionError,
     RefundOutstandingError,
 )
 from order.lifecycle.service import OrderLifecycleService
-from order.lifecycle.tracking import add_tracking_info
+from order.lifecycle.tracking import (
+    CANCELED_VOUCHER_NUMBER,
+    add_tracking_info,
+)
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.throttles import (
     OrderSpecimenThrottle,
@@ -153,14 +157,20 @@ class OrderFulfilmentMixin(BaseModelViewSet):
         shipping_carrier = validated_data["shipping_carrier"]
 
         # ``add_tracking_info`` decides from the locked row, so a carrier
-        # sync that shipped the order meanwhile is no conflict; anything it
-        # raises is a real error, a 500 Django logs.
-        order = add_tracking_info(
-            order=order,
-            tracking_number=tracking_number,
-            shipping_carrier=shipping_carrier,
-            auto_update_status=True,
-        )
+        # sync that shipped the order meanwhile is no conflict; anything else
+        # it raises is a real error, a 500 Django logs.
+        try:
+            order = add_tracking_info(
+                order=order,
+                tracking_number=tracking_number,
+                shipping_carrier=shipping_carrier,
+                auto_update_status=True,
+            )
+        except CanceledVoucherNumberError as exc:
+            raise ValidationError(
+                {"tracking_number": [CANCELED_VOUCHER_NUMBER]},
+                code="canceled_voucher_number",
+            ) from exc
 
         response_serializer_class = self.get_response_serializer()
         response_serializer = response_serializer_class(

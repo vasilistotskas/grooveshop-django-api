@@ -400,15 +400,19 @@ class OrderDisplaysMixin(OrderAdminHelpers):
                 "shipping": money(obj.total_price_extra.amount),
             }
 
-    @display(description=_("Order"), ordering="created_at")
-    def order_summary(self, obj):
-        item_count = getattr(obj, "item_count", 0)
-        total_qty = getattr(obj, "total_items_quantity", 0) or 0
-        return ngettext(
-            "%(count)s item, qty %(qty)s — %(total)s",
-            "%(count)s items, qty %(qty)s — %(total)s",
-            item_count,
-        ) % {"count": item_count, "qty": total_qty, "total": self._total(obj)}
+    @display(description=_("Order"), ordering="id")
+    def number(self, obj):
+        return f"#{obj.pk}"
+
+    @display(description=_("Total"), header=True)
+    def total(self, obj):
+        items = ngettext(
+            "%(count)s item, qty %(qty)s",
+            "%(count)s items, qty %(qty)s",
+            obj.item_count,
+        ) % {"count": obj.item_count, "qty": obj.total_items_quantity or 0}
+        # Kept on one line: the column is as narrow as the amount.
+        return [self._total(obj), items.replace(" ", "\N{NO-BREAK SPACE}")]
 
     @display(description=_("Shipment"), label=SHIPMENT_STATE_VARIANT)
     def shipment_state(self, obj):

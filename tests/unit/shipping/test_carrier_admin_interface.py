@@ -75,8 +75,8 @@ class _FakeCarrier(ShippingCarrierInterface):
     def holds_the_parcel(self, shipment) -> bool:
         return False
 
-    def has_live_voucher(self, shipment) -> bool:
-        return False
+    def voucher(self, shipment):
+        return None
 
     def serialize_shipment(self, shipment, *, context):
         return None

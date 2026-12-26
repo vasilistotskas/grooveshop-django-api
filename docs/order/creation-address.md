@@ -205,8 +205,8 @@ address it cannot place (prod order #316: street "1", street number
   - What counts is `ShippingService.has_live_voucher(order)`, which asks
     **every registered carrier's shipment of the order**, never only the one
     the provider names now
-    (`ShippingCarrierInterface.has_live_voucher(shipment)`, from the shipment
-    row alone). ACS: a voucher number on a shipment that is not canceled
+    (`ShippingCarrierInterface.has_live_voucher(shipment)`, which follows from
+    the carrier's `voucher(shipment)`, from the shipment row alone). ACS: a voucher number on a shipment that is not canceled
     (ACS keeps the number of a canceled voucher on its row, which is why this
     is not `holds_the_parcel`), or a request that may have reached ACS: a
     mint claim is out (`metadata.mint_started_at`) or its outcome is unknown

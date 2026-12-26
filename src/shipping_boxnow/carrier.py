@@ -22,7 +22,7 @@ from core.utils.json_paths import drop_paths, pick_paths
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
-from shipping.enum import ParcelOutcome, ShippingKind
+from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
 from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import (
     AdminPage,
@@ -34,6 +34,7 @@ from shipping.interfaces import (
     PickupPointUnknown,
     PostalAddress,
     ShippingCarrierInterface,
+    Voucher,
     register_provider,
 )
 from shipping.utils import compute_total_weight_grams
@@ -230,29 +231,63 @@ class BoxNowCarrier(ShippingCarrierInterface):
         after a P410)."""
         return shipment.has_parcel
 
-    def has_live_voucher(self, shipment: Any) -> bool:
-        """A parcel BoxNow holds that nobody canceled, a creation that may
-        have reached BoxNow (its claim is out, or its outcome is uncertain:
-        both are cleared once the outcome is known), or one handed to staff
-        because BoxNow may hold a parcel nothing local records
-        (``BoxNowMintClaims.STAFF_CHECK_KEY``), or a parcel the metadata
-        names and nothing has dealt with
+    def voucher(self, shipment: Any) -> Voucher | None:
+        """The parcel BoxNow holds that nobody canceled, else what is known
+        of one it may hold.
+
+        Unknown, for staff to settle: a creation handed to them because
+        BoxNow may hold a parcel nothing local records
+        (``BoxNowMintClaims.STAFF_CHECK_KEY``), a parcel the metadata names
+        and nothing has dealt with
         (``BoxNowMintClaims.holds_an_unresolved_parcel``: created after a
-        cancel and not yet cancelled at BoxNow, or an orphan). The last two
-        lock a canceled shipment too: the parcel is not ours to call
-        canceled."""
+        cancel and not yet cancelled at BoxNow, or an orphan), or a claim past
+        its time, whose worker stopped. The first two count on a canceled
+        shipment too: the parcel is not ours to call canceled. Requested: a
+        creation whose claim is out, or whose outcome is uncertain, which
+        ``BoxNowUncertainCreation`` settles by itself or hands to staff."""
         metadata = shipment.metadata or {}
+        canceled = shipment.parcel_state == BoxNowParcelState.CANCELED
+        if shipment.has_parcel and not canceled:
+            return Voucher(VoucherState.ISSUED, shipment.parcel_id or "")
         if metadata.get(
             BoxNowMintClaims.STAFF_CHECK_KEY
         ) or BoxNowMintClaims.holds_an_unresolved_parcel(metadata):
-            return True
-        if shipment.parcel_state == BoxNowParcelState.CANCELED:
-            return False
-        return bool(
-            shipment.has_parcel
-            or metadata.get("mint_started_at")
-            or metadata.get("creation_uncertain_at")
+            return Voucher(VoucherState.UNKNOWN)
+        if canceled:
+            return (
+                Voucher(VoucherState.CANCELED, shipment.parcel_id or "")
+                if shipment.has_parcel
+                else None
+            )
+        if metadata.get("creation_uncertain_at"):
+            return Voucher(VoucherState.REQUESTED)
+        if not metadata.get("mint_started_at"):
+            return None
+        return Voucher(
+            VoucherState.UNKNOWN
+            if BoxNowMintClaims._claim_expired(metadata)
+            else VoucherState.REQUESTED
         )
+
+    def canceled_numbers(self, shipment: Any) -> frozenset[str]:
+        numbers = {
+            parcel["parcel_id"]
+            for parcel in (shipment.metadata or {}).get("previous_parcels", [])
+            if parcel["parcel_id"]
+        } | {
+            # Created after the cancel, and canceled at BoxNow too.
+            parcel["parcel_id"]
+            for parcel in (shipment.metadata or {}).get(
+                "minted_after_cancel", []
+            )
+            if "canceled_at_boxnow" in parcel
+        }
+        if (
+            shipment.parcel_id
+            and shipment.parcel_state == BoxNowParcelState.CANCELED
+        ):
+            numbers.add(shipment.parcel_id)
+        return frozenset(numbers)
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress:
         """The address of the shipment's locker

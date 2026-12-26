@@ -1,0 +1,15 @@
+{% load i18n unfold %}
+
+{% comment %}
+What opens in place of a step's dialog when the order does not take that step
+(``order.admin.order_next_step``): why, and nothing to press but "Close".
+{% endcomment %}
+
+<div id="dialog">
+    <div class="p-4">
+        {% include "unfold/helpers/messages/warning.html" with message=why class="mb-0" %}
+    </div>
+    <div class="border-t border-base-200 flex justify-end px-4 py-3 dark:border-base-700">
+        {% component "unfold/components/button.html" with variant="default" href=order_url %}{% trans "Close" %}{% endcomponent %}
+    </div>
+</div>

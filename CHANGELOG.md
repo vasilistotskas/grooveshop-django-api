@@ -3,6 +3,36 @@
 
 
 
+## v3.367.0 (2026-12-26)
+
+### Bug fixes
+
+* fix(order): the ship dialog tells a lost or canceled voucher from an issued one, and a canceled number is never sent ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* fix(order): why an order is not sent, an open dispute and a part refund are said on its page, and the bulk move leaves it ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* fix(admin): the Ship dialog asks for no number while a canceled voucher is asked for again ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* fix(order): a shipping email that never left does not block the next one, and Ship holds the voucher it was asked about ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Documentation
+
+* docs(order): the order page's steps, and the What's new entry ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Features
+
+* feat(admin): an order moves on, and ships, from its own page (#1422) ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+* feat(order): an order moves on, and ships, from its own page ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Refactoring
+
+* refactor(order): the shipping email has a module of its own, and the order page's tests a package ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
+### Testing
+
+* test(order): the order page's steps, one test per rule ([`3ac46be`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3ac46be5192462beaac4c28a0e3f5aeecc848737))
+
 ## v3.366.0 (2026-12-26)
 
 ### Bug fixes

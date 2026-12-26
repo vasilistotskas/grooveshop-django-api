@@ -265,6 +265,9 @@ SPECTACULAR_SETTINGS = {
         "CheckoutLegalDocumentEnum": "page_config.legal_documents.CHECKOUT_CONSENT_SLUGS",
         "OrderCancelErrorType": "order.enum.cancel_error.OrderCancelErrorType",
         "ReviewStatus": "product.enum.review.ReviewStatus",
+        # ``pricePerUnit``: a bare ``UnitEnum``/``PerEnum`` names nothing.
+        "NetQuantityUnitEnum": "product.enum.unit.NetQuantityUnit",
+        "ReferenceUnitEnum": "product.enum.unit.ReferenceUnit",
         # ``ProductAlert.kind`` and the alert confirmation's ``kind``
         # share one vocabulary: one ``ProductAlertKindEnum``, not a hashed
         # second name for the same choice set.

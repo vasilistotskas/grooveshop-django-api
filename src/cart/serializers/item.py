@@ -11,6 +11,7 @@ from order.inventory.reservations import StockReservations
 from order.payments.unpaid_orders import ReplaceableOrders
 from order.serializers.order_create import OrderAttributionInputSerializer
 from product.models.product import Product
+from product.serializers.per_unit import PricePerUnitSerializer
 from product.serializers.product import ProductSerializer
 
 
@@ -61,6 +62,8 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
     )
     price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     final_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
+    # Of ``final_price``; optional as on the product.
+    price_per_unit = PricePerUnitSerializer(required=False, allow_null=True)
     discount_value = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     vat_value = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     total_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
@@ -117,6 +120,7 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
             "weight_info",
             "price",
             "final_price",
+            "price_per_unit",
             "discount_value",
             "price_save_percent",
             "discount_percent",

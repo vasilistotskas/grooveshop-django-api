@@ -1,7 +1,18 @@
 from __future__ import annotations
 
+from decimal import Decimal
+
 from django.core.exceptions import ValidationError
 from django.utils.translation import gettext_lazy as _
+
+
+def validate_net_quantity(value: Decimal) -> None:
+    """A pack holds something."""
+    if value <= 0:
+        raise ValidationError(
+            _("Write a quantity above zero."), code="net_quantity_not_positive"
+        )
+
 
 GTIN_LENGTHS = (8, 12, 13, 14)
 

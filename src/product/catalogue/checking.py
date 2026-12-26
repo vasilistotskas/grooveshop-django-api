@@ -22,6 +22,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from core.utils.i18n import store_language
+from core.utils.numbers import two_readings
 from product.catalogue import cells
 from product.catalogue.cells import CellError, Stored, stored
 from product.catalogue.changes import (
@@ -217,7 +218,10 @@ class Checker:
                 continue
             if value is not None:
                 values[key] = value
-            if KINDS[key] is cells.MEASURE and cells.may_be_thousands(cell):
+            if KINDS[key] in (
+                cells.MEASURE,
+                cells.QUANTITY,
+            ) and cells.may_be_thousands(cell):
                 row.unsure.add(key)
         extra = line[len(self._keys) :]
         if any(cell is not None and str(cell).strip() for cell in extra):
@@ -428,6 +432,11 @@ class Checker:
             row.error(spec.key, _("Write a number from 0 up."))
             return
         if not self._is_valid(row, spec, value):
+            return
+        if spec.kind is cells.QUANTITY and spec.key in row.unsure:
+            # Refused, as the product's form does: the price per unit would
+            # be a thousand times what it is.
+            row.error(spec.key, two_readings(f"{value:.3f}"))
             return
         if spec.key in row.unsure:
             row.warning(
@@ -769,7 +778,9 @@ class Checker:
         for key in ("slug", REFERENCE):
             if (after := row.changes.get(key, (None, None))[1]) is not None:
                 self.given[key, str(after)].append(row.number)
-        if not row.changes or not self._whole(row, product):
+        # A value that was refused is not on the product, so a rule between
+        # two columns would blame the other one.
+        if not row.changes or row.is_refused or not self._whole(row, product):
             return False
         if not row.changes.keys().isdisjoint((PRICE, "vat")):
             row.with_vat = (gross, _gross_of(product))
@@ -805,7 +816,7 @@ class Checker:
         )
         if (slug := row.changes.get("slug", (None, None))[1]) is not None:
             self.given["slug", str(slug)].append(row.number)
-        if any(problem.blocks for problem in row.problems):
+        if row.is_refused:
             # Its rate or its price may be what is wrong.
             return
         product = Product()

@@ -10,9 +10,9 @@
 --------------------------------------------------------------------------------
 {{ product_name }}
 
-{% trans "New price:" %} {{ new_price }}
+{% trans "New price:" %} {{ new_price }}{% if per_unit %} ({{ per_unit.text }}){% endif %}
 {% if offer %}{% trans "The price includes an offer that runs now and can end." %}
-{% endif %}{% if prior_price %}{% trans "Lowest price of the 30 days before the reduction:" %} {{ prior_price }}
+{% endif %}{% if prior_price %}{% trans "Lowest price of the 30 days before the reduction:" %} {{ prior_price }}{% if per_unit %} ({{ per_unit.prior_text }}){% endif %}
 {% endif %}{% trans "Your target:" %} {{ target_price }}
 
 {% trans "BUY NOW" %}

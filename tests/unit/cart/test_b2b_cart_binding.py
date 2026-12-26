@@ -17,6 +17,7 @@ from djmoney.money import Money
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
 from b2b.services import B2BPricingContext, B2BPricingService
 from cart.factories import CartFactory, CartItemFactory
+from cart.serializers.item import CartItemSerializer
 from product.factories import ProductFactory
 from vat.factories import VatFactory
 
@@ -99,6 +100,22 @@ class TestBoundProperties:
         new_item = CartItemFactory(cart=cart, product=extra_product, quantity=1)
 
         assert new_item.price_at_add.amount == Decimal("45.00")
+
+
+def test_a_wholesale_line_has_the_price_per_unit_of_its_own_price():
+    cart, item, product = _cart_with_line()
+    product.net_quantity, product.net_quantity_unit = Decimal(500), "g"
+    product.save()
+    _bind(cart, CustomerGroupFactory(discount_percent=Decimal(10)))
+    line = cart.items.get(pk=item.pk)
+
+    found = CartItemSerializer(line).data
+
+    assert (found["final_price"], found["price_per_unit"]["amount"]) == (
+        Decimal("111.60"),
+        Decimal("223.20"),
+    )
+    assert found["product"]["price_per_unit"]["amount"] == Decimal("248.00")
 
 
 class TestBindCart:

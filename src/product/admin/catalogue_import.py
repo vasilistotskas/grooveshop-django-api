@@ -116,7 +116,7 @@ def _shown_value(key: str, value: Stored) -> str:
         return gettext("Yes") if value else gettext("No")
     if kind is cells.MONEY:
         return number_format(Decimal(value), 2)
-    if kind in (cells.NUMBER, cells.MEASURE):
+    if kind in (cells.NUMBER, cells.QUANTITY, cells.MEASURE):
         return number_format(Decimal(value))
     return str(value)
 

@@ -363,6 +363,34 @@ def test_a_price_is_the_one_of_the_moment_the_mail_is_built(topic):
     assert "€9.99" in render(CAMPAIGN, campaign, _env()).text
 
 
+@pytest.mark.parametrize(
+    ("per_row", "before"),
+    [
+        (1, "€31.00<br>€62.00 per kilogram</span>"),
+        (2, "€31.00 (€62.00 per kilogram)</span>"),
+    ],
+)
+def test_a_price_and_the_one_before_have_their_price_per_unit(
+    topic, per_row, before
+):
+    campaign = campaign_of(topic)
+    product = shown_product(campaign, 700_001, reduced_from="31.00")
+    type(product).objects.filter(pk=product.pk).update(
+        net_quantity=Decimal(500), net_quantity_unit="g"
+    )
+    campaign.content["blocks"][-1]["settings"]["per_row"] = per_row
+    campaign.save(update_fields=["content"])
+
+    mail = render(CAMPAIGN, campaign, _env())
+
+    assert (
+        "€24.80, €49.60 per kilogram (was €31.00, €62.00 per kilogram)"
+        in mail.text
+    )
+    assert "<strong>€24.80<br>€49.60 per kilogram</strong>" in mail.html
+    assert before in mail.html
+
+
 class TestCoupon:
     def _campaign(self, topic, offer):
         return campaign_of(

@@ -139,10 +139,13 @@ def notify_back_in_stock_favourites_live(product_id: int) -> dict:
     }
 
 
-def _shown(price: Decimal, language: str) -> str:
-    """A price as the emails of *language* print it (``37,20 €``)."""
+def _shown(product: Product, price: Decimal, language: str) -> str:
+    """A price of *product* as the emails of *language* print it
+    (``37,20 €``), with its price per unit where it has one."""
+    per_unit = product.price_per_unit_at(price)
     with translation.override(language):
-        return str(Money(price, settings.DEFAULT_CURRENCY))
+        shown = str(Money(price, settings.DEFAULT_CURRENCY))
+        return f"{shown} ({per_unit.text})" if per_unit else shown
 
 
 def _said_of_price(
@@ -164,14 +167,20 @@ _OFFER_EL = "Η τιμή περιλαμβάνει προσφορά που ισχ
 
 
 def _price_drop_texts(
-    name: str, new_price: Decimal, prior_price: Decimal | None, offer: bool
+    product: Product,
+    name: str,
+    new_price: Decimal,
+    prior_price: Decimal | None,
+    offer: bool,
 ) -> dict[str, dict[str, str]]:
     """The favourites notification in each language. It announces a reduction
     only with its prior price (Directive 98/6/EC, art. 6a); without one it
     names the new price alone. With *offer* it says the price can end."""
     offer_en = f"{_OFFER_EN} " if offer else ""
     offer_el = f"{_OFFER_EL} " if offer else ""
-    new_en, new_el = _shown(new_price, "en"), _shown(new_price, "el")
+    new_en, new_el = (
+        _shown(product, new_price, language) for language in ("en", "el")
+    )
     if prior_price is None:
         return {
             "en": {
@@ -189,7 +198,9 @@ def _price_drop_texts(
                 ),
             },
         }
-    old_en, old_el = _shown(prior_price, "en"), _shown(prior_price, "el")
+    old_en, old_el = (
+        _shown(product, prior_price, language) for language in ("en", "el")
+    )
     return {
         "en": {
             "title": "Price Drop!",
@@ -246,7 +257,7 @@ def send_price_drop_notifications(product_id: int, new_price: float) -> dict:
     # Plain text — see restock task above for rationale.
     price = Decimal(str(new_price))
     texts = _price_drop_texts(
-        instance_name, price, *_said_of_price(product, price)
+        product, instance_name, price, *_said_of_price(product, price)
     )
 
     notified = 0

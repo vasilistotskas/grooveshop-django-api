@@ -203,6 +203,9 @@ class B2BViewSet(BaseModelViewSet):
                         "net_price": price.net.amount,
                         "final_price": price.final.amount,
                         "discount_percent": round(effective_percent, 2),
+                        "price_per_unit": product.price_per_unit_at(
+                            price.final.amount
+                        ),
                     }
                 )
 

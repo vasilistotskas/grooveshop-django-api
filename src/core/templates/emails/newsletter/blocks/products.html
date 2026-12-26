@@ -6,8 +6,8 @@
             <td style="width: 66px; vertical-align: middle;">{% if product.image_url %}{% include "emails/base/_product_photo.html" with image_url=product.image_url only %}{% endif %}</td>
             <td style="vertical-align: middle;"><a href="{{ product.url }}" class="campaign-product">{{ product.name }}</a></td>
             <td style="vertical-align: middle; text-align: right; white-space: nowrap;">
-                {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}</span><br>{% endif %}
-                <strong>{{ product.price }}</strong>
+                {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}{% if product.per_unit %}<br>{{ product.per_unit.prior_text }}{% endif %}</span><br>{% endif %}
+                <strong>{{ product.price }}{% if product.per_unit %}<br>{{ product.per_unit.text }}{% endif %}</strong>
             </td>
         </tr>
         {% endfor %}
@@ -21,7 +21,7 @@
         <td width="50%" valign="top" align="center" style="width: 50%; padding: 8px; font-size: 16px; line-height: 1.4;">
             {% if product.image_url %}<a href="{{ product.url }}"><img src="{{ product.image_url }}" alt="" width="{{ block.photo_size }}" style="display: block; width: 100%; max-width: {{ block.photo_size }}px; height: auto; margin: 0 auto 8px auto; border: 0; border-radius: 6px; background-color: #ffffff;"></a>{% endif %}
             <a href="{{ product.url }}" class="campaign-product">{{ product.name }}</a><br>
-            {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}</span> {% endif %}<strong>{{ product.price }}</strong>
+            {% if product.old_price %}<span style="text-decoration: line-through;">{{ product.old_price }}{% if product.per_unit %} ({{ product.per_unit.prior_text }}){% endif %}</span> {% endif %}<strong>{{ product.price }}{% if product.per_unit %}<br>{{ product.per_unit.text }}{% endif %}</strong>
         </td>
         {% endfor %}
         {% if row|length == 1 %}<td width="50%" style="width: 50%; padding: 8px;">&nbsp;</td>{% endif %}

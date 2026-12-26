@@ -4,7 +4,6 @@ nothing on a page that holds it already."""
 from __future__ import annotations
 
 import contextlib
-import copy
 from datetime import timedelta
 from io import StringIO
 from typing import Any
@@ -18,7 +17,7 @@ from django.utils import timezone
 from rest_framework import status
 
 from agent.staff import STAFF_CLIENT_SCOPES
-from builder import block_upgrades, preview_links, scheduling
+from builder import preview_links, scheduling
 from builder.errors import DocumentInvalid
 from builder.icons import ICON_FORMAT
 from builder.models import BuilderDocument, BuilderVersion, DocumentKind
@@ -66,6 +65,7 @@ def _badge_block(version: int = 1) -> dict[str, Any]:
         "limits": {},
         "children": {"allowed": []},
         "kinds": ["section"],
+        "upgrade": {str(older): [] for older in range(1, version)},
     }
 
 
@@ -229,16 +229,13 @@ class TestANameThePageHolds:
         assert saved.draft == _page(label="New")
 
     def test_does_not_stop_an_upgrade_of_its_block(
-        self, admin, page, icon_catalogue, tenant, monkeypatch
+        self, admin, page, icon_catalogue, tenant
     ):
         version = drafts.create_checkpoint(admin, key=HOME)
         _release(version)
         icon_catalogue.blocks = [*default_blocks(), _badge_block(2)]
         icon_catalogue.hash = "badge-2"
         clear_catalogue_cache()
-        monkeypatch.setitem(
-            block_upgrades.UPGRADES, "badge", {1: copy.deepcopy}
-        )
 
         with mock.patch(
             "core.management.tenant_mixin.tenant_utils.tenant_context",

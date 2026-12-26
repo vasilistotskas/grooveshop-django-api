@@ -23,6 +23,7 @@ from builder.models import (
 )
 from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
+from tests.utils.block_upgrades import real_steps
 from tests.utils.builder import TEXT, _schema, document, reviewed_now, section
 from tests.utils.store_settings import switch_store_settings
 
@@ -52,6 +53,7 @@ def offers(version: int) -> dict:
         }
     return {
         **block,
+        "upgrade": real_steps("offers_preview"),
         "schema": _schema(
             title=dict(TEXT),
             offers={
@@ -417,3 +419,22 @@ def test_one_document_that_fails_stops_the_store(published, run):
     after = BuilderVersion.objects.get(pk=version.pk)
     assert after.content_hash == version.content_hash
     assert after.data["sections"]["a"]["type"] == "offers_preview@1"
+
+
+def test_a_step_this_release_does_not_know_stops_the_store(
+    published, catalogue, run
+):
+    """The storefront is ahead: nothing is written, and a release that knows
+    the step runs it."""
+    draft, version = published.draft, published.versions.get()
+    band = next(b for b in catalogue.blocks if b["type"] == "offers_preview")
+    band["upgrade"] = {"1": [{"do": "split", "at": "/limit"}]}
+    clear_catalogue_cache()
+
+    with pytest.raises(CommandError, match="upgrade step 'split'"):
+        run()
+
+    published.refresh_from_db()
+    assert published.draft == draft
+    after = BuilderVersion.objects.get(pk=version.pk)
+    assert after.content_hash == version.content_hash

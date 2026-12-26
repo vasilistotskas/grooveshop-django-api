@@ -135,7 +135,8 @@ catalogue to this: each `linkRefs` is exactly the settings its schema marks
 
 The elements (`badge`, `separator`, `alert`, `avatar` and the others the
 storefront generates from Nuxt UI) are blocks of kind `block`, each starting at
-version 1, so no upgrade step is ported for them. An `alert` takes up to three
+version 1; an update of Nuxt UI that takes something from one gives it the next
+("How a stored block reaches its version", below). An `alert` takes up to three
 `button` children; `badge`, `separator` and `avatar` take none, and none of the
 four has a part. A section places an element by listing it in its
 `children.allowed`; a node of one at the top level is `not_a_section`. The four
@@ -351,37 +352,64 @@ The command rewrites a `BuilderVersion` in place
 ): a version keeps its number and what it renders. A draft moves to a
 new revision and stays published if it was, so a store is not told it has
 unpublished changes.
-`src/builder/block_upgrades.py` is a port of the storefront's `*Upgrades.ts`, held
-to `tests/fixtures/builder/upgrade-cases.json`. A block that gains a version
-adds its step there too, or the command stops at it with `no upgrade from`.
+### How a stored block reaches its version
+
+A block's way from one version to the next is written **once, in the
+storefront**, as steps that are data, and the catalogue states it with the
+block:
+
+```json
+"upgrade": {"1": [
+  {"do": "drop", "at": "/avatar"},
+  {"do": "rename", "at": "/title", "to": "/caption"},
+  {"do": "map", "at": "/variant", "values": {"subtle": "faint", "bare": null}},
+  {"do": "part", "slot": "bottom", "type": "element_slot@1", "settings": {}}
+]}
+```
+
+The key is the older version, the list what brings it to the one after; an empty
+list only renumbers. The storefront runs the steps when it reads a page and the
+editor when it opens one; `src/builder/upgrade_steps.py` runs the same ones on
+what is stored, for `persist_block_upgrades`. `tests/fixtures/builder/upgrade-cases.json`,
+the storefront's cases (pinned), holds both to the same answers. A node is
+brought to the version the catalogue states, never past it.
+
+| Step | What it does |
+|---|---|
+| `drop` | takes the setting `at` out |
+| `rename` | moves `at` to `to`; what `to` holds already wins, and an empty text holds nothing |
+| `map` | writes a value of `at` under its new name, or takes the setting out (`null`); a value it does not list stays |
+| `set` | writes `value` where `at` has none |
+| `part` | makes the static part `slot` from the settings it names, which leave the node; with `shownBy` it is disabled unless that setting was `true` |
+| `icon`, `mark`, `navLink`, `productRail`, `blogRail`, `productCategories`, `artworks` | one past change of our own blocks each, which the five above cannot say |
+
+A setting is named by its JSON pointer, so a step reaches into an object setting
+and leaves its other keys. **A step that finds nothing to work on changes
+nothing:** the setting is left out, and the block draws its default.
+
 The overlay moves with the node: each language's settings are upgraded too, and
 what differs from the draft's upgraded text stays as that language's translation
-(`upgrade_translations`), so an upgrade can rename, merge or drop a translated
-setting and every language reads what it read. A step is given the node's id:
-`PartsUpgrade` moves settings into the node's static parts (`hero_showcase`
-1 to 2 moves its two buttons' texts and links into `primaryButton` and
-`secondaryButton`), and each language's text follows into the part, keyed by
-the part's id. The walk upgrades a node before its children and reads them
-from the upgraded node, so a part an upgrade makes is brought to its own
-block's current version too. The eight bands that draw a "see all" link
-(`featured_products`, `products_grid`, `products_slider`, `blog_posts_*`,
-`blog_categories`, `offers_preview`) share one step, `_SEE_ALL_BUTTON`, that
-moves `ctaText` and `ctaLink` into their `seeAllButton` part;
-`product_categories` gets the same part empty. The content bands' buttons
-followed: `cta_banner` 3 to 4 moves `buttonText` and `buttonLink` into
-`primaryButton`; `loyalty_hero` 1 to 2 shares `hero_showcase`'s step,
-`_TWO_BUTTONS`; `features_grid` 2 to 3 makes `seeAllButton` from the band's
-link and `promptButton` from the one inside its `prompt` setting. A
-`PartsUpgrade` names each setting it moves by JSON pointer (`/ctaText`,
-`/prompt/ctaText`), so it can take a key out of an object setting and keep the
-object's other keys. A part (`UpgradePart`) may also name `shown_by` (the
-storefront's `shownBy`), a boolean pointer whose setting leaves the node and
-makes the part `disabled: true` unless it held `True`. A `NodeUpgrade` is given
-the whole node: `hero_carousel` 3 to 4 makes one `hero_slide` of each picture of
-its flat lists (`artworks`, `mobileArtworks`, `link`).
+(`upgrade_translations`), so a step can rename, merge or drop a translated
+setting and every language reads what it read. A part takes its texts along,
+keyed by the part's id. The walk upgrades a node before its children and reads
+them from the upgraded node, so a part a step makes is brought to its own block's
+current version too.
 
-A step may be here before a storefront serves its version. It does nothing until
-then: a node is brought to the version the live catalogue states, never past it.
+**A new version of a block needs no release of this service.** A new *kind* of
+step does, first: add it to `upgrade_steps.py`. Until then the catalogue is read
+and pages are saved as usual, and only `persist_block_upgrades` stops, with
+nothing written (`does not know the upgrade step`). It stops the same way at a
+step that says more or less than this release reads.
+
+While the two services are not at the same version:
+
+| What happens | What a store sees |
+|---|---|
+| The storefront's new release rolls out, or is rolled back, after a page was saved at the new version | a storefront of the older release opens the page and leaves that block out; the newer one draws it |
+| This service still holds the older catalogue (up to `BUILDER_CATALOGUE_REVALIDATE_SECONDS`) | a save at the new version is `unknown_block_version`, and the next one after the catalogue is read again passes |
+| An AI app writes the older version | `block_version_outdated`: it reads the catalogue again and writes the current one |
+| `persist_block_upgrades` meets a catalogue without the steps | it stops with `no upgrade from`, nothing written |
+| `persist_block_upgrades` ran, then the storefront goes back | restore the run's backup first (above) |
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

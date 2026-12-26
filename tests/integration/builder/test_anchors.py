@@ -20,7 +20,6 @@ from django.core.management.base import CommandError
 from django.utils import timezone
 
 from builder import scheduling
-from builder.block_upgrades import UPGRADES
 from builder.errors import DocumentInvalid, StorefrontUnavailableError
 from builder.models import (
     BuilderDocument,
@@ -612,19 +611,18 @@ class TestTheWayBackAfterTheAnchor:
         save(admin, "one", 0)
         save(admin, "about", 0, key="template:about")
         self.move_the_banner(catalogue, 2)
-        with self.banner_step():
-            older = run("persist_block_upgrades")
-            run_id = older.rsplit("backup run ", 1)[1].split()[0]
-            catalogue.gain_anchor("contact_form", "contact")
-            run("persist_block_upgrades")
+        older = run("persist_block_upgrades")
+        run_id = older.rsplit("backup run ", 1)[1].split()[0]
+        catalogue.gain_anchor("contact_form", "contact")
+        run("persist_block_upgrades")
 
-            with pytest.raises(CommandError) as left:
-                run(
-                    "builder_rewrite_backups",
-                    "--restore",
-                    run_id,
-                    "--leave-changed-rows",
-                )
+        with pytest.raises(CommandError) as left:
+            run(
+                "builder_rewrite_backups",
+                "--restore",
+                run_id,
+                "--leave-changed-rows",
+            )
 
         assert str(left.value).endswith(
             "template:contact draft: saved since the run; left as it is, the "
@@ -639,12 +637,9 @@ class TestTheWayBackAfterTheAnchor:
         for block in catalogue.blocks:
             if block["type"] == "banner":
                 block["version"] = version
+                block["upgrade"] = {"1": []}
         catalogue.hash = f"banner-{version}"
         clear_catalogue_cache()
-
-    @staticmethod
-    def banner_step():
-        return mock.patch.dict(UPGRADES, {"banner": {1: dict}})
 
 
 class TestThePagesANewPageTypeWouldTake:

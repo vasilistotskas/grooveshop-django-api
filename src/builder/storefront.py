@@ -145,9 +145,11 @@ class BlockDefinition:
     anchor_of: frozenset[str]
     feature: str | None
     deprecated: bool
-    #: ``presets``: id -> the settings that preset starts a new block with
-    #: (``default`` is the one the editor inserts).
-    presets: dict[str, dict[str, Any]]
+    #: ``upgrade``: an older version -> the steps from it to the one after it,
+    #: as the storefront wrote them. Read by ``builder.upgrade_steps`` when a
+    #: stored node is brought on, never here: a kind of step this release does
+    #: not know must not refuse every save.
+    upgrade: dict[int, tuple[dict[str, Any], ...]]
     #: ``presets``: id -> how many children that preset makes with the node.
     preset_children: dict[str, int]
     validator: Validator = field(compare=False, repr=False)
@@ -220,8 +222,8 @@ class Catalogue:
     data_limits: data_sources.DataLimits | None = None
     #: The icons stores use most (``icons``), read outside a block's own
     #: icon setting by two readers: a blog category's icon (``blog.icons``) and
-    #: the block upgrade that put an icon setting onto the list
-    #: (``block_upgrades._icon_names``).
+    #: the upgrade step that put an icon setting onto the list
+    #: (``builder.upgrade_steps``).
     icons: tuple[CatalogueIcon, ...] = ()
     #: The anchor of each page type that has one (a block's ``anchorOf``): the
     #: section that is the page's working part, which a document of the page
@@ -373,9 +375,9 @@ def _parse_block(
         anchor_of=frozenset(str(name) for name in raw.get("anchorOf") or ()),
         feature=raw.get("feature"),
         deprecated=bool(raw.get("deprecated", False)),
-        presets={
-            str(preset["id"]): dict(preset.get("settings") or {})
-            for preset in raw.get("presets") or ()
+        upgrade={
+            int(version): tuple(steps)
+            for version, steps in (raw.get("upgrade") or {}).items()
         },
         preset_children={
             str(preset["id"]): len(preset.get("blocks") or ())

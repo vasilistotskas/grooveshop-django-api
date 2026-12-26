@@ -69,8 +69,10 @@ icons by their label in the admin's language (a regional variant such as `en-us`
 reads its language); a form opened with no catalogue shows the saved icon
 unchangeable and the rest of the form saves.
 
-The other reader of `icons` is the block upgrade that brought an icon setting
-onto the list (`block_upgrades._icon_names`). It checks a stored name against
+The other reader of `icons` is the upgrade step that brought an icon setting
+onto the list (`icon`, `src/builder/upgrade_steps.py`). It checks a stored name
+against this list and not against the block, as the storefront's does, so a block
+that has since left its icon setting (`footer_column`) still upgrades._icon_names`). It checks a stored name against
 this list and not against the block, as the storefront's `upgradeIconSetting`
 does, so a block that has since left its icon setting (`footer_column`) still
 upgrades.

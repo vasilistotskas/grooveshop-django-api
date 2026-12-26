@@ -441,6 +441,8 @@ def test_the_page_shows_the_saved_price_before_any_script_runs(client, vat):
         price=Money(Decimal(10), "EUR"),
         discount_percent=Decimal(0),
         vat=vat,
+        net_quantity=Decimal(500),
+        net_quantity_unit="g",
         num_images=0,
         num_reviews=0,
     )
@@ -449,7 +451,10 @@ def test_the_page_shows_the_saved_price_before_any_script_runs(client, vat):
     ).content.decode()
 
     price = page[page.index('id="customer-price"') :]
-    assert "€12,40" in price[: price.index("</div>")]
+    price = price[: price.index("</div>")]
+    assert "€12,40" in price
+    # Written as the price above it is.
+    assert "€24,80 ανά κιλό" in price
 
 
 def test_the_list_shows_the_customer_s_price_over_the_one_without_vat(vat):

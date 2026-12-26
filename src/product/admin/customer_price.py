@@ -122,9 +122,10 @@ class CustomerPriceMixin(admin.ModelAdmin):
 def customer_figures(product: Product) -> dict[str, Any]:
     """What the page says of *product*, saved or not."""
     paid = price_paid(product)
+    per_unit = product.price_per_unit_at(paid)
     return {
         "paid": money(paid),
-        "per_unit": product.price_per_unit_at(paid),
+        "per_unit": per_unit and per_unit.said(money(per_unit.amount)),
         "vat": product.vat.value,
         "discount": product.discount_percent,
         # What is off after the product's own discount is a promotion's.

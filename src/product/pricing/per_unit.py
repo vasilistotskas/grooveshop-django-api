@@ -58,19 +58,20 @@ class PricePerUnit:
     @property
     def text(self) -> str:
         """``8,67 € ανά λίτρο``, in the active language."""
-        return self._said(self.amount)
+        return self.said(str(Money(self.amount, settings.DEFAULT_CURRENCY)))
 
     @property
     def prior_text(self) -> str:
         """The same of the earlier price; empty without one."""
         if self.prior_amount is None:
             return ""
-        return self._said(self.prior_amount)
+        return self.said(
+            str(Money(self.prior_amount, settings.DEFAULT_CURRENCY))
+        )
 
-    def _said(self, amount: Decimal) -> str:
-        return str(_SAID[self.per]) % {
-            "price": Money(amount, settings.DEFAULT_CURRENCY)
-        }
+    def said(self, price: str) -> str:
+        """*price*, written as the page writes money, with its unit."""
+        return str(_SAID[self.per]) % {"price": price}
 
 
 def price_per_unit(

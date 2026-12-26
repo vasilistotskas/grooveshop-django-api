@@ -8,6 +8,7 @@ from datetime import timedelta
 
 import pytest
 from django.conf import settings as django_settings
+from django.utils.module_loading import import_string
 from extra_settings.models import Setting
 
 from order.accounting.mydata.config import (
@@ -425,3 +426,15 @@ def test_a_store_is_ready_exactly_when_nothing_is_unmet(
 )
 def test_the_timeout_is_one_a_receipt_is_issued_with(value, accepted):
     assert validate_request_timeout_setting(value) is accepted
+
+
+def test_the_settings_page_asks_that_validator():
+    [declared] = [
+        setting
+        for setting in django_settings.EXTRA_SETTINGS_DEFAULTS
+        if setting["name"] == "MYDATA_REQUEST_TIMEOUT_SECONDS"
+    ]
+
+    assert (
+        import_string(declared["validator"]) is validate_request_timeout_setting
+    )

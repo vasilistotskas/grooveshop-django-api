@@ -185,3 +185,15 @@ def test_a_version_the_element_does_not_have_is_refused(design, name):
 def _strip_type(design: str) -> str:
     """``stats_strip`` at the version the design's catalogue states."""
     return f"stats_strip@{catalogue(design).get('stats_strip').version}"
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_no_block_offers_more_parts_than_a_save_takes(design, settings):
+    """The editor offers up to a block's own limit; a save past the
+    platform's is refused, with the merchant's rows in it."""
+    assert {
+        block["type"]: limit
+        for block in payload(design)["blocks"]
+        if (limit := block.get("limits", {}).get("maxBlocks") or 0)
+        > settings.BUILDER_MAX_BLOCKS_PER_NODE
+    } == {}

@@ -102,6 +102,12 @@ def test_contract_drops_dispute_id_column_and_reverses():
                 [purchase.pk],
             )
             assert cursor.fetchone() == ("",)
+            # The rows' deferred checks run before the table changes again.
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
+        # On a reused database the column was gone before the test began.
+        migrate_to(("giftcard", "0020_purchase_drop_dispute_id_column"))
+        assert "dispute_id" not in _purchase_columns()
     finally:
         with connection.cursor() as cursor:
             cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")

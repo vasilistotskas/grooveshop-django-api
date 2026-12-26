@@ -157,6 +157,12 @@ class OrderAdmin(
         "order_source",
         "order_cart_source",
     ]
+    card_columns = (
+        "number",
+        "customer",
+        "status_label",
+        "total",
+    )
     list_display_links = ["number", "customer"]
     list_filter = [
         # Multi-select: a status "group" (active, problematic, needs

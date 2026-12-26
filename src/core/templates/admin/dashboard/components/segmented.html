@@ -2,7 +2,7 @@
 A row of mutually exclusive choices drawn as one control: `items` are
 {label, href, active}. Links, not buttons - each choice is an address.
 {% endcomment %}
-<nav class="bg-base-100 flex gap-0.5 p-0.5 rounded-default dark:bg-base-800{% if class %} {{ class }}{% endif %}" aria-label="{{ label }}">
+<nav class="bg-base-100 flex flex-wrap gap-0.5 p-0.5 rounded-default dark:bg-base-800{% if class %} {{ class }}{% endif %}" aria-label="{{ label }}">
     {% for item in items %}
         <a href="{{ item.href }}"
            {% if item.active %}aria-current="true"{% endif %}

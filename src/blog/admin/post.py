@@ -108,6 +108,12 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         "engagement_display",
         "published_at",
     )
+    card_columns = (
+        "title_display",
+        "publish_status_label",
+        "published_at",
+        "category_display",
+    )
     list_filter = (
         "featured",
         "level",

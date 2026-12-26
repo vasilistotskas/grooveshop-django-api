@@ -1,0 +1,68 @@
+{% load i18n %}
+
+{% comment %}
+Unfold's column headers, for admin/change_list_results.html: each with its
+role and its place on the card, and the words beside the box that ticks every
+row, which a card list shows on its own.
+{% endcomment %}
+
+<thead role="rowgroup"{% if list.sortable or list.ticks %} class="card-bar"{% endif %}>
+    <tr role="row">
+        {% if cl.model_admin.ordering_field %}
+            <th role="columnheader" data-card="move"></th>
+        {% endif %}
+
+        {% if cl.model_admin.list_sections|length > 0 %}
+            <th role="columnheader" data-card="open"></th>
+        {% endif %}
+
+        {% for header in result_headers %}
+            <th role="columnheader" data-card="{{ header.card }}" class="align-middle font-semibold py-2 text-start text-important whitespace-nowrap {{ header.class_attrib }} {% if "action-toggle" in header.text and forloop.counter == 1 %}ps-3 w-px{% else %}px-3{% endif %}" scope="col">
+                <div class="flex items-center {% if header.formatting == "price" %}justify-end{% endif %}">
+                    <div class="text">
+                        {% if header.sortable %}
+                            <a href="{{ header.url_primary }}">
+                                {{ header.text|capfirst }}
+                            </a>
+                        {% else %}
+                            {% if "action-toggle" in header.text and forloop.counter == 1 %}
+                                <label class="flex flex-row items-center gap-2">
+                                    <span class="card-tick-all">{% trans "Select all" %}</span>
+                                    {{ header.text|capfirst }}
+                                </label>
+                            {% else %}
+                                <span>
+                                    {{ header.text|capfirst }}
+                                </span>
+                            {% endif %}
+                        {% endif %}
+                    </div>
+
+                    {% if header.sortable %}
+                        {% if header.sort_priority > 0 %}
+                            <div class="sortoptions flex items-center ms-2">
+                                <a href="{{ header.url_toggle }}" class="flex items-center leading-none text-base-400 hover:text-base-500 dark:text-base-500 dark:hover:text-base-400 toggle {% if header.ascending %}ascending{% else %}descending{% endif %}" title="{% translate "Toggle sorting" %}">
+                                    {% if header.ascending %}
+                                        <span class="block material-symbols-outlined">arrow_circle_down</span>
+                                    {% else %}
+                                        <span class="block material-symbols-outlined">arrow_circle_up</span>
+                                    {% endif %}
+                                </a>
+
+                                <a class="sortremove flex items-center leading-none ms-1 text-base-400 dark:text-base-500 transition-all hover:text-red-700 dark:hover:text-red-500" href="{{ header.url_remove }}" title="{% translate "Remove from sorting" %}">
+                                    <span class="block material-symbols-outlined">cancel</span>
+                                </a>
+                            </div>
+
+                            {% if num_sorted_fields > 1 %}
+                                <span class="sortpriority font-medium ms-2 text-xs" title="{% blocktranslate with priority_number=header.sort_priority %}Sorting priority: {{ priority_number }}{% endblocktranslate %}">
+                                    {{ header.sort_priority }}
+                                </span>
+                            {% endif %}
+                        {% endif %}
+                    {% endif %}
+                </div>
+            </th>
+        {% endfor %}
+    </tr>
+</thead>

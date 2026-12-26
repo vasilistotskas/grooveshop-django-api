@@ -123,9 +123,10 @@ class BaseModelAdmin(
 
     Attributes
     ----------
-    compressed_fields
-        Collapses dense form sections so the changeform fits on one
-        screen for typical models.
+    card_columns
+        The columns a list's row shows on a phone, where it is a card
+        (``admin.cards``): at most four names out of ``list_display``, the
+        first of them the card's title. Left empty, they are the first four.
     warn_unsaved_form
         Shows the "you have unsaved changes" prompt before navigating
         away from a dirty form. Catches accidental closes.
@@ -140,9 +141,6 @@ class BaseModelAdmin(
         Renders filters in unfold's slide-out sheet instead of the
         legacy right-rail. Works better with the dense list_displays
         we use.
-    save_on_top
-        Mirrors the bottom save button at the top so admins editing
-        long change forms don't have to scroll to save.
     list_per_page
         25 is enough to scan a screenful and keeps the changelist
         responsive for very large tables (Order has 600+, Product
@@ -191,12 +189,11 @@ class BaseModelAdmin(
             f"{opts.app_label}_{opts.model_name}_changelist"
         )
 
-    compressed_fields = True
+    card_columns: tuple[str, ...] = ()
     warn_unsaved_form = True
     list_fullwidth = True
     list_filter_submit = True
     list_filter_sheet = True
-    save_on_top = True
     list_per_page = 25
 
     # Unfold's FORMFIELD_OVERRIDES maps ``models.TextField`` to

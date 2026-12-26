@@ -296,6 +296,7 @@ fieldset.module {
     display: grid;
     grid-column: 1 / -1;
     grid-template-columns: 7.5rem minmax(0, 1fr);
+    justify-items: start;
   }
 
   .card-list tbody [data-card="1"] {
@@ -319,10 +320,18 @@ fieldset.module {
     color: var(--color-font-subtle-dark);
   }
 
-  /* A badge is as wide as its text, not as the card. */
-  .card-list tbody td > :is(div, span) {
-    justify-self: start;
-    max-width: 100%;
+  /* What a cell holds stands beside the name, each part under the one before. */
+  .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors) > * {
+    grid-column: 2;
+  }
+
+  .card-list .data-row + .data-row {
+    padding-top: 0.5rem;
+  }
+
+  .card-list tbody .whitespace-nowrap {
+    height: auto;
+    white-space: normal;
   }
 
   /* The row's actions: buttons with words get a line of their own; the menu
@@ -488,6 +497,17 @@ a.h-\[18px\].me-3 {
      menu, and cut to a letter each the steps before it said nothing. */
   #header-inner h1 > :has(~ .truncate) {
     display: none;
+  }
+
+  /* A list's count of results under its title, not in its place. */
+  #header-inner h1 {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  #header-inner h1 > * {
+    margin-inline: 0;
+    max-width: 100%;
   }
 
   .card-list td > a {

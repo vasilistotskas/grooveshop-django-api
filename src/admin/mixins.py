@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import functools
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import ClassVar
 
 from django.apps import apps
@@ -14,7 +16,9 @@ from django.contrib.admin.options import (
     InlineModelAdmin,
 )
 from django.contrib.admin.options import ModelAdmin as DjangoModelAdmin
-from django.core.exceptions import PermissionDenied
+from django.contrib.admin.utils import unquote
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
 from django.forms.models import _get_foreign_key
 from django.http import HttpResponseNotAllowed
 from django.urls import path, reverse
@@ -77,6 +81,40 @@ class PostOnlyActionsModelAdmin(UnfoldModelAdmin):
 
         unfold_action.method = post_only
         return unfold_action
+
+
+class RowLockedOnSaveAdmin(DjangoModelAdmin):
+    """A save of the change page holds the row from before it is read to the
+    commit, as the API's ``PUT``/``PATCH`` does
+    (``core.api.views.LockObjectForUpdateMixin``): what another transaction
+    writes meanwhile waits, or is what the form reads and judges.
+
+    ``no_key``: a row that only refers to this one (an order line, an
+    accepted text) is written without waiting.
+    """
+
+    @contextmanager
+    def row_locked(self, object_id: str) -> Generator[None]:
+        with transaction.atomic():
+            try:
+                self.model._base_manager.select_for_update(no_key=True).filter(
+                    pk=unquote(object_id)
+                ).first()
+            except ValueError, ValidationError:
+                pass  # a malformed key: ``get_object`` answers "not found"
+            yield
+
+    def changeform_view(
+        self, request, object_id=None, form_url="", extra_context=None
+    ):
+        if request.method != "POST" or object_id is None:
+            return super().changeform_view(
+                request, object_id, form_url, extra_context
+            )
+        with self.row_locked(object_id):
+            return super().changeform_view(
+                request, object_id, form_url, extra_context
+            )
 
 
 class AdminFooterMixin(AdminSite):

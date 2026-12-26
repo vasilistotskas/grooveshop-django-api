@@ -45,6 +45,7 @@ from product.catalogue.relations import (
 from product.catalogue.rows import NOTHING_SHARED, Row
 from product.models.product import Product
 from product.models.translation import ProductTranslation
+from product.news import stock_moves_first
 from tenant.staff_actors import StaffRef
 from vat.models import Vat
 
@@ -464,9 +465,6 @@ def save_values(
     # ``set_stock``, which writes the one log row of it.
     stock, product.stock = product.stock, stock_now
     others = {key: value for key, value in values.items() if key != STOCK}
-    # What a product is as it goes back on sale is news to shoppers against
-    # what they saw last (``product.news``), so its stock is there before.
-    returns = product.is_purchasable and not was_on_sale
 
     def move_stock() -> None:
         if STOCK in values:
@@ -479,9 +477,9 @@ def save_values(
             )
             product.stock = stock
 
-    # One that sells out has the new price while nobody can buy it: the price
-    # record must not hold it as offered.
-    stock_first = returns or stock == 0
+    stock_first = stock_moves_first(
+        product, was_on_sale=was_on_sale, stock=stock
+    )
     if stock_first:
         move_stock()
     if others:

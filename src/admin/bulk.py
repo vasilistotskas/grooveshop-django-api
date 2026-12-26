@@ -22,6 +22,9 @@ def update_each(queryset: QuerySet, **values: Any) -> int:
     repeated action neither purges nor writes history. Rows are saved in pk
     order, inside one transaction, so the purge is queued once on commit and
     two bulk edits (or a checkout) over shared rows lock in the same order.
+    Every row is locked before any is read: the history row of a save copies
+    the whole object, so one read before a sale would put the stock of then
+    in the history, and in the stock log the difference as an edit by hand.
     Returns the number of rows changed.
     """
     # ``auto_now`` fields (``updated_at``) are written only when named in
@@ -35,6 +38,13 @@ def update_each(queryset: QuerySet, **values: Any) -> int:
     ]
     changed = 0
     with transaction.atomic():
+        # On the table alone: the list's queryset may join or group.
+        list(
+            queryset.model._base_manager.select_for_update(no_key=True)
+            .filter(pk__in=queryset.values("pk"))
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
         for obj in queryset.exclude(**values).order_by("pk"):
             for name, value in values.items():
                 setattr(obj, name, value)

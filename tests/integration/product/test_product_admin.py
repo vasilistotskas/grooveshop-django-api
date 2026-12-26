@@ -250,7 +250,9 @@ class TestProductImageInline:
         inline = ProductImageInline(Product, AdminSite())
 
         assert inline.model == ProductImage
-        assert inline.extra == 0
+        # The box of a new product's first photo is open; an old one adds.
+        assert inline.get_extra(admin_request) == 1
+        assert inline.get_extra(admin_request, ProductFactory()) == 0
         assert inline.fields == ("image", "is_main", "alt_text")
 
 
@@ -335,11 +337,10 @@ class TestProductAdmin:
     def test_pricing_info_display(self, product_admin):
         product = ProductFactory(price=Decimal("99.99"), discount_percent=20)
 
-        result = product_admin.pricing_info(product)
+        paid, net = product_admin.pricing_info(product)
 
-        assert "99,99" in result
-        assert "€" in result
-        assert "20%" in result
+        assert paid == f"€{product.effective_price}".replace(".", ",")
+        assert str(net) == "€99,99 χωρίς ΦΠΑ, -20%"
 
     def test_stock_status_in_stock(self, product_admin):
         product = ProductFactory(stock=25)

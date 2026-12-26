@@ -49,3 +49,27 @@ def test_the_info_is_written_in_settings_not_read_from_the_environment():
 
     for name in ("TITLE", "DESCRIPTION", "VERSION"):
         assert isinstance(entries[name], ast.Constant), name
+
+
+def test_no_pattern_names_a_control_character_in_the_long_form(openapi_schema):
+    """drf-spectacular writes the escape of a control character with four
+    digits, and the storefront's generator puts the character itself in its
+    place: the generated file then holds raw control characters, and tools
+    take it for a binary one. A field whose pattern needs one states the
+    pattern itself (``forms.serializers._PathField``)."""
+    long_form = "\\" + "u00"
+
+    def patterns(node, path=""):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if key == "pattern" and isinstance(value, str):
+                    yield path, value
+                else:
+                    yield from patterns(value, f"{path}/{key}")
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                yield from patterns(value, f"{path}/{index}")
+
+    found = list(patterns(openapi_schema["components"]["schemas"]))
+    assert len(found) > 20
+    assert [path for path, pattern in found if long_form in pattern] == []

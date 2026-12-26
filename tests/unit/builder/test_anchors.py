@@ -681,6 +681,7 @@ class TestTheCatalogue:
             "feedback": "feedback_form",
             "gift-cards": "gift_card_purchase",
             "group:footer": "footer_menu",
+            "group:header": "header_menu",
             "loyalty-program": "loyalty_programme",
             "message": "message_result",
             "not-found": "not_found",

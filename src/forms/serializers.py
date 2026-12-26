@@ -9,8 +9,11 @@ from builder.localization import resolve_locale
 from builder.storefront import NODE_ID_MAX_LENGTH
 from forms.answering import Submission
 
-#: A page's address without its query, which can carry a key of the visitor's.
-_PATH = r"\A/(?!/)[^?#\s\x00-\x1f\x7f]*\Z"
+#: What a page's address may hold: no query, which can carry a key of the
+#: visitor's, no fragment, no white space, no control character.
+_PATH_CHARACTER = r"[^?#\s\x00-\x08\x0e-\x1f\x7f]"
+_PATH = rf"\A/(?!/){_PATH_CHARACTER}*\Z"
+_PATH_MAX_LENGTH = 500
 _NODE_ID = rf"\A[A-Za-z0-9_-]{{1,{NODE_ID_MAX_LENGTH}}}\Z"
 #: More than any page's fields; a longer list is no form of ours.
 MOST_VALUES = 500
@@ -43,6 +46,21 @@ class _ValuesField(serializers.DictField):
     (``forms.values``)."""
 
 
+@extend_schema_field(
+    {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": _PATH_MAX_LENGTH,
+        "pattern": rf"^/(?!/){_PATH_CHARACTER}*$",
+    }
+)
+class _PathField(serializers.RegexField):
+    """A page's path. Its pattern is stated for the schema as it is written
+    here: drf-spectacular writes a control character's escape in its longer
+    form, and the storefront's generator puts the character itself in its
+    place."""
+
+
 class FormAnswerSerializer(serializers.Serializer):
     """A form of a page, as a visitor sent it."""
 
@@ -66,9 +84,9 @@ class FormAnswerSerializer(serializers.Serializer):
     locale = serializers.CharField(
         max_length=10, help_text=_("The language the page was drawn in.")
     )
-    path = serializers.RegexField(
+    path = _PathField(
         _PATH,
-        max_length=500,
+        max_length=_PATH_MAX_LENGTH,
         help_text=_("The path of the page, without its query."),
     )
     values = _ValuesField(

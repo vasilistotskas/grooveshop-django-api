@@ -20111,8 +20111,8 @@ msgid "The acknowledgement the law requires of a customer's withdrawal from an o
 msgstr "The acknowledgement the law requires of a customer's withdrawal from an order: what they withdrew from and when."
 
 #, python-format
-msgid "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, ask the platform's support to unblock it."
-msgstr "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, ask the platform's support to unblock it."
+msgid "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, the store's owner or an administrator takes it off the “Suppression list”, on the page “Emails”, and the email can be sent again. If it is refused once more, the email provider blocks it too: ask the platform's support."
+msgstr "The address %(address)s does not take email: an earlier message to it came back, so nothing more is sent there. If it is wrong, correct it under “Customer Information”, save the order and try again. If it is right, the store's owner or an administrator takes it off the “Suppression list”, on the page “Emails”, and the email can be sent again. If it is refused once more, the email provider blocks it too: ask the platform's support."
 
 msgid "The address a guest agreed to be reminded at."
 msgstr "The address a guest agreed to be reminded at."

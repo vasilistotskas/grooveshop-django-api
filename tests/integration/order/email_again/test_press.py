@@ -386,7 +386,10 @@ class TestAnAddressThatCannotBeWrittenTo:
             f"The address {ADDRESS} does not take email: an earlier message "
             "to it came back, so nothing more is sent there. If it is wrong, "
             "correct it under “Customer Information”, save the order and try "
-            "again. If it is right, ask the platform's support to unblock it."
+            "again. If it is right, the store's owner or an administrator "
+            "takes it off the “Suppression list”, on the page “Emails”, and "
+            "the email can be sent again. If it is refused once more, the "
+            "email provider blocks it too: ask the platform's support."
         )
         assert lines(order) == []
 

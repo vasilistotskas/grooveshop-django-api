@@ -1,7 +1,9 @@
 """Record what products cost, and freeze the reduction episode they are in.
 
 The one writer of ``ProductPriceSpell`` and of the columns derived from
-it (``Product.effective_price``, ``prior_price``, ``reduction_started_at``).
+it (``Product.effective_price``, ``prior_price``, ``reduction_started_at``),
+and of ``ProductOfferSpell``, the lower price everybody is offered beside
+the page's.
 Every path that can move a product's public price goes through here:
 
 * ``Product.save`` (price, markdown, VAT, category, going on or off sale,
@@ -9,7 +11,8 @@ Every path that can move a product's public price goes through here:
   ``plan_for_save`` / ``record_spells``, so the derived columns ride the
   same UPDATE;
 * a ``Vat`` rate change — ``product.tasks.sync_price_records``;
-* an unconditional automatic promotion starting, ending or being edited —
+* a promotion that lowers one of the two starting, ending or being edited,
+  and a code everybody is shown being published or not any longer —
   ``promotion.offer_sync.refresh_products``, and ``refresh_catalogue`` for
   one on the whole order;
 * the nightly ``product.tasks.reevaluate_price_episodes`` sweep, which
@@ -35,16 +38,22 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from core.cache.invalidation import mark_surface_stale
+from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
 from product.pricing.evaluation import (
+    OfferSpell,
     PriceSpell,
     ReductionEpisode,
     evaluate_reduction,
 )
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
-from promotion.offers import load_price_reducing_promotions
+from promotion.offers import (
+    PricePromotions,
+    load_price_promotions,
+    load_price_reducing_promotions,
+)
 lazy from product import availability, news
 lazy from product import signals as product_signals
 
@@ -75,6 +84,9 @@ class _History:
     #: The whole record: 30 days on sale can lie any time back.
     spells: tuple[PriceSpell, ...]
     open_spell_id: int | None
+    #: The lower prices everybody was offered meanwhile.
+    offers: tuple[OfferSpell, ...]
+    open_offer_id: int | None
 
 
 @dataclass(slots=True)
@@ -90,6 +102,10 @@ class PricePlan:
     close_spell_id: int | None
     #: The spell to open; ``None`` when neither did.
     open_spell: PriceSpell | None
+    #: The same of the lower price everybody is offered (``OfferSpell``):
+    #: the one that ended, and the one that began.
+    close_offer_id: int | None
+    open_offer: OfferSpell | None
     #: The product's own price: with VAT and its markdown, no promotion.
     own_price: Decimal
     #: ``effective_price`` had the save changed no price field: the same
@@ -184,13 +200,30 @@ def _load_histories(product_ids: Collection[int]) -> dict[int, _History]:
         )
         if row["valid_to"] is None:
             open_ids[row["product_id"]] = row["id"]
+    offers: dict[int, list[OfferSpell]] = {}
+    open_offer_ids: dict[int, int] = {}
+    for row in (
+        ProductOfferSpell.objects.filter(product_id__in=product_ids)
+        .order_by("product_id", "valid_from", "id")
+        .values("id", "product_id", "price", "valid_from", "valid_to")
+    ):
+        offers.setdefault(row["product_id"], []).append(
+            OfferSpell(row["price"], row["valid_from"], row["valid_to"])
+        )
+        if row["valid_to"] is None:
+            open_offer_ids[row["product_id"]] = row["id"]
     return {
-        product_id: _History(tuple(product_spells), open_ids.get(product_id))
+        product_id: _History(
+            tuple(product_spells),
+            open_ids.get(product_id),
+            tuple(offers.get(product_id, ())),
+            open_offer_ids.get(product_id),
+        )
         for product_id, product_spells in spells.items()
     }
 
 
-def _promotion_discount(
+def promotion_discount_of(
     product: Product, promotions: Sequence[Promotion]
 ) -> Decimal:
     if not promotions:
@@ -203,18 +236,37 @@ def _promotion_discount(
 def price_paid(product: Product) -> Decimal:
     """What a customer would pay now for one unit of *product* as it stands,
     saved or not: its price with the promotions running now."""
-    return product.final_price.amount - _promotion_discount(
+    return product.final_price.amount - promotion_discount_of(
         product, load_price_reducing_promotions()
     )
+
+
+def lower_offer(
+    product: Product, promotions: PricePromotions, effective: Decimal
+) -> Decimal | None:
+    """The lowest price every shopper is offered one piece of *product* at,
+    when it is below *effective*, the price of its page."""
+    if not (promotions.codes or promotions.automatic):
+        return None
+    price = (
+        product.final_price.amount
+        - PromotionEngine.lowest_single_unit_discount(
+            promotions.automatic,
+            promotions.codes,
+            product,
+            product.final_price,
+        )
+    )
+    return price if price < effective else None
 
 
 def _plan(
     product: Product,
     history: _History | None,
-    promotions: Sequence[Promotion],
+    promotions: PricePromotions,
     now: datetime,
 ) -> PricePlan:
-    promotion_discount = _promotion_discount(product, promotions)
+    promotion_discount = promotion_discount_of(product, promotions.shown)
     effective = product.final_price.amount - promotion_discount
     is_reduction = product.discount_percent > 0 or promotion_discount > 0
 
@@ -234,6 +286,19 @@ def _plan(
         open_spell = PriceSpell(effective, now, None, on_sale)
         spells.append(open_spell)
 
+    offers = list(history.offers) if history else []
+    close_offer_id: int | None = None
+    open_offer: OfferSpell | None = None
+    offered = lower_offer(product, promotions, effective) if on_sale else None
+    running = offers[-1] if history and history.open_offer_id else None
+    if offered != (running.price if running else None):
+        if history and running:
+            offers[-1] = replace(running, valid_to=now)
+            close_offer_id = history.open_offer_id
+        if offered is not None:
+            open_offer = OfferSpell(offered, now, None)
+            offers.append(open_offer)
+
     # A product with no spells yet is new to the records, so whatever
     # episode its columns carry is not its own (a duplicated product
     # copies the original's) and starts afresh.
@@ -244,6 +309,7 @@ def _plan(
     )
     verdict = evaluate_reduction(
         spells=spells,
+        offers=offers,
         is_reduction=is_reduction,
         episode=episode,
         now=now,
@@ -256,6 +322,8 @@ def _plan(
         reduction_started_at=verdict.started_at if verdict else None,
         close_spell_id=close_spell_id,
         open_spell=open_spell,
+        close_offer_id=close_offer_id,
+        open_offer=open_offer,
         own_price=product.final_price.amount,
     )
 
@@ -316,15 +384,22 @@ def plan_for_save(
             # Another server may have opened the current spell by a clock a
             # little ahead. A spell cannot end before it began, and a sale
             # must not fail for that.
-            now = max(now, history.spells[-1].valid_from)
+            now = max(
+                now,
+                *(
+                    record[-1].valid_from
+                    for record in (history.spells, history.offers)
+                    if record
+                ),
+            )
         if stored is not None:
             subject = _as_saved(product, stored, update_fields)
-    promotions = load_price_reducing_promotions()
+    promotions = load_price_promotions()
     plan = _plan(subject, history, promotions, now)
     if stored is not None:
         before = _at_the_price_of(subject, stored)
-        plan.price_before = before.final_price.amount - _promotion_discount(
-            before, promotions
+        plan.price_before = before.final_price.amount - promotion_discount_of(
+            before, promotions.shown
         )
     plan.product = product
     plan.apply_to_product()
@@ -336,15 +411,17 @@ def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
     in a fixed number of queries; nothing is written or set."""
     now = timezone.now()
     histories = _load_histories([product.pk for product in products])
-    promotions = load_price_reducing_promotions()
+    promotions = load_price_promotions()
     return [
         _plan(product, histories.get(product.pk), promotions, now)
         for product in products
     ]
 
 
-def record_spells(plans: Iterable[PricePlan]) -> None:
-    """Close the spells that ended and open the ones that began."""
+def record_spells(plans: Collection[PricePlan]) -> None:
+    """Close the spells that ended and open the ones that began, of the
+    page's price and of the lower one everybody is offered."""
+    _record_offers(plans)
     opened = [
         (plan, plan.open_spell) for plan in plans if plan.open_spell is not None
     ]
@@ -363,6 +440,25 @@ def record_spells(plans: Iterable[PricePlan]) -> None:
         )
         for plan, spell in opened
     )
+
+
+def _record_offers(plans: Collection[PricePlan]) -> None:
+    ended = [plan for plan in plans if plan.close_offer_id]
+    if ended:
+        ProductOfferSpell.objects.filter(
+            pk__in=[plan.close_offer_id for plan in ended]
+        ).update(valid_to=ended[0].now)
+    begun = [
+        ProductOfferSpell(
+            product_id=plan.product.pk,
+            price=Money(plan.open_offer.price, settings.DEFAULT_CURRENCY),
+            valid_from=plan.now,
+        )
+        for plan in plans
+        if plan.open_offer is not None
+    ]
+    if begun:
+        ProductOfferSpell.objects.bulk_create(begun)
 
 
 def tell_shoppers(
@@ -415,13 +511,15 @@ def sync_product_prices(
 
     For every given product: record a spell when its effective price
     or its being on sale differs from the current one, and re-evaluate its
-    reduction episode.
+    reduction episode. The lower price everybody is offered
+    (``ProductOfferSpell``) is recorded in the same way.
     Idempotent — a product already in line is left untouched. Returns the
-    ids of the products whose records changed.
+    ids of the products whose page changed: a new lower offer changes
+    nothing a page, a list or the index shows.
     """
     ids = sorted(set(product_ids))
     now = now or timezone.now()
-    promotions = load_price_reducing_promotions()
+    promotions = load_price_promotions()
     changed: set[int] = set()
     for start in range(0, len(ids), BATCH_SIZE):
         chunk = ids[start : start + BATCH_SIZE]

@@ -76,12 +76,18 @@ def _replayed(spells, started_at, now):
         current = PriceSpell(spell.price, spell.valid_from, None, spell.on_sale)
         episode = evaluate_reduction(
             spells=[*spells[:index], current],
+            # A migration is from before ``ProductOfferSpell``.
+            offers=(),
             is_reduction=True,
             episode=episode,
             now=at,
         )
     return evaluate_reduction(
-        spells=spells, is_reduction=True, episode=episode, now=now
+        spells=spells,
+        offers=(),
+        is_reduction=True,
+        episode=episode,
+        now=now,
     )
 
 

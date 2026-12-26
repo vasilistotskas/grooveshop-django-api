@@ -25,6 +25,7 @@ from promotion.engine.results import (
     NearMissEntry,
     SimulatedLine,
 )
+from promotion.engine.scope import matching_items
 from promotion.engine.stacking import settle
 from promotion.engine.teasers import (
     bxgy_shortfall,
@@ -205,6 +206,30 @@ class PromotionEngine:
                 )
             ),
             Decimal(0),
+        )
+
+    @classmethod
+    def lowest_single_unit_discount(
+        cls,
+        automatic: list[Promotion],
+        codes: list[Promotion],
+        product,
+        unit_price: Money,
+    ) -> Decimal:
+        """The most a cart of one ``product`` can take off it: what the
+        *automatic* promotions do, alone or beside the code of one of
+        *codes*, since a cart holds one code (``CouponService.apply``).
+
+        The caller passes only promotions that need nothing else from the
+        basket (``promotion.offers.load_price_promotions``).
+        """
+        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
+        return max(
+            cls.single_unit_discount([*automatic, *code], product, unit_price)
+            for code in (
+                [],
+                *([code] for code in codes if matching_items(code, line)),
+            )
         )
 
     @classmethod

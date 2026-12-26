@@ -7,7 +7,8 @@ without any Product being saved: an admin edits a promotion, a window
 opens or closes, a usage limit is reached. Three producers feed one
 coalescing queue:
 
-* ``promotion.signals`` — a promotion, its scope, or its usage changed;
+* ``promotion.signals`` — a promotion, its scope, its usage, or a code of
+  it that everybody may be shown changed;
 * ``reindex_offer_window_changes_task`` (beat, every 5 minutes) — a
   ``starts_at`` / ``ends_at`` passed since the last run.
 
@@ -39,7 +40,7 @@ from uuid import uuid4
 from django.conf import settings
 from django.core.cache import cache
 from django.db import connection, transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.dispatch import Signal
 from django.utils import timezone
 from django_tenants.utils import schema_context
@@ -49,8 +50,13 @@ from core.sweeps import advance_sweep, sweep_start
 from product import signals as product_signals
 from product.models.product import Product
 from product.pricing.service import BATCH_SIZE, sync_product_prices
-from promotion.models import Promotion
-from promotion.offers import any_order_wide, scope_product_ids
+from promotion.enum import PromotionTrigger
+from promotion.models import Promotion, PromotionCode
+from promotion.offers import (
+    OFFERS_PRICE,
+    any_order_wide,
+    scope_product_ids,
+)
 from tenant.celery import dispatch_on_commit
 lazy from promotion.tasks import reindex_offer_products_task
 
@@ -104,6 +110,32 @@ def queue_refresh(
         return
     schema_name = getattr(connection, "schema_name", "public")
     transaction.on_commit(lambda: _enqueue(schema_name, marks))
+
+
+def queue_code_refresh(
+    promotion_ids: Iterable[int], *, code_ids: Iterable[int]
+) -> None:
+    """Refresh the products of promotions whose codes *code_ids* a shopper
+    may be shown from now on, or not any longer.
+
+    What a product is offered at with a code (``load_price_promotions``)
+    moves with a promotion's first such code and its last. So one that has
+    another, or that lowers no price by itself, is left alone: for a code on
+    the whole order the refresh goes over every product.
+    """
+    another = (
+        PromotionCode.objects.publishable()
+        .filter(promotion_id=OuterRef("pk"))
+        .exclude(pk__in=list(code_ids))
+    )
+    queue_refresh(
+        promotion_ids=Promotion.objects.filter(
+            OFFERS_PRICE,
+            ~Exists(another),
+            pk__in=list(promotion_ids),
+            trigger=PromotionTrigger.CODE,
+        ).values_list("pk", flat=True)
+    )
 
 
 def _enqueue(schema_name: str, marks: dict[str, list[str]]) -> None:

@@ -40,6 +40,7 @@ from djmoney.money import Money
 
 from devtools.demo_catalogue import PRODUCTS
 from product.models import Product
+from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.pricing import service
 from product.pricing.constants import (
@@ -90,6 +91,8 @@ def seed_price_history() -> dict[str, int]:
         started = now - reduction_offset(position)
         with transaction.atomic():
             ProductPriceSpell.objects.filter(product=product).delete()
+            # The made-up past has no offer in it.
+            ProductOfferSpell.objects.filter(product=product).delete()
             ProductPriceSpell.objects.create(
                 product=product,
                 price=full_price,

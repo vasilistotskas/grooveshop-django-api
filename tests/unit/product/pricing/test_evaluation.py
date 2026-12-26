@@ -13,6 +13,7 @@ from decimal import Decimal
 import pytest
 
 from product.pricing.evaluation import (
+    OfferSpell,
     PriceSpell,
     ReductionEpisode,
     announced_discount_percent,
@@ -38,9 +39,16 @@ def hidden(price: str, start: int, end: int | None = None) -> PriceSpell:
     return spell(price, start, end, on_sale=False)
 
 
-def evaluate(spells, *, now=NOW, is_reduction=True, episode=None):
+def offer(price: str, start: int, end: int | None = None) -> OfferSpell:
+    return OfferSpell(
+        Decimal(price), day(start), None if end is None else day(end)
+    )
+
+
+def evaluate(spells, *, offers=(), now=NOW, is_reduction=True, episode=None):
     return evaluate_reduction(
         spells=spells,
+        offers=offers,
         is_reduction=is_reduction,
         episode=episode,
         now=now,
@@ -486,3 +494,64 @@ class TestAnnouncedPercent:
     def test_nothing_is_announced_without_a_prior_price(self):
         assert announced_discount_percent(None, Decimal(80)) is None
         assert announced_discount_percent(Decimal(100), None) is None
+
+
+class TestALowerPriceEverybodyWasOffered:
+    """``offers``: what a page did not show, and the reference still counts."""
+
+    SPELLS = (spell("100", -90, 0), spell("80", 0))
+
+    @pytest.mark.parametrize(
+        ("offers", "prior"),
+        [
+            ([offer("90", -10, -5)], "90"),
+            ([offer("90", -10)], "90"),
+            ([offer("85", -20, -15), offer("90", -10)], "85"),
+            # It ended on the first of the 30 days, or before them.
+            ([offer("90", -60, -30)], "90"),
+            ([offer("90", -60, -31)], "100"),
+            # It began with the reduction.
+            ([offer("70", 0)], "100"),
+        ],
+    )
+    def test_is_the_reference_when_it_ran_in_the_30_days(self, offers, prior):
+        assert evaluate(self.SPELLS, offers=offers) == ReductionEpisode(
+            NOW, Decimal(prior)
+        )
+
+    @pytest.mark.parametrize("price", ["80", "75"])
+    def test_at_or_below_the_new_price_leaves_nothing_to_announce(self, price):
+        assert evaluate(self.SPELLS, offers=[offer(price, -10, -5)]) is None
+
+    def test_does_not_move_a_reduction_in_force(self):
+        started = ReductionEpisode(day(-20), Decimal(100))
+        spells = [spell("100", -90, -20), spell("80", -20)]
+
+        episode = evaluate(spells, offers=[offer("60", -10)], episode=started)
+
+        assert episode == started
+
+    def test_the_reference_given_back_after_a_sell_out_counts_it(self):
+        """Withheld while sold out at another price, it is worked out again
+        from the days before the start, with what was offered in them."""
+        spells = [
+            spell("100", -90, -20),
+            spell("80", -20, -5),
+            hidden("120", -5, 0),
+            spell("80", 0),
+        ]
+
+        episode = evaluate(
+            spells,
+            offers=[offer("90", -30, -25), offer("60", -10, -5)],
+            episode=ReductionEpisode(day(-20), None),
+        )
+
+        assert episode == ReductionEpisode(day(-20), Decimal(90))
+
+    def test_makes_no_product_old_enough(self):
+        spells = [spell("100", -20, 0), spell("80", 0)]
+
+        assert evaluate(
+            spells, offers=[offer("90", -20, 0)]
+        ) == ReductionEpisode(NOW, None)

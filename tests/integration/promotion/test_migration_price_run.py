@@ -1,4 +1,4 @@
-"""``promotion`` ``0010_price_run`` and ``0011_price_run`` through the real
+"""``promotion`` ``0010``, ``0011`` and ``0012_price_run`` through the real
 ``MigrationExecutor``: the deploy itself starts the run that records every
 price again."""
 
@@ -18,6 +18,7 @@ from tests.utils.migrations import migrate_to
 RUNS = [
     ("0009_stacking_help_texts", "0010_price_run"),
     ("0010_price_run", "0011_price_run"),
+    ("0011_price_run", "0012_price_run"),
 ]
 
 

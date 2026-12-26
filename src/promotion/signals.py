@@ -16,6 +16,11 @@ Switching promotions off or on (the merchant's ``PROMOTIONS_ENABLED``, or
 the plan's ``promotions_enabled``) moves every promoted price at once, so
 it re-runs the store's whole price sweep instead.
 
+A code everybody may be shown is a price everybody is offered, so the
+promotion's products are refreshed too when a code starts or stops being one
+(``PromotionCodeQuerySet.publishable``): saved, deleted, or its uses at the
+limit or below it again. A personal or single-use code never is.
+
 Not covered: the reverse side of the M2M (``product.promotions.add``);
 the nightly Meilisearch sync repairs it.
 """
@@ -38,7 +43,11 @@ from promotion.enum import TargetScope
 from promotion.managers.code import publishable_code_q
 from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionCode, PromotionRedemption
-from promotion.offer_sync import announce_listing_change, queue_refresh
+from promotion.offer_sync import (
+    announce_listing_change,
+    queue_code_refresh,
+    queue_refresh,
+)
 from promotion.offers import any_order_wide, scope_product_ids
 from tenant.permissions import IsPromotionsRuntimeEnabled
 from tenant.switches import on_switch_change
@@ -101,6 +110,54 @@ for _through in _SCOPE_THROUGHS:
         sender=_through,
         dispatch_uid=f"promotion.reindex_offer_on_scope.{_through.__name__}",
     )
+
+
+def _published_in(code_id: int | None) -> int | None:
+    """The promotion of a code shoppers may be shown now, else ``None``."""
+    return (
+        PromotionCode.objects.publishable()
+        .filter(pk=code_id)
+        .values_list("promotion_id", flat=True)
+        .first()
+    )
+
+
+@receiver(
+    pre_save,
+    sender=PromotionCode,
+    dispatch_uid="promotion.remember_published_code",
+)
+def remember_published_code(sender, instance, raw=False, **kwargs):
+    instance._was_published_in = None if raw else _published_in(instance.pk)
+
+
+@receiver(
+    post_save,
+    sender=PromotionCode,
+    dispatch_uid="promotion.reprice_on_code_save",
+)
+def reprice_on_code_save(sender, instance, raw=False, **kwargs):
+    if raw:
+        return
+    before, now = instance._was_published_in, _published_in(instance.pk)
+    if before != now:
+        queue_code_refresh(
+            [pk for pk in (before, now) if pk is not None],
+            code_ids=[instance.pk],
+        )
+
+
+@receiver(
+    pre_delete,
+    sender=PromotionCode,
+    dispatch_uid="promotion.reprice_on_code_delete",
+)
+def reprice_on_code_delete(sender, instance, origin, **kwargs):
+    if getattr(origin, "model", type(origin)) is not PromotionCode:
+        # Its promotion is deleted with it, which marks the products itself.
+        return
+    if (promotion_id := _published_in(instance.pk)) is not None:
+        queue_code_refresh([promotion_id], code_ids=[instance.pk])
 
 
 def _limit_and_uses(promotion_id: int) -> tuple[int, int] | None:
@@ -192,6 +249,8 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
     if not total_reached:
         code = _code_limit_and_uses(instance.code_id)
         code_reached = code is not None and code[1] >= code[0]
+    if code_reached:
+        queue_code_refresh([instance.promotion_id], code_ids=[instance.code_id])
     if total_reached or code_reached:
         announce_listing_change([instance.promotion_id])
 
@@ -212,6 +271,8 @@ def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
     if not total_freed:
         code = _code_limit_and_uses(instance.code_id)
         code_freed = code is not None and code[1] < code[0]
+    if code_freed:
+        queue_code_refresh([instance.promotion_id], code_ids=[instance.code_id])
     if total_freed or code_freed:
         announce_listing_change([instance.promotion_id])
 
@@ -244,6 +305,7 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
                 and code[1] < code[0]
                 and _code_had_reached(code_id, *code, order)
             ):
+                queue_code_refresh([promotion_id], code_ids=[code_id])
                 purge = True
         if purge:
             announce_listing_change([promotion_id])

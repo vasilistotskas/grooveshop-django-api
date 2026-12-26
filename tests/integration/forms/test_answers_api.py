@@ -249,7 +249,7 @@ class TestWhatAFieldRefuses:
             ("path", "//example.com"),
             ("path", "/quote?key=1"),
             ("path", "/" + "a" * 500),
-            ("path", "/a\x00"),
+            *(("path", f"/a{chr(code)}b") for code in (0, 9, 11, 28, 31, 127)),
             ("values", []),
             ("values", {str(n): "x" for n in range(501)}),
             ("values", {"full name": "x"}),

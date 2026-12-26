@@ -3,6 +3,30 @@
 
 
 
+## v3.369.0 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): a card's long badges, two problems and amounts keep their place ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
+* fix(admin): an order's card has its date, rows keep their drag handle, and what opens a row is a button ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
+* fix(admin): the tab menu gives the focus back, buttons with words open to the keyboard, and an article's card has its switch ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
+### Documentation
+
+* docs(admin): the card of a list and the names of icon buttons ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
+### Features
+
+* feat(admin): lists and forms fit a phone (#1429) ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
+* feat(admin): a list's row is a card on a phone, and Save stays in reach ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
+### Testing
+
+* test(admin): the card of every list, the names of the icon buttons and the phone's own rules ([`9c1fa40`](https://github.com/vasilistotskas/grooveshop-django-api/commit/9c1fa40aafe2f31d01a0c34afb0580804dbf4fb4))
+
 ## v3.368.0 (2026-12-26)
 
 ### Bug fixes

@@ -16,13 +16,8 @@ header builds the breadcrumbs from `opts` and `original`.
             {% component "unfold/components/text.html" with class="mt-1 text-subtle" %}{% blocktrans %}Daily stock movements over the last {{ window_days }} days. Reservations and releases hold units without changing physical stock.{% endblocktrans %}{% endcomponent %}
         </div>
         <div class="flex flex-wrap gap-2 items-center">
-            <div class="bg-base-100 flex gap-0.5 p-0.5 rounded-default dark:bg-base-800" role="group" aria-label="{% trans 'Window' %}">
-                {% for days in windows %}
-                    <a href="?days={{ days }}" class="font-medium px-2 py-1 rounded-default text-xs {% if days == window_days %}bg-white shadow-xs text-important dark:bg-base-900{% else %}text-subtle hover:text-important{% endif %}">
-                        {% blocktrans %}{{ days }}d{% endblocktrans %}
-                    </a>
-                {% endfor %}
-            </div>
+            {% trans "Window" as window_aria %}
+            {% include "admin/dashboard/components/segmented.html" with items=windows label=window_aria %}
             {% component "unfold/components/button.html" with href=change_url icon="arrow_back" variant="default" %}{% trans "Back to product" %}{% endcomponent %}
         </div>
     </div>

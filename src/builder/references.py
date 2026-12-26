@@ -48,6 +48,10 @@ lazy from builder.storefront import Catalogue
 Refs = dict[str, dict[str, list[str]]]
 
 
+#: The kind of a target that is no record but a node of the document itself
+#: (``builder.windows``). ``refs`` hold one only where it is not there.
+WINDOW = "window"
+
 _MAX_NAME = 64  # a page or content page slug, as ``BuilderReference.target``
 
 
@@ -213,6 +217,9 @@ def missing(refs: Refs, catalogue: Catalogue | None) -> dict[str, set[str]]:
     ``storefront_unavailable``."""
     gone: dict[str, set[str]] = {}
     for kind, targets in refs.items():
+        if kind == WINDOW:
+            gone[kind] = set(targets)
+            continue
         if kind == ReferenceKind.PAGE:
             if catalogue is None:
                 raise StorefrontUnavailableError()

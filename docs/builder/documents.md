@@ -322,7 +322,7 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   while its feature is off or unknown — a node not in the stored document or
   kept under another block type — whereas a kept node stays and the storefront
   skips it until the feature is on), `invalid_reference`,
-  `reference_not_found` (publish only), `unsupported_markup` (rich text the
+  `reference_not_found` (publish only; `params` `{kind, target}`), `unsupported_markup` (rich text the
   sanitiser would lose; the rest is stored sanitised);
 - translations: `unknown_locale`, `unknown_node`, `untranslatable_setting`,
   `unknown_setting`, `invalid_i18n`.
@@ -494,6 +494,29 @@ shape of `kind` (an unknown kind is `invalid_reference`) and records
 and "where is it used" then treat it like any other reference. A link is not
 translatable: it resolves to the path of the viewer's language, so an overlay
 value on it is `untranslatable_setting`.
+
+**A window of the page (`src/builder/windows.py`).** A button may open a window
+(`modal`, `slideover`) of its own document: `{kind: "openWindow", window: <node
+id>}`. The catalogue marks such a setting in its schema with `x-builder-node`,
+the block types the node may be (`BlockDefinition.node_refs`). The target is a
+node, no record, so whether it is there is settled when the document is
+validated: one that is not is kept in the version's `refs` under the kind
+`window`, and one that is there leaves no row. A save takes either; a publish,
+its check, a schedule and the release of a stored version refuse the first as any
+reference that is gone: `reference_not_found` at the setting
+(`/sections/.../settings/action/window`), `params` `{kind: "window", target}`,
+with a sentence of its own (`errors.FAILURE_MESSAGES`, `<code>:<kind>`).
+
+- It is there when the document holds a node of that id and of a listed type, in
+  any section, and the button does not stand in it: such a window is open
+  already. This is the list the editor offers the button.
+- A hidden or an empty window is there. The storefront draws no button for one,
+  and the editor says why beside the button, so a store that hides a window
+  for a while can still publish the page.
+- Each document is judged alone: a menu or the page around an article does not
+  open a window of another.
+- A catalogue from before the marker names no such setting, and nothing is
+  checked.
 
 
 ### A theme keeps its contrast (`src/builder/contrast.py`)

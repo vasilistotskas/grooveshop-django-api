@@ -4,7 +4,7 @@ A store's theme, section groups (header, footer, ...), templates and pages
 are **documents**: versioned JSON that the store's staff edit in the
 storefront's visual editor and publish together. Source: `src/builder/`
 (`models.py`, `services/`, `validation.py`, `stored.py`, `storefront.py`,
-`icons.py`, `anchors.py`, `references.py`, `published.py`, `page_text.py`, `brain.py`,
+`icons.py`, `anchors.py`, `references.py`, `windows.py`, `published.py`, `page_text.py`, `brain.py`,
 `views/` (one module per resource), `rendering.py`,
 `media_services.py`, `media_api.py`), the
 `builder` cache surface in `src/builder/cache_surfaces.py`,

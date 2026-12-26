@@ -403,7 +403,8 @@ caller:
   everything else as typed (a file box is always empty again: the message says to
   choose new photos once more). The history's "Revert" page saves through the
   same code: it gives back the texts and settings of then, never the stock, the
-  view count, the click score or the low-stock alert's flag.
+  view count, the click score or the low-stock alert's flag. Saving it asks for the
+  change permission.
 - For **COD/offline**: dispatches courier task via
   `ShippingService.dispatch_create_shipment_task` immediately. The
   dispatch is wrapped in `transaction.on_commit` inside

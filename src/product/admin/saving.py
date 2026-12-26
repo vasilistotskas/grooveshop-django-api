@@ -7,6 +7,7 @@ here.
 
 from __future__ import annotations
 
+from django.core.exceptions import PermissionDenied
 from simple_history.admin import SimpleHistoryAdmin
 
 from admin.mixins import RowLockedOnSaveAdmin
@@ -28,11 +29,14 @@ class ProductSavingMixin(RowLockedOnSaveAdmin, SimpleHistoryAdmin):
         self, request, object_id, version_id, extra_context=None
     ):
         """The "revert" page. It gives a product its texts and settings of
-        then, not the stock, which is counted now (``ProductForm``)."""
+        then, not the stock, which is counted now (``ProductForm``). Saving it
+        asks for the change permission, as its button does."""
         if request.method != "POST":
             return super().history_form_view(
                 request, object_id, version_id, extra_context
             )
+        if self.revert_disabled(request):
+            raise PermissionDenied
         with self.row_locked(object_id):
             return super().history_form_view(
                 request, object_id, version_id, extra_context

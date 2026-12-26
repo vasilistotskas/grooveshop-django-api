@@ -352,6 +352,31 @@ class TestTheCount:
         assert record.limit == "code_attempts:sign_in"
         assert CUSTOMER not in json.dumps(vars(record), default=str)
 
+    def test_a_right_code_at_the_limit_does_not_log_the_warning_twice(
+        self, caplog
+    ):
+        _use_up(CUSTOMER, LIMIT - 1)
+        right = CodeAttempts("sign_in", CUSTOMER)
+        assert right.take()
+        with caplog.at_level(logging.WARNING, logger="user.code_attempts"):
+            assert not CodeAttempts("sign_in", CUSTOMER).take()
+            right.give_back()
+            assert not CodeAttempts("sign_in", CUSTOMER).take()
+
+        assert len(caplog.records) == 1
+
+    def test_a_try_given_back_after_the_day_ends_leaves_the_next_day_alone(
+        self,
+    ):
+        first_day = CodeAttempts("sign_in", CUSTOMER)
+        assert first_day.take()
+        cache.delete_raw_keys(cache.keys("*daily_limit*"))
+        _use_up(CUSTOMER, LIMIT)
+
+        first_day.give_back()
+
+        assert CodeAttempts("sign_in", CUSTOMER).used_up()
+
     def test_that_cannot_be_kept_refuses(self, customer, monkeypatch):
         token = _ask(CUSTOMER)
         code = _code()
@@ -359,7 +384,7 @@ class TestTheCount:
         def away(*args, **kwargs):
             raise cache_backend.REDIS_UNAVAILABLE[0]("away")
 
-        monkeypatch.setattr(cache_backend.CustomCache, "count_in_window", away)
+        monkeypatch.setattr(cache_backend.CustomCache, "take_in_window", away)
 
         assert (
             _enter(token, code).status_code

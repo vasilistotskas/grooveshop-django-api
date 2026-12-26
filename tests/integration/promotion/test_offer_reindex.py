@@ -27,7 +27,10 @@ from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from promotion import offer_sync
 from promotion.enum import PromotionTrigger, TargetScope
-from promotion.factories.promotion import PromotionFactory
+from promotion.factories.promotion import (
+    PromotionCodeFactory,
+    PromotionFactory,
+)
 from promotion.models import Promotion, PromotionRedemption
 from promotion.signals import reindex_offer_on_order_canceled
 from promotion.tasks import (
@@ -483,6 +486,164 @@ class TestACanceledOrderPurges:
         self._cancel(orders)
 
         assert scheduled.call_count == 1
+
+
+@pytest.mark.django_db
+class TestCodeUsageLimitPurge:
+    """A public code reaching or freeing its own usage limit purges the
+    offer listing, without reindexing product prices (a code moves no price)."""
+
+    @pytest.fixture
+    def announced(self):
+        seen: list[int] = []
+
+        def receiver(sender, promotion_ids, **kwargs):
+            seen.extend(promotion_ids)
+
+        offer_sync.listing_changed.connect(receiver)
+        yield seen
+        offer_sync.listing_changed.disconnect(receiver)
+
+    @staticmethod
+    def _used(
+        promotion, code, times: int, *, minutes_ago: int = 0
+    ) -> list[Order]:
+        orders = [
+            OrderFactory(
+                status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
+            )
+            for _ in range(times)
+        ]
+        for order in orders:
+            row = PromotionRedemption.objects.create(
+                promotion=promotion,
+                code=code,
+                order=order,
+                amount=Money(1, "EUR"),
+            )
+            PromotionRedemption.objects.filter(pk=row.pk).update(
+                created_at=timezone.now() - timedelta(minutes=minutes_ago)
+            )
+        return orders
+
+    @staticmethod
+    def _cancel(orders, *, payment_status=PaymentStatus.CANCELED) -> None:
+        Order.objects.filter(pk__in=[order.pk for order in orders]).update(
+            status=OrderStatus.CANCELED,
+            payment_status=payment_status,
+            status_updated_at=timezone.now(),
+        )
+        for order in orders:
+            order.refresh_from_db()
+            reindex_offer_on_order_canceled(sender=Order, order=order)
+
+    def test_redemption_reaching_code_limit_purges_without_reindexing(
+        self, scheduled, announced
+    ):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE, usage_limit_total=None
+        )
+        code = PromotionCodeFactory(
+            promotion=promotion, code="CAP2", usage_limit=2
+        )
+        cache.clear()
+        scheduled.reset_mock()
+
+        PromotionRedemption.objects.create(
+            promotion=promotion, code=code, amount=Money(1, "EUR")
+        )
+        assert announced == []
+        assert scheduled.call_count == 0
+
+        PromotionRedemption.objects.create(
+            promotion=promotion, code=code, amount=Money(1, "EUR")
+        )
+        assert announced == [promotion.pk]
+        assert scheduled.call_count == 0
+
+    def test_single_use_and_personal_codes_do_not_purge(
+        self, scheduled, announced
+    ):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE, usage_limit_total=None
+        )
+        single = PromotionCodeFactory(
+            promotion=promotion, code="BULK1", usage_limit=1
+        )
+        personal = PromotionCodeFactory(
+            promotion=promotion,
+            code="VIP2",
+            usage_limit=2,
+            assigned_to_email="vip@example.test",
+        )
+
+        PromotionRedemption.objects.create(
+            promotion=promotion, code=single, amount=Money(1, "EUR")
+        )
+        for _ in range(2):
+            PromotionRedemption.objects.create(
+                promotion=promotion, code=personal, amount=Money(1, "EUR")
+            )
+
+        assert announced == []
+
+    def test_deleting_redemption_that_frees_code_limit_purges(
+        self, scheduled, announced
+    ):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE, usage_limit_total=None
+        )
+        code = PromotionCodeFactory(
+            promotion=promotion, code="DEL2", usage_limit=2
+        )
+        rows = [
+            PromotionRedemption.objects.create(
+                promotion=promotion, code=code, amount=Money(1, "EUR")
+            )
+            for _ in range(2)
+        ]
+        announced.clear()
+
+        rows[0].delete()
+
+        assert announced == [promotion.pk]
+
+    def test_canceled_unpaid_order_purges_only_when_code_limit_was_reached(
+        self, scheduled, announced
+    ):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE, usage_limit_total=None
+        )
+        below = PromotionCodeFactory(
+            promotion=promotion, code="BELOW10", usage_limit=10
+        )
+        self._cancel(self._used(promotion, below, 2))
+        assert announced == []
+
+        capped = PromotionCodeFactory(
+            promotion=promotion, code="CAPPED3", usage_limit=3
+        )
+        orders = self._used(promotion, capped, 3, minutes_ago=600)
+        announced.clear()
+
+        self._cancel(orders[:1])
+        assert announced == [promotion.pk]
+
+    def test_canceled_paid_order_does_not_purge_code_limit(
+        self, scheduled, announced
+    ):
+        promotion = _promotion(
+            trigger=PromotionTrigger.CODE, usage_limit_total=None
+        )
+        code = PromotionCodeFactory(
+            promotion=promotion, code="PAID2", usage_limit=2
+        )
+        orders = self._used(promotion, code, 2, minutes_ago=600)
+        announced.clear()
+
+        self._cancel(orders[:1], payment_status=PaymentStatus.COMPLETED)
+
+        assert announced == []
 
 
 @pytest.mark.django_db

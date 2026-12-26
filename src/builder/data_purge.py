@@ -443,8 +443,9 @@ def connect(*, force: bool = False) -> None:
         transaction.on_commit(lambda: _flush_changed_codes(schema_name))
 
     def promotion_listing_changed(sender, promotion_ids, **kwargs):
-        # Nothing was saved: a window opened or closed, or the total usage
-        # limit was reached or freed (``promotion.offer_sync``).
+        # Nothing was saved: a window opened or closed, or a usage limit
+        # (the promotion's total or a code's own) was reached or freed
+        # (``promotion.offer_sync``).
         _later(lambda: _promotion_documents(promotion_ids))
 
     _connect(

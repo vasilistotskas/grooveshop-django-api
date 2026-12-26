@@ -1,6 +1,6 @@
 """The storefront's elements (``badge``, ``separator``, ``alert``, ``avatar``)
-as the pinned catalogues state them: each at version 1, a block of its own
-that no section takes yet, with the settings the storefront translates.
+as the pinned catalogues state them: each at version 1, a block and never a
+section, with the settings the storefront translates.
 """
 
 from __future__ import annotations
@@ -17,11 +17,17 @@ from tests.utils.real_catalogues import DESIGNS, catalogue, payload
 
 #: Each element and the settings it translates.
 ELEMENTS: dict[str, tuple[str, ...]] = {
-    "badge": ("/label",),
-    "separator": ("/label",),
-    "alert": ("/title", "/description"),
+    "badge": ("/avatar/alt", "/avatar/text", "/label"),
+    "separator": ("/avatar/alt", "/avatar/text", "/label"),
+    "alert": ("/avatar/alt", "/avatar/text", "/description", "/title"),
     "avatar": ("/alt", "/text"),
 }
+
+#: What each element holds: an alert its buttons, the others nothing.
+CHILDREN: dict[str, frozenset[str]] = {"alert": frozenset({"button"})}
+
+#: A picture of the store an element shows, by its setting.
+MEDIA = {"field": "ref", "kind": "media", "onMissing": "empty"}
 
 #: Settings each element accepts, for a node that must pass.
 SETTINGS: dict[str, dict[str, Any]] = {
@@ -62,23 +68,21 @@ def test_an_element_is_a_plain_block_at_version_one(design, name):
     assert definition.accepts == {1}
     assert definition.kinds == {"block"}
     assert definition.translatable == ELEMENTS[name]
-    assert not definition.children_allowed
+    assert definition.children_allowed == CHILDREN.get(name, frozenset())
     assert not definition.static_children
     assert not definition.link_refs
     assert not definition.refs
 
 
 @pytest.mark.parametrize("design", DESIGNS)
-def test_only_the_avatar_names_a_record_and_it_is_a_media_asset(design):
+def test_the_only_record_an_element_names_is_a_media_asset(design):
     data = {name: dict(catalogue(design).get(name).data) for name in ELEMENTS}
 
     assert data == {
-        "badge": {},
-        "separator": {},
-        "alert": {},
-        "avatar": {
-            "/src": {"field": "ref", "kind": "media", "onMissing": "empty"}
-        },
+        "badge": {"/avatar/src": MEDIA},
+        "separator": {"/avatar/src": MEDIA},
+        "alert": {"/avatar/src": MEDIA},
+        "avatar": {"/src": MEDIA},
     }
 
 
@@ -110,6 +114,33 @@ def test_an_element_inside_a_section_that_takes_it_is_accepted(design, name):
     assert validated is not None
     media = {"media": {"7": ["/sections/a/blocks/e/settings/src"]}}
     assert validated.refs == (media if name == "avatar" else {})
+
+
+def _alert(*blocks: dict[str, Any]) -> dict[str, Any]:
+    """A free section holding an alert that holds *blocks*."""
+    held = {f"b{number}": block for number, block in enumerate(blocks)}
+    alert = section(
+        "alert@1", SETTINGS["alert"], blocks=held, blockOrder=list(held)
+    )
+    return section("free_section@1", {}, blocks={"e": alert}, blockOrder=["e"])
+
+
+@pytest.mark.parametrize("design", DESIGNS)
+def test_an_alert_holds_up_to_three_buttons_and_nothing_else(design):
+    button = section("button@1", {"label": "Ωράριο", "to": {"route": "/"}})
+    badge = section("badge@1", SETTINGS["badge"])
+
+    def codes(*blocks: dict[str, Any]) -> list[tuple[str, str]]:
+        issues, _ = _validate(design, document(("a", _alert(*blocks))))
+        return [(i.path, i.code) for i in issues]
+
+    assert codes(button, button, button) == []
+    assert codes(button, button, button, button) == [
+        ("/sections/a/blocks/e/blocks", "too_many_blocks")
+    ]
+    assert codes(badge) == [
+        ("/sections/a/blocks/e/blocks/b0/type", "child_not_allowed")
+    ]
 
 
 @pytest.mark.parametrize("design", DESIGNS)

@@ -18,8 +18,9 @@ had the route. That matters more here than on the cart's coupon
 endpoint, because these pages are crawlable.
 
 "Which promotions may a shopper be told about" lives in ONE place —
-``PromotionQuerySet.publicly_listable`` — shared with the checkout
-coupon picker.
+``PromotionQuerySet.publicly_listable`` (with
+``PromotionCodeQuerySet.publishable`` for codes that still have uses
+left).
 """
 
 from __future__ import annotations
@@ -36,7 +37,6 @@ from rest_framework.views import APIView
 from core.api.serializers import ErrorResponseSerializer
 from core.api.views import LANGUAGE_PARAMETER
 from product.models.product import Product
-from promotion.managers.promotion import publishable_code_q
 from promotion.models import Promotion, PromotionCode
 from promotion.product_offers import ProductPromotionService
 from promotion.serializers import (
@@ -88,10 +88,11 @@ class PublicPromotionListView(APIView):
         description=_(
             "Currently-live promotions that a shopper can act on: every "
             "AUTOMATIC promotion, plus CODE promotions that have at "
-            "least one publicly advertisable code. Personal coupons, "
-            "single-use codes, and promotions that have reached their "
-            "total usage limit are excluded. Returns 404 when the store "
-            "has promotions disabled at either tier."
+            "least one publicly advertisable code with uses left. Personal "
+            "coupons, single-use codes, codes that have used up their own "
+            "limit, and promotions that have reached their total usage "
+            "limit are excluded. Returns 404 when the store has promotions "
+            "disabled at either tier."
         ),
         tags=["Promotions"],
         parameters=[LANGUAGE_PARAMETER],
@@ -193,8 +194,8 @@ def _publishable_codes_prefetch() -> Prefetch:
     """The codes ``PublicPromotionSerializer.get_code`` may publish."""
     return Prefetch(
         "codes",
-        queryset=PromotionCode.objects.filter(publishable_code_q()).order_by(
-            "created_at"
+        queryset=PromotionCode.objects.publishable().order_by(
+            "created_at", "pk"
         ),
         to_attr="publishable_codes",
     )

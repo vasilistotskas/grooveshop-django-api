@@ -22,6 +22,8 @@ from core.net.safe_fetch import (
     ResponseTooLargeError,
 )
 from core.utils import disk
+from order import confirmation_documents
+from order.withdrawals.model_form import MODEL_WITHDRAWAL_FORMS
 from product.catalogue import fetching, imports, pauses
 from product.catalogue.imports import NotItsTurn, NotNow
 from product.models import CatalogueImport, CatalogueJob
@@ -468,6 +470,89 @@ class TestASiteThatWantsToBeLeftAlone:
 
         assert set(became(many)) == {("ADDED", "")}
 
+    def test_trying_again_reaches_a_good_picture_behind_many_busy_ones(
+        self, owner, sites
+    ):
+        """With 12 always-busy pictures in a row, the first round gives the
+        site up before reaching the good one; trying again keeps the busy ones
+        behind the unasked ones so the good picture is fetched."""
+        rows = []
+        for number in range(13):
+            plain_product(f"b{number}")
+            address = f"https://shop.example.com/{number}.png"
+            rows.append([f"b{number}", address])
+            sites.there[address] = (
+                FetchBusyError("x") if number < 12 else picture(size=22)
+            )
+        this = begun(owner, csv_file(["sku", "images"], *rows))
+        good = "https://shop.example.com/12.png"
+
+        clock = [timezone.now()]
+
+        def run_with_pauses() -> None:
+            more = True
+            while more:
+                try:
+                    more = imports.apply_chunk(this.job_id)
+                except NotItsTurn as later:
+                    clock[0] += later.again_after + timedelta(seconds=1)
+
+        with mock.patch.object(pauses.timezone, "now", lambda: clock[0]):
+            run_with_pauses()
+            assert became(this) == [("FAILED", SILENT)] * 13
+            assert good not in sites.asked
+
+            imports.go_on_with_pictures(this.job_id)
+            run_with_pauses()
+
+        assert became(this) == [("FAILED", SILENT)] * 12 + [("ADDED", "")]
+        assert good in sites.asked
+
+    def test_trying_again_gives_previously_busy_pictures_a_full_round(
+        self, owner, sites, monkeypatch
+    ):
+        """Once every remaining picture of a site was busy in an earlier
+        round, trying again shifts their busy counts down so a single busy
+        answer in the new round does not fail one immediately."""
+        monkeypatch.setattr(pauses, "PAUSES", (timedelta(0),) * 4)
+        plain_product("solo")
+        address = "https://shop.example.com/solo.png"
+        sites.there[address] = FetchBusyError("x")
+        this = begun(owner, csv_file(["sku", "images"], ["solo", address]))
+        apply_the_rest(this)
+        assert became(this) == [("FAILED", SILENT)]
+
+        attempts = iter([FetchBusyError("x"), picture(size=20)])
+        sites.there[address] = lambda: next(attempts)
+        imports.go_on_with_pictures(this.job_id)
+        apply_the_rest(this)
+
+        assert became(this) == [("ADDED", "")]
+
+    def test_trying_again_is_a_round_beside_a_picture_that_was_never_busy(
+        self, owner, sites, monkeypatch
+    ):
+        """A picture that is gone never says busy, so nothing is taken off
+        for its site: the busy one still gets more than its first answer."""
+        monkeypatch.setattr(pauses, "PAUSES", (timedelta(0),) * 4)
+        plain_product("solo")
+        gone = "https://shop.example.com/gone.png"
+        address = "https://shop.example.com/solo.png"
+        sites.there[address] = FetchBusyError("x")
+        this = begun(
+            owner,
+            csv_file(["sku", "images"], ["solo", f"{gone} | {address}"]),
+        )
+        apply_the_rest(this)
+        assert [state for state, _why in became(this)] == ["FAILED", "FAILED"]
+
+        attempts = iter([FetchBusyError("x"), picture(size=20)])
+        sites.there[address] = lambda: next(attempts)
+        imports.go_on_with_pictures(this.job_id)
+        apply_the_rest(this)
+
+        assert [state for state, _why in became(this)] == ["FAILED", "ADDED"]
+
 
 def _volume(free: int):
     return mock.patch.object(
@@ -560,14 +645,41 @@ class TestWhatALogHolds:
 
 @pytest.mark.parametrize("kind", ["JPEG", "AVIF"])
 def test_a_picture_cut_off_on_its_way_is_none(
-    owner, cup, sites, settings, kind, caplog, monkeypatch
+    owner, cup, sites, settings, kind, caplog
 ):
-    # WeasyPrint turns it on for the whole process when it is imported.
-    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", False)
     settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
     whole = picture(size=600, kind=kind)
     sites.there[A] = whole[: len(whole) * 2 // 3]
 
+    with caplog.at_level(logging.ERROR):
+        this = apply_all(uploaded(owner, file_of(A)), owner)
+
+    assert became(this) == [("FAILED", "There is no picture at this address.")]
+    assert caplog.text == ""
+
+
+def test_a_picture_cut_off_after_making_a_pdf_is_none(
+    owner, cup, sites, settings, caplog
+):
+    """Making a PDF via WeasyPrint must not leave Pillow accepting truncated
+    images for the rest of the process."""
+    pdf = confirmation_documents._pdf(
+        "legal/withdrawal_form.html",
+        {
+            "form": MODEL_WITHDRAWAL_FORMS["en"],
+            "language": "en",
+            "seller_lines": ["Shop"],
+            "sent_with": "Order #1",
+        },
+    )
+    assert pdf.startswith(b"%PDF")
+    assert ImageFile.LOAD_TRUNCATED_IMAGES is False
+
+    settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
+    whole = picture(size=600, kind="JPEG")
+    sites.there[A] = whole[: len(whole) * 2 // 3]
+
+    caplog.clear()
     with caplog.at_level(logging.ERROR):
         this = apply_all(uploaded(owner, file_of(A)), owner)
 

@@ -23,14 +23,23 @@ from extra_settings.models import Setting
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from cart.factories.cart import CartFactory, CartItemFactory
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
 from product.factories import ProductFactory
-from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.coupons import CouponError, CouponService
+from promotion.enum import (
+    BenefitType,
+    CouponRejectionReason,
+    PromotionTrigger,
+    TargetScope,
+)
 from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
     PromotionTranslationFactory,
 )
-from promotion.models import PromotionRedemption
+from promotion.models import Promotion, PromotionRedemption
 from promotion.serializers import (
     REWARD_PREVIEW_LIMIT,
     PublicPromotionSerializer,
@@ -74,11 +83,13 @@ def _named(promotion, name="Offer"):
     return promotion
 
 
-def _redeem(promotion, email):
+def _redeem(promotion, email, *, code=None, order=None):
     """A redemption row. ``amount`` is a non-null MoneyField, so the
     engine always records what the promotion actually took off."""
     return PromotionRedemption.objects.create(
         promotion=promotion,
+        code=code,
+        order=order,
         email=email,
         amount=Money(Decimal("1.00"), "EUR"),
     )
@@ -260,6 +271,106 @@ class TestUsageLimits:
             _redeem(promotion, f"{index}@example.test")
 
         assert client.get(url).json() == []
+
+    def test_lists_a_code_below_its_usage_limit(
+        self, client, url, promotions_on
+    ):
+        promotion = _named(PromotionFactory(trigger=PromotionTrigger.CODE))
+        code = PromotionCodeFactory(
+            promotion=promotion, code="TWOLEFT", usage_limit=3
+        )
+        _redeem(promotion, "a@example.test", code=code)
+
+        assert [row["code"] for row in client.get(url).json()] == ["TWOLEFT"]
+
+    def test_excludes_a_code_at_its_usage_limit(
+        self, client, url, promotions_on
+    ):
+        promotion = _named(PromotionFactory(trigger=PromotionTrigger.CODE))
+        code = PromotionCodeFactory(
+            promotion=promotion, code="SPENT", usage_limit=2
+        )
+        for index in range(2):
+            _redeem(promotion, f"{index}@example.test", code=code)
+
+        assert client.get(url).json() == []
+        assert not Promotion.objects.live().with_public_code().exists()
+
+    def test_shows_the_next_usable_code_when_the_first_is_used_up(
+        self, client, url, promotions_on
+    ):
+        promotion = _named(PromotionFactory(trigger=PromotionTrigger.CODE))
+        first = PromotionCodeFactory(
+            promotion=promotion, code="FIRST", usage_limit=2
+        )
+        PromotionCodeFactory(promotion=promotion, code="SECOND", usage_limit=2)
+        for index in range(2):
+            _redeem(promotion, f"{index}@example.test", code=first)
+
+        rows = client.get(url).json()
+
+        assert [row["code"] for row in rows] == ["SECOND"]
+        assert PublicPromotionSerializer().get_code(promotion) == "SECOND"
+
+    def test_serializer_returns_none_when_all_codes_are_used_up(self):
+        promotion = PromotionFactory(trigger=PromotionTrigger.CODE)
+        code = PromotionCodeFactory(
+            promotion=promotion, code="GONE", usage_limit=2
+        )
+        for index in range(2):
+            _redeem(promotion, f"{index}@example.test", code=code)
+
+        assert PublicPromotionSerializer().get_code(promotion) is None
+
+    def test_code_limit_matches_the_checkout_verdict(
+        self, client, url, promotions_on
+    ):
+        """A code is advertised iff checkout accepts it: counted redemptions
+        exclude canceled unpaid orders, matching ``counted_redemption_q``."""
+        product = ProductFactory(active=True, stock=10, price=Money(50, "EUR"))
+        cart = CartFactory()
+        CartItemFactory(cart=cart, product=product, quantity=1)
+        promotion = _named(
+            PromotionFactory(
+                trigger=PromotionTrigger.CODE,
+                benefit_type=BenefitType.PERCENTAGE,
+                benefit_value=Decimal("10.00"),
+                target_scope=TargetScope.ORDER,
+            )
+        )
+        code = PromotionCodeFactory(
+            promotion=promotion, code="LIMIT2", usage_limit=2
+        )
+
+        # 1 counted use + 1 canceled unpaid order -> 1 counted < 2: both allow.
+        paid = OrderFactory(
+            status=OrderStatus.COMPLETED,
+            payment_status=PaymentStatus.COMPLETED,
+        )
+        canceled_unpaid = OrderFactory(
+            status=OrderStatus.CANCELED,
+            payment_status=PaymentStatus.CANCELED,
+        )
+        _redeem(promotion, "a@example.test", code=code, order=paid)
+        _redeem(promotion, "b@example.test", code=code, order=canceled_unpaid)
+
+        assert [row["code"] for row in client.get(url).json()] == ["LIMIT2"]
+        CouponService.apply(cart, "LIMIT2")
+        CouponService.remove(cart)
+
+        # 2nd counted use -> 2 counted == 2: both refuse.
+        second_paid = OrderFactory(
+            status=OrderStatus.COMPLETED,
+            payment_status=PaymentStatus.COMPLETED,
+        )
+        _redeem(promotion, "c@example.test", code=code, order=second_paid)
+
+        assert client.get(url).json() == []
+        with pytest.raises(CouponError) as exc:
+            CouponService.apply(cart, "LIMIT2")
+        assert exc.value.reason == str(
+            CouponRejectionReason.USAGE_LIMIT_REACHED
+        )
 
 
 @pytest.mark.django_db
@@ -573,5 +684,37 @@ class TestQueryCost:
                 for _ in range(4)
             ]
         )
+
+        assert queries() == small
+
+    def test_code_usage_counts_cost_no_query_per_promotion_or_code(
+        self, client, url, promotions_on
+    ):
+        """Counting each code's uses stays constant in the number of
+        promotions and codes."""
+
+        def add_coded_promotion(prefix: str) -> None:
+            promotion = _named(PromotionFactory(trigger=PromotionTrigger.CODE))
+            used_up = PromotionCodeFactory(
+                promotion=promotion, code=f"{prefix}A", usage_limit=2
+            )
+            PromotionCodeFactory(
+                promotion=promotion, code=f"{prefix}B", usage_limit=5
+            )
+            for index in range(2):
+                _redeem(
+                    promotion, f"{prefix}{index}@example.test", code=used_up
+                )
+
+        def queries() -> int:
+            client.get(url)
+            with CaptureQueriesContext(connection) as captured:
+                assert client.get(url).status_code == status.HTTP_200_OK
+            return len(captured)
+
+        add_coded_promotion("ONE")
+        small = queries()
+        for prefix in ("TWO", "THREE", "FOUR"):
+            add_coded_promotion(prefix)
 
         assert queries() == small

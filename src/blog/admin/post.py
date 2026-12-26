@@ -112,7 +112,7 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         "title_display",
         "publish_status_label",
         "published_at",
-        "category_display",
+        "featured",
     )
     list_filter = (
         "featured",

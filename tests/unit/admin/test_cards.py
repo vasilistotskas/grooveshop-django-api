@@ -54,11 +54,62 @@ def test_a_card_names_columns_of_its_own_list(model_admin):
     ] == []
 
 
+def _title_opens_the_record(model_admin) -> bool:
+    links = model_admin.list_display_links
+    if links is None:  # Django's way to say that no column links.
+        return False
+    title = card_columns(model_admin, model_admin.list_display)[0]
+    return title in (links or model_admin.list_display[:1])
+
+
 @pytest.mark.parametrize("model_admin", [each for _, each in LISTS], ids=IDS)
 def test_the_title_of_a_card_opens_its_record(model_admin):
-    links = model_admin.list_display_links or model_admin.list_display[:1]
-    title = card_columns(model_admin, model_admin.list_display)[0]
-    assert title in links
+    assert _title_opens_the_record(model_admin)
+
+
+@pytest.mark.parametrize(
+    ("links", "opens"),
+    [((), True), (("a",), True), (("b",), False), (None, False)],
+)
+def test_a_list_without_links_has_no_title_that_opens(links, opens):
+    model_admin = SimpleNamespace(
+        list_display=["a", "b"], list_display_links=links
+    )
+    assert _title_opens_the_record(model_admin) is opens
+
+
+def _edited_off_the_card(model_admin) -> list[str]:
+    """The columns edited in the list that its card leaves out. The one that
+    keeps the order is edited by dragging, and hidden on every screen."""
+    shown = card_columns(model_admin, model_admin.list_display)
+    dragged = getattr(model_admin, "ordering_field", None)
+    return [
+        column
+        for column in model_admin.list_editable
+        if column not in shown and column != dragged
+    ]
+
+
+@pytest.mark.parametrize("model_admin", [each for _, each in LISTS], ids=IDS)
+def test_what_a_list_edits_in_place_is_on_its_card(model_admin):
+    """A phone shows the "Save" of such a list, with nothing to save."""
+    assert _edited_off_the_card(model_admin) == []
+
+
+def test_the_walk_sees_the_lists_edited_in_place():
+    edited = {
+        label
+        for label, model_admin in LISTS
+        if set(model_admin.list_editable)
+        - {getattr(model_admin, "ordering_field", None)}
+    }
+    assert {
+        "admin:blog.BlogComment",
+        "admin:blog.BlogPost",
+        "admin:blog.BlogTag",
+        "admin:page_config.ContentPage",
+        "admin:tag.Tag",
+    } <= edited
 
 
 @pytest.mark.parametrize(
@@ -100,7 +151,7 @@ def test_the_title_of_a_card_opens_its_record(model_admin):
                 "title_display",
                 "publish_status_label",
                 "published_at",
-                "category_display",
+                "featured",
             ],
         ),
         (

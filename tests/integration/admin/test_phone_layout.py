@@ -181,11 +181,29 @@ def test_the_menu_of_the_tabs_closes_after_a_choice(client):
     menu = page.one("nav", id="tabs-dropdown")
     button = page.one("button", aria_controls="tabs-dropdown")
 
-    assert menu.attrs["x-on:click"] == "openTabsDropdown = false"
+    # The focus goes back to the button from a tab of this page, which the
+    # menu hides; a link to another page takes it along.
+    assert menu.attrs["x-on:click"] == (
+        "openTabsDropdown = false; "
+        "if ($event.target.closest('a[x-on\\\\:click]')) "
+        "$refs.moreTabs.focus()"
+    )
     # A row as tall as its text: a long name ran into the one below it.
     assert "*:max-h-[30px]" not in menu.classes
     assert button.attrs["aria-label"] == "More tabs"
     assert button.attrs["type"] == "button"
+    assert button.attrs["x-ref"] == "moreTabs"
+    (around,) = [
+        each
+        for each in page.all("div")
+        if button in each.children and menu in each.children
+    ]
+    assert around.attrs["x-on:keydown.escape"] == (
+        "if (openTabsDropdown) "
+        "{ openTabsDropdown = false; $refs.moreTabs.focus() }"
+    )
+    # A click outside has already put the focus where it was made.
+    assert around.attrs["x-on:click.outside"] == "openTabsDropdown = false"
 
 
 @pytest.mark.parametrize("name", ["index", "admin_password_reset", "login"])

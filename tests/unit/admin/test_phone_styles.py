@@ -150,3 +150,29 @@ def test_a_table_inside_the_details_of_a_row_stays_a_table(css):
     assert reaching == []
     opened = _rule(css, ".card-list > table > tbody > tr:not(.data-row) > td")
     assert opened["overflow-x"] == "auto"
+
+
+def test_a_button_with_words_is_open_to_the_keyboard_as_one_with_an_icon():
+    """Read from the script, which nothing here can run: whether an element
+    is reached with Tab was decided after its icon was named, so what shows
+    words (the theme's choices, "Filters") was passed by."""
+    script = (
+        Path(settings.SRC_DIR) / "static/admin/js/button_names.js"
+    ).read_text(encoding="utf-8")
+    bodies = dict(
+        re.findall(
+            r"\n  function (\w+)\(\w+\) \{\n(.*?)\n  \}\n", script, re.DOTALL
+        )
+    )
+    assert bodies["prepare"].split() == [
+        "name(element);",
+        "openToKeyboard(element);",
+    ]
+    assert "tabIndex" not in bodies["name"]
+    assert "element.tabIndex = 0;" in bodies["openToKeyboard"]
+    # Words are enough, and they get no second name.
+    assert (
+        "!element.matches(NAMED) && !wordsOf(element)"
+        in (bodies["openToKeyboard"])
+    )
+    assert "aria-label" not in bodies["openToKeyboard"]

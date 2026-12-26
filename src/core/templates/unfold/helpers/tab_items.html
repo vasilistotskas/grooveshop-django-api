@@ -3,8 +3,9 @@
 {% comment %}
 Unfold's strip of tabs. Those that do not fit go into the menu at its end
 (``tabNavigation`` in Unfold's app.js moves them). Ours: the menu closes after
-a choice and on Escape, its rows grow with their text, and its button is one,
-with a name. ``static/css/admin.css`` keeps the button's place free.
+a choice and on Escape, and gives the focus it takes with it back to its button
+(a click outside has put the focus elsewhere); its rows grow with their text, and
+its button is one, with a name. ``static/css/admin.css`` keeps the button's place free.
 {% endcomment %}
 
 {% if inlines_list or tabs_list or datasets_list %}
@@ -53,12 +54,12 @@ with a name. ``static/css/admin.css`` keeps the button's place free.
             {% endif %}
         </nav>
 
-        <div class="hidden ms-2 relative" x-data="{ openTabsDropdown: false }" x-on:click.outside="openTabsDropdown = false" x-on:keydown.escape="openTabsDropdown = false">
-            <button type="button" class="group border border-base-200 flex cursor-pointer h-[38px] w-[38px] items-center justify-center rounded-default select-none dark:border-base-700" aria-label="{% trans "More tabs" %}" aria-controls="tabs-dropdown" x-bind:aria-expanded="openTabsDropdown" x-on:click="openTabsDropdown = !openTabsDropdown">
+        <div class="hidden ms-2 relative" x-data="{ openTabsDropdown: false }" x-on:click.outside="openTabsDropdown = false" x-on:keydown.escape="if (openTabsDropdown) { openTabsDropdown = false; $refs.moreTabs.focus() }">
+            <button type="button" x-ref="moreTabs" class="group border border-base-200 flex cursor-pointer h-[38px] w-[38px] items-center justify-center rounded-default select-none dark:border-base-700" aria-label="{% trans "More tabs" %}" aria-controls="tabs-dropdown" x-bind:aria-expanded="openTabsDropdown" x-on:click="openTabsDropdown = !openTabsDropdown">
                 <span class="material-symbols-outlined text-base-400 group-hover:text-primary-600 dark:group-hover:text-primary-500" aria-hidden="true" x-bind:class="{'text-primary-600 dark:text-primary-500': openTabsDropdown}">more_horiz</span>
             </button>
 
-            <nav id="tabs-dropdown" class="absolute bg-white border border-base-200 flex flex-col -me-px py-1 end-0 rounded-default shadow-lg top-10 w-52 z-50 dark:bg-base-800 dark:border-base-700 *:flex *:flex-row *:items-center *:mx-1 *:px-3 *:py-2 *:rounded-default *:text-start *:hover:bg-base-100 *:hover:text-base-700 *:dark:hover:bg-base-700 *:dark:hover:text-base-200" x-cloak x-show="openTabsDropdown" x-transition x-on:click="openTabsDropdown = false"></nav>
+            <nav id="tabs-dropdown" class="absolute bg-white border border-base-200 flex flex-col -me-px py-1 end-0 rounded-default shadow-lg top-10 w-52 z-50 dark:bg-base-800 dark:border-base-700 *:flex *:flex-row *:items-center *:mx-1 *:px-3 *:py-2 *:rounded-default *:text-start *:hover:bg-base-100 *:hover:text-base-700 *:dark:hover:bg-base-700 *:dark:hover:text-base-200" x-cloak x-show="openTabsDropdown" x-transition x-on:click="openTabsDropdown = false; if ($event.target.closest('a[x-on\\:click]')) $refs.moreTabs.focus()"></nav>
         </div>
     </div>
 {% endif %}

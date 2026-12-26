@@ -2,7 +2,7 @@ kind: improved
 area: sales
 audience: staff
 feature: null
-guide: /admin/getting-started
+guide: /admin/getting-started/on-a-phone
 el:
   title: Η διαχείριση χωράει στο κινητό
   body: Στο κινητό κάθε γραμμή μιας λίστας είναι κάρτα με τα πιο χρήσιμα στοιχεία της, με ταξινόμηση, φίλτρα και μαζικές ενέργειες. Η Αποθήκευση μένει πάντα στο κάτω μέρος της οθόνης και τα κουμπιά πατιούνται πιο εύκολα.

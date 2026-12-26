@@ -3,6 +3,14 @@
 
 
 
+## v3.375.1 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): whole numbers are read one way in rows and filters (#1454)
+
+The rows inside a page and every from/to filter over a number refuse a text such as 1.000 or 1,5 and say why, instead of reading it as 1 or showing the whole list. The pinned block lists follow storefront v3.435.0. Closes #1421. ([`792e7e0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/792e7e0b73693909a2763872952c9cdf496a9bbb))
+
 ## v3.375.0 (2026-12-26)
 
 ### Features

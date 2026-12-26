@@ -17,10 +17,13 @@ an index there has about 1,000 digits at most and ``int()`` accepts it. That
 holds for the views that name a multipart parser themselves
 (``builder.media_api``, ``contact.views``) as for the defaults.
 
-**A JSON body nested without end.** ``json.loads`` and the camel-case
-library's walk over what it read both recurse, and a ``RecursionError`` is no
-``ValueError``, so nothing made a client error of it. :class:`CamelCaseJSONParser`
-does; every view that names a JSON parser of its own takes it from here.
+**A JSON body nested too deeply.** What walks a parsed body recurses
+(``json.loads``, the camel-case library, ``copy.deepcopy``), and a
+``RecursionError`` is no ``ValueError``, so nothing made a client error of it.
+:class:`CamelCaseJSONParser` refuses a body nested past
+:data:`MAX_JSON_DEPTH`, whatever view reads it, the fields a parser keeps as
+written included; every view that names a JSON parser of its own takes it from
+here.
 """
 
 from __future__ import annotations
@@ -43,15 +46,45 @@ _BRACKETED_DIGITS = re.compile(r"\[([0-9]+)\]")
 
 JSON_TOO_DEEP = "json_too_deep"
 
+#: Most objects and lists a JSON body may hold inside one another, the body
+#: itself included. The deepest the API's own nesting allows is a builder
+#: draft of 21: the body, ``draft``, ``sections``, a section, seven levels of
+#: ``blocks`` and a block in it (``BUILDER_MAX_DEPTH`` 8), and the three that
+#: the deepest block settings of the storefront's catalogue take. This leaves
+#: room to spare and stays far below the depth at which a recursive walk of
+#: the body runs out of Python's stack.
+MAX_JSON_DEPTH = 100
+
+
+def _nested_deeper_than(data: object, limit: int) -> bool:
+    """Level by level, never by recursion."""
+    level = [data] if isinstance(data, dict | list) else []
+    for _depth in range(limit):
+        level = [
+            child
+            for node in level
+            for child in (node.values() if isinstance(node, dict) else node)
+            if isinstance(child, dict | list)
+        ]
+    return bool(level)
+
+
+def _too_deep() -> ParseError:
+    return ParseError(
+        _("The JSON body is nested too deeply."), code=JSON_TOO_DEEP
+    )
+
 
 class CamelCaseJSONParser(camel_case.CamelCaseJSONParser):
     def parse(self, stream, media_type=None, parser_context=None):
         try:
-            return super().parse(stream, media_type, parser_context)
+            data = super().parse(stream, media_type, parser_context)
         except RecursionError as exc:
-            raise ParseError(
-                _("The JSON body is nested too deeply."), code=JSON_TOO_DEEP
-            ) from exc
+            # So deep that reading it gave out before it could be measured.
+            raise _too_deep() from exc
+        if _nested_deeper_than(data, MAX_JSON_DEPTH):
+            raise _too_deep()
+        return data
 
 
 class CamelCaseFormParser(camel_case.CamelCaseFormParser):

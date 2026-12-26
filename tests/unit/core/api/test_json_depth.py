@@ -1,8 +1,8 @@
-"""A JSON body nested without end is a coded 400, never a 500.
+"""A JSON body nested too deeply is a coded 400, never a 500.
 
-``json.loads`` and the walk of the camel-case library both recurse, and a
-``RecursionError`` is no ``ValueError``. ``core.api.parsers`` answers it for
-every view, so no view may take the library's own parser."""
+What walks a parsed body recurses, and a ``RecursionError`` is no
+``ValueError``. ``core.api.parsers`` bounds the depth for every view, so no
+view may take the library's own parser."""
 
 from __future__ import annotations
 
@@ -17,6 +17,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.test import APIRequestFactory
 from rest_framework.views import APIView
+
+from core.api.parsers import MAX_JSON_DEPTH
+from tests.utils.json_bodies import nested_objects
 
 DEPTH = 100_000
 
@@ -55,13 +58,24 @@ def test_a_body_nested_without_end_is_a_coded_400(body):
     }
 
 
-def test_a_body_as_deep_as_a_page_is_read():
-    response, answer = _post('{"a":' * 60 + "1" + "}" * 60)
+def test_a_body_at_the_bound_is_read():
+    response, answer = _post(nested_objects(MAX_JSON_DEPTH))
 
     assert response.status_code == status.HTTP_200_OK
-    for _level in range(60):
+    for _level in range(MAX_JSON_DEPTH):
         answer = answer["a"]
     assert answer == 1
+
+
+@pytest.mark.parametrize("depth", [MAX_JSON_DEPTH + 1, 950, 5000])
+def test_a_body_past_the_bound_is_a_coded_400(depth):
+    response, answer = _post(nested_objects(depth))
+
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
+    assert answer == {
+        "detail": "The JSON body is nested too deeply.",
+        "code": "json_too_deep",
+    }
 
 
 def test_no_view_takes_the_librarys_own_json_parser():

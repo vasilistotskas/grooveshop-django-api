@@ -62,19 +62,27 @@ def allow_choosing_by_purchases(hashed: str) -> None:
             set_except_types(row, {*row.except_types, NEWSLETTER_BY_PURCHASES})
 
 
-def decline_choosing_by_purchases(hashed: str) -> None:
-    """Record the customer's objection to choosing newsletters by purchases
-    from their own preferences."""
-    rows = locked_opt_outs(hashed)
+def _record_objection(
+    hashed: str, rows: list[EmailOptOut], source: EmailOptOut.Source
+) -> None:
+    """The objection as a row of its own, with its date and source. A wider
+    refusal among *rows* that let this through covers it again too: it alone
+    goes along to an address nobody proved
+    (``user.services.subscription.carry_refusal``)."""
     for row in rows:
         if NEWSLETTER_BY_PURCHASES in row.except_types:
             set_except_types(
                 row, {*row.except_types} - {NEWSLETTER_BY_PURCHASES}
             )
-    if not any(optout.stops_choosing_by_purchases(row) for row in rows):
-        optout.opt_out_hashed(
-            hashed, NEWSLETTER_BY_PURCHASES, source=EmailOptOut.Source.ACCOUNT
-        )
+    optout.opt_out_hashed(hashed, NEWSLETTER_BY_PURCHASES, source=source)
+
+
+def decline_choosing_by_purchases(hashed: str) -> None:
+    """Record the customer's objection to choosing newsletters by purchases
+    from their own preferences."""
+    _record_objection(
+        hashed, locked_opt_outs(hashed), EmailOptOut.Source.ACCOUNT
+    )
 
 
 def object_to_choosing_by_purchases(
@@ -106,10 +114,5 @@ def object_to_choosing_by_purchases(
         rows = locked_opt_outs(hashed)
         if any(optout.stops_choosing_by_purchases(row) for row in rows):
             return False
-        for row in rows:
-            if NEWSLETTER_BY_PURCHASES in row.except_types:
-                set_except_types(
-                    row, {*row.except_types} - {NEWSLETTER_BY_PURCHASES}
-                )
-        optout.opt_out_hashed(hashed, NEWSLETTER_BY_PURCHASES, source=source)
+        _record_objection(hashed, rows, source)
         return True

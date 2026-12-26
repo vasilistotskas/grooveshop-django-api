@@ -124,12 +124,12 @@ def test_customer_admin_records_objection_without_ending_newsletter():
     )
 
     assert page.refused_marketing(customer) == (
-        "Choosing newsletters by your purchases · Store staff · "
+        "Choosing newsletters by purchases · Store staff · "
         f"{format_dt(row.created_at)}"
     )
     with translation.override("el"):
         assert page.refused_marketing(customer) == (
-            "Επιλογή newsletter με βάση τις αγορές σας · "
+            "Επιλογή newsletter με βάση τις αγορές · "
             f"Προσωπικό καταστήματος · {format_dt(row.created_at)}"
         )
 
@@ -170,7 +170,7 @@ def test_subscriber_admin_records_objection_for_guest_without_ending_newsletter(
         request, str(sub.pk)
     )
     assert page.refused_marketing(sub) == (
-        "Choosing newsletters by your purchases · Store staff · "
+        "Choosing newsletters by purchases · Store staff · "
         f"{format_dt(row.created_at)}"
     )
 
@@ -296,7 +296,7 @@ def test_lifting_and_re_objecting_under_marketing_without_consent():
     assert page.has_object_to_purchase_selection_permission(
         request, str(customer.pk)
     )
-    assert "Choosing newsletters by your purchases" in str(
+    assert "Choosing newsletters by purchases" in str(
         page.refused_marketing(customer)
     )
 
@@ -335,7 +335,7 @@ def test_preference_is_hidden_when_newsletter_is_unavailable():
     assert NEWSLETTER_BY_PURCHASES not in _pref_state(client.get(_pref_url()))
 
 
-def test_every_marketing_opt_out_keeps_flag_until_purchase_selection_lifted():
+def test_turning_every_email_back_on_clears_the_flag_while_objecting():
     customer = UserAccountFactory(num_addresses=0)
     opt_out_of_marketing(
         optout.address_hash(customer.email),
@@ -347,17 +347,19 @@ def test_every_marketing_opt_out_keeps_flag_until_purchase_selection_lifted():
         for t in registry.all_types()
         if t.opt_out_applies and not t.by_topic
     }
+
     set_marketing_preferences(
         customer.pk, choices=dict.fromkeys(email_keys, True)
     )
-    customer.refresh_from_db()
-    assert customer.marketing_opted_out_at is not None
 
-    set_marketing_preferences(
-        customer.pk, choices={NEWSLETTER_BY_PURCHASES: True}
-    )
     customer.refresh_from_db()
     assert customer.marketing_opted_out_at is None
-    assert EmailOptOut.objects.get(
-        type_key=EVERY_MARKETING_TYPE
-    ).except_types == sorted(email_keys | {NEWSLETTER_BY_PURCHASES})
+    assert optout.is_choosing_by_purchases_refused(customer.email)
+    every = EmailOptOut.objects.get()
+    assert every.type_key == EVERY_MARKETING_TYPE
+    assert every.except_types == sorted(email_keys)
+    assert opt_out_of_marketing(
+        optout.address_hash(customer.email),
+        account_pk=customer.pk,
+        source=EmailOptOut.Source.STAFF,
+    )

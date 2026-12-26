@@ -1589,8 +1589,8 @@ msgstr "A return of %(amount)s onto gift cards and loyalty points stopped before
 msgid "A review is waiting for approval"
 msgstr "A review is waiting for approval"
 
-msgid "A rewrite of the stored documents was put back"
-msgstr "A rewrite of the stored documents was put back"
+msgid "A rewrite of the stored documents was undone"
+msgstr "A rewrite of the stored documents was undone"
 
 msgid "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 msgstr "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
@@ -4763,6 +4763,9 @@ msgstr "Choose up to %(most)d products."
 
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Choose your new photos and files again: the browser does not keep them."
+
+msgid "Choosing newsletters by purchases"
+msgstr "Choosing newsletters by purchases"
 
 msgid "Choosing newsletters by your purchases"
 msgstr "Choosing newsletters by your purchases"
@@ -13042,9 +13045,6 @@ msgstr "OWNER membership %(verb)s for %(email)s."
 msgid "Object ID"
 msgstr "Object ID"
 
-msgid "Object to newsletter selection by purchases"
-msgstr "Object to newsletter selection by purchases"
-
 msgid "Occurred at"
 msgstr "Occurred at"
 
@@ -16123,8 +16123,8 @@ msgstr "Records that the signed-in customer finished the quiz of the post and gi
 msgid "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
 msgstr "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
 
-msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can lift this objection."
-msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can lift this objection."
+msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
+msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
@@ -27262,6 +27262,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Number of pending-order reminder emails sent."
 #~ msgstr "Number of pending-order reminder emails sent."
+
+#~ msgid "Object to newsletter selection by purchases"
+#~ msgstr "Object to newsletter selection by purchases"
 
 #~ msgid "Offers"
 #~ msgstr "Offers"

@@ -55,7 +55,7 @@ from builder.services.review import anchor_catalogue, anchor_refusals
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
 
-RELEASE_NOTE = _("A rewrite of the stored documents was put back")
+RELEASE_NOTE = _("A rewrite of the stored documents was undone")
 
 
 def _described(record: BuilderRewriteRun, backups: int) -> str:

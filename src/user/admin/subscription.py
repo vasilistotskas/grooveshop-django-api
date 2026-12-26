@@ -382,7 +382,7 @@ class UserSubscriptionAdmin(BaseModelAdmin):
         return format_refused_marketing(obj.recipient_email)
 
     @action(
-        description=_("Object to newsletter selection by purchases"),
+        description=_("Record objection to selection by purchases"),
         url_path="object-to-purchase-selection",
         permissions=["change", "object_to_purchase_selection"],
         icon="block",
@@ -392,7 +392,7 @@ class UserSubscriptionAdmin(BaseModelAdmin):
                 "Records that this subscriber objects to being chosen for a "
                 "newsletter campaign by what they bought. Their newsletter "
                 "subscription and other emails are not affected. Only the "
-                "subscriber can lift this objection."
+                "subscriber can allow it again, from their account."
             ),
         ),
     )

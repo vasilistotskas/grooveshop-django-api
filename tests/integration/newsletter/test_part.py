@@ -177,16 +177,17 @@ def test_whoever_refused_marketing_is_not_chosen_by_purchases(
     ("part", "left_out"),
     [({"bought": True}, True), ({"language": "el"}, False)],
 )
+@pytest.mark.parametrize(
+    "refused", [MARKETING_WITHOUT_CONSENT, NEWSLETTER_BY_PURCHASES]
+)
 def test_a_refusal_after_send_holds_for_those_still_waiting(
-    topic, sender, part, left_out
+    topic, sender, part, left_out, refused
 ):
     subscriber(topic, "ada@example.test")
     order("ada@example.test")
     campaign = started(topic, sender, part=part)
     optout.opt_out(
-        "ada@example.test",
-        MARKETING_WITHOUT_CONSENT,
-        source=EmailOptOut.Source.CHECKOUT,
+        "ada@example.test", refused, source=EmailOptOut.Source.CHECKOUT
     )
     [row] = campaign.recipients.all()
 

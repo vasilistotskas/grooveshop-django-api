@@ -391,7 +391,7 @@ def test_the_release_note_is_in_greek(published, run):
     run("--restore", run_id, command="builder_rewrite_backups")
     assert (
         BuilderRelease.objects.get(number=3).note
-        == "Επαναφέρθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
+        == "Αναιρέθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
     )
 
 

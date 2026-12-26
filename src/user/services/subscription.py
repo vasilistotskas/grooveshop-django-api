@@ -521,15 +521,16 @@ def _decline_marketing_type(hashed: str, email_type: EmailType) -> None:
 
 
 def _any_type_declined(hashed: str) -> bool:
-    """Whether a preference the account page switches is declined. A type sent
-    by topic is none of them: its consent is each subscription's."""
+    """Whether an email type the account page switches is declined. A type sent
+    by topic is none of them: its consent is each subscription's. Being chosen
+    by purchases is no email type."""
     rows = list(EmailOptOut.objects.filter(address_hash=hashed))
     return any(
         optout.stops(row, email_type)
         for row in rows
         for email_type in registry.all_types()
         if not email_type.by_topic
-    ) or any(optout.stops_choosing_by_purchases(row) for row in rows)
+    )
 
 
 def set_marketing_preferences(

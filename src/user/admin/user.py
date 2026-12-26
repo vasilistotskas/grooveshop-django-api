@@ -651,7 +651,7 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         ).live("loyalty")
 
     @action(
-        description=_("Object to newsletter selection by purchases"),
+        description=_("Record objection to selection by purchases"),
         url_path="object-to-purchase-selection",
         permissions=["change", "object_to_purchase_selection"],
         icon="block",

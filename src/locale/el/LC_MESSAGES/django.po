@@ -1595,8 +1595,8 @@ msgstr "Μια επιστροφή %(amount)s σε δωροκάρτες και π
 msgid "A review is waiting for approval"
 msgstr "Μια κριτική περιμένει έγκριση"
 
-msgid "A rewrite of the stored documents was put back"
-msgstr "Επαναφέρθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
+msgid "A rewrite of the stored documents was undone"
+msgstr "Αναιρέθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
 
 msgid "A row on the home page with the products a visitor looked at before. Only visitors who accepted personalisation in the cookie choices see it."
 msgstr "Μια σειρά στην αρχική σελίδα με τα προϊόντα που είδε πριν ο επισκέπτης. Τη βλέπουν μόνο όσοι αποδέχτηκαν την εξατομίκευση στις επιλογές για τα cookies."
@@ -4771,6 +4771,9 @@ msgstr "Επιλέξτε έως %(most)d προϊόντα."
 
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες και τα αρχεία: ο browser δεν τα κρατάει."
+
+msgid "Choosing newsletters by purchases"
+msgstr "Επιλογή newsletter με βάση τις αγορές"
 
 msgid "Choosing newsletters by your purchases"
 msgstr "Επιλογή newsletter με βάση τις αγορές σας"
@@ -13050,9 +13053,6 @@ msgstr "Η συμμετοχή OWNER %(verb)s για τον %(email)s."
 msgid "Object ID"
 msgstr "ID αντικειμένου"
 
-msgid "Object to newsletter selection by purchases"
-msgstr "Εναντίωση στην επιλογή newsletter από αγορές"
-
 msgid "Occurred at"
 msgstr "Συνέβη στις"
 
@@ -16133,8 +16133,8 @@ msgstr "Καταγράφει ότι ο συνδεδεμένος πελάτης �
 msgid "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
 msgstr "Καταγράφει ότι ο πελάτης αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Οι εγγραφές του σε newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο πελάτης μπορεί να άρει αυτή την εναντίωση."
 
-msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can lift this objection."
-msgstr "Καταγράφει ότι ο συνδρομητής αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Η εγγραφή του στο newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο συνδρομητής μπορεί να άρει αυτή την εναντίωση."
+msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
+msgstr "Καταγράφει ότι ο συνδρομητής αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Η εγγραφή του στο newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο συνδρομητής μπορεί να επιτρέψει ξανά αυτή την επιλογή, από τον λογαριασμό του."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Μόνο για παραγγελία τραπεζικής μεταφοράς που περιμένει ακόμη την πληρωμή της."
@@ -27683,6 +27683,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Number of pending-order reminder emails sent."
 #~ msgstr "Αριθμός emails υπενθύμισης εκκρεμούς παραγγελίας που εστάλησαν."
+
+#~ msgid "Object to newsletter selection by purchases"
+#~ msgstr "Εναντίωση στην επιλογή newsletter από αγορές"
 
 #~ msgid "Oceania Countries"
 #~ msgstr "Χώρες Ωκεανίας"

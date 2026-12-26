@@ -31,11 +31,12 @@ from typing import Any
 
 import requests
 from django.conf import settings
-from jsonschema import Draft202012Validator
+from jsonschema import Draft202012Validator, FormatChecker
 from jsonschema.protocols import Validator
 
 from builder import contrast as contrast_module
 from builder import data_sources, pointers
+from builder.icons import format_checker
 from builder.models import DocumentKind, ReferenceKind
 from builder.short_form import full_blocks, full_schema
 from core.storefront import StorefrontUnavailable, base_url
@@ -179,7 +180,7 @@ class RootDefinition:
 
 @dataclass(frozen=True, slots=True)
 class CatalogueIcon:
-    """One icon the builder offers (the catalogue's ``icons``): its name as
+    """One icon stores use most (the catalogue's ``icons``): its name as
     a store saves it (``i-lucide-zap``) and the editor's label for it in
     every language of the storefront, by language code."""
 
@@ -217,7 +218,7 @@ class Catalogue:
     #: The caps for typed data props (``dataLimits``); the catalogue states
     #: them whenever a block declares ``data``.
     data_limits: data_sources.DataLimits | None = None
-    #: The icons the builder offers (``icons``), read outside a block's own
+    #: The icons stores use most (``icons``), read outside a block's own
     #: icon setting by two readers: a blog category's icon (``blog.icons``) and
     #: the block upgrade that put an icon setting onto the list
     #: (``block_upgrades._icon_names``).
@@ -341,7 +342,9 @@ def _rich_text_pointers(
             yield from _rich_text_pointers(sub, prefix)
 
 
-def _parse_block(raw: dict[str, Any]) -> BlockDefinition:
+def _parse_block(
+    raw: dict[str, Any], formats: FormatChecker
+) -> BlockDefinition:
     schema = raw["schema"]
     limits = raw.get("limits") or {}
     children = raw.get("children") or {}
@@ -378,9 +381,7 @@ def _parse_block(raw: dict[str, Any]) -> BlockDefinition:
             str(preset["id"]): len(preset.get("blocks") or ())
             for preset in raw.get("presets") or ()
         },
-        validator=Draft202012Validator(
-            schema, format_checker=Draft202012Validator.FORMAT_CHECKER
-        ),
+        validator=Draft202012Validator(schema, format_checker=formats),
     )
 
 
@@ -448,7 +449,7 @@ def _parse_refs(raw: Any) -> dict[str, str]:
     return refs
 
 
-def _parse_root(raw: dict[str, Any]) -> RootDefinition:
+def _parse_root(raw: dict[str, Any], formats: FormatChecker) -> RootDefinition:
     # A root names no shape, in either form: one that does is refused.
     schema = full_schema(raw["schema"], {})
     translatable = tuple(str(p) for p in raw.get("translatable") or ())
@@ -463,9 +464,7 @@ def _parse_root(raw: dict[str, Any]) -> RootDefinition:
         defaults=(
             dict(raw["defaults"]) if raw.get("defaults") is not None else None
         ),
-        validator=Draft202012Validator(
-            schema, format_checker=Draft202012Validator.FORMAT_CHECKER
-        ),
+        validator=Draft202012Validator(schema, format_checker=formats),
     )
 
 
@@ -489,9 +488,13 @@ def _parse_icon(raw: dict[str, Any]) -> CatalogueIcon:
 
 def parse_catalogue(payload: Any) -> Catalogue:
     try:
-        blocks = tuple(_parse_block(raw) for raw in full_blocks(payload))
+        # Absent from a storefront whose icon settings list their own names.
+        formats = format_checker(payload.get("iconSets"))
+        blocks = tuple(
+            _parse_block(raw, formats) for raw in full_blocks(payload)
+        )
         roots = {
-            str(kind): _parse_root(raw)
+            str(kind): _parse_root(raw, formats)
             for kind, raw in (payload.get("documentKinds") or {}).items()
         }
         declares_data = any(b.data for b in blocks) or any(

@@ -48,6 +48,7 @@ from builder.services.review import (
     whole,
     whole_version,
 )
+from builder.stored import Kept, kept_of
 from tenant.staff_actors import StaffRef, agent_client, staff_id
 
 #: ``If-Match`` of a document that does not exist yet.
@@ -247,11 +248,7 @@ def save_draft(
         # Before what the page holds: no content makes a refused name do.
         if existing is None and kind is DocumentKind.PAGE:
             _refuse_unserved_page(key, catalogue)
-        kept = (
-            validation.node_types(existing.draft)
-            if existing is not None
-            else {}
-        )
+        kept = kept_of(existing.draft) if existing is not None else Kept()
         validated = validated_of(key, draft, i18n, catalogue, kept=kept)
         assert kind is not None  # an invalid key is an issue above
         if existing is None:
@@ -351,7 +348,7 @@ def _keep_before_ai(
             draft,
             document.draft_i18n,
             catalogue,
-            kept=validation.node_types(draft),
+            kept=kept_of(draft),
         ),
         kind=VersionKind.CHECKPOINT,
         note="",
@@ -414,7 +411,7 @@ def create_checkpoint(user: Any, *, key: str, note: str = "") -> BuilderVersion:
             document.draft,
             document.draft_i18n,
             catalogue,
-            kept=validation.node_types(document.draft),
+            kept=kept_of(document.draft),
         )
         version = new_version(
             user,
@@ -541,7 +538,13 @@ def discard_draft(
                 new_version(
                     user,
                     document,
-                    validated_of(key, document.draft, {}, catalogue, kept={}),
+                    validated_of(
+                        key,
+                        document.draft,
+                        {},
+                        catalogue,
+                        kept=Kept(),
+                    ),
                     kind=VersionKind.CHECKPOINT,
                     note="",
                     catalogue_hash=catalogue.hash,

@@ -22,8 +22,8 @@ import hashlib
 import json
 import re
 from collections import defaultdict
-from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from django.conf import settings
@@ -38,7 +38,9 @@ from builder.errors import (
     message_for,
     per_language,
 )
+from builder.icons import UnknownIcon
 from builder.models import DocumentKind, kind_of_key
+from builder.stored import VERSIONED_TYPE, Kept
 from builder.storefront import (
     KIND_BLOCK,
     KIND_SECTION,
@@ -55,7 +57,6 @@ from core.utils.rich_text_images import record_natural_sizes
 from core.utils.sanitize import sanitize_html
 
 NODE_ID = re.compile(rf"^[A-Za-z0-9_-]{{1,{NODE_ID_MAX_LENGTH}}}$")
-VERSIONED_TYPE = re.compile(r"^([^@\s]+)@(\d+)$")
 NODE_KEYS = frozenset({"type", "disabled", "settings", "blocks", "blockOrder"})
 DOCUMENT_KEYS = frozenset({"settings", "sections", "order"})
 
@@ -90,55 +91,13 @@ def encode(data: Any, i18n: Any) -> bytes:
     ).encode()
 
 
-def _versioned_types(data: Any) -> dict[str, re.Match[str]]:
-    """``{node id: its type, matched}`` for every node in a stored document,
-    at any depth. Tolerant of malformed data: anything that is not a node
-    shape is skipped."""
-    found: dict[str, re.Match[str]] = {}
-
-    def collect(nodes: Any) -> None:
-        if not isinstance(nodes, dict):
-            return
-        for node_id, node in nodes.items():
-            if not isinstance(node_id, str) or not isinstance(node, dict):
-                continue
-            versioned = node.get("type")
-            match = (
-                VERSIONED_TYPE.match(versioned)
-                if isinstance(versioned, str)
-                else None
-            )
-            if match is not None:
-                found[node_id] = match
-            collect(node.get("blocks"))
-
-    if isinstance(data, dict):
-        collect(data.get("sections"))
-    return found
-
-
-def node_types(data: Any) -> dict[str, str]:
-    """``{node id: block type name}`` (without ``@version``) of a stored
-    document's nodes."""
-    return {
-        node_id: match.group(1)
-        for node_id, match in _versioned_types(data).items()
-    }
-
-
-def block_types_of(data: Any) -> list[str]:
-    """Every ``<type>@<version>`` a stored document holds, sorted: what a
-    version records of it (:attr:`Validated.block_types`)."""
-    return sorted({match.group() for match in _versioned_types(data).values()})
-
-
 @dataclass(slots=True)
 class Walk:
     catalogue: Catalogue
     kind: DocumentKind
     key: str
     feature_on: Callable[[str], bool]
-    kept: Mapping[str, str]
+    kept: Kept
     issues: list[Issue] = field(default_factory=list)
     seen_ids: set[str] = field(default_factory=set)
     #: node id -> (definition, concrete path of its settings)
@@ -207,6 +166,41 @@ def _feature_enabled(walk: Walk, feature: str) -> bool | None:
         except KeyError:
             return None
     return walk.features[feature]
+
+
+def _schema_problems(
+    walk: Walk, definition: Spec, settings_: Any
+) -> Iterator[tuple[pointers.Path, Issue]]:
+    """All the catalogue's schema refuses in *settings_*, each with its path
+    there. An icon that does not exist is its own problem, unless the page
+    holds the name already (``Kept``) or it has not the shape of a name,
+    which the schema says at the same place."""
+    errors = [
+        (tuple(error.absolute_path), error)
+        for error in definition.validator.iter_errors(settings_)
+    ]
+    misshapen = {
+        path for path, e in errors if not isinstance(e.cause, UnknownIcon)
+    }
+    for path, error in sorted(errors, key=lambda e: [str(p) for p in e[0]]):
+        where, icon = pointers.format_path(path), error.cause
+        if not isinstance(icon, UnknownIcon):
+            yield path, Issue(where, "invalid_settings", error.message)
+        elif path not in misshapen and icon.name not in walk.kept.icons:
+            params = {"icon": icon.name}
+            yield (
+                path,
+                Issue(where, "unknown_icon", icon.message(), params=params),
+            )
+
+
+def _check_schema(
+    walk: Walk, definition: Spec, settings_: Any, base: str
+) -> None:
+    walk.issues += [
+        replace(issue, path=f"{base}{issue.path}")
+        for _path, issue in _schema_problems(walk, definition, settings_)
+    ]
 
 
 def _sanitise_rich_text(
@@ -352,16 +346,7 @@ def _check_node(
 
     settings_where = f"{where}/settings"
     if settings_ is not None:
-        for error in sorted(
-            definition.validator.iter_errors(settings_),
-            key=lambda e: [str(p) for p in e.absolute_path],
-        ):
-            walk.add(
-                f"{settings_where}"
-                f"{pointers.format_path(tuple(error.absolute_path))}",
-                "invalid_settings",
-                error.message,
-            )
+        _check_schema(walk, definition, settings_, settings_where)
         collect_references(walk, definition, settings_, settings_where)
         collect_data(walk, definition, settings_, settings_where)
         _sanitise_rich_text(walk, definition, settings_, settings_where)
@@ -482,7 +467,7 @@ def _check_placement(
             )
     if (
         definition.feature is not None
-        and walk.kept.get(node_id) != definition.type
+        and walk.kept.nodes.get(node_id) != definition.type
     ):
         enabled = _feature_enabled(walk, definition.feature)
         if enabled is None:
@@ -647,15 +632,7 @@ def _check_root(walk: Walk, data: dict[str, Any]) -> None:
     if not isinstance(settings_, dict):
         walk.add("/settings", "invalid_document", _("Must be an object."))
         return
-    for error in sorted(
-        root.validator.iter_errors(settings_),
-        key=lambda e: [str(p) for p in e.absolute_path],
-    ):
-        walk.add(
-            f"/settings{pointers.format_path(tuple(error.absolute_path))}",
-            "invalid_settings",
-            error.message,
-        )
+    _check_schema(walk, root, settings_, "/settings")
     collect_references(walk, root, settings_, "/settings")
     collect_data(walk, root, settings_, "/settings")
     _sanitise_rich_text(walk, root, settings_, "/settings")
@@ -766,15 +743,14 @@ def _check_node_overlay(
     # that language (``published.resolve_document``), so it answers to the
     # whole schema, as an empty ``settings`` in the draft would.
     whole = node_id == DOCUMENT_NODE and "settings" not in data
-    for error in definition.validator.iter_errors(merged):
-        error_path = tuple(error.absolute_path)
+    for error_path, issue in _schema_problems(walk, definition, merged):
         for concrete, field_where in applied:
             if error_path[: len(concrete)] == concrete:
-                walk.add(field_where, "invalid_settings", error.message)
+                walk.issues.append(replace(issue, path=field_where))
                 break
         else:
             if whole:
-                walk.add(where, "invalid_settings", error.message)
+                walk.issues.append(replace(issue, path=where))
 
 
 def _clean_rich_value(walk: Walk, value: Any, where: str) -> Any:
@@ -796,16 +772,16 @@ def validate_document(
     i18n: Any,
     catalogue: Catalogue,
     feature_on: Callable[[str], bool],
-    kept: Mapping[str, str],
+    kept: Kept,
 ) -> tuple[list[Issue], Validated | None]:
     """Everything wrong with a document, or the document to store.
 
     References are collected here and checked by
     :func:`check_references` (at publish), so saving a draft whose product
-    was deleted meanwhile is still possible. *kept* maps each node id the
-    stored document already holds to its block type name (without
-    ``@version``): a kept node is never refused for a disabled or unknown
-    store feature, while introducing one is.
+    was deleted meanwhile is still possible. *kept* is what the stored
+    document holds already (``stored.kept_of``): a kept node is never refused
+    for a disabled or unknown store feature, nor a kept name for an icon that
+    does not exist, while introducing one is.
     """
     kind = kind_of_key(key)
     walk = Walk(

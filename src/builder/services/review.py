@@ -26,6 +26,7 @@ from builder.errors import (
 )
 from builder.models import BuilderDocument, BuilderVersion
 from builder.services.access import VIEW_PERMISSION, require_permission
+from builder.stored import Kept, block_types_of, kept_of
 from core.storefront import StorefrontUnavailable
 from core.utils.i18n import available_language_codes
 from tenant import features
@@ -97,7 +98,7 @@ def issues_of(
     i18n: Any,
     catalogue: storefront.Catalogue,
     *,
-    kept: Mapping[str, str],
+    kept: Kept,
 ) -> tuple[list[Issue], validation.Validated | None]:
     return validation.validate_document(
         key=key,
@@ -115,7 +116,7 @@ def validated_of(
     i18n: Any,
     catalogue: storefront.Catalogue,
     *,
-    kept: Mapping[str, str],
+    kept: Kept,
 ) -> validation.Validated:
     issues, validated = issues_of(key, data, i18n, catalogue, kept=kept)
     if validated is None:
@@ -227,7 +228,7 @@ def whole_version(
     return validation.Validated(
         data=data,
         i18n=version.i18n,
-        block_types=validation.block_types_of(data),
+        block_types=block_types_of(data),
         refs=version.refs,
         content_hash=hashlib.sha256(payload).hexdigest(),
         size_bytes=len(payload),
@@ -275,7 +276,7 @@ def preview(
                 draft,
                 i18n,
                 catalogue,
-                kept=validation.node_types(stored.get(key)),
+                kept=kept_of(stored.get(key)),
             )
             problems.extend(replace(issue, document=key) for issue in issues)
             if validated is not None:

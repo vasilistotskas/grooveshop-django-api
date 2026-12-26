@@ -22059,6 +22059,14 @@ msgstr "There is already a manufacturer entry for this store. Use that one."
 msgid "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
 msgstr "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
 
+#, python-format
+msgid "There is no icon called %(icon)s."
+msgstr "There is no icon called %(icon)s."
+
+#, python-format
+msgid "There is no icon called %(icon)s. Close names: %(near)s."
+msgstr "There is no icon called %(icon)s. Close names: %(near)s."
+
 msgid "There is no pending refund of this order to retry."
 msgstr "There is no pending refund of this order to retry."
 

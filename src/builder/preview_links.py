@@ -31,12 +31,13 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
-from builder import published, validation
+from builder import published
 from builder.errors import DocumentInvalid, Issue, NotFoundError
 from builder.models import BuilderDocument, BuilderPreviewLink, ReferenceKind
 from builder.services.access import CHANGE_PERMISSION, require_permission
 from builder.services.drafts import check_reviewed
 from builder.services.review import current_catalogue, issues_of
+from builder.stored import kept_of
 from core.retention import delete_in_batches
 from tenant.staff_actors import agent_client, agent_client_id, staff_id
 
@@ -131,7 +132,7 @@ def create(
                 document.draft,
                 document.draft_i18n,
                 catalogue,
-                kept=validation.node_types(document.draft),
+                kept=kept_of(document.draft),
             )
             problems.extend(replace(issue, document=key) for issue in issues)
             if validated is not None:

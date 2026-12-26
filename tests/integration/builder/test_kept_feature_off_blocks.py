@@ -365,7 +365,7 @@ def test_the_ai_restore_fails_when_the_kept_nodes_are_not_passed(
         admin, key=HOME, draft=edited, i18n={}, expected_revision=1
     )
 
-    with patch("builder.validation.node_types", return_value={}):
+    with patch("builder.stored.node_types", return_value={}):
         restored = _restore(_agent_client(admin), number=1, revision=2)
 
     assert restored.status_code == status.HTTP_400_BAD_REQUEST

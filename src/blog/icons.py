@@ -1,10 +1,10 @@
-"""A blog category's icon: one of the icons the page builder offers.
+"""A blog category's icon: one of the icons stores use most.
 
 The list is the storefront's, read from the store's own catalogue
 (``builder.storefront``: the catalogue's ``icons``, each name with the
-editor's label per language), never copied here, so a category can name
-exactly the icons a builder section can, and the storefront can paint
-every one of them.
+editor's label per language), never copied here, so the storefront can paint
+every one of them. A block's own icon setting takes more names than these
+(``builder.icons``).
 
 :func:`check_icon` is the one rule both writers apply, the API's write
 serializer and the admin form: nothing is checked on a guess, so when the

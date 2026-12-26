@@ -56,6 +56,7 @@ from builder.models import (
 )
 from builder.services.publishing import lock_release_sequence
 from builder.services.releases import published_versions
+from builder.stored import Kept, held_icons
 from tenant.features import STORE_FEATURES
 
 #: A document's key, the document and its overlay, to copies of both and what
@@ -160,9 +161,10 @@ def _validates(
         i18n=i18n,
         catalogue=catalogue,
         feature_on=known_feature_on,
-        # Deliberately empty: a catalogue or platform mismatch stops a
-        # rewrite, and nothing is kept (docs/builder/documents.md).
-        kept={},
+        # No node is kept: a catalogue or platform mismatch stops a rewrite
+        # (docs/builder/documents.md). An icon name that does not exist does
+        # not: the document held it before, and it draws no icon.
+        kept=Kept(icons=held_icons(data)),
     )
     return validated is not None
 
@@ -247,9 +249,10 @@ def _rewritten(
         i18n=new_i18n,
         catalogue=catalogue,
         feature_on=known_feature_on,
-        # Deliberately empty: a catalogue or platform mismatch stops a
-        # rewrite, and nothing is kept (docs/builder/documents.md).
-        kept={},
+        # No node is kept: a catalogue or platform mismatch stops a rewrite
+        # (docs/builder/documents.md). An icon name that does not exist does
+        # not: the document held it before, and it draws no icon.
+        kept=Kept(icons=held_icons(data)),
     )
     if validated is None:
         refuse(

@@ -1,4 +1,4 @@
-"""The catalogue's ``icons``: every icon the builder offers, each with the
+"""The catalogue's ``icons``: the icons stores use most, each with the
 editor's label per language, for a field that holds one icon outside a
 block (a blog category's)."""
 

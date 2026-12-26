@@ -12,8 +12,9 @@ from typing import Any
 import pytest
 
 from builder.models import kind_of_key
+from builder.stored import Kept, node_types
 from builder.storefront import parse_catalogue
-from builder.validation import node_types, validate_document
+from builder.validation import validate_document
 from tests.utils.builder import (
     HASH,
     PAGE_ADDRESS,
@@ -352,18 +353,21 @@ def test_a_feature_gated_block_needs_its_feature_on():
         run(
             newsletter,
             feature_on=lambda name: False,
-            kept={"n": "newsletter"},
+            kept=Kept(nodes={"n": "newsletter"}),
         )[0]
         == []
     )
     assert (
-        run(newsletter, feature_on=unknown, kept={"n": "newsletter"})[0] == []
+        run(
+            newsletter, feature_on=unknown, kept=Kept(nodes={"n": "newsletter"})
+        )[0]
+        == []
     )
     assert codes(
         run(
             newsletter,
             feature_on=lambda name: False,
-            kept={"n": "hero"},
+            kept=Kept(nodes={"n": "hero"}),
         )[0]
     ) == {"/sections/n/type": "feature_disabled"}
 
@@ -496,7 +500,7 @@ def test_an_older_version_is_outdated_even_when_accepts_names_only_the_current()
         i18n={},
         catalogue=catalogue,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
     assert codes(issues) == {"/sections/a/type": "block_version_outdated"}

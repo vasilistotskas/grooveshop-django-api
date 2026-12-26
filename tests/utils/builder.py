@@ -316,6 +316,8 @@ class FakeCatalogue:
         self.blocks = default_blocks() if blocks is None else blocks
         self.document_kinds = default_document_kinds()
         self.icons = default_icons()
+        #: ``iconSets``; a storefront from before it has no key.
+        self.icon_sets: dict[str, list[str]] | None = None
         self.reserved_segments = ["about", "api", "cart", "el", "en", "home"]
         self.templates = ["home", "about", "contact", "product"]
         self.templates_without_address: list[str] | None = []
@@ -368,6 +370,8 @@ class FakeCatalogue:
         # ``None`` is a storefront from before the key.
         if self.templates_without_address is not None:
             body["templatesWithoutAddress"] = self.templates_without_address
+        if self.icon_sets is not None:
+            body["iconSets"] = self.icon_sets
         if self.data_limits is not None:
             body["dataLimits"] = self.data_limits
         if self.template_defaults is not None:

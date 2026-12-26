@@ -17,6 +17,7 @@ from promotion.engine.results import CartDiscountResult, CouponVerdict
 from shipping.enum import FreeShippingSource, ShippingKind
 from shipping.interfaces import get_provider, is_registered
 lazy from order.payments.unpaid_orders import ReplaceableOrders
+lazy from product.pricing.per_unit import PricePerUnit
 lazy from shipping.rates import ShippingCharge
 
 logger = logging.getLogger(__name__)
@@ -157,6 +158,10 @@ class QuoteLine:
     quantity: int
     unit_price: Money
     promotion_discount: Decimal
+
+    @property
+    def price_per_unit(self) -> PricePerUnit | None:
+        return self.product.price_per_unit_at(self.unit_price.amount)
 
     @property
     def total_price(self) -> Money:

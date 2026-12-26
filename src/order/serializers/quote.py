@@ -16,6 +16,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from product.managers.product import main_image_prefetch
+from product.serializers.per_unit import PricePerUnitSerializer
 from promotion.enum import CouponRejectionReason
 from promotion.serializers import PromotionProductRefSerializer
 from shipping.enum import FreeShippingSource, ShippingKind
@@ -105,6 +106,7 @@ class QuoteLineSerializer(serializers.Serializer):
         max_digits=11,
         decimal_places=2,
     )
+    price_per_unit = PricePerUnitSerializer(required=False, allow_null=True)
     total_price = serializers.DecimalField(
         source="total_price.amount",
         help_text=_("quantity units at unitPrice, before promotions."),
@@ -301,6 +303,7 @@ class QuoteCheckoutOfferSerializer(serializers.Serializer):
         max_digits=11,
         decimal_places=2,
     )
+    price_per_unit = PricePerUnitSerializer(required=False, allow_null=True)
 
     @extend_schema_field(serializers.CharField())
     def get_name(self, offer) -> str:

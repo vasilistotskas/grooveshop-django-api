@@ -678,6 +678,14 @@ class TestAMeasureWithThreeDecimals:
         assert (found.action, found.problems) == ("UNCHANGED", [])
 
 
+def test_a_discount_with_three_decimals_is_read_without_a_word(owner, mug):
+    """Only a weight, a size and a net quantity can be meant as thousands."""
+    found = row(owner, discount_percent="5.500")
+
+    assert found.changes == {"discount_percent": ["0", "5.5"]}
+    assert found.problems == []
+
+
 class TestANetQuantityWithThreeDecimals:
     @pytest.mark.parametrize("cell", ["1.500", "1,500"])
     def test_one_that_can_be_thousands_is_refused(self, owner, mug, cell):

@@ -46559,6 +46559,7 @@ components:
       - m2
       - m3
       - wash
+      - dose
       - piece
       type: string
       description: |-
@@ -46570,6 +46571,7 @@ components:
         * `m2` - Τετραγωνικό μέτρο (m²)
         * `m3` - Κυβικό μέτρο (m³)
         * `wash` - Πλύση
+        * `dose` - Δόση
         * `piece` - Τεμάχιο
     NewsletterAvailability:
       type: object
@@ -51598,6 +51600,7 @@ components:
             * `m2` - Τετραγωνικό μέτρο (m²)
             * `m3` - Κυβικό μέτρο (m³)
             * `wash` - Πλύση
+            * `dose` - Δόση
             * `piece` - Τεμάχιο
           oneOf:
           - $ref: '#/components/schemas/NetQuantityUnitEnum'
@@ -52547,7 +52550,7 @@ components:
     PricePerUnit:
       type: object
       description: |-
-        The price of one kilogram, litre, metre, wash or piece, with VAT, for
+        The price of one kilogram, litre, metre, wash, dose or piece, with VAT, for
         the price it stands beside (Directive 98/6/EC).
 
         ``priorAmount`` is the same for ``priorPrice`` and null without one:
@@ -56177,6 +56180,7 @@ components:
             * `m2` - Τετραγωνικό μέτρο (m²)
             * `m3` - Κυβικό μέτρο (m³)
             * `wash` - Πλύση
+            * `dose` - Δόση
             * `piece` - Τεμάχιο
           oneOf:
           - $ref: '#/components/schemas/NetQuantityUnitEnum'
@@ -57210,6 +57214,7 @@ components:
       - m2
       - m3
       - wash
+      - dose
       - piece
       type: string
       description: |-
@@ -57219,6 +57224,7 @@ components:
         * `m2` - Τετραγωνικό μέτρο (m²)
         * `m3` - Κυβικό μέτρο (m³)
         * `wash` - Πλύση
+        * `dose` - Δόση
         * `piece` - Τεμάχιο
     ReferralSummary:
       type: object

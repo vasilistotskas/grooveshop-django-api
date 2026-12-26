@@ -1,4 +1,4 @@
-"""The price of one kilogram, litre, metre, wash or piece of a product.
+"""The price of one kilogram, litre, metre, wash, dose or piece of a product.
 
 Directive 98/6/EC and the Greek decision 91354/2017 (art. 2Δ) ask for it
 wherever a price is offered; ``docs/price-per-unit.md`` quotes them. It is
@@ -30,6 +30,7 @@ _REFERENCE = {
     NetQuantityUnit.SQUARE_METRE: (ReferenceUnit.SQUARE_METRE, 1),
     NetQuantityUnit.CUBIC_METRE: (ReferenceUnit.CUBIC_METRE, 1),
     NetQuantityUnit.WASH: (ReferenceUnit.WASH, 1),
+    NetQuantityUnit.DOSE: (ReferenceUnit.DOSE, 1),
     NetQuantityUnit.PIECE: (ReferenceUnit.PIECE, 1),
 }
 
@@ -40,6 +41,7 @@ _SAID = {
     ReferenceUnit.SQUARE_METRE: _("%(price)s per square metre"),
     ReferenceUnit.CUBIC_METRE: _("%(price)s per cubic metre"),
     ReferenceUnit.WASH: _("%(price)s per wash"),
+    ReferenceUnit.DOSE: _("%(price)s per dose"),
     ReferenceUnit.PIECE: _("%(price)s per piece"),
 }
 

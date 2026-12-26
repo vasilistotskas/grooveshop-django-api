@@ -747,7 +747,7 @@ class Product(
     @property
     def price_per_unit(self) -> PricePerUnit | None:
         """What the price a shopper sees comes to per kilogram, litre,
-        metre, wash or piece, or ``None`` without a net quantity.
+        metre, wash, dose or piece, or ``None`` without a net quantity.
 
         The storefront shows ``final_price`` until ``effective_price`` is
         recorded, so this follows it."""

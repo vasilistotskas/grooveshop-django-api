@@ -7,7 +7,7 @@ _DIGITS = 18
 
 
 class PricePerUnitSerializer(serializers.Serializer):
-    """The price of one kilogram, litre, metre, wash or piece, with VAT, for
+    """The price of one kilogram, litre, metre, wash, dose or piece, with VAT, for
     the price it stands beside (Directive 98/6/EC).
 
     ``priorAmount`` is the same for ``priorPrice`` and null without one:

@@ -170,6 +170,22 @@ class TestThePreview:
 
         assert "1 product drops in price" in shown
 
+    def test_a_net_quantity_is_written_as_the_other_numbers(
+        self, as_admin, owner, mug
+    ):
+        Product.objects.filter(pk=mug.pk).update(
+            net_quantity=Decimal("1.488"), net_quantity_unit="m2"
+        )
+        content = csv_file(["sku", "net_quantity"], ["mug", "0,5"])
+
+        # In Greek: a number left as it is stored has a point.
+        response = as_admin.get(
+            page(uploaded(owner, content)), headers={"accept-language": "el"}
+        )
+
+        assert "<del>1,488</del> → <ins" in text(response)
+        assert ">0,5</ins>" in text(response)
+
     def test_a_long_text_is_shown_from_where_it_changes(
         self, as_admin, owner, mug
     ):

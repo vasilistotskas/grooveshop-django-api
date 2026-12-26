@@ -134,12 +134,13 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
 
 ## The price per unit in the feeds
 
-`pricePerUnit` carries the pack's `quantity` and `unit`, which are what Google's
-`unit_pricing_measure` takes, and `per`, the unit of `unit_pricing_base_measure`
-(always one of it). Google writes `m2` as `sqm`, `m3` as `cbm` and `piece` as
-`ct`, and has no unit for a wash. Google takes two
-decimals and a quantity can have three, so the feed rounds it. The rules behind the price are in
-[`price-per-unit.md`](../price-per-unit.md).
+`/product/feed` carries `pricePerUnit`; the Google and Meta feeds, which the agent
+gateway writes from it, do not send it yet (grooveshop-agent-gateway#324). What a
+writer needs to know: the pack's `quantity` and `unit` are Google's
+`unit_pricing_measure`, and one of `per` is `unit_pricing_base_measure`. Google
+writes `m2` as `sqm`, `m3` as `cbm` and `piece` as `ct`, and has no unit for a wash
+or a dose. It takes two decimals, and a quantity can have three. The rules behind the
+price are in [`price-per-unit.md`](../price-per-unit.md).
 
 ## Products without identifiers
 

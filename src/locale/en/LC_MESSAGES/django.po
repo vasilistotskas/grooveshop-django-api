@@ -871,6 +871,10 @@ msgid "%(price)s per cubic metre"
 msgstr "%(price)s per cubic metre"
 
 #, python-format
+msgid "%(price)s per dose"
+msgstr "%(price)s per dose"
+
+#, python-format
 msgid "%(price)s per kilogram"
 msgstr "%(price)s per kilogram"
 
@@ -6266,6 +6270,9 @@ msgstr "Don't want to receive these reminders?"
 msgid "Dormant"
 msgstr "Dormant"
 
+msgid "Dose"
+msgstr "Dose"
+
 msgid "Download"
 msgstr "Download"
 
@@ -8510,8 +8517,8 @@ msgstr "For ever"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 
-msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents and softeners by the wash (the dose), nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
-msgstr "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents and softeners by the wash (the dose), nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+msgstr "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
 
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
@@ -25096,8 +25103,8 @@ msgstr "Write and edit blog posts; a change customers would see waits until you 
 msgid "Write each attribute as Colour: Red | Blue."
 msgstr "Write each attribute as Colour: Red | Blue."
 
-msgid "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes or piece for pieces."
-msgstr "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes or piece for pieces."
+msgid "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes, dose for doses or piece for pieces."
+msgstr "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes, dose for doses or piece for pieces."
 
 msgid "Write it like this:"
 msgstr "Write it like this:"

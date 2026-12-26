@@ -71,7 +71,7 @@ NOT_ATTRIBUTES = _("Write each attribute as Colour: Red | Blue.")
 NOT_A_UNIT = _(
     "Write g for grams, kg for kilograms, ml for millilitres, l for litres, "
     "m for metres, m2 for square metres, m3 for cubic metres, wash for "
-    "washes or piece for pieces."
+    "washes, dose for doses or piece for pieces."
 )
 TOO_LARGE = _("This number is too large.")
 
@@ -99,9 +99,10 @@ def stored(cell: Cell) -> Stored:
     return str(cell) if isinstance(cell, Decimal | float) else cell
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class CellKind:
-    """How a column's values are written and read."""
+    """How a column's values are written and read. Each is itself alone: two
+    that write and read alike are still two (``NUMBER`` and ``QUANTITY``)."""
 
     write: Callable[[Any], Cell]
     read: Callable[[Cell], Any]
@@ -333,7 +334,8 @@ CODE = CellKind(_write_text, _read_text, "@")
 UNIT = CellKind(_write_text, _read_unit)
 MONEY = CellKind(_write_number, _read_money, "0.00")
 NUMBER = CellKind(_write_number, _read_number)
-#: A number with three decimals, which can also be thousands.
+#: A number whose three decimals can be meant as thousands, so that an unclear
+#: one is refused. It writes and reads as ``NUMBER`` does.
 QUANTITY = CellKind(_write_number, _read_number)
 MEASURE = CellKind(_write_measure, _read_number)
 WHOLE = CellKind(lambda value: value, _read_whole)

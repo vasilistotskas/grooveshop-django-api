@@ -36,6 +36,10 @@ COPIED_FROM = {
 #: Pages written here from the start, which only answer at the same name.
 PAGES_OF_OUR_OWN = {"admin/index.html", "admin/login.html"}
 
+#: Those that extend the one they answer for, and fill a block of it: an
+#: upgrade reaches them by itself.
+EXTENSIONS = {"admin/change_form.html": "after_related_objects"}
+
 
 def test_every_copy_is_listed():
     """A template of the same name as one of Unfold's own helpers or lists
@@ -48,7 +52,17 @@ def test_every_copy_is_listed():
     theirs = {
         str(path.relative_to(ORIGINALS)) for path in ORIGINALS.rglob("*.html")
     }
-    assert ours & theirs - PAGES_OF_OUR_OWN == set(COPIED_FROM)
+    assert ours & theirs - PAGES_OF_OUR_OWN - set(EXTENSIONS) == set(
+        COPIED_FROM
+    )
+
+
+@pytest.mark.parametrize(("name", "block"), sorted(EXTENSIONS.items()))
+def test_an_extension_fills_a_block_that_unfold_has(name, block):
+    ours = (COPIES / name).read_text()
+    assert ours.startswith(f'{{% extends "{name}" %}}')
+    assert f"{{% block {block} %}}{{{{ block.super }}}}" in ours
+    assert f"{{% block {block} %}}" in (ORIGINALS / name).read_text()
 
 
 @pytest.mark.parametrize("name", sorted(COPIED_FROM))

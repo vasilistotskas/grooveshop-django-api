@@ -7,7 +7,6 @@ from django.contrib import admin, messages
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils.html import format_html_join
-from django.utils.safestring import mark_safe
 from django.utils.translation import gettext_lazy as _
 from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
@@ -51,10 +50,12 @@ from loyalty.models.transaction import PointsTransaction
 from loyalty.services import LoyaltyService
 from order.models import Order
 from tenant.membership import is_platform_superuser
+from user.admin.subscription import format_refused_marketing
 from user.forms import UserAccountCreationForm
 from user.models import UserAccount
 from user.models.address import UserAddress
 from user.models.subscription import UserSubscription
+from user.services.purchase_selection import object_to_choosing_by_purchases
 from user.services.subscription import (
     opt_out_of_marketing,
 )
@@ -550,15 +551,7 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         """What the account's address refused, where and when. Beside
         ``marketing_opted_out_at``, which is empty for a customer who
         refused only a part."""
-        refusals = [
-            (row.covers, row.get_source_display(), format_dt(row.created_at))
-            for row in EmailOptOut.objects.filter(
-                address_hash=optout.address_hash(obj.email)
-            ).order_by("created_at", "pk")
-        ]
-        if not refusals:
-            return _("Nothing")
-        return format_html_join(mark_safe("<br>"), "{} · {} · {}", refusals)
+        return format_refused_marketing(obj.email)
 
     @display(description=_("Last Activity"), ordering="updated_at")
     def last_activity(self, obj):
@@ -657,4 +650,84 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
             request
         ).live("loyalty")
 
-    actions_detail = ["adjust_loyalty_points"]
+    @action(
+        description=_("Object to newsletter selection by purchases"),
+        url_path="object-to-purchase-selection",
+        permissions=["change", "object_to_purchase_selection"],
+        icon="block",
+        dialog=ActionDialog(
+            title=_("Record objection to selection by purchases"),
+            description=_(
+                "Records that this customer objects to being chosen for a "
+                "newsletter campaign by what they bought. Their newsletter "
+                "subscriptions and other emails are not affected. Only the "
+                "customer can lift this objection."
+            ),
+        ),
+    )
+    def object_to_purchase_selection(
+        self, request, form, object_id=None, **kwargs
+    ) -> HttpResponse:
+        user = (
+            self.get_object(request, str(object_id))
+            if object_id is not None
+            else None
+        )
+        if user is None:
+            messages.error(request, _("Customer not found."))
+            return HttpResponse(
+                headers={
+                    "HX-Redirect": urls.reverse(
+                        f"{self.admin_site.name}:user_useraccount_changelist"
+                    )
+                }
+            )
+        recorded = object_to_choosing_by_purchases(
+            user.email,
+            account_pk=user.pk,
+            source=EmailOptOut.Source.STAFF,
+        )
+        if recorded:
+            self.message_user(
+                request,
+                _(
+                    "Recorded objection to choosing newsletters by purchases "
+                    "for %(email)s."
+                )
+                % {"email": user.email},
+                messages.SUCCESS,
+            )
+        else:
+            self.message_user(
+                request,
+                _(
+                    "%(email)s already objected to choosing newsletters by "
+                    "purchases."
+                )
+                % {"email": user.email},
+                messages.INFO,
+            )
+        return HttpResponse(
+            headers={
+                "HX-Redirect": urls.reverse(
+                    f"{self.admin_site.name}:user_useraccount_change",
+                    args=[object_id],
+                ),
+            }
+        )
+
+    def has_object_to_purchase_selection_permission(
+        self, request, object_id=None
+    ) -> bool:
+        if not object_id or not str(object_id).isdecimal():
+            return False
+        email = (
+            UserAccount.objects.filter(pk=object_id)
+            .values_list("email", flat=True)
+            .first()
+        )
+        return bool(email) and not optout.is_choosing_by_purchases_refused(
+            email
+        )
+
+    actions_detail = ["adjust_loyalty_points", "object_to_purchase_selection"]

@@ -662,6 +662,10 @@ msgid "%(email)s (invalid)"
 msgstr "%(email)s (μη έγκυρο)"
 
 #, python-format
+msgid "%(email)s already objected to choosing newsletters by purchases."
+msgstr "Ο %(email)s έχει ήδη αντιταχθεί στην επιλογή newsletter με βάση τις αγορές."
+
+#, python-format
 msgid "%(err)d shipment(s) failed and were skipped — see server logs."
 msgstr "%(err)d αποστολή/ές απέτυχαν και παραλείφθηκαν — δείτε τα logs του server."
 
@@ -4768,6 +4772,9 @@ msgstr "Επιλέξτε έως %(most)d προϊόντα."
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες και τα αρχεία: ο browser δεν τα κρατάει."
 
+msgid "Choosing newsletters by your purchases"
+msgstr "Επιλογή newsletter με βάση τις αγορές σας"
+
 msgid "City"
 msgstr "Πόλη"
 
@@ -5664,6 +5671,9 @@ msgstr "Ο πελάτης τα κράτησε"
 
 msgid "Customer last name"
 msgstr "Επώνυμο πελάτη"
+
+msgid "Customer not found."
+msgstr "Ο πελάτης δεν βρέθηκε."
 
 msgid "Customer notes or special instructions"
 msgstr "Σημειώσεις πελάτη ή ειδικές οδηγίες"
@@ -13040,6 +13050,9 @@ msgstr "Η συμμετοχή OWNER %(verb)s για τον %(email)s."
 msgid "Object ID"
 msgstr "ID αντικειμένου"
 
+msgid "Object to newsletter selection by purchases"
+msgstr "Εναντίωση στην επιλογή newsletter από αγορές"
+
 msgid "Occurred at"
 msgstr "Συνέβη στις"
 
@@ -16077,6 +16090,9 @@ msgstr "Καταγραφή προβολής ή κλικ πρότασης"
 msgid "Record each one from its order"
 msgstr "Καταγράψτε το καθένα από την παραγγελία του"
 
+msgid "Record objection to selection by purchases"
+msgstr "Καταγραφή εναντίωσης στην επιλογή από αγορές"
+
 msgid "Record refund outcome"
 msgstr "Καταγραφή αποτελέσματος επιστροφής"
 
@@ -16085,6 +16101,10 @@ msgstr "Καταγραφή επιστροφής δέματος (myDATA)"
 
 msgid "Record the returned parcel"
 msgstr "Καταγραφή της επιστροφής του δέματος"
+
+#, python-format
+msgid "Recorded objection to choosing newsletters by purchases for %(email)s."
+msgstr "Καταγράφηκε εναντίωση στην επιλογή newsletter με βάση τις αγορές για το %(email)s."
 
 msgid "Recorded on the ledger row"
 msgstr "Καταγράφεται στη γραμμή του καθολικού"
@@ -16109,6 +16129,12 @@ msgstr "Καταγραφές του τρόπου με τον οποίο οι ε�
 
 msgid "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
 msgstr "Καταγράφει ότι ο συνδεδεμένος πελάτης ολοκλήρωσε το κουίζ του άρθρου και δίνει τους πόντους του καταστήματος γι' αυτό, μία φορά ανά άρθρο. Δεν δέχεται σώμα αιτήματος. Όταν δεν δίνονται πόντοι, η απάντηση λέει γιατί."
+
+msgid "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
+msgstr "Καταγράφει ότι ο πελάτης αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Οι εγγραφές του σε newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο πελάτης μπορεί να άρει αυτή την εναντίωση."
+
+msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can lift this objection."
+msgstr "Καταγράφει ότι ο συνδρομητής αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Η εγγραφή του στο newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο συνδρομητής μπορεί να άρει αυτή την εναντίωση."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Μόνο για παραγγελία τραπεζικής μεταφοράς που περιμένει ακόμη την πληρωμή της."
@@ -19047,6 +19073,9 @@ msgstr "Θεματική συνδρομής"
 
 msgid "Subscription Topics"
 msgstr "Θεματικές συνδρομών"
+
+msgid "Subscription not found."
+msgstr "Η εγγραφή δεν βρέθηκε."
 
 msgid "Subscription pending confirmation."
 msgstr "Η εγγραφή εκκρεμεί επιβεβαίωσης."

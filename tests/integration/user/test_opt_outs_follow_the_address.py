@@ -49,8 +49,8 @@ from tests.utils.staff import (
 from tests.utils.voucher_states import order_with_voucher
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
+from user.services.purchase_selection import set_except_types
 from user.services.subscription import (
-    _set_except_types,
     carry_opt_outs,
     refuse_marketing_without_consent,
     set_marketing_preferences,
@@ -696,7 +696,7 @@ class TestWhatTheNewAddressAlreadyRefused:
             if not third:
                 third.append(in_thread(lambda: carry(third_leaves), failures))
                 waited.append(third[0].blocked_within(WAIT))
-            _set_except_types(row, except_types)
+            set_except_types(row, except_types)
 
         with patch(
             "user.services.subscription._set_except_types",

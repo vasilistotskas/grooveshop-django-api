@@ -657,6 +657,10 @@ msgid "%(email)s (invalid)"
 msgstr "%(email)s (invalid)"
 
 #, python-format
+msgid "%(email)s already objected to choosing newsletters by purchases."
+msgstr "%(email)s already objected to choosing newsletters by purchases."
+
+#, python-format
 msgid "%(err)d shipment(s) failed and were skipped — see server logs."
 msgstr "%(err)d shipment(s) failed and were skipped — see server logs."
 
@@ -4760,6 +4764,9 @@ msgstr "Choose up to %(most)d products."
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Choose your new photos and files again: the browser does not keep them."
 
+msgid "Choosing newsletters by your purchases"
+msgstr "Choosing newsletters by your purchases"
+
 msgid "City"
 msgstr "City"
 
@@ -5659,6 +5666,9 @@ msgstr "Customer kept them"
 
 msgid "Customer last name"
 msgstr "Customer last name"
+
+msgid "Customer not found."
+msgstr "Customer not found."
 
 msgid "Customer notes or special instructions"
 msgstr "Customer notes or special instructions"
@@ -13032,6 +13042,9 @@ msgstr "OWNER membership %(verb)s for %(email)s."
 msgid "Object ID"
 msgstr "Object ID"
 
+msgid "Object to newsletter selection by purchases"
+msgstr "Object to newsletter selection by purchases"
+
 msgid "Occurred at"
 msgstr "Occurred at"
 
@@ -16067,6 +16080,9 @@ msgstr "Record a suggestion impression or click"
 msgid "Record each one from its order"
 msgstr "Record each one from its order"
 
+msgid "Record objection to selection by purchases"
+msgstr "Record objection to selection by purchases"
+
 msgid "Record refund outcome"
 msgstr "Record refund outcome"
 
@@ -16075,6 +16091,10 @@ msgstr "Record returned parcel (myDATA)"
 
 msgid "Record the returned parcel"
 msgstr "Record the returned parcel"
+
+#, python-format
+msgid "Recorded objection to choosing newsletters by purchases for %(email)s."
+msgstr "Recorded objection to choosing newsletters by purchases for %(email)s."
 
 msgid "Recorded on the ledger row"
 msgstr "Recorded on the ledger row"
@@ -16099,6 +16119,12 @@ msgstr "Recordings of how visitors use the pages (clicks, scrolling, movements) 
 
 msgid "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
 msgstr "Records that the signed-in customer finished the quiz of the post and gives the store's points for it, once per post. Takes no body. When no points are given, the answer says why."
+
+msgid "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
+msgstr "Records that this customer objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscriptions and other emails are not affected. Only the customer can lift this objection."
+
+msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can lift this objection."
+msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can lift this objection."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
@@ -19042,6 +19068,9 @@ msgstr "Subscription Topic"
 
 msgid "Subscription Topics"
 msgstr "Subscription Topics"
+
+msgid "Subscription not found."
+msgstr "Subscription not found."
 
 msgid "Subscription pending confirmation."
 msgstr "Subscription pending confirmation."

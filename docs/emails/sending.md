@@ -331,10 +331,19 @@ something a person can decline.
 
 - `EmailOptOut(address_hash, type_key, except_types, source)` is unique per
   `(address_hash, type_key)`. `type_key` is a marketing type's key, `*`
-  for every marketing type, or `*without_consent`
+  for every marketing type, `*without_consent`
   (`MARKETING_WITHOUT_CONSENT`) for every one sent without the recipient's
-  consent (`basis` `existing_customer`), types added later included.
-  `optout.covering_keys(email_type)` says which keys cover a type.
+  consent (`basis` `existing_customer`), types added later included, or
+  `*newsletter_by_purchases` (`NEWSLETTER_BY_PURCHASES`) for an objection to
+  being chosen for a newsletter campaign by one's purchases alone.
+  `optout.covering_keys(email_type)` says which keys cover an email type, and
+  `optout.stops_choosing_by_purchases(row)` says whether a row stops choosing
+  newsletter readers by their purchases. Staff record the purchase-selection
+  objection through `user.services.purchase_selection.object_to_choosing_by_purchases`
+  on the customer's page (`UserAdmin`) or the newsletter subscriber's page
+  (`UserSubscriptionAdmin`), and a customer switches the same preference on
+  or off in `GET`/`PATCH /api/v1/user/email-preferences` without ending their
+  newsletter or affecting other email types.
 - `except_types` holds the types the person turned back on under a row for
   several types. The row stays, so it still covers the others and the types
   added later. `optout.stops(row, email_type)` is the one rule (the row covers

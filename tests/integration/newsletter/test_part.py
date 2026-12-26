@@ -14,6 +14,7 @@ from emails import optout
 from emails.models import (
     EVERY_MARKETING_TYPE,
     MARKETING_WITHOUT_CONSENT,
+    NEWSLETTER_BY_PURCHASES,
     EmailOptOut,
 )
 from newsletter import sending
@@ -193,6 +194,51 @@ def test_a_refusal_after_send_holds_for_those_still_waiting(
 
     assert checked.skipped == ({row.pk: "OPTED_OUT"} if left_out else {})
     assert list(checked.mailable) == ([] if left_out else [row.pk])
+
+
+def test_whoever_objected_to_purchase_selection_alone_is_excluded(topic):
+    category = ProductCategoryFactory.create(parent=None)
+    for name in ("ada", "bob"):
+        subscriber(topic, f"{name}@example.test")
+        line(order(f"{name}@example.test"), category)
+    for name in ("cat", "dan"):
+        subscriber(topic, f"{name}@example.test")
+    for name in ("ada", "cat"):
+        optout.opt_out(
+            f"{name}@example.test",
+            NEWSLETTER_BY_PURCHASES,
+            source=EmailOptOut.Source.STAFF,
+        )
+
+    assert reached(topic) == {"ada", "bob", "cat", "dan"}
+    assert reached(topic, language="el") == {"ada", "bob", "cat", "dan"}
+    assert reached(topic, bought=False) == {"dan"}
+    for part in (
+        {"bought": True},
+        {"last_from": "2026-01-01"},
+        {"last_before": "2026-12-01"},
+        {"category": category.pk},
+    ):
+        assert reached(topic, **part) == {"bob"}, part
+
+
+def test_lifting_purchase_selection_in_except_types_allows_choosing_again(
+    topic,
+):
+    subscriber(topic, "ada@example.test")
+    order("ada@example.test")
+    optout.opt_out(
+        "ada@example.test",
+        MARKETING_WITHOUT_CONSENT,
+        source=EmailOptOut.Source.CHECKOUT,
+    )
+    assert reached(topic, bought=True) == set()
+
+    EmailOptOut.objects.filter(type_key=MARKETING_WITHOUT_CONSENT).update(
+        except_types=[NEWSLETTER_BY_PURCHASES]
+    )
+
+    assert reached(topic, bought=True) == {"ada"}
 
 
 def test_the_queries_do_not_grow_with_readers_or_orders(

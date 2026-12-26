@@ -8516,8 +8516,8 @@ msgstr "Για πάντα"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "Για παράδειγμα ατομική επιχείρηση, ΟΕ, ΙΚΕ ή ΑΕ. Ο νόμος τη ζητά στο κατάστημα."
 
-msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Laundry detergents go by the wash, a pack of nappies by the piece. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
-msgstr "Για είδη που πωλούνται με το βάρος, τον όγκο, το μήκος ή την επιφάνεια, ο νόμος ζητά δίπλα στην τιμή και την τιμή ανά κιλό, λίτρο ή μέτρο. Γράψτε τι περιέχει η συσκευασία και το κατάστημα την υπολογίζει: ένα μπουκάλι 750 ml που κοστίζει 6,00 € βγαίνει 8,00 € ανά λίτρο. Τα απορρυπαντικά πλυντηρίου πάνε με την πλύση, ένα πακέτο πάνες με το τεμάχιο. Αφήστε και τα δύο κενά για καλλυντικά, αρώματα και κοσμήματα, για συσκευασίες έως 50 g ή 50 ml που πωλούνται συνήθως με το τεμάχιο, και για ό,τι πωλείται ένα ένα."
+msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents and softeners by the wash (the dose), nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+msgstr "Για είδη που πωλούνται με το βάρος, τον όγκο, το μήκος ή την επιφάνεια, ο νόμος ζητά δίπλα στην τιμή και την τιμή ανά κιλό, λίτρο ή μέτρο. Γράψτε τι περιέχει η συσκευασία και το κατάστημα την υπολογίζει: ένα μπουκάλι 750 ml που κοστίζει 6,00 € βγαίνει 8,00 € ανά λίτρο. Το χαρτί κουζίνας και υγείας, οι χαρτοπετσέτες και τα χαρτομάντιλα πάνε με το κιλό, τα απορρυπαντικά πλυντηρίου και τα μαλακτικά με την πλύση (τη δόση), οι πάνες και τα υγρομάντηλα με το τεμάχιο, το αλουμινόχαρτο και το χαρτί ψησίματος με το τετραγωνικό μέτρο. Αφήστε και τα δύο κενά για καλλυντικά, αρώματα και κοσμήματα, για συσκευασίες έως 50 g ή 50 ml που πωλούνται συνήθως με το τεμάχιο, και για ό,τι πωλείται ένα ένα."
 
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε. Ένας φίλος που του επιστράφηκαν όλα τα χρήματα παύει να μετράει μόλις επιστραφούν και όλοι οι πόντοι."
@@ -13120,9 +13120,6 @@ msgstr "Μία γραμμή πάνω από την κεφαλίδα σε κάθ�
 
 msgid "One more product at checkout"
 msgstr "Ένα ακόμη προϊόν στην ολοκλήρωση αγοράς"
-
-msgid "One of g, kg, ml, l, m, m2, m3, wash, piece."
-msgstr "Ένα από τα g, kg, ml, l, m, m2, m3, wash (πλύση), piece (τεμάχιο)."
 
 msgid "One of the files is no longer available. Please re-attach it."
 msgstr "Ένα από τα αρχεία δεν είναι πλέον διαθέσιμο. Επισυνάψτε το ξανά."
@@ -21209,6 +21206,9 @@ msgstr "Η τιμή μειώθηκε!"
 msgid "The price includes an offer that runs now and can end."
 msgstr "Η τιμή περιλαμβάνει προσφορά που ισχύει τώρα και μπορεί να λήξει."
 
+msgid "The price per unit shows once the quantity and its unit are both filled in."
+msgstr "Η τιμή ανά μονάδα μέτρησης εμφανίζεται μόλις συμπληρωθούν και η ποσότητα και η μονάδα της."
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "Η τιμή ανά μονάδα που πληρώνει ο αγοραστής, πριν από τις προωθήσεις."
 
@@ -21364,8 +21364,8 @@ msgstr "Η δημόσια λίστα προσφορών και το πλαίσι
 msgid "The quantity exceeds the available stock."
 msgstr "Η ποσότητα υπερβαίνει το διαθέσιμο απόθεμα."
 
-msgid "The quantity written on the pack, without the packaging: 750 for a bottle of 750 ml. This is not the weight used for shipping. For food in liquid, write the drained weight. Leave it empty for a product sold by the piece."
-msgstr "Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας: 750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για προϊόν που πωλείται με το τεμάχιο."
+msgid "The quantity written on the pack, without the packaging: 750 for a bottle of 750 ml. This is not the weight used for shipping. For food in liquid, write the drained weight. Leave it empty for a single item, such as a mug."
+msgstr "Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας: 750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για ένα μεμονωμένο είδος, όπως μια κούπα."
 
 msgid "The questions of the post's quiz, in their order. Empty for a post without one."
 msgstr "Οι ερωτήσεις του κουίζ του άρθρου, με τη σειρά τους. Κενό για άρθρο χωρίς κουίζ."
@@ -24392,8 +24392,8 @@ msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
 
-msgid "What the pack holds, for the price per kilogram or litre: 750 for a bottle of 750 ml. Empty for a product sold by the piece."
-msgstr "Τι περιέχει η συσκευασία, για την τιμή ανά κιλό ή λίτρο: 750 για ένα μπουκάλι 750 ml. Κενό για προϊόν που πωλείται με το τεμάχιο."
+msgid "What the pack holds, for the price per kilogram or litre: 750 for a bottle of 750 ml. Empty for a single item, such as a mug."
+msgstr "Τι περιέχει η συσκευασία, για την τιμή ανά κιλό ή λίτρο: 750 για ένα μπουκάλι 750 ml. Κενό για ένα μεμονωμένο είδος, όπως μια κούπα."
 
 msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
 msgstr "Πόσο περισσότερο κοστίζουν τα προϊόντα αυτού του καλαθιού μόλις προστεθεί μία μονάδα, με ΦΠΑ: το itemsSubtotal μείον το discountTotal του επόμενου υπολογισμού αυξάνεται ακριβώς τόσο. Τα μεταφορικά και η χρέωση του τρόπου πληρωμής δεν περιλαμβάνονται."
@@ -25082,6 +25082,9 @@ msgstr "Γράψτε 1 για ναι ή 0 για όχι."
 msgid "Write a number from 0 up."
 msgstr "Γράψτε έναν αριθμό από 0 και πάνω."
 
+msgid "Write a quantity above zero."
+msgstr "Γράψτε ποσότητα μεγαλύτερη από το μηδέν."
+
 msgid "Write a review"
 msgstr "Γράψτε κριτική"
 
@@ -25096,6 +25099,9 @@ msgstr "Σύνταξη και επεξεργασία άρθρων του blog· 
 
 msgid "Write each attribute as Colour: Red | Blue."
 msgstr "Γράψτε κάθε χαρακτηριστικό όπως Χρώμα: Κόκκινο | Μπλε."
+
+msgid "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes or piece for pieces."
+msgstr "Γράψτε g για γραμμάρια, kg για κιλά, ml για χιλιοστόλιτρα, l για λίτρα, m για μέτρα, m2 για τετραγωνικά μέτρα, m3 για κυβικά μέτρα, wash για πλύσεις ή piece για τεμάχια."
 
 msgid "Write it like this:"
 msgstr "Γράψτε το έτσι:"
@@ -27632,6 +27638,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
 #~ msgstr "Μία φορά την εβδομάδα διαγράφει τις ανεβασμένες εικόνες που δεν χρησιμοποιεί κανένα προϊόν, κείμενο ή σελίδα εδώ και 60 ημέρες· δεν επαναφέρονται. Όταν είναι ανενεργό, δεν διαγράφεται τίποτα."
+
+#~ msgid "One of g, kg, ml, l, m, m2, m3, wash, piece."
+#~ msgstr "Ένα από τα g, kg, ml, l, m, m2, m3, wash (πλύση), piece (τεμάχιο)."
 
 #~ msgid "Online"
 #~ msgstr "Online"

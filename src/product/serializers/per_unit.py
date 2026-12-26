@@ -3,7 +3,7 @@ from rest_framework import serializers
 from product.enum.unit import NetQuantityUnit, ReferenceUnit
 
 #: The digits of the dearest price for the least quantity.
-_DIGITS = 17
+_DIGITS = 18
 
 
 class PricePerUnitSerializer(serializers.Serializer):
@@ -20,5 +20,5 @@ class PricePerUnitSerializer(serializers.Serializer):
         max_digits=_DIGITS, decimal_places=2, allow_null=True
     )
     per = serializers.ChoiceField(choices=ReferenceUnit.choices)
-    quantity = serializers.DecimalField(max_digits=8, decimal_places=2)
+    quantity = serializers.DecimalField(max_digits=9, decimal_places=3)
     unit = serializers.ChoiceField(choices=NetQuantityUnit.choices)

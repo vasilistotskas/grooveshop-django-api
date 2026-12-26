@@ -92,6 +92,11 @@ def two_readings(text: str) -> StrOrPromise:
     }
 
 
+def without_trailing_zeros(value: Decimal) -> Decimal:
+    """*value* as a person writes it: 750 for 750.000, never 7.5E+2."""
+    return Decimal(f"{value.normalize():f}")
+
+
 def read_number(text: str) -> Decimal:
     """The number *text* says, by the table above. Raises
     :class:`NumberError`."""

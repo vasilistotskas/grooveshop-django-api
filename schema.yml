@@ -51575,14 +51575,15 @@ components:
           type: number
           format: double
           maximum: 1000000
-          minimum: 0.01
+          minimum: -1000000
           exclusiveMaximum: true
+          exclusiveMinimum: true
           nullable: true
           title: Καθαρή ποσότητα
           description: 'Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας:
             750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για
-            τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για προϊόν
-            που πωλείται με το τεμάχιο.'
+            τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για ένα μεμονωμένο
+            είδος, όπως μια κούπα.'
         netQuantityUnit:
           title: Μονάδα της καθαρής ποσότητας
           description: |-
@@ -52555,15 +52556,15 @@ components:
         amount:
           type: number
           format: double
-          maximum: 1000000000000000
-          minimum: -1000000000000000
+          maximum: 10000000000000000
+          minimum: -10000000000000000
           exclusiveMaximum: true
           exclusiveMinimum: true
         priorAmount:
           type: number
           format: double
-          maximum: 1000000000000000
-          minimum: -1000000000000000
+          maximum: 10000000000000000
+          minimum: -10000000000000000
           exclusiveMaximum: true
           exclusiveMinimum: true
           nullable: true
@@ -56153,14 +56154,15 @@ components:
           type: number
           format: double
           maximum: 1000000
-          minimum: 0.01
+          minimum: -1000000
           exclusiveMaximum: true
+          exclusiveMinimum: true
           nullable: true
           title: Καθαρή ποσότητα
           description: 'Η ποσότητα που γράφει η συσκευασία, χωρίς το βάρος της συσκευασίας:
             750 για ένα μπουκάλι 750 ml. Δεν είναι το βάρος για την αποστολή. Για
-            τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για προϊόν
-            που πωλείται με το τεμάχιο.'
+            τρόφιμα σε υγρό γράψτε το στραγγισμένο βάρος. Αφήστε το κενό για ένα μεμονωμένο
+            είδος, όπως μια κούπα.'
         netQuantityUnit:
           title: Μονάδα της καθαρής ποσότητας
           description: |-

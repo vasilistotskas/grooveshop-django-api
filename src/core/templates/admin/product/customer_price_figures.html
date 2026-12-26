@@ -1,6 +1,7 @@
 {% load i18n %}{% if figures %}
 <span class="font-semibold text-important text-base">{{ figures.paid }}</span>{% if figures.per_unit %}
-<span class="block text-important">{{ figures.per_unit }}</span>{% endif %}
+<span class="block text-important">{{ figures.per_unit }}</span>{% elif figures.per_unit_waits %}
+<span class="block text-xs">{% translate "The price per unit shows once the quantity and its unit are both filled in." %}</span>{% endif %}
 <span class="block text-xs leading-relaxed">
   {% if figures.vat %}{% blocktranslate with rate=figures.vat|floatformat:"-1" trimmed %}With VAT {{ rate }}%.{% endblocktranslate %}{% else %}{% translate "The VAT is zero." %}{% endif %}
   {% if figures.discount %}{% blocktranslate with percent=figures.discount|floatformat:"-2" trimmed %}The discount of {{ percent }}% is taken off.{% endblocktranslate %}{% endif %}

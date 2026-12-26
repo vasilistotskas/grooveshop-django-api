@@ -20,7 +20,11 @@ from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
 
 from admin.displays import money
-from product.models.product import NET_QUANTITY_FIELDS, Product
+from product.models.product import (
+    NET_QUANTITY_FIELDS,
+    Product,
+    net_quantity_problem,
+)
 from product.pricing.service import price_paid
 from tenant import features
 
@@ -85,7 +89,8 @@ class CustomerPriceMixin(admin.ModelAdmin):
         self, request: HttpRequest, product: Product | None
     ) -> Product | None:
         """The product with the values of the boxes, unsaved; ``None`` for
-        values that a save refuses."""
+        values that a save refuses. A quantity still without its unit, or a
+        unit without its quantity, leaves the price what it is."""
         form = self._priced_form(request, product)
         if not form.is_valid():
             return None
@@ -94,8 +99,9 @@ class CustomerPriceMixin(admin.ModelAdmin):
             setattr(product, name, value)
         try:
             product.clean()
-        except ValidationError:
-            return None
+        except ValidationError as error:
+            if not set(error.message_dict).issubset(NET_QUANTITY_FIELDS):
+                return None
         return product
 
     def _priced_form(
@@ -104,7 +110,13 @@ class CustomerPriceMixin(admin.ModelAdmin):
         own = self.get_form(
             request, product, change=product is not None
         ).base_fields
-        form = forms.Form(request.GET)
+        # What the page showed as it opened is never unclear: 1.488.
+        form = forms.Form(
+            request.GET,
+            initial={"net_quantity": product.net_quantity}
+            if product is not None
+            else None,
+        )
         form.fields = {name: copy(own[name]) for name in PRICED_BY}
         return form
 
@@ -126,6 +138,10 @@ def customer_figures(product: Product) -> dict[str, Any]:
     return {
         "paid": money(paid),
         "per_unit": per_unit and per_unit.said(money(per_unit.amount)),
+        "per_unit_waits": net_quantity_problem(
+            product.net_quantity, product.net_quantity_unit
+        )
+        is not None,
         "vat": product.vat.value,
         "discount": product.discount_percent,
         # What is off after the product's own discount is a promotion's.

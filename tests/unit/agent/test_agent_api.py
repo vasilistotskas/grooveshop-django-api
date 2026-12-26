@@ -325,6 +325,32 @@ class AgentAPITestCase(APITestCase):
         self.assertEqual(row["announced_discount_percent"], 20)
         self.assertEqual(parse_datetime(row["reduction_started_at"]), started)
 
+    def test_favourites_say_the_price_per_unit_before_and_after(self) -> None:
+        product = ProductFactory(
+            active=True,
+            stock=5,
+            net_quantity=Decimal(500),
+            net_quantity_unit="g",
+        )
+        Product.objects.filter(pk=product.pk).update(
+            effective_price=Decimal("8.00"), prior_price=Decimal("10.00")
+        )
+        ProductFavouriteFactory(user=self.user, product=product)
+
+        self._bearer(["favourites:read"])
+        response = self.client.get(reverse("agent-favourites"))
+
+        self.assertEqual(
+            response.data[0]["price_per_unit"],
+            {
+                "amount": Decimal("16.00"),
+                "prior_amount": Decimal("20.00"),
+                "per": "kg",
+                "quantity": Decimal("500.000"),
+                "unit": "g",
+            },
+        )
+
     def test_favourites_report_no_announcement_without_prior_price(
         self,
     ) -> None:

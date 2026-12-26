@@ -357,16 +357,15 @@ COLUMNS: tuple[Column, ...] = (
         _("Net quantity"),
         _(
             "What the pack holds, for the price per kilogram or litre: 750 "
-            "for a bottle of 750 ml. Empty for a product sold by the piece."
+            "for a bottle of 750 ml. Empty for a single item, such as a mug."
         ),
-        cells.NUMBER,
+        cells.QUANTITY,
         lambda row: row.product.net_quantity,
     ),
     Column(
         "net_quantity_unit",
         _("Unit of the net quantity"),
-        # The codes are what the cell holds, whatever the language.
-        _("One of g, kg, ml, l, m, m2, m3, wash, piece."),
+        cells.NOT_A_UNIT,
         cells.UNIT,
         lambda row: row.product.net_quantity_unit,
     ),

@@ -75,6 +75,7 @@ def test_a_price_that_is_two_numbers_changes_nothing(client, product):
         ("weight_0", "1,500"),
         ("stock", "1.000"),
         ("points_coefficient", "1.500"),
+        ("net_quantity", "1.500"),
     ],
 )
 def test_a_number_that_is_two_numbers_is_asked_about(
@@ -101,6 +102,29 @@ def test_an_unclear_weight_the_page_showed_is_kept(client, product):
 
     assert _save(client, product).status_code == 302
     assert product.weight == Weight(g=1.234)
+
+
+def test_a_net_quantity_the_page_showed_is_kept(client, product):
+    """The box says 750, not 750.000, and 1.488 is not asked about."""
+    for quantity, shown in (("750", "750"), ("1.488", "1.488")):
+        product.net_quantity, product.net_quantity_unit = (
+            Decimal(quantity),
+            "m2",
+        )
+        product.save()
+
+        page = client.get(
+            reverse("admin:product_product_change", args=[product.pk])
+        ).content.decode()
+        [box] = [
+            tag
+            for tag in page.split("<input")[1:]
+            if 'name="net_quantity"' in tag.split(">")[0]
+        ]
+        assert f'value="{shown}"' in box.split(">")[0]
+
+        assert _save(client, product).status_code == 302
+        assert product.net_quantity == Decimal(quantity)
 
 
 @pytest.fixture

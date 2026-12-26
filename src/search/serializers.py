@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from functools import cached_property
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from blog.models.post import BlogPostTranslation
@@ -218,6 +219,7 @@ class ProductTranslationSerializer(
     def get_announced_discount_percent(self, obj):
         return obj.master.announced_discount_percent if obj.master else None
 
+    @extend_schema_field(PricePerUnitSerializer(allow_null=True))
     def get_price_per_unit(self, obj):
         per_unit = obj.master.price_per_unit if obj.master else None
         return (

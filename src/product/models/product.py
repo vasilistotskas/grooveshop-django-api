@@ -42,7 +42,7 @@ from product.pricing.evaluation import (
     announced_discount_percent as _announced_discount_percent,
 )
 from product.pricing.per_unit import PricePerUnit, price_per_unit
-from product.validators import validate_gtin
+from product.validators import validate_gtin, validate_net_quantity
 from tag.models.tagged_item import TaggedModel
 from tenant.staff_actors import (
     StaffActor,
@@ -399,16 +399,16 @@ class Product(
     # the parcel's: the packaging included, and in kilograms for a liquid.
     net_quantity = models.DecimalField(
         _("Net quantity"),
-        max_digits=8,
-        decimal_places=2,
+        max_digits=9,
+        decimal_places=3,
         null=True,
         blank=True,
-        validators=[MinValueValidator(Decimal("0.01"))],
+        validators=[validate_net_quantity],
         help_text=_(
             "The quantity written on the pack, without the packaging: 750 "
             "for a bottle of 750 ml. This is not the weight used for "
             "shipping. For food in liquid, write the drained weight. Leave "
-            "it empty for a product sold by the piece."
+            "it empty for a single item, such as a mug."
         ),
     )
     net_quantity_unit = models.CharField(

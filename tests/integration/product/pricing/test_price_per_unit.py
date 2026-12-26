@@ -22,6 +22,7 @@ from cart.serializers.item import CartItemSerializer
 from notification.models.notification import Notification
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
+from product.factories.variant_group import ProductVariantGroupFactory
 from product.models.alert import ProductAlert, ProductAlertKind
 from product.models.favourite import ProductFavourite
 from product.models.price_spell import ProductPriceSpell
@@ -109,6 +110,19 @@ def test_the_page_the_card_and_the_feed_have_it():
     ] == [(6.0, 7.5, REDUCED)] * 3
 
 
+def test_a_variant_has_it():
+    group = ProductVariantGroupFactory()
+    product = reduced(bottle(variant_group=group))
+    bottle(variant_group=group, net_quantity=None, net_quantity_unit="")
+
+    found = answer("product-variants", pk=product.pk)["variants"]
+
+    by_id = {row["id"]: row["pricePerUnit"] for row in found}
+    assert len(by_id) == 2
+    assert by_id.pop(product.pk) == REDUCED
+    assert list(by_id.values()) == [None]
+
+
 def test_a_store_that_sells_by_the_piece_sees_null():
     product = bottle(net_quantity=None, net_quantity_unit="")
 
@@ -190,7 +204,7 @@ def test_the_write_api_reads_what_it_is_not_given_from_the_product():
     assert written.save().price_per_unit.amount == Decimal("15.00")
 
 
-@pytest.mark.parametrize("quantity", ["0", "-1", "0.001"])
+@pytest.mark.parametrize("quantity", ["0", "-1", "0.0004"])
 def test_a_quantity_that_is_none_is_refused(quantity):
     written = ProductWriteSerializer(
         bottle(), data={"net_quantity": quantity}, partial=True

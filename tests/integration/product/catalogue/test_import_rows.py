@@ -129,12 +129,12 @@ def test_a_unit_is_read_however_it_is_typed(owner, mug, unit):
         (
             {"net_quantity": 750, "net_quantity_unit": "κιλό"},
             "net_quantity_unit",
-            "is not a valid choice",
+            "Write g for grams, kg for kilograms",
         ),
         (
             {"net_quantity": 0, "net_quantity_unit": "ml"},
             "net_quantity",
-            "greater than or equal to 0.01",
+            "Write a quantity above zero.",
         ),
     ],
 )
@@ -674,6 +674,39 @@ class TestAMeasureWithThreeDecimals:
         Product.objects.filter(pk=mug.pk).update(weight=Weight(kg=1.235))
 
         found = row(owner, weight_kg="1,235")
+
+        assert (found.action, found.problems) == ("UNCHANGED", [])
+
+
+class TestANetQuantityWithThreeDecimals:
+    @pytest.mark.parametrize("cell", ["1.500", "1,500"])
+    def test_one_that_can_be_thousands_is_refused(self, owner, mug, cell):
+        """1.5 g for 1500 g would make the price per kilogram a thousand
+        times what it is."""
+        found = row(owner, net_quantity=cell, net_quantity_unit="g")
+
+        assert found.action == "ERROR"
+        assert text_of(found) == (
+            "This can be 1500 or 1,5. Write 1500 for the first, or 1,5 for "
+            "the second."
+        )
+
+    @pytest.mark.parametrize(
+        ("cell", "read"),
+        [("0,018", "0.018"), (1.488, "1.488"), ("1,4880", "1.488")],
+    )
+    def test_one_that_can_only_mean_one_thing(self, owner, mug, cell, read):
+        found = row(owner, net_quantity=cell, net_quantity_unit="m3")
+
+        assert found.problems == []
+        assert found.changes["net_quantity"] == [None, read]
+
+    def test_our_own_is_no_change(self, owner, mug):
+        Product.objects.filter(pk=mug.pk).update(
+            net_quantity=Decimal("1.488"), net_quantity_unit="m2"
+        )
+
+        found = row(owner, net_quantity="1,488", net_quantity_unit="m2")
 
         assert (found.action, found.problems) == ("UNCHANGED", [])
 

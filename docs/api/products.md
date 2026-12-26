@@ -137,8 +137,8 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
 `pricePerUnit` carries the pack's `quantity` and `unit`, which are what Google's
 `unit_pricing_measure` takes, and `per`, the unit of `unit_pricing_base_measure`
 (always one of it). Google writes `m2` as `sqm`, `m3` as `cbm` and `piece` as
-`ct`, and has no unit for a wash. A quantity has at most two decimals, as Google
-asks. The rules behind the price are in
+`ct`, and has no unit for a wash. Google takes two
+decimals and a quantity can have three, so the feed rounds it. The rules behind the price are in
 [`price-per-unit.md`](../price-per-unit.md).
 
 ## Products without identifiers

@@ -425,9 +425,47 @@ def test_the_price_per_unit_follows_the_boxes_too(client, vat):
         "€3.72 €4.96 per litre With VAT"
     )
     assert "per litre" not in figures(client, price_0="6", vat=vat.pk)
-    assert "cannot be saved" in figures(
-        client, **{**typed, "net_quantity_unit": ""}
+
+
+@pytest.mark.parametrize("missing", ["net_quantity", "net_quantity_unit"])
+def test_half_a_quantity_leaves_the_customer_s_price(client, vat, missing):
+    typed = {
+        "price_0": "6",
+        "vat": vat.pk,
+        "net_quantity": "750",
+        "net_quantity_unit": "ml",
+        missing: "",
+    }
+
+    assert figures(client, **typed).startswith(
+        "€7.44 The price per unit shows once the quantity and its unit are "
+        "both filled in. With VAT"
     )
+    # What a save refuses for another reason is still refused.
+    assert "cannot be saved" in figures(
+        client, **{**typed, "discount_percent": "101"}
+    )
+
+
+def test_a_saved_quantity_of_three_decimals_is_not_unclear(client, vat):
+    product = ProductFactory(
+        vat=vat,
+        net_quantity=Decimal("1.488"),
+        net_quantity_unit="m2",
+        num_images=0,
+        num_reviews=0,
+    )
+    typed = {
+        "price_0": "6",
+        "vat": vat.pk,
+        "net_quantity": "1.488",
+        "net_quantity_unit": "m2",
+    }
+
+    assert "€5.00 per square metre" in figures(
+        client, **typed, product=product.pk
+    )
+    assert "cannot be saved" in figures(client, **typed)
 
 
 def test_the_net_quantity_is_a_tab_of_its_own_after_the_first(client):

@@ -56,7 +56,8 @@ key means, or how it is written, and `CONTRACT_VERSION` goes up.
   are in no file ([`product-pricing.md`](product-pricing.md)).
 - **`net_quantity`** and **`net_quantity_unit`** are what the pack holds, both or
   neither. The unit is a code (`g`, `ml`, `m2`), read however it is typed (`ML`,
-  `m²`). The price per unit follows from them and is in no file.
+  `m²`). A quantity typed as `1.500` can be 1500 or 1,5, so it is refused, unless it is
+  what the product has. The price per unit follows from them and is in no file.
 - **`stock_exported`** is the stock when the file was made, so an import can
   tell a stock the merchant changed from one that sales changed.
 - **Yes or no** is `1` or `0`: a spreadsheet writes TRUE in its own language.

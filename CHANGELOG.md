@@ -3,6 +3,14 @@
 
 
 
+## v3.375.2 (2026-12-26)
+
+### Bug fixes
+
+* fix(order): the order page says who can unblock an address (#1456)
+
+An address that takes no email can be taken off the store's own suppression list by its owner or an administrator; support comes second. A form's path is stated in the API's document so that the storefront's generated file holds no raw control characters. The pinned block lists follow storefront v3.437.0. ([`88f07dc`](https://github.com/vasilistotskas/grooveshop-django-api/commit/88f07dce57dfdddf13805ee5ec2a3bb7ec77b605))
+
 ## v3.375.1 (2026-12-26)
 
 ### Bug fixes

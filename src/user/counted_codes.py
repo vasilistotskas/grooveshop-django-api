@@ -1,6 +1,8 @@
 """Views where a mailed code is entered, counted over a day
 (``user.code_attempts``): the headless API's and allauth's pages. An empty
-entry is not an attempt, for the day's count or for allauth's of the code."""
+entry, or a right code for an address somebody else registered in the
+meantime, is not a wrong attempt, for the day's count or for allauth's of
+the code."""
 
 from __future__ import annotations
 
@@ -17,6 +19,15 @@ from rest_framework import status
 
 from user.code_attempts import CodeAttempts
 
+#: Validation error codes on the code field that are not a wrong code.
+_NOT_A_WRONG_CODE = ("required", "email_taken")
+
+
+def _not_a_wrong_code(form_or_input: Any, field: str) -> bool:
+    return any(
+        form_or_input.has_error(field, code) for code in _NOT_A_WRONG_CODE
+    )
+
 
 class CountedCodeMixin(APIView):
     """``self.process`` is allauth's pending code by the time input is read."""
@@ -24,6 +35,7 @@ class CountedCodeMixin(APIView):
     code_purpose: str
     code_field = "code"
     process: Any
+    _taken: CodeAttempts | None = None
 
     def _attempts(self) -> CodeAttempts:
         return CodeAttempts(self.code_purpose, self.process.state["email"])
@@ -32,6 +44,7 @@ class CountedCodeMixin(APIView):
         attempts = self._attempts()
         if not attempts.take():
             return attempts.response(self.request)
+        self._taken = attempts
         refusal = super().handle_input(data)
         if refusal is None:
             attempts.give_back()
@@ -41,8 +54,9 @@ class CountedCodeMixin(APIView):
         self,
         input: inputs.Input,  # noqa: A002
     ) -> ErrorResponse:
-        if input.has_error(self.code_field, "required"):
-            self._attempts().give_back()
+        if _not_a_wrong_code(input, self.code_field):
+            assert self._taken is not None
+            self._taken.give_back()
             return APIView.handle_invalid_input(self, input)
         return super().handle_invalid_input(input)
 
@@ -51,6 +65,7 @@ class CountedCodePageMixin(FormView):
     code_purpose: str
     _process: Any
     _action: str
+    _taken: CodeAttempts | None = None
 
     def _attempts(self) -> CodeAttempts:
         return CodeAttempts(self.code_purpose, self._process.state["email"])
@@ -59,6 +74,7 @@ class CountedCodePageMixin(FormView):
         attempts = self._attempts()
         if self._action == "verify":
             refused = not attempts.take()
+            self._taken = attempts
         else:
             refused = self._action == "resend" and attempts.used_up()
         if refused:
@@ -67,12 +83,14 @@ class CountedCodePageMixin(FormView):
 
     def form_valid(self, form) -> HttpResponse:
         if self._action == "verify":
-            self._attempts().give_back()
+            assert self._taken is not None
+            self._taken.give_back()
         return super().form_valid(form)
 
     def form_invalid(self, form) -> HttpResponse:
-        if self._action == "verify" and form.has_error("code", "required"):
-            self._attempts().give_back()
+        if self._action == "verify" and _not_a_wrong_code(form, "code"):
+            assert self._taken is not None
+            self._taken.give_back()
             return FormView.form_invalid(self, form)
         return super().form_invalid(form)
 

@@ -38,7 +38,6 @@ from agent.actions.registry import Action
 from agent.enum import Tier
 from agent.staff import SCOPE_STAFF_PROMOTIONS_WRITE, role_has_permission
 from promotion.enum import PromotionTrigger
-from promotion.managers.promotion import publishable_code_q
 from promotion.models.code import PromotionCode
 from promotion.models.promotion import Promotion
 from promotion.offers import REDUCES_PRICE
@@ -260,7 +259,9 @@ def switching_on_effects(data: dict[str, Any]) -> list[StrOrPromise]:
         effects.append(_("It changes the prices shoppers see."))
     if (
         promotion.trigger == PromotionTrigger.CODE
-        and promotion.codes.filter(publishable_code_q()).exists()
+        and PromotionCode.objects.publishable()
+        .filter(promotion=promotion)
+        .exists()
     ):
         effects.append(
             _(

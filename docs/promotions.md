@@ -27,9 +27,10 @@ What a promotion does to the price a product page shows is in
 5. **An amount off the whole order never stands beside another order-wide discount**
    one of the two does not combine with. The lines it covers are its own, but for
    those a promotion on products or categories, or a buy-X-get-Y, holds.
-6. **A condition counts the whole cart**: a minimum amount, a minimum number of
-   pieces, the "buy" side of a buy-X-get-Y. A product that counts as bought keeps
-   its own discount.
+6. **A minimum amount counts the whole cart; a minimum number of pieces and the
+   "buy" side of a buy-X-get-Y count only the eligible units** (the promotion's
+   scope, after exclusions). All of them count lines that another promotion
+   holds, and a product that counts as bought keeps its own discount.
 7. **A code is used only when the cart costs less with it than without it.** One
    that holds no line, or that the cart is no cheaper with, is refused with
    `discount_code_combination_disallowed`, which does not block the order.

@@ -133,12 +133,15 @@ counts). `tests/unit/builder/test_real_catalogue.py` holds the pinned real
 catalogue to this: each `linkRefs` is exactly the settings its schema marks
 `x-builder-link`.
 
-The elements (`badge`, `separator`, `alert`, `avatar`) are blocks of kind
-`block` with no children and no parts, each starting at version 1, so no
-upgrade step is ported for them. A section places one by listing it in its
-`children.allowed`; a node of an element at the top level is `not_a_section`.
-Only `avatar` has `data`: `/src`, a media reference that renders empty when the
-asset is gone (so a publish refuses a missing one, like any reference).
+The elements (`badge`, `separator`, `alert`, `avatar` and the others the
+storefront generates from Nuxt UI) are blocks of kind `block`, each starting at
+version 1, so no upgrade step is ported for them. An `alert` takes up to three
+`button` children; `badge`, `separator` and `avatar` take none, and none of the
+four has a part. A section places an element by listing it in its
+`children.allowed`; a node of one at the top level is `not_a_section`. The four
+name a record only as a picture, `/src` of `avatar` and `/avatar/src` of the
+others: a media reference that renders empty when the asset is gone (so a
+publish refuses a missing one, like any reference).
 `tests/unit/builder/test_catalogue_elements.py` holds the pinned catalogues to
 this.
 
@@ -436,7 +439,7 @@ copies a code stores `{kind: "copyCode", promotion: <id>}`. `references._promoti
 says which offers may be named: live, a coupon (`trigger` CODE), below their
 total usage limit, with at least one code any shopper may be told
 (`PromotionQuerySet.with_public_code`). An offer whose only codes are personal,
-single-use, switched off or left by a deleted account is `reference_not_found`
+single-use, used up, switched off or left by a deleted account is `reference_not_found`
 at a publish, in a schedule when it is made and when it is due, and at the
 release of a stored version. Django never answers a code for a reference: the
 storefront reads it from the public offers list (`GET promotion`), which holds
@@ -610,7 +613,7 @@ surfaces that purge documents run last, so a page rendered in between never
 stores the data cache that is about to go. A promotion reaches the pages that
 name it, the offer lists and every page that shows a product. So does one that
 enters or leaves what shoppers are told of with no save: its window opens or
-closes, or its total usage limit is reached or freed
+closes, or its total or code usage limit is reached or freed
 (`promotion.offer_sync.listing_changed`). A canceled unpaid order gives its use
 back, and reaches a page only where the limit had been reached
 (`promotion.signals._had_reached`): below it nothing was hidden, and such orders

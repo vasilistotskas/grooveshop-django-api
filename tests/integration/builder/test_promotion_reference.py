@@ -87,6 +87,16 @@ def used_up() -> int:
     return pk
 
 
+def code_used_up() -> int:
+    promotion = PromotionFactory()
+    code = PromotionCodeFactory(promotion=promotion, usage_limit=2)
+    for _ in range(2):
+        PromotionRedemption.objects.create(
+            promotion=promotion, code=code, amount=Money(1, "EUR")
+        )
+    return promotion.pk
+
+
 def deleted() -> int:
     promotion = PromotionFactory()
     pk = promotion.pk
@@ -110,6 +120,7 @@ NOT_FOR_A_PAGE = {
         {}, starts_at=timezone.now() + timedelta(hours=1)
     ),
     "used up": used_up,
+    "code used up": code_used_up,
     "deleted": deleted,
 }
 

@@ -32,7 +32,7 @@ from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import OperationalError, transaction
-from django.db.models import Count, Q
+from django.db.models import Count, F, Min, Q
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -610,12 +610,27 @@ def leave_those_of_failed_rows(this: CatalogueImport) -> None:
 
 
 def try_again(this: CatalogueImport) -> None:
-    """Let the pictures that failed, and those a stop left, be fetched."""
+    """Let the pictures that failed, and those a stop left, be fetched.
+
+    Pictures whose site was busy before stay behind those not yet asked, so a
+    run of always-busy pictures does not spend the new round's pauses before
+    the good ones are reached. They keep one busy answer, no more, however many
+    the last round counted: with all of them this round would give up at the
+    first. When every picture left of a site has been busy, none does.
+    """
     left = this.pictures.all().left()
     CatalogueImportRow.objects.filter(pictures__in=left).update(
         pictures_wait=True
     )
+    for site, least in (
+        left.order_by().values_list("site").annotate(least=Min("busy"))
+    ):
+        if least:
+            this.pictures.filter(
+                pk__in=left.filter(site=site).values("pk")
+            ).update(busy=F("busy") - least)
+    this.pictures.filter(pk__in=left.values("pk"), busy__gt=1).update(busy=1)
     this.pictures.filter(pk__in=left.values("pk")).update(
-        state=CataloguePictureState.WAITING, tries=0, busy=0, why=""
+        state=CataloguePictureState.WAITING, tries=0, why=""
     )
     CatalogueImport.objects.filter(pk=this.pk).update(sites={})

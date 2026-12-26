@@ -60,6 +60,7 @@ def timing_out():
         "scan_iter",
         "info",
         "eval",
+        "hget",
     ):
         getattr(client, command).side_effect = RedisTimeoutError("timed out")
     client.pipeline.return_value.execute.side_effect = RedisTimeoutError(
@@ -146,6 +147,12 @@ class TestDecisionsAndAdminStillRaise:
             down.count_in_window("counter", 60)
         with pytest.raises((RedisConnectionError, RedisTimeoutError)):
             down.uncount("counter")
+        with pytest.raises((RedisConnectionError, RedisTimeoutError)):
+            down.take_in_window("counter", 60, limit=1)
+        with pytest.raises((RedisConnectionError, RedisTimeoutError)):
+            down.uncount_in_window("counter", "window")
+        with pytest.raises((RedisConnectionError, RedisTimeoutError)):
+            down.window_count("counter")
 
     def test_clear_raises(self, down):
         with pytest.raises((RedisConnectionError, RedisTimeoutError)):

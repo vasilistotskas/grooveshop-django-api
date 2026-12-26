@@ -79,6 +79,50 @@ class CustomCacheTestCase(TestCase):
         self.cache_instance.uncount(self.key)
         self.assertFalse(client.exists(name))
 
+    def test_take_in_window_tracks_window_and_warns_once(self):
+        client, name = self._raw()
+
+        count1, window1, over1 = self.cache_instance.take_in_window(
+            self.key, 60, limit=1
+        )
+        self.assertEqual((count1, over1), (1, False))
+        self.assertTrue(0 < client.ttl(name) <= 60)
+
+        count2, window2, over2 = self.cache_instance.take_in_window(
+            self.key, 60, limit=1
+        )
+        self.assertEqual((count2, window2, over2), (2, window1, True))
+
+        # Returning the first try does not make the next over-limit call warn
+        # a second time in the same window.
+        self.cache_instance.uncount_in_window(self.key, window1)
+        self.assertEqual(self.cache_instance.window_count(self.key), 1)
+        count3, window3, over3 = self.cache_instance.take_in_window(
+            self.key, 60, limit=1
+        )
+        self.assertEqual((count3, window3, over3), (2, window1, False))
+
+    def test_uncount_in_window_ignores_a_later_window_and_removes_at_zero(
+        self,
+    ):
+        client, name = self._raw()
+        _, first_window, _ = self.cache_instance.take_in_window(
+            self.key, 60, limit=2
+        )
+        # First window ends; a new window begins.
+        client.delete(name)
+        _, second_window, _ = self.cache_instance.take_in_window(
+            self.key, 60, limit=2
+        )
+        self.assertNotEqual(first_window, second_window)
+
+        self.cache_instance.uncount_in_window(self.key, first_window)
+        self.assertEqual(self.cache_instance.window_count(self.key), 1)
+
+        self.cache_instance.uncount_in_window(self.key, second_window)
+        self.assertEqual(self.cache_instance.window_count(self.key), 0)
+        self.assertFalse(client.exists(name))
+
     def test_cache_get(self):
         self.cache_instance.set(self.key, self.value)
         cached_value = self.cache_instance.get(self.key)

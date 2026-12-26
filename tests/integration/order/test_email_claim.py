@@ -25,9 +25,7 @@ A last try that never took it, same             1           sent
 The history note fails after the send           1           sent
 The mark cannot be written, once                1           sent
 The mark cannot be written, twice               1           the task's
-Marked by the previous release                  0           sent
-... and the retry of a task it had started      1           sent (the
-                                                            confirmation: 0)
+Already sent                                    0           sent
 ==============================================  ==========  ===================
 
 "Killed as the mail server took it" is the one case that sends twice, chosen
@@ -59,7 +57,6 @@ from factory.django import mute_signals
 from emails.models import EmailLog, EmailSuppression, EmailSwitch
 from emails.optout import address_hash
 from order.communications.email_claim import (
-    MARKS_NAME_THEIR_TASK,
     NOTE_OF_EMAIL,
     SENT,
     ConfirmationMark,
@@ -116,10 +113,7 @@ class Email:
         self.mark.write(Order.objects.get(pk=self.order.pk), state)
 
     def run(self, task_id: str = TASK, *, retries: int = 0, **options: Any):
-        """One try of the task, as a worker is handed it. A retry carries the
-        header this release queues it with."""
-        if retries:
-            options.setdefault("headers", {MARKS_NAME_THEIR_TASK: True})
+        """One try of the task, as a worker is handed it."""
         return self.task.apply(
             args=self.args,
             task_id=task_id,
@@ -566,6 +560,15 @@ class TestAnotherTask:
         assert _sent_to() == []
         assert email.state() == OTHER
 
+    def test_once_sent_no_task_sends_it_again(self, email):
+        email.set_state(SENT)
+
+        for retries in (0, 1, 3):
+            assert email.run(retries=retries) is True
+
+        assert _sent_to() == []
+        assert email.state() is SENT
+
     def test_a_retry_that_never_took_it_does_not_send_again(self, email):
         retry = self._fails_before_the_mark(email, Retry)
         assert email.state() is None
@@ -596,66 +599,8 @@ class TestAnotherTask:
             email.run()
         return caught.value
 
-
-#: The release before marked a confirmation only once it was sent.
-_MARKED_AS_TAKEN = pytest.mark.parametrize(
-    "email", [name for name in EMAILS if name != "confirmation"], indirect=True
-)
-
-
-class TestTheReleaseBefore:
-    """It wrote the same ``True`` (a refund's row without a task) as it took
-    the email, and checked it on a first try only."""
-
-    def test_its_mark_counts_as_sent(self, email):
-        email.set_state(SENT)
-
-        assert email.run() is True
-
-        assert _sent_to() == []
-        assert email.state() is SENT
-
-    def test_a_retry_of_this_release_stands_down_too(self, email):
-        retry = TestAnotherTask()._fails_before_the_mark(email, Retry)
-        email.set_state(SENT)
-
-        assert retry.sig.apply(throw=True).result is True
-
-        assert _sent_to() == []
-
-    @_MARKED_AS_TAKEN
-    def test_a_retry_it_queued_goes_on(self, email):
-        """Its mark is that task's own: standing down would lose every email
-        that was waiting for a retry as the release went out."""
-        email.set_state(SENT)
-
-        assert email.run(retries=1, headers=None) is True
-
-        assert _sent_to() == [ADDRESS]
-        assert email.state() is SENT
-
-    @_MARKED_AS_TAKEN
-    def test_a_retry_it_queued_gives_up(self, email):
-        email.set_state(SENT)
-
-        with patch(_TRANSPORT, side_effect=OSError("relay down")):
-            assert email.run(retries=3, headers=None) is False
-
-        assert email.state() is None
-
-    def test_a_retry_it_queued_of_a_sent_confirmation_stands_down(self, db):
-        """That one it marked only once it was sent."""
-        email = _confirmation()
-        mail.outbox.clear()
-        email.set_state(SENT)
-
-        assert email.run(retries=1, headers=None) is True
-
-        assert _sent_to() == []
-        assert email.state() is SENT
-
-    def test_its_marks_are_the_ones_read(self, db):
-        """The stored forms themselves, written as that release wrote them."""
+    def test_stored_sent_marks_are_read(self, db):
+        """The stored forms themselves."""
         order = _order(
             metadata={"shipping_notification_email_sent": True},
         )
@@ -674,16 +619,7 @@ class TestTheReleaseBefore:
         )
         assert RefundMark(refund.pk).read(order) is SENT
 
-    def test_it_stands_down_before_a_mark_of_this_one(self, db):
-        """It asks whether the key holds anything."""
-        email = _status()
-        email.set_state(TASK)
-
-        metadata = Order.objects.get(pk=email.order.pk).metadata
-
-        assert metadata["status_update_email_sent_DELIVERED"] == TASK
-
-    def test_it_does_not_read_a_taken_confirmation_as_sent(self, db):
+    def test_a_taken_confirmation_is_not_read_as_sent(self, db):
         email = _confirmation()
         email.set_state(TASK)
 

@@ -60,12 +60,6 @@ type MarkState = str | Literal[True] | None
 #: is written only once the email went out.
 CONFIRMATION_EMAIL_TASK_KEY = "confirmation_email_task"
 
-#: Header of a retry queued by a release whose marks hold a task's id. The
-#: release before them marked an email ``SENT`` as it took it, so a retry
-#: without the header finds its own mark in that form. It goes with the
-#: release after the one that brought it, when no such retry is left.
-MARKS_NAME_THEIR_TASK = "order_email_marks_name_their_task"
-
 #: The store's own choice not to send. Any other skip is about the address
 #: (none, or suppressed), which staff can correct and ask again.
 _TURNED_OFF = frozenset(
@@ -110,10 +104,6 @@ class EmailMark(ABC):
     #: Whether an email the store has turned off is marked ``SENT``, so that
     #: turning it on later sends nothing about the past.
     settles_when_turned_off = True
-
-    #: Whether the release before marks held a task's id marked this email
-    #: ``SENT`` as it took it. Goes with ``MARKS_NAME_THEIR_TASK``.
-    was_marked_as_taken = True
 
     def __init__(self, orders: QuerySet[Order], *, name: str) -> None:
         #: The one order the email is about.
@@ -209,13 +199,7 @@ class OrderMark(EmailMark):
 
     @override
     def taken_at(self, order: Order) -> datetime:
-        written = (order.metadata or {}).get(self.time_key)
-        if written is None:
-            # Taken by a release that wrote no time. Taking it saved the
-            # order, so it is no newer than the order's last save. Goes with
-            # ``MARKS_NAME_THEIR_TASK``.
-            return order.updated_at
-        return datetime.fromisoformat(written)
+        return datetime.fromisoformat((order.metadata or {})[self.time_key])
 
 
 class ConfirmationMark(OrderMark):
@@ -224,7 +208,6 @@ class ConfirmationMark(OrderMark):
     again, and is what is left when that send is given back."""
 
     settles_when_turned_off = False
-    was_marked_as_taken = False
 
     def __init__(self, order_id: int) -> None:
         super().__init__(CONFIRMATION_EMAIL_TASK_KEY, pk=order_id)
@@ -355,7 +338,7 @@ class EmailClaim:
             order = self._locked().get()
             state = self.mark.read(order)
             nobodys = state is None and not self.again
-            if not (nobodys or self._is_own(state)):
+            if not (nobodys or state == self.task_id):
                 logger.info(
                     "The %s is sent already, or another task is sending it",
                     self.about,
@@ -419,8 +402,7 @@ class EmailClaim:
             order = self._locked().first()
             if order is None:
                 return
-            state = self.mark.read(order)
-            if state is not None and self._is_own(state):
+            if self.mark.read(order) == self.task_id:
                 self.mark.take_back(order)
                 self._log_unsent(order, unsent)
 
@@ -496,24 +478,12 @@ class EmailClaim:
         not take the message; the task was called as a function) it is given
         back."""
         try:
-            raise self.task.retry(
-                headers={MARKS_NAME_THEIR_TASK: True}, **options
-            )
+            raise self.task.retry(**options)
         except Retry:
             raise
         except BaseException:
             self.give_back(Status.FAILED)
             raise
-
-    def _is_own(self, state: MarkState) -> bool:
-        if state is SENT:
-            return (
-                self.mark.was_marked_as_taken
-                and self.task.request.retries > 0
-                and MARKS_NAME_THEIR_TASK
-                not in (self.task.request.headers or {})
-            )
-        return state == self.task_id
 
     def _twice[T](self, write: Callable[[], T]) -> T:
         """*write*, tried once more when the database fails it (the wait for

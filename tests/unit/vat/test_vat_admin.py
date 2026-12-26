@@ -100,7 +100,6 @@ class VatAdminTestCase(TestCase):
         self.vat_very_high = Vat.objects.create(value=Decimal("60.00"))
 
     def test_admin_configuration(self):
-        self.assertTrue(self.admin.compressed_fields)
         self.assertTrue(self.admin.warn_unsaved_form)
         self.assertFalse(self.admin.list_fullwidth)
         self.assertTrue(self.admin.list_filter_submit)

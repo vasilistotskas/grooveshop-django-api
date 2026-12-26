@@ -138,6 +138,12 @@ class ProductAdmin(
         "variant_group_display",
         "created_display",
     )
+    card_columns = (
+        "product_info",
+        "pricing_info",
+        "stock_status",
+        "active",
+    )
     search_fields = [
         "id",
         "sku",

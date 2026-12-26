@@ -1,0 +1,115 @@
+{% load admin_cards admin_urls i18n unfold %}
+
+{% comment %}
+Unfold's list of records, which under its ``sm`` width is laid out as cards
+(``admin.cards`` and ``static/css/admin.css``). Diff it with Unfold's own on
+every django-unfold upgrade (tests/unit/admin/test_unfold_copies.py). Ours:
+
+- ``cards`` gives each header and cell its place on the card;
+- every part of the table says its role, which a changed ``display`` can drop;
+- the sort menu, because a card has no column header to press;
+- what opens a row's details is a button, with a name.
+{% endcomment %}
+
+{% if result_hidden_fields %}
+    <div class="hiddenfields">
+        {% for item in result_hidden_fields %}{{ item }}{% endfor %}
+    </div>
+{% endif %}
+
+{% if results %}
+    {% cards cl result_headers results as list %}
+
+    <div class="card-list {% if cl.search_fields or cl.has_filters %}rounded-default lg:rounded-t-none lg:rounded-b-default{% else %}lg:rounded-default{% endif %} overflow-x-auto scrollbar-default border border-base-200 shadow-xs dark:border-base-800 bg-white dark:bg-base-900">
+        {% if list.sortable %}
+            <details class="card-sort" x-data x-on:click.outside="$el.open = false" x-on:keydown.escape="$el.open = false">
+                <summary>
+                    <span class="material-symbols-outlined" aria-hidden="true">swap_vert</span>
+                    {% trans "Sort by" %}{% for header in list.sortable %}{% if header.sort_priority == 1 %}: {{ header.text|capfirst }}{% endif %}{% endfor %}
+                </summary>
+
+                <ul>
+                    {% for header in list.sortable %}
+                        <li>
+                            <a href="{{ header.url_primary }}"{% if header.sorted %} aria-current="true"{% endif %}>
+                                {{ header.text|capfirst }}
+                                {% if header.sorted %}
+                                    <span class="material-symbols-outlined" aria-hidden="true">{% if header.ascending %}arrow_downward{% else %}arrow_upward{% endif %}</span>
+                                    <span class="sr-only">{% if header.ascending %}{% trans "ascending" %}{% else %}{% trans "descending" %}{% endif %}</span>
+                                {% endif %}
+                            </a>
+
+                            {% if header.sorted %}
+                                <a href="{{ header.url_remove }}" class="card-sort-remove" title="{% translate "Remove from sorting" %}">
+                                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                                </a>
+                            {% endif %}
+                        </li>
+                    {% endfor %}
+                </ul>
+            </details>
+        {% endif %}
+
+        <table id="result_list" role="table" class="result-list border-spacing-none border-separate w-full" {% if cl.model_admin.ordering_field %}x-sort.ghost x-on:end="sortRecords" data-ordering-field="{{ cl.model_admin.ordering_field }}"{% endif %}>
+            {% include 'unfold/helpers/change_list_headers.html' with result_headers=list.headers %}
+
+            {% for row in list.rows %}
+                {% with result=row.result %}
+                <tbody role="rowgroup" class="relative {% cycle '' 'bg-base-50 dark:bg-white/[.02]' %}" x-data="{rowOpen: false}" {% if cl.model_admin.ordering_field %}x-sort:item{% endif %}>
+                    {% if result.form and result.form.non_field_errors %}
+                        <tr role="row">
+                            <td role="cell" class="text-start" colspan="{{ result|length }}">
+                                {{ result.form.non_field_errors }}
+                            </td>
+                        </tr>
+                    {% endif %}
+
+                    <tr role="row" class="data-row relative">
+                        {% if cl.model_admin.ordering_field %}
+                            <td role="cell" data-card="move" class="align-middle border-t border-base-200 font-normal px-2.5 py-2 relative text-start lg:ps-3 lg:pe-0 w-px dark:border-base-800" x-sort:handle>
+                                <div class="cursor-move {% cycle ' hover:bg-base-50 dark:hover:bg-base-800' 'hover:bg-base-100 dark:hover:bg-base-800' %} flex h-[36px] w-[36px] items-center justify-center -ms-1.5 -my-1 rounded-default select-none transition-colors">
+                                    <span class="material-symbols-outlined align-middle cursor-move">drag_indicator</span>
+                                </div>
+                            </td>
+                        {% endif %}
+
+                        {% if cl.model_admin.list_sections|length > 0 %}
+                            <td role="cell" data-card="open" class="align-middle border-t border-base-200 cursor-pointer font-normal px-2.5 py-2 relative text-start lg:ps-3 lg:pe-0 w-px dark:border-base-800">
+                                <div class="absolute bg-primary-600 bottom-0 start-0 -top-px w-0.5" x-show="rowOpen"></div>
+                                <button type="button" class="row-details" aria-label="{% trans "Details" %}" x-bind:aria-expanded="rowOpen" x-on:click="rowOpen = !rowOpen">
+                                    <span class="material-symbols-outlined select-none block! h-[18px] w-[18px] -rotate-90 transition-all rtl:rotate-90" aria-hidden="true" x-bind:class="{'rotate-0': rowOpen, 'rtl:rotate-90': !rowOpen}">
+                                        expand_more
+                                    </span>
+                                </button>
+                            </td>
+                        {% endif %}
+
+                        {% for cell in row.cells %}
+                            {{ cell }}
+                        {% endfor %}
+
+                        {% capture as actions silent %}{% include 'unfold/helpers/actions_row.html' with actions=actions_row instance_pk=result.instance.pk %}{% endcapture %}
+                        {{ actions|actions_cell }}
+                    </tr>
+
+                    {% if cl.model_admin.list_sections|length > 0 %}
+                        <tr role="row" class="mb-3 relative z-30" x-show="rowOpen">
+                            <td role="cell" colspan="100" class="bg-base-200/10 border-t border-base-200 relative p-3 shadow-inner dark:border-base-800">
+                                <div class="absolute bg-primary-600 -bottom-px start-0 -top-px w-0.5"></div>
+
+                                <div class="grid gap-3 {{ cl.model_admin.list_sections_classes }}">
+                                    {% for section in cl.model_admin.list_sections %}
+                                        {% render_section cl.model_admin.list_sections|index:forloop.counter0 result.instance %}
+                                    {% endfor %}
+                                </div>
+                            </td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+                {% endwith %}
+            {% endfor %}
+        </table>
+    </div>
+{% else %}
+    {% include 'unfold/helpers/empty_results.html' %}
+{% endif %}

@@ -1,0 +1,65 @@
+{% load i18n %}
+
+{% comment %}
+Unfold's strip of tabs. Those that do not fit go into the menu at its end
+(``tabNavigation`` in Unfold's app.js moves them). Ours: the menu closes after
+a choice and on Escape, and gives the focus it takes with it back to its button
+(a click outside has put the focus elsewhere); its rows grow with their text, and
+its button is one, with a name. ``static/css/admin.css`` keeps the button's place free.
+{% endcomment %}
+
+{% if inlines_list or tabs_list or datasets_list %}
+    <div class="flex flex-row grow">
+        <nav id="tabs-items" class="bg-base-100 flex flex-row font-medium gap-1 p-1 rounded-default text-important md:w-auto *:flex *:flex-row *:gap-1 *:font-medium *:whitespace-nowrap *:items-center *:px-2.5 *:py-[5px] *:rounded-default *:hover:bg-base-700/[.06] dark:bg-white/[.06] *:dark:hover:bg-white/[.06] [&>.active]:bg-white [&>.active]:shadow-xs [&>.active]:dark:bg-base-700 [&>.active]:hover:bg-white [&>.active]:dark:hover:bg-base-700">
+            {% for item in tabs_list %}
+                {% if item.has_permission %}
+                    <a href="{% if item.link_callback %}{{ item.link_callback }}{% else %}{{ item.link }}{% endif %}{% if item.inline %}#{{ item.inline|slugify }}{% endif %}" class="{% if item.active and not item.inline %}active{% endif %}" {% if item.inline %}x-on:click="activeTab = '{{ item.inline|slugify }}'" x-bind:class="{'active': activeTab == '{{ item.inline|slugify }}'}"{% endif %}>
+                        {{ item.title }}
+                    </a>
+                {% endif %}
+            {% endfor %}
+
+            {% if inlines_list or datasets_list %}
+                <a href="#general" x-on:click="activeTab = 'general'" x-bind:class="{'active': activeTab == 'general'}">
+                    {% trans "General" %}
+
+                    {% include "unfold/helpers/tab_error_count.html" with error_count=error_count %}
+                </a>
+
+                {% for inline in inlines_list %}
+                    <a href="#{{ inline.formset.prefix|slugify }}" x-on:click="activeTab = '{{ inline.formset.prefix|slugify }}'" x-bind:class="{'active': activeTab == '{{ inline.formset.prefix|slugify }}'}">
+                        {% if inline.formset.max_num == 1 %}
+                            {{ inline.opts.verbose_name|capfirst }}
+                        {% else %}
+                            {{ inline.opts.verbose_name_plural|capfirst }}
+                        {% endif %}
+
+                        {% include "unfold/helpers/inline_count.html" %}
+
+                        {% include "unfold/helpers/tab_error_count.html" with error_count=inline.error_count %}
+                    </a>
+                {% endfor %}
+
+                {% for dataset in datasets_list %}
+                    {% if dataset.tab %}
+                        <a href="#dataset-{{ dataset.model_name }}" x-on:click="activeTab = 'dataset-{{ dataset.model_name }}'" x-bind:class="{'active': activeTab == 'dataset-{{ dataset.model_name }}'}">
+                            {% if dataset.title %}
+                                {{ dataset.title }}
+                            {% else %}
+                                {{ dataset.model_verbose_name|capfirst }}
+                            {% endif %}
+                        </a>
+                    {% endif %}
+                {% endfor %}
+            {% endif %}
+        </nav>
+
+        <div class="hidden ms-2 relative" x-data="{ openTabsDropdown: false }" x-on:click.outside="openTabsDropdown = false" x-on:keydown.escape="if (openTabsDropdown) { openTabsDropdown = false; $refs.moreTabs.focus() }">
+            <button type="button" x-ref="moreTabs" class="group border border-base-200 flex cursor-pointer h-[38px] w-[38px] items-center justify-center rounded-default select-none dark:border-base-700" aria-label="{% trans "More tabs" %}" aria-controls="tabs-dropdown" x-bind:aria-expanded="openTabsDropdown" x-on:click="openTabsDropdown = !openTabsDropdown">
+                <span class="material-symbols-outlined text-base-400 group-hover:text-primary-600 dark:group-hover:text-primary-500" aria-hidden="true" x-bind:class="{'text-primary-600 dark:text-primary-500': openTabsDropdown}">more_horiz</span>
+            </button>
+
+            <nav id="tabs-dropdown" class="absolute bg-white border border-base-200 flex flex-col -me-px py-1 end-0 rounded-default shadow-lg top-10 w-52 z-50 dark:bg-base-800 dark:border-base-700 *:flex *:flex-row *:items-center *:mx-1 *:px-3 *:py-2 *:rounded-default *:text-start *:hover:bg-base-100 *:hover:text-base-700 *:dark:hover:bg-base-700 *:dark:hover:text-base-200" x-cloak x-show="openTabsDropdown" x-transition x-on:click="openTabsDropdown = false; if ($event.target.closest('a[x-on\\:click]')) $refs.moreTabs.focus()"></nav>
+        </div>
+    </div>
+{% endif %}

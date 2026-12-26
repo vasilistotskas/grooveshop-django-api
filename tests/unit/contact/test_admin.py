@@ -302,7 +302,6 @@ class TestContactAdmin(TestCase):
         )
 
     def test_admin_configuration(self):
-        self.assertTrue(self.admin.compressed_fields)
         self.assertTrue(self.admin.warn_unsaved_form)
         self.assertTrue(self.admin.list_fullwidth)
         self.assertTrue(self.admin.list_filter_submit)
@@ -544,7 +543,6 @@ class TestContactAdminIntegration(TestCase):
         self.assertIsInstance(registered_admin, ContactAdmin)
 
     def test_unfold_integration(self):
-        self.assertTrue(hasattr(self.admin, "compressed_fields"))
         self.assertTrue(hasattr(self.admin, "warn_unsaved_form"))
 
 

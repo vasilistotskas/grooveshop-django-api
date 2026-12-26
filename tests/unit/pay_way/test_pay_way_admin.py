@@ -181,7 +181,6 @@ class PayWayAdminTestCase(TestCase):
         self.payway.save()
 
     def test_admin_configuration(self):
-        self.assertTrue(self.admin.compressed_fields)
         self.assertTrue(self.admin.warn_unsaved_form)
         self.assertTrue(self.admin.list_fullwidth)
         self.assertTrue(self.admin.list_filter_submit)

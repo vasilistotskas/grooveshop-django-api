@@ -147,6 +147,12 @@ class NewsletterCampaignAdmin(BaseTranslatableAdmin):
         "delivered_display",
         "orders_display",
     ]
+    card_columns = (
+        "name_display",
+        "status",
+        "moment_display",
+        "sent_display",
+    )
     list_filter = ["status"]
     list_select_related = ["topic"]
     prefetch_translations = ("topic__translations",)

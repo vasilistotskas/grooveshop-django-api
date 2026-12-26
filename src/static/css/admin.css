@@ -45,13 +45,12 @@
   }
 }
 
-/* Unfold's save bar (and a list's page numbers) sticks to the bottom from its
-   ``lg`` width up, 65px tall. Without this, Tab scrolled the next field only
-   to the window's edge, under the bar. */
-@media (min-width: 1024px) {
-  html {
-    scroll-padding-bottom: 5rem;
-  }
+/* The save bar sticks to the bottom of the window (Unfold's from its ``lg``
+   width up, 65px tall, ours below it, further down), and so does the line of a
+   list's page numbers on a wide one. Without this, Tab scrolled the next field
+   only to the window's edge, under the bar. */
+html {
+  scroll-padding-bottom: 5rem;
 }
 
 /* The store settings by subject
@@ -247,4 +246,525 @@ fieldset.module {
     white-space: nowrap;
     width: auto;
   }
+}
+
+/* The last place of a strip of tabs is the button of the menu that takes those
+   that do not fit. Unfold measures the strip while that button is still hidden
+   and shows it afterwards, so the strip ended up to 46px past the page. Its
+   place is kept from the start. */
+#tabs-items + .hidden {
+  display: block;
+  visibility: hidden;
+}
+
+/* A list on a phone (Unfold's ``sm`` width is 640px): each row is a card. The
+   places come from ``admin.cards``, the markup from
+   admin/change_list_results.html, which also says every part's role. */
+.card-sort,
+.card-tick-all {
+  display: none;
+}
+
+/* What opens a row's details, at any width: 18px of picture, more to press. */
+.row-details {
+  cursor: pointer;
+  margin: -0.6875rem;
+  padding: 0.6875rem;
+}
+
+@media (max-width: 639.98px) {
+  .card-list {
+    overflow: visible;
+    position: relative;
+  }
+
+  /* Down to the cells of the list's own rows and no further: what a row opens
+     (``list_sections``) can hold a table of its own. */
+  .card-list > table,
+  .card-list > table > *,
+  .card-list > table > * > tr,
+  .card-list > table > * > tr > * {
+    display: block;
+  }
+
+  .card-list [data-card=""]:not(.errors) {
+    display: none;
+  }
+
+  /* A cell says the name of its column itself (``::before`` below), so of the
+     header row only the box that ticks every row stays. */
+  .card-list > table > thead:not(.card-bar),
+  .card-list > table > thead th:not([data-card="tick"]) {
+    display: none;
+  }
+
+  .card-list > table > thead {
+    padding-inline: 0.75rem;
+  }
+
+  /* The line above the cards: sort, and tick them all. */
+  .card-list .card-bar > tr {
+    align-items: center;
+    display: flex;
+    justify-content: end;
+    min-height: 3rem;
+  }
+
+  .card-list .card-bar th[data-card="tick"] {
+    padding: 0;
+    width: auto;
+  }
+
+  .card-bar label {
+    min-height: 2.75rem;
+  }
+
+  .card-tick-all {
+    display: inline;
+    font-weight: 500;
+  }
+
+  .card-sort {
+    display: block;
+    inset-inline-start: 0.75rem;
+    position: absolute;
+    top: 0.125rem;
+    z-index: 20;
+  }
+
+  .card-sort summary {
+    align-content: center;
+    cursor: pointer;
+    font-weight: 500;
+    list-style: none;
+    max-width: 48vw;
+    min-height: 2.75rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .card-sort summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .card-sort ul {
+    background: white;
+    border: 1px solid var(--color-base-200);
+    border-radius: var(--border-radius);
+    box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.15);
+    max-height: 60vh;
+    min-width: 14rem;
+    overflow-y: auto;
+    padding-block: 0.25rem;
+    position: absolute;
+  }
+
+  .dark .card-sort ul {
+    background: var(--color-base-800);
+    border-color: var(--color-base-700);
+  }
+
+  .card-sort li {
+    display: flex;
+  }
+
+  .card-sort li > a {
+    align-items: center;
+    display: flex;
+    flex-grow: 1;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding-inline: 0.75rem;
+  }
+
+  .card-sort li > a[aria-current] {
+    font-weight: 600;
+  }
+
+  .card-sort li > a.card-sort-remove {
+    flex-grow: 0;
+    justify-content: center;
+    min-width: 2.75rem;
+  }
+
+  /* The card: its title with the tick box at the end of the line, then up to
+     three lines, then what else the row has to press. */
+  .card-list > table > tbody {
+    border-top: 1px solid var(--color-base-200);
+    padding: 0.5rem 0.75rem;
+  }
+
+  .dark .card-list > table > tbody {
+    border-color: var(--color-base-800);
+  }
+
+  /* A ticked card is marked as a whole, not cell by cell. */
+  .card-list > table > tbody:has(.action-select:checked) {
+    background: color-mix(in oklch, var(--color-primary-500) 10%, transparent);
+  }
+
+  .card-list > table > tbody > .data-row,
+  .card-list > table > tbody > .data-row > * {
+    background: none !important;
+  }
+
+  .card-list > table > tbody > .data-row {
+    column-gap: 0.75rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+  }
+
+  .card-list > table > * > tr > :is(td, th) {
+    border: 0;
+    height: auto;
+    overflow-wrap: anywhere;
+    padding: 0.25rem 0;
+    text-align: start !important;
+    white-space: normal;
+    width: auto;
+  }
+
+  /* What a row opens scrolls inside the card: a table there is wider. */
+  .card-list > table > tbody > tr:not(.data-row) > td {
+    overflow-wrap: normal;
+    overflow-x: auto;
+    padding: 0.5rem;
+  }
+
+  .card-list tbody [data-card="title"] {
+    align-self: center;
+    font-weight: 600;
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* A title of two lines: the first is the name. */
+  .card-list tbody [data-card="title"] strong {
+    font-weight: 600;
+  }
+
+  .card-list tbody [data-card="title"] p {
+    font-weight: 400;
+  }
+
+  /* The whole line of the title opens the record. */
+  .card-list tbody [data-card="title"] > a {
+    align-content: center;
+    display: block;
+    min-height: 2.5rem;
+  }
+
+  .card-list tbody :is([data-card="move"], [data-card="open"]) {
+    align-self: center;
+  }
+
+  /* The line that marks an open row on the table's edge. */
+  .card-list tbody [data-card="open"] > div {
+    display: none;
+  }
+
+  /* The handle that a row is dragged by. */
+  .card-list tbody [data-card="move"] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .card-list tbody [data-card="open"] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+
+  .card-list tbody [data-card="tick"] {
+    align-content: center;
+    grid-column: 4;
+    grid-row: 1;
+  }
+
+  .card-list tbody [data-card="subtitle"] {
+    color: var(--color-font-subtle-light);
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-top: 0;
+  }
+
+  .dark .card-list tbody [data-card="subtitle"] {
+    color: var(--color-font-subtle-dark);
+  }
+
+  .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors) {
+    align-items: start;
+    column-gap: 0.75rem;
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    justify-items: start;
+  }
+
+  .card-list tbody [data-card="1"] {
+    grid-row: 3;
+  }
+
+  .card-list tbody [data-card="2"] {
+    grid-row: 4;
+  }
+
+  .card-list tbody [data-card="3"] {
+    grid-row: 5;
+  }
+
+  .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors)::before {
+    color: var(--color-font-subtle-light);
+    content: attr(data-label);
+  }
+
+  .dark .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors)::before {
+    color: var(--color-font-subtle-dark);
+  }
+
+  /* What a cell holds stands beside the name, each part under the one before. */
+  .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors) > * {
+    grid-column: 2;
+  }
+
+  .card-list > table > tbody > .data-row + .data-row {
+    padding-top: 0.5rem;
+  }
+
+  /* The circle of a picture or of initials stays round beside a long name. */
+  .card-list [data-card] .h-8 {
+    flex-shrink: 0;
+  }
+
+  .card-list [data-card] .whitespace-nowrap {
+    height: auto;
+    white-space: normal;
+  }
+
+  /* The row's actions: buttons with words get a line of their own; the menu
+     button alone stands at the end of the last line. */
+  .card-list .field-actions_holder {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .card-list .field-actions_holder:not(:has(a)) {
+    align-self: end;
+    grid-column: 4;
+    grid-row: 5;
+  }
+
+  .card-list .data-row:has(> .field-actions_holder:not(:has(a))) > [data-card="3"] {
+    grid-column: 1 / 4;
+  }
+}
+
+/* The save bar on a phone: Save alone stays at the bottom of the window, and
+   the row's other buttons come after it at the end of the form. The boxes
+   around them step aside so that Save sticks within the whole page, not within
+   its own row. */
+@media (max-width: 1023.98px) {
+  #submit-row,
+  #submit-row > div,
+  #submit-row > div > .flex {
+    display: contents;
+  }
+
+  #submit-row .backdrop-blur-xs {
+    display: none;
+  }
+
+  #submit-row > div > .flex > * {
+    margin: 0 1rem 0.75rem;
+    width: auto;
+  }
+
+  /* The bar is the button's own shadow: as wide as the margins around it. */
+  #submit-row [name="_save"] {
+    bottom: 0.75rem;
+    box-shadow:
+      0 0 0 0.75rem white,
+      0 0 0 calc(0.75rem + 1px) var(--color-base-200);
+    margin: 0.75rem 0.75rem 1rem;
+    min-height: 2.75rem;
+    position: sticky;
+    z-index: 40;
+  }
+
+  #submit-row [name="_save"] ~ * {
+    margin-top: 0.25rem;
+  }
+
+  .dark #submit-row [name="_save"] {
+    box-shadow:
+      0 0 0 0.75rem var(--color-base-900),
+      0 0 0 calc(0.75rem + 1px) var(--color-base-800);
+  }
+}
+
+/* The links of the header that say what they do in words: an icon alone where
+   the words push the page past the screen. */
+@media (max-width: 639.98px) {
+  .header-link-text {
+    clip-path: inset(50%);
+    height: 1px;
+    overflow: hidden;
+    position: absolute;
+    white-space: nowrap;
+    width: 1px;
+  }
+}
+
+/* At least 24px to press (WCAG 2.2, 2.5.8), where Unfold leaves 16 to 20: the
+   icons of the header, the tick boxes and switches, a link that stands alone
+   and the numbers of a list's pages. The padding of an icon goes into its own
+   negative margin, so nothing beside it moves. */
+#header-inner [x-on\:click="sidebarToggle()"],
+a.h-\[18px\] {
+  margin: -0.6875rem;
+  padding: 0.6875rem;
+}
+
+a.h-\[18px\] {
+  height: 2.5rem;
+}
+
+a.h-\[18px\].me-3 {
+  margin-inline-end: 0.0625rem;
+}
+
+@media (max-width: 1023.98px) {
+  /* ``zoom`` scales the mark inside the box, or the knob of a switch, with it. */
+  input[type="radio"].h-4,
+  input[type="checkbox"].h-4 {
+    zoom: 1.5;
+  }
+
+  input[type="checkbox"].h-5 {
+    zoom: 1.2;
+  }
+
+  #searchbar-submit {
+    margin: -0.625rem;
+    padding: 0.625rem;
+  }
+
+  #header-inner h1 a,
+  .toplinks a,
+  .showall,
+  .text-link {
+    display: inline-block;
+    padding-block: 0.25rem;
+  }
+
+  /* The numbers of a list's pages. */
+  a[x-on\:click\.prevent*="window.location.href"] {
+    margin: -0.5rem;
+    padding: 0.5rem;
+  }
+
+  /* The link to a field's file. */
+  form a.border-e.cursor-pointer {
+    padding-block: 0.375rem;
+  }
+}
+
+/* A list that is still a table, on a tablet, is no wider than it was. */
+@media (min-width: 640px) {
+  .card-list input:is([type="checkbox"], [type="radio"]) {
+    zoom: 1;
+  }
+}
+
+@media (max-width: 1023.98px) {
+  /* A field's name goes on to a second line instead of out of the screen. */
+  :is(.form-field, .form-checkbox, .form-row) label.whitespace-nowrap {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 639.98px) {
+  /* A row's own menu shows its texts whole. */
+  nav > a.max-h-\[30px\] {
+    max-height: none;
+  }
+
+  nav > a.max-h-\[30px\] > .truncate {
+    white-space: normal;
+  }
+
+  /* "Save" of a list edited in place goes under the page numbers when both do
+     not fit on one line. */
+  div:has(> div > [form="changelist-form"][name="_save"]) {
+    flex-wrap: wrap;
+    row-gap: 0.5rem;
+  }
+
+  /* The page's own title, whole: where it belongs is one press away in the
+     menu, and cut to a letter each the steps before it said nothing. */
+  #header-inner h1 > :has(~ .truncate) {
+    display: none;
+  }
+
+  /* A list's count of results under its title, not in its place. */
+  #header-inner h1 {
+    align-items: start;
+    flex-direction: column;
+  }
+
+  #header-inner h1 > * {
+    margin-inline: 0;
+    max-width: 100%;
+  }
+
+  .card-list [data-card] > a {
+    display: inline-block;
+    padding-block: 0.25rem;
+  }
+}
+
+/* Text of at least 4.5 to 1. parler draws the chosen language tab in its own
+   light blue (2.4 to 1), and on a dark page Unfold's links take a step of the
+   palette made for a light one (2.7 to 3.9). */
+div.parler-language-tabs {
+  border-color: var(--color-primary-600);
+}
+
+div.parler-language-tabs span.current {
+  background-color: var(--color-primary-600);
+  border-color: var(--color-primary-600);
+}
+
+/* The whole tab is its link. */
+.parler-language-tabs span > a:not(.deletelink) {
+  margin: -5px -15px;
+  padding: 5px 15px;
+}
+
+/* Django's own stylesheet gives this link its picture, and Unfold's admin does
+   not load it: "delete this translation" was an empty space 3px wide. */
+div.parler-language-tabs a.deletelink {
+  bottom: auto;
+  display: inline-block;
+  height: 1.5rem;
+  margin-block: -0.25rem;
+  position: static;
+  text-align: center;
+  vertical-align: middle;
+  width: 1.5rem;
+}
+
+div.parler-language-tabs a.deletelink::before {
+  content: "delete";
+  font: 18px / 1.5rem "Material Symbols Outlined";
+}
+
+.dark .dark\:text-primary-500,
+.dark .dark\:\[\&\>\.active\]\:text-primary-500 > .active,
+.dark .text-primary-600:not([class*="dark:text-"]) {
+  color: var(--color-primary-400);
+}
+
+.dark .text-base-500:not([class*="dark:text-"]) {
+  color: var(--color-font-subtle-dark);
 }

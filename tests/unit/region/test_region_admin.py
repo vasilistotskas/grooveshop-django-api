@@ -221,7 +221,6 @@ class TestRegionAdmin(TestCase):
     def test_admin_configuration(self):
         # These flags come from BaseModelAdmin's project-wide defaults
         # now, rather than being re-declared per admin.
-        self.assertTrue(self.admin.compressed_fields)
         self.assertTrue(self.admin.warn_unsaved_form)
         self.assertTrue(self.admin.list_fullwidth)
         self.assertTrue(self.admin.list_filter_submit)

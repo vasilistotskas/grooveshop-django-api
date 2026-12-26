@@ -191,7 +191,7 @@ def test_a_choice_is_named_by_its_name(client, product):
 def test_the_history_names_no_box_that_only_looks_edited(client, product):
     """An empty size posts its unit, and a text the editor wrote anew."""
     product.set_current_language("el")
-    product.description = "<p>Fish\u00a0&amp; chips</p>"
+    product.description = "<h2>Menu</h2><p>Fish\u00a0&amp; chips</p>"
     product.save()
     posts = _open(client, product)
 
@@ -199,13 +199,28 @@ def test_the_history_names_no_box_that_only_looks_edited(client, product):
         client,
         product,
         posts,
-        description="<p>Fish&nbsp;&amp; chips</p>",
+        description="<h2>Menu</h2>\r\n<p>Fish&nbsp;&amp; chips</p>",
         gtin="4006381333931",
     )
 
     assert response.status_code == 302
     entry = LogEntry.objects.filter(object_id=str(product.pk)).latest("pk")
     assert entry.get_change_message() == "Changed GTIN."
+
+
+def test_a_space_typed_in_a_sentence_is_an_edit(client, product):
+    product.set_current_language("el")
+    product.description = "<p>Fish andchips</p>"
+    product.save()
+    posts = _open(client, product)
+
+    response = _save(
+        client, product, posts, description="<p>Fish and chips</p>"
+    )
+
+    assert response.status_code == 302
+    entry = LogEntry.objects.filter(object_id=str(product.pk)).latest("pk")
+    assert entry.get_change_message() == "Changed Description."
 
 
 # --- Texts ----------------------------------------------------------------
@@ -220,9 +235,9 @@ def test_a_long_text_is_shown_whole_to_copy_from(client, product):
 
     response = _save(client, product, posts, seo_description=typed)
 
-    message, wrote = _errors(response)["seo_description"]
-    assert message == str(TEXT_MOVED)
-    assert typed.strip() in wrote
+    [refusal] = _errors(response)["seo_description"]
+    assert refusal.startswith(str(TEXT_MOVED))
+    assert typed.strip() in refusal
     assert browser_posts(response)["seo_description"] == ["Hers"]
 
 
@@ -241,23 +256,26 @@ def test_a_rich_text_is_shown_back_without_what_a_page_may_not_run(
         description='<p onclick="x()">Mine</p><script>x()</script>',
     )
 
-    _message, wrote = _errors(response)["description"]
-    assert "<p>Mine</p>" in wrote
-    assert "x()" not in wrote
+    [refusal] = _errors(response)["description"]
+    assert "<p>Mine</p>" in refusal
+    assert "x()" not in refusal
+    assert "<p>Mine</p>" in response.content.decode()
     assert browser_posts(response)["description"] == ["<p>Hers</p>"]
 
 
 def test_a_plain_text_is_shown_back_escaped(client, product):
     posts = _open(client, product)
     product.set_current_language("el")
-    product.seo_title = "Hers"
+    product.seo_description = "Hers"
     product.save()
 
     response = _save(
-        client, product, posts, seo_title="<script>x()</script>" + "a" * 40
+        client, product, posts, seo_description="<b>x</b> " + "a" * 200
     )
 
-    assert "<script>x()" not in response.content.decode()
+    page = response.content.decode()
+    assert "&lt;b&gt;x&lt;/b&gt; aaa" in page
+    assert "<b>x</b>" not in page
 
 
 # --- Several choices, and rows ----------------------------------------------

@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import functools
 import json
+import re
 from collections.abc import Iterable, Iterator
 from typing import Any
 
@@ -51,6 +52,7 @@ from tinymce.widgets import TinyMCE
 from unfold.contrib.forms.widgets import ArrayWidget
 
 from core.fields.rich_text import stored_rich_text
+from core.utils.html_text import BLOCKS
 from core.utils.sanitize import sanitize_html
 
 #: What a box posts: the values under each of its names.
@@ -59,6 +61,12 @@ type Posted = dict[str, list[str]]
 #: A value up to this long is quoted in the message. A longer one that
 #: somebody typed is drawn below it, whole, to copy from.
 QUOTED = 100
+
+_TABLE_PARTS = {"col", "colgroup", "tbody", "td", "tfoot", "th", "thead"}
+#: White space that a page does not show.
+_AROUND_A_BLOCK = re.compile(
+    rf" ?(</?(?:{'|'.join(sorted(BLOCKS | _TABLE_PARTS))})\b[^>]*>) ?"
+)
 
 MOVED = _(
     "Nothing is saved yet. You wrote “%(typed)s”, but this changed to "
@@ -270,9 +278,9 @@ class OlderPageForm(forms.BaseModelForm):
         wrote, holds = _in_words(bound, typed), _in_words(bound, now)
         messages: list[Any]
         if _is_rich(bound.field):
-            messages = [TEXT_MOVED, _to_copy(rich=sanitize_html(wrote))]
+            messages = [_to_copy(rich=sanitize_html(wrote))]
         elif len(wrote) > QUOTED or len(holds) > QUOTED:
-            messages = [TEXT_MOVED, _to_copy(text=wrote)]
+            messages = [_to_copy(text=wrote)]
         else:
             message = NOT_KNOWN if self._says is None else MOVED
             messages = [message % {"typed": wrote, "now": holds}]
@@ -350,8 +358,10 @@ def _digest(field: forms.Field, posted: Posted) -> str:
 
 def _plain(field: forms.Field, value: str) -> str:
     if _is_rich(field):
-        # The editor writes the markup anew as the page opens.
-        return " ".join(sanitize_html(value).split())
+        # The editor writes the markup anew as the page opens: its spaces,
+        # and a line for each block.
+        text = " ".join(sanitize_html(value).replace("&nbsp;", " ").split())
+        return _AROUND_A_BLOCK.sub(r"\1", text)
     if isinstance(field, forms.JSONField):
         # So does the form that edits a JSON value by its schema.
         try:
@@ -403,4 +413,6 @@ def _names(field: forms.ModelChoiceField, values: list[str]) -> list[str]:
 
 
 def _to_copy(**wrote: str) -> str:
-    return render_to_string("admin/older_page/you_wrote.html", wrote)
+    return render_to_string(
+        "admin/older_page/you_wrote.html", {"message": TEXT_MOVED, **wrote}
+    )

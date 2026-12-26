@@ -142,7 +142,7 @@ def _assert_refused(response, body: str, now: str) -> None:
     assert {
         name: [error.code for error in errors]
         for name, errors in form.errors.as_data().items()
-    } == {"body": ["moved", "moved"]}
+    } == {"body": ["moved"]}
     assert form["body"].value() == now
     html = response.content.decode()
     assert _in_greek(TEXT_MOVED) in html

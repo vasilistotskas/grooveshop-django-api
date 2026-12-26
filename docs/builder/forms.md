@@ -18,7 +18,9 @@ Everything else about a field (its look, its icon, `placeholder`, `step`,
 `description`) is the storefront's alone: Django neither reads nor checks it.
 `tests/unit/builder/test_forms_contract.py` holds the pinned catalogues to this
 table from the moment they have a `form`; `CONTRACT` in
-`tests/utils/builder_forms.py` is the same table as data.
+`tests/utils/builder_forms.py` is the same table as data. The storefront may offer
+fewer fields and fewer settings than these: only `name`, `purpose`, `label` and
+`required` have to be there. One it does offer keeps its name and its type.
 
 | Block | Setting | Meaning |
 |---|---|---|
@@ -34,7 +36,9 @@ table from the moment they have a `form`; `CONTRACT` in
 A block's own `disabled` (hidden in the editor, beside `settings`) hides it and
 all it holds, as everywhere. A field may sit at any depth below its form (in
 columns, in a card); a field outside a form, or a form inside a form, is for the
-catalogue's `children.allowed` to refuse.
+catalogue's `children.allowed` to refuse. A block that needs a store feature
+(`feature`) must not be able to hold a form, at any depth: the storefront would take
+the form off the page with its section, and Django would go on taking its answers.
 
 | Field block | Settings that are its rule | An answer (JSON) |
 |---|---|---|
@@ -60,8 +64,9 @@ Django takes when the setting is absent; keep it equal to the component's defaul
 A field left empty may be left out, or be `null`, `""` or `[]`. `minlength` and
 `maxlength` count as the browser does (an emoji is two).
 
-**Not enforced:** `step`, and the `duplicate` of the tags. They help while filling
-in; an answer off the step is still an answer. **A store cannot write its own
+**Not enforced:** `step`, the `duplicate` of the tags, and a rule of the storefront's
+own such as `fromToday`. They help while filling in; an answer that misses one is
+still an answer. **A store cannot write its own
 pattern**: a regular expression from a page would run on our server against a
 text from a stranger.
 
@@ -77,8 +82,9 @@ A draft saves whatever the state of its form. A publish, a check of one, a
 schedule and the publish of a stored version refuse it (`form_issues`), each
 problem at the setting's own pointer: `form_name_missing`, `form_purpose_missing`,
 `form_without_fields`, `field_label_missing`, `field_choices_missing`,
-`choice_label_missing`, `field_limits_contradict` (the lowest above the highest)
-and `field_not_supported`. A label missing in another language falls back to the
+`choice_label_missing`, `field_limits_contradict` (the lowest above the highest),
+`field_limit_invalid` (a `minValue` or `maxValue` that is no real date or time, such as
+31 February, which a pattern lets through) and `field_not_supported`. A label missing in another language falls back to the
 default language's, as all content does.
 
 **The purpose is always needed,** not only where a form asks for personal data:
@@ -128,12 +134,15 @@ for this form of version 7 of `page:quote`:
 }
 ```
 
-- `answerId`: a UUID the page makes when the form is opened and keeps until it is
-  told `201`; then a new one. The same one twice is one answer, answered the same.
+- `answerId`: a UUID for one set of answers. The page keeps it for as long as it sends
+  the same answers and has not been told `201`; answers changed since go under a new
+  one. The same one twice is one answer: the second is told `201` too, **and what it
+  says is not read**, so a correction under the old id would be lost.
 - `document`, `version`: `key` and `version` of the document the form is drawn
   from, as `GET builder/published/<page>` gives them (a form in a footer names
   `group:footer`). A preview has version 0 and can send nothing.
-- `form` and the keys of `values`: ids of blocks. They travel as written, here and
+- `form` and the keys of `values`: ids of blocks (letters, digits, `_` and `-`, at most
+  64; a key of another shape is refused at `values` itself). They travel as written, here and
   in a refusal, never camel-cased.
 - `path`: the page's path alone, so that the answer to a form on every product's
   page says which product. No query: it can hold a key.
@@ -155,17 +164,50 @@ phone number, an address, a date), `min_length`, `max_length`, `min_value`,
 
 | Status, `code` | When | What the page does |
 |---|---|---|
+| 401 | the sign-in sent with it has expired; the answer was not read | sends it again without the sign-in |
 | 404 `form_not_found` | no release ever showed this form | says so |
 | 409 `form_changed` | the version was replaced more than `FORM_ANSWER_OLD_VERSION_HOURS` (24) ago | loads the page again and keeps what was typed |
-| 409 `form_closed` | the form is `disabled` | says so |
-| 413 `answer_too_large` | over `FORM_ANSWER_MAX_BYTES` (64 KB) as it is kept | asks for less |
-| 429 `throttled` | one visitor sent more than 10 in a minute, or all together 200 to this form in an hour | waits `Retry-After` |
-| 503 `form_answers_full` | the store keeps `FORM_ANSWERS_MAX_KEPT` (50,000) | points to the contact page |
+| 409 `form_closed` | the form is switched off, in the version named or in the page as it is now | says so |
+| 413 `answer_too_large` | over `FORM_ANSWER_MAX_BYTES` (64 KB) as it is kept, or a request over twice that | asks for less |
+| 429 `throttled` | a budget of the hour or the minute is used up (below) | waits `Retry-After` |
+| 503 `form_answers_full` | the store keeps all it may (below) | points to the contact page |
 
 **A page published again while the form was open.** The answer is checked against
-the version the visitor was shown, for 24 hours after a release replaced it. A
-corrected comma must not cost a visitor what they typed, and a form the store took
-down must stop.
+the version the visitor was shown, for 24 hours after a release replaced it: a
+corrected comma must not cost a visitor what they typed. **A form the store switches
+off stops at once**, for pages opened before too: when the page as it is now holds the
+form `disabled` or hidden (it, or what it sits in). That is the store's brake. A form
+that is deleted, or a page that is, still takes the answers of old pages for those 24
+hours, since it may have been made anew.
+
+## Budgets
+
+Nobody's answers use up what is another's: not a visitor's the form's, not spam's a
+real answer's.
+
+| Budget | Whose | How many |
+|---|---|---|
+| `form_answer` | one visitor, over all forms | 10 a minute |
+| `form_answer_hour` | the same | 40 an hour, a fifth of a form's |
+| `FORM_ANSWERS_PER_FORM_PER_HOUR` | one form, from everybody | 200 |
+| `FORM_ANSWERS_MAX_KEPT` | the store | 50,000 kept |
+| `FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR` | one form's suspected spam | 50 |
+| `FORM_ANSWERS_MAX_SPAM_KEPT` | the store's suspected spam | 5,000 kept |
+
+A visitor is `client_ip_or_peer` ([`client-ip.md`](../client-ip.md)), an IPv6 one by
+its /64; a refused answer counts too. What is full, and who is stopped by it
+(`tests/integration/forms/test_budgets.py` is this table):
+
+| Full | An answer | One held as spam |
+|---|---|---|
+| nothing | 201 | 201 |
+| the form's hour | 429 | 201 |
+| the form's hour of spam | 201 | 429 |
+| another form's hour | 201 | 201 |
+| what the store keeps | 503 | 201 |
+| what it keeps of spam | 201 | 503 |
+| this visitor's own | 429 | 429 |
+| another visitor's own | 201 | 201 |
 
 ## What is kept
 

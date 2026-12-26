@@ -12879,6 +12879,9 @@ msgstr "Not a valid %(kind)s reference."
 msgid "Not a valid document key."
 msgstr "Not a valid document key."
 
+msgid "Not a valid id of a field."
+msgstr "Not a valid id of a field."
+
 msgid "Not a valid id."
 msgstr "Not a valid id."
 
@@ -17426,8 +17429,8 @@ msgstr "Say how the cash was paid back (a bank transfer id, for example): part o
 msgid "Say how the cash was paid back: this refund returns money collected on delivery."
 msgstr "Say how the cash was paid back: this refund returns money collected on delivery."
 
-msgid "Say what the answers are for: the law asks that visitors are told before they send them."
-msgstr "Say what the answers are for: the law asks that visitors are told before they send them."
+msgid "Say what the answers are for: the law requires visitors to know it before they send them."
+msgstr "Say what the answers are for: the law requires visitors to know it before they send them."
 
 msgid "Say whether the goods came back, so the receipt is credited"
 msgstr "Say whether the goods came back, so the receipt is credited"
@@ -22595,6 +22598,9 @@ msgstr "This is less than one percent. For 15 percent write 15."
 
 msgid "This is longer than an Excel cell can hold. Change it on the product's page."
 msgstr "This is longer than an Excel cell can hold. Change it on the product's page."
+
+msgid "This is no date or time a visitor could choose."
+msgstr "This is no date or time a visitor could choose."
 
 msgid "This is not a list of blocks."
 msgstr "This is not a list of blocks."

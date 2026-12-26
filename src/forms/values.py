@@ -20,6 +20,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator, validate_email
+from django.utils import formats
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 
@@ -49,6 +50,9 @@ _CONTROL = re.compile(r"[\x01-\x08\x0b-\x1f\x7f]")
 _WHITESPACE = re.compile(r"\s+")
 
 _is_url = URLValidator(schemes=["http", "https"])
+
+#: How a limit of an ISO text of this length is written for the visitor.
+_DATE_FORMATS = {10: "DATE_FORMAT", 7: "YEAR_MONTH_FORMAT"}
 
 #: How much of an ISO date a calendar of months or of years asks for.
 _CALENDAR_PRECISION = {"month": 7, "year": 4}
@@ -149,23 +153,29 @@ def _yes_or_no(field: Field, raw: Any) -> bool:
 
 
 def _number_between(raw: Any, least: float, most: float) -> int | float:
+    # An integer is compared as it is: one of 400 digits fits no float.
     if (
         isinstance(raw, bool)
         or not isinstance(raw, int | float)
-        or not math.isfinite(raw)
+        or (isinstance(raw, float) and not math.isfinite(raw))
     ):
         raise _invalid(_("Enter a number."))
     if raw < least:
         raise Refused(
             "min_value",
-            _("Enter a number from %(limit)s up.") % {"limit": f"{least:g}"},
+            _("Enter a number from %(limit)s up.") % {"limit": _as_read(least)},
         )
     if raw > most:
         raise Refused(
             "max_value",
-            _("Enter a number up to %(limit)s.") % {"limit": f"{most:g}"},
+            _("Enter a number up to %(limit)s.") % {"limit": _as_read(most)},
         )
     return raw
+
+
+def _as_read(number: float) -> str:
+    """1500000 as the visitor writes it: 1.500.000 in Greek."""
+    return formats.number_format(number, force_grouping=True)
 
 
 def _number(field: Field, raw: Any) -> int | float:
@@ -230,17 +240,31 @@ def _choice(field: Field, raw: Any) -> str | list[str]:
 def _between(value: str, field: Field, precision: int) -> str:
     """*value*, an ISO date or time, inside the field's ``minValue`` and
     ``maxValue``: ISO texts sort as what they name."""
-    least = str(field.settings.get("minValue") or "")[:precision]
-    most = str(field.settings.get("maxValue") or "")[:precision]
-    if least and value[:precision] < least:
+    least = str(field.settings.get("minValue") or "")
+    most = str(field.settings.get("maxValue") or "")
+    if least and value[:precision] < least[:precision]:
         raise Refused(
-            "min_value", _("Choose %(limit)s or later.") % {"limit": least}
+            "min_value",
+            _("Choose %(limit)s or later.")
+            % {"limit": _limit_as_read(least, precision)},
         )
-    if most and value[:precision] > most:
+    if most and value[:precision] > most[:precision]:
         raise Refused(
-            "max_value", _("Choose %(limit)s or earlier.") % {"limit": most}
+            "max_value",
+            _("Choose %(limit)s or earlier.")
+            % {"limit": _limit_as_read(most, precision)},
         )
     return value
+
+
+def _limit_as_read(limit: str, precision: int) -> str:
+    """A limit as the visitor's language writes it; a time and a year stay as
+    they are. A release holds it to a real one
+    (``builder.forms.form_issues``)."""
+    name = _DATE_FORMATS.get(precision)
+    if name is None:
+        return limit[:precision]
+    return formats.date_format(date.fromisoformat(limit), name)
 
 
 def _range_or_one(

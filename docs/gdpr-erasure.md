@@ -115,8 +115,9 @@ week after it was written.
 `form_answers` lists what the subject answered to the forms a store makes in the
 page builder ([`docs/builder/forms.md`](builder/forms.md)): the answers sent signed in,
 and those of a visitor whose form had an email field that holds one of the
-account's verified addresses (`subject_form_answers`). Each question is given as
-it was asked. The erasure deletes the same rows. An answer without an email field
+account's verified addresses (`src/forms/privacy.py`). Each question is given as
+it was asked. The erasure deletes the same rows; a plain delete of the account in the
+admin only takes the link to it off them. An answer without an email field
 sent by someone not signed in names nobody the platform can find: the store
 deletes it by hand, and its retention period ends it.
 

@@ -301,10 +301,17 @@ FORM_ANSWERS_PER_FORM_PER_HOUR = int(
     getenv("FORM_ANSWERS_PER_FORM_PER_HOUR", "200")
 )
 FORM_ANSWERS_MAX_KEPT = int(getenv("FORM_ANSWERS_MAX_KEPT", "50000"))
+# The same two for answers held as suspected spam: they never take the place
+# of a real one.
+FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR = int(
+    getenv("FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR", "50")
+)
+FORM_ANSWERS_MAX_SPAM_KEPT = int(getenv("FORM_ANSWERS_MAX_SPAM_KEPT", "5000"))
 # How many emails about answers a store gets within an hour; the last one says
 # that the next answers wait in the admin.
 FORM_ANSWER_EMAILS_PER_HOUR = int(getenv("FORM_ANSWER_EMAILS_PER_HOUR", "20"))
-# The size of one answer as it is kept, its labels included.
+# The size of one answer as it is kept, its labels included; a request may be
+# twice that.
 FORM_ANSWER_MAX_BYTES = int(getenv("FORM_ANSWER_MAX_BYTES", str(64 * 1024)))
 # Named saves kept per document that no release points at; older ones go.
 BUILDER_UNRELEASED_CHECKPOINTS_KEPT = int(

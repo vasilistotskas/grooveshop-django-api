@@ -4,7 +4,13 @@ from __future__ import annotations
 
 import pytest
 
-from builder.forms import FIELDS, Choice, find_form, form_issues
+from builder.forms import (
+    FIELDS,
+    Choice,
+    find_form,
+    form_issues,
+    is_switched_off,
+)
 from tests.utils.builder import document
 from tests.utils.builder_forms import form, form_page, node, options
 from tests.utils.builder_validation import codes
@@ -164,6 +170,23 @@ class TestWhatStopsARelease:
             f"{FIELD}/settings/{name}": "field_limits_contradict"
         }
 
+    @pytest.mark.parametrize(
+        ("field_type", "limit"),
+        [
+            ("input_date", "2027-02-31"),
+            ("input_date", "20270201"),
+            ("calendar", "tomorrow"),
+            ("input_time", "9:00"),
+            ("input_time", "24:00"),
+        ],
+    )
+    def test_a_limit_is_a_real_date_or_time(self, field_type, limit):
+        page = one_field(node(field_type, label="When", minValue=limit))
+
+        assert codes(form_issues(page)) == {
+            f"{FIELD}/settings/minValue": "field_limit_invalid"
+        }
+
     def test_a_form_takes_no_files(self):
         page = one_field(node("file_upload", label="Drawing"))
 
@@ -176,3 +199,28 @@ class TestWhatStopsARelease:
         blocks["blockOrder"].append("g")
 
         assert form_issues(page) == []
+
+
+class TestSwitchedOff:
+    @pytest.mark.parametrize("hides", ["the form", "its section"])
+    def test_a_hidden_form_is(self, hides):
+        page = one_field(node("input", label="Name"))
+        section = page["sections"]["free_1"]
+        hidden = section["blocks"]["form_1"] if hides == "the form" else section
+        hidden["disabled"] = True
+
+        assert is_switched_off(page, "form_1") is True
+
+    def test_a_form_that_takes_no_answers_is(self):
+        page = one_field(node("input", label="Name"), disabled=True)
+
+        assert is_switched_off(page, "form_1") is True
+
+    @pytest.mark.parametrize("form_id", ["form_1", "form_2", "f"])
+    def test_one_that_shows_or_is_not_there_is_not(self, form_id):
+        page = one_field(node("input", label="Name", disabled=True))
+
+        assert is_switched_off(page, form_id) is False
+
+    def test_a_page_that_is_gone_says_nothing(self):
+        assert is_switched_off(None, "form_1") is False

@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from django.utils import translation
 
 from builder.forms import FIELDS, find_form
 from forms.values import Refused, check
@@ -132,6 +133,10 @@ def test_what_is_kept(field_type, settings, sent, kept):
         ("input_number", {}, True, "invalid"),
         ("input_number", {}, float("nan"), "invalid"),
         ("input_number", {}, 10**13, "max_value"),
+        ("input_number", {}, 10**400, "max_value"),
+        ("input_number", {"max": 2.5}, 10**400, "max_value"),
+        ("slider", {}, -(10**400), "min_value"),
+        ("input_rating", {}, 10**400, "max_value"),
         ("input_number", {"min": 0}, -1, "min_value"),
         ("slider", {"max": 0}, 1, "max_value"),
         ("input_rating", {}, 6, "max_value"),
@@ -204,3 +209,60 @@ def test_a_field_left_as_it_was_is_empty(field_type, sent):
         check(field(field_type, required=True), sent)
 
     assert refused.value.code == "required"
+
+
+@pytest.mark.parametrize(
+    ("field_type", "settings", "sent", "greek", "english"),
+    [
+        (
+            "input_number",
+            {"max": 1500000},
+            1500001,
+            "Γράψτε έναν αριθμό έως 1.500.000.",
+            "Enter a number up to 1,500,000.",
+        ),
+        (
+            "input_number",
+            {"min": 0.5},
+            0,
+            "Γράψτε έναν αριθμό από 0,5 και πάνω.",
+            "Enter a number from 0.5 up.",
+        ),
+        (
+            "input_date",
+            {"minValue": "2027-03-05"},
+            "2027-03-04",
+            "Επιλέξτε 05/03/2027 ή αργότερα.",
+            "Choose March 5, 2027 or later.",
+        ),
+        (
+            "calendar",
+            {"type": "month", "maxValue": "2027-03-05"},
+            "2027-04-01",
+            "Επιλέξτε Μάρτιος 2027 ή νωρίτερα.",
+            "Choose March 2027 or earlier.",
+        ),
+        (
+            "calendar",
+            {"type": "year", "maxValue": "2027-03-05"},
+            "2028-01-01",
+            "Επιλέξτε 2027 ή νωρίτερα.",
+            "Choose 2027 or earlier.",
+        ),
+        (
+            "input_time",
+            {"minValue": "09:00"},
+            "08:00",
+            "Επιλέξτε 09:00 ή αργότερα.",
+            "Choose 09:00 or later.",
+        ),
+    ],
+)
+def test_a_limit_is_written_as_the_visitor_reads_it(
+    field_type, settings, sent, greek, english
+):
+    for language, sentence in (("el", greek), ("en", english)):
+        with translation.override(language), pytest.raises(Refused) as refused:
+            check(field(field_type, **settings), sent)
+
+        assert refused.value.message == sentence

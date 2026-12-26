@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+import io
+
+from django.conf import settings
 from django.utils.translation import gettext_lazy as _
 from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from djangorestframework_camel_case.render import CamelCaseJSONRenderer
@@ -13,11 +16,12 @@ from rest_framework.views import APIView
 from core.api.serializers import ErrorResponseSerializer
 from core.api.throttling import AnonIpRateThrottle, UserBudgetThrottle
 from forms import answering
+from forms.errors import AnswerTooLarge
 from forms.serializers import (
     FormAnswerSerializer,
     FormAnswerTakenSerializer,
 )
-from forms.throttles import FormAnswerThrottle
+from forms.throttles import FormAnswerHourThrottle, FormAnswerThrottle
 
 #: The keys below ``values`` are ids of blocks, the storefront's own, in the
 #: request and in the errors that name them: camel-casing would rewrite them.
@@ -25,7 +29,17 @@ _OPTIONS = {"ignore_fields": ("values",)}
 
 
 class FormAnswerParser(CamelCaseJSONParser):
+    """Refuses a body no answer of ours needs before it is read as JSON: what
+    is kept of one is bounded, and a request adds little to it."""
+
     json_underscoreize = _OPTIONS
+
+    def parse(self, stream, media_type=None, parser_context=None):
+        most = 2 * settings.FORM_ANSWER_MAX_BYTES
+        raw = stream.read(most + 1)
+        if len(raw) > most:
+            raise AnswerTooLarge()
+        return super().parse(io.BytesIO(raw), media_type, parser_context)
 
 
 class FormAnswerRenderer(CamelCaseJSONRenderer):
@@ -42,6 +56,7 @@ class FormAnswerView(APIView):
         AnonIpRateThrottle,
         UserBudgetThrottle,
         FormAnswerThrottle,
+        FormAnswerHourThrottle,
     ]
 
     @extend_schema(

@@ -4,7 +4,8 @@ The form is read from the page as it was RELEASED, in the version the answer
 names, never from what the browser says about it. A store that publishes its
 page again while a visitor is typing does not lose the answer: the version the
 visitor was shown is checked for ``FORM_ANSWER_OLD_VERSION_HOURS`` after it was
-replaced, and refused after that, since a form the store took down must stop.
+replaced, and refused after that. A form the store switches off stops at once,
+whatever version is open: that is its brake.
 """
 
 from __future__ import annotations
@@ -25,7 +26,7 @@ from django.utils.translation import gettext as _
 from rest_framework.exceptions import ErrorDetail, Throttled, ValidationError
 
 from builder import published
-from builder.forms import Form, find_form
+from builder.forms import Form, find_form, is_switched_off
 from core.cache_backend import BurstLogger
 from forms import values
 from forms.errors import (
@@ -44,13 +45,12 @@ logger = logging.getLogger(__name__)
 
 _form_flooded = BurstLogger(
     "Form %s of %s took %s answers within the hour and takes no more "
-    "(%s similar refusal(s) suppressed in the last %ss)",
-    level=logging.ERROR,
+    "(suspected spam: %s; %s similar refusal(s) suppressed in the last %ss)",
     target=logger,
 )
 _store_full = BurstLogger(
-    "Store %s keeps %s form answers and takes no more (%s similar "
-    "refusal(s) suppressed in the last %ss)",
+    "Store %s keeps %s form answers and takes no more (suspected spam: %s; "
+    "%s similar refusal(s) suppressed in the last %ss)",
     level=logging.ERROR,
     target=logger,
 )
@@ -84,15 +84,16 @@ def take(submission: Submission, user: UserAccount | None) -> None:
         return
     form = _released_form(submission)
     answers = _checked(form, submission.values)
-    if len(json.dumps(answers).encode()) > settings.FORM_ANSWER_MAX_BYTES:
+    size = len(json.dumps(answers, ensure_ascii=False).encode())
+    if size > settings.FORM_ANSWER_MAX_BYTES:
         raise AnswerTooLarge()
+    suspected_spam = submission.trapped or _has_many_links(answers)
     with transaction.atomic():
         _lock_answers()
         # The first press may have committed while this one waited.
         if _is_kept(submission):
             return
-        _refuse_a_flood(submission)
-        suspected_spam = submission.trapped or _has_many_links(answers)
+        _refuse_a_flood(submission, suspected_spam=suspected_spam)
         emails_left = 0 if suspected_spam else _emails_left()
         answer = FormAnswer.objects.create(
             answer_id=submission.answer_id,
@@ -130,13 +131,13 @@ def _released_form(submission: Submission) -> Form:
     )
     if released is None or form is None:
         raise FormNotFound()
+    if form.closed or is_switched_off(released.now, submission.form):
+        raise FormClosed()
     oldest = timezone.now() - timedelta(
         hours=settings.FORM_ANSWER_OLD_VERSION_HOURS
     )
     if released.replaced_at is not None and released.replaced_at < oldest:
         raise FormChanged()
-    if form.closed:
-        raise FormClosed()
     return form
 
 
@@ -183,27 +184,36 @@ def _lock_answers() -> None:
         )
 
 
-def _refuse_a_flood(submission: Submission) -> None:
-    """What the visitor's own budget (``forms.throttles``) cannot stop: many
-    visitors, or one with many addresses."""
+def _refuse_a_flood(submission: Submission, *, suspected_spam: bool) -> None:
+    """What a visitor's own budgets (``forms.throttles``) cannot stop: many
+    visitors, or one with many addresses. Suspected spam has budgets of its
+    own, so it never takes the place of an answer someone meant."""
+    per_hour, most_kept = (
+        (
+            settings.FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR,
+            settings.FORM_ANSWERS_MAX_SPAM_KEPT,
+        )
+        if suspected_spam
+        else (
+            settings.FORM_ANSWERS_PER_FORM_PER_HOUR,
+            settings.FORM_ANSWERS_MAX_KEPT,
+        )
+    )
     now = timezone.now()
-    recent = FormAnswer.objects.filter(
+    kept = FormAnswer.objects.filter(suspected_spam=suspected_spam)
+    recent = kept.filter(
         document_key=submission.document,
         form_id=submission.form,
         created_at__gt=now - _HOUR,
     ).order_by("created_at")
-    if recent.count() >= settings.FORM_ANSWERS_PER_FORM_PER_HOUR:
+    if recent.count() >= per_hour:
         _form_flooded.report(
-            submission.form,
-            submission.document,
-            settings.FORM_ANSWERS_PER_FORM_PER_HOUR,
+            submission.form, submission.document, per_hour, suspected_spam
         )
         oldest = recent.values_list("created_at", flat=True)[0]
         raise Throttled(wait=(oldest + _HOUR - now).total_seconds())
-    if FormAnswer.objects.count() >= settings.FORM_ANSWERS_MAX_KEPT:
-        _store_full.report(
-            db.connection.schema_name, settings.FORM_ANSWERS_MAX_KEPT
-        )
+    if kept.count() >= most_kept:
+        _store_full.report(db.connection.schema_name, most_kept, suspected_spam)
         raise AnswersFull()
 
 

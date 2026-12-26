@@ -636,7 +636,7 @@ class TestADeeperReductionAfterAnOffer:
 
 
 def test_an_offer_seen_only_as_the_reduction_starts_is_a_reference():
-    """A save ended it before any run recorded it."""
+    """Recorded by a clock a little ahead, it ends the moment it begins."""
     spells = [spell("100", -90, 0), spell("80", 0)]
 
     assert evaluate(spells, offers=[offer("90", 0, 0)]) == ReductionEpisode(

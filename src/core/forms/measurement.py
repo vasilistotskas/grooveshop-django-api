@@ -20,6 +20,9 @@ from core.measurement import get_measurement
 
 
 class MeasurementWidget(forms.MultiWidget):
+    # As every composite box of the admin (``BaseModelAdmin``).
+    use_fieldset = False
+
     def __init__(
         self,
         attrs=None,

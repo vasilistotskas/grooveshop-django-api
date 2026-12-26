@@ -41,6 +41,7 @@ from order.models.vat_line import OrderVatLine
 from order.vat_snapshot import write_vat_lines
 from product.factories.product import ProductFactory
 from product.models.product import Product
+from tests.utils.admin_forms import submit_change_page
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -182,9 +183,10 @@ class TestAVatRateCorrectionRewritesTheVatLines:
             backend="tenant.auth_backends.PlatformStaffBackend",
         )
 
-        response = client.post(
+        response = submit_change_page(
+            client,
             reverse("admin:order_orderitem_change", args=[item.pk]),
-            {"vat_rate": "13", "notes": "", "_save": "Save"},
+            vat_rate="13",
         )
 
         assert response.status_code == 302, response.context["errors"]

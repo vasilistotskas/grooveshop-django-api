@@ -37,6 +37,7 @@ from tests.integration.newsletter.conftest import (
     subscriber,
 )
 from tests.integration.texts.conftest import staff_client
+from tests.utils.admin_forms import shown_by
 from tests.utils.store_settings import switch_store_settings
 from user.factories.subscription import (
     SubscriptionTopicFactory,
@@ -758,7 +759,8 @@ class TestSend:
         assert "It was to be sent on March 14, 2026, 10 a.m. and nobody" in text
         assert "Another campaign was still being sent" in text
 
-        client.post(url("change", campaign.pk) + "?language=el", _form(topic))
+        address = url("change", campaign.pk) + "?language=el"
+        client.post(address, {**shown_by(client, address), **_form(topic)})
 
         campaign.refresh_from_db()
         assert (campaign.not_started_reason, campaign.scheduled_for) == (
@@ -777,9 +779,13 @@ class TestWhoGetsIt:
         return order("ada@example.test")
 
     def _save(self, client, campaign, **fields):
+        address = url("change", campaign.pk) + "?language=en"
         return client.post(
-            url("change", campaign.pk) + "?language=en",
-            _form(campaign.topic, **fields),
+            address,
+            {
+                **shown_by(client, address),
+                **_form(campaign.topic, **fields),
+            },
         )
 
     def test_what_is_picked_is_saved_shown_and_can_be_taken_off(

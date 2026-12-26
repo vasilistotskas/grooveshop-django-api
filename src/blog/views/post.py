@@ -269,6 +269,14 @@ class BlogPostViewSet(BlogLikeViewSet):
     ordering_fields = list(BLOG_POST_ORDERING.fields)
     ordering = list(BLOG_POST_ORDERING.default)
 
+    def get_object_for_update(self):
+        # A save of the post, a like's too, places it in its series.
+        try:
+            BlogPost.lock_series_of(self.kwargs["pk"])
+        except ValueError:
+            pass  # a malformed key: ``get_object`` answers 404
+        return super().get_object_for_update()
+
     def like_changed(self, target) -> None:
         # The save moves updated_at, reindexes the post's translations and
         # invalidates the blog cache, as the toggle does.

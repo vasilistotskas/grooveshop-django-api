@@ -395,13 +395,13 @@ caller:
   what is reserved.
 
   **The product's page in the admin** (`src/product/admin/saving.py`,
-  `src/product/forms.py: ProductForm`). The page posts every box, so the stock it
-  showed goes with it. A stock nobody edited is left as the row has it, whatever
-  sold while the page was open. An edited one goes through `set_stock`. An edited
-  one that moved meanwhile is refused, with the number typed, the one the page
-  showed and the one of now; the form comes back with the stock of now and
-  everything else as typed (a file box is always empty again: the message says to
-  choose new photos once more). The history's "Revert" page saves through the
+  `src/admin/older_page.py`). A stock nobody edited is left as the row has it,
+  whatever sold while the page was open. An edited one goes through `set_stock`.
+  An edited one that moved meanwhile is refused, with the number typed and the
+  one of now; the form comes back with the stock of now and everything else as
+  typed (a file box is always empty again: the message says to choose new photos
+  once more). Every other box of every change page follows the same rule
+  ([`core-patterns.md`](../core-patterns.md)). The history's "Revert" page saves through the
   same code: it gives back the texts and settings of then, never the stock, the
   view count, the click score or the low-stock alert's flag. Saving it asks for the
   change permission.

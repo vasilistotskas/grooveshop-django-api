@@ -21,6 +21,7 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
+from tests.utils.admin_forms import shown_by
 from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
@@ -271,12 +272,17 @@ def sole_owner(mt_tenant):
 
 def test_the_last_owner_cannot_demote_themselves_in_the_admin(sole_owner):
     client, membership = sole_owner
+    url = reverse(
+        "admin:tenant_usertenantmembership_change", args=[membership.pk]
+    )
 
     response = client.post(
-        reverse(
-            "admin:tenant_usertenantmembership_change", args=[membership.pk]
-        ),
-        {"role": TenantMembershipRole.ADMIN, "is_active": "on"},
+        url,
+        {
+            **shown_by(client, url),
+            "role": TenantMembershipRole.ADMIN,
+            "is_active": "on",
+        },
     )
 
     assert response.status_code == 200
@@ -288,15 +294,17 @@ def test_the_last_owner_cannot_demote_themselves_in_the_admin(sole_owner):
 
 def test_the_last_owner_cannot_deactivate_themselves_in_the_admin(sole_owner):
     client, membership = sole_owner
+    url = reverse(
+        "admin:tenant_usertenantmembership_change", args=[membership.pk]
+    )
 
     response = client.post(
-        reverse(
-            "admin:tenant_usertenantmembership_change", args=[membership.pk]
-        ),
-        {"role": TenantMembershipRole.OWNER},
+        url,
+        {**shown_by(client, url), "role": TenantMembershipRole.OWNER},
     )
 
     assert response.status_code == 200
+    assert _last_owner_message() in response.content.decode()
     with schema_context(get_public_schema_name()):
         membership.refresh_from_db()
     assert membership.is_active

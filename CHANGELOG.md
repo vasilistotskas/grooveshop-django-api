@@ -3,6 +3,14 @@
 
 
 
+## v3.370.1 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): saving an older page keeps what a colleague changed meanwhile (#1436)
+
+On every admin page a save stores only what its author changed. Where two people changed the same thing nothing is saved and the page shows both. A quantity and its unit, and a promotion's value and type, count as one thing. Every save of a post locks its series first. Closes #1426. ([`55958f0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/55958f091aab9f4378679452df17bec17c66fc87))
+
 ## v3.370.0 (2026-12-26)
 
 ### Features

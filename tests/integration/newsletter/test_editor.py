@@ -18,6 +18,7 @@ from tests.integration.newsletter.conftest import (
 )
 from tests.integration.newsletter.test_blocks import coupon
 from tests.integration.texts.conftest import staff_client
+from tests.utils.admin_forms import shown_by
 
 pytestmark = pytest.mark.django_db
 
@@ -54,6 +55,12 @@ def _post(topic, *blocks, **fields):
     return data
 
 
+def _save(client, campaign, data):
+    """Post *data* from the campaign's page as it is now."""
+    address = url("change", campaign.pk) + "?language=en"
+    return client.post(address, {**shown_by(client, address), **data})
+
+
 def _shape(campaign):
     campaign.refresh_from_db()
     return [(each["id"], each["texts"]) for each in campaign.content["blocks"]]
@@ -74,8 +81,9 @@ def campaign(topic):
 
 
 def test_a_save_keeps_the_order_posted_and_the_other_language(client, campaign):
-    response = client.post(
-        url("change", campaign.pk) + "?language=en",
+    response = _save(
+        client,
+        campaign,
         _post(
             campaign.topic,
             ("b", "line", {}),
@@ -105,6 +113,8 @@ def test_a_page_opened_before_somebody_elses_save_is_refused(client, campaign):
     )
     bob = _post(campaign.topic, ("a", "heading", {"text": "Bob's"}))
     address = url("change", campaign.pk) + "?language=en"
+    shown = shown_by(client, address)
+    ada, bob = {**shown, **ada}, {**shown, **bob}
     assert client.post(address, ada).status_code == 302
     after_ada = _shape(campaign)
 
@@ -123,17 +133,41 @@ def test_a_page_opened_before_somebody_elses_save_is_refused(client, campaign):
     assert _shape(campaign) == after_ada
 
 
+def test_a_subject_two_people_changed_stays_as_it_was_typed(client, campaign):
+    """The page is refused as a whole and says so alone: the subject has no
+    message of its own, nor the colleague's text in its box."""
+    address = url("change", campaign.pk) + "?language=en"
+    shown = shown_by(client, address)
+    ada = {**shown, **_post(campaign.topic, subject="Ada's")}
+    bob = {**shown, **_post(campaign.topic, subject="Bob's")}
+    assert client.post(address, ada).status_code == 302
+
+    for _press in range(2):
+        page = client.post(address, bob)
+        form = page.context["adminform"].form
+        assert list(form.errors) == ["__all__"]
+        [error] = form.non_field_errors()
+        assert "saved after you opened this page" in error
+        assert form["subject"].value() == "Bob's"
+        bob["_shown"] = form.shown()
+
+    campaign.refresh_from_db()
+    campaign.set_current_language("en")
+    assert campaign.subject == "Ada's"
+
+
 def test_a_block_left_out_is_removed_and_a_form_without_them_changes_none(
     client, campaign
 ):
     before = _shape(campaign)
     data = _post(campaign.topic)
     del data["content-editor"], data["content-block"]
-    client.post(url("change", campaign.pk) + "?language=en", data)
+    _save(client, campaign, data)
     assert _shape(campaign) == before
 
-    client.post(
-        url("change", campaign.pk) + "?language=en",
+    _save(
+        client,
+        campaign,
         _post(campaign.topic, ("b", "line", {})),
     )
     assert _shape(campaign) == [("b", {})]
@@ -143,7 +177,7 @@ def test_what_was_never_on_the_page_is_ignored(client, campaign):
     data = _post(campaign.topic, ("b", "line", {}))
     data["content-block"] += ["b:line", "x:video", "<b>:line", "nonsense"]
 
-    client.post(url("change", campaign.pk) + "?language=en", data)
+    _save(client, campaign, data)
 
     assert [block_id for block_id, _texts in _shape(campaign)] == ["b"]
 
@@ -151,8 +185,9 @@ def test_what_was_never_on_the_page_is_ignored(client, campaign):
 def test_a_fault_is_shown_at_its_block_and_nothing_is_saved(client, campaign):
     before = _shape(campaign)
 
-    page = client.post(
-        url("change", campaign.pk) + "?language=en",
+    page = _save(
+        client,
+        campaign,
         _post(
             campaign.topic,
             ("a", "heading", {"text": "x" * 201}),
@@ -169,8 +204,9 @@ def test_a_fault_is_shown_at_its_block_and_nothing_is_saved(client, campaign):
 
 
 def test_a_link_a_mail_may_not_hold_names_its_block(client, campaign):
-    page = client.post(
-        url("change", campaign.pk) + "?language=en",
+    page = _save(
+        client,
+        campaign,
         _post(
             campaign.topic,
             ("n", "button", {"label": "Go", "url": "javascript:x"}),
@@ -203,8 +239,9 @@ def test_only_offers_with_a_public_code_can_be_picked(client, topic):
         "",
         public.pk,
     ]
-    client.post(
-        url("change", campaign.pk) + "?language=en",
+    _save(
+        client,
+        campaign,
         _post(topic, ("c", "coupon", {"promotion": personal.pk})),
     )
     campaign.refresh_from_db()
@@ -212,8 +249,9 @@ def test_only_offers_with_a_public_code_can_be_picked(client, topic):
 
     # One that stopped stays picked until somebody changes it.
     type(public).objects.filter(pk=public.pk).update(is_active=False)
-    client.post(
-        url("change", campaign.pk) + "?language=en",
+    _save(
+        client,
+        campaign,
         _post(topic, ("c", "coupon", {"promotion": public.pk})),
     )
     campaign.refresh_from_db()

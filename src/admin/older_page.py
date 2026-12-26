@@ -365,8 +365,6 @@ class OlderPageForm(forms.BaseModelForm):
         widget = bound.field.widget
         assert isinstance(widget, forms.ClearableFileInput)
         self._own_data().pop(widget.clear_checkbox_name(bound.html_name))
-        # The widget keeps the tick it read.
-        widget.checked = False
         self.add_error(bound.name, ValidationError(FILE_MOVED, code="moved"))
 
     def _holds_it_already(self, bound: forms.BoundField, now: Posted) -> bool:

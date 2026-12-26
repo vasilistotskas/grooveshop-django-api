@@ -4719,8 +4719,8 @@ msgstr "Choose the lines that came back to put them in stock."
 msgid "Choose up to %(most)d products."
 msgstr "Choose up to %(most)d products."
 
-msgid "Choose your new photos again: the browser does not keep them."
-msgstr "Choose your new photos again: the browser does not keep them."
+msgid "Choose your new photos and files again: the browser does not keep them."
+msgstr "Choose your new photos and files again: the browser does not keep them."
 
 msgid "City"
 msgstr "City"
@@ -5241,6 +5241,9 @@ msgstr "Cost of goods sold"
 
 msgid "Cost price"
 msgstr "Cost price"
+
+msgid "Cost price cannot be negative."
+msgstr "Cost price cannot be negative."
 
 msgid "Could not be read"
 msgstr "Could not be read"
@@ -12764,13 +12767,19 @@ msgstr "Nothing has changed yet."
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Nothing is changed. The AI app has to ask again if it should be made."
 
-#, python-format
-msgid "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
-msgstr "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgid "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
 
 #, python-format
-msgid "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
-msgstr "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgid "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+
+#, python-format
+msgid "Nothing is saved yet. You wrote “%(typed)s”, but this changed to “%(now)s” while the page was open: a colleague changed it, or an order for example. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Nothing is saved yet. You wrote “%(typed)s”, but this changed to “%(now)s” while the page was open: a colleague changed it, or an order for example. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+
+msgid "Nothing is saved yet: this row was deleted while the page was open. Save again to leave it deleted. If you still need it, add it as a new row: what you wrote is still here to copy."
+msgstr "Nothing is saved yet: this row was deleted while the page was open. Save again to leave it deleted. If you still need it, add it as a new row: what you wrote is still here to copy."
 
 msgid "Nothing is written in this language yet."
 msgstr "Nothing is written in this language yet."
@@ -24328,6 +24337,9 @@ msgstr "What was to be refunded when the statement was sent."
 msgid "What would be refunded: the value not used."
 msgstr "What would be refunded: the value not used."
 
+msgid "What you wrote"
+msgstr "What you wrote"
+
 msgid "What your business does, as the tax office has it. It is printed on every receipt."
 msgstr "What your business does, as the tax office has it. It is printed on every receipt."
 
@@ -25382,9 +25394,6 @@ msgstr "Your cart has changed since its total was shown. Review your order and p
 
 msgid "Your catalogue file is ready"
 msgstr "Your catalogue file is ready"
-
-msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
-msgstr "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
 
 msgid "Your confirmation code"
 msgstr "Your confirmation code"
@@ -27761,6 +27770,9 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."
 #~ msgstr "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."
+
+#~ msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
+#~ msgstr "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
 
 #~ msgid "Your payment could not be processed"
 #~ msgstr "Your payment could not be processed"

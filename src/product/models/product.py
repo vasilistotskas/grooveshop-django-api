@@ -564,6 +564,15 @@ class Product(
                     )
                 }
             )
+        if self.cost_price is not None and self.cost_price.amount < 0:
+            raise ValidationError(
+                {
+                    "cost_price": ValidationError(
+                        _("Cost price cannot be negative."),
+                        code="cost_price_negative",
+                    )
+                }
+            )
         if self.discount_percent > 0 >= self.price.amount:
             raise ValidationError(
                 {

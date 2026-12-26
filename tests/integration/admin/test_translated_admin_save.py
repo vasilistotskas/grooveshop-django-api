@@ -15,7 +15,6 @@ read the translation row back from the database.
 from __future__ import annotations
 
 import re
-from html.parser import HTMLParser
 
 import pytest
 from django.db import connection
@@ -30,6 +29,7 @@ from tag.factories.tag import TagFactory
 from tag.models.tag import Tag
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
+from tests.utils.admin_forms import browser_posts
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 
@@ -42,51 +42,6 @@ COLUMN_RELOAD = re.compile(
     r'^SELECT "product_product"\."id", "product_product"\."\w+" FROM '
     r'"product_product" WHERE "product_product"\."id" = '
 )
-
-
-class _FormFields(HTMLParser):
-    """The fields a browser would post from the change form."""
-
-    def __init__(self):
-        super().__init__()
-        self.fields: dict[str, str] = {}
-        self._in_form = False
-        self._textarea: str | None = None
-        self._select: str | None = None
-
-    def handle_starttag(self, tag, attrs):
-        a = dict(attrs)
-        if tag == "form" and (a.get("id") or "").endswith("_form"):
-            self._in_form = True
-        if not self._in_form:
-            return
-        name = a.get("name")
-        if tag == "input" and name:
-            kind = a.get("type", "text")
-            if kind in ("checkbox", "radio"):
-                if "checked" in a:
-                    self.fields[name] = a.get("value") or "on"
-            elif kind not in ("submit", "button", "file", "image"):
-                self.fields[name] = a.get("value") or ""
-        elif tag == "textarea" and name:
-            self._textarea = name
-            self.fields[name] = ""
-        elif tag == "select" and name:
-            self._select = name
-        elif tag == "option" and self._select and "selected" in a:
-            self.fields[self._select] = a.get("value") or ""
-
-    def handle_endtag(self, tag):
-        if tag == "form":
-            self._in_form = False
-        elif tag == "textarea":
-            self._textarea = None
-        elif tag == "select":
-            self._select = None
-
-    def handle_data(self, data):
-        if self._textarea:
-            self.fields[self._textarea] += data
 
 
 @pytest.fixture
@@ -118,12 +73,11 @@ def staff_client(bind_tenant_and_schema):
 def _edit(client, url: str, field: str, value: str) -> None:
     page = client.get(url, SERVER_NAME=HOST)
     assert page.status_code == 200
-    form = _FormFields()
-    form.feed(page.content.decode())
-    assert field in form.fields, sorted(form.fields)
+    posts = browser_posts(page)
+    assert field in posts, sorted(posts)
 
     response = client.post(
-        url, {**form.fields, field: value, "_save": "Save"}, SERVER_NAME=HOST
+        url, {**posts, field: value, "_save": "Save"}, SERVER_NAME=HOST
     )
 
     assert response.status_code == 302, response.content[:1500]

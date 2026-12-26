@@ -47,8 +47,10 @@ from admin.filters import RelatedDropdownFilter
 from admin.mixins import (
     FeatureGatedModelAdmin,
     PostOnlyActionsModelAdmin,
+    RowLockedOnSaveAdmin,
     WithheldOnTenantHostModelAdmin,
 )
+from admin.older_page import for_older_pages
 from core.fields.measurement import MeasurementField
 from core.forms.numbers import (
     DECIMAL_KEYBOARD,
@@ -108,6 +110,7 @@ class BaseModelAdmin(
     PostOnlyActionsModelAdmin,
     FeatureGatedModelAdmin,
     WithheldOnTenantHostModelAdmin,
+    RowLockedOnSaveAdmin,
     ModelAdmin,
 ):
     """Project-wide defaults for unfold ModelAdmin.
@@ -120,6 +123,9 @@ class BaseModelAdmin(
     shown, and refused, by the feature's state (``FeatureGatedModelAdmin``,
     ``admin.features``), and ``feature_gates`` hides the fields and list
     filters of a feature that is off.
+
+    A page opened earlier saves only what was edited on it: the row's form
+    and its inlines' go through ``admin.older_page``.
 
     Attributes
     ----------
@@ -148,6 +154,10 @@ class BaseModelAdmin(
         responsive for very large tables (Order has 600+, Product
         will have 1000s). Override per-admin where needed.
     """
+
+    def __init__(self, model, admin_site):
+        super().__init__(model, admin_site)
+        self.form = for_older_pages(self.form)
 
     # Every admin action declares its own permission in its decorator
     # (``permissions=[...]``). Django and Unfold both fail open on one
@@ -190,6 +200,36 @@ class BaseModelAdmin(
         return match is not None and match.url_name == (
             f"{opts.app_label}_{opts.model_name}_changelist"
         )
+
+    def get_inline_instances(self, request, obj=None):
+        inlines = super().get_inline_instances(request, obj)
+        for inline in inlines:
+            inline.form = for_older_pages(inline.form)
+        return inlines
+
+    def get_inline_formsets(
+        self, request, formsets, inline_instances, obj=None
+    ):
+        """A page that comes back refused shows each row beside itself.
+        Django pairs the rows that were posted with those there are now, and
+        leaves the last out when a colleague deleted one."""
+        for formset in formsets:
+            if formset.is_bound:
+                formset._queryset = [
+                    form.instance if form.instance.pk else None
+                    for form in formset.initial_forms
+                ]
+        return super().get_inline_formsets(
+            request, formsets, inline_instances, obj
+        )
+
+    def get_changelist_formset(self, request, **kwargs):
+        """A list posts what its editable cells showed as well, so one that
+        nobody touched does not undo a colleague's change."""
+        formset = super().get_changelist_formset(request, **kwargs)
+        for name in self.list_editable:
+            formset.form.base_fields[name].show_hidden_initial = True
+        return formset
 
     compressed_fields = True
     warn_unsaved_form = True

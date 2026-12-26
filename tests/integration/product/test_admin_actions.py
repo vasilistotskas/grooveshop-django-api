@@ -29,6 +29,7 @@ from django.contrib.admin import helpers
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.db.models.signals import post_save
+from django.http import QueryDict
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils.translation import override
@@ -36,6 +37,7 @@ from django.utils.translation import override
 from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
 from product.models.product import Product
+from tests.utils.admin_forms import form_data
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -217,9 +219,12 @@ def test_no_identifiers_form(
     request = request_factory.get("/")
     request.user = operator
     product = _make_product()
-    form = product_admin.get_form(request, product)(
-        {**identifier, "has_no_identifiers": True}, instance=product
-    )
+    form_class = product_admin.get_form(request, product)
+    data = QueryDict(mutable=True)
+    shown = form_data(form_class(instance=product))
+    data.update({name: str(value) for name, value in shown.items()})
+    data.update({**identifier, "has_no_identifiers": "on"})
+    form = form_class(data, instance=product)
     with override("en"):
         assert form.errors["has_no_identifiers"] == [
             "Clear the GTIN and MPN before you tick this box."

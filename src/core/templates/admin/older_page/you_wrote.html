@@ -1,0 +1,7 @@
+{% load i18n %}{% comment %}
+What somebody typed in a box that shows the value of now again
+(``admin.older_page``): ``rich`` is sanitised markup, ``text`` is plain.
+{% endcomment %}<div class="border border-base-200 dark:border-base-700 max-h-96 mt-2 overflow-auto p-3 rounded-default text-base-700 dark:text-base-200">
+    <strong>{% translate "What you wrote" %}</strong>
+    {% if rich %}<div class="mt-2 prose dark:prose-invert max-w-none">{{ rich|safe }}</div>{% else %}<div class="mt-2 whitespace-pre-wrap wrap-anywhere">{{ text }}</div>{% endif %}
+</div>

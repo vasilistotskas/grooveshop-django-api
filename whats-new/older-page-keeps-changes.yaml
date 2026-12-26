@@ -1,0 +1,11 @@
+kind: fixed
+area: catalog
+audience: staff
+feature: null
+guide: /admin/catalog/products
+el:
+  title: Η αποθήκευση δεν σβήνει πια ό,τι άλλαξε ένας συνεργάτης
+  body: 'Σε προϊόντα, προσφορές, μεταφορικά και κάθε άλλη σελίδα του admin αποθηκεύεται μόνο ό,τι αλλάξατε εσείς. Αν αλλάξατε και οι δύο το ίδιο πεδίο, σας δείχνουμε τι γράψατε και τι ισχύει τώρα, και αποφασίζετε.'
+en:
+  title: Saving no longer undoes what a colleague changed
+  body: 'On products, promotions, shipping prices and every other admin page, only what you changed is saved. If you both changed the same field, we show you what you wrote and what it is now, and you decide.'

@@ -4762,8 +4762,8 @@ msgstr "Επιλέξτε τη μονάδα της ποσότητας."
 msgid "Choose up to %(most)d products."
 msgstr "Επιλέξτε έως %(most)d προϊόντα."
 
-msgid "Choose your new photos again: the browser does not keep them."
-msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες: ο browser δεν τις κρατά."
+msgid "Choose your new photos and files again: the browser does not keep them."
+msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες και τα αρχεία: ο browser δεν τα κρατάει."
 
 msgid "City"
 msgstr "Πόλη"
@@ -5287,6 +5287,9 @@ msgstr "Κόστος πωληθέντων"
 
 msgid "Cost price"
 msgstr "Τιμή κόστους"
+
+msgid "Cost price cannot be negative."
+msgstr "Η τιμή κόστους δεν μπορεί να είναι αρνητική."
 
 msgid "Could not be read"
 msgstr "Δεν ήταν δυνατή η ανάγνωση"
@@ -12864,13 +12867,26 @@ msgstr "Τίποτα δεν έχει αλλάξει ακόμη."
 msgid "Nothing is changed. The AI app has to ask again if it should be made."
 msgstr "Δεν αλλάζει τίποτα. Η εφαρμογή AI πρέπει να το ζητήσει ξανά αν πρέπει να γίνει."
 
-#, python-format
-msgid "Nothing is saved yet. You typed a stock of %(typed)d and it is %(now)d now. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
-msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε απόθεμα %(typed)d και τώρα είναι %(now)d. Το πεδίο δείχνει το τωρινό απόθεμα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+msgid "Nothing is saved yet. The box shows what it holds now, which may have changed while the page was open, and what you wrote is below. Copy from it what you still need, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Το πεδίο δείχνει τι ισχύει τώρα, που μπορεί να άλλαξε όσο ήταν ανοιχτή η σελίδα, και από κάτω είναι όσα γράψατε. Αντιγράψτε από εκεί ό,τι χρειάζεστε ακόμα και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+msgid "Nothing is saved yet. You chose to remove this file, but another one may have taken its place while the page was open. The page shows the file of now: choose to remove it again if it should still go. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Επιλέξατε να αφαιρεθεί αυτό το αρχείο, αλλά μπορεί να μπήκε άλλο στη θέση του όσο ήταν ανοιχτή η σελίδα. Η σελίδα δείχνει το τωρινό αρχείο: επιλέξτε ξανά την αφαίρεση αν πρέπει να φύγει κι αυτό. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
 
 #, python-format
-msgid "Nothing is saved yet. You typed a stock of %(typed)d, but it moved from %(seen)d to %(now)d while this page was open, by an order for example. The box shows the stock of now: correct it if it is not right, then save again. Everything else you typed is still here."
-msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε απόθεμα %(typed)d, αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε από %(seen)d σε %(now)d, για παράδειγμα από μια παραγγελία. Το πεδίο δείχνει το τωρινό απόθεμα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+msgid "Nothing is saved yet. You marked this row for deletion, but it changed while the page was open: %(what)s. It shows what it holds now: mark it again if it should still go. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Σημειώσατε αυτή τη γραμμή για διαγραφή, αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε: %(what)s. Δείχνει τι ισχύει τώρα: σημειώστε την ξανά αν πρέπει να διαγραφεί. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+#, python-format
+msgid "Nothing is saved yet. You wrote “%(typed)s”, and this is “%(now)s” now. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε «%(typed)s» και τώρα είναι «%(now)s». Το πεδίο δείχνει τι ισχύει τώρα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+#, python-format
+msgid "Nothing is saved yet. You wrote “%(typed)s”, but this changed to “%(now)s” while the page was open: a colleague changed it, or an order for example. The box shows the value of now: correct it if it is not right, then save again. Everything else you typed is still here."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα. Γράψατε «%(typed)s», αλλά όσο ήταν ανοιχτή η σελίδα άλλαξε σε «%(now)s», από έναν συνεργάτη ή από μια παραγγελία για παράδειγμα. Το πεδίο δείχνει τι ισχύει τώρα: διορθώστε το αν δεν είναι σωστό και αποθηκεύστε ξανά. Όλα τα άλλα που γράψατε είναι ακόμα εδώ."
+
+msgid "Nothing is saved yet: this row was deleted while the page was open. Save again to leave it deleted. If you still need it, add it as a new row: what you wrote is still here to copy."
+msgstr "Δεν αποθηκεύτηκε τίποτα ακόμα: αυτή η γραμμή διαγράφηκε όσο ήταν ανοιχτή η σελίδα. Αποθηκεύστε ξανά για να μείνει διαγραμμένη. Αν τη χρειάζεστε ακόμα, προσθέστε την ως νέα γραμμή: όσα γράψατε είναι ακόμα εδώ για να τα αντιγράψετε."
 
 msgid "Nothing is written in this language yet."
 msgstr "Δεν έχει γραφτεί τίποτα σε αυτή τη γλώσσα ακόμη."
@@ -24470,6 +24486,9 @@ msgstr "Το ποσό προς επιστροφή όταν στάλθηκε η �
 msgid "What would be refunded: the value not used."
 msgstr "Τι θα επιστρεφόταν: η αξία που δεν χρησιμοποιήθηκε."
 
+msgid "What you wrote"
+msgstr "Τι γράψατε"
+
 msgid "What your business does, as the tax office has it. It is printed on every receipt."
 msgstr "Το αντικείμενο της επιχείρησής σας, όπως το έχει η εφορία. Τυπώνεται σε κάθε απόδειξη."
 
@@ -25530,9 +25549,6 @@ msgstr "Το καλάθι σας άλλαξε από τότε που εμφαν�
 
 msgid "Your catalogue file is ready"
 msgstr "Το αρχείο του καταλόγου σας είναι έτοιμο"
-
-msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
-msgstr "Οι αλλαγές σας δεν αποθηκεύτηκαν: η σελίδα άλλαξε ή η πλατφόρμα ενημερώθηκε από τότε που την ανοίξατε. Όσα γράψατε είναι ακόμη εδώ. Αντιγράψτε τα, ανοίξτε ξανά τη σελίδα από τη λίστα και προσθέστε τα στο κείμενο που θα βρείτε εκεί."
 
 msgid "Your confirmation code"
 msgstr "Ο κωδικός επιβεβαίωσής σας"
@@ -28665,6 +28681,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "You're receiving this email because user %(user_display)s has given your email address to register an account on %(site_name)s."
 #~ msgstr "Λαμβάνετε αυτό το email επειδή ο χρήστης %(user_display)s έδωσε τη διεύθυνση email σας για να δημιουργήσει λογαριασμό στο %(site_name)s."
+
+#~ msgid "Your changes were not saved: the page has changed, or the platform was updated, since you opened it. What you wrote is still here. Copy it, open the page again from the list and add it to the text you find there."
+#~ msgstr "Οι αλλαγές σας δεν αποθηκεύτηκαν: η σελίδα άλλαξε ή η πλατφόρμα ενημερώθηκε από τότε που την ανοίξατε. Όσα γράψατε είναι ακόμη εδώ. Αντιγράψτε τα, ανοίξτε ξανά τη σελίδα από τη λίστα και προσθέστε τα στο κείμενο που θα βρείτε εκεί."
 
 #, python-brace-format
 #~ msgid "Your package is being handled by {carrier}. Tracking number: {tracking_number}."

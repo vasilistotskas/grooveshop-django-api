@@ -19,6 +19,7 @@ from tenant.admin.tenant import self_service_tenant
 from tenant.enum import TenantMembershipRole
 from tenant.membership import bound_tenant
 from tenant.models import (
+    Tenant,
     UserTenantMembership,
 )
 from tenant.role_scopes import selectable_roles
@@ -180,6 +181,15 @@ class UserTenantMembershipAdmin(BaseModelAdmin):
         if db.connection.schema_name == "public":
             return True
         return request.user.has_perm("tenant.view_usertenantmembership")
+
+    def lock_first(self, request, pk) -> None:
+        """A write that takes an owner away locks the store, to see that one
+        remains, and then the membership."""
+        list(
+            Tenant.objects.select_for_update()
+            .filter(user_memberships__pk=pk)
+            .values_list("pk", flat=True)
+        )
 
     def get_queryset(self, request):
         """A store operator sees only their own store's team."""

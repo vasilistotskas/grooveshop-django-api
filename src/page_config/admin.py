@@ -10,7 +10,6 @@ from admin.base import (
     BaseModelAdmin,
     BaseTranslatableAdmin,
 )
-from admin.mixins import RowLockedOnSaveAdmin
 from core.store_settings import store_settings
 from core.utils.html_text import visible_text
 from core.utils.sanitize import sanitize_html
@@ -21,7 +20,6 @@ from page_config.content_pages import (
 from page_config.forms import (
     LEGAL_UPDATE_SINCE,
     ContentPageActionForm,
-    ContentPageForm,
     newest_legal_revision,
 )
 from page_config.legal_disclosures import split_boxes
@@ -91,16 +89,12 @@ class LegalDocumentVersionAdmin(BaseModelAdmin):
 
 
 @admin.register(ContentPage)
-class ContentPageAdmin(RowLockedOnSaveAdmin, BaseTranslatableAdmin):
-    """A save holds the page's row (``RowLockedOnSaveAdmin``): the form
-    compares what it showed with what the page holds (``ContentPageForm``),
-    and a platform update that rewrites the text locks the same row first.
-    """
+class ContentPageAdmin(BaseTranslatableAdmin):
+    """A platform update that rewrites a page's text locks its row first, so
+    a save from a page opened before it keeps the new text
+    (``admin.older_page``)."""
 
-    form = ContentPageForm
     action_form = ContentPageActionForm
-    # The form's hidden field: Unfold draws only the fields of a fieldset.
-    change_form_before_template = "admin/page_config/shown_version.html"
     list_display = (
         "title_display",
         "slug",
@@ -146,13 +140,6 @@ class ContentPageAdmin(RowLockedOnSaveAdmin, BaseTranslatableAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).prefetch_related("translations")
-
-    def get_changelist_formset(self, request, **kwargs):
-        """The list posts what its published boxes showed as well, so a box
-        nobody touched does not undo a colleague's change."""
-        formset = super().get_changelist_formset(request, **kwargs)
-        formset.form.base_fields["is_published"].show_hidden_initial = True
-        return formset
 
     def has_delete_permission(self, request, obj=None):
         # A legal page, and its translation in a language the store

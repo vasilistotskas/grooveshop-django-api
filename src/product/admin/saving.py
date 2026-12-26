@@ -10,7 +10,7 @@ from __future__ import annotations
 from django.core.exceptions import PermissionDenied
 from simple_history.admin import SimpleHistoryAdmin
 
-from admin.mixins import RowLockedOnSaveAdmin
+from admin.base import BaseModelAdmin
 from order.enum.stock_log_reason import StockLogReason
 from order.inventory.stock import StockManager
 from product.models.product import Product
@@ -24,7 +24,7 @@ from product.news import stock_moves_first
 MOVED_BY_THE_SHOP = ("view_count", "click_score", "low_stock_alert_sent")
 
 
-class ProductSavingMixin(RowLockedOnSaveAdmin, SimpleHistoryAdmin):
+class ProductSavingMixin(SimpleHistoryAdmin, BaseModelAdmin):
     def history_form_view(
         self, request, object_id, version_id, extra_context=None
     ):
@@ -37,7 +37,7 @@ class ProductSavingMixin(RowLockedOnSaveAdmin, SimpleHistoryAdmin):
             )
         if self.revert_disabled(request):
             raise PermissionDenied
-        with self.row_locked(object_id):
+        with self.row_locked(request, object_id):
             return super().history_form_view(
                 request, object_id, version_id, extra_context
             )

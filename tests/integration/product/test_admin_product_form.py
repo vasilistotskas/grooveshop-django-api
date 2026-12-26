@@ -271,6 +271,32 @@ def test_a_price_is_never_negative(client, typed, status, stored):
     assert product.price == Money(Decimal(stored), "EUR")
 
 
+@pytest.mark.parametrize(
+    ("typed", "status", "stored"),
+    [("-5", 200, "4.00"), ("0", 302, "0"), ("", 302, None)],
+)
+def test_a_cost_price_is_never_negative(client, typed, status, stored):
+    product = ProductFactory(num_images=0, num_reviews=0)
+    product.cost_price = Money(Decimal(4), "EUR")
+    product.save()
+
+    response = submit_change_page(
+        client,
+        reverse("admin:product_product_change", args=[product.pk]),
+        cost_price_0=typed,
+    )
+
+    assert response.status_code == status
+    if status == 200:
+        assert response.context["adminform"].form.errors == {
+            "cost_price": [str(_("Cost price cannot be negative."))]
+        }
+    product.refresh_from_db()
+    assert product.cost_price == (
+        None if stored is None else Money(Decimal(stored), "EUR")
+    )
+
+
 def test_a_product_that_was_never_weighed_is_saved(client):
     """Its weight is 0: an empty box for it refused every save."""
     product = ProductFactory(num_images=0, num_reviews=0, stock=1)

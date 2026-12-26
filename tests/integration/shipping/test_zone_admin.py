@@ -17,6 +17,7 @@ from shipping.factories import (
 )
 from shipping.models import ShippingProvider, ShippingZone
 from tenant.enum import TenantMembershipRole
+from tests.utils.admin_forms import shown_by
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -214,9 +215,11 @@ class TestARegionZoneBesideABaseZone:
         )
         rate = ShippingRateFactory(provider=flat_rate, zone=zone)
 
+        url = reverse("admin:shipping_shippingzone_change", args=[zone.pk])
         response = client.post(
-            reverse("admin:shipping_shippingzone_change", args=[zone.pk]),
+            url,
             {
+                **shown_by(client, url),
                 "name": zone.name,
                 "country": country.pk,
                 "covered_regions": [after.pk],

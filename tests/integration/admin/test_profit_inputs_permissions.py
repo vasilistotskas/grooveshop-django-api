@@ -15,6 +15,7 @@ from decimal import Decimal
 import pytest
 from django.contrib.auth.models import Permission
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.http import HttpResponse
 from django.test import Client
 from django.urls import reverse
 from djmoney.money import Money
@@ -26,6 +27,7 @@ from product.models import Product
 from product.models.product import COST_PRICE_PERMISSION
 from tenant.enum import TenantMembershipRole
 from tenant.role_scopes import OWNER_ONLY_PERMISSIONS
+from tests.utils.admin_forms import submit_change_page
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -51,6 +53,28 @@ def _client(tenant, role) -> Client:
     client = Client()
     client.force_login(store_staff(tenant, role=role), backend=BACKEND)
     return client
+
+
+def test_a_save_without_the_cost_price_does_not_answer_for_it(tenant):
+    """The form has no such box for an ADMIN: a stored cost that a save would
+    refuse today is not theirs to correct, and was a server error."""
+    product = ProductFactory(num_images=0, num_reviews=0)
+    Product.objects.filter(pk=product.pk).update(cost_price=D(-4))
+    url = reverse("admin:product_product_change", args=[product.pk])
+
+    saved = submit_change_page(
+        _client(tenant, TenantMembershipRole.ADMIN), url, stock=7
+    )
+    refused = submit_change_page(
+        _client(tenant, TenantMembershipRole.OWNER), url, stock=8
+    )
+
+    assert saved.status_code == 302
+    product.refresh_from_db()
+    assert (product.stock, product.cost_price) == (7, Money(D(-4), "EUR"))
+    assert isinstance(refused, HttpResponse)
+    assert refused.status_code == 200
+    assert list(refused.context["adminform"].form.errors) == ["cost_price"]
 
 
 class TestThePermissions:

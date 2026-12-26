@@ -25,6 +25,7 @@ from builder.storefront import clear_catalogue_cache
 from core.fields.rich_text import RichTextField
 from core.models import SeoTranslationModel
 from tests.utils import TestURLFixerMixin
+from tests.utils.admin_forms import shown_by
 from tests.utils.builder import FakeCatalogue
 from user.factories.account import UserAccountFactory
 
@@ -318,6 +319,7 @@ class BlogCategoryAdminTextTestCase(TestURLFixerMixin, APITestCase):
         response = self.client.post(
             f"{self.url}?language=en",
             {
+                **shown_by(self.client, f"{self.url}?language=en"),
                 "name": "Security",
                 "description": "",
                 "parent": "",

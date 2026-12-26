@@ -46,6 +46,12 @@ class ProductCategoryAdmin(BaseTranslatableAdmin):
         "products_count_display",
         "recursive_products_display",
     )
+    card_columns = (
+        "category_info",
+        "active",
+        "products_count_display",
+        "subcategories_display",
+    )
     list_display_links = ("category_info",)
     search_fields = ("translations__name", "translations__description")
     list_filter = [

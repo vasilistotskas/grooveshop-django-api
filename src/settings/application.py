@@ -304,6 +304,7 @@ TEMPLATES = [
             # ``name`` and ``path``, so Django's app-templatetag discovery
             # does not scan ``src/admin/templatetags/``.
             "libraries": {
+                "admin_cards": "admin.templatetags.admin_cards",
                 "store_brand": "admin.templatetags.store_brand",
             },
         },

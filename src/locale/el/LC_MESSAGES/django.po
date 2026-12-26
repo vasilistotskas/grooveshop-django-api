@@ -19626,12 +19626,24 @@ msgid "The %(slot)s part of %(type)s is missing: a part can be hidden, not remov
 msgstr "Λείπει το τμήμα %(slot)s του %(type)s: ένα τμήμα μπορεί να κρυφτεί, όχι να αφαιρεθεί."
 
 #, python-format
+msgid "The %(type)s section cannot be hidden: every page of the store needs it."
+msgstr "Η ενότητα %(type)s δεν μπορεί να κρυφτεί: τη χρειάζεται κάθε σελίδα του καταστήματος."
+
+#, python-format
 msgid "The %(type)s section cannot be hidden: it is what this page is for."
 msgstr "Η ενότητα %(type)s δεν μπορεί να κρυφτεί: για αυτήν υπάρχει η σελίδα."
 
 #, python-format
+msgid "The %(type)s section is missing: every page of the store needs it."
+msgstr "Λείπει η ενότητα %(type)s: τη χρειάζεται κάθε σελίδα του καταστήματος."
+
+#, python-format
 msgid "The %(type)s section is missing: it is what this page is for."
 msgstr "Λείπει η ενότητα %(type)s: για αυτήν υπάρχει η σελίδα."
+
+#, python-format
+msgid "The %(type)s section is on every page of the store and can be here only once."
+msgstr "Η ενότητα %(type)s υπάρχει σε κάθε σελίδα του καταστήματος και μπαίνει εδώ μόνο μία φορά."
 
 #, python-format
 msgid "The %(type)s section is what this page is for and can be on it only once."

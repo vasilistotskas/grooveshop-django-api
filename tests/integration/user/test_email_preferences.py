@@ -18,6 +18,7 @@ from emails.gates import FeatureGate
 from emails.models import (
     EVERY_MARKETING_TYPE,
     MARKETING_WITHOUT_CONSENT,
+    NEWSLETTER_BY_PURCHASES,
     EmailOptOut,
     EmailSwitch,
 )
@@ -46,19 +47,19 @@ PRICE_DROP = "product.price_drop_alert"
 REVIEW = "order.review_request"
 REENGAGEMENT = "user.reengagement"
 REMINDER = "cart.checkout_abandoned"
-#: What a store sends without asking first, stated here and not read off the
-#: types, so a type that changes its basis fails.
-UNASKED = {REVIEW, REENGAGEMENT, REMINDER}
+#: What a store sends or chooses without asking first, stated here and not
+#: read off the types, so a type that changes its basis fails.
+UNASKED = {REVIEW, REENGAGEMENT, REMINDER, NEWSLETTER_BY_PURCHASES}
 
 
 def _marketing_keys() -> set[str]:
-    """The marketing types the account page can switch: one sent by topic has
-    no switch there."""
+    """The marketing choices the account page can switch: a type sent by topic
+    has no switch there, while choosing newsletters by purchases does."""
     return {
         t.key
         for t in registry.all_types()
         if t.opt_out_applies and not t.by_topic
-    }
+    } | {NEWSLETTER_BY_PURCHASES}
 
 
 @pytest.fixture

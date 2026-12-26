@@ -1,0 +1,10 @@
+kind: fixed
+area: customers
+audience: staff
+feature: null
+el:
+  title: Αποθήκευση πελάτη χωρίς όνομα χρήστη
+  body: Αν ένας πελάτης δεν έχει όνομα χρήστη, μπορείτε πλέον να αλλάξετε τα στοιχεία του και να αφήσετε το πεδίο «Όνομα χρήστη» κενό.
+en:
+  title: Saving a customer without a username
+  body: If a customer has no username, you can now edit their details and leave the username blank.

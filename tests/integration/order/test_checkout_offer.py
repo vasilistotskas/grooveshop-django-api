@@ -156,6 +156,8 @@ class TestWhetherAStoreShowsOne:
         documented(response, QUOTE_PATH, "post")
         offer = response.json()["checkoutOffer"]
         assert _prices(offer) == (Decimal("10.00"), Decimal("5.00"))
+        assert offer["pricePerUnit"] is None
+        assert response.json()["lines"][0]["pricePerUnit"] is None
         assert offer["promotionId"] == shop.promotion.pk
         assert offer["name"] == shop.promotion.name
         assert offer["product"] == {
@@ -334,6 +336,31 @@ class TestWholesale:
             _store_settings(CHECKOUT_OFFER_ENABLED=True),
         ):
             assert _offer(wholesale.checkout) is None
+
+    def test_unit_prices_follow_the_group_and_the_offer(self, wholesale):
+        for product in (wholesale.checkout.product, wholesale.reward):
+            product.net_quantity = Decimal(500)
+            product.net_quantity_unit = "g"
+            product.save()
+        with (
+            patch("b2b.services.feature_on", return_value=True),
+            _store_settings(
+                CHECKOUT_OFFER_ENABLED=True, B2B_ALLOW_PROMOTIONS=True
+            ),
+        ):
+            quote = _quote(wholesale.checkout)
+
+        [line] = quote["lines"]
+        pack = {"per": "kg", "unit": "g", "quantity": 500}
+        assert line["unitPrice"] == 16
+        assert line["pricePerUnit"] == {
+            **pack,
+            "amount": 32,
+            "priorAmount": None,
+        }
+        offer = quote["checkoutOffer"]
+        assert _prices(offer) == (8, 4)
+        assert offer["pricePerUnit"] == {**pack, "amount": 8, "priorAmount": 16}
 
     def test_both_prices_are_the_groups(self, wholesale):
         with (

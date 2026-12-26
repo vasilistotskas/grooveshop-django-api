@@ -198,7 +198,8 @@ The catalogue says which:
 
 A catalogue that contradicts this (two anchors on one page, a default without
 it, a page without an anchor in `templatesAnchorFirst`, a page in
-`templateAccepts` that is not in `templates`) is refused when it is read.
+`templateAccepts` that is not in `templates`, or a block name it does not have)
+is refused when it is read.
 `templateAccepts` is required, `{}` when no page is listed; the other keys are
 optional. Without `anchorOf` no page has an anchor and
 nothing below applies. Without `templatesAnchorFirst` (a storefront from before
@@ -244,6 +245,37 @@ free one, and the ids of its static parts follow it.
 pinned) holds the cases of both rules, for the storefront's `drawn` and Django's
 `stored` or `refused` (`tests/unit/builder/test_anchors.py`).
 
+### The footer's
+
+A section group may have a working part too, which every page of the store then
+has: the footer's (`footer_menu`) holds the seller's identity and contact
+details, the way to withdraw, the legal texts and the consent settings, so none
+of them can be lost with it. `Catalogue.anchors` names it by the group's key
+(`group:footer`, `storefront.place_of`), and everything above holds for it: a
+save, a publish, a schedule, a share link, a restore, a rollback and the persist
+run. The catalogue says so in three keys, each absent from a storefront whose
+groups have none:
+
+- `groupAnchors`: `{footer: "footer_menu"}`. The block's own `groups` name the
+  group; it is a section and nothing else and names no store feature.
+- `groupDefaults`: the group's document as a store that saved none has it. A
+  footer without columns of its own draws the standard links.
+- `groupAccepts`: the page sections the group takes besides those whose `groups`
+  name it (`Catalogue.group_takes`). They cannot name it themselves: a block with
+  `groups` lives only there.
+
+A missing one goes last, under the store's own sections. A footer stored before
+this, which is that one section with its columns, is already whole: no document
+is rewritten for it, and `persist_block_upgrades` gives it only to a footer that
+was saved empty. The problems are worded for every page and not for one
+(`errors.GROUP_MESSAGES`), with the group's key as `template` in `params`.
+
+What a footer shows is on every page, so a change to it costs them all: a
+release purges every page as any release does, and a record one of its sections
+shows or links (`BuilderReference` holds `group:footer`) purges every page and
+the `builderChrome` handler when it changes (`builder.data_purge`). A footer
+that lists the newest posts does that at each post saved.
+
 **Before the storefront names a new page type**, run
 `manage.py builder_page_keys_taken <key> ... --all-tenants`: it lists the pages a
 store made whose address the new type would take. It writes nothing.
@@ -281,7 +313,7 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   `block_limit_exceeded`, `invalid_settings` (the schema, at the setting's
   own pointer), `unknown_icon` (an icon name the save brings in that no set has,
   `params` `{icon}`: [`icons.md`](icons.md));
-- the page's working part ("A page's anchor"): `anchor_missing` (at
+- the working part of the page or the footer ("A page's anchor"): `anchor_missing` (at
   `/sections`), `anchor_hidden`, `anchor_repeated` (at each one after the
   first the page draws), and `section_not_accepted` for a section the page does
   not take. Each has `params` `{type, template}`: the section and the page;
@@ -299,10 +331,11 @@ A release checks a page's forms too, which a save does not:
 [`forms.md`](forms.md), "What stops a release".
 
 Placement: a top-level section of a `group:<name>` document must name that
-group in `groups`; the theme takes sections naming `theme`; in a
+group in `groups`, or be one the catalogue's `groupAccepts` lists for it ("The
+footer's"); the theme takes sections naming `theme`; in a
 `template:<name>` or `page:` document a block with `templates` must list the
 template (a page is the template `page`), and a block with neither lists is
-allowed anywhere except a group.
+allowed anywhere except a group that does not list it.
 
 Only the **current** version of a block is accepted on a write: the catalogue
 carries one schema per block. An older version is `block_version_outdated` and a newer one
@@ -318,10 +351,11 @@ dependency rows for them. `manage.py persist_block_upgrades --tenant <schema>`
 (or `--all-tenants`; `--dry-run` does it all and rolls it back) writes the
 upgrades into every stored draft and version, each validated against the
 store's catalogue, then rebuilds the current release's reference index; a run
-that rewrote a version does so in a new release of the same versions, which
-serves the upgraded pages at once. One document that does not pass stops its store with nothing written; a feature
-switched off does not count against a document here, nor does an unknown icon it
-held already, but a feature the platform does not know does. An older storefront leaves out a node
+that rewrote a published version does so in a new release of the same versions,
+which serves the upgraded pages at once. One document that does not pass stops
+its store with nothing written; a feature switched off does not count against a
+document here, nor does an unknown icon it held already, but a feature the
+platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has
 proved itself: `--dry-run` first, which names each page that would gain its
 anchor (`template:contact gained contact_form@1`) and counts the nodes of each
@@ -337,7 +371,10 @@ run wrote decides their order:
 - **A run that gave pages their anchor: the older storefront first, then the
   restore.** The older one still draws these pages, but Django refuses to save
   one (`unknown_block_type`). The command refuses to restore while the
-  storefront that serves needs the anchor.
+  storefront that serves needs the anchor. A storefront that sends no
+  `templateAccepts` (up to v3.420.0) is refused by a Django release with #1411,
+  so Django goes back with it, to the last release before #1411, and then the
+  restore runs.
 
 A run that did both has no good order, so make the run each storefront release
 needs before the next one goes live.
@@ -517,94 +554,3 @@ theme is.
   requires) is logged at ERROR by `fetch_catalogue` with the storefront and the
   reason; every caller then refuses. The platform's own `Theme` release does not count as work an editor
   made (`seed_with_content` still applies).
-
-
-### Typed data props (`src/builder/data_sources.py`)
-
-A block can declare a setting in the catalogue's `data` map, beside `refs`:
-
-- `{field: "ref", kind, onMissing}`: the setting holds one record's id (a slug
-  for a page), checked like a `refs` entry;
-- `{field: "query", source, onEmpty, maxLimit}`: the setting holds a descriptor,
-  a hand-picked list (`{mode: "picked", ids}`) or a rule
-  (`{mode: "filter", ...}`, `{mode: "roots" | "children", ...}`, `{limit}`),
-  for `source` in `product`, `blogPost`, `category`, `blogCategory`,
-  `promotion`.
-
-A product rule (`{mode: "filter", ...}`) takes `categories`, `ordering`
-(`newest`, `mostViewed`, `mostLiked`, `topRated`, `discounted`, `priceAsc`,
-`priceDesc`), `limit` and an optional `stock`: `any` (or no key) ignores
-stock, `inStockFirst` puts products in stock before sold-out ones (each group
-in the chosen ordering), `inStockOnly` leaves sold-out products out. Any other
-value is `invalid_data_value`; a hand-picked list takes no `stock`
-(`unknown_filter`). Stock does not change the facets of the list (see the
-purge section below).
-
-`data_sources.check(declaration, value)` judges a value and says what it
-names. A value that is not valid yields problems and nothing else:
-`invalid_data_value`, `unknown_filter` (a key the list does not have) and
-`too_many_ids`, each at the pointer of the offending key; a document that
-asks for more lists than the catalogue's `dataLimits.maxQueriesPerDocument`
-gets `too_many_queries`. The caps (`maxPickedIds`, `maxFilterIds`,
-`maxQueriesPerDocument`, `maxQueryLimit`) live in the catalogue only; a
-catalogue that declares `data` without `dataLimits` is refused as unexpected.
-The vocabulary is held equal to the storefront's by
-`tests/fixtures/builder/data-cases.json`, copied and pinned like the other
-sources (`tests/unit/builder/test_data_sources.py` runs every case).
-
-A valid value yields two kinds of index row, both in `BuilderVersion.refs` and,
-for the current release, `BuilderReference`:
-
-- the records it names (`product`, `category`, `blogCategory`, `blogPost`,
-  `topic`, `promotion`): existence-checked at publish and listed by "used on N
-  pages";
-- the lists it asks for, as a query kind (`queryProduct`, `queryBlogPost`,
-  `queryCategory`, `queryBlogCategory`, `queryPromotion`) whose `target` is a
-  facet: `*` when no filter bounds the list, `category:<id>` or `parent:<id>`
-  when one does. One row per facet: a change matches any of them, which can
-  over-purge and never under-purge. A facet is not a record, so it is never
-  existence-checked.
-
-
-### A changed record reaches the pages that show it (`src/builder/data_purge.py`)
-
-The storefront caches a rendered page, so a product, category, post or
-promotion that changes must purge the pages that show it. The index above
-answers which: `documents_for` looks up the documents of the current release
-that name the record (a `product` row) or ask for a list it can enter or leave
-(a `queryProduct` row whose facet is `*` or one of the record's categories,
-WITH its ancestors, in its old and its new value).
-
-Receivers on `Product`, `ProductCategory`, `BlogPost`, `BlogCategory`,
-`Promotion`, their translations and `PromotionCode` compute the affected documents when the
-transaction commits and queue them in a per-store Redis set; the batched purge
-(`core.cache.invalidation`) then sends the storefront `builderDocuments`
-(document keys, at most 64 per call, `patterns` empty) through the
-`builder_documents` surface, and the storefront maps a key to its own routes.
-A save of `stock` or `updated_at` alone queues nothing, unless it sells the
-product out or brings it back (stock crossing zero, `product.availability`): a
-list that puts products in stock first or leaves sold-out ones out then shows
-something else, so the save reaches the same pages a product edit does. The
-index records a list's facets, not its `stock` rule, so every list is reached.
-That one definition of "this stock save matters" serves both purges: the
-documents here and the `products` and `sitemap_seo` cache surfaces
-(`core.cache.invalidation.register_significant_save`), which are the data the
-pages are rebuilt from (`builderDataProduct`), the product pages and the
-listing. A `pre_save` of the product reads the stored category and stock in
-one query, so a sale costs no query for either purge. In a batched purge the
-surfaces that purge documents run last, so a page rendered in between never
-stores the data cache that is about to go. A promotion reaches the pages that
-name it, the offer lists and every page that shows a product. So does one that
-enters or leaves what shoppers are told of with no save: its window opens or
-closes, or its total or code usage limit is reached or freed
-(`promotion.offer_sync.listing_changed`). A canceled unpaid order gives its use
-back, and reaches a page only where the limit had been reached
-(`promotion.signals._had_reached`): below it nothing was hidden, and such orders
-are ordinary traffic. A coupon code moves no price: it reaches the pages that name
-its offer and the offer lists, looked up once per transaction. A deleted record's id is read
-before the commit: Django clears it from the instance when the delete returns,
-and the admin's transaction commits later. A write that sends no
-`post_save` (a queryset `update()` of stock, as the demo reset's restore in
-`src/devtools/demo_account/reset.py: _refresh_restocked`) queues the same documents
-with `data_purge.record_products`. Over-purging is safe;
-under-purging is the bug, so a list is matched by ANY of its facets.

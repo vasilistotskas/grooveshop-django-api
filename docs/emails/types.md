@@ -400,6 +400,9 @@ lists and records the type's own row (source `account`), except under `*`, which
 says it already. When no marketing type is declined any more,
 `marketing_opted_out_at` is cleared too, even where such a row remains for the
 types added later; while one is declined it stays.
+Choosing newsletters by purchases is a choice beside the types: declining it
+records its own row under a `*` too, and it never keeps
+`marketing_opted_out_at` set.
 The admin still only writes (`opt_out_of_marketing`), and the customer's page
 lists what their address refused, what they turned back on, where and when
 (`UserAdmin.refused_marketing`).

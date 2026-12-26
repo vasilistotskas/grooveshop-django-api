@@ -348,6 +348,53 @@ def test_visitors_get_the_upgraded_page_at_once(published, run, tenant):
     assert served() == (2, "offers_preview@2")
 
 
+def test_a_run_that_changed_only_old_versions_makes_no_release(
+    admin, published, run
+):
+    """Upgrading a version the current release no longer holds does not cut
+    a new release."""
+    updated = document(
+        (
+            "a",
+            section(
+                "offers_preview@2",
+                {"title": "Προσφορές", "offers": {"limit": 4}},
+            ),
+        )
+    )
+    drafts.save_draft(
+        admin,
+        key=HOME,
+        draft=updated,
+        i18n={},
+        expected_revision=published.draft_revision,
+    )
+    publishing.publish(admin, keys=[HOME], reviewed=reviewed_now(HOME))
+    assert BuilderRelease.objects.count() == 2
+
+    report = run()
+
+    assert "upgraded 0 draft(s), 1 version(s)" in report
+    assert BuilderRelease.objects.count() == 2
+    old_version = published.versions.get(number=1)
+    assert old_version.data["sections"]["a"]["type"] == "offers_preview@2"
+
+
+def test_the_release_note_is_in_greek(published, run):
+    run_id = run().rsplit("backup run ", 1)[1].split()[0]
+
+    assert (
+        BuilderRelease.objects.get(number=2).note
+        == "Τα αποθηκευμένα έγγραφα μεταφέρθηκαν στα τρέχοντα μπλοκ"
+    )
+
+    run("--restore", run_id, command="builder_rewrite_backups")
+    assert (
+        BuilderRelease.objects.get(number=3).note
+        == "Αναιρέθηκε μια επανεγγραφή των αποθηκευμένων εγγράφων"
+    )
+
+
 def test_a_dry_run_writes_nothing(published, run):
     version = published.versions.get()
 

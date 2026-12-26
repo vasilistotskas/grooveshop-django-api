@@ -170,7 +170,7 @@ REST_FRAMEWORK = {
     "DEFAULT_PARSER_CLASSES": (
         "core.api.parsers.CamelCaseFormParser",
         "djangorestframework_camel_case.parser.CamelCaseMultiPartParser",
-        "djangorestframework_camel_case.parser.CamelCaseJSONParser",
+        "core.api.parsers.CamelCaseJSONParser",
     ),
     "COERCE_DECIMAL_TO_STRING": False,
 }

@@ -503,6 +503,7 @@ class StaffAgentProductsView(StaffAgentAPIView):
                     "sku": product.sku or "",
                     "price": product.price.amount,
                     "final_price": price.amount,
+                    "price_per_unit": product.price_per_unit_at(price.amount),
                     "currency": str(price.currency),
                     "stock": product.stock,
                     "low_stock_threshold": product.low_stock_threshold,

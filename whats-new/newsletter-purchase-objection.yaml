@@ -1,0 +1,10 @@
+kind: new
+area: customers
+audience: staff
+feature: newsletter
+el:
+  title: Καταγραφή εναντίωσης στην επιλογή newsletter από αγορές
+  body: Στη σελίδα κάθε πελάτη και κάθε συνδρομητή newsletter υπάρχει πλέον κουμπί για να καταγράφετε ότι αντιτίθεται στο να επιλέγεται για καμπάνιες από τις αγορές του, χωρίς να τερματίζεται το newsletter. Ο ίδιος το ρυθμίζει και από τις προτιμήσεις email του λογαριασμού του.
+en:
+  title: Record objection to newsletter selection by purchases
+  body: On each customer's and newsletter subscriber's page you can now record that they object to being chosen for campaigns by their purchases, without ending their newsletter. Customers can also switch this in their own email preferences.

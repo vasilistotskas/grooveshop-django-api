@@ -16,7 +16,9 @@ from typing import Any
 from django import db
 from django.db import transaction
 from django.db.models import Max
+from django.utils import translation
 from django.utils.translation import gettext as _
+lazy from django_stubs_ext import StrOrPromise
 
 from builder import page_text, references, storefront, validation
 from builder.errors import DocumentInvalid, Issue, NotFoundError
@@ -42,6 +44,7 @@ from builder.services.review import (
     issues_of,
 )
 from builder.stored import kept_of
+from core.utils.i18n import store_language
 from tenant.staff_actors import agent_client, staff_id
 
 
@@ -253,14 +256,17 @@ def release_documents(
     return answer
 
 
-def release_again(note: str) -> BuilderRelease | None:
+def release_again(note: StrOrPromise) -> BuilderRelease | None:
     """A new release of the versions the current one holds, for a command that
     rewrote them in place: the public read is cached per release, so this is
     what brings the rewrite to visitors, through the store's cache generation
     like any release. ``None`` where nothing has been released."""
     lock_release_sequence()
     versions = published_versions()
-    return create_release(None, versions, note=note) if versions else None
+    if not versions:
+        return None
+    with translation.override(store_language()):
+        return create_release(None, versions, note=str(note))
 
 
 def publish(

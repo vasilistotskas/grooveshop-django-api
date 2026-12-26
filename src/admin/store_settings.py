@@ -61,6 +61,22 @@ class IndentedJSONField(forms.JSONField):
             return value
 
 
+#: What the placeholder posts. Not an empty text, which is itself a choice of
+#: some settings ("Not stated").
+NOT_CHOSEN = "not-chosen"
+
+
+class MadeChoiceField(forms.TypedChoiceField):
+    """A choice a person has made: the placeholder is no answer."""
+
+    def validate(self, value: Any) -> None:
+        if value == NOT_CHOSEN:
+            raise ValidationError(
+                self.error_messages["required"], code="required"
+            )
+        super().validate(value)
+
+
 class SettingValueForm(forms.ModelForm):
     """The one box of a setting's value."""
 
@@ -89,8 +105,8 @@ class SettingValueForm(forms.ModelForm):
         if self.instance.value not in dict(choices):
             # Else the browser would preselect the first, and a save would
             # change a value nobody looked at.
-            choices.insert(0, ("", _("Select value")))
-        return forms.TypedChoiceField(
+            choices.insert(0, (NOT_CHOSEN, _("Select value")))
+        return MadeChoiceField(
             choices=choices,
             coerce=type(text.default),
             empty_value="",

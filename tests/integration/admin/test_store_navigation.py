@@ -10,20 +10,23 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 import pytest
 from django.contrib import admin as django_admin
 from django.test import RequestFactory, override_settings
 from django.urls import resolve
-from django.utils import translation
+from django.utils import timezone, translation
 from unfold.settings import get_config
 
 from admin import navigation
+from admin.dashboard.store.widgets import StoreAttention
 from admin.navigation import ops_site_dropdown, store_sidebar
 from admin.platform_site import platform_admin_site
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from shipping.models import ShippingProvider
+from shipping_acs import attention_rows
 from tenant.enum import TenantMembershipRole
 from tenant.role_scopes import store_app_labels
 from tests.utils.staff import (
@@ -277,6 +280,8 @@ class TestFeatures:
         )
         assert [str(item["title"]) for item in shipping["items"]] == [
             "ACS Shipments",
+            "ACS vouchers matching no order",
+            "ACS voucher holds",
             "BoxNow Shipments",
         ]
         assert menu("Pickup Points") == ["BoxNow Lockers", "ACS Stations"]
@@ -413,7 +418,6 @@ class TestFoldedAway:
         assert str(last["title"]) == "Rarely used or off"
         assert last["collapsible"] is True
         assert [str(item["title"]) for item in last["items"]] == [
-            "Return Receipts",
             "Manufacturers",
             "Attributes",
             "Images",
@@ -423,9 +427,6 @@ class TestFoldedAway:
             "Notifications",
             "Accepted legal texts",
             "Redirects",
-            "Page builder",
-            "ACS vouchers matching no order",
-            "ACS voucher holds",
             "Pickup Points",
             "VAT Rates",
             "Cache",
@@ -439,15 +440,27 @@ class TestFoldedAway:
             if item.get("badge") == "Off"
         ]
 
-    def test_a_page_with_a_count_of_waiting_work_is_not_folded(self, tenant):
-        """A count nobody sees is work nobody does."""
-        OrderFactory(num_order_items=0, status=OrderStatus.PENDING)
-        menu = _sidebar(store_staff(tenant, role=TenantMembershipRole.OWNER))
+    def test_a_page_where_work_can_wait_is_never_folded(
+        self, tenant, monkeypatch
+    ):
+        """Every page the dashboard sends somebody to, with something waiting
+        behind each of its counts, and the failed publishes an alert opens."""
+        monkeypatch.setattr(attention_rows, "_voucher_held_since", timezone.now)
+        request = RequestFactory().get("/admin/")
+        request.user = store_staff(tenant, role=TenantMembershipRole.OWNER)
+        waiting = dict.fromkeys(navigation.attention_counts.get(), 1)
 
-        assert [
-            item["title"] for item in menu[-1]["items"] if "badge" in item
-        ] == ["Attributes", "Images"]
-        assert all(item.get("badge") is None for item in menu[-1]["items"])
+        rows = StoreAttention(request).shape(waiting)["rows"]
+        opened = {resolve(urlsplit(row["href"]).path).url_name for row in rows}
+        opened.add("builder_builderscheduledpublish_changelist")
+        *_others, last = store_sidebar(request)
+
+        assert {
+            "order_returnreceipt_changelist",
+            "shipping_acs_acsunrecognisedvoucher_changelist",
+            "shipping_acs_acsvoucherhold_changelist",
+        } <= opened
+        assert opened & set(_pages(last["items"])) == set()
 
 
 def test_badges_count_waiting_work(settings_values, carriers):

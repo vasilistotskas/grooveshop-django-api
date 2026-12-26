@@ -5,7 +5,7 @@ feature: null
 guide: /admin/settings/store-settings
 el:
   title: Ρυθμίσεις με απλά λόγια, και πιο σύντομο μενού
-  body: Οι ρυθμίσεις έχουν όνομα και εξήγηση στα ελληνικά, χωρισμένες ανά θέμα. Βρίσκονται και με λέξεις, όπως «μεταφορικά», στη σελίδα τους ή στην αναζήτηση του μενού. Ό,τι είναι ανενεργό ή σπάνιο μαζεύτηκε στο τέλος του μενού, και το προφίλ δείχνει μόνο όσα αλλάζετε εσείς.
+  body: Οι ρυθμίσεις έχουν όνομα και εξήγηση στα ελληνικά, ανά θέμα. Τις βρίσκετε με λέξεις, όπως «μεταφορικά», στη σελίδα τους ή στην αναζήτηση του μενού. Τα ανενεργά και τα σπάνια είναι στο τέλος του μενού, και το προφίλ δείχνει όσα αλλάζετε εσείς, με το πλάνο και τις γλώσσες σας.
 en:
   title: Settings in plain words, and a shorter menu
-  body: Every setting has a name and an explanation, grouped by subject. Find one by a word such as "shipping", on its page or in the menu's search. What is off or rarely used is now at the end of the menu, and your profile shows only what you can change.
+  body: Every setting has a name and an explanation, grouped by subject. Find one by a word such as "shipping", on its page or in the menu's search. What is off or rarely used is now at the end of the menu, and your profile shows what you can change, with your plan and languages.

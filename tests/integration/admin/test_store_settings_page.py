@@ -14,6 +14,7 @@ from django.utils import translation
 from extra_settings.models import Setting
 
 from admin.setting_texts import SETTING_TEXTS, matching_names, names_for
+from admin.store_settings import NOT_CHOSEN
 from tenant.enum import TenantMembershipRole
 from tests.utils.admin_forms import submit_change_page
 from tests.utils.staff import (
@@ -345,9 +346,33 @@ class TestOneSetting:
         choices = (
             response.context["adminform"].form.fields["value_string"].choices
         )
-        assert [value for value, _label in choices] == ["", "dev", "prod"]
+        assert [value for value, _label in choices] == [
+            NOT_CHOSEN,
+            "dev",
+            "prod",
+        ]
         row.refresh_from_db()
         assert row.value == "staging"
+
+    @pytest.mark.parametrize(
+        ("posted", "status", "stored"),
+        [(NOT_CHOSEN, 200, "shop"), ("", 302, ""), ("free", 302, "free")],
+    )
+    def test_the_placeholder_is_never_saved_as_a_choice(
+        self, client, posted, status, stored
+    ):
+        """An empty text is a choice of this setting ("Not stated"), so the
+        placeholder cannot be one: it was saved as it."""
+        row = _row("RETURN_FEES")
+        Setting.objects.filter(pk=row.pk).update(value_string="shop")
+
+        response = submit_change_page(
+            client, reverse(CHANGE, args=[row.pk]), value_string=posted
+        )
+
+        assert response.status_code == status
+        row.refresh_from_db()
+        assert row.value == stored
 
     def test_json_is_shown_a_key_to_a_line_and_saved_as_typed(self, client):
         row = _row("AUTH_PANEL")

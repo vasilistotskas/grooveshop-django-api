@@ -25,7 +25,8 @@ The pages of every day (orders, products, reviews, customers) come first,
 under the dashboard. What is off, and the pages opened a few times a year
 (``rare=True``), fold away in the last group of the store's own pages
 (``_fold_away``): still in the menu, still found by the ⌘K palette. A page
-with waiting work is never rare.
+where work can wait, one the dashboard sends somebody to, is never rare,
+whatever waits there now.
 
 Unfold renders one level of sub-navigation: an item with ``items``
 becomes a toggle. A parent left with one child is replaced by that
@@ -286,7 +287,6 @@ def store_sidebar(request: Any) -> list[Item]:
                 "order.ReturnReceipt",
                 _("Return Receipts"),
                 "move_down",
-                rare=True,
             ),
             page("cart.Cart", _("Carts"), "shopping_cart"),
             _tool(_("Turnover"), "bar_chart", reverse("admin:turnover"))
@@ -479,7 +479,6 @@ def store_sidebar(request: Any) -> list[Item]:
                         "builder.BuilderReference", _("Where things are used")
                     ),
                 ],
-                rare=True,
             ),
             _menu(
                 _("Blog"),
@@ -518,7 +517,7 @@ def store_sidebar(request: Any) -> list[Item]:
             ),
             key=lambda p: p.rank,
         )
-        return [page(p.model, str(p.title), p.icon, rare=p.rare) for p in pages]
+        return [page(p.model, str(p.title), p.icon) for p in pages]
 
     shipping = _group(
         _("Shipping"),

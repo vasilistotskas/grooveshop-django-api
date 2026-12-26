@@ -406,9 +406,10 @@ read once per request (`store_features(request)`; the settings in one
 
 In the menu (`admin.navigation.store_sidebar`) an entry that is off folds away
 in the last group, "Rarely used or off", with the pages opened a few times a year
-(`rare=True`, or `AdminPage.rare` for a carrier's). Orders, products, reviews
-and customers come first, under the dashboard. A page with a count of waiting
-work is not marked rare.
+(`rare=True`). Orders, products, reviews
+and customers come first, under the dashboard. A page where work can wait (one
+the dashboard's "Needs attention" list or an alert opens) is never marked rare,
+whatever waits there now.
 
 The store settings (`src/admin/store_settings.py`) are one list by subject, with
 each value in words, and one box on a setting's own page. Nobody adds or deletes

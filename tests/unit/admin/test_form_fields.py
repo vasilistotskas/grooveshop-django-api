@@ -6,11 +6,10 @@ from __future__ import annotations
 import pytest
 from django import forms
 from django.contrib import admin as django_admin
-from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.auth import get_user_model
-from django.db import models
 from django.test import RequestFactory
 from extra_settings.models import Setting
+from unfold.contrib.filters.admin import SliderNumericFilter
 from unfold.contrib.filters.admin.mixins import RangeNumericMixin
 
 from admin.filters import TypedRangeMixin
@@ -19,6 +18,7 @@ from admin.setting_texts import SETTING_TEXTS
 from core.forms.numbers import (
     TypedDecimalField,
     TypedFloatField,
+    TypedIntegerField,
     TypedMoneyField,
 )
 
@@ -69,10 +69,14 @@ def _forms():
 
 
 def _is_typed(field: forms.Field) -> bool:
+    if isinstance(field.widget, forms.HiddenInput):
+        return True
     if isinstance(field, forms.DecimalField):
         return isinstance(field, TypedDecimalField)
     if isinstance(field, forms.FloatField):
         return isinstance(field, TypedFloatField)
+    if isinstance(field, forms.IntegerField):
+        return isinstance(field, TypedIntegerField)
     if isinstance(field, TypedMoneyField):
         return True
     if isinstance(field, forms.MultiValueField):
@@ -80,7 +84,7 @@ def _is_typed(field: forms.Field) -> bool:
     return True
 
 
-def test_every_decimal_takes_a_comma_and_a_point():
+def test_every_number_field_refuses_unclear_input():
     untyped = {
         f"{name}: {field_name}"
         for name, form in _forms()
@@ -90,21 +94,27 @@ def test_every_decimal_takes_a_comma_and_a_point():
     assert untyped == set()
 
 
-def test_every_range_over_a_decimal_is_typed_as_prices_are():
-    """Unfold's number boxes and its slider lose a comma."""
-    untyped = {
-        f"{type(model_admin).__name__}: {entry[0]}"
-        for site in (django_admin.site, platform_admin_site)
-        for model_admin in site._registry.values()
-        for entry in model_admin.list_filter
-        if isinstance(entry, tuple)
-        and issubclass(entry[1], RangeNumericMixin)
-        and isinstance(
-            get_fields_from_path(model_admin.model, entry[0])[-1],
-            models.DecimalField | models.FloatField,
-        )
-        and not issubclass(entry[1], TypedRangeMixin)
-    }
+def test_every_range_filter_is_typed_as_numbers_are():
+    """Unfold's number boxes lose a comma, read 1.000 as 1, and drop bad
+    bounds to show the whole list."""
+    untyped = set()
+    for site in (django_admin.site, platform_admin_site):
+        for model_admin in site._registry.values():
+            for entry in model_admin.list_filter:
+                if isinstance(entry, tuple):
+                    field_name, filter_cls = entry
+                    label = f"{type(model_admin).__name__}: {field_name}"
+                elif isinstance(entry, type):
+                    filter_cls = entry
+                    label = f"{type(model_admin).__name__}: {entry.__name__}"
+                else:
+                    continue
+                if not issubclass(filter_cls, RangeNumericMixin):
+                    continue
+                if issubclass(filter_cls, SliderNumericFilter):
+                    continue
+                if not issubclass(filter_cls, TypedRangeMixin):
+                    untyped.add(label)
     assert untyped == set()
 
 

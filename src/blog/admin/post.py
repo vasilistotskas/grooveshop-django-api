@@ -39,6 +39,7 @@ SEO_SCORE_VARIANT: dict[str, str] = {
 class CommentsCountFilter(AnnotatedRangeFilter):
     title = _("Comments")
     parameter_name = "comments_count"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.with_comments_count(approved_only=True)
@@ -47,6 +48,7 @@ class CommentsCountFilter(AnnotatedRangeFilter):
 class TagsCountFilter(AnnotatedRangeFilter):
     title = _("Tags")
     parameter_name = "tags_count"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.with_tags_count(active_only=True)

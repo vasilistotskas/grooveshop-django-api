@@ -4,7 +4,8 @@ from unittest.mock import Mock, patch
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
-from django.test import RequestFactory
+from django.test import Client, RequestFactory
+from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
 from extra_settings.models import Setting
@@ -19,7 +20,10 @@ from cart.admin import (
 )
 from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart, CartItem
+from core.utils.numbers import THOUSANDS_OR_WHOLE
 from product.factories import ProductFactory
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tests.utils.admin_forms import submit_change_page
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.assert_english
@@ -150,6 +154,38 @@ class TestTotalItemsFilter:
             admin_request,
             {"items_quantity_total_from": "", "items_quantity_total_to": ""},
         )
+
+    @pytest.mark.parametrize("bound", ["1,5", "1.5", "1.000"])
+    def test_decimal_or_unclear_bound_shows_no_row(self, admin_request, bound):
+        cart = CartFactory(user=UserAccountFactory())
+        CartItemFactory(cart=cart, product=ProductFactory(), quantity=5)
+
+        result = self._filtered(
+            admin_request, {"items_quantity_total_from": bound}
+        )
+        assert list(result) == []
+
+
+@pytest.mark.django_db
+def test_cart_inline_quantity_refuses_thousands_mark():
+    client = Client()
+    client.force_login(
+        UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+    )
+    cart = CartFactory(user=UserAccountFactory())
+    item = CartItemFactory(cart=cart, product=ProductFactory(), quantity=2)
+
+    response = submit_change_page(
+        client,
+        reverse("admin:cart_cart_change", args=[cart.pk]),
+        **{"items-0-quantity": "1.000"},
+    )
+
+    assert response.status_code == 200
+    item.refresh_from_db()
+    assert item.quantity == 2
+    formset = response.context["inline_admin_formsets"][0].formset
+    assert formset.forms[0].errors == {"quantity": [str(THOUSANDS_OR_WHOLE)]}
 
 
 @pytest.mark.django_db

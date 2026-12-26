@@ -14,7 +14,6 @@ from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateFilter,
     RangeDateTimeFilter,
-    RangeNumericListFilter,
 )
 from unfold.dataclasses import ActionDialog
 from unfold.datasets import BaseDataset
@@ -40,6 +39,7 @@ from admin.displays import (
 )
 from admin.export import ExportActionMixin
 from admin.features import Gate, store_features
+from admin.filters import NumberRangeListFilter
 from admin.mixins import FeatureInline
 from core.forms.numbers import TypedIntegerField
 from emails import optout
@@ -60,18 +60,20 @@ from user.services.subscription import (
 )
 
 
-class SubscriptionCountFilter(RangeNumericListFilter):
+class SubscriptionCountFilter(NumberRangeListFilter):
     """Over ``subscription_count``, which ``UserAdmin`` always annotates."""
 
     title = _("Subscription Count")
     parameter_name = "subscription_count"
+    whole_numbers = True
 
 
-class AddressCountFilter(RangeNumericListFilter):
+class AddressCountFilter(NumberRangeListFilter):
     """Over ``address_count``, which ``UserAdmin`` always annotates."""
 
     title = _("Address Count")
     parameter_name = "address_count"
+    whole_numbers = True
 
 
 class UserStatusFilter(DropdownFilter):

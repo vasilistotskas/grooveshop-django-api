@@ -119,6 +119,7 @@ class CheckoutStateFilter(DropdownFilter):
 class TotalItemsFilter(AnnotatedRangeFilter):
     title = _("Total Items")
     parameter_name = "items_quantity_total"
+    whole_numbers = True
 
     def annotate(self, queryset):
         return queryset.annotate(

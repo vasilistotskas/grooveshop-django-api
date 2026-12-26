@@ -13,7 +13,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from PIL import ExifTags, Image, ImageFile
 from rest_framework import serializers
 
-from core import uploads
+from core import pdf, uploads
 from core.api.image_field import ServableImageField
 from core.uploads import (
     PILLOW_FORMATS,
@@ -272,15 +272,29 @@ class TestAJpegOfManyScans:
 
 
 @pytest.mark.parametrize("kind", ["JPEG", "AVIF"])
-def test_a_file_cut_off_past_its_header_is_no_image(
-    kind, settings, monkeypatch
-):
+def test_a_file_cut_off_past_its_header_is_no_image(kind, settings):
     """It opens, and decoding it fails."""
-    # WeasyPrint turns it on for the whole process when it is imported.
-    monkeypatch.setattr(ImageFile, "LOAD_TRUNCATED_IMAGES", False)
     settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
     content = io.BytesIO()
     Image.effect_noise((400, 400), 90).convert("RGB").save(content, kind)
+    whole = content.getvalue()
+
+    with pytest.raises(ValidationError) as caught:
+        uploads.prepare_servable_image(upload(whole[: len(whole) // 2]))
+
+    assert caught.value.code == "invalid_image"
+
+
+def test_a_cut_off_file_is_still_refused_after_making_a_pdf(settings):
+    """Making a PDF via WeasyPrint must not leave Pillow accepting truncated
+    images for the rest of the process."""
+    rendered = pdf.render_html_pdf("<p>invoice</p>")
+    assert rendered.startswith(b"%PDF")
+    assert ImageFile.LOAD_TRUNCATED_IMAGES is False
+
+    settings.UPLOAD_IMAGE_MAX_PIXELS = 1_000
+    content = io.BytesIO()
+    Image.effect_noise((400, 400), 90).convert("RGB").save(content, "JPEG")
     whole = content.getvalue()
 
     with pytest.raises(ValidationError) as caught:

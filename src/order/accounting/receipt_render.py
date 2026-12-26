@@ -14,8 +14,8 @@ from typing import Any
 from django.core.files.base import ContentFile
 from django.template.loader import render_to_string
 from django.utils.translation import override as translation_override
-lazy from weasyprint import HTML
 
+from core.pdf import render_html_pdf
 from core.utils.i18n import get_order_language
 from core.utils.qr import qr_svg
 from order.accounting.movement import ReceiptMovement
@@ -240,7 +240,7 @@ def render_pdf_bytes(context: dict[str, Any]) -> bytes:
     """
 
     html_string = render_to_string("invoices/invoice.html", context)
-    return HTML(string=html_string).write_pdf()
+    return render_html_pdf(html_string, allow_fetches=True)
 
 
 def render_credit_pdf(credit: RetailCredit) -> RetailCredit:

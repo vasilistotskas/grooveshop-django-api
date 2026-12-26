@@ -45645,8 +45645,8 @@ components:
           readOnly: true
           nullable: true
           title: Λήγει στις
-          description: 'Προεπιλογή: GIFT_CARD_VALIDITY_DAYS μετά την έκδοση (ελληνική
-            νομοθεσία: 5 έτη)· κενό σημαίνει ότι δεν λήγει ποτέ'
+          description: Αν μείνει κενό κατά την έκδοση, ορίζεται από τη ρύθμιση «Διάρκεια
+            δωροκάρτας». Κενό σε κάρτα που έχει εκδοθεί σημαίνει ότι δεν λήγει ποτέ.
         recipientEmail:
           type: string
           format: email

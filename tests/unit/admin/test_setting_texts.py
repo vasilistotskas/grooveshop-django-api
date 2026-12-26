@@ -318,17 +318,19 @@ def test_the_settings_of_a_subject_come_before_a_text_that_mentions_it():
 
 
 @pytest.mark.parametrize(
-    "term",
+    ("term", "also"),
     [
-        "εγκαταλελειμμένα καλάθια",
-        "egkataleleimmena kalathia",
-        "abandoned carts",
+        ("εγκαταλελειμμένα καλάθια", set()),
+        ("egkataleleimmena kalathia", set()),
+        # Its code name says it.
+        ("abandoned carts", {"ABANDONED_CART_CLEANUP_DAYS"}),
     ],
 )
-def test_abandoned_carts_are_found_as_people_say_them(term):
+def test_abandoned_carts_are_found_as_people_say_them(term, also):
     assert set(matching_names(term)) == {
         "CART_ABANDONED_HOURS",
         "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
+        *also,
     }
 
 

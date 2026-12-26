@@ -1481,14 +1481,14 @@ EXTRA_SETTINGS_DEFAULTS = [
         "label": _("Reminders for an unfinished order"),
         "help": _(
             "How many hours after leaving the checkout a shopper gets an "
-            "email about their abandoned cart: [1, 24] sends one after an "
-            "hour and one after a day, and [] sends none. Up to five "
-            "numbers from 1 to 168, each larger than the one before. Only "
-            "past customers and guests who asked for it get them, never "
-            "somebody who opted out of marketing email. A guest is first "
-            "sent an email that says so, and the first reminder waits about "
-            "12 hours after it; a reminder you add later does not reach a "
-            "guest already told."
+            "email about their cart (abandoned carts): [1, 24] sends one "
+            "after an hour and one after a day, and [] sends none. Up to "
+            "five numbers from 1 to 168, each larger than the one before. "
+            "Only past customers and guests who asked for it get them, "
+            "never somebody who opted out of marketing email. A guest is "
+            "first sent an email that says so, and the first reminder waits "
+            "about 12 hours after it; a reminder you add later does not "
+            "reach a guest already told."
         ),
         "unit": "hours",
         "none": _("Off"),

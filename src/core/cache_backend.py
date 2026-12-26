@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 import threading
 import time
 from collections.abc import Awaitable, Iterable
@@ -233,6 +234,40 @@ if value <= 0 then
   redis.call('DEL', KEYS[1])
 end
 return value
+"""
+
+# ``CustomCache.take_in_window``: one hash holds the window's count, its
+# identity (so a late ``uncount_in_window`` never touches the next window) and
+# whether the over-limit notice was already claimed in this window.
+_TAKE_IN_WINDOW = """
+local count = redis.call('HINCRBY', KEYS[1], 'count', 1)
+local window = redis.call('HGET', KEYS[1], 'window')
+if not window then
+  window = ARGV[3]
+  redis.call('HSET', KEYS[1], 'window', window)
+end
+if redis.call('TTL', KEYS[1]) < 0 then
+  redis.call('EXPIRE', KEYS[1], ARGV[1])
+end
+local first_over = 0
+if count > tonumber(ARGV[2]) and redis.call('HSETNX', KEYS[1], 'warned', '1') == 1 then
+  first_over = 1
+end
+return {count, window, first_over}
+"""
+
+# ``CustomCache.uncount_in_window``: takes one back only while the window
+# named in ARGV[1] is still the live one; removes the key at zero unless a
+# warning was already claimed in this window.
+_UNCOUNT_IN_WINDOW = """
+if redis.call('HGET', KEYS[1], 'window') ~= ARGV[1] then
+  return 0
+end
+local count = redis.call('HINCRBY', KEYS[1], 'count', -1)
+if count <= 0 and redis.call('HEXISTS', KEYS[1], 'warned') == 0 then
+  redis.call('DEL', KEYS[1])
+end
+return count
 """
 
 
@@ -521,6 +556,52 @@ class CustomCache(RedisCache):
         with no expiry. Raises on a Redis error, like ``count_in_window``."""
         name = self.make_and_validate_key(key, version=version)
         self._cache.get_client(name, write=True).eval(_UNCOUNT, 1, name)
+
+    def take_in_window(
+        self,
+        key: str,
+        timeout: int,
+        *,
+        limit: int,
+        version: int | None = None,
+    ) -> tuple[int, str, bool]:
+        """Add one to the windowed counter at ``key``, in ONE Redis script.
+
+        Returns ``(count, window, first_over)``: the new count, the token that
+        identifies this window for :meth:`uncount_in_window`, and whether this
+        call was the first in the window to exceed *limit*. Raises on a Redis
+        error, like ``count_in_window``.
+        """
+        name = self.make_and_validate_key(key, version=version)
+        client = self._cache.get_client(name, write=True)
+        raw = cast(
+            list[Any],
+            client.eval(
+                _TAKE_IN_WINDOW, 1, name, timeout, limit, secrets.token_hex(8)
+            ),
+        )
+        window = (
+            raw[1].decode("utf-8") if isinstance(raw[1], bytes) else str(raw[1])
+        )
+        return int(raw[0]), window, bool(raw[2])
+
+    def uncount_in_window(
+        self, key: str, window: str, version: int | None = None
+    ) -> None:
+        """Take one back from the counter at ``key`` only if *window* is still
+        its live window. Raises on a Redis error, like ``take_in_window``."""
+        name = self.make_and_validate_key(key, version=version)
+        self._cache.get_client(name, write=True).eval(
+            _UNCOUNT_IN_WINDOW, 1, name, window
+        )
+
+    def window_count(self, key: str, version: int | None = None) -> int:
+        """Current count of a key started with :meth:`take_in_window`, or 0
+        when no window is live. Raises on a Redis error, like
+        ``take_in_window``."""
+        name = self.make_and_validate_key(key, version=version)
+        value = cast(Any, self._cache.get_client(name).hget(name, "count"))
+        return 0 if value is None else int(value)
 
     def add_to_set(self, key: str, members: list[str], timeout: int) -> None:
         """Add ``members`` to the Redis set at ``key``, renewing its expiry.

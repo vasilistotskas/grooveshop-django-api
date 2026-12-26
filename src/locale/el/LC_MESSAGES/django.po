@@ -2401,8 +2401,8 @@ msgstr "Μετά από πόσες ημέρες διαγράφεται ορισ�
 msgid "After how many days without a change an empty guest cart is deleted, at least 1. Nobody sees a difference: it only keeps the table small."
 msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται ένα άδειο καλάθι επισκέπτη, τουλάχιστον 1. Κανείς δεν βλέπει διαφορά: απλώς κρατά μικρό τον πίνακα."
 
-msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1; 0 deletes them all the next night. While checkout reminders are on, your privacy policy states this number."
-msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται το καλάθι ενός επισκέπτη χωρίς λογαριασμό. Τουλάχιστον 1· με 0 διαγράφονται όλα το επόμενο βράδυ. Όσο οι υπενθυμίσεις αγοράς είναι ενεργές, τον αριθμό αυτό τον γράφει η πολιτική απορρήτου σας."
+msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1. While checkout reminders are on, your privacy policy states this number."
+msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται το καλάθι ενός επισκέπτη χωρίς λογαριασμό. Τουλάχιστον 1. Όσο οι υπενθυμίσεις αγοράς είναι ενεργές, τον αριθμό αυτό τον γράφει η πολιτική απορρήτου σας."
 
 msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
 msgstr "Μετά από πόσες ημέρες χωρίς παράδοση μια παραγγελία σημειώνεται προς παρακολούθηση, στον Πίνακα ελέγχου και στη λίστα παραγγελιών. Οι απλήρωτες online παραγγελίες δεν μετρούν. Με 0 καμία δεν σημειώνεται για τις ημέρες της· όποια έχει ακυρωμένο δέμα BOX NOW σημειώνεται πάντα."
@@ -5564,8 +5564,8 @@ msgstr "Τρέχουσα τιμή με ΦΠΑ"
 msgid "Currently in Use"
 msgstr "Σε χρήση"
 
-msgid "Currently-live promotions that a shopper can act on: every AUTOMATIC promotion, plus CODE promotions that have at least one publicly advertisable code. Personal coupons, single-use codes, and promotions that have reached their total usage limit are excluded. Returns 404 when the store has promotions disabled at either tier."
-msgstr "Προσφορές σε ισχύ αυτή τη στιγμή, τις οποίες μπορεί να αξιοποιήσει ένας αγοραστής: κάθε προσφορά AUTOMATIC, καθώς και προσφορές CODE που έχουν τουλάχιστον έναν κωδικό που μπορεί να προβληθεί δημόσια. Εξαιρούνται τα προσωπικά κουπόνια, οι κωδικοί μίας χρήσης και οι προσφορές που έχουν φτάσει το συνολικό όριο χρήσης τους. Επιστρέφει 404 όταν το κατάστημα έχει απενεργοποιημένες τις προσφορές σε οποιοδήποτε από τα δύο επίπεδα."
+msgid "Currently-live promotions that a shopper can act on: every AUTOMATIC promotion, plus CODE promotions that have at least one publicly advertisable code with uses left. Personal coupons, single-use codes, codes that have used up their own limit, and promotions that have reached their total usage limit are excluded. Returns 404 when the store has promotions disabled at either tier."
+msgstr "Προσφορές σε ισχύ αυτή τη στιγμή, τις οποίες μπορεί να αξιοποιήσει ένας αγοραστής: κάθε προσφορά AUTOMATIC, καθώς και προσφορές CODE που έχουν τουλάχιστον έναν κωδικό που μπορεί να προβληθεί δημόσια και έχει ακόμη χρήσεις. Εξαιρούνται τα προσωπικά κουπόνια, οι κωδικοί μίας χρήσης, οι κωδικοί που εξάντλησαν το δικό τους όριο και οι προσφορές που έχουν φτάσει το συνολικό όριο χρήσης τους. Επιστρέφει 404 όταν το κατάστημα έχει απενεργοποιημένες τις προσφορές σε οποιοδήποτε από τα δύο επίπεδα."
 
 msgid "Currently-live, publicly advertisable promotions that touch this product, each carrying the RELATION that makes it relevant: the promotion names the product (PRODUCT), gives it away (REWARD), targets its category (CATEGORY), or applies to any order (ORDER). Scope and exclusions are resolved with the same rules the cart engine uses, so an excluded product never advertises the offer that skips it. Returns 404 when the store has promotions disabled at either tier, or when the product does not exist."
 msgstr "Προσφορές σε ισχύ αυτή τη στιγμή, που μπορούν να προβληθούν δημόσια και αφορούν αυτό το προϊόν, καθεμία με τη ΣΧΕΣΗ (RELATION) που την καθιστά σχετική: η προσφορά κατονομάζει το προϊόν (PRODUCT), το δίνει ως δώρο (REWARD), στοχεύει την κατηγορία του (CATEGORY) ή ισχύει για οποιαδήποτε παραγγελία (ORDER). Το εύρος και οι εξαιρέσεις επιλύονται με τους ίδιους κανόνες που χρησιμοποιεί ο μηχανισμός του καλαθιού, ώστε ένα εξαιρεμένο προϊόν να μην προβάλλει ποτέ την προσφορά που το παραλείπει. Επιστρέφει 404 όταν το κατάστημα έχει απενεργοποιημένες τις προσφορές σε οποιοδήποτε από τα δύο επίπεδα ή όταν το προϊόν δεν υπάρχει."
@@ -11480,8 +11480,8 @@ msgstr "Κάντε ξανά ενεργή τη θεματική, με κατηγ�
 msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
 msgstr "Κάντε τη θεματική ξανά ενεργή, σε κατηγορία newsletter ή marketing, και μετά πατήστε Συνέχεια."
 
-msgid "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
-msgstr "Φτιάχνει νέο πρόχειρο με τα ίδια κείμενα, προϊόντα και θεματική. Όταν σταλεί, πηγαίνει σε όλους τους τότε συνδρομητές, και σε όσους έλαβαν αυτήν."
+msgid "Makes a new draft with the same texts, products, topic and choices under \"Who gets it\". Sent, it goes to whoever is subscribed and meets them then, whoever got this one included."
+msgstr "Φτιάχνει νέο πρόχειρο με τα ίδια κείμενα, προϊόντα, θεματική και επιλογές στο «Ποιοι τη λαμβάνουν». Όταν σταλεί, πηγαίνει σε όσους είναι τότε συνδρομητές και τις πληρούν, και σε όσους έλαβαν αυτήν."
 
 msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
 msgstr "Κάνει την αλλαγή τώρα, ως εσείς: η εφαρμογή AI την ζήτησε και δεν έχει γίνει τίποτα ακόμη. Απορρίπτεται αν ό,τι θα άλλαζε έχει αλλάξει στο μεταξύ."
@@ -12629,8 +12629,8 @@ msgstr "Όχι, πίσω στις παραγγελίες"
 msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 msgstr "Δεν τη λαμβάνει κανείς άλλος μέχρι να πατήσετε Συνέχεια. Τα email που έφυγαν ήδη δεν ανακαλούνται."
 
-msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
-msgstr "Δεν τη λαμβάνει κανείς άλλος και δεν μπορεί να ξεκινήσει ξανά. Ένα αντίγραφό της θα πήγαινε σε όλους, και σε όσους την έλαβαν."
+msgid "Nobody else gets it, and it cannot be started again. A duplicate of it keeps the choices under \"Who gets it\" and would go to whoever is subscribed and meets them then, whoever got it included."
+msgstr "Δεν τη λαμβάνει κανείς άλλος και δεν μπορεί να ξεκινήσει ξανά. Ένα αντίγραφό της κρατά τις επιλογές στο «Ποιοι τη λαμβάνουν» και θα πήγαινε σε όσους είναι τότε συνδρομητές και τις πληρούν, και σε όσους την έλαβαν."
 
 msgid "Nobody on the topic meets all the conditions together."
 msgstr "Κανένας συνδρομητής της θεματικής δεν πληροί όλα τα κριτήρια μαζί."
@@ -17546,6 +17546,9 @@ msgctxt "part of a campaign's page"
 msgid "Sending"
 msgstr "Αποστολή"
 
+msgid "Sending task"
+msgstr "Εργασία που στέλνει"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Στέλνει ένα δοκιμαστικό email σε κάθε διεύθυνση όπου πηγαίνουν οι ειδοποιήσεις του καταστήματός σας και δεν είναι αποκλεισμένη, από τον ίδιο δρόμο με τις ειδοποιήσεις σας. Αν ο διακομιστής email απορρίψει μια διεύθυνση, αυτή αποκλείεται και η πλατφόρμα ενημερώνεται. Μετρά ως ένα από τα δοκιμαστικά email σας της ώρας."
 
@@ -20475,6 +20478,9 @@ msgstr "Το αναγνωριστικό της εμφάνισης με το οπ
 
 msgid "The id of the tag to rename."
 msgstr "Το αναγνωριστικό της ετικέτας που θα μετονομαστεί."
+
+msgid "The id of the task that is sending the email. Empty when no task is."
+msgstr "Το αναγνωριστικό της εργασίας που στέλνει το email. Κενό όταν δεν το στέλνει καμία."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "Το αναγνωριστικό που επέστρεψε ο πάροχος. Κενό μέσω SMTP, που δεν επιστρέφει κάποιο."

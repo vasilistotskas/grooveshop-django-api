@@ -38,7 +38,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from promotion.enum import ProductPromotionRelation, PromotionTrigger
-from promotion.models import Promotion
+from promotion.models import Promotion, PromotionCode
 
 # A reward or eligibility pool bigger than this is a catalogue-wide
 # promotion; listing every item would bloat the payload for no gain, so
@@ -122,24 +122,6 @@ def _sellable(products) -> list:
     return [product for product in products if product.is_purchasable]
 
 
-def _publishable(code) -> bool:
-    """Whether a shopper may be shown this code.
-
-    A personal coupon (assigned to a user or an email) is not
-    advertisable, and neither is a single-use code: ``usage_limit=1``
-    means a bulk code handed out individually (see the field's help
-    text), not a first-come-first-served offer. See
-    ``promotion.managers.promotion.publishable_code_q`` for the
-    full reasoning.
-    """
-    return bool(
-        code.is_active
-        and not code.is_personal
-        and not code.owner_deleted
-        and (code.usage_limit is None or code.usage_limit > 1)
-    )
-
-
 class PublicPromotionSerializer(serializers.ModelSerializer):
     """One live, publicly-advertisable promotion."""
 
@@ -209,7 +191,13 @@ class PublicPromotionSerializer(serializers.ModelSerializer):
             return None
         codes = getattr(obj, "publishable_codes", None)
         if codes is None:
-            codes = [code for code in obj.codes.all() if _publishable(code)]
+            code = (
+                PromotionCode.objects.publishable()
+                .filter(promotion=obj)
+                .order_by("created_at", "pk")
+                .first()
+            )
+            return code.code if code is not None else None
         return codes[0].code if codes else None
 
     # NULLABILITY IS LOAD-BEARING on both money fields below. The

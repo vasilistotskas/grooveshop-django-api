@@ -45,9 +45,8 @@ from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.formats import date_format
 from django.utils.translation import gettext
-lazy from weasyprint import HTML
-lazy from weasyprint.urls import URLFetcher
 
+from core.pdf import render_html_pdf
 from core.utils.i18n import get_order_language
 from core.utils.sanitize import resolve_relative_urls
 from core.utils.tenant_urls import get_tenant_base_url
@@ -82,10 +81,7 @@ def _pdf(template: str, context: dict[str, object]) -> bytes:
     in it would make the worker fetch whatever address it names. A fetcher
     that allows no protocol renders the text and leaves those out.
     """
-    return HTML(
-        string=render_to_string(template, context),
-        url_fetcher=URLFetcher(allowed_protocols=()),
-    ).write_pdf()
+    return render_html_pdf(render_to_string(template, context))
 
 
 def withdrawal_form_pdf(

@@ -80,6 +80,17 @@ def validate_series_prefix_setting(value: object) -> bool:
 REQUEST_TIMEOUT_MAX_SECONDS = 120
 
 
+def validate_request_timeout_setting(value: object) -> bool:
+    """Validator for ``MYDATA_REQUEST_TIMEOUT_SECONDS``: the seconds
+    :meth:`MyDataConfig.unmet` takes; with any other number the store issues
+    no receipt."""
+    return (
+        isinstance(value, int)
+        and not isinstance(value, bool)
+        and 0 < value <= REQUEST_TIMEOUT_MAX_SECONDS
+    )
+
+
 class MyDataRequirement(StrEnum):
     """One condition of :meth:`MyDataConfig.is_ready`; a credential is
     named by its ``Tenant`` field."""

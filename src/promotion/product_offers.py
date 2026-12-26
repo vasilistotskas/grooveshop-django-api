@@ -10,7 +10,6 @@ from promotion.engine.benefits import gift_entitlement
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.scope import attach_category_scopes
 from promotion.enum import BenefitType, ProductPromotionRelation, TargetScope
-from promotion.managers.promotion import publishable_code_q
 from promotion.models import Promotion, PromotionCode
 from promotion.offers import load_price_reducing_promotions
 lazy from order.payments.unpaid_orders import ReplaceableOrders
@@ -71,9 +70,9 @@ class ProductPromotionService:
             .prefetch_related(
                 Prefetch(
                     "codes",
-                    queryset=PromotionCode.objects.filter(
-                        publishable_code_q()
-                    ).order_by("created_at"),
+                    queryset=PromotionCode.objects.publishable().order_by(
+                        "created_at", "pk"
+                    ),
                     to_attr="publishable_codes",
                 ),
                 "products__translations",

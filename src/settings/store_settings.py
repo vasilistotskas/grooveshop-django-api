@@ -214,6 +214,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "CONTACT_ATTACHMENTS_MAX_COUNT",
         "type": "int",
         "value": 3,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "store",
         "label": _("Files per message"),
         "help": _(
@@ -226,6 +227,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "CONTACT_ATTACHMENTS_MAX_MB",
         "type": "int",
         "value": 10,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "store",
         "label": _("Largest file on the contact form"),
         "help": _(
@@ -543,6 +545,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "ORDER_AUTO_CANCEL_FAILED_PAYMENT_MINUTES",
         "type": "int",
         "value": 30,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "orders",
         "label": _("Cancel after a failed payment"),
         "help": _(
@@ -556,6 +559,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "ORDER_MAX_UNPAID_ONLINE_ORDERS",
         "type": "int",
         "value": 5,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "orders",
         "label": _("Unpaid online orders per customer"),
         "help": _(
@@ -571,6 +575,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "ORDER_FOLLOW_UP_DAYS",
         "type": "int",
         "value": 7,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "orders",
         "label": _("Orders that are taking too long"),
         "help": _(
@@ -586,6 +591,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "CART_ABANDONED_HOURS",
         "type": "int",
         "value": 24,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "orders",
         "label": _("When a cart counts as abandoned"),
         "help": _(
@@ -1001,6 +1007,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "MYDATA_ISSUER_BRANCH",
         "type": "int",
         "value": 0,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "receipts",
         "label": _("Branch number at AADE"),
         "help": _(
@@ -1130,6 +1137,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "GIFT_CARD_MIN_AMOUNT",
         "type": "decimal",
         "value": 10.00,
+        "validator": "core.setting_validators.validate_amount_above_zero_setting",
         "subject": "promotions",
         "label": _("Smallest gift card"),
         "help": _(
@@ -1141,6 +1149,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "GIFT_CARD_MAX_AMOUNT",
         "type": "decimal",
         "value": 500.00,
+        "validator": "core.setting_validators.validate_amount_above_zero_setting",
         "subject": "promotions",
         "label": _("Largest gift card"),
         "help": _(
@@ -1152,6 +1161,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "GIFT_CARD_VALIDITY_DAYS",
         "type": "int",
         "value": 1825,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "promotions",
         "label": _("How long a gift card lasts"),
         "help": _(
@@ -1168,6 +1178,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "GIFT_CARD_EXPIRY_REMINDER_DAYS",
         "type": "int",
         "value": 30,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "promotions",
         "label": _("Reminder before a gift card expires"),
         "help": _(
@@ -1181,6 +1192,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "GIFT_CARD_STAFF_ISSUE_LIMIT",
         "type": "decimal",
         "value": 500,
+        "validator": "core.setting_validators.validate_amount_from_zero_setting",
         "subject": "promotions",
         "label": _("Gift card limit per step, for your team"),
         "help": _(
@@ -1195,6 +1207,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "GIFT_CARD_STAFF_DAILY_LIMIT",
         "type": "decimal",
         "value": 1000,
+        "validator": "core.setting_validators.validate_amount_from_zero_setting",
         "subject": "promotions",
         "label": _("Gift card limit per day, for your team"),
         "help": _(
@@ -1223,6 +1236,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_POINTS_FACTOR",
         "type": "decimal",
         "value": 1.0,
+        "validator": "core.setting_validators.validate_amount_from_zero_setting",
         "subject": "loyalty",
         "label": _("Points per euro spent"),
         "help": _(
@@ -1268,6 +1282,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_POINTS_EXPIRATION_DAYS",
         "type": "int",
         "value": 0,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "loyalty",
         "label": _("When points expire"),
         "help": _(
@@ -1333,6 +1348,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "LOYALTY_NEW_CUSTOMER_BONUS_POINTS",
         "type": "int",
         "value": 100,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "loyalty",
         "label": _("How many welcome points"),
         "help": _(
@@ -1513,6 +1529,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "INACTIVE_USER_THRESHOLD_DAYS",
         "type": "int",
         "value": 60,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "emails",
         "label": _("“We miss you” email: after how long"),
         "help": _(
@@ -1527,6 +1544,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "REENGAGEMENT_EMAIL_COOLDOWN_DAYS",
         "type": "int",
         "value": 90,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "emails",
         "label": _("“We miss you” email: days between two"),
         "help": _(
@@ -1539,6 +1557,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "REENGAGEMENT_EMAIL_MAX_COUNT",
         "type": "int",
         "value": 3,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "emails",
         "label": _("“We miss you” email: how many in all"),
         "help": _(
@@ -1802,6 +1821,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "CONTACT_RETENTION_DAYS",
         "type": "int",
         "value": 365,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "data",
         "label": _("Keep contact messages and feedback"),
         "help": _(
@@ -1817,6 +1837,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "CONTACT_ATTACHMENTS_RETENTION_DAYS",
         "type": "int",
         "value": 90,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "data",
         "label": _("Keep the files of contact messages"),
         "help": _(
@@ -1850,6 +1871,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "ADMIN_LOG_RETENTION_DAYS",
         "type": "int",
         "value": 730,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "data",
         "label": _("Keep the history of your team's changes"),
         "help": _(
@@ -1865,13 +1887,13 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "OLD_GUEST_CART_CLEANUP_DAYS",
         "type": "int",
         "value": 30,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "data",
         "label": _("Keep the carts of guests"),
         "help": _(
             "After how many days without a change the cart of a visitor "
-            "without an account is deleted. At least 1; 0 deletes them all "
-            "the next night. While checkout reminders are on, your privacy "
-            "policy states this number."
+            "without an account is deleted. At least 1. While checkout "
+            "reminders are on, your privacy policy states this number."
         ),
         "unit": "days",
     },
@@ -1895,6 +1917,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "ABANDONED_CART_CLEANUP_DAYS",
         "type": "int",
         "value": 7,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "platform",
         "label": _("Clean up empty guest carts"),
         "help": _(
@@ -1908,6 +1931,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "SEARCH_MAX_LIMIT",
         "type": "int",
         "value": 100,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "platform",
         "label": _("Most results of one search"),
         "help": _(
@@ -1919,6 +1943,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "ORDER_UNPAID_ONLINE_ALERT_THRESHOLD",
         "type": "int",
         "value": 25,
+        "validator": "core.setting_validators.validate_whole_from_zero_setting",
         "subject": "platform",
         "label": _("Alert for many unpaid orders"),
         "help": _(
@@ -1933,6 +1958,7 @@ EXTRA_SETTINGS_DEFAULTS = [
         "name": "MYDATA_REQUEST_TIMEOUT_SECONDS",
         "type": "int",
         "value": 30,
+        "validator": "core.setting_validators.validate_whole_from_one_setting",
         "subject": "platform",
         "label": _("Wait for an answer from AADE"),
         "help": _(

@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Τα email μιας παραγγελίας φεύγουν και μετά από διακοπή του συστήματος
+  body: Αν το σύστημα διακοπεί την ώρα που στέλνει email για μια παραγγελία, το email φεύγει μόλις επανέλθει. Στην «Αποστολή», το email αποστολής αναφέρεται ως σταλμένο μόνο αφού φύγει, όχι όσο το σύστημα προσπαθεί ακόμη.
+en:
+  title: An order's emails still go out after a system interruption
+  body: If the system stops while it is sending an email about an order, the email goes out once it is back. In “Ship”, the shipping email is said to be sent only once it has left, not while the system is still trying.

@@ -96,8 +96,8 @@ fallback for a setting it could not fetch.
   adds it fails every save of that setting on the old pods until the rollout
   ends. A path never moves once attached (it lives in a module named for the
   purpose, like `loyalty.setting_validators`). A plain number's is in
-  `core.setting_validators`; `tests/unit/core/test_setting_validators.py` lists
-  the settings that wait for the next release to name one.
+  `core.setting_validators`; `tests/unit/core/test_setting_validators.py` fails
+  for a number setting declared without one.
 - What a shop owner reads about a setting is declared beside its default
   (`subject`, `label`, `help`, `unit`, `none`, `choices`, `example`; the head
   of `src/settings/store_settings.py` says what each is), in English with its

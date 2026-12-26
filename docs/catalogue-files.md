@@ -447,7 +447,9 @@ goes behind the others and fails alone after `fetching.MAX_BUSY` times: a shop c
 503 for one picture that it cannot make smaller.
 
 **"Try the missing pictures again"** on the page fetches those that failed and those that a
-stop left, while the rows are there and until an undo. An undo that is shown and not applied
+stop left, while the rows are there and until an undo. Pictures whose site was busy before
+stay behind those not yet asked, so a run of always-busy pictures does not spend the new
+round's pauses before the good ones are reached. An undo that is shown and not applied
 is stopped by it: it does not have the pictures that come now.
 
 **The turn.** One store fetches at a time on the platform (`fetching.TURN`, an advisory

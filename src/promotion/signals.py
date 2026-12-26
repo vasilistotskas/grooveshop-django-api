@@ -35,8 +35,9 @@ from django.dispatch import receiver
 from order.closed_unpaid import closed_unpaid_q
 from order.signals import order_canceled
 from promotion.enum import TargetScope
+from promotion.managers.code import publishable_code_q
 from promotion.managers.redemption import counted_redemption_q
-from promotion.models import Promotion, PromotionRedemption
+from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from promotion.offer_sync import announce_listing_change, queue_refresh
 from promotion.offers import any_order_wide, scope_product_ids
 from tenant.permissions import IsPromotionsRuntimeEnabled
@@ -140,6 +141,39 @@ def _had_reached(promotion_id: int, limit: int, used: int, order) -> bool:
     return used + given_back.count() >= limit
 
 
+def _code_limit_and_uses(code_id: int | None) -> tuple[int, int] | None:
+    """The code's usage limit and the uses it counts, or ``None`` when the
+    redemption has no code, the code is not publicly advertisable, or it has
+    no limit."""
+    if code_id is None:
+        return None
+    return (
+        PromotionCode.objects.filter(
+            publishable_code_q(), pk=code_id, usage_limit__isnull=False
+        )
+        .annotate(
+            used=Count(
+                "redemptions",
+                filter=counted_redemption_q("redemptions__"),
+                distinct=True,
+            )
+        )
+        .values_list("usage_limit", "used")
+        .first()
+    )
+
+
+def _code_had_reached(code_id: int, limit: int, used: int, order) -> bool:
+    """Whether the code was at its limit when *order* gave its use back,
+    or has been since."""
+    given_back = PromotionRedemption.objects.filter(
+        closed_unpaid_q("order__"),
+        code_id=code_id,
+        order__status_updated_at__gte=order.status_updated_at,
+    )
+    return used + given_back.count() >= limit
+
+
 @receiver(
     post_save,
     sender=PromotionRedemption,
@@ -150,9 +184,15 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
         return
     # Made under the promotion's row lock: the use that reaches the limit
     # sees itself do it.
-    row = _limit_and_uses(instance.promotion_id)
-    if row is not None and row[1] >= row[0]:
+    total = _limit_and_uses(instance.promotion_id)
+    total_reached = total is not None and total[1] >= total[0]
+    if total_reached:
         queue_refresh(promotion_ids=[instance.promotion_id])
+    code_reached = False
+    if not total_reached:
+        code = _code_limit_and_uses(instance.code_id)
+        code_reached = code is not None and code[1] >= code[0]
+    if total_reached or code_reached:
         announce_listing_change([instance.promotion_id])
 
 
@@ -164,9 +204,15 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
 def reindex_offer_on_redemption_delete(sender, instance, **kwargs):
     """Only staff delete one, by hand. The row is gone, so what the count was
     is not known: any below the limit is taken for the one that freed it."""
-    row = _limit_and_uses(instance.promotion_id)
-    if row is not None and row[1] < row[0]:
+    total = _limit_and_uses(instance.promotion_id)
+    total_freed = total is not None and total[1] < total[0]
+    if total_freed:
         queue_refresh(promotion_ids=[instance.promotion_id])
+    code_freed = False
+    if not total_freed:
+        code = _code_limit_and_uses(instance.code_id)
+        code_freed = code is not None and code[1] < code[0]
+    if total_freed or code_freed:
         announce_listing_change([instance.promotion_id])
 
 
@@ -178,18 +224,28 @@ def reindex_offer_on_order_canceled(sender, order, **kwargs):
     no lock and several at once: each may see the others' too, and none the
     count just below the limit. So any that finds the promotion below its
     limit refreshes the index, which changes nothing when it was below
-    already. A purge does cost: it is asked for only where the limit had been
-    reached."""
-    for promotion_id in (
+    already. A purge does cost: it is asked for only where the limit (the
+    promotion's total or the code's own) had been reached."""
+    for promotion_id, code_id in (
         PromotionRedemption.objects.filter(order=order)
         .filter(closed_unpaid_q("order__"))
-        .values_list("promotion_id", flat=True)
+        .values_list("promotion_id", "code_id")
     ):
-        row = _limit_and_uses(promotion_id)
-        if row is None or row[1] >= row[0]:
-            continue
-        queue_refresh(promotion_ids=[promotion_id])
-        if _had_reached(promotion_id, *row, order):
+        purge = False
+        total = _limit_and_uses(promotion_id)
+        if total is not None and total[1] < total[0]:
+            queue_refresh(promotion_ids=[promotion_id])
+            if _had_reached(promotion_id, *total, order):
+                purge = True
+        if not purge and code_id is not None:
+            code = _code_limit_and_uses(code_id)
+            if (
+                code is not None
+                and code[1] < code[0]
+                and _code_had_reached(code_id, *code, order)
+            ):
+                purge = True
+        if purge:
             announce_listing_change([promotion_id])
 
 

@@ -222,8 +222,9 @@ boxes: `src/product/admin/customer_price.py` answers the page each time the pric
 the VAT, the discount or the category changes, and the page does no arithmetic of
 its own. It says the VAT rate, whether a discount or a promotion is taken off, and,
 in a store with wholesale prices, that approved wholesale customers pay the price of their group.
-Until the price and the VAT are filled in it says that instead of a figure. The
-product list shows the recorded `effective_price`, with the price without VAT in
+Until the price and the VAT are filled in, or while they hold what a save refuses
+(`Product.clean`: a negative price, a discount outside 0 to 100), it says that
+instead of a figure. The product list shows the recorded `effective_price`, with the price without VAT in
 small letters under it.
 
 ## Messages about a lower price

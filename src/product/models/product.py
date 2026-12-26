@@ -556,6 +556,14 @@ class Product(
                     )
                 }
             )
+        if self.price.amount < 0:
+            raise ValidationError(
+                {
+                    "price": ValidationError(
+                        _("Price cannot be negative."), code="price_negative"
+                    )
+                }
+            )
         if self.discount_percent > 0 >= self.price.amount:
             raise ValidationError(
                 {

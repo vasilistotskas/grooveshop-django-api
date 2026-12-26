@@ -52,8 +52,9 @@ class ProductImageInline(BaseTranslatableStackedInline):
     model = ProductImage
     fields = ("image", "is_main", "alt_text")
 
-    # Under the fields of the page's first tab, not a tab of its own: a photo
-    # is part of adding a product, and on a phone the tab sat behind "···".
+    # Under the fields, whichever of their tabs is open, not a tab of its own:
+    # a photo is part of adding a product, and on a phone the tab sat behind
+    # "···".
     tab = False
     # No ``per_page``: Unfold's paged formset and parler's translated one
     # cannot be combined (it passes ``request`` to a formset that has no

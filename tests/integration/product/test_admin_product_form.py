@@ -14,6 +14,7 @@ from django.contrib import admin as django_admin
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
+from django.utils.translation import gettext as _
 from django.utils.translation import override
 from djmoney.money import Money
 from measurement.measures import Weight
@@ -43,6 +44,9 @@ pytestmark = pytest.mark.django_db
 
 ADD = "admin:product_product_add"
 PRICE = "admin:product_product_customer_price"
+
+UNFILLED = "Shown once the price and the VAT are filled in."
+REFUSED = "Not shown: something filled in here cannot be saved as it is."
 
 FIRST_TAB = (
     "name",
@@ -128,8 +132,9 @@ def test_the_first_tab_holds_what_a_product_is_sold_by(tenant, role, cost):
     assert CODES_TAB in tabs[1:]
 
 
-def test_photos_are_on_the_page_s_first_tab():
-    """An inline that is no tab is drawn under the fields."""
+def test_photos_are_on_the_page_s_general_tab():
+    """An inline that is no tab is drawn under the fields, whichever of their
+    tabs is open."""
     inlines = django_admin.site._registry[Product].inlines
     assert ProductImageInline in inlines
     assert [inline for inline in inlines if not inline.tab] == [
@@ -240,6 +245,32 @@ def test_a_price_nobody_typed_is_asked_for(client, vat):
     assert list(response.context["adminform"].form.errors) == ["price"]
 
 
+@pytest.mark.parametrize(
+    ("typed", "status", "stored"), [("-5", 200, "9.90"), ("0", 302, "0")]
+)
+def test_a_price_is_never_negative(client, typed, status, stored):
+    product = ProductFactory(
+        price=Money(Decimal("9.90"), "EUR"),
+        discount_percent=Decimal(0),
+        num_images=0,
+        num_reviews=0,
+    )
+
+    response = submit_change_page(
+        client,
+        reverse("admin:product_product_change", args=[product.pk]),
+        price_0=typed,
+    )
+
+    assert response.status_code == status
+    if status == 200:
+        assert response.context["adminform"].form.errors == {
+            "price": [str(_("Price cannot be negative."))]
+        }
+    product.refresh_from_db()
+    assert product.price == Money(Decimal(stored), "EUR")
+
+
 def test_a_product_that_was_never_weighed_is_saved(client):
     """Its weight is 0: an empty box for it refused every save."""
     product = ProductFactory(num_images=0, num_reviews=0, stock=1)
@@ -285,15 +316,23 @@ def figures(client, **query):
             "€27.79 With VAT 24%. The discount of 10% is taken off.",
         ),
         ("0.0", "24,90", "0", "€24.90 The VAT is zero."),
-        # Two numbers to two people: the save refuses it too.
+        ("24.0", "", "0", UNFILLED),
+        (None, "24,90", "0", UNFILLED),
+        # What the save refuses: two numbers to two people, a price below
+        # zero, a discount outside 0 to 100 or on nothing.
+        ("24.0", "1.234", "0", REFUSED),
+        ("24.0", "-5", "0", REFUSED),
+        ("24.0", "24,90", "150", REFUSED),
+        ("24.0", "24,90", "-50", REFUSED),
+        ("24.0", "24,90", "", REFUSED),
+        ("24.0", "0", "10", REFUSED),
+        ("24.0", "0", "0", "€0.00 With VAT 24%."),
         (
             "24.0",
-            "1.234",
-            "0",
-            "Shown once the price and the VAT are filled in.",
+            "24,90",
+            "100",
+            "€0.00 With VAT 24%. The discount of 100% is taken off.",
         ),
-        ("24.0", "", "0", "Shown once the price and the VAT are filled in."),
-        (None, "24,90", "0", "Shown once the price and the VAT are filled in."),
     ],
 )
 def test_the_customer_s_price_follows_the_boxes(

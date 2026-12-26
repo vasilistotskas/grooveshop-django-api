@@ -12141,6 +12141,9 @@ msgstr "Not shipped yet"
 msgid "Not shown to shoppers now"
 msgstr "Not shown to shoppers now"
 
+msgid "Not shown: something filled in here cannot be saved as it is."
+msgstr "Not shown: something filled in here cannot be saved as it is."
+
 msgid "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 msgstr "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 

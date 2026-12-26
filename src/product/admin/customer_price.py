@@ -14,7 +14,7 @@ from typing import Any
 from django import forms, urls
 from django.contrib import admin
 from django.contrib.admin.utils import unquote
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import HttpRequest, HttpResponse
 from django.template.loader import render_to_string
 from django.utils.translation import gettext_lazy as _
@@ -61,20 +61,36 @@ class CustomerPriceMixin(admin.ModelAdmin):
         )
         if not allowed:
             raise PermissionDenied
-        form = self._priced_form(request, product)
-        if form.is_valid():
-            product = product or Product()
-            for name, value in form.cleaned_data.items():
-                setattr(product, name, value)
-            figures = customer_figures(product)
-        else:
-            figures = None
+        priced = self._priced(request, product)
+        filled_in = all(
+            request.GET.get(name, "").strip() for name in ("price_0", "vat")
+        )
         return HttpResponse(
             render_to_string(
                 "admin/product/customer_price_figures.html",
-                {"figures": figures},
+                {
+                    "figures": priced and customer_figures(priced),
+                    "refused": filled_in and priced is None,
+                },
             )
         )
+
+    def _priced(
+        self, request: HttpRequest, product: Product | None
+    ) -> Product | None:
+        """The product with the values of the boxes, unsaved; ``None`` for
+        values that a save refuses."""
+        form = self._priced_form(request, product)
+        if not form.is_valid():
+            return None
+        product = product or Product()
+        for name, value in form.cleaned_data.items():
+            setattr(product, name, value)
+        try:
+            product.clean()
+        except ValidationError:
+            return None
+        return product
 
     def _priced_form(
         self, request: HttpRequest, product: Product | None

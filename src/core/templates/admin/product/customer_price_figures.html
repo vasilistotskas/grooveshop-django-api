@@ -6,4 +6,4 @@
   {% if figures.promoted %}{% translate "A promotion that runs now is taken off." %}{% endif %}
   {% if figures.wholesale %}{% translate "Approved wholesale customers pay the price of their group." %}{% endif %}
 </span>
-{% else %}<span class="text-xs leading-relaxed">{% translate "Shown once the price and the VAT are filled in." %}</span>{% endif %}
+{% else %}<span class="text-xs leading-relaxed">{% if refused %}{% translate "Not shown: something filled in here cannot be saved as it is." %}{% else %}{% translate "Shown once the price and the VAT are filled in." %}{% endif %}</span>{% endif %}

@@ -12149,6 +12149,9 @@ msgstr "Δεν έχει αποσταλεί"
 msgid "Not shown to shoppers now"
 msgstr "Δεν το βλέπουν τώρα οι πελάτες"
 
+msgid "Not shown: something filled in here cannot be saved as it is."
+msgstr "Δεν εμφανίζεται: κάτι από όσα συμπληρώσατε εδώ δεν μπορεί να αποθηκευτεί όπως είναι."
+
 msgid "Not the caller's account, or the caller has not confirmed it is them recently (``reauthentication_required``, with the ways it can)"
 msgstr "Δεν είναι ο λογαριασμός του καλούντος, ή ο καλών δεν επιβεβαίωσε πρόσφατα ότι είναι ο ίδιος (``reauthentication_required``, με τους τρόπους που μπορεί)"
 

@@ -21,6 +21,7 @@ from djmoney.money import Money
 from order.enum.stock_log_reason import StockLogReason
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
+from product.admin.product import ProductAdmin
 from product.factories.product import ProductFactory
 from product.forms import PHOTOS_AGAIN, STOCK_MOVED, STOCK_NOT_KNOWN
 from product.models.product import Product
@@ -356,6 +357,54 @@ def test_going_on_sale_with_new_stock_tells_of_the_restock_once(
     assert response.status_code == 302
     assert told == [(product.pk, 4)]
     assert log_of(product) == [SOLD, manual(0, 4)]
+
+
+def test_hiding_and_emptying_a_product_in_one_save_keeps_what_was_seen(
+    client, product
+):
+    """Shoppers saw it in stock last, so its return is no restock to them."""
+    url = page_of(product)
+    data = {**shown(client, url), "stock": 0}
+    data.pop("active")
+    told = []
+
+    def tell(sender, instance, **kwargs):
+        told.append(instance.pk)
+
+    product_back_in_stock.connect(tell)
+    try:
+        assert client.post(url, data).status_code == 302
+        product.refresh_from_db()
+        assert (product.active, product.stock) == (False, 0)
+        assert product.off_sale_stock == 3
+        back = {**shown(client, url), "active": "on", "stock": 5}
+        assert client.post(url, back).status_code == 302
+    finally:
+        product_back_in_stock.disconnect(tell)
+
+    product.refresh_from_db()
+    assert (product.active, product.stock, told) == (True, 5, [])
+
+
+@pytest.mark.parametrize("method", ["get", "post"])
+def test_the_history_page_asks_for_the_change_permission(
+    client, product, method
+):
+    """Who may only see products reads it, and saves nothing."""
+    url = reverse(
+        "admin:product_product_simple_history",
+        args=[product.pk, product.history.latest().history_id],
+    )
+    data = {**shown(client, url), "low_stock_threshold": 9, "stock": 7}
+
+    with patch.object(
+        ProductAdmin, "has_change_permission", return_value=False
+    ):
+        response = getattr(client, method)(url, data)
+
+    assert response.status_code == {"get": 200, "post": 403}[method]
+    product.refresh_from_db()
+    assert (product.low_stock_threshold, product.stock) == (1, 3)
 
 
 def test_a_price_set_with_the_stock_that_sells_out_was_never_offered(

@@ -117,6 +117,12 @@ class ProductReviewAdmin(BaseTranslatableAdmin):
         "verified_purchase_display",
         "created_display",
     )
+    card_columns = (
+        "product_header",
+        "rating_display",
+        "comment_excerpt",
+        "status_label",
+    )
     date_hierarchy = "created_at"
     list_filter = [
         ReviewStatusFilter,

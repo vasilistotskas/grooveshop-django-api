@@ -10,10 +10,24 @@ file adds through the empty blocks Unfold leaves for it:
   link to the store's own storefront on the store admin only (`storefront_url`,
   MyAdminSite.each_context);
 - footer: admin/footer.html, on every page but popups.
+
+And one of Unfold's that it changes:
+
+- responsive: ``minimum-scale``. A page wider than the phone for a moment, as
+  one with many tabs is until Unfold has moved them into their menu, made the
+  browser zoom out and call the window that wide. Unfold's app.js then took
+  the phone for a desktop and opened the side menu over the page. Zooming in
+  works as before. Beside it, the words that static/admin/js/button_names.js
+  gives the buttons that only have an icon.
 {% endcomment %}
 {% load i18n %}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title|default:_('Django site admin') }}{% endblock %}
+
+{% block responsive %}
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">
+    {% include "admin/button_names.html" %}
+{% endblock %}
 
 {% block branding %}
     {% include "unfold/helpers/site_branding.html" %}
@@ -25,7 +39,7 @@ file adds through the empty blocks Unfold leaves for it:
     {% if whats_new_url %}
         <a href="{{ whats_new_url }}" class="flex font-medium gap-1.5 items-center px-2 py-1.5 rounded-default text-font-default-light whitespace-nowrap hover:bg-base-100 hover:text-primary-600 dark:text-font-default-dark dark:hover:bg-white/[.06] dark:hover:text-primary-500">
             <span class="material-symbols-outlined md-18" aria-hidden="true">campaign</span>
-            {% trans "What's new" %}
+            <span class="header-link-text">{% trans "What's new" %}</span>
             {% if whats_new_unread %}
                 {% include "unfold/helpers/badge.html" with value=whats_new_unread variant="primary" %}
             {% endif %}
@@ -33,7 +47,7 @@ file adds through the empty blocks Unfold leaves for it:
     {% endif %}
     {% if storefront_url %}
         <a href="{{ storefront_url }}" target="_blank" rel="noopener" class="flex font-medium gap-1 items-center px-2 py-1.5 rounded-default text-font-default-light whitespace-nowrap hover:bg-base-100 hover:text-primary-600 dark:text-font-default-dark dark:hover:bg-white/[.06] dark:hover:text-primary-500">
-            {% trans "View store" %}
+            <span class="header-link-text">{% trans "View store" %}</span>
             <span class="material-symbols-outlined md-18" aria-hidden="true">open_in_new</span>
         </a>
     {% endif %}

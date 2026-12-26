@@ -27,6 +27,15 @@ class OrderItemHistoryAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
         "user_display",
         "created_at",
     ]
+    # The first column is a link to another record, and a link inside a link
+    # is two links to a browser, one of them empty.
+    list_display_links = ["change_type_label"]
+    card_columns = (
+        "change_type_label",
+        "order_item_link",
+        "description_display",
+        "created_at",
+    )
     date_hierarchy = "created_at"
     list_filter = [
         "change_type",

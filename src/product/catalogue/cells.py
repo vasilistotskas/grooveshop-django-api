@@ -23,7 +23,9 @@ from core.utils.numbers import (
     NOT_A_NUMBER,
     THOUSANDS_OR_DECIMALS,
     THOUSANDS_OR_WHOLE,
+    without_trailing_zeros,
 )
+from product.enum.unit import NetQuantityUnit
 
 type Cell = str | int | float | Decimal | None
 #: A cell as JSON keeps it.
@@ -66,6 +68,11 @@ SHORTENED = _(
 NOT_WHOLE = _("Write a whole number.")
 NOT_A_FLAG = _("Write 1 for yes or 0 for no.")
 NOT_ATTRIBUTES = _("Write each attribute as Colour: Red | Blue.")
+NOT_A_UNIT = _(
+    "Write g for grams, kg for kilograms, ml for millilitres, l for litres, "
+    "m for metres, m2 for square metres, m3 for cubic metres, wash for "
+    "washes, dose for doses or piece for pieces."
+)
 TOO_LARGE = _("This number is too large.")
 
 
@@ -92,9 +99,10 @@ def stored(cell: Cell) -> Stored:
     return str(cell) if isinstance(cell, Decimal | float) else cell
 
 
-@dataclass(frozen=True, slots=True)
+@dataclass(frozen=True, slots=True, eq=False)
 class CellKind:
-    """How a column's values are written and read."""
+    """How a column's values are written and read. Each is itself alone: two
+    that write and read alike are still two (``NUMBER`` and ``QUANTITY``)."""
 
     write: Callable[[Any], Cell]
     read: Callable[[Cell], Any]
@@ -122,19 +130,21 @@ def _read_text(cell: Cell) -> str:
     return f"{number:f}" if number is not None else ""
 
 
-def _tidy(value: Decimal) -> Decimal:
-    """*value* without trailing zeros, never in exponent form."""
-    return Decimal(f"{value.normalize():f}")
+def _read_unit(cell: Cell) -> str:
+    unit = unicodedata.normalize("NFKC", _read_text(cell)).strip().lower()
+    if unit and unit not in NetQuantityUnit:
+        raise CellError(NOT_A_UNIT)
+    return unit
 
 
 def _write_number(value: Decimal | None) -> Cell:
-    return None if value is None else _tidy(value)
+    return None if value is None else without_trailing_zeros(value)
 
 
 def _write_measure(value: Decimal | float | None) -> Cell:
     if value is None:
         return None
-    return _tidy(Decimal(str(value)).quantize(_MEASURE_PLACES))
+    return without_trailing_zeros(Decimal(str(value)).quantize(_MEASURE_PLACES))
 
 
 def _read_number(cell: Cell) -> Decimal | None:
@@ -160,7 +170,7 @@ def _read_number(cell: Cell) -> Decimal | None:
     if number.adjusted() < -_DIGITS:
         # What a spreadsheet's arithmetic leaves of a zero.
         return Decimal(0)
-    return _tidy(number)
+    return without_trailing_zeros(number)
 
 
 def may_be_thousands(cell: Any) -> bool:
@@ -320,8 +330,13 @@ def _read_attributes(cell: Cell) -> list[tuple[Name, list[Name]]]:
 
 TEXT = CellKind(_write_text, _read_text)
 CODE = CellKind(_write_text, _read_text, "@")
+#: The unit of a quantity, however it is typed: ``KG``, ``m²``.
+UNIT = CellKind(_write_text, _read_unit)
 MONEY = CellKind(_write_number, _read_money, "0.00")
 NUMBER = CellKind(_write_number, _read_number)
+#: A number whose three decimals can be meant as thousands, so that an unclear
+#: one is refused. It writes and reads as ``NUMBER`` does.
+QUANTITY = CellKind(_write_number, _read_number)
 MEASURE = CellKind(_write_measure, _read_number)
 WHOLE = CellKind(lambda value: value, _read_whole)
 #: 1 or 0: a spreadsheet writes TRUE in its own language.

@@ -297,6 +297,7 @@ class AgentFavouritesView(AgentAPIView):
                         product.announced_discount_percent
                     ),
                     "reduction_started_at": product.reduction_started_at,
+                    "price_per_unit": product.price_per_unit,
                     "currency": str(price.currency),
                     "in_stock": product.stock > 0,
                     "added_at": favourite.created_at,

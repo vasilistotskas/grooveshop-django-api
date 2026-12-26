@@ -43,7 +43,7 @@ from product.catalogue.relations import (
     drop_empty_highlights,
 )
 from product.catalogue.rows import NOTHING_SHARED, Row
-from product.models.product import Product
+from product.models.product import NET_QUANTITY_FIELDS, Product
 from product.models.translation import ProductTranslation
 from product.news import stock_moves_first
 from tenant.staff_actors import StaffRef
@@ -57,7 +57,7 @@ STOCK = "stock"
 PRICE_COLUMNS = ("price", "discount_percent", "vat")
 #: Columns that stand or fall together when someone changed one meanwhile.
 #: The n-th highlight of a language is the n-th of every other.
-_TOGETHER = (PRICE_COLUMNS, HIGHLIGHTS)
+_TOGETHER = (PRICE_COLUMNS, HIGHLIGHTS, NET_QUANTITY_FIELDS)
 
 
 class ProductGone(Exception):
@@ -173,6 +173,8 @@ _OWN: dict[str, tuple[str, Callable[[Any], Any], bool]] = {
     "length_cm": ("length", _length, True),
     "width_cm": ("width", _length, True),
     "height_cm": ("height", _length, True),
+    "net_quantity": ("net_quantity", _same, True),
+    "net_quantity_unit": ("net_quantity_unit", _same, True),
 }
 #: Texts of ``ProductTranslation`` and whether each may be emptied.
 TEXTS = {

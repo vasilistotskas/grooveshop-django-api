@@ -87,12 +87,33 @@ def test_every_kind_of_column_asks_about_an_unclear_number(kind, typed):
     ],
 )
 def test_what_the_box_shows_is_saved_untouched(kind, stored):
-    shown = str(stored)
+    widget = KINDS[kind].widget
+    shown = widget.format_value(KINDS[kind].prepare_value(stored))
     form = _form(KINDS[kind], stored, shown)
 
     assert form.is_valid(), form.errors
     assert form.cleaned_data["value"] == stored
     assert not form.has_changed()
+
+
+@pytest.mark.parametrize(
+    ("stored", "shown"),
+    [("750.000", "750"), ("1.500", "1.5"), ("1.488", "1.488")],
+)
+def test_a_box_shows_no_zeros_that_read_as_thousands(stored, shown):
+    field = KINDS["three decimals"]
+    assert str(field.prepare_value(Decimal(stored))) == shown
+
+
+def test_the_way_out_that_a_refusal_names_is_taken():
+    """1.488 can be 1488, and 1.4880 has a decimal too many but for its
+    zero."""
+    field = KINDS["three decimals"]
+    with pytest.raises(ValidationError, match="1,4880"):
+        field.clean("1.488")
+    assert field.clean("1,4880") == Decimal("1.488")
+    with pytest.raises(ValidationError):
+        field.clean("1,4881")
 
 
 def test_another_unclear_number_than_the_shown_one_is_refused():

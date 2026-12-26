@@ -92,10 +92,14 @@ class Checked:
         return True
 
     @property
+    def is_refused(self) -> bool:
+        return any(problem.blocks for problem in self.problems)
+
+    @property
     def action(self) -> CatalogueRowAction:
         if self.is_left_out:
             return CatalogueRowAction.LEFT_OUT
-        if any(problem.blocks for problem in self.problems):
+        if self.is_refused:
             return CatalogueRowAction.ERROR
         if self.is_new:
             return CatalogueRowAction.CREATE

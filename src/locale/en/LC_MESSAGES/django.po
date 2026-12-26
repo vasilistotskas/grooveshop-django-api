@@ -867,6 +867,38 @@ msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s each — total %(total)s (net %(net)s)"
 
 #, python-format
+msgid "%(price)s per cubic metre"
+msgstr "%(price)s per cubic metre"
+
+#, python-format
+msgid "%(price)s per dose"
+msgstr "%(price)s per dose"
+
+#, python-format
+msgid "%(price)s per kilogram"
+msgstr "%(price)s per kilogram"
+
+#, python-format
+msgid "%(price)s per litre"
+msgstr "%(price)s per litre"
+
+#, python-format
+msgid "%(price)s per metre"
+msgstr "%(price)s per metre"
+
+#, python-format
+msgid "%(price)s per piece"
+msgstr "%(price)s per piece"
+
+#, python-format
+msgid "%(price)s per square metre"
+msgstr "%(price)s per square metre"
+
+#, python-format
+msgid "%(price)s per wash"
+msgstr "%(price)s per wash"
+
+#, python-format
 msgid "%(price)s without VAT"
 msgstr "%(price)s without VAT"
 
@@ -4715,6 +4747,9 @@ msgstr "Choose the courier of this tracking number."
 msgid "Choose the lines that came back to put them in stock."
 msgstr "Choose the lines that came back to put them in stock."
 
+msgid "Choose the unit of the quantity."
+msgstr "Choose the unit of the quantity."
+
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Choose up to %(most)d products."
@@ -5531,6 +5566,9 @@ msgstr "Critical Priority"
 msgid "Crypto-random, uppercased; the bearer secret"
 msgstr "Crypto-random, uppercased; the bearer secret"
 
+msgid "Cubic metre (m³)"
+msgstr "Cubic metre (m³)"
+
 msgid "Currency"
 msgstr "Currency"
 
@@ -6231,6 +6269,9 @@ msgstr "Don't want to receive these reminders?"
 
 msgid "Dormant"
 msgstr "Dormant"
+
+msgid "Dose"
+msgstr "Dose"
 
 msgid "Download"
 msgstr "Download"
@@ -7214,6 +7255,9 @@ msgstr "Fill in an email or a web address."
 
 msgid "Fill in details"
 msgstr "Fill in details"
+
+msgid "Fill in how much of the unit it holds."
+msgstr "Fill in how much of the unit it holds."
 
 msgid "Fill in the email, the web address or both."
 msgstr "Fill in the email, the web address or both."
@@ -8473,6 +8517,9 @@ msgstr "For ever"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 
+msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+msgstr "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 
@@ -9291,6 +9338,12 @@ msgstr "Google site verification"
 
 msgid "Google's ID of the accepted request, to look its status up with."
 msgstr "Google's ID of the accepted request, to look its status up with."
+
+msgid "Gram (g)"
+msgstr "Gram (g)"
+
+msgid "Grams and kilograms give a price per kilogram, millilitres and litres a price per litre."
+msgstr "Grams and kilograms give a price per kilogram, millilitres and litres a price per litre."
 
 msgid "Grant permissions"
 msgstr "Grant permissions"
@@ -10607,6 +10660,9 @@ msgstr "Keyed hash of the address; empty when the mail had no recipient to write
 msgid "Keyword arguments"
 msgstr "Keyword arguments"
 
+msgid "Kilogram (kg)"
+msgstr "Kilogram (kg)"
+
 msgid "Kind"
 msgstr "Kind"
 
@@ -11180,6 +11236,9 @@ msgstr "Lists the store's promotions, newest first, with their state (draft, sch
 
 msgid "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
 msgstr "Lists the vouchers ACS reported for the store that match none of its shipments, to adopt, delete at ACS or mark as checked."
+
+msgid "Litre (L)"
+msgstr "Litre (L)"
 
 msgid "Live"
 msgstr "Live"
@@ -11809,6 +11868,9 @@ msgstr "Method"
 msgid "Method not allowed."
 msgstr "Method not allowed."
 
+msgid "Metre (m)"
+msgstr "Metre (m)"
+
 msgid "Microsoft Clarity project ID"
 msgstr "Microsoft Clarity project ID"
 
@@ -11820,6 +11882,9 @@ msgstr "Microsoft Clarity project ID must be alphanumeric (e.g. 'a1b2c3d4e5')."
 
 msgid "Mid-range (€50-€100)"
 msgstr "Mid-range (€50-€100)"
+
+msgid "Millilitre (ml)"
+msgstr "Millilitre (ml)"
 
 msgid "Minimal"
 msgstr "Minimal"
@@ -12109,6 +12174,9 @@ msgstr "Net goods"
 
 msgid "Net price override"
 msgstr "Net price override"
+
+msgid "Net quantity"
+msgstr "Net quantity"
 
 msgid "Net revenue"
 msgstr "Net revenue"
@@ -14623,6 +14691,9 @@ msgstr "Pictures that failed"
 msgid "Pictures to do"
 msgstr "Pictures to do"
 
+msgid "Piece"
+msgstr "Piece"
+
 msgid "Pinterest URL"
 msgstr "Pinterest URL"
 
@@ -15020,6 +15091,9 @@ msgstr "Price must be greater than zero."
 
 msgid "Price of the product when added to cart (for price change validation)"
 msgstr "Price of the product when added to cart (for price change validation)"
+
+msgid "Price per unit"
+msgstr "Price per unit"
 
 msgid "Price to the shopper"
 msgstr "Price to the shopper"
@@ -18459,6 +18533,9 @@ msgstr "Specific products"
 msgid "Specimen unavailable"
 msgstr "Specimen unavailable"
 
+msgid "Square metre (m²)"
+msgstr "Square metre (m²)"
+
 msgid "Stable code for a reason that is always the same text; translated when shown"
 msgstr "Stable code for a reason that is always the same text; translated when shown"
 
@@ -21138,6 +21215,9 @@ msgstr "The price has dropped!"
 msgid "The price includes an offer that runs now and can end."
 msgstr "The price includes an offer that runs now and can end."
 
+msgid "The price per unit shows once the quantity and its unit are both filled in."
+msgstr "The price per unit shows once the quantity and its unit are both filled in."
+
 msgid "The price per unit the shopper pays, before promotions."
 msgstr "The price per unit the shopper pays, before promotions."
 
@@ -21292,6 +21372,9 @@ msgstr "The public offers listing and the per-product offer panel. An offer is a
 
 msgid "The quantity exceeds the available stock."
 msgstr "The quantity exceeds the available stock."
+
+msgid "The quantity written on the pack, without the packaging: 750 for a bottle of 750 ml. This is not the weight used for shipping. For food in liquid, write the drained weight. Leave it empty for a single item, such as a mug."
+msgstr "The quantity written on the pack, without the packaging: 750 for a bottle of 750 ml. This is not the weight used for shipping. For food in liquid, write the drained weight. Leave it empty for a single item, such as a mug."
 
 msgid "The questions of the post's quiz, in their order. Empty for a post without one."
 msgstr "The questions of the post's quiz, in their order. Empty for a post without one."
@@ -23143,6 +23226,9 @@ msgstr "Unit Price"
 msgid "Unit cost"
 msgstr "Unit cost"
 
+msgid "Unit of the net quantity"
+msgstr "Unit of the net quantity"
+
 #, python-format
 msgid "Unit price: %(price)s. Final price: %(final)s. Quantity: %(qty)s. Total: %(total)s."
 msgstr "Unit price: %(price)s. Final price: %(final)s. Quantity: %(qty)s. Total: %(total)s."
@@ -24062,6 +24148,9 @@ msgstr "Warnings and safety information"
 msgid "Was this order delivered?"
 msgstr "Was this order delivered?"
 
+msgid "Wash"
+msgstr "Wash"
+
 msgid "We Miss You!"
 msgstr "We Miss You!"
 
@@ -24222,6 +24311,9 @@ msgstr "What each attached coupon does for this cart right now: the money it tak
 msgid "What each picture shows, with | between them, in the order of the pictures."
 msgstr "What each picture shows, with | between them, in the order of the pictures."
 
+msgid "What finalPrice comes to per kilogram or litre."
+msgstr "What finalPrice comes to per kilogram or litre."
+
 msgid "What happened"
 msgstr "What happened"
 
@@ -24308,6 +24400,9 @@ msgstr "What the import would also create or rename"
 
 msgid "What the owner can still withdraw from an order"
 msgstr "What the owner can still withdraw from an order"
+
+msgid "What the pack holds, for the price per kilogram or litre: 750 for a bottle of 750 ml. Empty for a single item, such as a mug."
+msgstr "What the pack holds, for the price per kilogram or litre: 750 for a bottle of 750 ml. Empty for a single item, such as a mug."
 
 msgid "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
 msgstr "What the products of this cart cost more once one unit is added, VAT included: the next quote's itemsSubtotal less discountTotal rises by exactly this. Delivery and the pay-way fee are not in it."
@@ -24996,6 +25091,9 @@ msgstr "Write 1 for yes or 0 for no."
 msgid "Write a number from 0 up."
 msgstr "Write a number from 0 up."
 
+msgid "Write a quantity above zero."
+msgstr "Write a quantity above zero."
+
 msgid "Write a review"
 msgstr "Write a review"
 
@@ -25010,6 +25108,9 @@ msgstr "Write and edit blog posts; a change customers would see waits until you 
 
 msgid "Write each attribute as Colour: Red | Blue."
 msgstr "Write each attribute as Colour: Red | Blue."
+
+msgid "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes, dose for doses or piece for pieces."
+msgstr "Write g for grams, kg for kilograms, ml for millilitres, l for litres, m for metres, m2 for square metres, m3 for cubic metres, wash for washes, dose for doses or piece for pieces."
 
 msgid "Write it like this:"
 msgstr "Write it like this:"
@@ -27114,6 +27215,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
 #~ msgstr "Once a week, deletes the uploaded pictures that no product, text or page has used for 60 days; they cannot be brought back. Off, nothing is deleted."
+
+#~ msgid "One of g, kg, ml, l, m, m2, m3, wash, piece."
+#~ msgstr "One of g, kg, ml, l, m, m2, m3, wash, piece."
 
 #~ msgid "Only an address your store's alerts go to can be lifted here."
 #~ msgstr "Only an address your store's alerts go to can be lifted here."

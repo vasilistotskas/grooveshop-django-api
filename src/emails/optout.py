@@ -40,6 +40,7 @@ from core.utils.tenant_urls import (
 from emails.models import (
     EVERY_MARKETING_TYPE,
     MARKETING_WITHOUT_CONSENT,
+    NEWSLETTER_BY_PURCHASES,
     EmailOptOut,
 )
 from emails.recipients import Recipient, TopicSubscription
@@ -71,9 +72,21 @@ def address_hash(address: str) -> str:
     ).hexdigest()
 
 
+#: The ``EmailOptOut.type_key`` values that stop choosing an address for a
+#: newsletter campaign by its purchases, unless ``NEWSLETTER_BY_PURCHASES``
+#: is in ``except_types``.
+CHOSEN_BY_PURCHASES_KEYS = frozenset(
+    {
+        NEWSLETTER_BY_PURCHASES,
+        MARKETING_WITHOUT_CONSENT,
+        EVERY_MARKETING_TYPE,
+    }
+)
+
+
 def _takes_opt_out(type_key: str) -> bool:
     return (
-        type_key in (EVERY_MARKETING_TYPE, MARKETING_WITHOUT_CONSENT)
+        type_key in CHOSEN_BY_PURCHASES_KEYS
         or registry.get(type_key).opt_out_applies
     )
 
@@ -141,17 +154,44 @@ def declined_among(hashes: Iterable[str], email_type: EmailType) -> set[str]:
     }
 
 
-def refused_without_consent(hashes: Iterable[str]) -> set[str]:
-    """The addresses, by their hashes, that refused the marketing nobody asked
-    them about: that alone (``MARKETING_WITHOUT_CONSENT``) or all of it
-    (``EVERY_MARKETING_TYPE``). A type turned back on since, such as a
-    newsletter subscribed to again, is that type's alone."""
-    return set(
-        EmailOptOut.objects.filter(
-            address_hash__in=list(hashes),
-            type_key__in=(MARKETING_WITHOUT_CONSENT, EVERY_MARKETING_TYPE),
-        ).values_list("address_hash", flat=True)
+def stops_choosing_by_purchases(row: EmailOptOut) -> bool:
+    """Whether *row* stops choosing the address for a newsletter campaign by
+    its purchases: its own objection, or a wider refusal unless the person
+    turned this back on since."""
+    return (
+        row.type_key in CHOSEN_BY_PURCHASES_KEYS
+        and NEWSLETTER_BY_PURCHASES not in row.except_types
     )
+
+
+def is_choosing_by_purchases_refused(address: str) -> bool:
+    """Whether *address* objected to being chosen for a newsletter campaign
+    by its purchases."""
+    return any(
+        stops_choosing_by_purchases(row)
+        for row in EmailOptOut.objects.filter(
+            address_hash=address_hash(address),
+            type_key__in=CHOSEN_BY_PURCHASES_KEYS,
+        )
+    )
+
+
+def refused_choosing_by_purchases(hashes: Iterable[str]) -> set[str]:
+    """The addresses, by their hashes, that objected to being chosen for a
+    newsletter campaign by their purchases: that alone
+    (``NEWSLETTER_BY_PURCHASES``), marketing they did not ask for
+    (``MARKETING_WITHOUT_CONSENT``), or all marketing
+    (``EVERY_MARKETING_TYPE``), unless turned back on in their preferences.
+    A type turned back on since, such as a newsletter subscribed to again,
+    is that type's alone."""
+    return {
+        row.address_hash
+        for row in EmailOptOut.objects.filter(
+            address_hash__in=list(hashes),
+            type_key__in=CHOSEN_BY_PURCHASES_KEYS,
+        )
+        if stops_choosing_by_purchases(row)
+    }
 
 
 def is_consent_withdrawn(address: str, email_type: EmailType) -> bool:

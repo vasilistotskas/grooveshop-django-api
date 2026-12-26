@@ -24,6 +24,16 @@ EVERY_MARKETING_TYPE = "*"
 #: the recipient's consent (``MarketingBasis.EXISTING_CUSTOMER``), the types
 #: added later included. No email type can have it as its key.
 MARKETING_WITHOUT_CONSENT = "*without_consent"
+#: The ``EmailOptOut.type_key`` for an objection to being chosen for a
+#: newsletter campaign by one's purchases (``newsletter.part``; GDPR art.
+#: 21(2) and (3)). It stops no email type on its own; ``EVERY_MARKETING_TYPE``
+#: and ``MARKETING_WITHOUT_CONSENT`` cover it too unless it is in their
+#: ``except_types``.
+NEWSLETTER_BY_PURCHASES = "*newsletter_by_purchases"
+#: The label of ``NEWSLETTER_BY_PURCHASES`` in the customer's preferences, and
+#: the one staff read, which speaks of somebody else's purchases.
+NEWSLETTER_BY_PURCHASES_TITLE = _("Choosing newsletters by your purchases")
+NEWSLETTER_BY_PURCHASES_STAFF_TITLE = _("Choosing newsletters by purchases")
 
 EMAIL_TYPE_REQUIRED = "email_type_required"
 UNKNOWN_EMAIL_TYPE = "unknown_email_type"
@@ -151,18 +161,25 @@ class EmailOptOut(TimeStampMixinModel):
 
     @property
     def covers(self) -> str:
-        """What the row stops, for a person to read."""
+        """What the row stops, for staff to read."""
         if self.type_key == EVERY_MARKETING_TYPE:
             scope = str(_("Every marketing email"))
         elif self.type_key == MARKETING_WITHOUT_CONSENT:
             scope = str(_("Marketing emails the customer did not ask for"))
+        elif self.type_key == NEWSLETTER_BY_PURCHASES:
+            return str(NEWSLETTER_BY_PURCHASES_STAFF_TITLE)
         else:
             return type_title(self.type_key)
         if not self.except_types:
             return scope
         return _("%(scope)s, except: %(types)s") % {
             "scope": scope,
-            "types": ", ".join(type_title(key) for key in self.except_types),
+            "types": ", ".join(
+                str(NEWSLETTER_BY_PURCHASES_STAFF_TITLE)
+                if key == NEWSLETTER_BY_PURCHASES
+                else type_title(key)
+                for key in self.except_types
+            ),
         }
 
 

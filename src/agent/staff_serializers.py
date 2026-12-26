@@ -12,6 +12,7 @@ from __future__ import annotations
 from rest_framework import serializers
 
 from order.reporting.turnover import Bucket
+from product.serializers.per_unit import PricePerUnitSerializer
 
 
 class StaffScopeSerializer(serializers.Serializer):
@@ -158,6 +159,7 @@ class StaffProductSerializer(serializers.Serializer):
     sku = serializers.CharField()
     price = serializers.DecimalField(max_digits=12, decimal_places=2)
     final_price = serializers.DecimalField(max_digits=12, decimal_places=2)
+    price_per_unit = PricePerUnitSerializer(required=False, allow_null=True)
     currency = serializers.CharField()
     stock = serializers.IntegerField()
     low_stock_threshold = serializers.IntegerField()

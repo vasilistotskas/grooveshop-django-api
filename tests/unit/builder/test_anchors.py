@@ -36,6 +36,8 @@ from tests.utils.builder import (
     default_document_kinds,
     default_icons,
     document,
+    group_anchor_block,
+    group_anchor_keys,
     section,
 )
 from tests.utils.real_catalogues import DESIGNS
@@ -454,6 +456,149 @@ class TestAnAnchorWithParts:
         assert gained["order"] == ["product_main_2", "product_main-extras"]
 
 
+class TestTheFooter:
+    """A section group's working part is held to what a page's is, and the
+    group takes the sections listed for it, which stay a page's too."""
+
+    KEY = "group:footer"
+    FOOTER = section("store_footer@1")
+    WORDS = section("columns@1")
+    BLOCKS = [*default_blocks(), group_anchor_block("store_footer", "footer")]
+    CATALOGUE = parse_catalogue(
+        payload(
+            blocks=[*BLOCKS, anchor_block("contact_form", "contact")],
+            **group_anchor_keys("store_footer", "footer"),
+        )
+    )
+
+    def found(self, data, key=KEY):
+        return problems(data, key, self.CATALOGUE)
+
+    def test_it_is_held_once_and_shown_with_the_stores_sections_around_it(
+        self,
+    ):
+        assert self.found(document(("a", self.FOOTER))) == []
+        assert (
+            self.found(
+                document(
+                    ("a", self.WORDS), ("b", self.FOOTER), ("c", self.WORDS)
+                )
+            )
+            == []
+        )
+        assert self.found(document(("a", self.WORDS))) == [
+            ("/sections", "anchor_missing")
+        ]
+        assert self.found(
+            document(("a", {**self.FOOTER, "disabled": True}))
+        ) == [("/sections/a/disabled", "anchor_hidden")]
+        assert self.found(document(("a", self.FOOTER), ("b", self.FOOTER))) == [
+            ("/sections/b", "anchor_repeated")
+        ]
+
+    def test_it_takes_no_other_section_and_no_page_takes_it(self):
+        assert self.found(document(("a", TEXT), ("b", self.FOOTER))) == [
+            ("/sections/a/type", "block_not_allowed_here")
+        ]
+        assert self.found(document(("a", self.FOOTER)), "template:home") == [
+            ("/sections/a/type", "block_not_allowed_here")
+        ]
+        # What the footer takes, a page takes as before.
+        assert self.found(document(("a", self.WORDS)), "template:home") == []
+
+    def test_another_group_is_as_it_was(self):
+        """``main_menu`` has no working part and takes only its own."""
+        assert self.found(document(), "group:main_menu") == []
+        assert self.found(document(("a", self.WORDS)), "group:main_menu") == [
+            ("/sections/a/type", "block_not_allowed_here")
+        ]
+
+    def test_a_footer_saved_without_it_gains_it_last(self):
+        data = document(("a", self.WORDS))
+
+        upgraded, _i18n, moved = upgrade_document(
+            self.KEY, data, {}, self.CATALOGUE
+        )
+
+        assert upgraded["order"] == ["a", "store_footer"]
+        assert self.found(upgraded) == []
+        assert moved == {"group:footer gained store_footer@1": 1}
+
+    def test_a_footer_of_links_alone_is_left_as_it_is(self):
+        data = document(("menu", self.FOOTER))
+
+        assert upgrade_document(self.KEY, data, {}, self.CATALOGUE) == (
+            data,
+            {},
+            {},
+        )
+
+    @pytest.mark.parametrize(
+        ("language", "message"),
+        [
+            (
+                "el",
+                (
+                    "Λείπει η ενότητα store_footer: τη χρειάζεται κάθε "
+                    "σελίδα του καταστήματος."
+                ),
+            ),
+            (
+                "en",
+                (
+                    "The store_footer section is missing: every page of the "
+                    "store needs it."
+                ),
+            ),
+        ],
+    )
+    def test_the_problem_speaks_of_every_page(self, language, message):
+        with translation.override(language):
+            issues, _ = validate_document(
+                key=self.KEY,
+                data=document(),
+                i18n={},
+                catalogue=self.CATALOGUE,
+                feature_on=lambda _name: True,
+                kept=Kept(),
+            )
+
+        assert [(i.message, i.params) for i in issues] == [
+            (message, {"type": "store_footer", "template": "group:footer"})
+        ]
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            {"groupAnchors": {"footer": "nobody"}},
+            {"groupAnchors": {"footer": "columns"}},
+            {"groupAnchors": {"header": "store_footer"}},
+            {"groupDefaults": {}},
+            {"groupDefaults": {"footer": document()}},
+            {"groupAccepts": {"fotoer": ["columns"]}},
+        ],
+        ids=[
+            "a block nobody has",
+            "a block of no group",
+            "a block of another group",
+            "no default",
+            "a default without it",
+            "sections listed for a group it does not have",
+        ],
+    )
+    def test_a_catalogue_no_footer_could_satisfy_is_refused(self, change):
+        keys = group_anchor_keys("store_footer", "footer")
+
+        with pytest.raises(StorefrontUnavailable):
+            parse_catalogue(
+                payload(
+                    blocks=self.BLOCKS,
+                    templateDefaults={},
+                    **{**keys, **change},
+                )
+            )
+
+
 class TestTheCatalogue:
     def test_a_storefront_from_before_anchors_is_read(self):
         old = payload(blocks=default_blocks())
@@ -483,6 +628,8 @@ class TestTheCatalogue:
             {"templatesAnchorFirst": ["home"]},
             {"templatesAnchorFirst": "contact"},
             {"templateAccepts": {"contcat": ["columns"]}},
+            {"templateAccepts": {"contact": ["no_such_block"]}},
+            {"templateAccepts": {"contact": "columns"}},
             {"templateAccepts": None},
             *(
                 {
@@ -505,6 +652,8 @@ class TestTheCatalogue:
             "first on a page without one",
             "a list that is none",
             "sections listed for a page it does not have",
+            "a section it does not have",
+            "a section list that is none",
             "no list of sections",
             "a feature switches it off",
             "a block inside another",

@@ -9,8 +9,9 @@ them is camelCased as everywhere else.
 
 from __future__ import annotations
 
-from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from djangorestframework_camel_case.render import CamelCaseJSONRenderer
+
+from core.api.parsers import CamelCaseJSONParser
 
 #: Fields whose value is a document (or a part of one).
 DOCUMENT_FIELDS = (

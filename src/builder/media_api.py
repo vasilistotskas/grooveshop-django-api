@@ -10,10 +10,7 @@ from django.conf import settings
 from django.db.models import QuerySet
 from django.utils.cache import patch_cache_control
 from django.utils.translation import gettext as _
-from djangorestframework_camel_case.parser import (
-    CamelCaseJSONParser,
-    CamelCaseMultiPartParser,
-)
+from djangorestframework_camel_case.parser import CamelCaseMultiPartParser
 from drf_spectacular.utils import (
     OpenApiParameter,
     OpenApiResponse,
@@ -38,6 +35,7 @@ from builder.models import BuilderReference, MediaAsset, ReferenceKind
 from builder.serializers import BuilderMediaInUseSerializer, StaffSerializer
 from builder.services.access import staff_summary
 from builder.views.base import STAFF_AUTHENTICATION
+from core.api.parsers import CamelCaseJSONParser
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
 from core.utils.i18n import available_language_codes

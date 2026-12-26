@@ -32,6 +32,7 @@ from emails import optout
 from emails.models import (
     EVERY_MARKETING_TYPE,
     MARKETING_WITHOUT_CONSENT,
+    NEWSLETTER_BY_PURCHASES,
     EmailOptOut,
 )
 from emails.recipients import Recipient
@@ -49,8 +50,8 @@ from tests.utils.staff import (
 from tests.utils.voucher_states import order_with_voucher
 from user.factories.account import UserAccountFactory
 from user.models.account import UserAccount
+from user.services.purchase_selection import set_except_types
 from user.services.subscription import (
-    _set_except_types,
     carry_opt_outs,
     refuse_marketing_without_consent,
     set_marketing_preferences,
@@ -311,6 +312,18 @@ class TestTheAccountsAddressIsEdited:
             (MARKETING_WITHOUT_CONSENT, Source.SIGNUP, [REVIEW])
         ]
         assert _preferences(account)[REVIEW] is True
+
+    def test_choosing_by_purchases_turned_off_again_goes_along(self, account):
+        refuse_marketing_without_consent(account, source=Source.SIGNUP)
+        for enabled in (True, False):
+            set_marketing_preferences(
+                account.pk, choices={NEWSLETTER_BY_PURCHASES: enabled}
+            )
+
+        account.email = RIGHT
+        account.save()
+
+        assert rows(RIGHT) == [(MARKETING_WITHOUT_CONSENT, Source.SIGNUP, [])]
 
     def test_a_refusal_the_copy_was_read_before_goes_along(self, account):
         """Whether the account refused is read as its row is locked, and the
@@ -696,10 +709,10 @@ class TestWhatTheNewAddressAlreadyRefused:
             if not third:
                 third.append(in_thread(lambda: carry(third_leaves), failures))
                 waited.append(third[0].blocked_within(WAIT))
-            _set_except_types(row, except_types)
+            set_except_types(row, except_types)
 
         with patch(
-            "user.services.subscription._set_except_types",
+            "user.services.subscription.set_except_types",
             side_effect=let_the_third_come_first,
         ):
             with transaction.atomic():

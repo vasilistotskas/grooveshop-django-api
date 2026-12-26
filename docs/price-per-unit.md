@@ -29,8 +29,10 @@ What follows from them:
 - **The amount is worked out from the price it stands beside, each time**, and
   is never stored: `Product.price_per_unit` from `effective_price` and
   `prior_price`, so a discount and a promotion are in it;
-  `price_per_unit_at(price)` for a wholesale price, a cart line and a price that
-  a message names.
+  `price_per_unit_at` for a wholesale price, a cart line, a quote line
+  (`unitPrice` before cart promotions), the staff product list (`finalPrice`)
+  and a price that a message names. The checkout offer uses `offerPrice`
+  and gives the unit price of buying the product alone in `priorAmount`.
 - **The platform does not know what is exempt.** It cannot tell a cosmetic or
   what is usually sold by the piece, so the store leaves the two boxes empty,
   and the form says for which goods. A product without a quantity has no price

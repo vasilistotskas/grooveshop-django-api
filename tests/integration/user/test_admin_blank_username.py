@@ -1,4 +1,4 @@
-"""Adding a user account from the admin without inventing a handle.
+"""Blank usernames when adding and editing accounts in the admin.
 
 The site owner could not add a blog author. ``BlogAuthor.user`` is a
 required OneToOne to ``UserAccount``, so adding an author means adding a
@@ -21,11 +21,45 @@ from __future__ import annotations
 from unittest import mock
 
 from django.test import TestCase
+from django.urls import reverse
 
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import TenantMembershipRole
+from tests.utils.admin_forms import submit_change_page
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 from user.forms import UserAccountCreationForm
 from user.generators import UserNameGenerator
 from user.models import UserAccount
 from user.validators import ExtendedUnicodeUsernameValidator
+
+
+class BlankUsernameOnChangeTests(TestCase):
+    def test_owner_saves_customer_without_username(self):
+        tenant = store_tenant("customer_edit")
+        previous = bind_store_tenant(tenant)
+        self.addCleanup(unbind_store_tenant, previous)
+        owner = store_staff(tenant, TenantMembershipRole.OWNER)
+        self.client.force_login(owner, backend=PLATFORM_STAFF_BACKEND_PATH)
+        customer = UserAccount.objects.create(email="customer@example.com")
+        assert customer.username is None
+
+        response = submit_change_page(
+            self.client,
+            reverse("admin:user_useraccount_change", args=[customer.pk]),
+            username="",
+            first_name="Maria",
+            image="",
+        )
+
+        assert response.status_code == 302
+        customer.refresh_from_db()
+        assert customer.first_name == "Maria"
+        assert customer.username is None
 
 
 class BlankUsernameGetsAHandleTests(TestCase):

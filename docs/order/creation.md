@@ -158,7 +158,7 @@ caller:
   Besides the rows it returns `expectedTotal` and `cartDigest`, to send
   back with the order; `lines` (`QuoteLineSerializer`: the cart item
   `id`, `productId`, `productName` in the request's language,
-  `mainImagePath`, `quantity`, `unitPrice`, `totalPrice` before
+  `mainImagePath`, `quantity`, `unitPrice`, its `pricePerUnit`, `totalPrice` before
   promotions and `promotionDiscount`, which sum to `itemsSubtotal` and
   `discountTotal`) and `appliedCoupons` (each attached code's `amount`,
   `freeShipping`, `gift` or `rejection`: the cart's `appliedCoupons`, one
@@ -190,6 +190,9 @@ caller:
       the automatic promotions such a cart gets, order-wide ones too). VAT
       is in both; delivery, the pay-way fee, points and gift cards are in
       neither.
+    - `pricePerUnit.amount` is the unit price at `offerPrice` and
+      `pricePerUnit.priorAmount` at the standalone `price`. As on a line,
+      `pricePerUnit` is null without a net quantity.
     - Null when the price could not be kept: `offerPrice` is not below
       `price`, or below 0; a coupon blocks the order, now or once the
       product is added; the offer has a limit per customer and neither an

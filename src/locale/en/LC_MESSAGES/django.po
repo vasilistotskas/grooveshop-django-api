@@ -4753,6 +4753,9 @@ msgstr "Clean"
 msgid "Clean up empty guest carts"
 msgstr "Clean up empty guest carts"
 
+msgid "Clear"
+msgstr "Clear"
+
 msgid "Clear discount from selected products"
 msgstr "Clear discount from selected products"
 
@@ -4844,6 +4847,9 @@ msgstr "Collected"
 
 msgid "Collected off-platform"
 msgstr "Collected off-platform"
+
+msgid "Colors of the page"
+msgstr "Colors of the page"
 
 msgid "Colour"
 msgstr "Colour"
@@ -5806,6 +5812,9 @@ msgstr "Deferred dispatches"
 msgid "Delayed"
 msgstr "Delayed"
 
+msgid "Delete"
+msgstr "Delete"
+
 #, python-format
 msgid "Delete a %(name)s"
 msgstr "Delete a %(name)s"
@@ -5997,6 +6006,9 @@ msgstr "Detailed Settings"
 
 msgid "Detailed description of what this subscription includes"
 msgstr "Detailed description of what this subscription includes"
+
+msgid "Details"
+msgstr "Details"
 
 msgid "Details needed to issue receipts are missing"
 msgstr "Details needed to issue receipts are missing"
@@ -9990,6 +10002,9 @@ msgstr "Image Type"
 msgid "Image URL"
 msgstr "Image URL"
 
+msgid "Image preview"
+msgstr "Image preview"
+
 msgid "Images"
 msgstr "Images"
 
@@ -11710,6 +11725,9 @@ msgstr "Members of your team can connect an AI app such as Claude or ChatGPT to 
 msgid "Memberships"
 msgstr "Memberships"
 
+msgid "Menu"
+msgstr "Menu"
+
 msgid "Merchant curated"
 msgstr "Merchant curated"
 
@@ -11886,6 +11904,12 @@ msgstr "Money was already refunded for this statement, so it cannot be rejected.
 
 msgid "Month"
 msgstr "Month"
+
+msgid "More actions"
+msgstr "More actions"
+
+msgid "More tabs"
+msgstr "More tabs"
 
 msgid "Most orders per customer."
 msgstr "Most orders per customer."
@@ -16403,6 +16427,9 @@ msgstr "Remove featured mark from selected posts"
 msgid "Remove from cart"
 msgstr "Remove from cart"
 
+msgid "Remove from sorting"
+msgstr "Remove from sorting"
+
 msgid "Remove the answer"
 msgstr "Remove the answer"
 
@@ -18383,6 +18410,9 @@ msgstr "Something went wrong with this product."
 msgid "Sort Order"
 msgstr "Sort Order"
 
+msgid "Sort by"
+msgstr "Sort by"
+
 msgid "Sort field (effectivePrice, -effectivePrice, -likesCount, -viewCount, -createdAt)."
 msgstr "Sort field (effectivePrice, -effectivePrice, -likesCount, -viewCount, -createdAt)."
 
@@ -18394,6 +18424,10 @@ msgstr "Sort order in checkout — lower numbers appear first."
 
 msgid "Sortable Fields"
 msgstr "Sortable Fields"
+
+#, python-format
+msgid "Sorting priority: %(priority_number)s"
+msgstr "Sorting priority: %(priority_number)s"
 
 msgid "Source"
 msgstr "Source"
@@ -22746,6 +22780,9 @@ msgstr "Toggle comment like"
 msgid "Toggle post like"
 msgstr "Toggle post like"
 
+msgid "Toggle sorting"
+msgstr "Toggle sorting"
+
 msgid "Token for email confirmation if required"
 msgstr "Token for email confirmation if required"
 
@@ -25922,6 +25959,9 @@ msgstr "and %(count)d more"
 msgid "approve publishes the review, reject hides it."
 msgstr "approve publishes the review, reject hides it."
 
+msgid "ascending"
+msgstr "ascending"
+
 #, python-format
 msgid "block %(position)d (%(title)s)"
 msgstr "block %(position)d (%(title)s)"
@@ -25956,6 +25996,9 @@ msgstr "day"
 
 msgid "days ago"
 msgstr "days ago"
+
+msgid "descending"
+msgstr "descending"
 
 msgid "django-extra-settings cache (extra_settings_*) and the admin dashboard summary. Touches the Nuxt /api/settings/public proxy and the published seller identity."
 msgstr "django-extra-settings cache (extra_settings_*) and the admin dashboard summary. Touches the Nuxt /api/settings/public proxy and the published seller identity."
@@ -26971,9 +27014,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Media service flushed at"
 #~ msgstr "Media service flushed at"
-
-#~ msgid "Menu"
-#~ msgstr "Menu"
 
 #~ msgid "Menu Columns"
 #~ msgstr "Menu Columns"

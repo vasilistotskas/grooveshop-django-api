@@ -103,6 +103,7 @@ class PlatformUserAdmin(PublicSchemaDeletionMixin, UserAdmin):
         "last_login",
         "created_at",
     ]
+    card_columns = ("identity", "store_roles", "is_active", "last_login")
     list_filter = [
         PlatformIdentityKindFilter,
         "is_active",

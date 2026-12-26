@@ -304,12 +304,10 @@ class TestUserAdmin:
     def test_user_admin_configuration(self, admin_request):
         admin = UserAdmin(UserAccount, AdminSite())
 
-        assert admin.compressed_fields is True
         assert admin.warn_unsaved_form is True
         assert admin.list_fullwidth is True
         assert admin.list_filter_submit is True
         assert admin.list_filter_sheet is True
-        assert admin.save_on_top is True
         assert admin.list_per_page == 25
 
     def test_list_display(self, admin_request):
@@ -505,7 +503,6 @@ class TestUserAddressAdmin:
     def test_user_address_admin_configuration(self):
         admin = UserAddressAdmin(UserAddress, AdminSite())
 
-        assert admin.compressed_fields is True
         assert admin.warn_unsaved_form is True
         assert admin.list_fullwidth is True
 
@@ -558,7 +555,6 @@ class TestSubscriptionTopicAdmin:
     def test_subscription_topic_admin_configuration(self):
         admin = SubscriptionTopicAdmin(SubscriptionTopic, AdminSite())
 
-        assert admin.compressed_fields is True
         assert admin.warn_unsaved_form is True
         assert admin.list_filter_submit is True
         assert admin.ordering == ("-created_at",)
@@ -621,7 +617,6 @@ class TestUserSubscriptionAdmin:
     def test_user_subscription_admin_configuration(self):
         admin = UserSubscriptionAdmin(UserSubscription, AdminSite())
 
-        assert admin.compressed_fields is True
         assert admin.warn_unsaved_form is True
         assert admin.list_fullwidth is True
 

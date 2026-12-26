@@ -14,6 +14,7 @@ Every try failed                                0           nobody's
 Refused for good, then asked again              0, then 1   nobody's, then sent
 The retry could not be queued                   0           nobody's
 The address is suppressed, then lifted          0, then 1   nobody's, then sent
+No address, then one                            0, then 1   nobody's, then sent
 The store turned the email off                  0           sent
 Killed before the send, delivered again         1           sent
 Killed after the send was logged, again         1           sent
@@ -22,8 +23,11 @@ Another task is sending it                      0           the other task's
 A retry that never took it, sent by another     1           sent
 A last try that never took it, same             1           sent
 The history note fails after the send           1           sent
+The mark cannot be written, once                1           sent
+The mark cannot be written, twice               1           the task's
 Marked by the previous release                  0           sent
-... and the retry of a task it had started      1           sent
+... and the retry of a task it had started      1           sent (the
+                                                            confirmation: 0)
 ==============================================  ==========  ===================
 
 "Killed as the mail server took it" is the one case that sends twice, chosen
@@ -45,8 +49,10 @@ import pytest
 from celery.exceptions import Reject, Retry
 from django.core import mail
 from django.core.files.base import ContentFile
-from django.db import OperationalError, connection
+from django.db import OperationalError, connection, transaction
 from django.db.models.signals import post_save
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 from djmoney.money import Money
 from factory.django import mute_signals
 
@@ -56,6 +62,7 @@ from order.communications.email_claim import (
     MARKS_NAME_THEIR_TASK,
     SENT,
     ConfirmationMark,
+    EmailClaim,
     EmailMark,
     OrderMark,
     RefundMark,
@@ -355,6 +362,62 @@ class TestOneTask:
         assert _sent_to() == [ADDRESS]
         assert email.state() is SENT
 
+    def test_an_order_without_an_address(self, email):
+        Order.objects.filter(pk=email.order.pk).update(email="")
+
+        assert email.run() is True
+        assert _sent_to() == []
+        assert email.state() is None
+
+        Order.objects.filter(pk=email.order.pk).update(email=CORRECTED)
+        assert email.run(OTHER) is True
+
+        assert _sent_to() == [CORRECTED]
+        assert email.state() is SENT
+
+    def test_no_lock_is_taken_through_a_join(self, email):
+        """A join locks the joined rows too, in an order of its own
+        (``shipping.locks``)."""
+        with CaptureQueriesContext(connection) as captured:
+            email.run()
+
+        locks = [
+            query["sql"]
+            for query in captured.captured_queries
+            if "FOR UPDATE" in query["sql"]
+        ]
+        # A refund's row is locked by ``update_or_create``, after its order.
+        assert 'FROM "order_order"' in locks[0]
+        assert [sql for sql in locks if " JOIN " in sql] == []
+
+    def test_a_mark_that_cannot_be_given_back_is_tried_once_more(self, email):
+        give_back = EmailClaim._give_back
+        tries = [OperationalError("canceling statement"), None]
+
+        def fail_once(claim: EmailClaim) -> None:
+            if (error := tries.pop(0)) is not None:
+                raise error
+            give_back(claim)
+
+        with patch(f"{_CLAIM}._give_back", fail_once):
+            _fails(email, _refusal(), SMTPRecipientsRefused)
+
+        assert tries == []
+        assert email.state() is None
+
+    def test_a_mark_that_cannot_be_written_twice(self, email):
+        """No later task sends it again: the customer has it."""
+        with patch(
+            f"{_CLAIM}._mark_sent",
+            side_effect=OperationalError("canceling statement"),
+        ) as write:
+            assert email.run() is True
+
+        assert write.call_count == 2
+        assert email.state() == TASK
+        assert email.run(OTHER) is True
+        assert _sent_to() == [ADDRESS]
+
     def test_the_note_failing_after_the_send_does_not_send_again(self, email):
         with patch.object(
             OrderHistory, "log_note", side_effect=RuntimeError("db")
@@ -515,6 +578,17 @@ class TestTheReleaseBefore:
 
         assert email.state() is None
 
+    def test_a_retry_it_queued_of_a_sent_confirmation_stands_down(self, db):
+        """That one it marked only once it was sent."""
+        email = _confirmation()
+        mail.outbox.clear()
+        email.set_state(SENT)
+
+        assert email.run(retries=1, headers=None) is True
+
+        assert _sent_to() == []
+        assert email.state() is SENT
+
     def test_its_marks_are_the_ones_read(self, db):
         """The stored forms themselves, written as that release wrote them."""
         order = _order(
@@ -598,3 +672,102 @@ class TestAtTheSameMoment:
         assert _sent_to() == [ADDRESS]
         assert email.state() is SENT
         assert email.notes() == 1
+
+    @pytest.mark.django_db(transaction=True)
+    def test_the_wait_for_the_orders_lock_running_out_once(self):
+        """The email left while something else held the order for longer than
+        a statement may wait."""
+        email = _status()
+        mail.outbox.clear()
+        holds, let_go, gone = (threading.Event() for _ in range(3))
+
+        def hold_the_order() -> None:
+            connection.close()
+            try:
+                with transaction.atomic():
+                    Order.objects.select_for_update().get(pk=email.order.pk)
+                    holds.set()
+                    let_go.wait(20)
+            finally:
+                connection.close()
+                gone.set()
+
+        holder = threading.Thread(target=hold_the_order)
+        mark_sent = EmailClaim._mark_sent
+        failures: list[Exception] = []
+
+        def write(claim: EmailClaim) -> bool:
+            if not failures:
+                holder.start()
+                assert holds.wait(10)
+            try:
+                return mark_sent(claim)
+            except OperationalError as error:
+                failures.append(error)
+                let_go.set()
+                assert gone.wait(10)
+                raise
+
+        with connection.cursor() as cursor:
+            cursor.execute("SET statement_timeout = '500ms'")
+        try:
+            with patch(f"{_CLAIM}._mark_sent", write):
+                assert email.run() is True
+        finally:
+            let_go.set()
+            holder.join()
+            connection.close()
+
+        assert len(failures) == 1
+        assert _sent_to() == [ADDRESS]
+        assert email.state() is SENT
+        assert email.notes() == 1
+
+    @pytest.mark.django_db(transaction=True)
+    def test_a_parcel_that_leaves_as_its_receipt_is_judged(self):
+        """The receipt waits for its parcel. The parcel's own task must not
+        find the email still held by the one that is about to give it back."""
+        email = _receipt()
+        mail.outbox.clear()
+        Invoice.objects.filter(order=email.order).update(
+            movement={"dispatch_date": "2026-03-15"}
+        )
+        Order.objects.filter(pk=email.order.pk).update(
+            status=OrderStatus.PROCESSING, shipped_at=None
+        )
+        is_deliverable = Invoice.is_deliverable
+        shipped = threading.Event()
+        blocked: list[bool] = []
+
+        def ship() -> None:
+            connection.close()
+            try:
+                with transaction.atomic():
+                    Order.objects.select_for_update().get(pk=email.order.pk)
+                    Order.objects.filter(pk=email.order.pk).update(
+                        status=OrderStatus.SHIPPED, shipped_at=timezone.now()
+                    )
+                email.run(OTHER)
+            finally:
+                shipped.set()
+                connection.close()
+
+        shipper = threading.Thread(target=ship)
+
+        def judge_as_the_parcel_leaves(invoice: Invoice) -> bool:
+            due = is_deliverable(invoice)
+            if not blocked:
+                blocked.append(True)
+                shipper.start()
+                blocked[0] = not shipped.wait(1.5)
+            return due
+
+        with patch.object(
+            Invoice, "is_deliverable", judge_as_the_parcel_leaves
+        ):
+            assert email.run() is False
+            shipper.join()
+
+        assert blocked == [True]
+        assert _sent_to() == [ADDRESS]
+        assert email.state() is SENT

@@ -15,6 +15,7 @@ skip. `was_sent(deliveries)` says whether any recipient was sent. In order:
 4. **Switch.** A switchable type the store turned off gives
    `SKIPPED_SWITCHED_OFF`. A required type never reads the switch.
 5. **Recipients**: `recipient`, else `email_type.recipients(obj)`, less those
+   without an address and those
    the type may not be sent to without their consent (see Mail sent without
    consent). None left gives `SKIPPED_NO_RECIPIENT`.
 6. Per recipient: **opt-out** (marketing only, `SKIPPED_OPTED_OUT`), the

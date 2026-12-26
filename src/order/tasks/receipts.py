@@ -178,26 +178,37 @@ def send_invoice_email(self, order_id: int) -> bool:
         about=f"receipt email of order #{order_id}",
     )
     try:
-        if not claim.take():
-            return True
-
-        order = Order.objects.select_related(
-            "user", "country", "region", "pay_way"
-        ).get(id=order_id)
-        invoice = getattr(order, "invoice", None)
-        if invoice is None or not invoice.has_document():
+        # Judged and taken in one step, under the order's lock, which whoever
+        # sends the parcel or cancels the order takes. The receipt may wait
+        # for its parcel (a canceled order's set aside under the cancel's
+        # lock, a movement receipt before the pickup) or have been canceled in
+        # myDATA since this was queued. Whoever makes it deliverable queues
+        # the email again, and that task must not find this one still has it.
+        with transaction.atomic():
+            order = Order.objects.select_for_update().get(id=order_id)
+            invoice = getattr(order, "invoice", None)
             # A row with no PDF is recoverable, so retry rather than give
             # up on the first look: the registration clears the PDF
             # rendered before it (it prints no MARK) until its re-render
             # stores the registered one.
-            if invoice is not None and self.request.retries < self.max_retries:
-                logger.warning(
-                    "Receipt PDF for order #%s is not ready — retrying",
-                    order_id,
-                )
-                claim.retry(countdown=self.default_retry_delay)
+            waits_for_pdf = (
+                invoice is not None
+                and not invoice.has_document()
+                and self.request.retries < self.max_retries
+            )
+            due = invoice is not None and invoice.is_deliverable()
+            if not (due or waits_for_pdf):
+                claim.give_back()
+            elif not claim.take():
+                return True
 
-            claim.give_back()
+        if waits_for_pdf:
+            logger.warning(
+                "Receipt PDF for order #%s is not ready — retrying", order_id
+            )
+            claim.retry(countdown=self.default_retry_delay)
+
+        if invoice is None or not invoice.has_document():
             logger.error(
                 "Receipt email abandoned for order #%s — no PDF after %s "
                 "attempt(s); the receipt needs regenerating by hand",
@@ -206,13 +217,7 @@ def send_invoice_email(self, order_id: int) -> bool:
             )
             return False
 
-        if not invoice.is_deliverable():
-            # Read now, not when the email was queued: the receipt may wait
-            # for its parcel (a canceled order's set aside under the
-            # cancel's lock, a movement receipt before the pickup) or have
-            # been canceled in myDATA since. Whoever makes it deliverable
-            # queues the email again.
-            claim.give_back()
+        if not due:
             logger.info(
                 "Receipt email for order #%s not sent: the receipt is not "
                 "for the customer now",

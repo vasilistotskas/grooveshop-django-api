@@ -64,20 +64,15 @@ def _taken_if_due(claim: EmailClaim, order_id: int) -> Order | None:
     written after finds the email nobody's.
     """
     with transaction.atomic():
-        order = (
-            Order.objects.select_for_update(of=("self",))
-            .select_related("user", "country", "region", "pay_way")
-            .prefetch_related("items__product__translations")
-            .get(id=order_id)
-        )
+        # The order alone: a lock is never taken through a join
+        # (``shipping.locks``).
+        order = Order.objects.select_for_update().get(id=order_id)
         if order.status == OrderStatus.SHIPPED and has_tracking_to_send(order):
             return order if claim.take() else None
         claim.give_back()
     if order.status != OrderStatus.SHIPPED:
         logger.debug(
-            "Order #%s is %s, not SHIPPED yet — deferring shipped email",
-            order_id,
-            order.status,
+            "Order #%s is not SHIPPED yet — deferring shipped email", order_id
         )
     else:
         logger.warning(

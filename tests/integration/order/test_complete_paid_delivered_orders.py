@@ -12,6 +12,7 @@ import pytest
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.tasks.periodic import complete_paid_delivered_orders
 
@@ -45,6 +46,30 @@ def test_paid_delivered_orders_are_completed_silently():
     assert paid.metadata.get("status_update_email_sent_COMPLETED") is True
     assert Order.objects.get(pk=cod_waiting.pk).status == OrderStatus.DELIVERED
     assert Order.objects.get(pk=shipped.pk).status == OrderStatus.SHIPPED
+
+
+def test_what_was_written_since_the_order_was_read_stays():
+    """An email's task marks it as sent between the two."""
+    order = OrderFactory(
+        num_order_items=0,
+        status=OrderStatus.DELIVERED,
+        payment_status=PaymentStatus.COMPLETED,
+    )
+    Order.objects.filter(pk=order.pk).update(metadata={"mark": "a-task-id"})
+    read_earlier = Order.objects.get(pk=order.pk)
+    Order.objects.filter(pk=order.pk).update(metadata={"mark": True})
+
+    OrderLifecycleService.maybe_advance_to_completed(
+        read_earlier, silent_for_customer=True
+    )
+
+    order.refresh_from_db()
+    assert order.status == OrderStatus.COMPLETED
+    assert order.metadata == {
+        "mark": True,
+        "status_update_email_sent_COMPLETED": True,
+        "suppress_status_ws_COMPLETED": True,
+    }
 
 
 def test_nothing_to_do_is_a_quiet_noop():

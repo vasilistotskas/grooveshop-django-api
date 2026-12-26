@@ -23,7 +23,7 @@ from __future__ import annotations
 import logging
 import uuid
 from abc import ABC, abstractmethod
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Final, Literal, NoReturn, override
 
 from celery.exceptions import Retry
@@ -31,10 +31,11 @@ from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
+from core.retry import TRANSIENT_DB_ERRORS
 from emails import send as email_send
 from emails.status import Status
 from order.lifecycle.confirmation import CONFIRMATION_EMAIL_SENT_AT_KEY
-from order.models import Order, RefundNotification
+from order.models import Order, PaymentTransaction, RefundNotification
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +71,10 @@ class EmailMark(ABC):
     #: turning it on later sends nothing about the past.
     settles_when_turned_off = True
 
+    #: Whether the release before marks held a task's id marked this email
+    #: ``SENT`` as it took it. Goes with ``MARKS_NAME_THEIR_TASK``.
+    was_marked_as_taken = True
+
     def __init__(self, orders: QuerySet[Order]) -> None:
         #: The one order the email is about.
         self.orders = orders
@@ -83,9 +88,10 @@ class EmailMark(ABC):
 
 class OrderMark(EmailMark):
     """A mark in ``Order.metadata``, under *key*, of the order that *lookup*
-    finds."""
+    finds. The lookup joins no table: the row it finds is locked, and a lock
+    is never taken through a join (``shipping.locks``)."""
 
-    def __init__(self, key: str, **lookup: int) -> None:
+    def __init__(self, key: str, **lookup: Any) -> None:
         super().__init__(Order.objects.filter(**lookup))
         self.key = key
 
@@ -108,6 +114,7 @@ class ConfirmationMark(OrderMark):
     (``CONFIRMATION_EMAIL_SENT_AT_KEY``)."""
 
     settles_when_turned_off = False
+    was_marked_as_taken = False
 
     def __init__(self, order_id: int) -> None:
         super().__init__(CONFIRMATION_EMAIL_TASK_KEY, pk=order_id)
@@ -137,7 +144,9 @@ class RefundMark(EmailMark):
         # The money of an order staff deleted is still the customer's.
         super().__init__(
             Order.objects.all_with_deleted().filter(
-                payment_transactions=refund_id
+                pk__in=PaymentTransaction.objects.filter(pk=refund_id).values(
+                    "order"
+                )
             )
         )
         self.refund_id = refund_id
@@ -201,17 +210,20 @@ class EmailClaim:
         this task recorded it."""
         if email_send.was_sent(deliveries):
             self.sent = True
-            return self._mark_sent()
+            return self._twice(self._mark_sent)
         status = deliveries[0].status
         logger.info("The %s is not sent: %s", self.about, status)
         if status in _TURNED_OFF and self.mark.settles_when_turned_off:
-            self._mark_sent()
+            self._twice(self._mark_sent)
         else:
             self.give_back()
         return False
 
     def give_back(self) -> None:
         """Nobody has the email any more, if this task had it."""
+        self._twice(self._give_back)
+
+    def _give_back(self) -> None:
         with transaction.atomic():
             order = self._locked().first()
             if order is None:
@@ -254,10 +266,27 @@ class EmailClaim:
 
     def _is_own(self, state: MarkState) -> bool:
         if state is SENT:
-            return self.task.request.retries > 0 and not (
-                self.task.request.headers or {}
-            ).get(MARKS_NAME_THEIR_TASK)
+            return (
+                self.mark.was_marked_as_taken
+                and self.task.request.retries > 0
+                and MARKS_NAME_THEIR_TASK
+                not in (self.task.request.headers or {})
+            )
         return state == self.task_id
+
+    def _twice[T](self, write: Callable[[], T]) -> T:
+        """*write*, tried once more when the database fails it (the wait for
+        the order's lock ran out, the connection broke). A mark left with
+        this task's id would keep the email from every later task."""
+        try:
+            return write()
+        except TRANSIENT_DB_ERRORS as error:
+            logger.warning(
+                "The mark of the %s is not written (%s): once more",
+                self.about,
+                type(error).__name__,
+            )
+            return write()
 
     def _mark_sent(self) -> bool:
         with transaction.atomic():
@@ -268,4 +297,4 @@ class EmailClaim:
         return True
 
     def _locked(self) -> QuerySet[Order]:
-        return self.mark.orders.select_for_update(of=("self",))
+        return self.mark.orders.select_for_update()

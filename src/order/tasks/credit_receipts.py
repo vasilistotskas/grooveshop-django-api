@@ -379,7 +379,8 @@ def issue_pending_credits(self, order_id: int) -> list[int]:
 
 def credit_email_mark(credit_id: int) -> OrderMark:
     return OrderMark(
-        f"credit_email_sent_{credit_id}", credit_documents=credit_id
+        f"credit_email_sent_{credit_id}",
+        pk__in=RetailCredit.objects.filter(pk=credit_id).values("order"),
     )
 
 

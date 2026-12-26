@@ -8,6 +8,8 @@ import pytest
 from django.core import mail
 from django.utils import timezone
 
+from emails.models import EmailLog
+from emails.status import Status
 from forms.factories import FormAnswerFactory
 from forms.models import FormAnswer
 from forms.tasks import send_form_answer_email
@@ -96,3 +98,69 @@ def test_an_answer_deleted_meanwhile_is_not_mailed(tenant):
 
     assert send_form_answer_email.run(answer_id, False) is False
     assert mail.outbox == []
+
+
+class TestLittleRoomLeft:
+    """The store is told at four of five (80%), before any form refuses."""
+
+    @pytest.fixture(autouse=True)
+    def place_for_five(self, settings):
+        settings.FORM_ANSWERS_MAX_KEPT = 5
+        settings.FORM_ANSWER_EMAILS_PER_HOUR = 0
+
+    @staticmethod
+    def _keep(count: int, **fields) -> None:
+        for _each in range(count):
+            FormAnswerFactory(**fields)
+
+    def test_the_answer_that_passes_the_mark_tells_it_once(self, version):
+        self._keep(2)
+        for told in (0, 1, 1):
+            assert send(body(version)).status_code == 201
+            assert len(mail.outbox) == told
+
+        (message,) = mail.outbox
+        assert message.to == [INBOX]
+        assert "4" in message.body
+        assert "5" in message.body
+        assert "/forms/formanswer/" in message.body
+
+    def test_a_store_that_makes_room_is_not_told_again_at_once(self, version):
+        self._keep(3)
+        send(body(version))
+        FormAnswer.objects.order_by("pk").first().delete()
+
+        send(body(version))
+
+        assert len(mail.outbox) == 1
+
+    def test_a_month_later_it_is(self, version):
+        self._keep(3)
+        send(body(version))
+        EmailLog.objects.update(created_at=timezone.now() - timedelta(days=31))
+        FormAnswer.objects.order_by("pk").first().delete()
+
+        send(body(version))
+
+        assert len(mail.outbox) == 2
+
+    def test_a_test_send_is_no_notice(self, version):
+        self._keep(3)
+        EmailLog.objects.create(
+            type_key="team.form_answers_nearly_full",
+            status=Status.SENT,
+            is_test=True,
+        )
+
+        send(body(version))
+
+        assert len(mail.outbox) == 1
+
+    def test_suspected_spam_fills_no_place(self, version):
+        self._keep(3, suspected_spam=True)
+        self._keep(2)
+
+        send(body(version, trap="x"))
+        send(body(version))
+
+        assert mail.outbox == []

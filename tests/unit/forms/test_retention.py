@@ -54,6 +54,19 @@ def test_a_store_that_chose_nothing_keeps_a_year():
     assert _left() == {kept.pk}
 
 
+@pytest.mark.parametrize("days", [365, 0])
+def test_suspected_spam_goes_after_a_month_unless_it_was_handled(days):
+    """In a store that keeps answers for ever too."""
+    _set_days(days)
+    _aged(31, suspected_spam=True)
+    handled = _aged(31, suspected_spam=True, handled_at=timezone.now())
+    recent = _aged(29, suspected_spam=True)
+    meant = _aged(31)
+
+    assert purge_expired_form_answers.run() == 1
+    assert _left() == {handled.pk, recent.pk, meant.pk}
+
+
 def test_zero_keeps_them():
     _set_days(0)
     kept = _aged(5000)

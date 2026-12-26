@@ -45,7 +45,10 @@ from contact.tasks import (
 )
 from forms.factories import FormAnswerFactory
 from forms.models import FormAnswer
-from forms.tasks import send_form_answer_email
+from forms.tasks import (
+    send_form_answer_email,
+    send_form_answers_nearly_full,
+)
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCard
@@ -510,6 +513,13 @@ class TestContactEmails:
         assert send_form_answer_email.run(128, True) is True
 
         assert_sent("team_form_answer", language)
+
+    def test_form_answers_nearly_full(self, language):
+        mail.outbox.clear()
+
+        assert send_form_answers_nearly_full.run(40_000) is True
+
+        assert_sent("team_form_answers_nearly_full", language)
 
     def test_feedback(self, language):
         feedback = FeedbackFactory(

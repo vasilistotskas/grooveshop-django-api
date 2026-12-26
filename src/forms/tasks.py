@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 from datetime import timedelta
 
+from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
 from core import celery_app
@@ -15,9 +17,11 @@ from core.store_settings import store_setting
 from emails import send as email_send
 from forms.models import FormAnswer
 from tenant.celery import TenantTask, run_for_all_tenants
-lazy from forms.emails import FormAnswerNotice
+lazy from forms.emails import FormAnswerNotice, FormAnswersPlace
 
 logger = logging.getLogger(__name__)
+
+NEARLY_FULL = "team.form_answers_nearly_full"
 
 
 @celery_app.task(
@@ -45,22 +49,46 @@ def send_form_answer_email(answer_id: int, is_last: bool) -> bool:
 @celery_app.task(
     base=MonitoredTask,
     max_retries=3,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_form_answers_nearly_full(kept: int) -> bool:
+    """Tell the store that it keeps *kept* answers and can soon take no more
+    (``team.form_answers_nearly_full``)."""
+    return email_send.was_sent(
+        email_send.send_email(NEARLY_FULL, FormAnswersPlace(kept))
+    )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
     autoretry_for=TRANSIENT_DB_ERRORS,
     retry_backoff=True,
 )
 def purge_expired_form_answers() -> int:
     """Delete the answers older than the store's ``FORM_ANSWERS_RETENTION_DAYS``,
-    handled or not; ``0`` keeps them."""
-    days = int(store_setting("FORM_ANSWERS_RETENTION_DAYS"))
-    if days <= 0:
-        return 0
-    deleted = delete_in_batches(
-        FormAnswer.objects.filter(
-            created_at__lt=timezone.now() - timedelta(days=days)
-        )
+    handled or not; ``0`` keeps them. Suspected spam that nobody handled goes
+    after ``FORM_ANSWERS_SPAM_RETENTION_DAYS`` in any store, so its place
+    (``forms.answering``) empties by itself."""
+    now = timezone.now()
+    stale = Q(
+        suspected_spam=True,
+        handled_at__isnull=True,
+        created_at__lt=now
+        - timedelta(days=settings.FORM_ANSWERS_SPAM_RETENTION_DAYS),
     )
+    days = int(store_setting("FORM_ANSWERS_RETENTION_DAYS"))
+    if days > 0:
+        stale |= Q(created_at__lt=now - timedelta(days=days))
+    deleted = delete_in_batches(FormAnswer.objects.filter(stale))
     if deleted:
-        logger.info("Purged %s form answers older than %s days", deleted, days)
+        logger.info(
+            "Purged %s form answers (the store keeps them %s days)",
+            deleted,
+            days,
+        )
     return deleted
 
 

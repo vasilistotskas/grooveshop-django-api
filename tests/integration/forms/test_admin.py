@@ -16,6 +16,7 @@ from forms.admin import FormAnswerAdmin
 from forms.factories import FormAnswerFactory
 from forms.models import FormAnswer
 from tenant.enum import TenantMembershipRole
+from tests.integration.forms.conftest import body, quote_page, send
 from tests.utils.staff import store_staff
 from user.factories.account import UserAccountFactory
 
@@ -95,11 +96,34 @@ def test_the_states(client, state, expected):
     assert _listed(client, state=state) == [from_state[expected].pk]
 
 
-def test_the_search_reads_the_answers_and_not_the_questions(client):
-    roof = _answers(("Τι χρειάζεστε;", "Μια στέγη"), ("Name", "Maria"))
-    _answers(("Στέγη;", "Όχι"), ("Name", "Nikos"))
+@pytest.mark.parametrize(
+    "term",
+    ["στέγη", "ΣΤΕΓΗ", "στεγη μαρια", "maria@", "/roof", "5 μέτρα", "quote"],
+)
+def test_the_search_reads_the_answers_and_not_the_questions(client, term):
+    roof = _answers(
+        ("Τι χρειάζεστε;", "Μια στέγη"),
+        ("Όνομα", "Μαρία"),
+        ("Πόσο;", '5 μέτρα "περίπου"\nίσως 6'),
+        email="Maria@example.com",
+        path="/roof",
+    )
+    _answers(
+        ("Στέγη;", "Όχι"),
+        ("Όνομα", "Νίκος"),
+        form_name="Contact",
+        path="/other",
+    )
 
-    assert _listed(client, q="στέγη") == [roof.pk]
+    assert _listed(client, q=term) == [roof.pk]
+
+
+def test_an_answer_that_is_sent_can_be_found(client, release):
+    """The text the search reads is written with the answer."""
+    release_version = release(quote_page())
+    send(body(release_version, values={"full_name": "Μαρία Παπαδοπούλου"}))
+
+    assert _listed(client, q="παπαδοπουλου") == [FormAnswer.objects.get().pk]
 
 
 def test_an_answer_is_read_and_not_edited(client):

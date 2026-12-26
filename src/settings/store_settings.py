@@ -1862,7 +1862,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "Builder is deleted for good, handled or not. A lower number "
             "deletes the older ones the next night; 0 keeps them for ever, "
             "though the law lets you keep personal data only as long as you "
-            "need it. The copy that arrived in your own inbox is not deleted."
+            "need it. The form and your privacy policy tell visitors this "
+            "number. The copy that arrived in your own inbox is not deleted."
         ),
         "unit": "days",
         "none": _("For ever"),

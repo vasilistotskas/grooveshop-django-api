@@ -11,8 +11,7 @@ from collections.abc import Callable
 from django import urls
 from django.contrib import admin, messages
 from django.db import models
-from django.db.models import F, Func, QuerySet, TextField, Value
-from django.db.models.functions import Cast
+from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.html import format_html_join
@@ -28,6 +27,7 @@ from admin.displays import change_link, format_dt
 from admin.export import ExportActionMixin
 from admin.mixins import RetentionNoticeMixin
 from admin.responses import hx_redirect
+from admin.search import fold
 from core.store_settings import store_setting
 from forms.display import answered
 from forms.models import FormAnswer
@@ -42,13 +42,6 @@ _STATE_VARIANT: dict[str, str] = {
     "handled": "success",
     "spam": "danger",
 }
-
-
-class _JsonPath(models.Field):
-    """PostgreSQL's type of a path into a JSON document."""
-
-    def db_type(self, connection) -> str:
-        return "jsonpath"
 
 
 class FormFilter(DropdownFilter):
@@ -137,7 +130,7 @@ class FormAnswerAdmin(RetentionNoticeMixin, ExportActionMixin, BaseModelAdmin):
         StateFilter,
         ("created_at", RangeDateTimeFilter),
     )
-    search_fields = ("form_name", "email", "path", "answers_text")
+    search_fields = ("search_text__contains",)
     date_hierarchy = "created_at"
     actions = ("mark_handled", "mark_waiting", "export_csv")
     actions_detail = ("mark_one_handled", "mark_one_waiting")
@@ -148,6 +141,7 @@ class FormAnswerAdmin(RetentionNoticeMixin, ExportActionMixin, BaseModelAdmin):
         "emailed",
         "form_id",
         "handled_by_staff_id",
+        "search_text",
         "version_number",
     }
     fields = (
@@ -165,24 +159,9 @@ class FormAnswerAdmin(RetentionNoticeMixin, ExportActionMixin, BaseModelAdmin):
     )
     readonly_fields = fields
 
-    def get_queryset(self, request):
-        """With the answers alone as text, for the search: the questions are
-        the same in every row of a form."""
-        return (
-            super()
-            .get_queryset(request)
-            .annotate(
-                answers_text=Cast(
-                    Func(
-                        F("answers"),
-                        Cast(Value("$[*].value"), _JsonPath()),
-                        function="jsonb_path_query_array",
-                        output_field=models.JSONField(),
-                    ),
-                    TextField(),
-                )
-            )
-        )
+    def get_search_results(self, request, queryset, search_term):
+        """Without case or accents, as the text it reads is kept."""
+        return super().get_search_results(request, queryset, fold(search_term))
 
     def has_add_permission(self, request):
         return False
@@ -191,7 +170,8 @@ class FormAnswerAdmin(RetentionNoticeMixin, ExportActionMixin, BaseModelAdmin):
         days = int(store_setting("FORM_ANSWERS_RETENTION_DAYS"))
         if days <= 0:
             return gettext(
-                "Answers are kept for ever: the store settings say so."
+                "Answers are kept for ever: the store settings say so. Only "
+                "suspected spam that nobody handled is deleted by itself."
             )
         return ngettext(
             "An answer is deleted %(days)d day after it was sent, handled or "

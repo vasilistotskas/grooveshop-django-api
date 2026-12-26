@@ -1,6 +1,7 @@
-"""The email about an answer to a form of a store's page.
+"""The emails about the answers to the forms of a store's pages: one about an
+answer, and one before the store keeps all it may.
 
-It goes to the store's own inboxes and to no address a page names: a page's
+The first goes to the store's own inboxes and to no address a page names: a page's
 settings are public and an AI app may write them, so an address there would let
 one send a stranger mail with a visitor's words in it. For the same reason
 nothing is sent to the visitor, whose address is whatever was typed.
@@ -32,6 +33,13 @@ class FormAnswerNotice:
 
     answer: FormAnswer
     is_last: bool
+
+
+@dataclass(frozen=True, slots=True)
+class FormAnswersPlace:
+    """How many answers the store keeps, of the most it may."""
+
+    kept: int
 
 
 def _context(notice: FormAnswerNotice, env: RenderEnv) -> dict[str, Any]:
@@ -97,4 +105,27 @@ staff_email(
     build_context=_context,
     sample=_sample,
     reply_to=_visitor,
+)
+
+
+def _place_context(place: FormAnswersPlace, env: RenderEnv) -> dict[str, Any]:
+    return {
+        "kept": place.kept,
+        "most": settings.FORM_ANSWERS_MAX_KEPT,
+        "admin_url": get_tenant_api_base_url()
+        + urls.reverse("admin:forms_formanswer_changelist"),
+    }
+
+
+staff_email(
+    "team.form_answers_nearly_full",
+    title=_("Little room left for form answers"),
+    description=_(
+        "Tells the store's staff, before it happens, that their forms will "
+        "stop taking answers."
+    ),
+    templates="emails/forms/form_answers_nearly_full",
+    subject=gettext_noop("Your forms will soon stop taking answers"),
+    build_context=_place_context,
+    sample=lambda env: FormAnswersPlace(kept=40_000),
 )

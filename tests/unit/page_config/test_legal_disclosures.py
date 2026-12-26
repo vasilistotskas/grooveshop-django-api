@@ -38,7 +38,12 @@ from page_config.legal_disclosures import (
     recipients,
     split_boxes,
 )
-from page_config.legal_texts import COOKIES, PRIVACY, TERMS
+from page_config.legal_texts import (
+    COOKIES,
+    PRIVACY,
+    PRIVACY_PAGE_FORMS,
+    TERMS,
+)
 from page_config.models import (
     ContentPage,
     ContentPageTranslation,
@@ -276,6 +281,33 @@ class TestExpandGeneratedBlocks:
 @pytest.mark.parametrize(
     ("days", "language", "kept"),
     [
+        (None, "en", "are deleted 365 days after you send them."),
+        (None, "el", "διαγράφονται 365 ημέρες αφού τις στείλετε."),
+        (1, "en", "are deleted 1 day after you send them."),
+        (1, "el", "διαγράφονται 1 ημέρα αφού τις στείλετε."),
+        (0, "en", "No time limit is set for your answers"),
+        (0, "el", "Δεν έχει οριστεί χρονικό όριο για τις απαντήσεις σας"),
+    ],
+)
+def test_the_answers_to_a_form_are_kept_for_the_days_the_store_set(
+    store, days, language, kept
+):
+    """The number the nightly purge deletes by
+    (``forms.tasks.purge_expired_form_answers``)."""
+    if days is not None:
+        set_store_setting_int("FORM_ANSWERS_RETENTION_DAYS", days)
+
+    expanded = expand_generated_blocks(
+        PRIVACY_PAGE_FORMS[language], language=language
+    )
+
+    assert expanded.count(kept) == 1
+    assert "form-answers" not in expanded
+
+
+@pytest.mark.parametrize(
+    ("days", "language", "kept"),
+    [
         (None, "en", "90 days."),
         (None, "el", "90 ημέρες."),
         (1, "en", "1 day."),
@@ -484,6 +516,7 @@ class TestTheSeededTexts:
             "store-identity",
             "data-protection-officer",
             "checkout-reminders",
+            "form-answers",
             "data-recipients",
             "email-log",
         ]

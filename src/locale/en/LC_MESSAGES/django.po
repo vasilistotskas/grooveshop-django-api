@@ -2433,8 +2433,8 @@ msgstr "After how many days a line of the email log is deleted for good. It says
 msgid "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
 msgstr "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
 
-msgid "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. The copy that arrived in your own inbox is not deleted."
-msgstr "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. The copy that arrived in your own inbox is not deleted."
+msgid "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. The form and your privacy policy tell visitors this number. The copy that arrived in your own inbox is not deleted."
+msgstr "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. The form and your privacy policy tell visitors this number. The copy that arrived in your own inbox is not deleted."
 
 msgid "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 msgstr "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
@@ -2820,8 +2820,8 @@ msgstr "Answer yes or no."
 msgid "Answers"
 msgstr "Answers"
 
-msgid "Answers are kept for ever: the store settings say so."
-msgstr "Answers are kept for ever: the store settings say so."
+msgid "Answers are kept for ever: the store settings say so. Only suspected spam that nobody handled is deleted by itself."
+msgstr "Answers are kept for ever: the store settings say so. Only suspected spam that nobody handled is deleted by itself."
 
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
@@ -5950,6 +5950,9 @@ msgstr "Delete cart"
 msgid "Delete pictures nothing uses"
 msgstr "Delete pictures nothing uses"
 
+msgid "Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once."
+msgstr "Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once."
+
 msgid "Delete this voucher at ACS"
 msgstr "Delete this voucher at ACS"
 
@@ -8613,6 +8616,9 @@ msgstr "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on th
 
 msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
 msgstr "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
+
+msgid "For how long."
+msgstr "For how long."
 
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
@@ -11370,6 +11376,9 @@ msgstr "Lists the vouchers ACS reported for the store that match none of its shi
 msgid "Litre (L)"
 msgstr "Litre (L)"
 
+msgid "Little room left for form answers"
+msgstr "Little room left for form answers"
+
 msgid "Live"
 msgstr "Live"
 
@@ -12802,6 +12811,9 @@ msgstr "No threshold"
 
 msgid "No tier"
 msgstr "No tier"
+
+msgid "No time limit is set for your answers in the store's system. You can ask for them to be deleted at any time."
+msgstr "No time limit is set for your answers in the store's system. You can ask for them to be deleted at any time."
 
 msgid "No title"
 msgstr "No title"
@@ -17590,6 +17602,9 @@ msgstr "Search products with advanced filters"
 msgid "Search query string"
 msgstr "Search query string"
 
+msgid "Search text"
+msgstr "Search text"
+
 msgid "Search timeout in milliseconds (searchCutoffMs)"
 msgstr "Search timeout in milliseconds (searchCutoffMs)"
 
@@ -17634,6 +17649,9 @@ msgstr "See it in the admin"
 
 msgid "See the answer"
 msgstr "See the answer"
+
+msgid "See the answers"
+msgstr "See the answers"
 
 msgid "See the comment in the admin"
 msgstr "See the comment in the admin"
@@ -19604,6 +19622,9 @@ msgstr "Tells the store's staff that the recipient's address refuses a gift card
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Tells the store's staff which products have run down to their low-stock threshold."
 
+msgid "Tells the store's staff, before it happens, that their forms will stop taking answers."
+msgstr "Tells the store's staff, before it happens, that their forms will stop taking answers."
+
 msgid "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 msgstr "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 
@@ -20634,6 +20655,9 @@ msgstr "The form has no field to fill in."
 
 msgid "The form has no such field."
 msgstr "The form has no such field."
+
+msgid "The form, the address, the email and the answers, without case or accents: what the list's search reads."
+msgstr "The form, the address, the email and the answers, without case or accents: what the list's search reads."
 
 msgid "The friend and the referrer use the same email address"
 msgstr "The friend and the referrer use the same email address"
@@ -25815,6 +25839,12 @@ msgstr "Your account is still active and all your data is exactly where you left
 msgid "Your alerts are not reaching an address"
 msgstr "Your alerts are not reaching an address"
 
+#, python-format
+msgid "Your answers in the store's system are deleted %(days)s day after you send them."
+msgid_plural "Your answers in the store's system are deleted %(days)s days after you send them."
+msgstr[0] "Your answers in the store's system are deleted %(days)s day after you send them."
+msgstr[1] "Your answers in the store's system are deleted %(days)s days after you send them."
+
 msgid "Your business account has been approved"
 msgstr "Your business account has been approved"
 
@@ -25852,6 +25882,9 @@ msgstr "Your email has been changed from %(from_email)s to %(to_email)s."
 
 msgid "Your email verification code is listed below. Please enter it in your open browser window."
 msgstr "Your email verification code is listed below. Please enter it in your open browser window."
+
+msgid "Your forms will soon stop taking answers"
+msgstr "Your forms will soon stop taking answers"
 
 msgid "Your gift card"
 msgstr "Your gift card"
@@ -26084,6 +26117,10 @@ msgstr "Your store has too many names for an import: %(count)d categories, brand
 #, python-format
 msgid "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
 msgstr "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
+
+#, python-format
+msgid "Your store keeps %(kept)s form answers and can keep up to %(most)s. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer."
+msgstr "Your store keeps %(kept)s form answers and can keep up to %(most)s. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer."
 
 #, python-format
 msgid "Your store no longer has \"%(name)s\"."

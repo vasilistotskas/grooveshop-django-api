@@ -54,6 +54,7 @@ emails.tasks.tell_platform_inbox_suppressed
 export_user_data
 forms.tasks.purge_expired_form_answers
 forms.tasks.send_form_answer_email
+forms.tasks.send_form_answers_nearly_full
 ga4_mp.tasks.dispatch_purchase_event
 ga4_mp.tasks.purge_expired_ga4_mp_event_logs
 giftcard.tasks.credit_refund_to_gift_cards

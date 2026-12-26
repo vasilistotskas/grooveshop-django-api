@@ -144,6 +144,9 @@ PUBLIC_SETTING_KEYS = frozenset(
         "CONTACT_ATTACHMENTS_MAX_COUNT",
         "CONTACT_ATTACHMENTS_MAX_MB",
         "CONTACT_ATTACHMENTS_TYPES",
+        # How long the answers to a page's form are kept: the form tells the
+        # visitor before they send one (GDPR art. 13(2)(a)). 0 is no limit.
+        "FORM_ANSWERS_RETENTION_DAYS",
         # Public contact email for storefront footer/contact page.
         # Falls back to Tenant.contact_email or settings.INFO_EMAIL.
         "CONTACT_EMAIL",

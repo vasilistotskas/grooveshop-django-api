@@ -8,7 +8,7 @@ the words of the option, and the text that told them what the answers are for.
 
 from __future__ import annotations
 
-from django.contrib.postgres.indexes import BTreeIndex
+from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -54,6 +54,16 @@ class FormAnswer(models.Model):
         _("Answers"),
         help_text=_("[{id, type, label, value}], in the order of the form"),
     )
+    search_text = models.TextField(
+        _("Search text"),
+        default="",
+        db_default="",
+        editable=False,
+        help_text=_(
+            "The form, the address, the email and the answers, without case "
+            "or accents: what the list's search reads."
+        ),
+    )
     email = models.EmailField(
         _("Email"),
         blank=True,
@@ -98,6 +108,12 @@ class FormAnswer(models.Model):
         indexes = [
             BTreeIndex(fields=["created_at"], name="form_answer_created_ix"),
             BTreeIndex(fields=["email"], name="form_answer_email_ix"),
+            # The search is ``LIKE '%word%'`` over up to 50,000 answers.
+            GinIndex(
+                fields=["search_text"],
+                name="form_answer_search_ix",
+                opclasses=["gin_trgm_ops"],
+            ),
             models.Index(
                 fields=["document_key", "form_id", "created_at"],
                 name="form_answer_form_ix",

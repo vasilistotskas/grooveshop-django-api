@@ -12,6 +12,7 @@ from redirects.admin import RedirectForm
 from redirects.factories import RedirectFactory
 from redirects.models import Redirect
 from tenant.enum import TenantMembershipRole
+from tests.utils.admin_forms import form_data
 from tests.utils.staff import store_staff
 
 pytestmark = pytest.mark.django_db
@@ -78,7 +79,10 @@ def test_a_redirect_with_an_encoded_character_can_be_edited(tenant):
     client = client_of(tenant)
 
     shown = client.get(url("change", row.pk)).context["adminform"].form
-    client.post(url("change", row.pk), form(shown["from_path"].value(), "/d"))
+    client.post(
+        url("change", row.pk),
+        {**form_data(shown), **form(shown["from_path"].value(), "/d")},
+    )
 
     assert shown["from_path"].value() == "/100%25%20off"
     assert stored() == {"/100% off": ("/d", True)}

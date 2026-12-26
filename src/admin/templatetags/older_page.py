@@ -14,7 +14,10 @@ register = template.Library()
 
 @register.simple_tag(takes_context=True)
 def shown_by_the_page(context: template.Context) -> list[tuple[str, str]]:
-    """The hidden boxes of the page: their names and values."""
+    """The hidden boxes of the page: their names and values. None where the
+    page only shows its row and saves nothing."""
+    if not context["has_change_permission"]:
+        return []
     return [
         (form.shown_name, shown)
         for form in _forms(context)

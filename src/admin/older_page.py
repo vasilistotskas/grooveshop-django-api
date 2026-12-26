@@ -114,6 +114,9 @@ class OlderPageForm(forms.BaseModelForm):
         super().__init__(*args, **kwargs)
         #: What the page says it showed, by field.
         self._says = self._what_the_page_says()
+        #: Filled in from a page. One that code fills in showed nobody
+        #: anything, and is no older than the row.
+        is_a_page = isinstance(self.data, QueryDict)
         #: Edited here and moved in the row: what was typed, by field.
         self._contested: dict[str, Posted] = {}
         #: Boxes nobody edited here.
@@ -122,6 +125,7 @@ class OlderPageForm(forms.BaseModelForm):
         #: saved, so a page that says so of a new row gets nothing by it.
         self._is_gone = (
             self.prefix is not None
+            and is_a_page
             and self._says is not None
             and not self._has_a_row()
         )
@@ -129,7 +133,7 @@ class OlderPageForm(forms.BaseModelForm):
             self._is_edited(bound, self._typed(self._now(bound)))
             for bound in self._boxes()
         )
-        if self.is_bound and self._has_a_row():
+        if is_a_page and self._has_a_row():
             self._bring_up_to_date()
 
     # --- What the page showed -------------------------------------------
@@ -221,10 +225,14 @@ class OlderPageForm(forms.BaseModelForm):
         ]
 
     def _post(self, values: Posted) -> None:
-        """The forms of a page share its data, so a formset that reads the
-        main form's boxes reads these (``shipping.admin``)."""
+        """The forms of a page that is saved share its data
+        (``RowLockedOnSaveAdmin``), so a formset that reads the main form's
+        boxes reads these (``shipping.admin``)."""
         data = self.data
         assert isinstance(data, QueryDict)
+        if not data._mutable:
+            # The page is read, not saved: a campaign's preview.
+            self.data = data = data.copy()
         for name, value in values.items():
             data.setlist(name, value)
 

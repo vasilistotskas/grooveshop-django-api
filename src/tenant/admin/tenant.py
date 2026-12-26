@@ -11,10 +11,12 @@ store's alert addresses in ``tenant.admin.inbox_test``.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+
 from django import db, forms
 from django.contrib import admin, messages
-from django.db import models, transaction
-from django.utils import timezone
+from django.db import transaction
+from django.utils import formats, timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 from django_tenants import utils as tenant_utils
@@ -27,8 +29,8 @@ from admin.base import BaseModelAdmin
 from admin.branding import store_mark_url
 from admin.dashboard.alert import inbox_alerts
 from admin.displays import format_dt, header_two_line
-from core.db.encrypted_fields import EncryptedCharField
-from emails import inboxes
+from core.utils.tenant_urls import storefront_language_choices
+from emails import inboxes, setup
 from google_ads_dm import client as google_ads_dm_client
 from redirects import services as redirect_services
 from tenant import membership as tenant_membership
@@ -83,33 +85,30 @@ def self_service_tenant(request):
     return tenant_membership.get_current_tenant()
 
 
-def _platform_secret_fields() -> tuple[str, ...]:
-    """Encrypted fields the store's own operators may not change.
+#: What a store's own team reads in the place of a platform field whose answer
+#: it needs: its term and languages, and whether what it typed itself is in use
+#: yet.
+_STORE_ANSWERS = {
+    "paid_until": "display_paid_until",
+    "available_locales": "display_languages",
+    "from_email_verified": "display_from_email_in_use",
+    "google_ads_purchase_conversion_action_id": "display_google_ads_linked",
+}
 
-    They belong to the platform (the chat and ACP agent credentials, the
-    Cloudflare token for a store's own zone), so a store role has no
-    business reading them either: a read-only field is still rendered,
-    and rendered decrypted.
-    """
-    return tuple(
-        field.name
-        for field in Tenant._meta.fields
-        if isinstance(field, EncryptedCharField)
-        and field.name not in TENANT_SELF_EDITABLE_FIELDS
+
+def _language_names(codes: Iterable[str]) -> str:
+    names = dict(storefront_language_choices())
+    return ", ".join(str(names[code]) for code in codes)
+
+
+def _store_shows(field: str) -> bool:
+    """Whether a store's own team sees *field* on its profile: what it may
+    change, its plan, and the computed ``display_*`` rows made for it."""
+    return (
+        field in TENANT_SELF_EDITABLE_FIELDS
+        or field == "plan"
+        or field.startswith("display_")
     )
-
-
-def _secret_is_set(field_name: str):
-    """A read-only "set / not set" column standing in for a secret."""
-    model_field = Tenant._meta.get_field(field_name)
-    assert isinstance(model_field, models.Field)
-    verbose_name = model_field.verbose_name
-
-    @admin.display(boolean=True, description=verbose_name)
-    def is_set(self, obj):
-        return bool(getattr(obj, field_name))
-
-    return is_set
 
 
 class TenantAdminForm(forms.ModelForm):
@@ -131,6 +130,7 @@ class TenantAdminForm(forms.ModelForm):
 
     def clean(self):
         super().clean()
+        self._refuse_an_unserved_default_language()
         cleaned = self.cleaned_data
         if (
             "ai_api_key" not in self.fields
@@ -145,6 +145,28 @@ class TenantAdminForm(forms.ModelForm):
             "" if switched_off else self._stored_ai_api_key()
         )
         return cleaned
+
+    def _refuse_an_unserved_default_language(self) -> None:
+        """On a store's own profile, which has no field for the languages it
+        is served in: the model's refusal names that field, and a form that
+        lacks it answers with a server error."""
+        if "available_locales" in self.fields:
+            return
+        served = self.instance.served_locales
+        chosen = self.cleaned_data.get("default_locale")
+        if chosen and chosen not in served:
+            self.add_error(
+                "default_locale",
+                forms.ValidationError(
+                    _(
+                        "Your store is not served in this language yet. "
+                        "Choose one it is served in: %(languages)s. The "
+                        "platform's team adds a language."
+                    )
+                    % {"languages": _language_names(served)},
+                    code="language_not_served",
+                ),
+            )
 
     def _stored_ai_api_key(self) -> str:
         """The key saved now, not when the form was loaded.
@@ -197,6 +219,10 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         "billing_notice_term",
         "display_ai_month_tokens",
         "display_google_ads_service_account",
+        "display_google_ads_linked",
+        "display_from_email_in_use",
+        "display_paid_until",
+        "display_languages",
     ]
     inlines = [TenantDomainInline]
 
@@ -248,6 +274,11 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         past-due store is visible without leaving the Tenants list."""
         return billing_badge(billing_state(obj, timezone.localdate()))
 
+    @admin.display(boolean=True, description=_("AI API Key"))
+    def ai_api_key_is_set(self, obj):
+        """Stands in for the key, which is never shown again."""
+        return bool(obj.ai_api_key)
+
     @display(description=_("AI tokens this month"))
     def display_ai_month_tokens(self, obj):
         """What the store's AI key spent this calendar month, the figure
@@ -263,6 +294,33 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
         server can report its purchases (``google_ads_dm``). Without that
         step Google answers 403 for every order."""
         return google_ads_dm_client.service_account_email()
+
+    @admin.display(description=_("Paid Until"))
+    def display_paid_until(self, obj):
+        if obj.paid_until is None:
+            return _("No end date")
+        return formats.date_format(obj.paid_until, "SHORT_DATE_FORMAT")
+
+    @admin.display(description=_("Languages of the store"))
+    def display_languages(self, obj):
+        return _language_names(obj.served_locales)
+
+    @admin.display(
+        boolean=True, description=_("Google Ads linked by the platform")
+    )
+    def display_google_ads_linked(self, obj):
+        """Whether the platform has set the account and the conversion the
+        store's purchases go to (``google_ads_dm.services``)."""
+        return bool(
+            obj.google_ads_customer_id
+            and obj.google_ads_purchase_conversion_action_id
+        )
+
+    @admin.display(boolean=True, description=_("Your sender address is in use"))
+    def display_from_email_in_use(self, obj):
+        """``from_email`` is used only once the platform certified its
+        domain."""
+        return setup.has_own_sender(obj)
 
     @display(description=_("Last order"))
     def display_last_activity(self, obj):
@@ -335,25 +393,24 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
             ),
             # Computed columns (``display_*``) are never editable.
             *(name for name in readonly if name not in model_fields),
-            *(f"{name}_is_set" for name in _platform_secret_fields()),
         )
 
     def get_fieldsets(self, request, obj=None):
-        """A secret the viewer may not change shows as "set / not set".
+        """The fields the viewer can use, tab by tab.
 
-        A read-only field is rendered decrypted, so a platform secret is
-        swapped for its "set / not set" column for a store role, and the
-        write-only AI key for anyone who can only view the store (the
-        platform operator still edits the real fields).
+        A store's own team is shown what it can change
+        (``TENANT_SELF_EDITABLE_FIELDS``) and the figures and addresses it
+        needs for it (``display_*``), never the platform's fields: a tab
+        left with none goes too, so its profile opens on the store's
+        identity. The platform sees every field.
+
+        The write-only AI key shows as "set / not set" to anyone who can
+        only view the store: a read-only field is rendered decrypted.
         """
-        fieldsets = super().get_fieldsets(request, obj)
-        secrets = (
-            set(_platform_secret_fields())
-            if self_service_tenant(request) is not None
-            else set()
+        own_store = self_service_tenant(request) is not None
+        view_only = obj is not None and not self.has_change_permission(
+            request, obj
         )
-        if obj is not None and not self.has_change_permission(request, obj):
-            secrets.add("ai_api_key")
         # Nothing to show, hence no row, while the platform has no usable
         # credential configuration.
         hidden = (
@@ -361,20 +418,22 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
             if google_ads_dm_client.service_account_email()
             else {"display_google_ads_service_account"}
         )
-        return [
-            (
-                name,
-                {
-                    **options,
-                    "fields": [
-                        f"{field}_is_set" if field in secrets else field
-                        for field in options["fields"]
-                        if field not in hidden
-                    ],
-                },
-            )
-            for name, options in fieldsets
-        ]
+        fieldsets = []
+        for name, options in super().get_fieldsets(request, obj):
+            fields = options["fields"]
+            if own_store:
+                fields = [_STORE_ANSWERS.get(field, field) for field in fields]
+            fields = [
+                "ai_api_key_is_set"
+                if field == "ai_api_key" and view_only
+                else field
+                for field in fields
+                if field not in hidden
+                and (not own_store or _store_shows(field))
+            ]
+            if fields:
+                fieldsets.append((name, {**options, "fields": fields}))
+        return fieldsets
 
     def has_add_permission(self, request):
         """Only the platform creates stores."""
@@ -561,8 +620,8 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                 level=messages.INFO,
             )
 
-    # Eight tabs, not seventeen collapsed sections: Unfold gives every
-    # tabbed fieldset its own tab, and the tab bar does not wrap.
+    # Tabs, not collapsed sections: Unfold gives every tabbed fieldset its own
+    # tab, and the tab bar does not wrap, so keep them few.
     fieldsets = [
         (
             _("Store"),
@@ -592,26 +651,14 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
             },
         ),
         (
-            _("Plan & Billing"),
-            {
-                "classes": ["tab"],
-                "fields": [
-                    "plan",
-                    "paid_until",
-                    "billing_notice_stage",
-                    "billing_notice_term",
-                    "stripe_connect_account_id",
-                ],
-            },
-        ),
-        (
-            _("Branding"),
+            _("Identity and contact"),
             {
                 "classes": ["tab"],
                 "fields": [
                     "store_name",
                     "store_description",
                     "store_description_i18n",
+                    "contact_email",
                     "default_locale",
                     "available_locales",
                     "default_currency",
@@ -627,6 +674,19 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                     "socials_tiktok",
                     "socials_twitter",
                     "socials_youtube",
+                ],
+            },
+        ),
+        (
+            _("Plan & Billing"),
+            {
+                "classes": ["tab"],
+                "fields": [
+                    "plan",
+                    "paid_until",
+                    "billing_notice_stage",
+                    "billing_notice_term",
+                    "stripe_connect_account_id",
                 ],
             },
         ),
@@ -689,12 +749,18 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
                     "from_email_verified",
                     "resend_api_key",
                     "resend_webhook_secret",
-                    "contact_email",
                     "totp_issuer",
                     "allowed_csp_sources",
-                    "cloudflare_zone_id",
-                    "cloudflare_api_token",
                 ],
+            },
+        ),
+        # A tab of its own, so that its explanation goes with its fields: a
+        # store's own team sees neither.
+        (
+            "Cloudflare",
+            {
+                "classes": ["tab"],
+                "fields": ["cloudflare_zone_id", "cloudflare_api_token"],
                 "description": _(
                     "The Cloudflare fields are only for a store on its own "
                     "domain in its own Cloudflare account. Leave them empty "
@@ -814,7 +880,3 @@ class TenantAdmin(TenantActionsMixin, InboxTestMixin, BaseModelAdmin):
             ):
                 actions.pop(name, None)
         return actions
-
-
-for _secret in (*_platform_secret_fields(), "ai_api_key"):
-    setattr(TenantAdmin, f"{_secret}_is_set", _secret_is_set(_secret))

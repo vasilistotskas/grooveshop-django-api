@@ -4,7 +4,7 @@
 Viva's retry gets a fresh attempt (a stored row would dedup it for good),
 so no row can ever hold it. Meta CAPI "skipped": a dispatch that does not
 apply (CAPI off, ad consent declined) writes no row. And the
-``FAVOURITES_ENABLED`` description no longer promises emails.
+text of ``FAVOURITES_ENABLED`` no longer promises emails.
 """
 
 from __future__ import annotations
@@ -14,6 +14,7 @@ import importlib
 import pytest
 from django.apps import apps as real_apps
 from django.conf import settings
+from django.utils import translation
 from extra_settings.models import Setting
 
 from meta_capi.models import MetaCapiEventStatus
@@ -39,20 +40,21 @@ def test_meta_capi_has_no_skipped_status():
     assert set(MetaCapiEventStatus.values) == {"pending", "sent", "failed"}
 
 
-def _seeded_description() -> str:
+def _seeded_text() -> str:
     [entry] = [
         e
         for e in settings.EXTRA_SETTINGS_DEFAULTS
         if e["name"] == "FAVOURITES_ENABLED"
     ]
-    return entry["description"]
+    return str(entry["help"])
 
 
 def test_the_favourites_setting_promises_notifications_not_emails():
-    description = _seeded_description()
+    with translation.override("en"):
+        text = _seeded_text()
 
-    assert "notifications" in description
-    assert "emails" not in description.replace("no emails", "")
+    assert "a note there when a favourite drops" in text
+    assert "email" not in text
 
 
 @pytest.mark.django_db
@@ -71,7 +73,7 @@ class TestFavouritesDescriptionMigration:
         migration.forwards(real_apps, _SchemaEditor)
 
         row.refresh_from_db()
-        assert row.description == migration.NEW == _seeded_description()
+        assert row.description == migration.NEW
 
     def test_keeps_a_description_the_operator_wrote(self):
         migration = importlib.import_module(MIGRATION)

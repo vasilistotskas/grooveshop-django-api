@@ -1,0 +1,4 @@
+{% load i18n %}<span class="block">{{ text.help }}</span>
+{% if text.example %}<span class="block mt-3">{% trans "Write it like this:" %}</span>
+<pre class="setting-example">{{ text.example }}</pre>
+{% endif %}<code class="setting-code" translate="no">{{ text.name }}</code>

@@ -1,8 +1,8 @@
-"""Setting rows follow src/settings/store_settings.py's description and
-validator (src/tenant/settings_metadata.py).
+"""Setting rows follow src/settings/store_settings.py's validator and hold no
+description (src/tenant/settings_metadata.py).
 
-django-extra-settings copies both into a row only when it creates it, and
-validates against the stored path, so a store provisioned before a
+django-extra-settings copies the validator into a row only when it creates it,
+and validates against the stored path, so a store provisioned before a
 validator existed never ran it.
 """
 
@@ -34,13 +34,13 @@ def _stale_latitude(value: str = "40.565129") -> Setting:
     return row
 
 
-def test_an_existing_row_gets_the_current_description_and_validator():
+def test_an_existing_row_gets_the_current_validator_and_no_description():
     row = _stale_latitude()
 
     assert sync_setting_metadata() >= 1
 
     row.refresh_from_db()
-    assert row.description == _LATITUDE["description"]
+    assert row.description == ""
     assert row.validator == _LATITUDE["validator"]
 
 

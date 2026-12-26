@@ -23,7 +23,7 @@
 
 <div class="email-card">
     <h2>{% trans "Subscription Details" %}</h2>
-    <p><strong>{% trans "Topic" %}:</strong> {{ topic.name }}</p>
+    <p><strong>{% trans "Topic" context "email to a subscriber" %}:</strong> {{ topic.name }}</p>
     <p><strong>{% trans "Category" %}:</strong> {{ topic.get_category_display }}</p>
     <p><strong>{% trans "Requested On" %}:</strong> {{ subscription.subscribed_at|date:"SHORT_DATE_FORMAT" }}</p>
 

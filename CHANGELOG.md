@@ -3,6 +3,56 @@
 
 
 
+## v3.368.0 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): the Greek calendar starts on Monday, charts write amounts and forms write ratings as the rest does ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(admin): a store reads whether its sender address and its Google Ads link are in use ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(user): a subscriber's email keeps its own word for the topic ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(admin): the settings say what the old texts warned of, an emptied box is no server error, Greeklish finds them ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(admin): abandoned carts are found in English too ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(tenant): a store served in one language refuses another as its default, and the funding banner's text names all it needs ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(admin): a page where work can wait is never folded away, and a placeholder is never saved as a choice ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* fix(newsletter): a campaign with a daily limit goes on when the day has room, not at ten of the same morning
+
+Started between midnight and ten, it took ten o'clock of that morning for the next day: the page promised an end a day early, and a coupon could run out before the last mails. ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+### Documentation
+
+* docs(admin): how a setting's texts are declared, what's new, the Greek contract texts ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* docs(admin): validators of the next release, and three duties the texts name again ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* docs(giftcard): the contract's text of when a card expires ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+### Features
+
+* feat(admin): the store's settings in plain words and by subject, a shorter menu and store profile (#1425) ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* feat(admin): a store's profile opens on identity and contact and shows only what it can change ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* feat(admin): the pages of every day first in the menu, what is off or rare folded away at the end ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* feat(admin): the store's settings in plain words, by subject, found in Greek and English ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+### Refactoring
+
+* refactor(admin): one rule for whether a store sends as itself ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+### Testing
+
+* test(settings): two older tests read the settings' new texts and the list that shows only declared ones ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
+* test(admin): the placeholder is refused where no validator stands behind it ([`618517a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/618517a8787cb23d053b7b7f7cc6f995ce40e269))
+
 ## v3.367.0 (2026-12-26)
 
 ### Bug fixes

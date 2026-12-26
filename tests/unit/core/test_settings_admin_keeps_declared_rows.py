@@ -1,13 +1,15 @@
-"""A setting the platform declares cannot be deleted from the settings admin.
+"""The settings admin shows the settings the platform declares, and deletes none.
 
-Its row is how the admin, the page builder's "turn on" link and the switch
-itself find it; a deleted one is only recreated by the next ``migrate``.
+A declared row is how the admin, the page builder's "turn on" link and the
+switch itself find it; a deleted one is only recreated by the next ``migrate``.
+A row nobody declares is read by nothing, so nobody is shown it.
 """
 
 from __future__ import annotations
 
 import pytest
 from django.contrib.admin.sites import site
+from django.http import HttpRequest
 from django.test import RequestFactory
 from extra_settings.models import Setting
 
@@ -18,10 +20,10 @@ pytestmark = pytest.mark.django_db
 DECLARED = "LOYALTY_ENABLED"
 
 
-def delete_allowed(obj: Setting) -> bool:
+def superuser_request() -> HttpRequest:
     request = RequestFactory().get("/admin/")
     request.user = UserAccountFactory(is_staff=True, is_superuser=True)
-    return site._registry[Setting].has_delete_permission(request, obj)
+    return request
 
 
 def test_a_declared_setting_cannot_be_deleted():
@@ -29,12 +31,24 @@ def test_a_declared_setting_cannot_be_deleted():
         name=DECLARED, defaults={"value_type": "bool", "value_bool": True}
     )
 
-    assert delete_allowed(declared) is False
+    settings_admin = site._registry[Setting]
+    assert not settings_admin.has_delete_permission(
+        superuser_request(), declared
+    )
 
 
-def test_a_setting_nobody_declares_can_be_deleted():
-    stray = Setting.objects.create(
+def test_a_setting_nobody_declares_is_not_shown():
+    Setting.objects.update_or_create(
+        name=DECLARED, defaults={"value_type": "bool", "value_bool": True}
+    )
+    Setting.objects.create(
         name="STRAY_UNDECLARED_SETTING", value_type="bool", value_bool=False
     )
 
-    assert delete_allowed(stray) is True
+    shown = site._registry[Setting].get_queryset(superuser_request())
+
+    assert list(
+        shown.filter(
+            name__in=[DECLARED, "STRAY_UNDECLARED_SETTING"]
+        ).values_list("name", flat=True)
+    ) == [DECLARED]

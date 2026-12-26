@@ -158,7 +158,6 @@ class TestWhoMayExceedTheLimit:
 
         assert entry["type"] == "decimal"
         assert entry["value"] > 0
-        assert entry["description"]
 
 
 class TestIssuingACard:

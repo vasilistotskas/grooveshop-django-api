@@ -69,7 +69,6 @@ class TestWhenTheBalanceMayGoNegative:
 
         assert declared["type"] == "bool"
         assert declared["value"] is True
-        assert declared["description"]
 
     def test_it_is_the_default(self):
         """No row for the setting: a store that never chose is protected."""

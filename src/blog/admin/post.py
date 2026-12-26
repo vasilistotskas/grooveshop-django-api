@@ -7,7 +7,6 @@ from unfold.admin import TabularInline
 from unfold.contrib.filters.admin import (
     DropdownFilter,
     RangeDateTimeFilter,
-    SliderNumericFilter,
 )
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
@@ -19,6 +18,7 @@ from admin.export import ExportActionMixin
 from admin.filters import (
     AnnotatedRangeFilter,
     LikesCountFilter,
+    NumberRangeFilter,
     RelatedDropdownFilter,
 )
 from admin.mixins import FeatureInline
@@ -126,7 +126,7 @@ class BlogPostAdmin(ExportActionMixin, BaseTranslatableAdmin):
         ("category", RelatedDropdownFilter),
         ("author", RelatedDropdownFilter),
         ("tags", RelatedDropdownFilter),
-        ("view_count", SliderNumericFilter),
+        ("view_count", NumberRangeFilter),
         LikesCountFilter,
         CommentsCountFilter,
         TagsCountFilter,

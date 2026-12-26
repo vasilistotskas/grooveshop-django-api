@@ -9,7 +9,6 @@ from django.contrib import admin as django_admin
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory
 from extra_settings.models import Setting
-from unfold.contrib.filters.admin import SliderNumericFilter
 from unfold.contrib.filters.admin.mixins import RangeNumericMixin
 
 from admin.filters import TypedRangeMixin
@@ -95,7 +94,7 @@ def test_every_number_field_refuses_unclear_input():
 
 
 def test_every_range_filter_is_typed_as_numbers_are():
-    """Unfold's number boxes lose a comma, read 1.000 as 1, and drop bad
+    """Unfold's number boxes, its slider's too, lose a comma, read 1.000 as 1, and drop bad
     bounds to show the whole list."""
     untyped = set()
     for site in (django_admin.site, platform_admin_site):
@@ -110,8 +109,6 @@ def test_every_range_filter_is_typed_as_numbers_are():
                 else:
                     continue
                 if not issubclass(filter_cls, RangeNumericMixin):
-                    continue
-                if issubclass(filter_cls, SliderNumericFilter):
                     continue
                 if not issubclass(filter_cls, TypedRangeMixin):
                     untyped.add(label)

@@ -204,4 +204,5 @@ def test_a_decimal_in_the_stock_filter_shows_no_row_and_says_why(
     )
 
     assert list(page.context["cl"].queryset) == []
-    assert list(page.context["messages"]) != []
+    [message] = [str(m) for m in page.context["messages"]]
+    assert message == "Απόθεμα: Εισάγετε έναν ακέραιο αριθμό."

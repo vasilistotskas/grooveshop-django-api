@@ -355,15 +355,21 @@ class TestOneSetting:
         assert row.value == "staging"
 
     @pytest.mark.parametrize(
-        ("posted", "status", "stored"),
-        [(NOT_CHOSEN, 200, "shop"), ("", 302, ""), ("free", 302, "free")],
+        ("name", "posted", "status", "stored"),
+        [
+            ("RETURN_FEES", NOT_CHOSEN, 200, "shop"),
+            ("RETURN_FEES", "", 302, ""),
+            ("RETURN_FEES", "free", 302, "free"),
+            # No validator of its own refuses the placeholder here.
+            ("LOYALTY_PRICE_BASIS", NOT_CHOSEN, 200, "shop"),
+        ],
     )
     def test_the_placeholder_is_never_saved_as_a_choice(
-        self, client, posted, status, stored
+        self, client, name, posted, status, stored
     ):
-        """An empty text is a choice of this setting ("Not stated"), so the
+        """An empty text is a choice of the return fees ("Not stated"), so the
         placeholder cannot be one: it was saved as it."""
-        row = _row("RETURN_FEES")
+        row = _row(name)
         Setting.objects.filter(pk=row.pk).update(value_string="shop")
 
         response = submit_change_page(

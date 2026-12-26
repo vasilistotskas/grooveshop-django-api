@@ -13,10 +13,7 @@ from django.utils.translation import gettext
 
 from core.utils.dates import last_day
 from newsletter.blocks import blocks_of
-from promotion.managers.promotion import (
-    PromotionQuerySet,
-    publishable_code_q,
-)
+from promotion.managers.promotion import PromotionQuerySet
 from promotion.models import Promotion, PromotionCode
 from tenant import features
 
@@ -89,9 +86,7 @@ def coupon_of(promotion_id: int) -> Coupon | None:
         .prefetch_related(
             Prefetch(
                 "codes",
-                queryset=PromotionCode.objects.filter(
-                    publishable_code_q()
-                ).order_by("pk"),
+                queryset=PromotionCode.objects.publishable().order_by("pk"),
                 to_attr="publishable_codes",
             )
         )

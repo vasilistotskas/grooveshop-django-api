@@ -34,7 +34,7 @@ from product.factories.product import ProductFactory
 from product.models import Product, ProductImage
 from promotion.enum import PromotionTrigger
 from promotion.factories import PromotionCodeFactory, PromotionFactory
-from promotion.models import Promotion, PromotionCode
+from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from tenant.storage import TenantFileSystemStorage
 from tests.integration.newsletter.conftest import (
     campaign_of,
@@ -471,6 +471,32 @@ class TestCoupon:
         assert len(self._blockers(campaign)) == 1
         assert "SPRING10" not in render(CAMPAIGN, campaign, _env()).html
 
+    def test_a_code_at_its_limit_moves_to_the_next_or_blocks(self, topic):
+        offer = PromotionFactory(trigger=PromotionTrigger.CODE, is_active=True)
+        first = PromotionCodeFactory(
+            promotion=offer, code="FIRST2", usage_limit=2
+        )
+        second = PromotionCodeFactory(
+            promotion=offer, code="SECOND2", usage_limit=2
+        )
+        campaign = self._campaign(topic, offer)
+        for _ in range(2):
+            PromotionRedemption.objects.create(
+                promotion=offer, code=first, amount=Money(1, "EUR")
+            )
+
+        assert self._blockers(campaign) == []
+        rendered = render(CAMPAIGN, campaign, _env()).html
+        assert "SECOND2" in rendered
+        assert "FIRST2" not in rendered
+
+        for _ in range(2):
+            PromotionRedemption.objects.create(
+                promotion=offer, code=second, amount=Money(1, "EUR")
+            )
+
+        assert len(self._blockers(campaign)) == 1
+
     def test_it_has_to_last_until_the_last_day_of_sending(self, topic):
         now = timezone.now()
         for number in range(3):
@@ -564,14 +590,16 @@ def test_a_batch_reads_products_and_coupons_once_for_each_language(
         }
         NewsletterCampaign.objects.update(status="SENT")
 
-    # The run looks at the coupon once more before it builds anything.
+    # The run looks at the coupon once more before it builds anything:
+    # each call reads the promotion (with an EXISTS over promotion_code)
+    # and prefetches its publishable codes (2 statements × 3 calls).
     assert (
         reads[2]
         == reads[10]
         == {
             Product._meta.db_table: 2,
             ProductImage._meta.db_table: 2,
-            PromotionCode._meta.db_table: 3,
+            PromotionCode._meta.db_table: 6,
         }
     )
     [_first, (_key, messages)] = resend.requests

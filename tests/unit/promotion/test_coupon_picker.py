@@ -133,6 +133,35 @@ class TestVerdict:
         # same rule the offers page applies.
         assert CouponPickerService.available(cart) == []
 
+    def test_shows_a_code_at_its_own_usage_limit_as_not_usable(
+        self, make_cart, enable_promotions
+    ):
+        cart, _products = make_cart([(50, 1)])
+        promotion = PromotionFactory(
+            trigger=PromotionTrigger.CODE,
+            is_active=True,
+            target_scope=TargetScope.ORDER,
+            usage_limit_total=None,
+        )
+        PromotionTranslationFactory(
+            master=promotion, language_code="el", name="Offer"
+        )
+        code = PromotionCodeFactory(
+            promotion=promotion, code="CAP2", usage_limit=2
+        )
+        for index in range(2):
+            PromotionRedemption.objects.create(
+                promotion=promotion,
+                code=code,
+                email=f"{index}@example.com",
+                amount=Money(Decimal("1.00"), "EUR"),
+            )
+
+        option = _by_code(CouponPickerService.available(cart))["CAP2"]
+
+        assert option.eligible is False
+        assert option.reason == str(CouponRejectionReason.USAGE_LIMIT_REACHED)
+
     def test_first_order_only_refuses_a_returning_customer(
         self, make_cart, enable_promotions
     ):

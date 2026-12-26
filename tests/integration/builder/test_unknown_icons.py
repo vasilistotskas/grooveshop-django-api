@@ -241,7 +241,7 @@ class TestANameThePageHolds:
         )
 
         with mock.patch(
-            "django_tenants.utils.tenant_context",
+            "core.management.tenant_mixin.tenant_utils.tenant_context",
             lambda _tenant: contextlib.nullcontext(),
         ):
             call_command(

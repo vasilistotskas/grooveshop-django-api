@@ -9,9 +9,6 @@ from typing import Any
 import pytest
 
 from builder.block_upgrades import (
-    UPGRADES,
-    PartsUpgrade,
-    UpgradePart,
     upgrade_document,
 )
 from builder.storefront import (
@@ -19,17 +16,21 @@ from builder.storefront import (
     parse_catalogue,
     static_child_id,
 )
+from builder.upgrade_steps import run_steps
 from builder.validation import NODE_ID
 from tests.utils.builder import PAGE_ADDRESS, default_icons
 
 
 class TestStaticParts:
     """An upgrade that moves settings into a node's static parts
-    (``PartsUpgrade``), across a stored document and its overlay."""
+    (``part``), across a stored document and its overlay."""
 
     @staticmethod
     def parts_catalogue(
-        *, button_version: int = 1, button_translatable: str = "/label"
+        *,
+        button_version: int = 1,
+        button_translatable: str = "/label",
+        button_step: dict[str, Any] | None = None,
     ):
         return parse_catalogue(
             {
@@ -45,6 +46,16 @@ class TestStaticParts:
                         "linkRefs": [],
                         "kinds": ["section"],
                         "static": {"primaryButton": "button"},
+                        "upgrade": {
+                            "1": [
+                                {
+                                    "do": "part",
+                                    "slot": "primaryButton",
+                                    "type": "button@1",
+                                    "settings": {"label": "/ctaText"},
+                                }
+                            ]
+                        },
                     },
                     {
                         "type": "button",
@@ -53,28 +64,10 @@ class TestStaticParts:
                         "translatable": [button_translatable],
                         "linkRefs": [],
                         "kinds": ["block"],
+                        "upgrade": {"1": [button_step]} if button_step else {},
                     },
                 ],
             }
-        )
-
-    @pytest.fixture(autouse=True)
-    def _steps(self, monkeypatch):
-        monkeypatch.setitem(
-            UPGRADES,
-            "showcase",
-            {
-                1: PartsUpgrade(
-                    {
-                        "primaryButton": UpgradePart(
-                            "button@1", {"label": "/ctaText"}
-                        )
-                    }
-                )
-            },
-        )
-        monkeypatch.setitem(
-            UPGRADES, "button", {1: lambda settings: {**settings, "v": 2}}
         )
 
     def stored(self, section_id: str = "s"):
@@ -120,23 +113,29 @@ class TestStaticParts:
         data, i18n = self.stored()
 
         upgraded, _, moved = upgrade_document(
-            "template:home", data, i18n, self.parts_catalogue(button_version=2)
+            "template:home",
+            data,
+            i18n,
+            self.parts_catalogue(
+                button_version=2,
+                button_step={"do": "set", "at": "/size", "value": "md"},
+            ),
         )
 
         part = upgraded["sections"]["s"]["blocks"]["s-primaryButton"]
         assert part == {
             "type": "button@2",
-            "settings": {"label": "Αγορά", "v": 2},
+            "settings": {"label": "Αγορά", "size": "md"},
         }
         assert moved == {"showcase@1": 1, "button@1": 1}
 
-    def test_a_translation_follows_the_part_s_own_upgrade(self, monkeypatch):
+    def test_a_translation_follows_the_part_s_own_upgrade(self):
         # button@2 renames the setting the part was made with: the language's
         # text moves with it, read at the part's current version.
-        monkeypatch.setitem(
-            UPGRADES,
-            "button",
-            {1: lambda settings: {"text": settings["label"]}},
+        renamed = self.parts_catalogue(
+            button_version=2,
+            button_translatable="/text",
+            button_step={"do": "rename", "at": "/label", "to": "/text"},
         )
         data, i18n = self.stored()
 
@@ -144,7 +143,7 @@ class TestStaticParts:
             "template:home",
             data,
             i18n,
-            self.parts_catalogue(button_version=2, button_translatable="/text"),
+            renamed,
         )
 
         part = upgraded["sections"]["s"]["blocks"]["s-primaryButton"]
@@ -157,7 +156,7 @@ class TestStaticParts:
             "template:home",
             data,
             {"en": {"s": {"/ctaText": "Αγορά"}}},
-            self.parts_catalogue(button_version=2, button_translatable="/text"),
+            renamed,
         )
         assert repeated == {}
 
@@ -184,23 +183,24 @@ class TestStaticParts:
 
 
 class TestPartsShownBy:
-    """A static part with ``shown_by`` is created disabled unless the node's
+    """A static part with ``shownBy`` is created disabled unless the node's
     setting at that pointer held ``True`` (never truthiness), and that setting
     leaves the node."""
 
-    step = PartsUpgrade(
-        {
-            "search": UpgradePart(
-                "search@1",
-                {"placeholder": "/searchPlaceholder"},
-                shown_by="/showSearch",
-            )
-        }
-    )
+    step = {
+        "do": "part",
+        "slot": "search",
+        "type": "search@1",
+        "settings": {"placeholder": "/searchPlaceholder"},
+        "shownBy": "/showSearch",
+    }
 
     def _run(self, **settings: Any) -> dict[str, Any]:
-        return self.step.run(
-            {"type": "hero_showcase@2", "settings": settings}, "hero"
+        return run_steps(
+            {"type": "hero_showcase@2", "settings": settings},
+            [self.step],
+            "hero",
+            (),
         )
 
     def test_true_keeps_the_part_enabled_and_drops_the_setting(self):

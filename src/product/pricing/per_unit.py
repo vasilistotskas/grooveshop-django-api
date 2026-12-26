@@ -1,7 +1,7 @@
 """The price of one kilogram, litre, metre, wash or piece of a product.
 
 Directive 98/6/EC and the Greek decision 91354/2017 (art. 2Δ) ask for it
-wherever a price is offered; ``docs/product-pricing.md`` quotes them. It is
+wherever a price is offered; ``docs/price-per-unit.md`` quotes them. It is
 always worked out from the price it stands beside, never stored or typed.
 """
 

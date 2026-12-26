@@ -351,9 +351,7 @@ class TestAProductTheImportChanged:
 
     def test_a_quantity_goes_back_with_its_unit_or_not_at_all(self, owner):
         mug = product("mug")
-        this = changed(
-            owner, net_quantity=750, net_quantity_unit="ml", price=5
-        )
+        this = changed(owner, net_quantity=750, net_quantity_unit="ml", price=5)
         edited = now(mug)
         assert (edited.net_quantity, edited.net_quantity_unit) == (750, "ml")
         edited.net_quantity_unit = "g"

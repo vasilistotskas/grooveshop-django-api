@@ -314,6 +314,11 @@ Only a product save sends a message. A promotion that starts, an edit of a
 `sync_product_prices` and message nobody; a lower rate edited while a product
 is off sale is told when it returns, since that price stays.
 
+## The price per unit
+
+The price of a kilogram, a litre or a metre beside every price above, the earlier
+one included, is worked out from it: [`price-per-unit.md`](price-per-unit.md).
+
 ## Records are kept
 
 Spells are legal records. `clean_old_history` only touches simple-history
@@ -372,6 +377,7 @@ stays so.
 | `announcedDiscountPercent` | `ProductSerializer`, search hits, Meilisearch `announced_discount_percent` | integer percent from `priorPrice` to `effectivePrice`, null with no announcement |
 | `effectivePrice`, `priorPrice`, `announcedDiscountPercent` | `AgentFavouriteSerializer` (`/api/v1/agent/me/favourites`) | the same three fields, one definition (`EffectivePriceFieldsSerializer`) shared with `ProductSerializer`; the row's `finalPrice` is **deprecated** there (`deprecate_fields` in the OpenAPI schema), in favour of `effectivePrice` |
 | `effectivePrice`, `priorPrice`, `announcedDiscountPercent` | `ProductVariantSerializer` (`/api/v1/product/{id}/variants`) | each sibling's own three fields, the same `EffectivePriceFieldsSerializer`, so a variant swatch or an agent's variant list shows the price and announcement its product card shows |
+| `pricePerUnit` | `ProductSerializer`, `ProductCardSerializer`, `ProductVariantSerializer`, `AgentFavouriteSerializer` (one field, in `EffectivePriceFieldsSerializer`), search hits; of the line's `finalPrice` in `CartItemSerializer`, and of the group's in `B2BPriceSerializer` | `amount`, `priorAmount` (null exactly when `priorPrice` is, and always for a cart line and a wholesale price), `per`, and the pack's `quantity` and `unit`; null without a net quantity. Optional in the schema, so that a storefront can adopt it in any order. Search hits read it from the product's row, not from the index |
 | `?minAnnouncedDiscountPercent=` / `?ordering=-announcedDiscountPercent` | `ProductFilter`, `ProductViewSet.ordering_fields` | list filter and sort on the same percent (`with_announced_discount_percent()`); the discounted rail uses both |
 | `?onOffer=` | `ProductFilter` | products with a markdown, or covered by a live automatic promotion on products or categories (`with_offer_kind()`); the discounted rail adds it, so that an order-wide percentage does not fill it with the whole catalogue |
 | `?minEffectivePrice=` / `?maxEffectivePrice=` / `?ordering=effectivePrice` | `ProductFilter`, `ProductViewSet.ordering_fields` | list price filter and sort on `effective_price`, a stored column |

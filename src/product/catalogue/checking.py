@@ -771,11 +771,7 @@ class Checker:
                 self.given[key, str(after)].append(row.number)
         # A value that was refused is not on the product, so a rule between
         # two columns would blame the other one.
-        if (
-            not row.changes
-            or row.is_refused
-            or not self._whole(row, product)
-        ):
+        if not row.changes or row.is_refused or not self._whole(row, product):
             return False
         if not row.changes.keys().isdisjoint((PRICE, "vat")):
             row.with_vat = (gross, _gross_of(product))

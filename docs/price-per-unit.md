@@ -1,0 +1,41 @@
+# The price per unit (`pricePerUnit`)
+
+Goods sold by weight, volume, length or area show what a kilogram, a litre or a
+metre of them costs beside every price. The rules:
+
+| Rule | Text |
+|---|---|
+| What it is | "the final price, including VAT and all other taxes, for one kilogramme, one litre, one metre, one square metre or one cubic metre of the product or a different single unit of quantity which is widely and customarily used" (Directive 98/6/EC, art. 2(b)) |
+| An online shop shows it with the price and the name | «κατ’ ελάχιστο: α) Την τιμή πώλησης ανά συσκευασία προϊόντος, β) την τιμή πώλησης ανά μονάδα μέτρησης της ποσότητας του προϊόντος και γ) την ονομασία του προϊόντος» (decision 91354/2017, art. 2Δ par. 1, added by decision 35952/2023, ΦΕΚ Β' 2542/18.4.2023, in force since 15 May 2023) |
+| How it looks | two decimals, €, VAT included, in bold, and «ίσο με το μέγεθος των χαρακτήρων» of the price (art. 2Δ par. 2 and 3) |
+| The unit | the kilogram for solids and thick liquids (honey), the litre for liquids, gases and potting soil, the wash for laundry detergents, the piece for non-food goods and vegetables sold by it (art. 2Δ par. 4); the metre or the square metre where that is what a buyer compares, the square metre for foil and film on a roll (art. 6 par. 3 and 4) |
+| Exempt | up to 50 g or 50 ml when usually sold by the piece, cosmetics and perfumes, jewellery (art. 2Δ par. 5) |
+| Advertisements | "Any advertisement which mentions the selling price ... shall also indicate the unit price" (Directive, art. 3(4)) |
+| A reduction | «περιλαμβάνει ... την τιμή μονάδας πριν και μετά την εφαρμογή της μείωσης» (decision 91354/2017, art. 78 par. 2) |
+
+What follows from them:
+
+- **The store writes `Product.net_quantity` and `net_quantity_unit`**, what the
+  pack says it holds: both or neither (`net_quantity_problem`, in the form, the
+  write API and an import). Never derived from `weight`, which is the parcel's.
+  Food in liquid takes the drained weight (Directive, art. 4(2)).
+- **Nobody chooses the unit it is shown for**: g and kg give the kilogram, ml
+  and l the litre, the others themselves (`src/product/pricing/per_unit.py`).
+  There is no price per 100 g, since the rules name the whole unit.
+- **The amount is worked out from the price it stands beside, each time**, and
+  is never stored: `Product.price_per_unit` from `effective_price` and
+  `prior_price`, so a discount and a promotion are in it;
+  `price_per_unit_at(price)` for a wholesale price, a cart line and a price that
+  a message names.
+- **The platform does not know what is exempt.** It cannot tell a cosmetic or
+  what is usually sold by the piece, so the store leaves the two boxes empty,
+  and the form says for which goods. A product without a quantity has no price
+  per unit anywhere.
+- **A pack of exactly one unit has one too.** The Directive lets a price per unit
+  equal to the price be left out (art. 3(1)), but art. 2Δ par. 5 does not list it
+  among its exemptions, and showing it is right under both.
+- **Under half a cent there is none**: two decimals would say 0,00 €.
+
+It is in the API as `pricePerUnit`, in the price-drop email, the favourites
+notification and the newsletter's product cards. Order emails and receipts have
+none: they confirm a purchase and offer nothing.

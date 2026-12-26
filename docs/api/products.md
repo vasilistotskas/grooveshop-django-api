@@ -30,7 +30,7 @@ notify-me controls it renders), the sitemap and the RSS feed read:
 `id`, `translations` (`name` and `description` per language), `slug`,
 `category`, `brandName`, `stock`, `lowStockThreshold`, `active`,
 `finalPrice`, `effectivePrice`, `priorPrice`, `announcedDiscountPercent`,
-`potentialPoints`, `mainImagePath`, `mainImageWidth`, `mainImageHeight`,
+`pricePerUnit`, `potentialPoints`, `mainImagePath`, `mainImageWidth`, `mainImageHeight`,
 `reviewAverage`, `reviewCount`, `createdAt`, `updatedAt` and `uuid` (the RSS
 item GUID).
 
@@ -131,6 +131,15 @@ favourite or variant grows. It is `null` when there is nothing at all to show:
   language's columns. Read them by the column's name, not its position.
 - The write API (`ProductWriteSerializer`) takes neither the manufacturer nor
   the safety information: the admin is the only place that writes them.
+
+## The price per unit in the feeds
+
+`pricePerUnit` carries the pack's `quantity` and `unit`, which are what Google's
+`unit_pricing_measure` takes, and `per`, the unit of `unit_pricing_base_measure`
+(always one of it). Google writes `m2` as `sqm`, `m3` as `cbm` and `piece` as
+`ct`, and has no unit for a wash. A quantity has at most two decimals, as Google
+asks. The rules behind the price are in
+[`price-per-unit.md`](../price-per-unit.md).
 
 ## Products without identifiers
 

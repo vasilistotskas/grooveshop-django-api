@@ -411,6 +411,31 @@ def test_the_customer_s_price_is_for_those_who_may_write_one(
     assert visitor.get(reverse(PRICE), typed).status_code == 302
 
 
+def test_the_price_per_unit_follows_the_boxes_too(client, vat):
+    """6.00 without VAT is 7.44, and 3.72 at half the price."""
+    typed = {
+        "price_0": "6",
+        "vat": vat.pk,
+        "net_quantity": "750",
+        "net_quantity_unit": "ml",
+    }
+
+    assert figures(client, **typed).startswith("€7.44 €9.92 per litre With VAT")
+    assert figures(client, **typed, discount_percent="50").startswith(
+        "€3.72 €4.96 per litre With VAT"
+    )
+    assert "per litre" not in figures(client, price_0="6", vat=vat.pk)
+    assert "cannot be saved" in figures(
+        client, **{**typed, "net_quantity_unit": ""}
+    )
+
+
+def test_the_net_quantity_is_a_tab_of_its_own_after_the_first(client):
+    tabs = tabs_of(client.get(reverse(ADD)))
+
+    assert tabs.index(("net_quantity", "net_quantity_unit")) > 0
+
+
 def test_the_page_shows_the_saved_price_before_any_script_runs(client, vat):
     product = ProductFactory(
         price=Money(Decimal(10), "EUR"),

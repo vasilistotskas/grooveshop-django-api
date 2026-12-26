@@ -1,0 +1,11 @@
+kind: new
+area: catalog
+audience: staff
+feature: null
+guide: /admin/catalog/products
+el:
+  title: Τιμή ανά κιλό ή λίτρο
+  body: Στη νέα καρτέλα «Τιμή ανά μονάδα μέτρησης» του προϊόντος γράφετε τι περιέχει η συσκευασία, και η τιμή ανά κιλό, λίτρο ή μέτρο υπολογίζεται μόνη της. Μπαίνει στα email πτώσης τιμής και στα newsletter, και οι δύο στήλες είναι στα αρχεία προϊόντων.
+en:
+  title: Price per kilogram or litre
+  body: On the product's new "Price per unit" tab you write what the pack holds, and the price per kilogram, litre or metre is worked out by itself. Price-drop emails and newsletters show it, and the product files have the two columns.

@@ -54,6 +54,9 @@ key means, or how it is written, and `CONTRACT_VERSION` goes up.
 - **`price`** is without VAT and before the discount. `price_gross` is the same
   price with VAT. `effective_price`, `prior_price` and `reduction_started_at`
   are in no file ([`product-pricing.md`](product-pricing.md)).
+- **`net_quantity`** and **`net_quantity_unit`** are what the pack holds, both or
+  neither. The unit is a code (`g`, `ml`, `m2`), read however it is typed (`ML`,
+  `m²`). The price per unit follows from them and is in no file.
 - **`stock_exported`** is the stock when the file was made, so an import can
   tell a stock the merchant changed from one that sales changed.
 - **Yes or no** is `1` or `0`: a spreadsheet writes TRUE in its own language.
@@ -227,7 +230,7 @@ did in between counts; and Apply touches only the columns that the preview showe
 
 | What the import did | What the undo does |
 |---|---|
-| changed a column | gives the value back while the product still has what the import wrote; else leaves it and says so. The price, its discount and its VAT stand or fall together, and so do the highlights of every language |
+| changed a column | gives the value back while the product still has what the import wrote; else leaves it and says so. The price, its discount and its VAT stand or fall together, and so do the highlights of every language, and a net quantity and its unit |
 | changed the stock | takes away what the import added (`quantity_delta` of its stock log row), so sales since stay counted; never below 0. A stock that someone set since (a stock log row with a reason code: an edit by hand, another import, an AI app) stays, unless what set it was an import that was itself undone |
 | gave a name in a language the product did not have | deletes the translation, unless other texts are in it by now |
 | made a product | removes it for good when nothing points at it and nobody saved it or moved its stock since; else hides it. One that a page shows stays as it is |
@@ -484,7 +487,8 @@ nothing is purged there.
 longer what the preview showed is left as it is and the row says "Changed
 meanwhile". The price, its discount and its VAT stand or fall together, also with those
 of the three that the row does not change (`beside` on the row): a discount approved
-beside a price of 10 does not go on one of 30. So do the highlights of every language. It saves
+beside a price of 10 does not go on one of 30. So do the highlights of every language, and a net
+quantity and its unit. It saves
 only what changed, with `Product.save` (so the price records of
 [`product-pricing.md`](product-pricing.md), the history with "catalogue import
 #N" and the alerts are those of an edit by hand; a product that goes back on sale

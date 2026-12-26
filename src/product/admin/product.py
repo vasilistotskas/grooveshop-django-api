@@ -263,7 +263,7 @@ class ProductAdmin(
                     "law asks for the price per kilogram, litre or metre "
                     "beside the price. Write what the pack holds and the "
                     "store works it out: a bottle of 750 ml that costs "
-                    "6.00 € shows 8.00 € per litre. Laundry detergents go "
+                    "6.00 € comes to 8.00 € per litre. Laundry detergents go "
                     "by the wash, a pack of nappies by the piece. Leave "
                     "both empty for cosmetics, perfumes and jewellery, for "
                     "packs up to 50 g or 50 ml that are usually sold by "

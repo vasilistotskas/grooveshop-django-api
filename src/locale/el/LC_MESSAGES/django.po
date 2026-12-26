@@ -8428,8 +8428,8 @@ msgstr "Για πάντα"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "Για παράδειγμα ατομική επιχείρηση, ΟΕ, ΙΚΕ ή ΑΕ. Ο νόμος τη ζητά στο κατάστημα."
 
-msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to."
-msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε."
+msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
+msgstr "Για πόσους φίλους ανταμείβεται ένας πελάτης. Μετά οι φίλοι κερδίζουν ακόμη τους δικούς τους πόντους και ο πελάτης δεν κερδίζει άλλους. Κανείς δεν ανταμείβεται όταν η παραγγελία του φίλου πηγαίνει σε διεύθυνση που χρησιμοποιεί ο πελάτης, ή σε διεύθυνση όπου πήγε ήδη παραγγελία άλλου φίλου που ανταμείφθηκε. Ένας φίλος που του επιστράφηκαν όλα τα χρήματα παύει να μετράει μόλις επιστραφούν και όλοι οι πόντοι."
 
 msgid "For how many quizzes one customer earns points in a day. 0 rewards none."
 msgstr "Για πόσα κουίζ κερδίζει πόντους ένας πελάτης μέσα σε μία ημέρα. Με 0 δεν ανταμείβεται κανένα."
@@ -20259,8 +20259,8 @@ msgstr "Η αρχική σελίδα υπάρχει πάντα, οπότε δε�
 msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 msgstr "Οι ώρες της τελευταίας υπενθύμισης που στάλθηκε σε αυτή την ακολουθία. Σημειώνονται πριν σταλεί το email."
 
-msgid "The hours you are open each day, in 24-hour time; null means closed that day. Visitors see them on the contact page, with an open or closed sign in the footer, and Google reads them; empty shows no hours."
-msgstr "Οι ώρες που είστε ανοιχτά κάθε μέρα, σε 24ωρη μορφή· το null σημαίνει κλειστά εκείνη τη μέρα. Οι επισκέπτες τις βλέπουν στη σελίδα επικοινωνίας, με ένδειξη ανοιχτά ή κλειστά στο υποσέλιδο, και τις διαβάζει η Google· αν είναι κενό, δεν φαίνεται ωράριο."
+msgid "The hours you are open each day, in 24-hour time; all seven days are needed, and null means closed that day. Visitors see them on the contact page, with an open or closed sign in the footer, and Google reads them; empty shows no hours."
+msgstr "Οι ώρες που είστε ανοιχτά κάθε μέρα, σε 24ωρη μορφή· χρειάζονται και οι επτά ημέρες, και το null σημαίνει κλειστά εκείνη τη μέρα. Οι επισκέπτες τις βλέπουν στη σελίδα επικοινωνίας, με ένδειξη ανοιχτά ή κλειστά στο υποσέλιδο, και τις διαβάζει η Google· αν είναι κενό, δεν φαίνεται ωράριο."
 
 msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
 msgstr "Το αναγνωριστικό μιας εικόνας της βιβλιοθήκης πολυμέσων του καταστήματος, που γίνεται το εξώφυλλο του άρθρου. Δεν μπορεί να προστεθεί εικόνα από σύνδεσμο ιστού."
@@ -21575,8 +21575,8 @@ msgstr "Η οδός από όπου φεύγουν τα δέματά σας. Ό�
 msgid "The tag's label by language code."
 msgstr "Η ονομασία της ετικέτας ανά κωδικό γλώσσας."
 
-msgid "The tax number of your business. It is printed on every receipt and shown on the store, and without it no receipt can be sent to myDATA."
-msgstr "Ο αριθμός φορολογικού μητρώου της επιχείρησής σας. Τυπώνεται σε κάθε απόδειξη και φαίνεται στο κατάστημα, και χωρίς αυτόν δεν στέλνεται καμία απόδειξη στο myDATA."
+msgid "The tax number of your business. The law requires it on every receipt and on the store, and without it no receipt can be sent to myDATA."
+msgstr "Ο αριθμός φορολογικού μητρώου της επιχείρησής σας. Ο νόμος τον ζητά σε κάθε απόδειξη και στο κατάστημα, και χωρίς αυτόν δεν στέλνεται καμία απόδειξη στο myDATA."
 
 msgid "The tax office your business belongs to. The law requires it on every receipt."
 msgstr "Η εφορία όπου ανήκει η επιχείρησή σας. Ο νόμος τη ζητά σε κάθε απόδειξη."

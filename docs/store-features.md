@@ -95,14 +95,17 @@ fallback for a setting it could not fetch.
   production) names it on the declaration. Attaching it in the release that
   adds it fails every save of that setting on the old pods until the rollout
   ends. A path never moves once attached (it lives in a module named for the
-  purpose, like `loyalty.setting_validators`).
+  purpose, like `loyalty.setting_validators`). A plain number's is in
+  `core.setting_validators`; `tests/unit/core/test_setting_validators.py` lists
+  the settings that wait for the next release to name one.
 - What a shop owner reads about a setting is declared beside its default
   (`subject`, `label`, `help`, `unit`, `none`, `choices`, `example`; the head
   of `src/settings/store_settings.py` says what each is), in English with its
   Greek in the catalogue, and is read by `admin.setting_texts`. The library
   ignores those keys, so none of it reaches a store's row (`description` is
   empty) and a text changes with its release. Write the text from the code that
-  READS the setting, and state the range its validator accepts.
+  READS the setting, and state the range its validator accepts and what it costs
+  to get wrong: a tax duty, money, a deletion, a customer's consent.
   `tests/unit/admin/test_setting_texts.py` fails for a setting without a name,
   a text or a subject in both languages.
 - Every other public setting is also served typed, in `values` (a key per
@@ -413,9 +416,13 @@ one: a setting the code does not declare is read by nothing. Those of the
 `platform` subject (the demo accounts, a few technical limits) are left out of
 the list, the search and the change page for a store's own team, as the store
 profile (`TenantAdmin`) leaves out every field that is not in
-`TENANT_SELF_EDITABLE_FIELDS`. The list and the ⌘K palette search through the
+`TENANT_SELF_EDITABLE_FIELDS`, but for its plan and the `display_*` rows made for
+it (its term, its languages, whether its sender address and Google Ads link are
+in use). An alert names a setting as the list does, from `SETTING_TEXTS`, and
+never one its reader cannot open. The list and the ⌘K palette search through the
 same function, `setting_texts.matching_names`: names, texts, subjects and code
-names, in every admin language at once, without case or accents.
+names, in every admin language at once, without case or accents, and Greek typed
+in Latin letters (`search.transliteration`).
 
 How it is wired:
 

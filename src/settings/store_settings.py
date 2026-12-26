@@ -116,10 +116,10 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "store",
         "label": _("Opening hours"),
         "help": _(
-            "The hours you are open each day, in 24-hour time; null means "
-            "closed that day. Visitors see them on the contact page, with "
-            "an open or closed sign in the footer, and Google reads them; "
-            "empty shows no hours."
+            "The hours you are open each day, in 24-hour time; all seven "
+            "days are needed, and null means closed that day. Visitors see "
+            "them on the contact page, with an open or closed sign in the "
+            "footer, and Google reads them; empty shows no hours."
         ),
         "example": (
             "{\n"
@@ -753,9 +753,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "business",
         "label": _("VAT number (ΑΦΜ)"),
         "help": _(
-            "The tax number of your business. It is printed on every "
-            "receipt and shown on the store, and without it no receipt can "
-            "be sent to myDATA."
+            "The tax number of your business. The law requires it on every "
+            "receipt and on the store, and without it no receipt can be "
+            "sent to myDATA."
         ),
     },
     {
@@ -1387,7 +1387,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "friends still earn their own points and the customer earns no "
             "more. Nobody is rewarded when the friend's order goes to an "
             "address the customer uses, or to one a rewarded friend's order "
-            "already went to."
+            "already went to. A friend whose order was refunded in full "
+            "stops counting once all the points came back."
         ),
         "unit": "friends",
     },

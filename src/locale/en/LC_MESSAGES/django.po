@@ -8422,8 +8422,8 @@ msgstr "For ever"
 msgid "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 msgstr "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on the store."
 
-msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to."
-msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to."
+msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
+msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 
 msgid "For how many quizzes one customer earns points in a day. 0 rewards none."
 msgstr "For how many quizzes one customer earns points in a day. 0 rewards none."
@@ -20255,8 +20255,8 @@ msgstr "The home page always exists, so it cannot be redirected."
 msgid "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 msgstr "The hours of the last reminder sent in this sequence. It is written before the email is sent."
 
-msgid "The hours you are open each day, in 24-hour time; null means closed that day. Visitors see them on the contact page, with an open or closed sign in the footer, and Google reads them; empty shows no hours."
-msgstr "The hours you are open each day, in 24-hour time; null means closed that day. Visitors see them on the contact page, with an open or closed sign in the footer, and Google reads them; empty shows no hours."
+msgid "The hours you are open each day, in 24-hour time; all seven days are needed, and null means closed that day. Visitors see them on the contact page, with an open or closed sign in the footer, and Google reads them; empty shows no hours."
+msgstr "The hours you are open each day, in 24-hour time; all seven days are needed, and null means closed that day. Visitors see them on the contact page, with an open or closed sign in the footer, and Google reads them; empty shows no hours."
 
 msgid "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
 msgstr "The id of an image in the store's media library, used as the post's cover. An image cannot be added from a web link."
@@ -21571,8 +21571,8 @@ msgstr "The street your parcels leave from. When street, number, postcode and ci
 msgid "The tag's label by language code."
 msgstr "The tag's label by language code."
 
-msgid "The tax number of your business. It is printed on every receipt and shown on the store, and without it no receipt can be sent to myDATA."
-msgstr "The tax number of your business. It is printed on every receipt and shown on the store, and without it no receipt can be sent to myDATA."
+msgid "The tax number of your business. The law requires it on every receipt and on the store, and without it no receipt can be sent to myDATA."
+msgstr "The tax number of your business. The law requires it on every receipt and on the store, and without it no receipt can be sent to myDATA."
 
 msgid "The tax office your business belongs to. The law requires it on every receipt."
 msgstr "The tax office your business belongs to. The law requires it on every receipt."

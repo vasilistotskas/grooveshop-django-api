@@ -42,6 +42,7 @@ from django.db.models import (
     Exists,
     ExpressionWrapper,
     OuterRef,
+    Prefetch,
     Q,
     Value,
     When,
@@ -50,7 +51,7 @@ from django.db.models import (
 from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.engine.evaluation import PromotionEngine
-from promotion.engine.scope import attach_category_scopes
+from promotion.engine.scope import attach_scopes
 from promotion.enum import (
     BenefitType,
     OfferKind,
@@ -137,7 +138,7 @@ def load_price_reducing_promotions() -> list[Promotion]:
     promotions = list(
         price_reducing_promotions().with_scope_relations().order_by("pk")
     )
-    attach_category_scopes(promotions)
+    attach_scopes(promotions)
     return promotions
 
 
@@ -208,10 +209,16 @@ def load_offered_promotions(promotions: PromotionQuerySet) -> list[Promotion]:
                 REDUCES_PRICE, output_field=BooleanField()
             )
         )
-        .with_scope_relations()
+        # Of the products only the id is read, and there can be thousands.
+        .prefetch_related(
+            Prefetch("products", Product.objects.only("pk")),
+            Prefetch("excluded_products", Product.objects.only("pk")),
+            "categories",
+            "excluded_categories",
+        )
         .order_by("pk")
     )
-    attach_category_scopes(offered)
+    attach_scopes(offered)
     return offered
 
 

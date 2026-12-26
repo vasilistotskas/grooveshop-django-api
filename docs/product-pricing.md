@@ -48,6 +48,7 @@ records follow the consumer price only.
 | What | Where | Source |
 |---|---|---|
 | `ProductPriceSpell`: one period during which a product's consumer **gross** unit price was constant and shoppers could buy the product, or could not (`on_sale`), throughout (`valid_to` null = current). Append-only; the only mutation is closing the current spell. | table | `src/product/models/price_spell.py` |
+| `ProductOfferSpell`: one period during which everybody could buy one piece below the price of the page ([`offered-prices.md`](offered-prices.md)), while the product was on sale. No row for a time says that nothing lower was offered. Append-only, with the same one mutation. | table | `src/product/models/offer_spell.py` |
 | `Product.effective_price`: the gross price a customer pays now. | stored column | `src/product/models/product.py` |
 | `Product.prior_price`: the frozen reference, null when nothing may be announced. | stored column | same |
 | `Product.reduction_started_at`: when the reduction in force began. Set with `prior_price` null means "reduced, but nothing may be announced". | stored column | same |
@@ -68,11 +69,12 @@ price is then due beside the price of each product (section 2.2).
 
 A fixed amount, or a percentage with a ceiling, is given once per order: with a
 second piece or another product of it in the cart the unit costs more than the
-page would say, so it records nothing. Conditional promotions, buy-X-get-Y,
-gifts and free shipping are deals on a basket, not a price a product is offered
-at, and record nothing. A code records nothing either, although one shown to
-every shopper is a price reduction by the Commission notice (section 2.3): an
-open gap (#1366).
+page would say, so it does not lower this price. Neither does a code, which only
+who types it gets. Both can still be a price everybody was offered, which a later
+reduction counts ([`offered-prices.md`](offered-prices.md)). Conditional
+promotions, buy-X-get-Y, gifts and free shipping are deals on a basket, not a
+price a product is offered at, and record nothing. The page of a product does not
+say yet what it costs with a code everybody is shown: an open gap (#1366).
 
 An order-wide promotion does not put every product "on offer": the filter
 (`onOffer`), the discounted rail and the badge (`offer_kind`) stay with
@@ -179,96 +181,10 @@ and section 2.1 asks for the lowest price charged.
 
 ### A lower price everybody was offered
 
-Two offers make a product cheaper without lowering the price of its page:
-
-- **an amount given once per order** (a fixed amount off products or categories,
-  or a percentage with a ceiling): one piece in a cart of its own costs less, a
-  second one more;
-- **a code every shopper is shown** (`promotion.managers.code.publishable_code_q`,
-  with uses left): "20% off with SUMMER" is not a personal discount (Commission
-  notice 2021/C 526/02, section 2.3; Code of Conduct, ΦΕΚ Β' 1140/2025, questions
-  33 and 34).
-
-The page keeps the price every cart holds to, and so do the feeds, the search and
-the cart. `ProductOfferSpell` records the lower one, and **only the earlier price
-of a reduction that starts later reads it**: the lowest price of the 30 days counts
-it like the page's own (`evaluation.py: _offered_before`), and a price at or above
-it announces nothing. An episode in force keeps the reference it was given.
-
-What counts is `promotion.offers.OFFERS_PRICE`, live and with uses left:
-
-| Offer | Counts | Why |
-|---|---|---|
-| a percentage, with or without a ceiling, on products, categories or the order | yes | a price reduction of each product (section 2.2) |
-| a fixed amount off products or categories | yes | one piece bought alone costs less |
-| a fixed amount off the whole order | no | what it takes off one product depends on the rest of the cart (#1384) |
-| a limit per customer or in total | yes, while uses are left | everybody can get it |
-| a minimum amount, or from 2 pieces | no | an offer under a condition is outside the rule (the Code, par. 58) |
-| first order only | no | it picks shoppers by what they bought before (the Code, question 33) |
-| a personal or a single-use code | no | it is not published |
-| buy-X-get-Y, a gift, free shipping | no | a deal on a basket |
-
-`PromotionEngine.lowest_single_unit_discount` works it out by the cart's own rules:
-a cart with one piece, with the automatic promotions alone or beside one of the
-codes, since a cart holds one. The lowest of them is recorded when it is below the
-page's price and the product is on sale.
-
-In each case below the product is **12.40** and was on sale for 60 days; the offer
-runs for the 10 days before a 50% markdown unless the case says more, and "alone"
-and "with others" are as in [`docs/promotions.md`](promotions.md). Each is a test
-(`tests/integration/product/pricing/test_offered_price_table.py`, which reads the
-amounts from this table).
-
-| Case | What everybody is offered | Lowest offered | Price then | Earlier price | Percent |
-|---|---|---|---|---|---|
-| `amount` | 5.00 off the product | 7.40 | 6.20 | 7.40 | 16 |
-| `amount-ended` | the same, ended 2 days before the markdown | 7.40 | 6.20 | 7.40 | 16 |
-| `amount-long-ended` | the same, ended 31 days before it | 7.40 | 6.20 | 12.40 | 50 |
-| `amount-above-the-price` | 20.00 off the product | 0.00 | 6.20 | none | none |
-| `ceiling` | 50% off the product, at most 3.00 | 9.40 | 6.20 | 9.40 | 34 |
-| `ceiling-not-reached` | 10% off the order, at most 3.00 | 11.16 | 6.20 | 11.16 | 44 |
-| `two-alone` | 5.00 off the product alone; 3.00 off it alone | 7.40 | 6.20 | 7.40 | 16 |
-| `two-together` | 3.00 off the product with others; 2.00 off it with others | 7.40 | 6.20 | 7.40 | 16 |
-| `amount-beside-shown-alone` | 10% off the order alone; 2.00 off the product alone | 10.40 | 5.58 | 12.40 | 55 |
-| `amount-beside-shown-together` | 10% off the order with others; 2.00 off the product with others | 9.16 | 5.58 | 12.40 | 55 |
-| `amount-worth-less-than-shown` | 20% off the order alone; 1.00 off the product alone | none | 4.96 | 12.40 | 60 |
-| `amount-off-the-order` | 5.00 off the order | none | 6.20 | 12.40 | 50 |
-| `code` | the code 20% off the order | 9.92 | 6.20 | 9.92 | 37 |
-| `code-amount` | the code 5.00 off the product | 7.40 | 6.20 | 7.40 | 16 |
-| `code-beside-automatic-alone` | 10% off the order alone; the code 20% off the order alone | 9.92 | 5.58 | 12.40 | 55 |
-| `code-beside-automatic-together` | the same, both with others | 8.68 | 5.58 | 12.40 | 55 |
-| `code-beside-amount-together` | 1.00 off the product with others; the code 20% off the order with others | 8.92 | 6.20 | 8.92 | 30 |
-| `code-worth-less-than-shown` | 20% off the order alone; the code 10% off the order alone | none | 4.96 | 12.40 | 60 |
-| `two-codes` | the code 10% off the order with others; the code 20% off the order with others | 9.92 | 6.20 | 9.92 | 37 |
-| `on-its-category` | the code 20% off its category | 9.92 | 6.20 | 9.92 | 37 |
-| `on-a-parent-category` | 5.00 off the products of the category above its own | 7.40 | 6.20 | 7.40 | 16 |
-| `left-out-of-it` | the code 20% off the order, but for the product's category | none | 6.20 | 12.40 | 50 |
-| `starts-later` | the code 20% off the order, from the 5th day | 9.92 | 6.20 | 9.92 | 37 |
-| `not-started` | the same, from the 30th day | none | 6.20 | 12.40 | 50 |
-| `ended-by-its-date` | the same, until the 5th day | 9.92 | 6.20 | 9.92 | 37 |
-| `switched-off-and-on` | 5.00 off the product, off for 3 days between | 7.40 | 6.20 | 7.40 | 16 |
-| `code-withdrawn` | the code 20% off the order, switched off 31 days before the markdown | 9.92 | 6.20 | 12.40 | 50 |
-| `code-used-up` | the code 20% off the order for 2 orders, used by 2 on the 3rd day | 9.92 | 6.20 | 9.92 | 37 |
-| `personal-code` | the code 20% off the order, for one customer | none | 6.20 | 12.40 | 50 |
-| `single-use-code` | the code 20% off the order, for one order | none | 6.20 | 12.40 | 50 |
-| `minimum-amount` | the code 20% off the order, from 1.00 | none | 6.20 | 12.40 | 50 |
-| `minimum-quantity` | 5.00 off the product from 2 pieces | none | 6.20 | 12.40 | 50 |
-| `minimum-of-one-piece` | 5.00 off the product from 1 piece | 7.40 | 6.20 | 7.40 | 16 |
-| `first-order` | the code 20% off a first order | none | 6.20 | 12.40 | 50 |
-| `once-per-customer` | the code 20% off the order, once per customer | 9.92 | 6.20 | 9.92 | 37 |
-| `deal-on-a-basket` | buy one, get one; free shipping | none | 6.20 | 12.40 | 50 |
-| `sold-out-meanwhile` | 5.00 off the product, only while it is sold out | none | 6.20 | 12.40 | 50 |
-| `off-sale-during-it` | 5.00 off the product; after 5 days it goes off sale, until the amount has ended | 7.40 | 6.20 | 7.40 | 16 |
-| `vat-rate-changed` | the code 20% off the order; after 5 days the 24% rate itself becomes 14% | 9.12 | 5.70 | 9.12 | 37 |
-| `wholesale` | a wholesale price of 3.00 | none | 6.20 | 12.40 | 50 |
-| `another-variant` | 5.00 off another variant of it | none | 6.20 | 12.40 | 50 |
-| `free-product` | its price becomes 0.00; the code 20% off the order | none | 0.00 | none | none |
-| `already-reduced` | a 20% markdown; after 5 days the code 20% off the order | 7.94 | 6.20 | 12.40 | 50 |
-| `reduced-while-it-runs` | the code 20% off the order; a 10% markdown the day before the one of 50% | 8.93 | 6.20 | 8.93 | 30 |
-| `code-made-automatic` | the code 20% off the order is made automatic, and ended, on the day of the markdown | 9.92 | 6.20 | 9.92 | 37 |
-
-A code made automatic (`code-made-automatic`) announces nothing on the day it
-moves into the page's price: everybody could pay that price the day before.
+An amount given once per order and a code every shopper is shown make a product
+cheaper without lowering the price of its page. `ProductOfferSpell` records that
+price, and only the earlier price of a reduction that starts later reads it. What
+counts, every case, and how it is recorded: [`offered-prices.md`](offered-prices.md).
 
 ## Every path that moves a price
 
@@ -281,7 +197,8 @@ moves into the page's price: everybody could pay that price the day before.
 | A sale, a return, an order edit, an import and its undo, an AI app | each ends in a `Product.save()` of `stock` under the product's row lock, so the save path above runs: it reads the stored stock in the one query a sale makes for it (`src/product/availability.py`) and writes a record only when the stock reaches zero or leaves it, in the transaction of the stock | `src/order/inventory/stock.py`, `src/order/inventory/reservations.py`, `src/product/pricing/service.py: crosses_zero` |
 | The demo store's nightly reset, the one writer of stock through `update()` | re-records the products it restocks | `src/devtools/demo_account/reset.py: _refresh_restocked` |
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
-| An unconditional automatic promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
+| A code everybody may be shown published or withdrawn: saved, deleted, generated in bulk, or its uses at the limit or below it again. Only when the promotion has no other such code and lowers a price by itself (`OFFERS_PRICE`) | the same queue | `src/promotion/signals.py: reprice_on_code_save`, `src/promotion/offer_sync.py: queue_code_refresh` |
+| A promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
 | A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | the same two tasks re-record **every** product, a batch at a time, and reindex the ones whose price moved | `src/promotion/offer_sync.py: refresh_catalogue` |
 | The nightly reconciliation | the same pass over every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
@@ -418,7 +335,8 @@ Spells are legal records. `clean_old_history` only touches simple-history
 tables, and nothing deletes a spell. A price the product had while it was off
 sale stays on record too, marked `on_sale = false`; the admin's price record
 shows it, and the public price history leaves it out (a gap between two
-spells).
+spells). The lower offered prices are in a tab of their own on the product's admin
+page, and not in the public price history.
 
 ## The backfill
 
@@ -459,6 +377,9 @@ mark_time_off_sale`. The history keeps a year. What is older takes the state of
 the oldest row left, as above: a product whose oldest row has no stock has its
 whole earlier record marked as not offered. A spell already marked off sale
 stays so.
+
+The lower offered prices have a command of their own
+([`offered-prices.md`](offered-prices.md), "The backfill").
 
 ## API
 

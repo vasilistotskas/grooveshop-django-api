@@ -1,4 +1,4 @@
-"""The table of ``docs/product-pricing.md`` about a lower price everybody was
+"""The table of ``docs/offered-prices.md`` about a lower price everybody was
 offered that the page did not show: what the record says, and the earlier
 price a later 50% markdown names.
 
@@ -532,7 +532,7 @@ def shop():
 
 
 def _rows() -> dict[str, tuple[str, str, str, str]]:
-    page = (settings.BASE_DIR / "docs" / "product-pricing.md").read_text()
+    page = (settings.BASE_DIR / "docs" / "offered-prices.md").read_text()
     header = "| Case | What everybody is offered |"
     table = page.partition(header)[2].partition("\n\n")[0]
     return {

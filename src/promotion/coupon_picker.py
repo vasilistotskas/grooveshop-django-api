@@ -19,7 +19,7 @@ from promotion.engine.eligibility import (
 )
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import CartDiscountResult, EarnedPromotion
-from promotion.engine.scope import attach_category_scopes
+from promotion.engine.scope import attach_scopes
 from promotion.engine.stacking import settle, settle_codes
 from promotion.engine.teasers import bxgy_shortfall, worthless_code_reason
 from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
@@ -122,7 +122,7 @@ class CouponPickerService:
             baseline_earned, cart_items, currency, baseline
         )
 
-        attach_category_scopes([code.promotion for code in codes])
+        attach_scopes([code.promotion for code in codes])
         options = [
             cls._option(
                 code,

@@ -54,7 +54,8 @@ Everything that names a price asks the same function: the cart, the checkout quo
 order creation, the coupon picker (`src/promotion/coupon_picker.py`), a teaser
 before it is shown (`PromotionEngine._teaser_holds`), the checkout offer and the
 delivery estimate (`evaluate_single_unit`), and the price records of a product
-(`single_unit_discount`).
+(`single_unit_discount` for the price of its page, `lowest_single_unit_discount`
+for the lowest one everybody is offered, a published code included).
 
 Splitting amounts given once for the lowest total is a knapsack problem.
 `lines.py` improves the split one line at a time from a few starts, so its cost is

@@ -11,7 +11,7 @@ from django.utils import timezone
 from core.utils.email import fold_mailbox
 from order.closed_unpaid import closed_unpaid_q
 from order.models.order import Order
-from promotion.engine.scope import attach_category_scopes, matching_items
+from promotion.engine.scope import attach_scopes, matching_items
 from promotion.enum import CouponRejectionReason
 from promotion.models import (
     CartPromotionCode,
@@ -77,7 +77,7 @@ def collect_candidates(
             continue
         candidates.append((promotion, code))
 
-    attach_category_scopes([promotion for promotion, _code in candidates])
+    attach_scopes([promotion for promotion, _code in candidates])
 
     return candidates, rejected, [cc.code.code for cc in cart_codes]
 
@@ -92,7 +92,7 @@ def automatic_candidates() -> list[tuple[Promotion, PromotionCode | None]]:
         .with_scope_relations()
         .order_by("pk")
     )
-    attach_category_scopes(promotions)
+    attach_scopes(promotions)
     return [(promotion, None) for promotion in promotions]
 
 

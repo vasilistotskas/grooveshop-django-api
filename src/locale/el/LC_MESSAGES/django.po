@@ -5043,9 +5043,6 @@ msgstr "Επιβεβαίωση συνδρομής χρήστη"
 msgid "Confirm alert"
 msgstr "Επιβεβαίωση ειδοποίησης"
 
-msgid "Confirm my email"
-msgstr "Επιβεβαίωση του email μου"
-
 msgid "Confirm payment received"
 msgstr "Επιβεβαίωση λήψης πληρωμής"
 
@@ -22814,9 +22811,6 @@ msgstr "Θα αλλάξουν"
 msgid "To check"
 msgstr "Προς έλεγχο"
 
-msgid "To confirm your email address, open this link:"
-msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σας, ανοίξτε αυτόν τον σύνδεσμο:"
-
 msgid "To customers"
 msgstr "Προς τους πελάτες"
 
@@ -26924,6 +26918,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Configured"
 #~ msgstr "Διαμορφωμένο"
 
+#~ msgid "Confirm my email"
+#~ msgstr "Επιβεβαίωση του email μου"
+
 #~ msgid "Contact Numbers"
 #~ msgstr "Τηλέφωνα επικοινωνίας"
 
@@ -28424,6 +28421,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "To confirm this is correct, go to %(activate_url)s"
 #~ msgstr "Για να επιβεβαιώσετε ότι είναι σωστό, μεταβείτε στη διεύθυνση %(activate_url)s"
+
+#~ msgid "To confirm your email address, open this link:"
+#~ msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σας, ανοίξτε αυτόν τον σύνδεσμο:"
 
 #~ msgid "Topic ID is required."
 #~ msgstr "Το ID θέματος είναι υποχρεωτικό."

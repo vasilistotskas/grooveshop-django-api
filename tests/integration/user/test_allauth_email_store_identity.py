@@ -79,7 +79,6 @@ ALLAUTH_EMAIL_PREFIXES = sorted(
 # reads the keys it needs and ignores the rest.
 FLOW_CONTEXT = {
     "code": "123456",
-    "activate_url": "https://acme.example/verify-email/KEY",
     "password_reset_url": "https://acme.example/reset/KEY",
     "signup_url": "https://acme.example/signup",
     "from_email": "old@example.com",

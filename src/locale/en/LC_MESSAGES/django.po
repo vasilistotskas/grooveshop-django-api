@@ -5037,9 +5037,6 @@ msgstr "Confirm a user subscription"
 msgid "Confirm alert"
 msgstr "Confirm alert"
 
-msgid "Confirm my email"
-msgstr "Confirm my email"
-
 msgid "Confirm payment received"
 msgstr "Confirm payment received"
 
@@ -22810,9 +22807,6 @@ msgstr "To change"
 msgid "To check"
 msgstr "To check"
 
-msgid "To confirm your email address, open this link:"
-msgstr "To confirm your email address, open this link:"
-
 msgid "To customers"
 msgstr "To customers"
 
@@ -26744,6 +26738,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Component-specific configuration as JSON."
 #~ msgstr "Component-specific configuration as JSON."
 
+#~ msgid "Confirm my email"
+#~ msgstr "Confirm my email"
+
 #~ msgid "Contact Panel"
 #~ msgstr "Contact Panel"
 
@@ -27740,6 +27737,9 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "To confirm this is correct, go to %(activate_url)s"
 #~ msgstr "To confirm this is correct, go to %(activate_url)s"
+
+#~ msgid "To confirm your email address, open this link:"
+#~ msgstr "To confirm your email address, open this link:"
 
 #~ msgid "Total Posts"
 #~ msgstr "Total"

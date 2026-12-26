@@ -19,7 +19,6 @@ from uuid import UUID
 
 from django import urls
 from django.utils.translation import gettext_lazy as _
-from djangorestframework_camel_case.parser import CamelCaseJSONParser
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
@@ -45,6 +44,7 @@ from agent.models import AgentChange
 from agent.staff_auth import SCOPE_NOT_GRANTED, granted_scopes
 from agent.staff_views import StaffAgentAPIView
 from agent.throttles import StaffAgentThrottle, StaffAgentWriteThrottle
+from core.api.parsers import CamelCaseJSONParser
 from core.api.serializers import ErrorResponseSerializer
 from core.utils.tenant_urls import get_tenant_api_base_url
 from tenant import features

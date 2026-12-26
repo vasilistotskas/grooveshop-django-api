@@ -22,8 +22,8 @@ def _body(preferences: list[MarketingPreference]) -> dict:
     return {
         "types": [
             {
-                "key": preference.email_type.key,
-                "title": preference.email_type.title,
+                "key": preference.key,
+                "title": preference.title,
                 "enabled": preference.enabled,
             }
             for preference in preferences

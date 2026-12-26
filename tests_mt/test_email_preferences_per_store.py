@@ -34,7 +34,7 @@ def _cleanup(mt_tenant, mt_tenant_b):
 
 
 def _enabled(address: str) -> dict[str, bool]:
-    return {p.email_type.key: p.enabled for p in marketing_preferences(address)}
+    return {p.key: p.enabled for p in marketing_preferences(address)}
 
 
 def test_lifting_an_opt_out_in_one_store_leaves_the_other_store_opted_out(

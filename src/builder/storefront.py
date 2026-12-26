@@ -526,6 +526,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
         if declares_data and raw_limits is None:
             raise ValueError("data is declared without dataLimits")
         _check_static_types(blocks)
+        by_type = {block.type: block for block in blocks}
         # Absent from a storefront that has no anchors.
         template_defaults = {
             str(name): dict(document)
@@ -564,7 +565,9 @@ def parse_catalogue(payload: Any) -> Catalogue:
                 payload.get("templatesAnchorFirst"), anchors
             ),
             template_accepts=_parse_template_accepts(
-                payload["templateAccepts"], payload.get("templates") or ()
+                payload["templateAccepts"],
+                payload.get("templates") or (),
+                by_type.keys(),
             ),
             group_accepts=_parse_group_accepts(
                 payload.get("groupAccepts") or {}, blocks
@@ -575,7 +578,7 @@ def parse_catalogue(payload: Any) -> Catalogue:
                 else None
             ),
             payload=dict(payload),
-            _index={block.type: block for block in blocks},
+            _index=by_type,
         )
     except (
         KeyError,
@@ -677,13 +680,28 @@ def _parse_anchor_first(
 
 
 def _parse_template_accepts(
-    raw: dict[str, Any], templates: Collection[str]
+    raw: dict[str, Any],
+    templates: Collection[str],
+    block_types: Collection[str],
 ) -> dict[str, frozenset[str]]:
-    """``templateAccepts``. A page the catalogue does not have is a misspelt
-    one, whose real page would take any section, so it is refused."""
+    """``templateAccepts``. A page or a block the catalogue does not have is a
+    misspelt name, so it is refused."""
+    if not isinstance(raw, dict):
+        raise TypeError("templateAccepts must be a mapping")
     if unknown := sorted(raw.keys() - set(templates)):
         raise ValueError(f"templateAccepts lists unknown pages {unknown}")
-    return {name: frozenset(types) for name, types in raw.items()}
+    known = set(block_types)
+    accepted: dict[str, frozenset[str]] = {}
+    for name, types in raw.items():
+        if not isinstance(types, list):
+            raise TypeError(f"templateAccepts[{name!r}] must be a list")
+        items = frozenset(str(t) for t in types)
+        if missing := sorted(items - known):
+            raise ValueError(
+                f"templateAccepts[{name!r}] lists unknown blocks {missing}"
+            )
+        accepted[str(name)] = items
+    return accepted
 
 
 def _check_static_types(blocks: tuple[BlockDefinition, ...]) -> None:

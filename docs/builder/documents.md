@@ -198,7 +198,8 @@ The catalogue says which:
 
 A catalogue that contradicts this (two anchors on one page, a default without
 it, a page without an anchor in `templatesAnchorFirst`, a page in
-`templateAccepts` that is not in `templates`) is refused when it is read.
+`templateAccepts` that is not in `templates`, or a block name it does not have)
+is refused when it is read.
 `templateAccepts` is required, `{}` when no page is listed; the other keys are
 optional. Without `anchorOf` no page has an anchor and
 nothing below applies. Without `templatesAnchorFirst` (a storefront from before
@@ -347,10 +348,11 @@ dependency rows for them. `manage.py persist_block_upgrades --tenant <schema>`
 (or `--all-tenants`; `--dry-run` does it all and rolls it back) writes the
 upgrades into every stored draft and version, each validated against the
 store's catalogue, then rebuilds the current release's reference index; a run
-that rewrote a version does so in a new release of the same versions, which
-serves the upgraded pages at once. One document that does not pass stops its store with nothing written; a feature
-switched off does not count against a document here, nor does an unknown icon it
-held already, but a feature the platform does not know does. An older storefront leaves out a node
+that rewrote a published version does so in a new release of the same versions,
+which serves the upgraded pages at once. One document that does not pass stops
+its store with nothing written; a feature switched off does not count against a
+document here, nor does an unknown icon it held already, but a feature the
+platform does not know does. An older storefront leaves out a node
 newer than it knows, so run it once the storefront release it follows has
 proved itself: `--dry-run` first, which names each page that would gain its
 anchor (`template:contact gained contact_form@1`) and counts the nodes of each
@@ -366,7 +368,10 @@ run wrote decides their order:
 - **A run that gave pages their anchor: the older storefront first, then the
   restore.** The older one still draws these pages, but Django refuses to save
   one (`unknown_block_type`). The command refuses to restore while the
-  storefront that serves needs the anchor.
+  storefront that serves needs the anchor. A storefront that sends no
+  `templateAccepts` (up to v3.420.0) is refused by a Django release with #1411,
+  so Django goes back with it, to the last release before #1411, and then the
+  restore runs.
 
 A run that did both has no good order, so make the run each storefront release
 needs before the next one goes live.

@@ -160,7 +160,7 @@ def _meet(part: Part, everybody: list[Reader]) -> dict[str, set[str]]:
         }
     if not part.by_purchases:
         return meets
-    refused = optout.refused_without_consent(
+    refused = optout.refused_choosing_by_purchases(
         reader.address_hash for reader in everybody
     )
     chosen_from = {
@@ -329,7 +329,7 @@ def check(
     refused = _refusals(hashes.values())
     if Part.read(campaign.part).by_purchases:
         refused |= dict.fromkeys(
-            optout.refused_without_consent(hashes.values()),
+            optout.refused_choosing_by_purchases(hashes.values()),
             SkipReason.OPTED_OUT,
         )
     checked = Checked(mailable={}, skipped={})

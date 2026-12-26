@@ -286,11 +286,14 @@ def published_page(page_key: str, locale: str) -> dict[str, Any] | None:
 
 @dataclass(frozen=True, slots=True)
 class Released:
-    """A document as a release served it, and until when it was served:
-    ``None`` while the current release holds it."""
+    """A document as a release served it (resolved for one language), and
+    until when it was served: ``None`` while the current release holds it.
+    ``now`` is the document as the current release has it, as it is stored,
+    and ``None`` when it has none."""
 
     document: dict[str, Any]
     replaced_at: datetime | None
+    now: dict[str, Any] | None
 
 
 def released_document(key: str, number: int, locale: str) -> Released | None:
@@ -315,9 +318,24 @@ def released_document(key: str, number: int, locale: str) -> Released | None:
         .order_by("number")
         .first()
     )
+    now = version.data
+    if after is not None:
+        current = BuilderRelease.objects.order_by("-number")[:1]
+        now = (
+            BuilderVersion.objects.filter(
+                pk__in=[
+                    release.versions[key]
+                    for release in current
+                    if key in release.versions
+                ]
+            )
+            .values_list("data", flat=True)
+            .first()
+        )
     return Released(
         document=resolve_document(key, Source.of(version), locale),
         replaced_at=after.published_at if after is not None else None,
+        now=now,
     )
 
 

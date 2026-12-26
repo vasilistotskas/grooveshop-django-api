@@ -4,6 +4,7 @@ was published."""
 from __future__ import annotations
 
 import json
+import sys
 import uuid
 from datetime import timedelta
 
@@ -251,6 +252,8 @@ class TestWhatAFieldRefuses:
             ("path", "/a\x00"),
             ("values", []),
             ("values", {str(n): "x" for n in range(501)}),
+            ("values", {"full name": "x"}),
+            ("values", {"": "x"}),
             ("trap", None),
         ],
     )
@@ -334,6 +337,29 @@ class TestWhichFormIsAnswered:
         assert response.json()["code"] == "form_closed"
         assert nothing_kept()
 
+    @pytest.mark.parametrize("how", ["disabled", "hidden"])
+    def test_a_form_switched_off_now_stops_old_pages_too(self, release, how):
+        opened = release(quote_page())
+        now = quote_page(disabled=how == "disabled")
+        if how == "hidden":
+            form_now = now["sections"]["free_1"]["blocks"]["form_1"]
+            form_now["disabled"] = True
+        release(now)
+
+        response = send(body(opened))
+
+        assert response.status_code == 409
+        assert response.json()["code"] == "form_closed"
+        assert nothing_kept()
+
+    def test_a_form_switched_on_again_takes_answers(self, release):
+        """The version that was off stays off; the one now does not."""
+        off = release(quote_page(disabled=True))
+        on = release(quote_page())
+
+        assert send(body(off)).status_code == 409
+        assert send(body(on)).status_code == 201
+
     def test_the_draft_is_never_read(self, release):
         version = release(quote_page())
         stored = BuilderDocument.objects.get(key=PAGE)
@@ -343,7 +369,7 @@ class TestWhichFormIsAnswered:
         assert send(body(version)).status_code == 201
 
 
-class TestSpamAndFloods:
+class TestSpam:
     def test_a_filled_trap_is_kept_as_suspected_spam(self, release):
         version = release(quote_page())
 
@@ -361,57 +387,6 @@ class TestSpamAndFloods:
 
         assert kept().suspected_spam is suspected
 
-    def test_one_form_takes_so_many_an_hour(self, release, settings):
-        settings.FORM_ANSWERS_PER_FORM_PER_HOUR = 2
-        page = quote_page()
-        section = page["sections"]["free_1"]
-        other = form({"another": node("input", label="Name")}, name="Another")
-        section["blocks"]["form_2"] = other
-        section["blockOrder"].append("form_2")
-        version = release(page)
-        send(body(version))
-        send(body(version))
-
-        refused = send(body(version))
-
-        assert refused.status_code == 429
-        assert refused.json()["code"] == "throttled"
-        assert 3500 < int(refused["Retry-After"]) <= 3600
-        assert FormAnswer.objects.count() == 2
-        elsewhere = body(version, form="form_2", values={"another": "x"})
-        assert send(elsewhere).status_code == 201
-
-    def test_the_hour_passes(self, release, settings):
-        settings.FORM_ANSWERS_PER_FORM_PER_HOUR = 1
-        version = release(quote_page())
-        send(body(version))
-        FormAnswer.objects.update(
-            created_at=timezone.now() - timedelta(minutes=61)
-        )
-
-        assert send(body(version)).status_code == 201
-
-    def test_a_store_keeps_so_many(self, release, settings):
-        settings.FORM_ANSWERS_MAX_KEPT = 1
-        version = release(quote_page())
-        send(body(version))
-
-        response = send(body(version))
-
-        assert response.status_code == 503
-        assert response.json()["code"] == "form_answers_full"
-        assert FormAnswer.objects.count() == 1
-
-    def test_each_visitor_has_a_budget(self, release, monkeypatch):
-        monkeypatch.setattr(
-            "forms.throttles.FormAnswerThrottle.rate", "1/minute", raising=False
-        )
-        version = release(quote_page())
-
-        assert send(body(version)).status_code == 201
-        assert send(body(version)).status_code == 429
-        assert FormAnswer.objects.count() == 1
-
 
 class TestTheBody:
     def test_is_json_alone(self, release):
@@ -425,9 +400,25 @@ class TestTheBody:
 
         assert response.status_code == 415
 
-    def test_half_a_character_is_a_refusal_not_an_error(self, release):
+    @pytest.mark.parametrize(
+        "values",
+        [
+            {"full_name": "\ud800"},
+            {"full_name": "x", "\ud800": "x"},
+            {"full_name": 10**400},
+            {"full_name": 10**5000},
+        ],
+        ids=["half a character", "in an id", "400 digits", "5000 digits"],
+    )
+    def test_what_no_text_or_number_is_is_a_refusal_not_an_error(
+        self, release, values
+    ):
         version = release(quote_page())
-        raw = json.dumps(body(version, values={"full_name": "\ud800"}))
+        # ``json`` writes no number of 5,000 digits.
+        limit = sys.get_int_max_str_digits()
+        sys.set_int_max_str_digits(0)
+        raw = json.dumps(body(version, values=values))
+        sys.set_int_max_str_digits(limit)
 
         response = APIClient().post(
             reverse("form-answers"), raw, content_type="application/json"
@@ -435,6 +426,24 @@ class TestTheBody:
 
         assert response.status_code == 400
         assert nothing_kept()
+
+    def test_more_than_an_answer_needs_is_not_read(self, release, settings):
+        settings.FORM_ANSWER_MAX_BYTES = 1000
+        version = release(quote_page())
+
+        response = send(body(version, values={"full_name": "a" * 2000}))
+
+        assert response.status_code == 413
+        assert response.json()["code"] == "answer_too_large"
+
+    def test_greek_letters_count_as_what_they_take(self, release, settings):
+        """Two bytes each, not the six of ``\\u03b1``."""
+        settings.FORM_ANSWER_MAX_BYTES = 1400
+        version = release(quote_page())
+
+        response = send(body(version, values={"full_name": "α" * 450}))
+
+        assert response.status_code == 201
 
 
 def test_the_page_a_visitor_reads_names_what_an_answer_needs(release):

@@ -1,3 +1,4 @@
+import re
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
@@ -90,6 +91,11 @@ class FormAnswerSerializer(serializers.Serializer):
         if len(sent) > MOST_VALUES:
             raise serializers.ValidationError(
                 _("Too many answers."), code="max_length"
+            )
+        # A refusal names a field by its id, so none is repeated that is no id.
+        if not all(re.match(_NODE_ID, field_id) for field_id in sent):
+            raise serializers.ValidationError(
+                _("Not a valid id of a field."), code="invalid"
             )
         return sent
 

@@ -14,8 +14,10 @@ staff could not read (:func:`form_issues`), and the answers themselves
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+import re
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from datetime import date
 from typing import Any
 
 from django.utils.translation import gettext as _
@@ -63,6 +65,29 @@ FIELDS = CHOICE_FIELDS | {
 #: The settings that bound an answer from both sides: with the first above the
 #: second no answer fits.
 _BOUNDS = (("min", "max"), ("minlength", "maxlength"), ("minValue", "maxValue"))
+
+
+_HOUR_AND_MINUTE = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
+
+
+def _is_day(limit: Any) -> bool:
+    try:
+        return date.fromisoformat(limit).isoformat() == limit
+    except TypeError, ValueError:
+        return False
+
+
+def _is_hour_and_minute(limit: Any) -> bool:
+    return isinstance(limit, str) and bool(_HOUR_AND_MINUTE.fullmatch(limit))
+
+
+#: What the ``minValue`` and ``maxValue`` of a field have to be. A schema's
+#: pattern lets the 31st of February through.
+_LIMITS: dict[str, Callable[[Any], bool]] = {
+    "calendar": _is_day,
+    "input_date": _is_day,
+    "input_time": _is_hour_and_minute,
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,6 +228,24 @@ def find_form(document: Mapping[str, Any], form_id: str) -> Form | None:
     return None
 
 
+def is_switched_off(data: Mapping[str, Any] | None, form_id: str) -> bool:
+    """Whether document *data* (as stored) holds the form *form_id* and keeps
+    visitors from it: the form is ``disabled``, or it or what it sits in is
+    hidden. A document that no longer holds it says nothing: the form may have
+    been made anew."""
+    if data is None:
+        return False
+    pending = [(data["sections"], False)]
+    while pending:
+        nodes, hidden = pending.pop()
+        for node_id, node in nodes.items():
+            off = hidden or bool(node.get("disabled"))
+            if node_id == form_id and _type_of(node) == FORM:
+                return off or bool(node["settings"].get("disabled"))
+            pending.append((node.get("blocks") or {}, off))
+    return False
+
+
 def form_issues(data: Mapping[str, Any]) -> list[Issue]:
     """What stops the release of document *data* for the sake of its forms.
     Its default language is read: a translation that is missing falls back
@@ -225,8 +268,8 @@ def form_issues(data: Mapping[str, Any]) -> list[Issue]:
                 (*path, "settings", "purpose"),
                 "form_purpose_missing",
                 _(
-                    "Say what the answers are for: the law asks that visitors "
-                    "are told before they send them."
+                    "Say what the answers are for: the law requires visitors "
+                    "to know it before they send them."
                 ),
             )
         fields = list(_fields(form, path))
@@ -256,6 +299,17 @@ def _field_issues(field: Mapping[str, Any], path: pointers.Path, add) -> None:
             "field_label_missing",
             _("Give the field a label: an answer is read by it."),
         )
+    is_limit = _LIMITS.get(field_type)
+    if is_limit is not None:
+        for name in ("minValue", "maxValue"):
+            if (limit := settings.get(name)) is not None and not is_limit(
+                limit
+            ):
+                add(
+                    (*path, "settings", name),
+                    "field_limit_invalid",
+                    _("This is no date or time a visitor could choose."),
+                )
     for lowest, highest in _BOUNDS:
         low, high = settings.get(lowest), settings.get(highest)
         if low is not None and high is not None and low > high:

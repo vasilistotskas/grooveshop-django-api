@@ -12826,6 +12826,9 @@ msgstr "Δεν είναι έγκυρη αναφορά τύπου %(kind)s."
 msgid "Not a valid document key."
 msgstr "Δεν είναι έγκυρο κλειδί εγγράφου."
 
+msgid "Not a valid id of a field."
+msgstr "Μη έγκυρο αναγνωριστικό πεδίου."
+
 msgid "Not a valid id."
 msgstr "Δεν είναι έγκυρο αναγνωριστικό."
 
@@ -17370,8 +17373,8 @@ msgstr "Δηλώστε πώς επιστράφηκαν τα μετρητά (π.�
 msgid "Say how the cash was paid back: this refund returns money collected on delivery."
 msgstr "Δηλώστε πώς επιστράφηκαν τα μετρητά: αυτή η επιστροφή αφορά χρήματα που εισπράχθηκαν με αντικαταβολή."
 
-msgid "Say what the answers are for: the law asks that visitors are told before they send them."
-msgstr "Γράψτε για ποιον σκοπό ζητάτε τις απαντήσεις: ο νόμος ορίζει ότι οι επισκέπτες το μαθαίνουν πριν τις στείλουν."
+msgid "Say what the answers are for: the law requires visitors to know it before they send them."
+msgstr "Γράψτε για ποιον σκοπό ζητάτε τις απαντήσεις: ο νόμος απαιτεί να το γνωρίζουν οι επισκέπτες πριν τις στείλουν."
 
 msgid "Say whether the goods came back, so the receipt is credited"
 msgstr "Δηλώστε αν τα προϊόντα επέστρεψαν, ώστε να πιστωθεί η απόδειξη"
@@ -22519,6 +22522,9 @@ msgstr "Είναι λιγότερο από ένα τοις εκατό. Για 15
 
 msgid "This is longer than an Excel cell can hold. Change it on the product's page."
 msgstr "Είναι μεγαλύτερο από όσο χωράει ένα κελί του Excel. Αλλάξτε το στη σελίδα του προϊόντος."
+
+msgid "This is no date or time a visitor could choose."
+msgstr "Αυτή δεν είναι ημερομηνία ή ώρα που υπάρχει."
 
 msgid "This is not a list of blocks."
 msgstr "Δεν είναι λίστα τμημάτων."

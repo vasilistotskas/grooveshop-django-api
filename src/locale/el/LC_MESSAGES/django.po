@@ -10647,9 +10647,6 @@ msgstr "Αλλάζει τις τιμές που βλέπουν οι πελάτε
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "Συγκρούεται με δεδομένα που έχει ήδη το κατάστημα. Ζητήστε την ξανά."
 
-msgid "It did not go out: the system stopped before it was sent."
-msgstr "Δεν έφυγε: το σύστημα σταμάτησε πριν σταλεί."
-
 msgid "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
 msgstr "Συνεχίζει με όσους δεν την έχουν λάβει ακόμη και είναι ακόμη συνδρομητές. Κανείς δεν τη λαμβάνει δύο φορές."
 
@@ -22506,6 +22503,9 @@ msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επισ
 
 msgid "There is no picture at this address."
 msgstr "Δεν υπάρχει εικόνα σε αυτή τη διεύθυνση."
+
+msgid "There is no record that it went out."
+msgstr "Δεν υπάρχει καταγραφή ότι στάλθηκε."
 
 msgid "There is no room for more pictures now. Try the missing pictures again later."
 msgstr "Δεν υπάρχει χώρος για άλλες εικόνες τώρα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."

@@ -23,7 +23,10 @@ from order.tasks.shipping_email import send_shipping_notification_email
 from tenant.models import DeferredDispatch
 from tests.integration.order.email_again.support import (
     ADDRESS,
+    BACK,
     CARD,
+    CASH,
+    CONFIRMED,
     OTHER,
     PART_BACK,
     RECEIVED,
@@ -209,6 +212,22 @@ class TestTheOrderMovedOnBeforeTheTaskRan:
             NOT_DUE,
         ]
         assert Order.objects.get(pk=order.pk).metadata == {}
+
+    @pytest.mark.parametrize(
+        ("settlement", "type_key"), [(CARD, CONFIRMED), (CASH, RECEIVED)]
+    )
+    def test_the_line_names_the_confirmation_that_was_asked_for(
+        self, settlement, type_key
+    ):
+        order = an_order(settlement=settlement)
+        run = press_with_no_worker(order, type_key)
+        Order.objects.filter(pk=order.pk).update(
+            status=OrderStatus.CANCELED, payment_status=BACK
+        )
+
+        run()
+
+        assert [line["type"] for line in lines(order)] == [type_key, type_key]
 
     def test_a_refund_that_failed_since(self):
         order = an_order(settlement=CARD, payment=PART_BACK)

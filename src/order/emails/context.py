@@ -80,15 +80,17 @@ class OrderDispute:
 # ---------------------------------------------------------------------------
 
 
+def pays_online(order: Order) -> bool:
+    pay_way = order.pay_way
+    return bool(
+        pay_way and PaySettlement(pay_way.settlement) == PaySettlement.ONLINE
+    )
+
+
 def is_paid_online(order: Order) -> bool:
     """Whether the order's online payment has been captured: the line
     between the "payment confirmed" and the "order received" email."""
-    pay_way = order.pay_way
-    return bool(
-        pay_way
-        and PaySettlement(pay_way.settlement) == PaySettlement.ONLINE
-        and payment_went_through(order)
-    )
+    return pays_online(order) and payment_went_through(order)
 
 
 def confirmation_type(order: Order) -> str:

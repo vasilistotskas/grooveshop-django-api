@@ -342,6 +342,17 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
     }
 
 
+def _redacted_copy(value: Any, texts: list[str], *, emails: bool) -> Any:
+    """*value* without the buyer's *texts*. A note about an email
+    (``NOTE_OF_EMAIL``) has them in its text and its address alone; the rest
+    are codes the order's page reads, which a typed cancel reason can equal."""
+    if not (isinstance(value, dict) and NOTE_OF_EMAIL in value):
+        return redact(value, texts, emails=emails)
+    return value | {
+        key: redact(value[key], texts, emails=emails) for key in ("note", "to")
+    }
+
+
 def _erase_copies(values: dict[int, list[str]], *, emails: bool = False) -> int:
     """Remove the buyer's values from the free text the order's own records
     copy them into: its history (``OrderHistory``: "email sent to <their
@@ -364,7 +375,9 @@ def _erase_copies(values: dict[int, list[str]], *, emails: bool = False) -> int:
             update = {}
             for column in columns:
                 value = getattr(row, column)
-                redacted = redact(value, values[row.order_id], emails=emails)
+                redacted = _redacted_copy(
+                    value, values[row.order_id], emails=emails
+                )
                 if redacted != value:
                     update[column] = redacted
             if update:

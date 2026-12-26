@@ -10637,9 +10637,6 @@ msgstr "It changes the prices shoppers see."
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "It conflicts with data the store already holds. Ask for it again."
 
-msgid "It did not go out: the system stopped before it was sent."
-msgstr "It did not go out: the system stopped before it was sent."
-
 msgid "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
 msgstr "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
 
@@ -22501,6 +22498,9 @@ msgstr "There is no pending refund of this order to retry."
 
 msgid "There is no picture at this address."
 msgstr "There is no picture at this address."
+
+msgid "There is no record that it went out."
+msgstr "There is no record that it went out."
 
 msgid "There is no room for more pictures now. Try the missing pictures again later."
 msgstr "There is no room for more pictures now. Try the missing pictures again later."

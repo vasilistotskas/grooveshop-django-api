@@ -93,7 +93,7 @@ order's metadata, `RefundNotification.created_at`); it ends within
 `CELERY_TASK_TIME_LIMIT`, and the next one starts after the task's retry delay.
 A mark older than both together (35 minutes) names no try under way, unless its
 publish is still kept as a `DeferredDispatch`: `EmailMark.is_abandoned`. The
-dialog then says that the email did not go out, and a press takes it over.
+dialog then says that there is no record that the email went out, and a press takes it over.
 
 A copy that shows up after that all the same (a queue nobody read for hours) is
 stopped by the mark. A press's task sends only while the mark holds its own id,
@@ -101,7 +101,7 @@ so it does nothing once a later press has the email, sent it or gave it back. An
 event's task stands down while a later press has it or sent it; when that press
 gave it back, it sends the email, which nobody had got.
 
-One case reads as "did not go out" though the mail left: the mark could not be
+In one case the mail left all the same: the mark could not be
 written after the send, twice ([`email-claim.md`](email-claim.md)).
 
 The address is judged when the dialog opens, at the press and by the pipeline

@@ -73,7 +73,7 @@ def how_it_went(each: DueEmail) -> StrOrPromise:
     if each.being_sent:
         return _("On its way out now.")
     if each.abandoned:
-        return _("It did not go out: the system stopped before it was sent.")
+        return _("There is no record that it went out.")
     if each.last is not None:
         return _ENDED[each.last.status] % {
             "when": format_dt(each.last.at),

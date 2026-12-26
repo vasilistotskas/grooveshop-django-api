@@ -21,6 +21,7 @@ from order.admin.order import OrderAdmin
 from order.communications.email_claim import NOTE_OF_EMAIL
 from order.enum.status import OrderStatus
 from order.models import Order, OrderHistory
+from order.privacy import erase_orders
 from order.tasks.shipping_email import send_shipping_notification_email
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.integration.order.email_again.support import (
@@ -28,6 +29,7 @@ from tests.integration.order.email_again.support import (
     CARD,
     CORRECTED,
     STAFF,
+    TRANSPORT,
     UNPAID,
     a_receipt,
     a_shipped_order,
@@ -210,10 +212,7 @@ class TestThePage:
         with hours_later(1):
             shown = _text(client.get(_url(order)))
 
-        assert (
-            "Order shipped It did not go out: the system stopped before it "
-            "was sent."
-        ) in shown
+        assert ("Order shipped There is no record that it went out.") in shown
 
     @pytest.mark.parametrize(
         ("language", "asked", "ended"),
@@ -259,3 +258,19 @@ class TestThePage:
         for line in (asked, ended):
             assert line.format(by=STAFF, to=ADDRESS, when=when) in page
         assert "Written before emails had notes" in page
+
+    def test_an_erased_orders_page_still_reads_its_email_lines(self, client):
+        """The customer's reason for canceling is the code of how the send
+        ended."""
+        order = a_shipped_order(metadata={"cancellation": {"reason": "failed"}})
+        with patch(TRANSPORT, side_effect=OSError("relay down")):
+            send_shipping_notification_email.apply(args=[order.pk], retries=3)
+
+        erase_orders([order.pk], placeholder_email="deleted@deleted.invalid")
+
+        [line] = lines(order)
+        assert (line["status"], line["to"]) == ("failed", "[deleted]")
+        assert ADDRESS not in line["note"]
+        page = client.get(reverse("admin:order_order_change", args=[order.pk]))
+        assert page.status_code == 200
+        assert "“Order shipped”: Could not be sent on " in _text(page)

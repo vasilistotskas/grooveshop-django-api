@@ -23,6 +23,7 @@ from order.emails.context import (
     STATUS_EMAIL_KEYS,
     OrderDispute,
     confirmation_type,
+    pays_online,
     suggestion_strip_of,
 )
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -71,6 +72,12 @@ def send_order_confirmation_email(
         due=due.confirmation_due,
     )
     try:
+        # What an order paid online is told, also when its payment went back
+        # before this ran and the history says that nothing was sent.
+        if pays_online(
+            Order.objects.select_related("pay_way").get(pk=order_id)
+        ):
+            claim.email_type = "order.payment_confirmed"
         if not claim.take():
             return True
 

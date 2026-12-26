@@ -6,10 +6,10 @@ what the store's own rows prove, and names what they do not:
 
 * the promotions, and since when each was offered as it is, are
   ``offer_evidence``'s;
-* the product at that time is read from its history row. A period in which it
-  or the categories above it changed, or whose recorded page price the engine
-  does not reach with the promotions known to have run, is counted as unproven
-  and left out.
+* the product at that time is read from its history row, and a period is cut
+  where it, or the categories above it, changed. A part that no row tells of,
+  or whose recorded page price the engine does not reach with the promotions
+  known to have run, is counted as unproven and left out.
 
 Only closed periods from before a product's first record are written, so a
 second run finds nothing to add. No reference is worked out again: a
@@ -134,14 +134,14 @@ def _backfill_batch(
             spell,
             offers,
             recorded_from.get(product.pk),
-            _tree_edges(product, states[product.pk], trees),
+            _edges_of(product, states[product.pk], trees),
         ):
             running = [
                 offer.promotion for offer in offers if offer.covers(start, end)
             ]
             if not running:
                 continue
-            state = _state_during(product, states[product.pk], start, end)
+            state = _state_at(product, states[product.pk], start)
             if (
                 state is None
                 or state[2] not in rates
@@ -181,10 +181,10 @@ def _pieces(
     spell: ProductPriceSpell,
     offers: Sequence[KnownOffer],
     recorded_from: datetime | None,
-    tree_edges: Collection[datetime],
+    product_edges: Collection[datetime],
 ) -> Iterator[tuple[datetime, datetime]]:
     """*spell* up to the product's first record, cut wherever the promotions
-    known to run, or the categories above the product, change."""
+    known to run, the product or the categories above it change."""
     last = max(offer.until for offer in offers)
     end = min(
         moment
@@ -195,7 +195,7 @@ def _pieces(
     if start >= end:
         return
     edges = {
-        *tree_edges,
+        *product_edges,
         *(edge for offer in offers for edge in (offer.since, offer.until)),
     }
     yield from pairwise(
@@ -203,11 +203,14 @@ def _pieces(
     )
 
 
-def _tree_edges(
+def _edges_of(
     product: Product, states: _States, trees: dict[int, datetime]
 ) -> set[datetime]:
+    """When what the engine reads of the product changed."""
     categories = {product.category_id, *(state[3] for _at, state in states)}
-    return {trees[pk] for pk in categories if pk in trees}
+    return {trees[pk] for pk in categories if pk in trees} | {
+        at for (_before, was), (at, state) in pairwise(states) if state != was
+    }
 
 
 def _tree_stood(
@@ -229,11 +232,11 @@ def _tree_stood(
     )
 
 
-def _state_during(
-    product: Product, states: _States, start: datetime, end: datetime
+def _state_at(
+    product: Product, states: _States, start: datetime
 ) -> _State | None:
-    """What the engine read of the product all through the period, or
-    ``None`` when it changed meanwhile or no row says."""
+    """What the engine read of the product from *start* on, or ``None`` when
+    no row says."""
     if not states:
         # Not saved since the oldest history the store keeps. A category that
         # was deleted emptied the product's without a row.
@@ -242,11 +245,10 @@ def _state_during(
             if product.category_id is None
             else tuple(getattr(product, name) for name in _STATE)
         )
-    before = [state for at, state in states if at <= start + SAME_SAVE]
-    if not before:
-        return None
-    meanwhile = {state for at, state in states if start < at < end}
-    return before[-1] if meanwhile <= {before[-1]} else None
+    return next(
+        (state for at, state in reversed(states) if at <= start + SAME_SAVE),
+        None,
+    )
 
 
 def _product_as(

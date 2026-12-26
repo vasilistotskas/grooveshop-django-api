@@ -91,6 +91,7 @@ class Shop:
             object_id=str(setting.pk),
             object_repr=setting.name,
             action_flag=CHANGE,
+            action_time=self.now,
         )
 
     def order(self, code: PromotionCode, **fields: Any) -> Order:
@@ -361,16 +362,34 @@ def test_leaves_out_a_page_price_the_known_promotions_do_not_give(shop):
     assert "1 left out, not proven" in out
 
 
-def test_leaves_out_a_period_in_which_the_product_changed_category(shop):
-    shop.code()
-    shop.days(5)
-    shop.save(category=ProductCategoryFactory())
+def test_a_product_moved_into_the_category_counts_from_then(shop):
+    category = ProductCategoryFactory()
+    promotion = shop.code(target_scope=TargetScope.CATEGORIES)
+    promotion.categories.set([category])
+    moved = shop.days(5)
+    shop.save(category=category)
     shop.days(5)
     shop.forgets()
 
     out = _run()
 
-    assert shop.recorded() == []
+    assert shop.recorded() == [(Decimal("9.92"), moved, shop.now)]
+    assert "0 left out" in out
+
+
+def test_leaves_out_the_time_before_the_oldest_history_row(shop):
+    shop.code()
+    saved = shop.days(5)
+    shop.save(category=ProductCategoryFactory())
+    shop.days(5)
+    shop.forgets()
+    apps.get_model("product", "HistoricalProduct").objects.filter(
+        history_date__lt=saved
+    ).delete()
+
+    out = _run()
+
+    assert shop.recorded() == [(Decimal("9.92"), saved, shop.now)]
     assert "1 left out, not proven" in out
 
 
@@ -616,8 +635,9 @@ def test_does_not_touch_a_reduction_in_force(shop):
     shop.code()
     shop.days(10)
     shop.forgets()
-    shop.save(discount_percent=Decimal(50))
-    shop.forgets()
+    # As the release before it did: it knew of no offer.
+    with patch("product.pricing.service.lower_offer", return_value=None):
+        shop.save(discount_percent=Decimal(50))
     assert shop.product.prior_price == Decimal("12.40")
 
     _run()

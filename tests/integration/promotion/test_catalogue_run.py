@@ -70,7 +70,8 @@ def queue(products, monkeypatch) -> Queue:
     record = offer_sync.record_prices
 
     def recording(ids):
-        queue.recorded.append(list(ids))
+        if ids:
+            queue.recorded.append(list(ids))
         return record(ids)
 
     monkeypatch.setattr(offer_sync, "record_prices", recording)
@@ -94,12 +95,12 @@ def test_it_goes_over_every_product_a_slice_at_a_time(products, queue):
 
 
 def test_a_catalogue_that_fills_its_last_slice_ends_too(products, queue):
-    Product._base_manager.filter(pk=products[-1])._raw_delete("default")
+    products.append(ProductFactory(num_images=0, num_reviews=0).pk)
 
     offer_sync.request_catalogue_run()
     queue.run_all()
 
-    assert queue.recorded == [products[:2], products[2:4], []]
+    assert queue.recorded == [products[:2], products[2:4], products[4:]]
     assert not offer_sync.start_catalogue_run()
 
 

@@ -114,6 +114,9 @@ def reindex_offer_on_scope_change(
     """``pk_set`` is what was added or removed: the promotions themselves
     from the reverse side (``product.promotions.add``). A clear names none,
     so from that side it is handled before, while the rows exist."""
+    if pk_set is not None and not pk_set:
+        # Everything named was there already, or was not.
+        return
     if not reverse:
         ids = [instance.pk]
     elif pk_set is not None:

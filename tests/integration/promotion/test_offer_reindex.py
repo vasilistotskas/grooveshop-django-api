@@ -741,6 +741,7 @@ class TestListsOfAPromotion:
         before = Promotion.objects.get(pk=old.pk).updated_at
 
         old.products.set(old.products.all())
+        old.products.add(*old.products.all())
 
         assert Promotion.objects.get(pk=old.pk).updated_at == before
 

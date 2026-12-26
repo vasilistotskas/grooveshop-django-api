@@ -15,28 +15,56 @@ Two offers make a product cheaper without lowering the price of its page:
   33 and 34).
 
 The page keeps the price every cart holds to, and so do the feeds, the search and
-the cart. `ProductOfferSpell` records the lower one, and **only the earlier price
-of a reduction that starts later reads it**: the lowest price of the 30 days counts
-it like the page's own (`evaluation.py: _offered_before`), and a price at or above
-it announces nothing. An episode in force keeps the reference it was given.
+the cart. `ProductOfferSpell` records the lower one, and only the earlier price of
+a reduction reads it (`src/product/pricing/evaluation.py`):
 
-What counts is `promotion.offers.OFFERS_PRICE`, live and with uses left:
+- **a reduction that starts** counts it like the page's own among the prices of the
+  30 days, and a price at or above it announces nothing (`_offered_before`);
+- **a reduction that goes deeper** keeps its first reference only while the lowest
+  price everybody could buy at has not risen since it began (`_lowest_rose`). A code
+  that ended in between is such a rise, as a higher price on the page is, so the
+  deeper reduction is a new one and counts what the code gave;
+- **a reduction that does not change** keeps the reference it was given, whatever
+  runs or ends beside it.
+
+## What counts
+
+`promotion.offers.OFFERS_PRICE`, live and with uses left:
 
 | Offer | Counts | Why |
 |---|---|---|
-| a percentage, with or without a ceiling, on products, categories or the order | yes | a price reduction of each product (section 2.2) |
+| a percentage, with or without a ceiling, on products, categories or the order | yes | a price reduction of each product (the notice, 2.2) |
 | a fixed amount off products or categories | yes | one piece bought alone costs less |
-| a fixed amount off the whole order | no | what it takes off one product depends on the rest of the cart |
+| a minimum amount or a number of pieces that one piece meets by itself | yes, for the products that meet it | it asks for nothing more |
+| any other minimum amount or number of pieces | no | an offer under a condition |
 | a limit per customer or in total | yes, while uses are left | everybody can get it |
-| a minimum amount, or from 2 pieces | no | an offer under a condition is outside the rule (the Code, par. 58) |
-| first order only | no | it picks shoppers by what they bought before (the Code, question 33) |
+| first order only | no | it picks shoppers by what they bought before |
 | a personal or a single-use code | no | it is not published |
 | buy-X-get-Y, a gift, free shipping | no | a deal on a basket |
+| a fixed amount off the whole order | no | by the decision of #1384, not by the texts: it names no product or category it makes cheaper. One piece bought alone does cost less with it |
 
-`PromotionEngine.lowest_single_unit_discount` works it out by the cart's own rules:
-a cart with one piece, with the automatic promotions alone or beside one of the
-codes, since a cart holds one. The lowest of them is recorded when it is below the
-page's price and the product is on sale.
+`PromotionEngine.lowest_single_unit_discount` works the price out by the cart's own
+rules: a cart with one piece, with the automatic promotions it earns alone or beside
+one of the codes, since a cart holds one. The engine's own `basket_refusal` says
+whether the piece earns a promotion. The lowest price is recorded when it is below
+the page's and the product is on sale.
+
+## The texts
+
+Read in full on 26 December 2026: the **notice** is the Commission's guidance on
+Article 6a of Directive 98/6/EC (2021/C 526/02), the **Code** the Greek Code of
+Conduct on announcing price reductions (ΦΕΚ Β' 1140/12.03.2025).
+
+| What rests on it | Text |
+|---|---|
+| A code everybody is shown is a price reduction | The notice, 2.3: Article 6a applies to reductions "which, even though presented as personalised, are in reality offered/announced to consumers in general", such as "discount codes to potentially all consumers visiting the brick and mortar shop or the online shop during specific periods": "'Today 20 % off when using the code XYZ'". The Code, question 34: codes «διαθέσιμων σε όλους τους καταναλωτές [...] δεν συνιστούν εξατομικευμένες μειώσεις» |
+| An amount off is one as a percentage is | The notice, 1.1: "in terms of percentage (%), e.g. '20 % off' or specific amount, e.g. 'EUR 10 off'" |
+| What was offered counts, sold or not | The Code, par. 16: «κρίσιμη είναι η χαμηλότερη τιμή που προσέφερε ο έμπορος [...] ανεξάρτητα από το αν συνήφθη σύμβαση με καταναλωτές στην τιμή αυτή» |
+| A deeper reduction after an offer that ended is a new one | The Code, par. 20: a progressive reduction is a gradual one «χωρίς διακοπές και ασφαλώς χωρίς αυξομειώσεις». The notice, 4.3: the exception "shall be interpreted narrowly" and holds only "when the price is reduced progressively, without interruptions" |
+| An unchanged one keeps its reference | The notice, 2.1: "where the price reduction lasts longer than 30 days without interruption, the 'prior' price to be indicated remains the lowest price applied during at least 30 days before the price reduction" |
+| A condition leaves an offer out | The notice, 1.1: Article 6a does not apply to "tied (conditional) offers". The Code, par. 58, by example: «Έκπτωση 20% όταν αγοράζετε 2 είδη με κόκκινο αυτοκόλλητο», «Έκπτωση 50€ με παράδοση της παλιάς σας συσκευής» |
+| A minimum one piece meets is no condition | Our reading: every example of the two texts asks for something more, a second piece, another product, an old one. This asks for nothing, and as a condition a minimum of 1.00 would switch the rule off |
+| A first order leaves it out | The Code, question 33: a reduction is personal «εφόσον υπάρχει κάποιο εμπόδιο στην πρόσβαση (barrier to entry) όλων των καταναλωτών [...] και κρίνεται ανά περίπτωση». The notice, 2.3, names one given "upon signing up to the loyalty programme" |
 
 ## The cases
 
@@ -131,26 +159,62 @@ Bitmap Heap Scan on product_product (rows=11998)
 Execution Time: 10 ms
 ```
 
-One on the whole order has a price to record for each product, so it goes over all
-of them, in the background and 500 at a time (`refresh_catalogue`): 0.4 ms a
-product, about 8 minutes for 1.2 million, with 7 queries per 500. A row each is the
+One on the whole order has a price to record for each product, so a run goes over all
+of them, in the background: @@RATE@@. A row each is the
 point of the record: `Promotion` keeps no history, so a price worked out later
 would follow today's terms, category and rules instead of what was charged. A
-second code, a personal code and one of a conditional promotion start no such run.
+second code, a personal code, one of a promotion no single piece earns, and the
+window of a promotion that lowers no price start no such run.
+
+**Every run over the whole catalogue goes one way**
+(`promotion.offer_sync.request_catalogue_run`): a promotion on the whole order, the
+nightly reconciliation, promotions switched off or on, a release that changes what a
+price counts. A store has one run at a time, under a lease in Redis. Each task
+records one slice of products by id (`CATALOGUE_SLICE`, 10,000), hands the lease to
+the next under a new token and queues it, so other tasks get their turn between two:
+
+- what is asked while a run is under way waits for its end, and all of it together
+  starts one more: the run may have passed products already;
+- of two copies of a message only the first goes on, since the other's token is
+  spent;
+- a run that was killed keeps its marks, and the window sweep starts it again once
+  its lease has ended (`CELERY_TASK_TIME_LIMIT`);
+- the sweep only asks for a run, so its cursor moves at once and the next sweep
+  asks for nothing more.
+
+**The index is told only of what moved.** A code published, withdrawn, used up, or
+whose window opens or closes changes no page: its products have a price to record,
+and only those whose page shows another one are reindexed. An automatic promotion
+also decides whether a product is on offer, so its products are reindexed, moved or
+not.
+
+**A save knows more than the last run.** A promotion is recorded seconds to five
+minutes after it starts or ends. A markdown saved in that time works out what
+everybody was offered until then from the price it replaces: a code no run had
+recorded gets a row that begins and ends at the save, which says only that it was so
+at that moment, and one that had ended is closed before it.
 
 ## The backfill
 
 Run `manage.py backfill_offered_prices --all-tenants --dry-run`,
-then without `--dry-run`, once the price run of `promotion` 0012 has gone (15
-minutes after the deploy; it records what is offered from then on). It writes only
-what the store's rows prove, for promotions that run or ended by their date in the
-last 30 days (`src/product/pricing/offer_backfill.py`):
+then without `--dry-run`, once the price run of `promotion` 0012 has gone (it is
+queued 15 minutes after the deploy, and records what is offered from then on). It
+writes only what the store's rows prove for the last 30 days, since a row is legal
+evidence (`src/product/pricing/offer_evidence.py`, `offer_backfill.py`):
 
-- a promotion counts from its last save, and one with a code from the code's too:
-  its row says nothing of the terms before. The report names each one with an
-  earlier time, and those switched off or used up since, which it cannot date;
-- the product is read from its history row, and a period is written only when the
-  promotions known to run then give the page price recorded for it. The others are
-  counted as not proven;
-- the periods end where the product's own record begins, so a second run adds
-  nothing, and a reduction in force keeps its reference.
+| What | Proven by | Otherwise |
+|---|---|---|
+| promotions were on | the admin's log of the store's switch, and the history of its plan | nothing is written, and every promotion that runs is named |
+| what a promotion offered, and to which products | its row since it was last saved. A change of one of its lists dates it too (`src/promotion/signals.py`) | it counts from then, and the report says that what came before is not recorded |
+| its code was published | the code's row since it was last saved | named: a code switched off, or no code left |
+| uses were left | a limit the uses never reached, or none made or given back in the 30 days | named |
+| the categories above a product | the last save of one of them | the period is cut there. A category that is gone proves nothing |
+| the product's own price, VAT and markdown | its history row, and the page price recorded then, which the engine has to reach with the promotions known | the period is counted as not proven |
+
+The periods end where the product's own record begins, so a second run adds nothing,
+and a reduction in force keeps its reference.
+
+**What leaves no row cannot be named:** a promotion that was deleted, a use staff
+deleted, a row changed by hand in the database, and a list of a promotion changed by
+hand before the release that dates it (the admin and the AI apps save the promotion
+first, so theirs are dated).

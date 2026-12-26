@@ -91,21 +91,21 @@ the cent.
 ## How a reduction is decided
 
 `src/product/pricing/evaluation.py` holds the rule as one pure function,
-`evaluate_reduction(spells, is_reduction, episode, now)`.
+`evaluate_reduction(spells, offers, is_reduction, episode, now)`.
 It returns the episode in force or `None`:
 
 - `is_reduction` is a markdown (`discount_percent > 0`) or an unconditional
   promotion lowering the price;
 - a new episode starts at `now`, if the product is on sale: the reference is
   the minimum price of the on-sale spells, counted back from the start until
-  they hold 30 days, and to the start of that day; none if they never do, or if the latest of them ended 30
-  days before the start or earlier; no episode if the price is not below that
-  minimum;
+  they hold 30 days, and to the start of that day, and of the offers then; none
+  if they never do, or the latest ended 30 days before the start or earlier; no
+  episode if the price is not below that minimum;
 - an episode in force holds while every change of the price **shoppers saw**
   since its start was a drop, each within 60 days of the start and not after
-  time off sale, the product was never off sale for 30 days, and the price
-  stays below the reference. Otherwise it ends and a new one is anchored. What
-  the price does while the product is off sale changes nothing: the one it
+  time off sale or after a lower offer ended, the product was never off sale for
+  30 days, and the price stays below the reference. Otherwise it ends and a new
+  one is anchored. What the price does off sale changes nothing: the one it
   returns at decides;
 - `announced_discount_percent(prior, current)` is the floor of the drop from
   the prior price.
@@ -183,8 +183,8 @@ and section 2.1 asks for the lowest price charged.
 
 An amount given once per order and a code every shopper is shown make a product
 cheaper without lowering the price of its page. `ProductOfferSpell` records that
-price, and only the earlier price of a reduction that starts later reads it. What
-counts, every case, and how it is recorded: [`offered-prices.md`](offered-prices.md).
+price, and only the earlier price of a reduction that starts, or goes deeper, later
+reads it: [`offered-prices.md`](offered-prices.md).
 
 ## Every path that moves a price
 
@@ -197,11 +197,12 @@ counts, every case, and how it is recorded: [`offered-prices.md`](offered-prices
 | A sale, a return, an order edit, an import and its undo, an AI app | each ends in a `Product.save()` of `stock` under the product's row lock, so the save path above runs: it reads the stored stock in the one query a sale makes for it (`src/product/availability.py`) and writes a record only when the stock reaches zero or leaves it, in the transaction of the stock | `src/order/inventory/stock.py`, `src/order/inventory/reservations.py`, `src/product/pricing/service.py: crosses_zero` |
 | The demo store's nightly reset, the one writer of stock through `update()` | re-records the products it restocks | `src/devtools/demo_account/reset.py: _refresh_restocked` |
 | A `Vat` rate edit | task re-prices the rate's products in batches, then reindexes them | `src/product/signals.py`, `src/product/tasks.py: sync_price_records` |
-| A code everybody may be shown published or withdrawn: saved, deleted, generated in bulk, or its uses at the limit or below it again. Only when the promotion has no other such code and lowers a price by itself (`OFFERS_PRICE`) | the same queue | `src/promotion/signals.py: reprice_on_code_save`, `src/promotion/offer_sync.py: queue_code_refresh` |
+| A code everybody may be shown published or withdrawn: saved, deleted, generated in bulk, or its uses at the limit or below it again. Only for a promotion's first or last such code | the same queue; only the products whose page moved are reindexed | `src/promotion/signals.py: reprice_on_code_save`, `src/promotion/offer_sync.py: queue_code_refresh` |
 | A promotion starting, ending or being edited, or a usage limit reached | the offer queue's drain task re-records the products in its scope before reindexing them | `src/promotion/offer_sync.py: refresh_products`, `src/promotion/signals.py` |
 | A promotion window opening or closing | the 5-minute window sweep | `src/promotion/offer_sync.py: refresh_window_changes` |
-| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | the same two tasks re-record **every** product, a batch at a time, and reindex the ones whose price moved | `src/promotion/offer_sync.py: refresh_catalogue` |
-| The nightly reconciliation | the same pass over every product, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
+| A change to a promotion on the whole order (saved, deleted, moved to products or categories, its window or its total limit passing) | a run re-records **every** product, a slice at a time, and the ones whose price moved are reindexed: one run at a time in a store ([`offered-prices.md`](offered-prices.md)) | `src/promotion/offer_sync.py: request_catalogue_run` |
+| A category moved under another, or deleted | the same queue re-records and reindexes the products of its branch, when a promotion names or leaves out a category | `src/promotion/signals.py: refresh_moved_category`, `refresh_deleted_category` |
+| The nightly reconciliation | the same run, writes only what differs | `src/product/tasks.py: reevaluate_price_episodes` |
 
 A price field, `active` or `stock` must never be changed with
 `queryset.update()` alone: it skips all of the above. The nightly sweep exists for what no

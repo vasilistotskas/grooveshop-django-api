@@ -1,0 +1,225 @@
+"""What everybody is offered is recorded in the store whose promotion it is:
+the run over every product (its lease, its slices), and the backfill with the
+switch and the plan it reads. A product of each store has the same id."""
+
+from __future__ import annotations
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+from io import StringIO
+from unittest.mock import patch
+
+import pytest
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
+from django.core.management import call_command
+from django.utils import timezone
+from django_tenants.utils import tenant_context
+from extra_settings.models import Setting
+
+from core.models import SweepCursor
+from product.factories.product import ProductFactory
+from product.models import Product, ProductOfferSpell, ProductPriceSpell
+from promotion import offer_sync
+from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.factories.promotion import (
+    PromotionCodeFactory,
+    PromotionFactory,
+)
+from promotion.models import Promotion
+from promotion.tasks import (
+    record_catalogue_prices_task,
+    reindex_offer_products_task,
+)
+from tenant.models import Tenant
+
+pytestmark = pytest.mark.django_db
+
+PK = 987_002
+
+
+@pytest.fixture
+def two_stores(mt_tenant, mt_tenant_b):
+    stores = (mt_tenant, mt_tenant_b)
+    before = {}
+    rows = Tenant.objects.filter(pk__in=[tenant.pk for tenant in stores])
+    plans = dict(rows.values_list("pk", "promotions_enabled"))
+    rows.update(promotions_enabled=True)
+    for tenant in stores:
+        tenant.refresh_from_db()
+        with tenant_context(tenant):
+            cache.clear()
+            setting = Setting.objects.get(name="PROMOTIONS_ENABLED")
+            before[tenant.schema_name] = setting.value_bool
+            setting.value_bool = True
+            setting.save()
+            ProductFactory(
+                pk=PK,
+                sku="mt-offered",
+                price=Decimal("10.00"),
+                discount_percent=Decimal(0),
+                stock=2,
+                active=True,
+                num_images=0,
+                num_reviews=0,
+            )
+    yield stores
+    for tenant in stores:
+        with tenant_context(tenant):
+            Promotion.objects.all().delete()
+            Product.objects.filter(pk=PK).delete()
+            LogEntry.objects.all().delete()
+            setting = Setting.objects.get(name="PROMOTIONS_ENABLED")
+            setting.value_bool = before[tenant.schema_name]
+            setting.save()
+            cache.clear()
+    for tenant in stores:
+        Tenant.objects.filter(pk=tenant.pk).update(
+            promotions_enabled=plans[tenant.pk]
+        )
+        tenant.refresh_from_db()
+    SweepCursor.objects.filter(
+        schema_name__in=[tenant.schema_name for tenant in stores]
+    ).delete()
+
+
+def _code() -> Promotion:
+    """The code 20% off the whole order, recorded by no run."""
+    with patch.object(reindex_offer_products_task, "apply_async"):
+        promotion = PromotionFactory(
+            trigger=PromotionTrigger.CODE,
+            target_scope=TargetScope.ORDER,
+            benefit_type=BenefitType.PERCENTAGE,
+            benefit_value=Decimal(20),
+        )
+        PromotionCodeFactory(promotion=promotion)
+    return promotion
+
+
+def _recorded(tenant) -> int:
+    with tenant_context(tenant):
+        return ProductOfferSpell.objects.count()
+
+
+def test_a_run_of_one_store_waits_for_no_other_and_touches_none(
+    two_stores, django_capture_on_commit_callbacks
+):
+    first, second = two_stores
+    published: list[tuple[str, dict]] = []
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            _code()
+
+    with patch.object(
+        record_catalogue_prices_task,
+        "apply_async",
+        side_effect=lambda args=None, kwargs=None, **options: published.append(
+            (options["headers"]["_schema_name"], kwargs)
+        ),
+    ):
+        for tenant in two_stores:
+            with tenant_context(tenant):
+                with django_capture_on_commit_callbacks(execute=True):
+                    offer_sync.request_catalogue_run()
+
+    assert [schema for schema, _kwargs in published] == [
+        first.schema_name,
+        second.schema_name,
+    ]
+    schema, kwargs = published[1]
+    # As a worker gets it, on whatever schema the last task left.
+    with tenant_context(first):
+        record_catalogue_prices_task.apply_async(
+            kwargs=kwargs, headers={"_schema_name": schema}
+        )
+    assert (_recorded(first), _recorded(second)) == (0, 1)
+
+
+def _as_offered_for_days(tenant, days: int) -> datetime:
+    """The store's product, code and switch, all as old as that."""
+    then = timezone.now() - timedelta(days=days)
+    with tenant_context(tenant):
+        promotion = _code()
+        Promotion.objects.update(created_at=then, updated_at=then)
+        promotion.codes.update(updated_at=then)
+        ProductPriceSpell.objects.update(valid_from=then)
+        Product.history.model.objects.filter(id=PK).update(history_date=then)
+        setting = Setting.objects.get(name="PROMOTIONS_ENABLED")
+        LogEntry.objects.create(
+            user_id=1,
+            content_type=ContentType.objects.get_for_model(Setting),
+            object_id=str(setting.pk),
+            object_repr=setting.name,
+            action_flag=CHANGE,
+            action_time=then,
+        )
+    return then
+
+
+@pytest.fixture
+def plan_history():
+    """The rows a store's saves left are replaced for the test."""
+
+    def write(tenant, *rows: tuple[datetime, bool]) -> None:
+        tenant.history.all().delete()
+        for at, enabled in rows:
+            tenant.promotions_enabled = enabled
+            tenant.history.model.objects.create(
+                history_date=at,
+                history_type="~",
+                **{
+                    field.attname: getattr(tenant, field.attname)
+                    for field in tenant.history.model.tracked_fields
+                },
+            )
+        tenant.refresh_from_db()
+
+    return write
+
+
+def _backfill() -> str:
+    out = StringIO()
+    call_command("backfill_offered_prices", all_tenants=True, stdout=out)
+    return out.getvalue()
+
+
+def test_the_backfill_reads_each_store_s_own_switch(two_stores, plan_history):
+    first, second = two_stores
+    for tenant in two_stores:
+        plan_history(tenant)
+    then = _as_offered_for_days(first, 10)
+    _as_offered_for_days(second, 10)
+    with tenant_context(second):
+        LogEntry.objects.all().delete()
+
+    out = _backfill()
+
+    assert (_recorded(first), _recorded(second)) == (1, 0)
+    with tenant_context(first):
+        assert ProductOfferSpell.objects.get().valid_from == then
+    assert out.count("nothing says since when they are on") >= 1
+
+
+def test_a_plan_without_promotions_proves_no_offer(two_stores, plan_history):
+    """The switch was on all along; the plan came on later, or went off and
+    came back."""
+    first, second = two_stores
+    for tenant in two_stores:
+        _as_offered_for_days(tenant, 10)
+    now = timezone.now()
+    since = now - timedelta(days=4)
+    plan_history(first, (now - timedelta(days=60), False), (since, True))
+    plan_history(
+        second,
+        (now - timedelta(days=60), True),
+        (now - timedelta(days=6), False),
+        (since, True),
+        (now - timedelta(days=1), True),
+    )
+
+    _backfill()
+
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            assert ProductOfferSpell.objects.get().valid_from == since

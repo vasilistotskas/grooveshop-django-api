@@ -821,6 +821,39 @@ def test_an_address_corrected_since_goes_from_the_orders_history(subject):
     assert named() == []
 
 
+@pytest.mark.parametrize(
+    "note",
+    [
+        "Order confirmation email sent to {} — subject: Order Received - #1",
+        "Status update email sent to {} for DELIVERED status — subject: x",
+        "Shipping confirmation email sent to {} with tracking number 1 via ACS",
+        "Refund confirmation email sent to {} (€10.00)",
+        "Receipt INV-1 emailed to {}",
+        "Credit receipt CRD-1 emailed to {}",
+    ],
+)
+def test_an_older_note_of_an_email_loses_its_address_too(subject, note):
+    """Its address is only in its text, and the order has another one now.
+    A staff member's address in another note is not the customer's."""
+    order = OrderFactory(
+        user=subject, email="alice.later@example.gr", num_order_items=0
+    )
+    OrderHistory.log_note(order, note.format("alice.first@example.gr"))
+    OrderHistory.log_note(order, "Confirmed by staff@example.com")
+
+    anonymise_and_delete_user(subject)
+
+    said = set(
+        OrderHistory.objects.filter(order=order).values_list(
+            "new_value__note", flat=True
+        )
+    )
+    assert {
+        note.format("[deleted]"),
+        "Confirmed by staff@example.com",
+    } <= said
+
+
 @pytest.mark.django_db(transaction=True)
 class TestTheTaskOutsideATransaction:
     """The worker runs the task with no transaction open, where a

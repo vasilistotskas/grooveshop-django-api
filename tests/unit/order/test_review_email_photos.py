@@ -13,6 +13,7 @@ from emails.preview import build_preview
 from emails.recipients import Recipient
 from emails.registry import registry
 from emails.render import render
+from emails.types import RenderEnv
 from order.emails.context import REVIEW_FORM_FRAGMENT
 from order.emails.customer import _review_links
 from order.enum.status import OrderStatus
@@ -132,7 +133,10 @@ def test_review_email_renders_exact_img_for_product_with_photo(email_key):
     rendered = render(
         registry.get(email_key),
         order,
-        Recipient(address=order.email, language="en"),
+        RenderEnv(
+            language="en",
+            recipient=Recipient(address=order.email, language="en"),
+        ),
     )
 
     assert _expected_img_tag(expected_url) in rendered.html
@@ -147,7 +151,10 @@ def test_review_email_renders_no_img_when_product_has_no_photo(email_key):
     rendered = render(
         registry.get(email_key),
         order,
-        Recipient(address=order.email, language="en"),
+        RenderEnv(
+            language="en",
+            recipient=Recipient(address=order.email, language="en"),
+        ),
     )
 
     assert "<img" not in rendered.html

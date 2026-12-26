@@ -183,6 +183,9 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
         OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order_id),
         email_type="order.receipt_issued",
         about=f"receipt email of order #{order_id}",
+        again=again,
+        # Judged below, with the wait for its PDF.
+        due=lambda order: True,
     )
     try:
         # Judged and taken in one step, under the order's lock, which whoever
@@ -194,6 +197,8 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
         with transaction.atomic():
             order = Order.objects.select_for_update().get(id=order_id)
             invoice = getattr(order, "invoice", None)
+            if invoice is not None:
+                claim.which = invoice.invoice_number
             # A row with no PDF is recoverable, so retry rather than give
             # up on the first look: the registration clears the PDF
             # rendered before it (it prints no MARK) until its re-render
@@ -205,7 +210,7 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
             )
             due = invoice is not None and invoice.is_deliverable()
             if not (due or waits_for_pdf):
-                claim.give_back()
+                claim.not_due()
             elif not claim.take():
                 return True
 

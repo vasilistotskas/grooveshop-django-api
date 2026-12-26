@@ -12,6 +12,7 @@ Soft-deleted orders are the subject's too, so every query here reads
 from __future__ import annotations
 
 import logging
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -36,6 +37,10 @@ from shipping.interfaces import registered_providers
 logger = logging.getLogger(__name__)
 
 PLACEHOLDER_NAME = "[deleted]"
+
+#: The address in the text of a note that an email went out, from before such
+#: a note named it apart (``NOTE_OF_EMAIL``).
+_EMAILED_TO = re.compile(r"(?:email sent|emailed) to (\S+@\S+)")
 
 
 def keeps_billing() -> Q:
@@ -320,10 +325,14 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
         order_id__in=order_ids
     ).values_list("order_id", "full_name", "email", "reason"):
         found.setdefault(order_id, []).extend((full_name, email, reason))
-    for order_id, address in OrderHistory.objects.filter(
-        order_id__in=order_ids, new_value__has_key=NOTE_OF_EMAIL
-    ).values_list("order_id", "new_value__to"):
-        found.setdefault(order_id, []).append(address)
+    for order_id, value in OrderHistory.objects.filter(
+        order_id__in=order_ids, change_type="NOTE"
+    ).values_list("order_id", "new_value"):
+        found.setdefault(order_id, []).extend(
+            [value["to"]]
+            if NOTE_OF_EMAIL in value
+            else _EMAILED_TO.findall(value["note"])
+        )
     # Sorted once over all of an order's values, longest first: a name
     # inside a statement's reason must not be cut out before the reason.
     return {

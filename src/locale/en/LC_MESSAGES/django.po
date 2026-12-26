@@ -10577,6 +10577,9 @@ msgstr "It changes the prices shoppers see."
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "It conflicts with data the store already holds. Ask for it again."
 
+msgid "It did not go out: the system stopped before it was sent."
+msgstr "It did not go out: the system stopped before it was sent."
+
 msgid "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
 msgstr "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
 
@@ -12933,6 +12936,10 @@ msgstr "Not sent in the last 30 days"
 #, python-format
 msgid "Not sent on %(when)s: %(to)s does not take email."
 msgstr "Not sent on %(when)s: %(to)s does not take email."
+
+#, python-format
+msgid "Not sent on %(when)s: the order had changed and no longer called for it."
+msgstr "Not sent on %(when)s: the order had changed and no longer called for it."
 
 #, python-format
 msgid "Not sent on %(when)s: the order had no address then."
@@ -20510,18 +20517,6 @@ msgstr "The email types the person turned back on, which this row no longer stop
 msgid "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
 msgstr "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
 
-#, python-format
-msgid "The email “%(email)s” could not be sent to %(to)s."
-msgstr "The email “%(email)s” could not be sent to %(to)s."
-
-#, python-format
-msgid "The email “%(email)s” was not sent to %(to)s: that address does not take email."
-msgstr "The email “%(email)s” was not sent to %(to)s: that address does not take email."
-
-#, python-format
-msgid "The email “%(email)s” was not sent: the order had no email address."
-msgstr "The email “%(email)s” was not sent: the order had no email address."
-
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 
@@ -26819,6 +26814,10 @@ msgstr "Small"
 #, python-format
 msgid "“%(email)s” is on its way to %(to)s. Open “Send an email again” in a while to see how it went."
 msgstr "“%(email)s” is on its way to %(to)s. Open “Send an email again” in a while to see how it went."
+
+#, python-format
+msgid "“%(email)s”: %(how)s"
+msgstr "“%(email)s”: %(how)s"
 
 #, python-format
 msgid "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."

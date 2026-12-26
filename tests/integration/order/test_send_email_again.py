@@ -39,10 +39,15 @@ One                                              one, to the address now
 A second, from the same dialog                   nothing more
 A second person's, from a dialog opened before   nothing more
 While another task sends the email               nothing
+Its task is gone for good                        one: the press takes it over
+... and the old copy shows up after all          nothing more
+... after the new send was given back: a press's nothing
+... after the new send was given back: an event's one, which nobody had got
 From a new dialog, once it was sent              one more
 The address corrected since the dialog opened    nothing
 An address that takes no email, or none          nothing, and what to do
 An order whose customer's data was erased        nothing
+The order moved on before the task ran           nothing, and a line that says so
 ===============================================  ==============================
 """
 
@@ -55,6 +60,7 @@ from html import unescape
 from unittest.mock import patch
 
 import pytest
+from celery.exceptions import Retry
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages import get_messages
 from django.core import mail
@@ -71,7 +77,7 @@ from emails.models import EmailLog, EmailSuppression, EmailSwitch
 from emails.optout import address_hash
 from emails.status import Status
 from order.admin.order import OrderAdmin
-from order.communications.email_claim import NOTE_OF_EMAIL, SENT
+from order.communications.email_claim import NOT_DUE, NOTE_OF_EMAIL, SENT
 from order.communications.send_again import (
     NotSentAgain,
     choice_of,
@@ -90,6 +96,7 @@ from order.tasks.shipping_email import send_shipping_notification_email
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.models import DeferredDispatch
 from tests.utils.concurrency import in_thread
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
@@ -98,6 +105,8 @@ ADDRESS = "wrong@example.com"
 CORRECTED = "right@example.com"
 STAFF = "staff@example.com"
 OTHER = "22222222-2222-4222-8222-222222222222"
+
+_SHIPPING = "shipping_notification_email_sent"
 
 _TRANSPORT = "emails.transport.EmailMultiAlternatives.send"
 
@@ -165,6 +174,18 @@ def _refund(order, amount="10.00"):
         order=order,
         amount=Money(amount, "EUR"),
         charge__amount=Money("50.00", "EUR"),
+    )
+
+
+def _reverse(refund):
+    """The provider reports later that *refund* failed."""
+    PaymentTransaction.objects.create(
+        order=refund.order,
+        kind=PaymentTransactionKind.REFUND_REVERSAL,
+        amount=refund.amount,
+        provider=refund.provider,
+        provider_reference=refund.provider_reference,
+        charge=refund.charge,
     )
 
 
@@ -356,15 +377,7 @@ class TestWhatAnOrderOffers:
     def test_each_refund_that_stands(self):
         order = _order(settlement=CARD, payment=PART_BACK)
         _refund(order, "10.00")
-        failed = _refund(order, "20.00")
-        PaymentTransaction.objects.create(
-            order=order,
-            kind=PaymentTransactionKind.REFUND_REVERSAL,
-            amount=failed.amount,
-            provider=failed.provider,
-            provider_reference=failed.provider_reference,
-            charge=failed.charge,
-        )
+        _reverse(_refund(order, "20.00"))
 
         assert [(each.type_key, each.about) for each in _due(order)] == [
             (CONFIRMED, ""),
@@ -448,10 +461,7 @@ class TestOnePress:
             (name, CORRECTED, None),
             (name, CORRECTED, "sent"),
         ]
-        assert _lines(order)[1]["note"] == (
-            f"{STAFF} asked for the email “Order shipped” to be sent again, "
-            f"to {CORRECTED}."
-        )
+        assert _lines(order)[1]["by"] == STAFF
         assert (
             EmailLog.objects.get(uuid=_lines(order)[2]["log"]).status
             == Status.SENT
@@ -670,6 +680,217 @@ class TestTheClaimIsTheGate:
             send_again(order.pk, choice, by=STAFF)
 
         assert _lines(order) == []
+
+
+def _hours_later(hours):
+    return patch(
+        "order.communications.email_claim.timezone.now",
+        return_value=timezone.now() + timedelta(hours=hours),
+    )
+
+
+@pytest.mark.django_db
+class TestATaskThatIsGone:
+    """Its worker could not run it, the hard limit ended it, or its publish
+    was dropped: nothing gives the mark back."""
+
+    #: The hard limit of one try and the wait for the next: 30 and 5 minutes.
+    LONGEST = timedelta(minutes=35)
+
+    @pytest.mark.parametrize(
+        ("past", "abandoned"),
+        [(timedelta(seconds=-5), False), (timedelta(seconds=5), True)],
+    )
+    @pytest.mark.parametrize("type_key", [RECEIVED, "order.refunded"])
+    def test_how_long_a_live_task_can_be_silent(
+        self, type_key, past, abandoned
+    ):
+        order = _shipped()
+        _refund(order)
+        _press_with_no_worker(order, type_key)
+        now = timezone.now()
+
+        with patch(
+            "order.communications.email_claim.timezone.now",
+            return_value=now + self.LONGEST + past,
+        ):
+            [due] = [e for e in _due(order) if e.type_key == type_key]
+
+        assert (due.abandoned, due.being_sent) == (abandoned, not abandoned)
+
+    @pytest.mark.parametrize("type_key", ["order.shipped", "order.refunded"])
+    def test_every_try_counts_anew(self, type_key):
+        order = _shipped()
+        _refund(order)
+        run = _press_with_no_worker(order, type_key)
+
+        with (
+            _hours_later(1),
+            patch(_TRANSPORT, side_effect=OSError("relay down")),
+            pytest.raises(Retry),
+        ):
+            run()
+        with _hours_later(1.5):
+            [due] = [e for e in _due(order) if e.type_key == type_key]
+
+        assert due.being_sent
+
+    def test_one_kept_while_the_broker_is_down_is_still_there(self):
+        """A press on another email keeps no other task."""
+        order = _shipped()
+        with patch("tenant.celery._broker_known_down", return_value=True):
+            send_again(order.pk, _choices(order)["order.shipped"], by=STAFF)
+        assert DeferredDispatch.objects.count() == 1
+        _press_with_no_worker(order, RECEIVED)
+
+        with _hours_later(48):
+            assert {e.type_key: e.being_sent for e in _due(order)} == {
+                RECEIVED: False,
+                "order.shipped": True,
+            }
+            DeferredDispatch.objects.all().delete()
+            assert [e.being_sent for e in _due(order)] == [False, False]
+
+    def test_a_press_takes_it_over_and_the_old_copy_stands_down(self):
+        order = _shipped()
+        old = _press_with_no_worker(order, "order.shipped")
+
+        with _hours_later(1):
+            _press(order, "order.shipped")
+        assert _sent_to() == [ADDRESS]
+
+        old()
+        assert _sent_to() == [ADDRESS]
+
+    def test_the_old_copy_stands_down_before_the_new_one_ran(self):
+        order = _shipped()
+        old = _press_with_no_worker(order, "order.shipped")
+        with _hours_later(1):
+            new = _press_with_no_worker(order, "order.shipped")
+
+        old()
+        assert _sent_to() == []
+
+        new()
+        assert _sent_to() == [ADDRESS]
+
+    def test_the_old_copy_does_not_take_what_the_new_one_gave_back(self):
+        """Nobody has the email then, and an event's task would take it: the
+        one staff asked for sends only while the mark holds its own id."""
+        order = _shipped()
+        old = _press_with_no_worker(order, "order.shipped")
+        with _hours_later(1):
+            new = _press_with_no_worker(order, "order.shipped")
+        with patch(_TRANSPORT, side_effect=OSError("relay down")):
+            new(retries=3)
+        [shipped] = [e for e in _due(order) if e.type_key == "order.shipped"]
+        assert (shipped.state, shipped.last.status) == (None, Status.FAILED)
+
+        old()
+
+        assert _sent_to() == []
+
+    def test_an_events_old_copy_sends_the_one_nobody_got(self):
+        order = _shipped()
+        [due] = [e for e in _due(order) if e.type_key == "order.shipped"]
+        with (
+            patch(_TRANSPORT, side_effect=SystemExit),
+            pytest.raises(SystemExit),
+        ):
+            due.task.apply(args=due.args, task_id=OTHER)
+        with _hours_later(1):
+            new = _press_with_no_worker(order, "order.shipped")
+        with patch(_TRANSPORT, side_effect=OSError("relay down")):
+            new(retries=3)
+
+        for _copy in range(2):
+            due.task.apply(args=due.args, task_id=OTHER)
+
+        assert _sent_to() == [ADDRESS]
+
+    def test_one_taken_by_a_release_that_wrote_no_time(self):
+        """Taking it saved the order, so it is no newer than that."""
+        order = _shipped(metadata={"shipping_notification_email_sent": OTHER})
+        for hours, being_sent in ((0.5, True), (1, False)):
+            Order.objects.filter(pk=order.pk).update(
+                updated_at=timezone.now() - timedelta(hours=hours)
+            )
+            [due] = [e for e in _due(order) if e.type_key == "order.shipped"]
+            assert due.being_sent is being_sent
+
+
+@pytest.mark.django_db
+class TestTheOrderMovedOnBeforeTheTaskRan:
+    @pytest.mark.parametrize(
+        ("make", "type_key", "change"),
+        [
+            (_order, RECEIVED, {"status": OrderStatus.CANCELED}),
+            (_shipped, "order.shipped", {"tracking_number": ""}),
+            (
+                partial(_order, OrderStatus.DELIVERED),
+                "order.delivered",
+                {"status": OrderStatus.RETURNED},
+            ),
+        ],
+    )
+    def test_nothing_goes_and_the_order_says_why(self, make, type_key, change):
+        order = make()
+        run = _press_with_no_worker(order, type_key)
+        Order.objects.filter(pk=order.pk).update(**change)
+
+        run()
+
+        assert _sent_to() == []
+        assert [line.get("status") for line in _lines(order)] == [
+            None,
+            NOT_DUE,
+        ]
+        assert Order.objects.get(pk=order.pk).metadata == {}
+
+    def test_a_refund_that_failed_since(self):
+        order = _order(settlement=CARD, payment=PART_BACK)
+        refund = _refund(order)
+        run = _press_with_no_worker(order, "order.refunded")
+        _reverse(refund)
+
+        run()
+
+        assert _sent_to() == []
+        assert _lines(order)[-1]["status"] == NOT_DUE
+
+    @pytest.mark.parametrize(
+        ("type_key", "model"),
+        [
+            ("order.receipt_issued", Invoice),
+            ("order.credit_issued", RetailCredit),
+        ],
+    )
+    def test_a_document_canceled_in_mydata_since(self, type_key, model):
+        order = _shipped()
+        _receipt(order)
+        _credit(order)
+        run = _press_with_no_worker(order, type_key)
+        model.objects.filter(order=order).update(
+            mydata_status=MyDataStatus.CANCELED
+        )
+
+        run()
+
+        assert _sent_to() == []
+        assert _lines(order)[-1]["status"] == NOT_DUE
+
+    @pytest.mark.parametrize("held", [{}, {_SHIPPING: OTHER}])
+    def test_an_events_own_email_that_waits_leaves_no_line(self, held):
+        """The shipping email is asked for before its order ships, and a retry
+        gives it back when the voucher was canceled meanwhile."""
+        order = _order(
+            tracking_number="TRK-1", shipping_carrier="ELTA", metadata=held
+        )
+
+        send_shipping_notification_email.apply(args=[order.pk], task_id=OTHER)
+
+        assert (_sent_to(), _lines(order)) == ([], [])
+        assert Order.objects.get(pk=order.pk).metadata == {}
 
 
 @pytest.mark.django_db(transaction=True)
@@ -928,12 +1149,59 @@ class TestThePage:
         assert said in _text(page)
         assert "Send again" not in _text(page)
 
-    def test_the_history_shows_what_a_note_says(self, client):
+    def test_one_whose_task_is_gone_did_not_go_out(self, client):
         order = _shipped()
-        send_again(order.pk, _choices(order)["order.shipped"], by=STAFF)
-        page = client.get(reverse("admin:order_order_change", args=[order.pk]))
+        _press_with_no_worker(order, "order.shipped")
+
+        with _hours_later(1):
+            shown = _text(client.get(_url(order)))
 
         assert (
-            f"{STAFF} asked for the email “Order shipped” to be sent again, "
-            f"to {ADDRESS}."
-        ) in _text(page)
+            "Order shipped It did not go out: the system stopped before it "
+            "was sent."
+        ) in shown
+
+    @pytest.mark.parametrize(
+        ("language", "asked", "ended"),
+        [
+            (
+                "en",
+                (
+                    "{by} asked for the email “Receipt issued: INV-1” to be sent "
+                    "again, to {to}."
+                ),
+                "“Receipt issued: INV-1”: Sent on {when} to {to}.",
+            ),
+            (
+                "el",
+                (
+                    "Ο χρήστης {by} ζήτησε να σταλεί ξανά το email «Εκδόθηκε "
+                    "απόδειξη: INV-1», στη διεύθυνση {to}."
+                ),
+                (
+                    "«Εκδόθηκε απόδειξη: INV-1»: Στάλθηκε στις {when} στη "
+                    "διεύθυνση {to}."
+                ),
+            ),
+        ],
+    )
+    def test_the_history_reads_in_the_pages_language(
+        self, client, language, asked, ended
+    ):
+        order = _shipped()
+        _receipt(order)
+        _press(order, "order.receipt_issued")
+        OrderHistory.log_note(order, "Written before emails had notes")
+        sent = OrderHistory.objects.get(
+            order=order, new_value__status=Status.SENT
+        )
+        with translation.override(language):
+            url = reverse("admin:order_order_change", args=[order.pk])
+            when = formats.date_format(
+                timezone.localtime(sent.created_at), "SHORT_DATETIME_FORMAT"
+            )
+            page = _text(client.get(url, headers={"accept-language": language}))
+
+        for line in (asked, ended):
+            assert line.format(by=STAFF, to=ADDRESS, when=when) in page
+        assert "Written before emails had notes" in page

@@ -28,8 +28,10 @@ new tracking number asks for the shipping email. Correcting the address asks for
 nothing; staff do, with "Send an email again" on the order's page
 ([`email-again.md`](email-again.md)). That is a claim of its own: the mark, sent
 or given back, goes to a new task's id under the order's lock, and is refused
-while another task holds it. A confirmation being sent again holds both its
-task's id and `confirmation_email_sent_at`, and the id counts.
+while another task holds it. A mark below that "keeps the task's id" for good is
+taken over by staff once that task can no longer be there
+([The press](email-again.md#the-press)). A confirmation being sent again holds
+both its task's id and `confirmation_email_sent_at`, and the id counts.
 
 How each send ended, sent or not, is a line in the order's history
 ([The record](email-again.md#the-record)).

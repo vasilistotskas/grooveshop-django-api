@@ -12,6 +12,7 @@ from core.retry import (
 )
 from emails.send import send_email, was_sent
 from order import confirmation_documents
+from order.communications import due
 from order.communications.email_claim import (
     ConfirmationMark,
     EmailClaim,
@@ -66,6 +67,8 @@ def send_order_confirmation_email(
         ConfirmationMark(order_id),
         email_type="order.received",
         about=f"confirmation email of order #{order_id}",
+        again=again,
+        due=due.confirmation_due,
     )
     try:
         if not claim.take():
@@ -280,12 +283,18 @@ def send_refund_confirmation_email(
         RefundMark(refund_id),
         email_type="order.refunded",
         about=f"email of refund #{refund_id}",
+        again=again,
+        due=lambda order: all(
+            due.refund_stands(each)
+            for each in order.payment_transactions.filter(pk=refund_id)
+        ),
     )
     try:
         refund = PaymentTransaction.objects.select_related(
             "order__user", "order__country", "order__region", "order__pay_way"
         ).get(pk=refund_id, kind=PaymentTransactionKind.REFUND)
         order = refund.order
+        claim.which = str(refund.amount)
         if not claim.take():
             return True
         if not claim.settle(send_email("order.refunded", refund, again=again)):
@@ -365,6 +374,8 @@ def send_order_status_update_email(
         OrderMark(status_update_reservation_key(order_id, status), pk=order_id),
         email_type=email_type,
         about=f"{status} email of order #{order_id}",
+        again=again,
+        due=lambda order: due.told_status(order) == status,
     )
     try:
         order = Order.objects.select_related(

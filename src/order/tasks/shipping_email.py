@@ -29,6 +29,11 @@ def has_tracking_to_send(order: Order) -> bool:
     )
 
 
+def shipping_email_due(order: Order) -> bool:
+    """Whether the parcel is on its way with a number to show."""
+    return order.status == OrderStatus.SHIPPED and has_tracking_to_send(order)
+
+
 def shipping_email_settled(order: Order) -> bool:
     """Whether the email went out, or was due while the store had it turned
     off. One a task is still sending, or waits to retry, is neither."""
@@ -67,9 +72,9 @@ def _taken_if_due(claim: EmailClaim, order_id: int) -> Order | None:
         # The order alone: a lock is never taken through a join
         # (``shipping.locks``).
         order = Order.objects.select_for_update().get(id=order_id)
-        if order.status == OrderStatus.SHIPPED and has_tracking_to_send(order):
+        if shipping_email_due(order):
             return order if claim.take() else None
-        claim.give_back()
+        claim.not_due()
     if order.status != OrderStatus.SHIPPED:
         logger.debug(
             "Order #%s is not SHIPPED yet — deferring shipped email", order_id
@@ -103,6 +108,8 @@ def send_shipping_notification_email(
         OrderMark(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG, pk=order_id),
         email_type="order.shipped",
         about=f"shipping email of order #{order_id}",
+        again=again,
+        due=shipping_email_due,
     )
     try:
         order = _taken_if_due(claim, order_id)

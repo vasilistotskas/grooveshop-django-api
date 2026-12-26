@@ -614,9 +614,9 @@ class TestTheReleaseBefore:
         email = _status()
         email.set_state(TASK)
 
-        [value] = Order.objects.get(pk=email.order.pk).metadata.values()
+        metadata = Order.objects.get(pk=email.order.pk).metadata
 
-        assert value == TASK
+        assert metadata["status_update_email_sent_DELIVERED"] == TASK
 
     def test_it_does_not_read_a_taken_confirmation_as_sent(self, db):
         email = _confirmation()

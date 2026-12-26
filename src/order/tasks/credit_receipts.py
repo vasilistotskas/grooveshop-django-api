@@ -25,6 +25,7 @@ from order.accounting.mydata.lookup import find_cancellation_mark
 from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
 from order.accounting.receipt_render import render_credit_pdf
+from order.communications.due import registered_credits
 from order.communications.email_claim import EmailClaim, OrderMark
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
@@ -402,12 +403,15 @@ def send_credit_email(self, credit_id: int, again: bool = False) -> bool:
         credit_email_mark(credit_id),
         email_type="order.credit_issued",
         about=f"email of credit #{credit_id}",
+        again=again,
+        due=lambda order: registered_credits().filter(pk=credit_id).exists(),
     )
     try:
         credit = RetailCredit.objects.select_related(
             "order", "order__user", "order__country", "invoice"
         ).get(pk=credit_id)
         order = credit.order
+        claim.which = credit.credit_number
         if not claim.take():
             return True
         # Rendered here, after the MARK landed, so the PDF carries it and

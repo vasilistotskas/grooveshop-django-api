@@ -768,3 +768,9 @@ div.parler-language-tabs a.deletelink::before {
 .dark .text-base-500:not([class*="dark:text-"]) {
   color: var(--color-font-subtle-dark);
 }
+
+/* A message box. What it says can hold an address or a number longer than a
+   phone is wide, and ran off its edge. */
+.rounded-default.leading-\[18px\] {
+  overflow-wrap: anywhere;
+}

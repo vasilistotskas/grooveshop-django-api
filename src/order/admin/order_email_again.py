@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import functools
 from collections.abc import Callable
+from datetime import datetime
 
 from django import forms
 from django.contrib import messages
@@ -25,11 +26,12 @@ from admin.displays import format_dt
 from admin.responses import hx_redirect
 from emails.status import Status
 from order.admin.order_helpers import OrderAdminHelpers
-from order.communications.email_claim import SENT
+from order.communications.email_claim import NOT_DUE, SENT
 from order.communications.send_again import (
     DueEmail,
     NotSentAgain,
     choice_of,
+    email_title,
     emails_due,
     send_again,
     why_none,
@@ -37,7 +39,7 @@ from order.communications.send_again import (
 from order.models.order import Order
 
 #: How the last send of an email ended, in words.
-_ENDED: dict[Status, StrOrPromise] = {
+_ENDED: dict[str, StrOrPromise] = {
     Status.QUEUED: _("Left on %(when)s for %(to)s."),
     Status.SENT: _("Sent on %(when)s to %(to)s."),
     Status.DELIVERED: _("Sent on %(when)s to %(to)s, and delivered."),
@@ -59,6 +61,10 @@ _ENDED: dict[Status, StrOrPromise] = {
     Status.SKIPPED_NO_RECIPIENT: _(
         "Not sent on %(when)s: the order had no address then."
     ),
+    NOT_DUE: _(
+        "Not sent on %(when)s: the order had changed and no longer called for "
+        "it."
+    ),
 }
 
 
@@ -66,6 +72,8 @@ def how_it_went(each: DueEmail) -> StrOrPromise:
     """What staff read of an email before they send it again."""
     if each.being_sent:
         return _("On its way out now.")
+    if each.abandoned:
+        return _("It did not go out: the system stopped before it was sent.")
     if each.last is not None:
         return _ENDED[each.last.status] % {
             "when": format_dt(each.last.at),
@@ -77,6 +85,22 @@ def how_it_went(each: DueEmail) -> StrOrPromise:
             "is no record here of when and where to."
         )
     return _("Not sent yet.")
+
+
+def history_line(value: dict[str, str], at: datetime) -> StrOrPromise:
+    """What a note about an email (``NOTE_OF_EMAIL``) says, in the language of
+    whoever reads the page."""
+    email = email_title(value["type"], value["about"])
+    if "by" in value:
+        return _(
+            "%(staff)s asked for the email “%(email)s” to be sent again, to "
+            "%(to)s."
+        ) % {"staff": value["by"], "email": email, "to": value["to"]}
+    return _("“%(email)s”: %(how)s") % {
+        "email": email,
+        "how": _ENDED[value["status"]]
+        % {"when": format_dt(at), "to": value["to"]},
+    }
 
 
 class EmailChoice(UnfoldAdminRadioSelectWidget):

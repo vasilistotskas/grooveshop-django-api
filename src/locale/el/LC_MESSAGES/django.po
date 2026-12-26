@@ -10586,6 +10586,9 @@ msgstr "Αλλάζει τις τιμές που βλέπουν οι πελάτε
 msgid "It conflicts with data the store already holds. Ask for it again."
 msgstr "Συγκρούεται με δεδομένα που έχει ήδη το κατάστημα. Ζητήστε την ξανά."
 
+msgid "It did not go out: the system stopped before it was sent."
+msgstr "Δεν έφυγε: το σύστημα σταμάτησε πριν σταλεί."
+
 msgid "It goes on with those who have not got it yet and are still subscribed. Nobody gets it twice."
 msgstr "Συνεχίζει με όσους δεν την έχουν λάβει ακόμη και είναι ακόμη συνδρομητές. Κανείς δεν τη λαμβάνει δύο φορές."
 
@@ -12941,6 +12944,10 @@ msgstr "Δεν στάλθηκε τις τελευταίες 30 ημέρες"
 #, python-format
 msgid "Not sent on %(when)s: %(to)s does not take email."
 msgstr "Δεν στάλθηκε στις %(when)s: η διεύθυνση %(to)s δεν δέχεται email."
+
+#, python-format
+msgid "Not sent on %(when)s: the order had changed and no longer called for it."
+msgstr "Δεν στάλθηκε στις %(when)s: η παραγγελία είχε αλλάξει και το email δεν χρειαζόταν πια."
 
 #, python-format
 msgid "Not sent on %(when)s: the order had no address then."
@@ -20514,18 +20521,6 @@ msgstr "Οι τύποι email που το άτομο ενεργοποίησε ξ
 msgid "The email with gift card number %(number)s did not reach its recipient, so they do not have its code."
 msgstr "Το email με τη δωροκάρτα αριθμός %(number)s δεν έφτασε στον παραλήπτη της, οπότε δεν έχει τον κωδικό της."
 
-#, python-format
-msgid "The email “%(email)s” could not be sent to %(to)s."
-msgstr "Το email «%(email)s» δεν μπόρεσε να σταλεί στη διεύθυνση %(to)s."
-
-#, python-format
-msgid "The email “%(email)s” was not sent to %(to)s: that address does not take email."
-msgstr "Το email «%(email)s» δεν στάλθηκε στη διεύθυνση %(to)s: η διεύθυνση δεν δέχεται email."
-
-#, python-format
-msgid "The email “%(email)s” was not sent: the order had no email address."
-msgstr "Το email «%(email)s» δεν στάλθηκε: η παραγγελία δεν είχε διεύθυνση email."
-
 msgid "The emails the platform itself sends: billing notices to the stores' owners, the staff password reset and the alerts to the platform's operators. All of them are required, so none can be switched off."
 msgstr "Τα email που στέλνει η ίδια η πλατφόρμα: ειδοποιήσεις χρέωσης προς τους ιδιοκτήτες των καταστημάτων, επαναφορά κωδικού του προσωπικού και ειδοποιήσεις προς τους διαχειριστές της πλατφόρμας. Όλα είναι υποχρεωτικά, οπότε κανένα δεν μπορεί να απενεργοποιηθεί."
 
@@ -26823,6 +26818,10 @@ msgstr "Μικρό"
 #, python-format
 msgid "“%(email)s” is on its way to %(to)s. Open “Send an email again” in a while to see how it went."
 msgstr "Το email «%(email)s» φεύγει για τη διεύθυνση %(to)s. Ανοίξτε σε λίγο ξανά την «Αποστολή email ξανά» για να δείτε αν έφτασε."
+
+#, python-format
+msgid "“%(email)s”: %(how)s"
+msgstr "«%(email)s»: %(how)s"
 
 #, python-format
 msgid "“%(setting)s” must be “%(test)s” or “%(real)s”. Until it is, no receipt is issued."

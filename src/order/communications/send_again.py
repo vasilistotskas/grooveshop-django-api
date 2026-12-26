@@ -16,16 +16,19 @@ from datetime import datetime
 from typing import Any
 
 from django.db import transaction
-from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
 from emails import send as email_send
 from emails import suppression
 from emails.models import EmailLog
-from emails.registry import registry
-from emails.status import Status
-from order.accounting.credit_allocation.reversals import reversed_of
+from emails.registry import registry, type_title
+from order.communications.due import (
+    confirmation_due,
+    refund_stands,
+    registered_credits,
+    told_status,
+)
 from order.communications.email_claim import (
     NOTE_OF_EMAIL,
     SENT,
@@ -37,10 +40,7 @@ from order.communications.email_claim import (
 )
 from order.emails.context import STATUS_EMAIL_KEYS, confirmation_type
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import OrderStatus, PaymentStatus
-from order.lifecycle.confirmation import payment_went_through
 from order.models import Order, OrderHistory
-from order.models.invoice import MyDataStatus
 from order.models.order import status_update_reservation_key
 from order.tasks.credit_receipts import credit_email_mark, send_credit_email
 from order.tasks.email import (
@@ -51,10 +51,9 @@ from order.tasks.email import (
 from order.tasks.receipts import INVOICE_EMAIL_SENT_FLAG, send_invoice_email
 from order.tasks.shipping_email import (
     SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
-    has_tracking_to_send,
     send_shipping_notification_email,
+    shipping_email_due,
 )
-from pay_way.enum.settlement import PaySettlement
 from tenant import celery as tenant_celery
 
 
@@ -64,9 +63,9 @@ class NotSentAgain(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Attempt:
-    """How the last send of an email ended."""
+    """How the last send of an email ended: a ``Status``, or ``NOT_DUE``."""
 
-    status: Status
+    status: str
     at: datetime
     to: str
 
@@ -86,60 +85,30 @@ class DueEmail:
     last: Attempt | None = None
     #: The id of the newest line about it in the order's history.
     line: int = 0
+    #: The task that had it is gone, and nothing will send it
+    #: (``EmailMark.is_abandoned``).
+    abandoned: bool = False
 
     @property
     def title(self) -> str:
-        title = str(registry.get(self.type_key).title)
-        return f"{title}: {self.about}" if self.about else title
+        return email_title(self.type_key, self.about)
 
     @property
     def being_sent(self) -> bool:
-        return self.state is not None and self.state is not SENT
+        return (
+            self.state is not None
+            and self.state is not SENT
+            and not self.abandoned
+        )
 
 
-def _confirmation_due(order: Order) -> bool:
-    """An order that is placed and stands. One canceled, returned or paid back
-    is not confirmed again: "we received your order, it is waiting for
-    payment" would no longer be true."""
-    if order.confirmed_at is None or order.status in (
-        OrderStatus.CANCELED,
-        OrderStatus.RETURNED,
-        OrderStatus.REFUNDED,
-    ):
-        return False
-    if (
-        order.pay_way is not None
-        and PaySettlement(order.pay_way.settlement) == PaySettlement.ONLINE
-    ):
-        return payment_went_through(order)
-    return order.payment_status not in (
-        PaymentStatus.REFUNDED,
-        PaymentStatus.CANCELED,
-    )
-
-
-def _told_status(order: Order) -> str | None:
-    """The status whose email the order makes due: the one it is in, unless it
-    got there without a word to the customer
-    (``OrderLifecycleService.suppress_customer_status_notifications``). An
-    order completed that way was told that it was delivered."""
-
-    def quiet(status: str) -> bool:
-        return bool((order.metadata or {}).get(f"suppress_status_ws_{status}"))
-
-    if order.status not in STATUS_EMAIL_KEYS:
-        return None
-    if not quiet(order.status):
-        return order.status
-    if order.status == OrderStatus.COMPLETED and not quiet(
-        OrderStatus.DELIVERED
-    ):
-        return OrderStatus.DELIVERED
-    return None
+def email_title(type_key: str, about: str) -> str:
+    title = type_title(type_key)
+    return f"{title}: {about}" if about else title
 
 
 def _due(order: Order) -> Iterator[DueEmail]:
-    if _confirmation_due(order):
+    if confirmation_due(order):
         yield DueEmail(
             confirmation_type(order),
             "",
@@ -147,7 +116,7 @@ def _due(order: Order) -> Iterator[DueEmail]:
             send_order_confirmation_email,
             (order.pk,),
         )
-    if order.status == OrderStatus.SHIPPED and has_tracking_to_send(order):
+    if shipping_email_due(order):
         yield DueEmail(
             "order.shipped",
             "",
@@ -155,7 +124,7 @@ def _due(order: Order) -> Iterator[DueEmail]:
             send_shipping_notification_email,
             (order.pk,),
         )
-    status = _told_status(order)
+    status = told_status(order)
     if status is not None:
         yield DueEmail(
             STATUS_EMAIL_KEYS[status],
@@ -178,8 +147,7 @@ def _due(order: Order) -> Iterator[DueEmail]:
     for refund in order.payment_transactions.filter(
         kind=PaymentTransactionKind.REFUND
     ).order_by("pk"):
-        # The provider reported it failed: the money never went back.
-        if reversed_of(refund):
+        if not refund_stands(refund):
             continue
         yield DueEmail(
             "order.refunded",
@@ -188,9 +156,7 @@ def _due(order: Order) -> Iterator[DueEmail]:
             send_refund_confirmation_email,
             (refund.pk,),
         )
-    for credit in order.credit_documents.filter(
-        mydata_status=MyDataStatus.CONFIRMED, mydata_mark__isnull=False
-    ).order_by("pk"):
+    for credit in registered_credits().filter(order=order).order_by("pk"):
         yield DueEmail(
             "order.credit_issued",
             credit.credit_number,
@@ -226,7 +192,7 @@ def _history(order: Order) -> tuple[dict[str, int], dict[str, Attempt]]:
     }
     return lines, {
         name: Attempt(
-            Status(reported.get(value["log"], value["status"])),
+            reported.get(value["log"], value["status"]),
             at,
             value["to"],
         )
@@ -248,6 +214,7 @@ def emails_due(order: Order) -> list[DueEmail]:
             state=each.mark.read(order),
             last=ended.get(each.mark.name),
             line=lines.get(each.mark.name, 0),
+            abandoned=each.mark.is_abandoned(order, each.task),
         )
         for each in due
     ]
@@ -298,7 +265,8 @@ def send_again(
     The mark is given to the new task here, under the order's lock and in the
     transaction that queues it. A second press finds it taken, or finds the
     line this one wrote; the task's retries and the copies of its message
-    carry its id, so they go on under the same claim.
+    carry its id, so they go on under the same claim. An abandoned mark is
+    taken over: a late copy of the task it named no longer finds its id there.
     """
     with transaction.atomic():
         # The order alone: a lock is never taken through a join
@@ -326,12 +294,15 @@ def send_again(
         chosen.mark.write(order, task_id)
         OrderHistory.log_note(
             order=order,
-            note=gettext(
-                "%(staff)s asked for the email “%(email)s” to be sent again, "
-                "to %(to)s."
-            )
-            % {"staff": by, "email": chosen.title, "to": order.email},
-            **{NOTE_OF_EMAIL: chosen.mark.name, "to": order.email},
+            note=f"{by} asked for {chosen.type_key} to be sent again to "
+            f"{order.email}",
+            **{
+                NOTE_OF_EMAIL: chosen.mark.name,
+                "type": chosen.type_key,
+                "about": chosen.about,
+                "to": order.email,
+                "by": by,
+            },
         )
         tenant_celery.dispatch_on_commit(
             chosen.task, chosen.args, {"again": True}, task_id=task_id

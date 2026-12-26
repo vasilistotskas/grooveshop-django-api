@@ -2,7 +2,8 @@
 
 Part of the order reference. [`docs/order/index.md`](index.md) lists every file
 and says which file holds each § number used here. Source:
-`src/order/communications/send_again.py` (what is due, and the press) and
+`src/order/communications/send_again.py` (what is offered, and the press),
+`src/order/communications/due.py` (what the order makes due) and
 `src/order/admin/order_email_again.py` (the dialog); every row below is a test
 in `tests/integration/order/test_send_email_again.py`.
 
@@ -55,6 +56,12 @@ document («Αντίτυπο αυτού του εγγράφου παραδίδε
 already issued. Nothing is sent to myDATA. A credit document's PDF is rendered
 for its first email only, so every later one carries the same file.
 
+A receipt goes as its stored PDF is now. "Regenerate receipt (same number)"
+renders that PDF again with the seller's and the buyer's details of today, also
+after the receipt has its MARK; the number, the issue date, the MARK and the
+amounts stay. A receipt sent again after it shows those details, not the ones of
+the first email.
+
 ## The press
 
 The claim ([`email-claim.md`](email-claim.md)) stays the only gate. Under the
@@ -67,6 +74,8 @@ its event, told only to say "again".
 | One | one, to the address the dialog showed |
 | A second from the same dialog, or a second person's from a dialog opened before | nothing: the choice names the newest line of the order's history about the email, and the first press wrote one |
 | While a task has the email: a retry that waits, a press no worker has taken | nothing: "already on its way out" |
+| The task that had it is gone (below) | one: the press takes the email over |
+| The order moved on before the task ran (canceled, its voucher canceled, the refund failed, the document canceled) | nothing, and a line in the order's history that says so |
 | A retry, or a message delivered again after a worker died | the same one, under the same id |
 | From a new dialog, once it was sent | one more |
 | The address, or what the order makes due, changed since the dialog opened | nothing |
@@ -74,8 +83,26 @@ its event, told only to say "again".
 
 A try that fails gives the mark back as any other does: the next event that
 asks, or the next press, sends. A confirmation keeps
-`confirmation_email_sent_at` throughout. An email whose task was ended by the
-hard time limit keeps its mark, and cannot be sent again from here either.
+`confirmation_email_sent_at` throughout.
+
+**A task that is gone.** The hard time limit ends a task without a word, a
+deferred publish is dropped after `DEFERRED_DISPATCH_RETENTION_DAYS`, and a
+worker of the release before this one cannot run a press. Nothing gives the mark
+back then. Each try writes the time as it takes the email (`<mark>_at` in the
+order's metadata, `RefundNotification.created_at`); it ends within
+`CELERY_TASK_TIME_LIMIT`, and the next one starts after the task's retry delay.
+A mark older than both together (35 minutes) names no try under way, unless its
+publish is still kept as a `DeferredDispatch`: `EmailMark.is_abandoned`. The
+dialog then says that the email did not go out, and a press takes it over.
+
+A copy that shows up after that all the same (a queue nobody read for hours) is
+stopped by the mark. A press's task sends only while the mark holds its own id,
+so it does nothing once a later press has the email, sent it or gave it back. An
+event's task stands down while a later press has it or sent it; when that press
+gave it back, it sends the email, which nobody had got.
+
+One case reads as "did not go out" though the mail left: the mark could not be
+written after the send, twice ([`email-claim.md`](email-claim.md)).
 
 The address is judged when the dialog opens, at the press and by the pipeline
 as it sends. A hard bounce puts it on the suppression list only where the
@@ -85,13 +112,18 @@ not be sent".
 ## The record
 
 `EmailLog` names no order, so how a send ended is a NOTE in the order's history
-whose `new_value` also holds `order_email` (`EmailMark.name`), `to`, `status`
-and `log`, the uuid of the `EmailLog` row. `EmailClaim` writes it for every
-order email under the claim, sent or not, whoever asked; a press adds a line of
-its own, with who asked and no `status`. The dialog reads the last one with a
+whose `new_value` also holds `order_email` (`EmailMark.name`), `type` and
+`about` (which email), `to`, `status` and `log`, the uuid of the `EmailLog` row.
+`EmailClaim` writes it for every order email under the claim, sent or not,
+whoever asked; a press adds a line of its own, with who asked (`by`) and no
+`status`. The order's page words both in the language it is read in
+(`order_email_again.history_line`), from these values; the text stored beside
+them is English, like every note's. The dialog reads the last one with a
 `status`, and prefers what the provider reported since on the `EmailLog` row
 while that row is kept.
 
 An email sent before these notes existed says that there is no record of when
-and where to. `to` can be an address the order no longer has, and erasing the
-customer's data looks for it (`order.privacy`).
+and where to, and its note on the order's page is the English text that was
+stored. `to` can be an address the order no longer has, and erasing the
+customer's data looks for it, in the text of the older notes too
+(`order.privacy`).

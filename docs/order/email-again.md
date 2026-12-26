@@ -5,7 +5,7 @@ and says which file holds each § number used here. Source:
 `src/order/communications/send_again.py` (what is offered, and the press),
 `src/order/communications/due.py` (what the order makes due) and
 `src/order/admin/order_email_again.py` (the dialog); every row below is a test
-in `tests/integration/order/test_send_email_again.py`.
+in `tests/integration/order/email_again/`.
 
 The order's page has "Send an email again", for whoever may change orders. It
 lists the emails the order as it is now makes due, each with when it last went,

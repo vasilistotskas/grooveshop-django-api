@@ -9640,8 +9640,8 @@ msgstr "Πόση ώρα κρατιούνται τα προϊόντα για έν
 msgid "How long the store still waits for a payment confirmation after the time to pay has ended, from 0 to 60. If a payment arrives after the cancel, you must give the money back."
 msgstr "Πόση ώρα περιμένει ακόμη το κατάστημα μια επιβεβαίωση πληρωμής αφού λήξει ο χρόνος πληρωμής, από 0 έως 60. Αν μια πληρωμή φτάσει μετά την ακύρωση, πρέπει να επιστρέψετε τα χρήματα."
 
-msgid "How long the store waits for AADE to answer, from 1 to 120. With any other number no receipt is issued."
-msgstr "Πόση ώρα περιμένει το κατάστημα απάντηση από την ΑΑΔΕ, από 1 έως 120. Με άλλον αριθμό δεν εκδίδεται καμία απόδειξη."
+msgid "How long the store waits for AADE to answer, from 1 to 120."
+msgstr "Πόση ώρα περιμένει το κατάστημα απάντηση από την ΑΑΔΕ, από 1 έως 120."
 
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"

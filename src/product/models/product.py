@@ -10,7 +10,6 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models import Avg
-from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_stubs_ext.db.models import TypedModelMeta
@@ -933,14 +932,3 @@ class Product(
     def main_image_height(self) -> int | None:
         product_image = self.main_image
         return product_image.image_height if product_image else None
-
-    @property
-    def colored_stock(self) -> SafeString:
-        if self.stock > 0:
-            return mark_safe(
-                f'<span style="color: #1bff00;">{self.stock}</span>'
-            )
-        else:
-            return mark_safe(
-                f'<span style="color: #ff0000;">{self.stock}</span>'
-            )

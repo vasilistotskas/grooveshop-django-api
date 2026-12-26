@@ -6,8 +6,6 @@ from django.contrib.auth import get_user_model
 from django.db import connection
 from django.db.models import Avg
 from django.test import TestCase
-from django.utils.html import conditional_escape
-from django.utils.safestring import mark_safe
 from djmoney.money import Money
 
 from product.enum.review import ReviewStatus
@@ -193,27 +191,6 @@ class ProductModelTestCase(TestCase):
             f"{os.path.basename(main_image.image.name)}"
         )
         self.assertEqual(self.product.main_image_path, expected_filename)
-
-    def test_colored_stock_property(self):
-        self.product.stock = 5
-        safe_stock = conditional_escape(str(self.product.stock))
-        expected_html = mark_safe(
-            f'<span style="color: #1bff00;">{safe_stock}</span>'
-        )
-        self.assertEqual(
-            self.product.colored_stock,
-            expected_html,
-        )
-
-        self.product.stock = 0
-        safe_stock = conditional_escape(str(self.product.stock))
-        expected_html = mark_safe(
-            f'<span style="color: #ff0000;">{safe_stock}</span>'
-        )
-        self.assertEqual(
-            self.product.colored_stock,
-            expected_html,
-        )
 
 
 class ProductQuerySetTestCase(TestCase):

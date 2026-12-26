@@ -3,9 +3,6 @@
 import logging
 from decimal import Decimal
 
-from django.core.cache import cache
-from django.db import transaction
-from django.utils import timezone
 from djmoney.money import Money
 
 from core import celery_app
@@ -15,6 +12,12 @@ from core.retry import (
 )
 from emails.send import send_email, was_sent
 from order import confirmation_documents
+from order.communications.email_claim import (
+    ConfirmationMark,
+    EmailClaim,
+    OrderMark,
+    RefundMark,
+)
 from order.emails.context import (
     STATUS_EMAIL_KEYS,
     OrderDispute,
@@ -25,12 +28,10 @@ from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
     OrderStatus,
 )
-from order.lifecycle.confirmation import CONFIRMATION_EMAIL_SENT_AT_KEY
 from order.models import (
     Order,
     OrderHistory,
     PaymentTransaction,
-    RefundNotification,
 )
 from order.models.order import (
     status_update_reservation_key,
@@ -44,62 +45,6 @@ from recommendation.order_email import record_impression
 logger = logging.getLogger(__name__)
 
 
-# ──────────────────────────────────────────────────────────────
-# send_order_confirmation_email idempotency
-#
-# Design: two-layer guard to survive both concurrent fires AND
-# worker OOM-kills mid-send.
-#
-# Layer 1 — permanent DB timestamp (``confirmation_email_sent_at``):
-#   Written once after a successful send. Any retry that finds this
-#   key set skips immediately without touching Redis.
-#
-# Layer 2 — Redis execution lock (``CONFIRMATION_EMAIL_LOCK_TTL`` TTL):
-#   Acquired via cache.add() (atomic "set-if-not-exists") before the
-#   send attempt. Prevents concurrent workers from both sending when
-#   the DB flag has not yet been written (the window between "lock
-#   acquired" and "DB write committed"). If the worker is OOM-killed
-#   mid-send the lock auto-expires and the next retry can claim it.
-#
-# Contrast with the old pattern (boolean flag set at reserve time):
-#   Old: flag set → worker killed → flag stays True → customer never
-#         receives confirmation.
-#   New: lock acquired → worker killed → lock expires in 60 s →
-#         next retry claims lock → send succeeds → DB flag written.
-# ──────────────────────────────────────────────────────────────
-CONFIRMATION_EMAIL_LOCK_PREFIX = "order:confirm_email_lock:"
-# TTL for the execution lock. Long enough for a slow SMTP send; short
-# enough that a dead worker's lock expires quickly so a retry can proceed.
-CONFIRMATION_EMAIL_LOCK_TTL = 90  # seconds
-
-
-def _confirmation_lock_key(order_id: int) -> str:
-    return f"{CONFIRMATION_EMAIL_LOCK_PREFIX}{order_id}"
-
-
-def _confirmation_already_sent(metadata: dict | None) -> bool:
-    """Return True if the permanent DB timestamp shows the email was sent."""
-    return bool((metadata or {}).get(CONFIRMATION_EMAIL_SENT_AT_KEY))
-
-
-def _mark_confirmation_sent(order_id: int) -> None:
-    """Write the permanent sent-at timestamp and release the Redis lock."""
-    with transaction.atomic():
-        order = Order.objects.select_for_update().filter(id=order_id).first()
-        if order is None:
-            return
-        if not order.metadata:
-            order.metadata = {}
-        order.metadata[CONFIRMATION_EMAIL_SENT_AT_KEY] = (
-            timezone.now().isoformat()
-        )
-        order.save(update_fields=["metadata"])
-    # Release the execution lock immediately after the DB commit so the
-    # next accidental duplicate call sees the DB flag instead of waiting
-    # for the TTL.
-    cache.delete(_confirmation_lock_key(order_id))
-
-
 @celery_app.task(
     name="order.tasks.send_order_confirmation_email",
     base=MonitoredTask,
@@ -108,73 +53,26 @@ def _mark_confirmation_sent(order_id: int) -> None:
     default_retry_delay=300,
 )
 def send_order_confirmation_email(self, order_id: int) -> bool:
-    """Send the order confirmation email exactly once per order.
+    """Send the order confirmation email once per order
+    (``order.communications.email_claim``).
 
-    Idempotency design (worker-kill safe):
-    - Permanent guard: ``confirmation_email_sent_at`` DB timestamp. Once
-      set, no further sends occur regardless of how many times the task
-      is called.
-    - Execution lock: Redis key with a short TTL. Prevents concurrent
-      workers from both sending while the DB flag is not yet written.
-      If the worker is OOM-killed mid-send the lock auto-expires so the
-      next retry can proceed — this is the fix for the bug where the old
-      boolean flag (set before the send) would permanently block resends
-      after a worker kill.
+    Once it went out, ``confirmation_email_sent_at`` in the order's metadata
+    says when. Nothing is written for one that did not go out.
     """
+    claim = EmailClaim(
+        self,
+        ConfirmationMark(order_id),
+        about=f"confirmation email of order #{order_id}",
+    )
     try:
-        # Fast path: check permanent DB flag before touching Redis.
-        # Use .values() to avoid triggering Order.__init__'s lazy-loading
-        # of deferred fields — .only() causes infinite recursion via the
-        # _original_tracking_number descriptor on Order.__init__.
-        meta_row = Order.objects.filter(id=order_id).values("metadata").first()
-        if meta_row is None:
-            logger.error(
-                "Could not send confirmation email - Order #%s not found",
-                order_id,
-                extra={"order_id": order_id},
-            )
-            return False
-
-        if _confirmation_already_sent(meta_row["metadata"]):
-            logger.info(
-                "Order confirmation email already sent for order #%s, skipping",
-                order_id,
-            )
+        if not claim.take():
             return True
 
-        # Try to acquire the execution lock. cache.add() is atomic:
-        # returns True only if the key did not already exist.
-        lock_key = _confirmation_lock_key(order_id)
-        lock_acquired = cache.add(lock_key, "1", CONFIRMATION_EMAIL_LOCK_TTL)
-        if not lock_acquired:
-            # Another worker is currently in the send window. Log and
-            # bail — either that worker will succeed and set the permanent
-            # flag, or it will die and the lock will expire.
-            logger.info(
-                "Order #%s confirmation email send already in progress "
-                "(execution lock held), skipping",
-                order_id,
-            )
-            return True
-
-        # We hold the lock. Fetch the full order for rendering.
         order = (
             Order.objects.select_related("user", "country", "region", "pay_way")
             .prefetch_related("pay_way__translations")
             .get(id=order_id)
         )
-
-        # Double-check permanent flag under DB read — another worker may
-        # have committed the sent_at timestamp while we were fetching.
-        if _confirmation_already_sent(order.metadata):
-            cache.delete(lock_key)
-            logger.info(
-                "Order confirmation email already sent for order #%s "
-                "(post-lock check), skipping",
-                order_id,
-            )
-            return True
-
         email_type = (
             "order.payment_confirmed"
             if is_paid_online(order)
@@ -189,26 +87,9 @@ def send_order_confirmation_email(self, order_id: int) -> bool:
             order,
             attachments=confirmation_documents.confirmation_attachments(order),
         )
-        if not was_sent(deliveries):
-            # The store's switch or a gate turned the mail off: nothing
-            # went out, so no flag is written (a later call may send) and
-            # the lock is given back.
-            cache.delete(lock_key)
-            logger.info(
-                "Order #%s confirmation email (%s) not sent: %s",
-                order_id,
-                email_type,
-                deliveries[0].status,
-                extra={"order_id": order_id, "email_type": email_type},
-            )
+        if not claim.settle(deliveries):
             return True
-        [delivery] = deliveries
-        subject = delivery.subject
-
-        # Write permanent flag + release lock atomically (DB commit, then
-        # cache.delete). From this point on every future call to this task
-        # will short-circuit on the DB flag.
-        _mark_confirmation_sent(order_id)
+        subject = deliveries[0].subject
 
         suggestion_strip = suggestion_strip_of(order)
         if suggestion_strip is not None:
@@ -254,56 +135,7 @@ def send_order_confirmation_email(self, order_id: int) -> bool:
             e,
             extra={"order_id": order_id, "error": str(e)},
         )
-
-        retry_count = self.request.retries
-        max_retries = self.max_retries
-
-        if retry_count < max_retries:
-            logger.info(
-                "Retrying send_order_confirmation_email for order #%s "
-                "(attempt %s/%s)",
-                order_id,
-                retry_count + 1,
-                max_retries + 1,
-            )
-            raise self.retry(exc=e) from e
-
-        # Permanent failure: release the lock so an admin can trigger a
-        # manual resend. The DB flag is NOT set — the email was never sent.
-        cache.delete(_confirmation_lock_key(order_id))
-        return False
-
-
-def _reserve_status_update_email(order_id: int, new_status: str) -> bool:
-    """Atomically claim the status-update-email slot for (order, status).
-
-    Returns True if this caller won the race and should proceed with the
-    send, False if another caller has already sent (or is sending) the
-    email. The reservation includes BOTH order_id AND new_status so
-    different status transitions remain independent.
-    Raises Order.DoesNotExist if the order is missing.
-    """
-    flag_key = status_update_reservation_key(order_id, new_status)
-    with transaction.atomic():
-        order = Order.objects.select_for_update().get(id=order_id)
-        if order.metadata and order.metadata.get(flag_key):
-            return False
-        if not order.metadata:
-            order.metadata = {}
-        order.metadata[flag_key] = True
-        order.save(update_fields=["metadata"])
-    return True
-
-
-def _release_status_update_email(order_id: int, new_status: str) -> None:
-    """Clear the status-update-email reservation on permanent failure."""
-    flag_key = status_update_reservation_key(order_id, new_status)
-    with transaction.atomic():
-        order = Order.objects.select_for_update().filter(id=order_id).first()
-        if order is None or not order.metadata:
-            return
-        if order.metadata.pop(flag_key, None) is not None:
-            order.save(update_fields=["metadata"])
+        return claim.failed(e)
 
 
 @celery_app.task(
@@ -415,28 +247,6 @@ def send_admin_new_order_email(self, order_id: int) -> bool:
         return False
 
 
-def _claim_refund_email(refund: PaymentTransaction) -> bool:
-    """Claim the confirmation email of *refund*, once.
-
-    Reserve-before-send: the claim is the
-    insert of a ``RefundNotification`` row, whose one-to-one on the refund
-    makes the database decide between two tasks handed the same refund (a
-    delivery repeated by the broker, a retry racing its original). Only the
-    caller whose insert won gets ``True`` and sends; the other finds the
-    row and stands down.
-    """
-    _notification, claimed = RefundNotification.objects.get_or_create(
-        refund=refund
-    )
-    return claimed
-
-
-def _release_refund_email(refund_id: int) -> None:
-    """Give the claim back once the send has permanently failed, so the
-    record does not say the customer was told when they were not."""
-    RefundNotification.objects.filter(refund_id=refund_id).delete()
-
-
 @celery_app.task(
     name="order.tasks.send_refund_confirmation_email",
     base=MonitoredTask,
@@ -452,46 +262,28 @@ def send_refund_confirmation_email(self, refund_id: int) -> bool:
     in-app refund (``RefundService.refund_order``), the staff Refund
     action, and dashboard refunds arriving as ``charge.refunded`` / Viva
     reversal webhooks. An order refunded in parts therefore sends one
-    email per part, each claimed on its own row (``_claim_refund_email``):
+    email per part, each marked on its own row (``RefundMark``):
     a task delivered twice sends once, and one refund's task cannot
     swallow another's email. A refund the ledger already holds never
     signals again, so there is no second email for the webhook that
     reports a refund this app made.
 
-    The claim is made before the send, so a worker that dies between the
-    two leaves the refund claimed and unsent: the price of never sending
-    it twice. A send that fails for good releases the claim.
-
     Sends the ``order.refunded`` email type, which renders
     ``emails/order/order_refunded.html`` (it builds on
     ``emails/base/order_status.html``'s REFUNDED branch).
     """
-    email_sent = False
+    claim = EmailClaim(
+        self, RefundMark(refund_id), about=f"email of refund #{refund_id}"
+    )
     try:
         refund = PaymentTransaction.objects.select_related(
             "order__user", "order__country", "order__region", "order__pay_way"
         ).get(pk=refund_id, kind=PaymentTransactionKind.REFUND)
         order = refund.order
-        # Every attempt claims, but only the first stands down when the
-        # claim is not won: a retry may be holding the very claim an earlier
-        # attempt of this run made.
-        claimed = _claim_refund_email(refund)
-        if not claimed and self.request.retries == 0:
-            logger.info(
-                "Refund confirmation email already claimed for refund #%s "
-                "of order #%s, skipping",
-                refund_id,
-                order.id,
-            )
+        if not claim.take():
             return True
-
-        if not was_sent(send_email("order.refunded", refund)):
-            logger.info(
-                "Refund confirmation email for refund #%s not sent: turned off",
-                refund_id,
-            )
+        if not claim.settle(send_email("order.refunded", refund)):
             return True
-        email_sent = True
 
         OrderHistory.log_note(
             order=order,
@@ -524,26 +316,7 @@ def send_refund_confirmation_email(self, refund_id: int) -> bool:
             e,
             extra={"refund_id": refund_id, "error": str(e)},
         )
-        if email_sent:
-            # The message is already with the relay. Whatever failed
-            # after it (the history note, the logging call) must not put
-            # the customer through a second refund confirmation email: a
-            # retry here would send again, up to max_retries times.
-            logger.error(
-                "refund confirmation email for refund #%s was sent but the "
-                "bookkeeping after it failed: %s",
-                refund_id,
-                e,
-                extra={"refund_id": refund_id, "error": str(e)},
-            )
-            return True
-
-        if self.request.retries < self.max_retries:
-            raise self.retry(exc=e) from e
-        # Out of attempts: give the claim back, so the refund is not
-        # recorded as told when it was not, and a later dispatch can send.
-        _release_refund_email(refund_id)
-        return False
+        return claim.failed(e)
 
 
 @celery_app.task(
@@ -558,28 +331,14 @@ def send_refund_confirmation_email(self, refund_id: int) -> bool:
 def send_order_status_update_email(
     self, order_id: int, status: OrderStatus
 ) -> bool:
-    """Send a status-update email for an order.
-
-    Idempotent via a per-(order, status) metadata reservation so concurrent
-    retries and signal re-fires cannot double-send for the same transition.
-    On permanent failure the reservation is released so an admin can
-    trigger a manual resend.
-    """
-    email_sent = False
+    """Send a status-update email for an order, once per status it reaches
+    (``order.communications.email_claim``)."""
+    claim = EmailClaim(
+        self,
+        OrderMark(status_update_reservation_key(order_id, status), pk=order_id),
+        about=f"{status} email of order #{order_id}",
+    )
     try:
-        # Only reserve on the first attempt to prevent the flag from
-        # blocking legitimate retries after a transient failure.
-        if (self.request.retries == 0) and (
-            not _reserve_status_update_email(order_id, status)
-        ):
-            logger.info(
-                "Status update email already sent (or reserved) "
-                "for order #%s status=%s, skipping",
-                order_id,
-                status,
-            )
-            return True
-
         order = Order.objects.select_related(
             "user", "country", "region", "pay_way"
         ).get(id=order_id)
@@ -605,22 +364,14 @@ def send_order_status_update_email(
         ):
             return True
 
+        if not claim.take():
+            return True
+
         email_type = STATUS_EMAIL_KEYS[status]
         deliveries = send_email(email_type, order)
-        if not was_sent(deliveries):
-            # The store switched this status mail off (delivered and
-            # completed can be): the reservation stays, so a re-fired
-            # signal does not ask again.
-            logger.info(
-                "Status update email for order #%s status=%s not sent: %s",
-                order_id,
-                status,
-                deliveries[0].status,
-            )
+        if not claim.settle(deliveries):
             return True
-        email_sent = True
-        [delivery] = deliveries
-        subject = delivery.subject
+        subject = deliveries[0].subject
 
         logger.info(
             "Order status update email sent for order #%s - Status: %s "
@@ -658,38 +409,7 @@ def send_order_status_update_email(
             f"Error sending order status update email for order #{order_id}: {e!s}",
             extra={"order_id": order_id, "status": status, "error": str(e)},
         )
-
-        if email_sent:
-            # The message is already with the relay. Whatever failed
-            # after it (the history note, the logging call) must not put
-            # the customer through a second order status update email — the
-            # reservation is only consulted on the first attempt, so a
-            # retry here would send again, up to max_retries times.
-            logger.error(
-                "order status update email for order #%s was sent but the bookkeeping "
-                "after it failed: %s",
-                order_id,
-                e,
-                extra={"order_id": order_id, "error": str(e)},
-            )
-            return True
-
-        if self.request.retries < self.max_retries:
-            logger.info(
-                f"Retrying send_order_status_update_email for order #{order_id} "
-                f"(attempt {self.request.retries + 1}/{self.max_retries + 1})"
-            )
-            raise self.retry(exc=e) from e
-
-        # Unconditionally, NOT "if this attempt reserved": the slot is
-        # claimed on attempt 0, which always retries while attempts
-        # remain, so by the time control reaches here the claim was made
-        # by an earlier attempt of this same run and a per-attempt flag
-        # is always False. Guarding on one made the release dead code and
-        # left the flag standing for a send that never happened.
-        _release_status_update_email(order_id, status)
-
-        return False
+        return claim.failed(e)
 
 
 @celery_app.task(

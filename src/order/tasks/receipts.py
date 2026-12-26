@@ -1,12 +1,8 @@
-"""The order's retail receipt: issuing it, and emailing its PDF.
-
-The email reservation (``reserve_document_email`` and its release) is
-here too: a credit document's email is reserved the same way
-(``order.tasks.credit_receipts``).
-"""
+"""The order's retail receipt: issuing it, and emailing its PDF."""
 
 import logging
 
+from celery.exceptions import Retry
 from django.db import transaction
 
 from core import celery_app
@@ -19,6 +15,7 @@ from order.accounting.receipt_rules import (
     ReceiptDeferred,
     ReceiptNotIssuable,
 )
+from order.communications.email_claim import EmailClaim, OrderMark
 from order.models import Order, OrderHistory
 from order.tasks import mydata as mydata_tasks
 from tenant import celery as tenant_celery
@@ -139,42 +136,16 @@ def generate_order_invoice(self, order_id: int) -> bool:
 INVOICE_EMAIL_SENT_FLAG = "invoice_email_sent"
 
 
-def reserve_document_email(order_id: int, flag: str) -> bool:
-    """Reserve-before-send for a retail document's email.
-
-    Returns ``True`` when this caller won the race. The flag lives
-    under ``Order.metadata`` so it survives task retries and
-    concurrent webhook bursts.
-    """
-    with transaction.atomic():
-        order = Order.objects.select_for_update().get(id=order_id)
-        if order.metadata and order.metadata.get(flag):
-            return False
-        if not order.metadata:
-            order.metadata = {}
-        order.metadata[flag] = True
-        order.save(update_fields=["metadata"])
-    return True
-
-
-def release_document_email(order_id: int, flag: str) -> None:
-    """Clear a document email's reservation on permanent failure."""
-    with transaction.atomic():
-        order = Order.objects.select_for_update().filter(id=order_id).first()
-        if order is None or not order.metadata:
-            return
-        if order.metadata.pop(flag, None) is not None:
-            order.save(update_fields=["metadata"])
-
-
-def send_document_email(document, *, is_credit: bool) -> bool:
-    """Email the document's PDF to the buyer; whether it went out."""
+def send_document_email(
+    document, *, is_credit: bool
+) -> list[email_send.Delivery]:
+    """Email the document's PDF to the buyer."""
     # ``storage.open`` works for both S3 and FileSystem — streams
     # from S3 in prod, opens the file in dev. ``.read()`` is fine
     # at these sizes (≤ ~50kB typical).
     with document.document_file.open("rb") as fh:
         pdf_bytes = fh.read()
-    deliveries = email_send.send_email(
+    return email_send.send_email(
         "order.credit_issued" if is_credit else "order.receipt_issued",
         document,
         attachments=[
@@ -185,7 +156,6 @@ def send_document_email(document, *, is_credit: bool) -> bool:
             )
         ],
     )
-    return email_send.was_sent(deliveries)
 
 
 @celery_app.task(
@@ -196,22 +166,19 @@ def send_document_email(document, *, is_credit: bool) -> bool:
     default_retry_delay=300,
 )
 def send_invoice_email(self, order_id: int) -> bool:
-    """Email the registered retail receipt's PDF to the buyer.
+    """Email the registered retail receipt's PDF to the buyer, once
+    (``order.communications.email_claim``).
 
     Chained from ``send_invoice_to_mydata`` once the MARK is persisted and
-    the PDF carries it. Idempotent via ``INVOICE_EMAIL_SENT_FLAG`` in
-    ``Order.metadata`` so a retry doesn't re-send. Released on permanent
-    failure so an admin can resend manually.
+    the PDF carries it.
     """
-    email_sent = False
+    claim = EmailClaim(
+        self,
+        OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order_id),
+        about=f"receipt email of order #{order_id}",
+    )
     try:
-        if (self.request.retries == 0) and (
-            not reserve_document_email(order_id, INVOICE_EMAIL_SENT_FLAG)
-        ):
-            logger.info(
-                "Receipt email already sent for order #%s, skipping",
-                order_id,
-            )
+        if not claim.take():
             return True
 
         order = Order.objects.select_related(
@@ -228,9 +195,9 @@ def send_invoice_email(self, order_id: int) -> bool:
                     "Receipt PDF for order #%s is not ready — retrying",
                     order_id,
                 )
-                raise self.retry(countdown=self.default_retry_delay)
+                claim.retry(countdown=self.default_retry_delay)
 
-            release_document_email(order_id, INVOICE_EMAIL_SENT_FLAG)
+            claim.give_back()
             logger.error(
                 "Receipt email abandoned for order #%s — no PDF after %s "
                 "attempt(s); the receipt needs regenerating by hand",
@@ -244,8 +211,8 @@ def send_invoice_email(self, order_id: int) -> bool:
             # for its parcel (a canceled order's set aside under the
             # cancel's lock, a movement receipt before the pickup) or have
             # been canceled in myDATA since. Whoever makes it deliverable
-            # queues the email again, so the reservation goes back.
-            release_document_email(order_id, INVOICE_EMAIL_SENT_FLAG)
+            # queues the email again.
+            claim.give_back()
             logger.info(
                 "Receipt email for order #%s not sent: the receipt is not "
                 "for the customer now",
@@ -253,12 +220,8 @@ def send_invoice_email(self, order_id: int) -> bool:
             )
             return False
 
-        if not send_document_email(invoice, is_credit=False):
-            logger.info(
-                "Receipt email for order #%s not sent: turned off", order_id
-            )
+        if not claim.settle(send_document_email(invoice, is_credit=False)):
             return True
-        email_sent = True
 
         logger.info(
             "Receipt email sent for order #%s (%s)",
@@ -277,34 +240,16 @@ def send_invoice_email(self, order_id: int) -> bool:
         )
         return False
 
+    except Retry:
+        raise
+
     except Exception as e:
         logger.exception(
             "Error sending receipt email for order #%s",
             order_id,
             extra={"order_id": order_id, "error": str(e)},
         )
-        if email_sent:
-            # The message is already with the relay. Whatever failed
-            # after it (the history note, the logging call) must not put
-            # the customer through a second email — the reservation is
-            # only consulted on the first attempt, so a retry here would
-            # send again, up to max_retries times.
-            logger.error(
-                "receipt email for order #%s was sent but the bookkeeping "
-                "after it failed: %s",
-                order_id,
-                e,
-                extra={"order_id": order_id, "error": str(e)},
-            )
-            return True
-
-        if self.request.retries < self.max_retries:
-            raise self.retry(exc=e) from e
-        # Unconditionally, NOT "if this attempt reserved": the slot is
-        # claimed on attempt 0, which always retries while attempts
-        # remain, so a per-attempt flag is always False by now.
-        release_document_email(order_id, INVOICE_EMAIL_SENT_FLAG)
-        return False
+        return claim.failed(e)
 
 
 def issue_receipt_for_pickup(order_id: int) -> None:

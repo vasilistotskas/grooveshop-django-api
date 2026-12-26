@@ -9,13 +9,13 @@ and says which file holds each § number used here.
 
 | Event | Email task | Trigger | Idempotency flag |
 |---|---|---|---|
-| Order confirmed (see below) | `send_order_confirmation_email` and the staff `send_admin_new_order_email` | `order_confirmed` signal (`handle_order_confirmed`) | `Order.confirmed_at`, claimed once (and `confirmation_email_sent` in the task) |
+| Order confirmed (see below) | `send_order_confirmation_email` and the staff `send_admin_new_order_email` | `order_confirmed` signal (`handle_order_confirmed`) | `Order.confirmed_at`, claimed once; `confirmation_email_task`, then `confirmation_email_sent_at` |
 | Card order created, payment still due | — | nothing until the payment settles | n/a |
 | Card payment failed | — | nothing is sent: the failure is recorded (`FAILED`, a history row) | n/a |
 | Status changed → DELIVERED / CANCELED / COMPLETED / REFUNDED / RETURNED | `send_order_status_update_email` | `order_status_changed` signal | `status_update_email_sent_<status>` |
 | Status changed → PENDING / PROCESSING | — | (internal milestones — never a customer email) | n/a |
 | Order genuinely SHIPPED (status SHIPPED **and** tracking present) | `send_shipping_notification_email` | `order_status_changed`→SHIPPED **or** `order_shipment_dispatched`, whichever completes both conditions; until then the admin says that the customer has not been told (`shipped_email_waits`: a message when the order is marked as shipped, a notice on its page) | `shipping_notification_email_sent` |
-| Refund (in-app, staff action or webhook): one per refund | `send_refund_confirmation_email(refund_id)` | `order_refunded` signal, queued on commit once per REFUND ledger row | a `RefundNotification` row per refund, inserted to claim the email before it is sent ([§7.2](refunds.md), [§7.3](payment-ledger.md)) |
+| Refund (in-app, staff action or webhook): one per refund | `send_refund_confirmation_email(refund_id)` | `order_refunded` signal, queued on commit once per REFUND ledger row | a `RefundNotification` row per refund ([§7.2](refunds.md), [§7.3](payment-ledger.md)) |
 | Retail receipt registered with myDATA | `send_invoice_email` | from `send_invoice_to_mydata`, once the MARK is persisted ([§7.4](fiscal-mydata.md)) | `invoice_email_sent` |
 | Retail credit document registered with myDATA | `send_credit_email(credit_id)` | from `send_credit_to_mydata` ([§7.4](fiscal-mydata.md)) | `credit_email_sent_<credit id>` in `Order.metadata` |
 | Withdrawal statement sent ([§7.5](withdrawal.md)) | `send_withdrawal_received_email(id)` and the staff `send_withdrawal_alert_email(id)` | `WithdrawalService.submit`, queued on commit | the task id (one `EmailLog` delivery per queued task) |
@@ -64,6 +64,10 @@ Every customer email is sent through `emails.send.send_email` and carries
 the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 (`emails.headers.build_headers`); store-staff mail carries no list headers.
 
+**Sent once, and not lost with its task**: the marks in the table's last
+column, on the order or the refund, are held through
+`order.communications.email_claim` ([`email-claim.md`](email-claim.md)).
+
 **Each order email is an `EmailType`, declared in the `order.emails`
 package** (`src/order/emails/`: `customer.py` the emails about an order,
 `ops.py` the staff's payment and refund alerts).
@@ -88,7 +92,7 @@ claims above) and the bookkeeping after a send stay in the task. A task
 returns `True`/`False` by mapping the `Delivery` explicitly
 (`emails.send.was_sent`). A mail the pipeline did not send because the store
 switched it off or a gate is closed is a deliberate no-op: the task returns
-`True`, keeps its reservation and writes no "email sent" note, except the
+`True` and writes no "email sent" note, except the
 store-staff tasks, which return `False` for a store with neither a contact
 nor an owner address.
 
@@ -240,14 +244,14 @@ parcel only becomes SHIPPED later, when the carrier reports it moving
 therefore dispatched from **two** events and self-gates on both
 conditions: `order_shipment_dispatched` (tracking lands) and the
 `order_status_changed`→SHIPPED transition. Whichever fires first finds
-the other condition unmet and returns a no-op `True` *without* reserving
-the `shipping_notification_email_sent` flag; the second one sends. A retry
-that sends nothing (canceled voucher, given up) gives the flag back. This
+the other condition unmet and returns a no-op `True` *without* taking the
+email; the second one sends. Both are judged under the order's row lock,
+which whoever writes a tracking number takes; a retry that finds them unmet
+(canceled voucher) gives the email back. This
 also covers the admin who attaches tracking after flipping to SHIPPED
 (or vice-versa). PROCESSING is never a customer email/toast — the
 order-received (offline) / payment-confirmed (online) notification
-already says "we're preparing your order". So placing a COD order sends
-only the confirmation, never "processing" or a premature "shipped".
+already says "we're preparing your order".
 
 ### 6.2 Locale handling
 
@@ -305,8 +309,8 @@ emails / toasts within ms:
 
 `OrderLifecycleService.suppress_customer_status_notifications(order, status)`
 pre-stamps two metadata flags:
-- `status_update_email_sent_<status>` — short-circuits the email task's
-  `_reserve_status_update_email`.
+- `status_update_email_sent_<status>` — the email's mark, set to sent, so its
+  task sends nothing.
 - `suppress_status_ws_<status>` — read by `handle_order_status_changed` to skip
   `notify_order_status_changed_live.delay`.
 

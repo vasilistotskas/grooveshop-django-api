@@ -17501,6 +17501,9 @@ msgctxt "part of a campaign's page"
 msgid "Sending"
 msgstr "Sending"
 
+msgid "Sending task"
+msgstr "Sending task"
+
 msgid "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 msgstr "Sends a test email to each address your store's alerts go to that is not suppressed, through the same path as your alerts. If the mail server refuses an address, it is suppressed and the platform is told. It counts as one of your test emails for the hour."
 
@@ -20428,6 +20431,9 @@ msgstr "The id of the showing the event was recorded under."
 
 msgid "The id of the tag to rename."
 msgstr "The id of the tag to rename."
+
+msgid "The id of the task that is sending the email. Empty when no task is."
+msgstr "The id of the task that is sending the email. Empty when no task is."
 
 msgid "The id the provider returned. Empty over SMTP, which returns none."
 msgstr "The id the provider returned. Empty over SMTP, which returns none."

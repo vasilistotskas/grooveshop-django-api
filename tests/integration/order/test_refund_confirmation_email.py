@@ -3,8 +3,9 @@ atomically before it is sent.
 
 It used to compare a count of refunds with a count of emails sent and mark
 the whole count after one send, so two workers could both send, and one
-task could swallow another refund's email. The claim is now the insert of a
-``RefundNotification`` row, unique per refund.
+task could swallow another refund's email. The claim is now a
+``RefundNotification`` row, unique per refund. What it shares with the other
+order emails is in ``test_email_claim.py``.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from celery.exceptions import Retry
 from django.core import mail
 from django.db import IntegrityError, connection, transaction
 from django.template.loader import render_to_string
@@ -26,10 +28,7 @@ from order.factories import OrderFactory, PaymentTransactionFactory
 from order.models import OrderHistory, PaymentTransaction, RefundNotification
 from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
-from order.tasks.email import (
-    _claim_refund_email,
-    send_refund_confirmation_email,
-)
+from order.tasks.email import send_refund_confirmation_email
 from pay_way.factories import PayWayFactory
 from tests.utils.stripe_refunds import FakeStripeRefunds
 
@@ -167,10 +166,9 @@ class TestAFailedSend:
                 "emails.transport.EmailMultiAlternatives.send",
                 side_effect=OSError("relay down"),
             ),
-            # Called directly, a task's retry re-raises the failure.
-            pytest.raises(OSError),
+            pytest.raises(Retry),
         ):
-            send_refund_confirmation_email(refund.pk)
+            send_refund_confirmation_email.apply(args=[refund.pk], throw=True)
         assert _claimed(refund)
 
         assert send_refund_confirmation_email(refund.pk) is True
@@ -211,23 +209,7 @@ class TestAFailedSend:
 
 
 class TestTheClaim:
-    def test_the_first_caller_wins_and_the_next_does_not(self):
-        refund = _refund(_order(), "30.00", "re_1")
-
-        assert _claim_refund_email(refund) is True
-        assert _claim_refund_email(refund) is False
-
-    def test_a_claim_is_per_refund(self):
-        order = _order()
-        first = _refund(order, "30.00", "re_1")
-        second = _refund(order, "20.00", "re_2")
-
-        assert _claim_refund_email(first) is True
-        assert _claim_refund_email(second) is True
-
     def test_the_database_refuses_a_second_claim_row(self):
-        """What makes the claim atomic: not the check before the insert,
-        the unique key on it."""
         refund = _refund(_order(), "30.00", "re_1")
         RefundNotification.objects.create(refund=refund)
 
@@ -236,7 +218,7 @@ class TestTheClaim:
 
     def test_the_claim_goes_with_the_ledger_row(self):
         refund = _refund(_order(), "30.00", "re_1")
-        _claim_refund_email(refund)
+        RefundNotification.objects.create(refund=refund)
 
         PaymentTransaction.objects.filter(pk=refund.pk).delete()
 

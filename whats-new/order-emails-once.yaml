@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Τα email μιας παραγγελίας φεύγουν και μετά από διακοπή ή λάθος διεύθυνση
+  body: Αν το σύστημα διακοπεί την ώρα που στέλνει email για μια παραγγελία, το email φεύγει μόλις επανέλθει. Αν ένα email απορρίφθηκε επειδή η διεύθυνση του πελάτη ήταν λάθος, δεν εμποδίζει πια το επόμενο. Διορθώστε τη διεύθυνση και το νέο email φεύγει κανονικά.
+en:
+  title: An order's emails still go out after an interruption or a wrong address
+  body: If the system stops while it is sending an email about an order, the email goes out once it is back. An email refused because the customer's address was wrong no longer blocks the next one. Correct the address and the new email leaves as usual.

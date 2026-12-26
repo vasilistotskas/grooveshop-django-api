@@ -152,9 +152,9 @@ class TenantAdminForm(forms.ModelForm):
         lacks it answers with a server error."""
         if "available_locales" in self.fields:
             return
-        served = self.instance.available_locales
+        served = self.instance.served_locales
         chosen = self.cleaned_data.get("default_locale")
-        if chosen and served and chosen not in served:
+        if chosen and chosen not in served:
             self.add_error(
                 "default_locale",
                 forms.ValidationError(

@@ -304,9 +304,8 @@ EXTRA_SETTINGS_DEFAULTS = [
         "help": _(
             "The logos of an EU or ΕΣΠΑ programme at the very top of every "
             "page, with a link to the page about it. Enabled set to false "
-            "hides it; while it is true, the image, its description (alt) "
-            "and the link are required. The width and height are the "
-            "picture's own, in pixels."
+            "hides it; while it is true, the image with its width and height "
+            "in pixels, its description (alt) and the link are required."
         ),
         "example": (
             "{\n"

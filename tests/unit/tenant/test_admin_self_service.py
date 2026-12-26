@@ -203,7 +203,7 @@ class TestTenantAdminScoping:
 
     @pytest.mark.parametrize(
         ("served", "refused"),
-        [(["el"], True), (["el", "en"], False), ([], False)],
+        [(["el"], True), (["el", "en"], False), ([], True)],
     )
     def test_a_default_language_the_store_is_not_served_in_is_refused(
         self, bind_tenant_and_schema, served, refused

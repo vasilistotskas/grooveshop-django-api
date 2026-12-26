@@ -20549,8 +20549,8 @@ msgstr "Ο κωδικός BOX NOW του locker, ακριβώς."
 msgid "The log of the emails the store sends you (for each one its type, subject and language, when it was sent and whether it was delivered, with your address in a partly hidden and in a hashed form, without the text of the email):"
 msgstr "Το αρχείο των email που σας στέλνει το κατάστημα (για κάθε email το είδος, το θέμα και η γλώσσα του, πότε στάλθηκε και αν παραδόθηκε, με τη διεύθυνσή σας σε μερικώς κρυμμένη και σε κατακερματισμένη (hashed) μορφή, χωρίς το κείμενο του email):"
 
-msgid "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; while it is true, the image, its description (alt) and the link are required. The width and height are the picture's own, in pixels."
-msgstr "Τα λογότυπα ενός προγράμματος της ΕΕ ή του ΕΣΠΑ στην κορυφή κάθε σελίδας, με σύνδεσμο στη σελίδα που το περιγράφει. Με enabled ίσο με false κρύβεται· με true χρειάζονται οπωσδήποτε η εικόνα, η περιγραφή της (alt) και ο σύνδεσμος. Το width και το height είναι οι διαστάσεις της εικόνας σε pixel."
+msgid "The logos of an EU or ΕΣΠΑ programme at the very top of every page, with a link to the page about it. Enabled set to false hides it; while it is true, the image with its width and height in pixels, its description (alt) and the link are required."
+msgstr "Τα λογότυπα ενός προγράμματος της ΕΕ ή του ΕΣΠΑ στην κορυφή κάθε σελίδας, με σύνδεσμο στη σελίδα που το περιγράφει. Με enabled ίσο με false κρύβεται· με true χρειάζονται οπωσδήποτε η εικόνα με το πλάτος και το ύψος της σε pixel (width, height), η περιγραφή της (alt) και ο σύνδεσμος."
 
 msgid "The longest an unpaid online order can keep its stock, counted from when it was placed, also when the customer tries to pay again; after it the customer orders again. From 31 to 1092, and not less than the time to pay online."
 msgstr "Το μέγιστο διάστημα που μια απλήρωτη online παραγγελία κρατά το απόθεμά της από τη στιγμή που έγινε, ακόμη κι όταν ο πελάτης ξαναπροσπαθεί να πληρώσει· μετά παραγγέλνει ξανά. Από 31 έως 1092, και όχι λιγότερο από τον χρόνο για online πληρωμή."

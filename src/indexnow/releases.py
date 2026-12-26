@@ -68,10 +68,11 @@ def _announced_address(
 ) -> str | None:
     """The address search engines are told of page *name* under, without a
     locale, or ``None`` for a page they are not told of."""
-    if (page := ANNOUNCED.get(name)) is not None:
+    if name in catalogue.templates:
         return (
             page.address
-            if all(is_announced(feature) for feature in page.features)
+            if (page := ANNOUNCED.get(name)) is not None
+            and all(is_announced(feature) for feature in page.features)
             else None
         )
     return f"/{name}" if catalogue.takes_page(name) else None

@@ -142,6 +142,21 @@ def test_a_page_not_at_its_own_name_is_announced_where_it_is(indexnow_on):
     assert release({"template:blog-categories": 1}) == {"/blog/categories"}
 
 
+def test_a_page_of_another_design_is_not_announced_for_this_store(indexnow_on):
+    """A design-only page type in ``ANNOUNCED`` is announced only for a store
+    whose own catalogue has it."""
+    assert release({"template:what-is-microlearning": 1}) == set()
+    assert release({"page:what-is-microlearning": 1}) == set()
+
+    with patch(
+        "builder.storefront.pinned_catalogue",
+        return_value=pinned_catalogue("webside"),
+    ):
+        assert release({"template:what-is-microlearning": 2}) == {
+            "/what-is-microlearning"
+        }
+
+
 @pytest.mark.parametrize("design", ["default", "webside"])
 def test_every_page_with_an_address_is_announced_or_kept_out(design):
     """A page type that comes with a pin fails here until someone says which:

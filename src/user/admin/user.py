@@ -22,7 +22,6 @@ from unfold.decorators import action, display
 from unfold.forms import (
     AdminPasswordChangeForm,
     BaseDialogForm,
-    UserChangeForm,
 )
 from unfold.widgets import (
     UnfoldAdminIntegerFieldWidget,
@@ -51,7 +50,7 @@ from loyalty.services import LoyaltyService
 from order.models import Order
 from tenant.membership import is_platform_superuser
 from user.admin.subscription import format_refused_marketing
-from user.forms import UserAccountCreationForm
+from user.forms import UserAccountChangeForm, UserAccountCreationForm
 from user.models import UserAccount
 from user.models.address import UserAddress
 from user.models.subscription import UserSubscription
@@ -258,7 +257,7 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         Gate("newsletter", filters=(SubscriptionCountFilter,)),
     )
 
-    form = UserChangeForm
+    form = UserAccountChangeForm
     # Generates a handle when the operator leaves ``username``
     # blank, matching what ``UserAccountManager.create_user``
     # already does for signups. See ``src/user/forms.py``.
@@ -465,7 +464,7 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         # Unfold's ``ModelAdmin.get_fieldsets`` swaps in ``add_fieldsets``
         # (password1/password2) when adding, but the base ``get_form``
         # never swaps ``self.form`` for ``self.add_form`` — so the add
-        # view built its ModelForm off ``UserChangeForm``
+        # view built its ModelForm off ``UserAccountChangeForm``
         # (``Meta.fields = "__all__"``) while the computed ``fields``
         # list already included password1/password2, which aren't
         # model fields -> ``FieldError``. Mirrors

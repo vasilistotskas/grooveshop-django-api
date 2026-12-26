@@ -392,10 +392,10 @@ def credit_email_mark(credit_id: int) -> OrderMark:
     max_retries=3,
     default_retry_delay=300,
 )
-def send_credit_email(self, credit_id: int, again: bool = False) -> bool:
+def send_credit_email(self, credit_id: int, asked_for: str = "") -> bool:
     """Render a registered credit document's PDF and email it to the buyer,
     once per credit (``order.communications.email_claim``), and once more each
-    time staff ask for it (*again*, ``order.communications.send_again``).
+    time staff ask for it (*asked_for*, ``order.communications.send_again``).
     """
 
     claim = EmailClaim(
@@ -403,31 +403,28 @@ def send_credit_email(self, credit_id: int, again: bool = False) -> bool:
         credit_email_mark(credit_id),
         email_type="order.credit_issued",
         about=f"email of credit #{credit_id}",
-        again=again,
+        asked_for=asked_for,
         due=lambda order: registered_credits().filter(pk=credit_id).exists(),
     )
     try:
-        credit = RetailCredit.objects.select_related(
-            "order", "order__user", "order__country", "invoice"
-        ).get(pk=credit_id)
-        order = credit.order
+        credit = RetailCredit.objects.select_related("invoice").get(
+            pk=credit_id
+        )
         claim.which = credit.credit_number
-        if not claim.take():
+        order = claim.take()
+        if order is None:
             return True
+        credit.order = order
         # Rendered here, after the MARK landed, so the PDF carries it and
         # AADE's QR. Only once: every later send carries the document the
         # customer was given.
         if not credit.has_document():
             render_credit_pdf(credit)
-        if not claim.settle(
+        claim.settle(
             receipt_tasks.send_document_email(
-                credit, is_credit=True, again=again
-            )
-        ):
-            return True
-        claim.note(
-            order,
-            f"Credit receipt {credit.credit_number} emailed to {order.email}",
+                credit, is_credit=True, again=claim.again
+            ),
+            lambda to: f"Credit receipt {credit.credit_number} emailed to {to}",
         )
         return True
     except RetailCredit.DoesNotExist:

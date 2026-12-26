@@ -170,10 +170,10 @@ def send_document_email(
     max_retries=3,
     default_retry_delay=300,
 )
-def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
+def send_invoice_email(self, order_id: int, asked_for: str = "") -> bool:
     """Email the registered retail receipt's PDF to the buyer, once
     (``order.communications.email_claim``), and once more each time staff ask
-    for it (*again*, ``order.communications.send_again``).
+    for it (*asked_for*, ``order.communications.send_again``).
 
     Chained from ``send_invoice_to_mydata`` once the MARK is persisted and
     the PDF carries it.
@@ -183,7 +183,7 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
         OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order_id),
         email_type="order.receipt_issued",
         about=f"receipt email of order #{order_id}",
-        again=again,
+        asked_for=asked_for,
         # Judged below, with the wait for its PDF.
         due=lambda order: True,
     )
@@ -211,7 +211,7 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
             due = invoice is not None and invoice.is_deliverable()
             if not (due or waits_for_pdf):
                 claim.not_due()
-            elif not claim.take():
+            elif claim.take() is None:
                 return True
 
         if waits_for_pdf:
@@ -238,7 +238,8 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
             return False
 
         if not claim.settle(
-            send_document_email(invoice, is_credit=False, again=again)
+            send_document_email(invoice, is_credit=False, again=claim.again),
+            lambda to: f"Receipt {invoice.invoice_number} emailed to {to}",
         ):
             return True
 
@@ -246,10 +247,6 @@ def send_invoice_email(self, order_id: int, again: bool = False) -> bool:
             "Receipt email sent for order #%s (%s)",
             order.id,
             invoice.invoice_number,
-        )
-        claim.note(
-            order,
-            f"Receipt {invoice.invoice_number} emailed to {order.email}",
         )
         return True
 

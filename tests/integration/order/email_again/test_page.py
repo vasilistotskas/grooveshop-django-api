@@ -11,7 +11,6 @@ import pytest
 from django.contrib.admin.models import LogEntry
 from django.contrib.messages import get_messages
 from django.core import mail
-from django.test import Client
 from django.urls import reverse
 from django.utils import formats, timezone, translation
 
@@ -23,7 +22,6 @@ from order.enum.status import OrderStatus
 from order.models import Order, OrderHistory
 from order.privacy import erase_orders
 from order.tasks.shipping_email import send_shipping_notification_email
-from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.integration.order.email_again.support import (
     ADDRESS,
     CARD,
@@ -41,17 +39,6 @@ from tests.integration.order.email_again.support import (
     press_with_no_worker,
     sent_to,
 )
-from user.factories import UserAccountFactory
-
-
-@pytest.fixture
-def client(db):
-    client = Client()
-    client.force_login(
-        UserAccountFactory(admin=True, email=STAFF),
-        backend=PLATFORM_STAFF_BACKEND_PATH,
-    )
-    return client
 
 
 def _url(order):

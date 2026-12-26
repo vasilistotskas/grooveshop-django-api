@@ -5,7 +5,7 @@
 
 {% block email_content %}
 <h1>{% trans "Payment Confirmed" %}</h1>
-<p>{% trans "Thank you! Your payment has been received and your order is now being processed." %}</p>
+<p>{% if again %}{% trans "Thank you! Your payment has been received." %}{% else %}{% trans "Thank you! Your payment has been received and your order is now being processed." %}{% endif %}</p>
 
 <div class="email-card">
     <h2>{% trans "Order" %} #{{ order.id }}</h2>

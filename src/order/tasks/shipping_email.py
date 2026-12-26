@@ -36,9 +36,10 @@ def shipping_email_due(order: Order) -> bool:
 
 def shipping_email_settled(order: Order) -> bool:
     """Whether the email went out, or was due while the store had it turned
-    off. One a task is still sending, or waits to retry, is neither."""
+    off. One a task is still sending, or waits to retry, is neither, unless it
+    did before staff asked for it again."""
     mark = OrderMark(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG, pk=order.pk)
-    return mark.read(order) is SENT
+    return mark.read(order) is SENT or mark.was_sent_before(order)
 
 
 def shipped_email_waits(order: Order) -> bool:
@@ -73,7 +74,7 @@ def _taken_if_due(claim: EmailClaim, order_id: int) -> Order | None:
         # (``shipping.locks``).
         order = Order.objects.select_for_update().get(id=order_id)
         if shipping_email_due(order):
-            return order if claim.take() else None
+            return claim.take()
         claim.not_due()
     if order.status != OrderStatus.SHIPPED:
         logger.debug(
@@ -98,17 +99,17 @@ def _taken_if_due(claim: EmailClaim, order_id: int) -> Order | None:
     default_retry_delay=300,
 )
 def send_shipping_notification_email(
-    self, order_id: int, again: bool = False
+    self, order_id: int, asked_for: str = ""
 ) -> bool:
     """Send the shipping email once it is due (:func:`_taken_if_due`), and once
-    more each time staff ask for it (*again*,
+    more each time staff ask for it (*asked_for*,
     ``order.communications.send_again``)."""
     claim = EmailClaim(
         self,
         OrderMark(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG, pk=order_id),
         email_type="order.shipped",
         about=f"shipping email of order #{order_id}",
-        again=again,
+        asked_for=asked_for,
         due=shipping_email_due,
     )
     try:
@@ -117,7 +118,11 @@ def send_shipping_notification_email(
             return True
 
         if not claim.settle(
-            email_send.send_email("order.shipped", order, again=again)
+            email_send.send_email("order.shipped", order, again=claim.again),
+            lambda to: (
+                f"Shipping confirmation email sent to {to} with tracking "
+                f"number {order.tracking_number} via {order.shipping_carrier}"
+            ),
         ):
             return True
 
@@ -128,12 +133,6 @@ def send_shipping_notification_email(
                 "tracking_number": order.tracking_number,
                 "carrier": order.shipping_carrier,
             },
-        )
-
-        claim.note(
-            order,
-            f"Shipping confirmation email sent to {order.email} with "
-            f"tracking number {order.tracking_number} via {order.shipping_carrier}",
         )
 
         return True

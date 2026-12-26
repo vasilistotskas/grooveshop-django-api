@@ -9,7 +9,7 @@
 
 <div class="email-card">
     <h2>{% trans "Delivery Information" %}</h2>
-    <p><strong>{% trans "Date" %}:</strong> {{ reached_at|date:"SHORT_DATETIME_FORMAT" }}</p>
+    {% if reached_at %}<p><strong>{% trans "Date" %}:</strong> {{ reached_at|date:"SHORT_DATETIME_FORMAT" }}</p>{% endif %}
     <p>
         <strong>{% trans "Status" %}:</strong>
         <span style="display: inline-block; padding: 6px 12px; font-weight: bold; border-radius: 4px; background-color: #d1fae5; color: #065f46;">

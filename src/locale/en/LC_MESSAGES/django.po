@@ -13035,6 +13035,14 @@ msgstr "Not sent on %(when)s: the order had changed and no longer called for it.
 msgid "Not sent on %(when)s: the order had no address then."
 msgstr "Not sent on %(when)s: the order had no address then."
 
+#, python-format
+msgid "Not sent on %(when)s: the order's address changed after it was asked for. If the address is right now, send it again."
+msgstr "Not sent on %(when)s: the order's address changed after it was asked for. If the address is right now, send it again."
+
+#, python-format
+msgid "Not sent on %(when)s: your store had this email turned off."
+msgstr "Not sent on %(when)s: your store had this email turned off."
+
 msgid "Not sent yet."
 msgstr "Not sent yet."
 
@@ -19895,6 +19903,9 @@ msgstr "Thank you — we have received your order. It is waiting for payment."
 
 msgid "Thank you! Your payment has been received and your order is now being processed."
 msgstr "Thank you! Your payment has been received and your order is now being processed."
+
+msgid "Thank you! Your payment has been received."
+msgstr "Thank you! Your payment has been received."
 
 msgid "Thank you. Check your inbox for a link to confirm your subscription."
 msgstr "Thank you. Check your inbox for a link to confirm your subscription."

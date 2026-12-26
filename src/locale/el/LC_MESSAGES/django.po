@@ -13044,6 +13044,14 @@ msgstr "Δεν στάλθηκε στις %(when)s: η παραγγελία εί�
 msgid "Not sent on %(when)s: the order had no address then."
 msgstr "Δεν στάλθηκε στις %(when)s: η παραγγελία δεν είχε τότε διεύθυνση email."
 
+#, python-format
+msgid "Not sent on %(when)s: the order's address changed after it was asked for. If the address is right now, send it again."
+msgstr "Δεν στάλθηκε στις %(when)s: η διεύθυνση της παραγγελίας άλλαξε στο μεταξύ. Αν τώρα είναι σωστή, στείλτε το ξανά."
+
+#, python-format
+msgid "Not sent on %(when)s: your store had this email turned off."
+msgstr "Δεν στάλθηκε στις %(when)s: το κατάστημα είχε απενεργοποιημένο αυτό το email."
+
 msgid "Not sent yet."
 msgstr "Δεν έχει σταλεί ακόμη."
 
@@ -19900,6 +19908,9 @@ msgstr "Ευχαριστούμε — λάβαμε την παραγγελία σ
 
 msgid "Thank you! Your payment has been received and your order is now being processed."
 msgstr "Ευχαριστούμε! Η πληρωμή σας έχει ληφθεί και η παραγγελία σας βρίσκεται τώρα υπό επεξεργασία."
+
+msgid "Thank you! Your payment has been received."
+msgstr "Ευχαριστούμε! Η πληρωμή σας έχει ληφθεί."
 
 msgid "Thank you. Check your inbox for a link to confirm your subscription."
 msgstr "Ευχαριστούμε. Θα βρείτε στα εισερχόμενά σας έναν σύνδεσμο για να επιβεβαιώσετε την εγγραφή σας."

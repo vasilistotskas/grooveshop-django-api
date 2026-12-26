@@ -345,19 +345,19 @@ def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
 
 
 def _reached_at(order: Order, status: str) -> datetime | None:
-    """When *order* reached *status*. ``status_updated_at`` is of the status
-    it has now: a delivered order moves on to completed by itself."""
-    if order.status != status:
-        move = (
-            OrderHistory.objects.for_order(order)
-            .status_changes()
-            .filter(new_value__status=status)
-            .order_by("-pk")
-            .first()
-        )
-        if move is not None:
-            return move.created_at
-    return order.status_updated_at
+    """When *order* reached *status*, or ``None`` when that is not known (an
+    order created already delivered). ``status_updated_at`` is of the status it
+    has now: a delivered order moves on to completed by itself."""
+    if order.status == status:
+        return order.status_updated_at
+    return (
+        OrderHistory.objects.for_order(order)
+        .status_changes()
+        .filter(new_value__status=status)
+        .order_by("-pk")
+        .values_list("created_at", flat=True)
+        .first()
+    )
 
 
 def _status_update(order: Order, env: RenderEnv, status: str) -> dict[str, Any]:

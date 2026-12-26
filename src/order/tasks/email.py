@@ -54,11 +54,11 @@ logger = logging.getLogger(__name__)
     default_retry_delay=300,
 )
 def send_order_confirmation_email(
-    self, order_id: int, again: bool = False
+    self, order_id: int, asked_for: str = ""
 ) -> bool:
     """Send the order confirmation email once per order
     (``order.communications.email_claim``), and once more each time staff ask
-    for it (*again*, ``order.communications.send_again``).
+    for it (*asked_for*, ``order.communications.send_again``).
 
     Once it went out, ``confirmation_email_sent_at`` in the order's metadata
     says when. Nothing is written for one that did not go out.
@@ -68,7 +68,7 @@ def send_order_confirmation_email(
         ConfirmationMark(order_id),
         email_type="order.received",
         about=f"confirmation email of order #{order_id}",
-        again=again,
+        asked_for=asked_for,
         due=due.confirmation_due,
     )
     try:
@@ -78,14 +78,10 @@ def send_order_confirmation_email(
             Order.objects.select_related("pay_way").get(pk=order_id)
         ):
             claim.email_type = "order.payment_confirmed"
-        if not claim.take():
+        order = claim.take()
+        if order is None:
             return True
 
-        order = (
-            Order.objects.select_related("user", "country", "region", "pay_way")
-            .prefetch_related("pay_way__translations")
-            .get(id=order_id)
-        )
         email_type = claim.email_type = confirmation_type(order)
         # The confirmation is the contract's durable record: the model
         # withdrawal form, the terms the order was placed under and the notice
@@ -95,20 +91,25 @@ def send_order_confirmation_email(
             email_type,
             order,
             attachments=confirmation_documents.confirmation_attachments(order),
-            again=again,
+            again=claim.again,
         )
-        if not claim.settle(deliveries):
-            return True
         subject = deliveries[0].subject
+        # The rendered subject goes into the log AND the order history:
+        # it is the one thing the customer quotes back ("I got an email
+        # saying delivered"), and it is what the translation overlay
+        # can silently change underneath the template.
+        if not claim.settle(
+            deliveries,
+            lambda to: (
+                f"Order confirmation email sent to {to} — subject: {subject}"
+            ),
+        ):
+            return True
 
         suggestion_strip = suggestion_strip_of(order)
         if suggestion_strip is not None:
             record_impression(order, suggestion_strip)
 
-        # The rendered subject goes into the log AND the order history:
-        # it is the one thing the customer quotes back ("I got an email
-        # saying delivered"), and it is what the translation overlay
-        # can silently change underneath the template.
         logger.info(
             "Order confirmation email sent for order #%s (%s): %r",
             order.id,
@@ -120,12 +121,6 @@ def send_order_confirmation_email(
                 "email_type": email_type,
                 "subject": subject,
             },
-        )
-
-        claim.note(
-            order,
-            f"Order confirmation email sent to {order.email} — "
-            f"subject: {subject}",
         )
 
         return True
@@ -265,7 +260,7 @@ def send_admin_new_order_email(self, order_id: int) -> bool:
     default_retry_delay=300,
 )
 def send_refund_confirmation_email(
-    self, refund_id: int, again: bool = False
+    self, refund_id: int, asked_for: str = ""
 ) -> bool:
     """Tell the customer about ONE refund: a ``PaymentTransaction`` REFUND.
 
@@ -279,7 +274,7 @@ def send_refund_confirmation_email(
     swallow another's email. A refund the ledger already holds never
     signals again, so there is no second email for the webhook that
     reports a refund this app made. Staff can ask for one once more
-    (*again*, ``order.communications.send_again``).
+    (*asked_for*, ``order.communications.send_again``).
 
     Sends the ``order.refunded`` email type, which renders
     ``emails/order/order_refunded.html`` (it builds on
@@ -290,28 +285,28 @@ def send_refund_confirmation_email(
         RefundMark(refund_id),
         email_type="order.refunded",
         about=f"email of refund #{refund_id}",
-        again=again,
+        asked_for=asked_for,
         due=lambda order: all(
             due.refund_stands(each)
             for each in order.payment_transactions.filter(pk=refund_id)
         ),
     )
     try:
-        refund = PaymentTransaction.objects.select_related(
-            "order__user", "order__country", "order__region", "order__pay_way"
-        ).get(pk=refund_id, kind=PaymentTransactionKind.REFUND)
-        order = refund.order
-        claim.which = str(refund.amount)
-        if not claim.take():
-            return True
-        if not claim.settle(send_email("order.refunded", refund, again=again)):
-            return True
-
-        claim.note(
-            order,
-            f"Refund confirmation email sent to {order.email} "
-            f"({refund.amount})",
+        refund = PaymentTransaction.objects.get(
+            pk=refund_id, kind=PaymentTransactionKind.REFUND
         )
+        claim.which = str(refund.amount)
+        order = claim.take()
+        if order is None:
+            return True
+        refund.order = order
+        if not claim.settle(
+            send_email("order.refunded", refund, again=claim.again),
+            lambda to: (
+                f"Refund confirmation email sent to {to} ({refund.amount})"
+            ),
+        ):
+            return True
 
         logger.info(
             "Refund confirmation email sent for refund #%s of order #%s",
@@ -349,11 +344,11 @@ def send_refund_confirmation_email(
     retry_jitter=True,
 )
 def send_order_status_update_email(
-    self, order_id: int, status: OrderStatus, again: bool = False
+    self, order_id: int, status: OrderStatus, asked_for: str = ""
 ) -> bool:
     """Send a status-update email for an order, once per status it reaches
     (``order.communications.email_claim``), and once more each time staff ask
-    for it (*again*, ``order.communications.send_again``)."""
+    for it (*asked_for*, ``order.communications.send_again``)."""
     # Internal-only milestones never get their own customer email:
     #   • PENDING — covered by the order-received confirmation.
     #   • PROCESSING — an internal "we're preparing it" step,
@@ -381,21 +376,24 @@ def send_order_status_update_email(
         OrderMark(status_update_reservation_key(order_id, status), pk=order_id),
         email_type=email_type,
         about=f"{status} email of order #{order_id}",
-        again=again,
+        asked_for=asked_for,
         due=lambda order: due.told_status(order) == status,
     )
     try:
-        order = Order.objects.select_related(
-            "user", "country", "region", "pay_way"
-        ).get(id=order_id)
-
-        if not claim.take():
+        order = claim.take()
+        if order is None:
             return True
 
-        deliveries = send_email(email_type, order, again=again)
-        if not claim.settle(deliveries):
-            return True
+        deliveries = send_email(email_type, order, again=claim.again)
         subject = deliveries[0].subject
+        if not claim.settle(
+            deliveries,
+            lambda to: (
+                f"Status update email sent to {to} for {status} status — "
+                f"subject: {subject}"
+            ),
+        ):
+            return True
 
         logger.info(
             "Order status update email sent for order #%s - Status: %s "
@@ -411,12 +409,6 @@ def send_order_status_update_email(
                 "email_type": email_type,
                 "subject": subject,
             },
-        )
-
-        claim.note(
-            order,
-            f"Status update email sent to {order.email} for {status} "
-            f"status — subject: {subject}",
         )
 
         return True

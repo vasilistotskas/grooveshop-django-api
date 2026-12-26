@@ -4,10 +4,10 @@
 
 {% blocktrans with order_id=order.id %}Great news! Your order #{{ order_id }} has been delivered.{% endblocktrans %}
 
-{% trans "DELIVERY INFORMATION" %}
+{% if reached_at %}{% trans "DELIVERY INFORMATION" %}
 {% trans "Date" %}: {{ reached_at|date:"SHORT_DATETIME_FORMAT" }}
 
-{% trans "DELIVERY ADDRESS" %}
+{% endif %}{% trans "DELIVERY ADDRESS" %}
 {{ order.first_name }} {{ order.last_name }}
 {{ order.customer_street_line }}{% if order.address_line_2 %}
 {{ order.address_line_2 }}{% endif %}

@@ -2,7 +2,7 @@
 
 {% endif %}{% trans "PAYMENT CONFIRMED" %}
 
-{% trans "Thank you! Your payment has been received and your order is now being processed." %}
+{% if again %}{% trans "Thank you! Your payment has been received." %}{% else %}{% trans "Thank you! Your payment has been received and your order is now being processed." %}{% endif %}
 
 {% trans "Order" %} #{{ order.id }}
 {% trans "Date" %}: {{ order.created_at|date:"SHORT_DATE_FORMAT" }}

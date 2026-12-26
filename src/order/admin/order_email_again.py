@@ -26,7 +26,7 @@ from admin.displays import format_dt
 from admin.responses import hx_redirect
 from emails.status import Status
 from order.admin.order_helpers import OrderAdminHelpers
-from order.communications.email_claim import NOT_DUE, SENT
+from order.communications.email_claim import ADDRESS_CHANGED, NOT_DUE, SENT
 from order.communications.send_again import (
     DueEmail,
     NotSentAgain,
@@ -60,6 +60,16 @@ _ENDED: dict[str, StrOrPromise] = {
     ),
     Status.SKIPPED_NO_RECIPIENT: _(
         "Not sent on %(when)s: the order had no address then."
+    ),
+    Status.SKIPPED_FEATURE_OFF: _(
+        "Not sent on %(when)s: your store had this email turned off."
+    ),
+    Status.SKIPPED_SWITCHED_OFF: _(
+        "Not sent on %(when)s: your store had this email turned off."
+    ),
+    ADDRESS_CHANGED: _(
+        "Not sent on %(when)s: the order's address changed after it was asked "
+        "for. If the address is right now, send it again."
     ),
     NOT_DUE: _(
         "Not sent on %(when)s: the order had changed and no longer called for "

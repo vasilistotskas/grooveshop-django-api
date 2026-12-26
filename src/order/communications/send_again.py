@@ -22,6 +22,7 @@ from django_stubs_ext import StrOrPromise
 from emails import send as email_send
 from emails import suppression
 from emails.models import EmailLog
+from emails.optout import address_hash
 from emails.registry import registry, type_title
 from order.communications.due import (
     confirmation_due,
@@ -63,7 +64,8 @@ class NotSentAgain(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Attempt:
-    """How the last send of an email ended: a ``Status``, or ``NOT_DUE``."""
+    """How the last send of an email ended: a ``Status``, ``NOT_DUE`` or
+    ``ADDRESS_CHANGED``."""
 
     status: str
     at: datetime
@@ -267,6 +269,8 @@ def send_again(
     line this one wrote; the task's retries and the copies of its message
     carry its id, so they go on under the same claim. An abandoned mark is
     taken over: a late copy of the task it named no longer finds its id there.
+    The task is told the address as its keyed hash, and sends to no other
+    (``EmailClaim.take``).
     """
     with transaction.atomic():
         # The order alone: a lock is never taken through a join
@@ -291,7 +295,7 @@ def send_again(
                 _("Nothing was sent: this email is already on its way out.")
             )
         task_id = str(uuid.uuid4())
-        chosen.mark.write(order, task_id)
+        chosen.mark.hand_to(order, task_id)
         OrderHistory.log_note(
             order=order,
             note=f"{by} asked for {chosen.type_key} to be sent again to "
@@ -305,6 +309,9 @@ def send_again(
             },
         )
         tenant_celery.dispatch_on_commit(
-            chosen.task, chosen.args, {"again": True}, task_id=task_id
+            chosen.task,
+            chosen.args,
+            {"asked_for": address_hash(order.email)},
+            task_id=task_id,
         )
     return order, chosen

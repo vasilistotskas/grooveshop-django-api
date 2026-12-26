@@ -29,12 +29,14 @@ from typing import Any, Final, Literal, NoReturn, override
 
 from celery.exceptions import Retry
 from django.conf import settings
-from django.db import Error, transaction
+from django.db import transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 
 from core.retry import TRANSIENT_DB_ERRORS
+from core.utils.redaction import REDACTED
 from emails import send as email_send
+from emails.optout import address_hash
 from emails.status import Status
 from order.lifecycle.confirmation import CONFIRMATION_EMAIL_SENT_AT_KEY
 from order.models import (
@@ -75,8 +77,8 @@ _TURNED_OFF = frozenset(
 #: about (``EmailMark.name``). Such a note also has ``type`` and ``about``, the
 #: email's type and which one of them it is, and ``to``, the address, which
 #: erasing the buyer's data looks for (``order.privacy``). One that says how a
-#: send ended has ``status`` (a ``Status``, or ``NOT_DUE``) and ``log``, the
-#: uuid of its ``EmailLog`` row; one that says that staff asked for the email
+#: send ended has ``status`` (a ``Status``, ``NOT_DUE`` or
+#: ``ADDRESS_CHANGED``) and ``log``, the uuid of its ``EmailLog`` row; one that says that staff asked for the email
 #: has ``by`` (``order.communications.send_again``).
 NOTE_OF_EMAIL = "order_email"
 
@@ -84,13 +86,20 @@ NOTE_OF_EMAIL = "order_email"
 #: due by the time its task ran.
 NOT_DUE: Final = "not_due"
 
+#: How it ended when the order's address was no longer the one staff saw and
+#: asked for.
+ADDRESS_CHANGED: Final = "address_changed"
+
 #: What a note says of an email that did not go out. Staff read it in their
 #: own language (``order.admin.order_email_again.history_line``).
 _UNSENT: dict[str, str] = {
     Status.FAILED: "could not be sent to",
     Status.SKIPPED_SUPPRESSED: "not sent, the address takes no email:",
     Status.SKIPPED_NO_RECIPIENT: "not sent, the order had no email address",
+    Status.SKIPPED_FEATURE_OFF: "not sent, the store had it turned off:",
+    Status.SKIPPED_SWITCHED_OFF: "not sent, the store had it turned off:",
     NOT_DUE: "not sent, the order no longer called for it:",
+    ADDRESS_CHANGED: "not sent, the order's address had changed, now",
 }
 
 
@@ -111,6 +120,29 @@ class EmailMark(ABC):
         self.orders = orders
         #: Which of the order's emails it is, in the order's history.
         self.name = name
+        #: The ``Order.metadata`` key that says the email was settled once
+        #: (``SENT``) before staff asked for it again.
+        self.sent_before_key = f"{name}_sent_before"
+
+    def was_sent_before(self, order: Order) -> bool:
+        """Whether the email was ``SENT`` before the task that has it now."""
+        return bool((order.metadata or {}).get(self.sent_before_key))
+
+    def hand_to(self, order: Order, task_id: str) -> None:
+        """Give the email to the task staff queue for it, and keep whether it
+        was sent already."""
+        if self.read(order) is SENT and not self.was_sent_before(order):
+            order.metadata = {
+                **(order.metadata or {}),
+                self.sent_before_key: True,
+            }
+            order.save(update_fields=["metadata"])
+        self.write(order, task_id)
+
+    def take_back(self, order: Order) -> None:
+        """The task that had the email did not send it: the mark is what it was
+        before staff asked, so no event sends a second one by itself."""
+        self.write(order, SENT if self.was_sent_before(order) else None)
 
     @abstractmethod
     def read(self, order: Order) -> MarkState: ...
@@ -196,6 +228,7 @@ class ConfirmationMark(OrderMark):
 
     def __init__(self, order_id: int) -> None:
         super().__init__(CONFIRMATION_EMAIL_TASK_KEY, pk=order_id)
+        self.sent_before_key = CONFIRMATION_EMAIL_SENT_AT_KEY
 
     @override
     def read(self, order: Order) -> MarkState:
@@ -204,6 +237,10 @@ class ConfirmationMark(OrderMark):
         if (order.metadata or {}).get(CONFIRMATION_EMAIL_SENT_AT_KEY):
             return SENT
         return None
+
+    @override
+    def take_back(self, order: Order) -> None:
+        self.write(order, None)
 
     @override
     def write(self, order: Order, state: MarkState) -> None:
@@ -266,14 +303,19 @@ class EmailClaim:
     """One try of *task* to send the email of *mark*, of the type
     *email_type*; *about* names it in the log.
 
-    *again*: staff asked for it, and gave the mark to this task as they did
-    (``order.communications.send_again``). It sends only while the mark holds
+    *asked_for*: staff asked for it, and gave the mark to this task as they did
+    (``order.communications.send_again``); the keyed hash of the address they
+    saw, since a message names no address. It sends only while the mark holds
     its id: a copy whose email was given to a later task, or given back, finds
-    nothing to take. *due* says whether the order still makes the email due,
-    which can have changed since.
+    nothing to take. It sends to that address alone, and only while the order
+    still makes the email due (*due*).
 
-    :meth:`take` it, send, :meth:`settle` it with what the pipeline answered,
-    and hand any error to :meth:`failed`.
+    :meth:`take` it, send it from the order that gives, :meth:`settle` it with
+    what the pipeline answered, and hand any error to :meth:`failed`.
+
+    How the send ended is a line in the order's history, written with the mark
+    under the order's lock. So the lines are in the order of the sends, and none
+    names an address the customer had erased meanwhile.
     """
 
     def __init__(
@@ -283,7 +325,7 @@ class EmailClaim:
         *,
         email_type: str,
         about: str,
-        again: bool,
+        asked_for: str,
         due: Callable[[Order], bool],
     ) -> None:
         self.task = task
@@ -292,7 +334,8 @@ class EmailClaim:
         #: Which one of its type, in the order's history: a refund's amount, a
         #: document's number.
         self.which = ""
-        self.again = again
+        self.asked_for = asked_for
+        self.again = bool(asked_for)
         self.due = due
         self.about = about
         # A task called as a function has no id, and no other copy.
@@ -300,11 +343,14 @@ class EmailClaim:
         self.sent = False
         #: What the pipeline answered, once it did (:meth:`settle`).
         self.delivery: email_send.Delivery | None = None
+        #: The order's address as this try took the email.
+        self.address: str | None = None
 
-    def take(self) -> bool:
-        """Whether this task has the email to send: nobody had it, or an
-        earlier try or copy of this task did. Raises ``Order.DoesNotExist``.
-        """
+    def take(self) -> Order | None:
+        """The order to send the email from, when this task has it to send:
+        nobody had it, or an earlier try or copy of this task did. It is the
+        order as it was judged, under its lock: one read before could name an
+        address corrected since. Raises ``Order.DoesNotExist``."""
         with transaction.atomic():
             order = self._locked().get()
             state = self.mark.read(order)
@@ -314,14 +360,21 @@ class EmailClaim:
                     "The %s is sent already, or another task is sending it",
                     self.about,
                 )
-                return False
-            if self.again and not self.due(order):
+                return None
+            if self.again and (
+                order.personal_data_erased_at is not None or not self.due(order)
+            ):
                 self.not_due()
-                return False
+                return None
+            if self.again and address_hash(order.email or "") != self.asked_for:
+                logger.info("The %s was asked for another address", self.about)
+                self.give_back(ADDRESS_CHANGED)
+                return None
             # On every try: the time of the last one says whether the task is
             # still there (:meth:`EmailMark.is_abandoned`).
             self.mark.write(order, self.task_id)
-        return True
+            self.address = order.email
+        return order
 
     def not_due(self) -> None:
         """The order does not make the email due (any more). Staff who asked
@@ -329,91 +382,98 @@ class EmailClaim:
         logger.info("The %s is not due", self.about)
         self.give_back(NOT_DUE if self.again else None)
 
-    def settle(self, deliveries: Sequence[email_send.Delivery]) -> bool:
-        """Mark the email by what became of it, and say whether the caller
-        records the send: not when nothing was sent, nor when another copy of
-        this task recorded it. An address that takes no email, or none at all,
-        is a line in the order's history."""
+    def settle(
+        self,
+        deliveries: Sequence[email_send.Delivery],
+        said: Callable[[str], str],
+    ) -> bool:
+        """Mark the email by what became of it, with its line in the order's
+        history: *said* words it for one that went out, given its address. Says
+        whether this copy of the task recorded a send, so what else the caller
+        records of it is recorded once."""
         self.delivery = deliveries[0]
         if email_send.was_sent(deliveries):
             self.sent = True
-            return self._twice(self._mark_sent)
+            return self._twice(lambda: self._mark_sent(said))
         status = self.delivery.status
         logger.info("The %s is not sent: %s", self.about, status)
         if status not in _TURNED_OFF:
             self.give_back(status)
-        elif self.mark.settles_when_turned_off:
-            self._twice(self._mark_sent)
+            return False
+        # The store's choice, and no news to it, except to whoever asked.
+        unsent = status if self.again else None
+        if self.mark.settles_when_turned_off:
+            self._twice(lambda: self._mark_turned_off(unsent))
         else:
-            self.give_back()
+            self.give_back(unsent)
         return False
 
-    def note(self, order: Order, text: str) -> None:
-        """Write in the history of *order* that the email went out."""
-        delivery = self.delivery
-        assert delivery is not None and delivery.recipient is not None
-        self._log(
-            order, text, to=delivery.recipient.address, status=delivery.status
-        )
-
-    def _log(self, order: Order, text: str, *, to: str, status: str) -> None:
-        OrderHistory.log_note(
-            order=order,
-            note=text,
-            **{
-                NOTE_OF_EMAIL: self.mark.name,
-                "type": self.email_type,
-                "about": self.which,
-                "to": to,
-                "status": str(status),
-                "log": str(self.delivery.log) if self.delivery else None,
-            },
-        )
-
     def give_back(self, unsent: str | None = None) -> None:
-        """Nobody has the email any more, if this task had it. *unsent* is
-        how the send ended, for the order's history; none when there was
-        nothing to send."""
-        order = self._twice(self._give_back)
-        if order is not None and unsent is not None:
-            self._note_unsent(order, unsent)
+        """This task has the email no more, if it had it
+        (:meth:`EmailMark.take_back`). *unsent* is how the send ended, for the
+        order's history; none when there was nothing to send."""
+        self._twice(lambda: self._give_back(unsent))
 
-    def _give_back(self) -> Order | None:
+    def _give_back(self, unsent: str | None) -> None:
         with transaction.atomic():
             order = self._locked().first()
             if order is None:
-                return None
+                return
             state = self.mark.read(order)
-            if state is None or not self._is_own(state):
-                return None
-            self.mark.write(order, None)
-            return order
+            if state is not None and self._is_own(state):
+                self.mark.take_back(order)
+                self._log_unsent(order, unsent)
 
-    def _note_unsent(self, order: Order, status: str) -> None:
-        """Staff learn from the order that its customer was not told. The
-        line records a send and never decides one, so one that cannot be
-        written is logged, like an ``EmailLog`` row."""
+    def _log_unsent(self, order: Order, unsent: str | None) -> None:
+        """Staff learn from the order that its customer was not told."""
+        if unsent is not None:
+            self._log(
+                order,
+                lambda to: f"{self.email_type} {_UNSENT[unsent]} {to}".rstrip(),
+                status=unsent,
+            )
+
+    def _log(
+        self, order: Order, said: Callable[[str], str], *, status: str
+    ) -> None:
+        """Add the line to the history of *order*, which is locked. It records
+        a send and never decides one: one that cannot be written is logged, like
+        an ``EmailLog`` row, and the mark stands."""
         recipient = self.delivery.recipient if self.delivery else None
-        to = recipient.address if recipient is not None else order.email
+        if order.personal_data_erased_at is not None:
+            to = REDACTED
+        elif status == ADDRESS_CHANGED:
+            to = order.email
+        elif recipient is not None:
+            to = recipient.address
+        else:
+            to = order.email if self.address is None else self.address
         try:
             with transaction.atomic():
-                self._log(
-                    order,
-                    f"{self.email_type} {_UNSENT[status]} {to}".rstrip(),
-                    to=to,
-                    status=status,
+                OrderHistory.log_note(
+                    order=order,
+                    note=said(to),
+                    **{
+                        NOTE_OF_EMAIL: self.mark.name,
+                        "type": self.email_type,
+                        "about": self.which,
+                        "to": to,
+                        "status": str(status),
+                        "log": str(self.delivery.log)
+                        if self.delivery
+                        else None,
+                    },
                 )
-        except Error:
+        except Exception:
             logger.exception(
-                "The history does not say that the %s was not sent", self.about
+                "The order's history has no line of the %s", self.about
             )
 
     def failed(self, error: Exception) -> bool:
         """How a try that raised *error* ends: with a retry, or, when none
         follows, with the email given back. Returns what the task returns."""
         if self.sent:
-            # The customer has the message. What failed after it (the mark,
-            # the history note) must not send them a second one.
+            # The customer has the message. What failed after it must not send them a second one.
             logger.error(
                 "The %s was sent, but the bookkeeping after it failed: %s",
                 self.about,
@@ -464,13 +524,21 @@ class EmailClaim:
             )
             return write()
 
-    def _mark_sent(self) -> bool:
+    def _mark_sent(self, said: Callable[[str], str]) -> bool:
         with transaction.atomic():
             order = self._locked().first()
             if order is None or self.mark.read(order) is SENT:
                 return False
             self.mark.write(order, SENT)
+            self._log(order, said, status=Status.SENT)
         return True
+
+    def _mark_turned_off(self, unsent: str | None) -> None:
+        with transaction.atomic():
+            order = self._locked().first()
+            if order is not None and self.mark.read(order) is not SENT:
+                self.mark.write(order, SENT)
+                self._log_unsent(order, unsent)
 
     def _locked(self) -> QuerySet[Order]:
         return self.mark.orders.select_for_update()

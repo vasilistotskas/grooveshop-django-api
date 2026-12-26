@@ -3,6 +3,14 @@
 
 
 
+## v3.374.1 (2026-12-26)
+
+### Bug fixes
+
+* fix(admin): formatted text can be read in the dark theme (#1453)
+
+The admin's formatted texts, such as the platform's suggested legal texts, take the dark theme's colours. The theme check mixes a soft tint in sRGB, as a browser does. Refs #1410. ([`8bfb8dd`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8bfb8ddbb226e007fc6ab788ae70b2fdbe93943e))
+
 ## v3.374.0 (2026-12-26)
 
 ### Features

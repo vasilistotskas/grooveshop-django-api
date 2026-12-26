@@ -236,7 +236,7 @@ class ContentPageAdmin(BaseTranslatableAdmin):
                 )
             return format_html(
                 '<div class="mb-6"><p class="font-semibold mb-2">{}</p>'
-                '<div class="prose dark:prose-invert max-w-none">{}</div>{}'
+                '<div class="prose max-w-none">{}</div>{}'
                 "</div>",
                 _language_name(language),
                 *shown(update, html),

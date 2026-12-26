@@ -236,14 +236,13 @@ USERSESSIONS_TRACK_ACTIVITY = True
 HEADLESS_CLIENTS = ("app",)
 HEADLESS_TOKEN_STRATEGY = "core.api.tokens.SessionTokenStrategy"
 # ``allauth.core.internal.httpkit.get_frontend_url`` — the function
-# password-reset / signup / email-confirmation / social-login-error
-# links actually go through — delegates here (via
+# password-reset / signup / social-login-error links actually go through —
+# delegates here (via
 # ``allauth.headless.adapter.get_adapter()``), NOT to ACCOUNT_ADAPTER.
 # TenantHeadlessAdapter rewrites the platform URL below (built from
 # NUXT_BASE_URL) to the requesting tenant's own primary domain.
 HEADLESS_ADAPTER = "tenant.allauth_adapter.TenantHeadlessAdapter"
 HEADLESS_FRONTEND_URLS = {
-    "account_confirm_email": f"{NUXT_BASE_URL}/account/verify-email/{{key}}",
     "account_reset_password": f"{NUXT_BASE_URL}/account/password/reset",
     "account_reset_password_from_key": f"{NUXT_BASE_URL}/account/password/reset/key/{{key}}",
     "account_signup": f"{NUXT_BASE_URL}/account/signup",

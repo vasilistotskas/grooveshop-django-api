@@ -68,7 +68,7 @@ def _resolve_tenant_from_request(request):
 class TenantAccountAdapter(UserAccountAdapter):
     """Tenant-scoped account adapter.
 
-    Email links (confirmation, password reset) are built by allauth from
+    Email links (password reset, sign-up) are built by allauth from
     ``HEADLESS_FRONTEND_URLS``; ``TenantHeadlessAdapter`` below moves them
     onto the tenant's primary domain, and ``UserAccountAdapter.send_mail``
     gives them the email's language.
@@ -307,7 +307,7 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
     """Tenant-aware frontend URL rewriting for allauth's headless flows.
 
     ``allauth.core.internal.httpkit.get_frontend_url`` — the function
-    password reset / signup / email-confirmation / social-login-error
+    password reset / signup / social-login-error
     links actually go through — delegates to
     ``allauth.headless.adapter.get_adapter().get_frontend_url(...)``
     whenever ``allauth.headless`` is installed (it is here, see
@@ -359,6 +359,8 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
         """``meta.signed_up`` on the first answer in which the account the
         session made is signed in (``user.signup``), so the storefront tells
         a sign-up from a sign-in; absent on every other answer.
+        ``meta.signed_up_event_id`` beside it when the sign-up was reported to
+        Meta, for the pixel's own event to carry.
         ``meta.access_token`` on the answer to the request that changed the
         account's email address: it ended every API token, and this session
         goes on with the one it was given instead (``user.services.logins``).
@@ -368,8 +370,11 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
         renewed = renewed_token(request)
         if renewed is not None:
             meta["access_token"] = renewed
-        if take_signed_up(request):
+        signed_up = take_signed_up(request)
+        if signed_up is not None:
             meta["signed_up"] = True
+            if signed_up.meta_event_id is not None:
+                meta["signed_up_event_id"] = signed_up.meta_event_id
 
     def get_frontend_url(self, urlname: str, **kwargs) -> str | None:
         url = super().get_frontend_url(urlname, **kwargs)

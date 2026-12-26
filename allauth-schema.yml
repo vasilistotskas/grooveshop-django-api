@@ -3327,6 +3327,11 @@ components:
             - true
             description: Present once, on the first signed-in answer of the session
               that created the account.
+          signed_up_event_id:
+            type: string
+            description: The id of the server's Meta CompleteRegistration event, for
+              the browser's own to carry. Beside `signed_up`, only when the server
+              reports the sign-up to Meta.
         required:
         - is_authenticated
     AuthenticatedMeta:

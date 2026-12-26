@@ -3,6 +3,22 @@
 
 
 
+## v3.370.3 (2026-12-26)
+
+### Bug fixes
+
+* fix(meta_capi): the answer to a sign-up says the id of its Meta event (#1440)
+
+Django makes the id of the event that reports a new customer and tells it to the browser with the answer that signs them in, so the two reports are always one. Advertising consent is read when the account is made. A passkey sign-up is reported too. The confirmation link no mail sends is gone. Refs vasilistotskas/grooveshop-storefront-ui-node-nuxt#880. ([`e4a34a6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e4a34a6bbdb91c122720afbdc3c9b6b8d3241803))
+
+## v3.370.2 (2026-12-26)
+
+### Bug fixes
+
+* fix: the myDATA timeout's bounds, old columns dropped, and room for a builder table (#1441)
+
+The myDATA timeout refuses a number with which no receipt is issued. The gift card purchase's dispute_id and the newsletter's old columns and product table are dropped. A node of a page holds up to 60 parts. Closes #1434. Closes #1376. Closes #1396. ([`5246d43`](https://github.com/vasilistotskas/grooveshop-django-api/commit/5246d43efb73340b65c19d3d3b06355c78ac0006))
+
 ## v3.370.1 (2026-12-26)
 
 ### Bug fixes

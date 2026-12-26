@@ -5043,9 +5043,6 @@ msgstr "Επιβεβαίωση συνδρομής χρήστη"
 msgid "Confirm alert"
 msgstr "Επιβεβαίωση ειδοποίησης"
 
-msgid "Confirm my email"
-msgstr "Επιβεβαίωση του email μου"
-
 msgid "Confirm payment received"
 msgstr "Επιβεβαίωση λήψης πληρωμής"
 
@@ -22066,6 +22063,14 @@ msgstr "Υπάρχει ήδη καταχώριση κατασκευαστή γι
 msgid "There is no automated platform billing rail yet. Merchants pay the platform outside the system (invoice / bank transfer), and staff record the outcome by setting the tenant's Paid Until date — extend it by the paid period on every renewal. Trials get a term at provisioning (tenant_create --trial-days, default 30); an empty Paid Until means the term never expires."
 msgstr "Δεν υπάρχει ακόμη αυτοματοποιημένο κανάλι χρέωσης της πλατφόρμας. Οι έμποροι πληρώνουν την πλατφόρμα εκτός συστήματος (τιμολόγιο / τραπεζική μεταφορά) και το προσωπικό καταχωρεί το αποτέλεσμα ορίζοντας την ημερομηνία «Πληρωμένο έως» του tenant — επεκτείνετέ την κατά την πληρωμένη περίοδο σε κάθε ανανέωση. Τα δοκιμαστικά αποκτούν περίοδο κατά τη δημιουργία (tenant_create --trial-days, προεπιλογή 30)· κενό «Πληρωμένο έως» σημαίνει ότι η περίοδος δεν λήγει ποτέ."
 
+#, python-format
+msgid "There is no icon called %(icon)s."
+msgstr "Δεν υπάρχει εικονίδιο με όνομα %(icon)s."
+
+#, python-format
+msgid "There is no icon called %(icon)s. Close names: %(near)s."
+msgstr "Δεν υπάρχει εικονίδιο με όνομα %(icon)s. Κοντινά ονόματα: %(near)s."
+
 msgid "There is no pending refund of this order to retry."
 msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επιστροφή προς επανάληψη."
 
@@ -22829,9 +22834,6 @@ msgstr "Θα αλλάξουν"
 
 msgid "To check"
 msgstr "Προς έλεγχο"
-
-msgid "To confirm your email address, open this link:"
-msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σας, ανοίξτε αυτόν τον σύνδεσμο:"
 
 msgid "To customers"
 msgstr "Προς τους πελάτες"
@@ -26940,6 +26942,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Configured"
 #~ msgstr "Διαμορφωμένο"
 
+#~ msgid "Confirm my email"
+#~ msgstr "Επιβεβαίωση του email μου"
+
 #~ msgid "Contact Numbers"
 #~ msgstr "Τηλέφωνα επικοινωνίας"
 
@@ -28440,6 +28445,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "To confirm this is correct, go to %(activate_url)s"
 #~ msgstr "Για να επιβεβαιώσετε ότι είναι σωστό, μεταβείτε στη διεύθυνση %(activate_url)s"
+
+#~ msgid "To confirm your email address, open this link:"
+#~ msgstr "Για να επιβεβαιώσετε τη διεύθυνση email σας, ανοίξτε αυτόν τον σύνδεσμο:"
 
 #~ msgid "Topic ID is required."
 #~ msgstr "Το ID θέματος είναι υποχρεωτικό."

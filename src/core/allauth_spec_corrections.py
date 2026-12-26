@@ -107,11 +107,12 @@ def make_is_authenticated_nullable(document: Document) -> None:
 
 
 def declare_signed_up(document: Document) -> None:
-    """``meta.signed_up`` is ours: ``TenantHeadlessAdapter
-    .populate_response_meta`` (``src/tenant/allauth_adapter.py``) sets it
-    to ``true`` once, on the first answer in which the account the session
-    made is signed in (``user.signup``), and leaves it out everywhere
-    else."""
+    """``meta.signed_up`` and ``meta.signed_up_event_id`` are ours:
+    ``TenantHeadlessAdapter.populate_response_meta``
+    (``src/tenant/allauth_adapter.py``) sets the first to ``true`` once, on
+    the first answer in which the account the session made is signed in
+    (``user.signup``), the second beside it when the sign-up was reported to
+    Meta, and leaves both out everywhere else."""
     for part in _schemas(document)["AuthenticationMeta"]["allOf"]:
         properties = part.get("properties", {})
         if "is_authenticated" in properties:
@@ -121,6 +122,14 @@ def declare_signed_up(document: Document) -> None:
                 "description": (
                     "Present once, on the first signed-in answer of the "
                     "session that created the account."
+                ),
+            }
+            properties["signed_up_event_id"] = {
+                "type": "string",
+                "description": (
+                    "The id of the server's Meta CompleteRegistration event, "
+                    "for the browser's own to carry. Beside `signed_up`, only "
+                    "when the server reports the sign-up to Meta."
                 ),
             }
 

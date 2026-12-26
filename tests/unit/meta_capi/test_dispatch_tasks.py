@@ -291,51 +291,32 @@ class TestCompleteRegistrationDispatch:
 
         dispatch_complete_registration_event.run(
             user.id,
+            event_id="a" * 32,
             fbp="fb.1.123",
-            event_source_url="https://shop.example/register",
+            fbc="fb.1.456",
+            event_source_url="https://shop.example/account/signup",
         )
 
         event = _sent_event(meta_send)
         assert event.event_name == "CompleteRegistration"
-        assert event.event_id == f"complete-registration-{user.pk}"
-        assert event.event_source_url == "https://shop.example/register"
-        row = MetaCapiEventLog.objects.get(event_id=event.event_id)
+        assert event.event_id == "a" * 32
+        assert event.user_data.fbp == "fb.1.123"
+        assert event.user_data.fbc == "fb.1.456"
+        assert event.event_source_url == "https://shop.example/account/signup"
+        row = MetaCapiEventLog.objects.get(event_id="a" * 32)
         assert row.user_id == user.id
         assert row.order_id is None
         assert row.status == MetaCapiEventStatus.SENT
         assert "fbp" not in row.payload["user_data"]
 
-    def test_sends_with_browser_event_id_for_deduplication(
-        self, capi_enabled, meta_send
-    ):
-        user = UserAccountFactory()
-        browser_id = "550e8400-e29b-41d4-a716-446655440000"
-
-        dispatch_complete_registration_event.run(
-            user.id,
-            fbp="fb.1.123",
-            fbc="fb.1.456",
-            event_source_url="https://shop.example/account/signup",
-            event_id=browser_id,
-        )
-
-        event = _sent_event(meta_send)
-        assert event.event_name == "CompleteRegistration"
-        assert event.event_id == browser_id
-        assert event.user_data.fbp == "fb.1.123"
-        assert event.user_data.fbc == "fb.1.456"
-        assert event.event_source_url == "https://shop.example/account/signup"
-        row = MetaCapiEventLog.objects.get(event_id=browser_id)
-        assert row.user_id == user.id
-        assert row.order_id is None
-        assert row.status == MetaCapiEventStatus.SENT
-
     def test_unknown_user_and_disabled_capi_send_nothing(
         self, capi_enabled, meta_send
     ):
-        dispatch_complete_registration_event.run(987654321)
+        dispatch_complete_registration_event.run(987654321, event_id="a" * 32)
         _set_kill_switch(False)
-        dispatch_complete_registration_event.run(UserAccountFactory().id)
+        dispatch_complete_registration_event.run(
+            UserAccountFactory().id, event_id="b" * 32
+        )
 
         meta_send.assert_not_called()
 

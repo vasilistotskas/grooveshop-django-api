@@ -3,19 +3,22 @@
 - G0198: the COD Purchase fallback event_id must be deterministic per order
   so re-dispatches collide on Meta's dedup instead of double-counting.
 - G0199 / django #1052: CompleteRegistration must not send the registrant's
-  PII to Meta unless the signup request carries ``X-Consent-Ads: granted``
-  from the storefront signup proxy, and deduplicates with the browser via
-  ``X-Meta-Event-Id``.
+  PII to Meta unless the request that makes the account carries
+  ``X-Consent-Ads: granted`` from the storefront's proxy. How it deduplicates
+  with the browser's is in
+  ``tests/integration/user/test_signup_reported_to_meta.py``.
 """
 
 from __future__ import annotations
 
+import re
 from types import SimpleNamespace
-from unittest.mock import MagicMock, patch
+from unittest.mock import ANY, MagicMock, patch
 
 import pytest
 from django.db import connection
 from django.test import RequestFactory
+from extra_settings.models import Setting
 
 from meta_capi.services import (
     build_complete_registration_event,
@@ -94,26 +97,37 @@ def _fake_store_tenant(
             available_locales if available_locales is not None else ["el", "en"]
         ),
         default_locale=default_locale,
+        meta_pixel_id="1234567890",
+        meta_capi_access_token="EAA-test-token",
+        is_suspended=False,
     )
 
 
+@pytest.fixture
+def capi_store(bind_tenant):
+    """A bound store that can send, with the kill switch on."""
+    Setting.objects.update_or_create(
+        name="META_CAPI_ENABLED",
+        defaults={"value": True, "value_type": "bool"},
+    )
+    bind_tenant(_fake_store_tenant("shop-b.example"))
+
+
+def _signup_request(**meta):
+    request = RequestFactory().post("/_allauth/app/v1/auth/signup", **meta)
+    request.session = {}
+    return request
+
+
 @pytest.mark.django_db
+@pytest.mark.usefixtures("capi_store")
 class TestCompleteRegistrationConsent:
-    EVENT_UUID = "550e8400-e29b-41d4-a716-446655440000"
-
-    def _request(self, **meta):
-        return RequestFactory().post("/_allauth/app/v1/auth/signup", **meta)
-
-    def test_dispatches_with_consent_fbp_fbc_and_uuid_event_id(
-        self, bind_tenant
-    ):
-        bind_tenant(_fake_store_tenant("shop-b.example"))
+    def test_dispatches_with_consent_fbp_and_fbc(self):
         user = UserAccountFactory()
-        req = self._request(
+        req = _signup_request(
             HTTP_X_CONSENT_ADS="granted",
             HTTP_X_META_FBP="fb.1.1700000000.123456",
             HTTP_X_META_FBC="fb.1.1700000000.AbCdEf",
-            HTTP_X_META_EVENT_ID=self.EVENT_UUID,
             HTTP_USER_AGENT="TestBrowser/1.0",
             HTTP_REFERER="https://ignored.example/ref",
         )
@@ -137,54 +151,14 @@ class TestCompleteRegistrationConsent:
             "client_ip_address": None,
             "client_user_agent": "TestBrowser/1.0",
             "event_source_url": "https://shop-b.example/account/signup",
-            "event_id": self.EVENT_UUID,
+            "event_id": ANY,
         }
 
-        event, event_id = build_complete_registration_event(user, **task_kwargs)
-        assert event_id == self.EVENT_UUID
-        assert event.event_id == self.EVENT_UUID
+        event = build_complete_registration_event(user, **task_kwargs)
+        assert re.fullmatch(r"[0-9a-f]{32}", event.event_id)
         assert event.user_data.fbp == "fb.1.1700000000.123456"
         assert event.user_data.fbc == "fb.1.1700000000.AbCdEf"
         assert event.event_source_url == "https://shop-b.example/account/signup"
-
-    def test_the_browsers_event_id_is_passed_on_as_sent(self, bind_tenant):
-        # Meta pairs the two legs by comparing the strings.
-        bind_tenant(_fake_store_tenant("shop-b.example"))
-        req = self._request(
-            HTTP_X_CONSENT_ADS="granted",
-            HTTP_X_META_EVENT_ID="550E8400E29B41D4A716446655440000",
-        )
-        with patch(
-            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
-        ) as mock_dispatch:
-            _on_user_signed_up(
-                sender=None, request=req, user=UserAccountFactory()
-            )
-
-        assert (
-            mock_dispatch.call_args.kwargs["kwargs"]["event_id"]
-            == "550E8400E29B41D4A716446655440000"
-        )
-
-    def test_non_uuid_event_id_falls_back_to_server_id(self, bind_tenant):
-        bind_tenant(_fake_store_tenant("shop-b.example"))
-        user = UserAccountFactory()
-        req = self._request(
-            HTTP_X_CONSENT_ADS="granted",
-            HTTP_X_META_EVENT_ID="not-a-uuid",
-        )
-        with patch(
-            "meta_capi.signals.dispatch_complete_registration_event.apply_async"
-        ) as mock_dispatch:
-            _on_user_signed_up(sender=None, request=req, user=user)
-
-        mock_dispatch.assert_called_once()
-        task_kwargs = mock_dispatch.call_args.kwargs["kwargs"]
-        assert task_kwargs["event_id"] is None
-
-        event, event_id = build_complete_registration_event(user, **task_kwargs)
-        assert event_id == f"complete-registration-{user.pk}"
-        assert event.event_id == f"complete-registration-{user.pk}"
 
     @pytest.mark.parametrize(
         "consent_value",
@@ -200,7 +174,7 @@ class TestCompleteRegistrationConsent:
             if consent_value is not None
             else {}
         )
-        req = self._request(**meta)
+        req = _signup_request(**meta)
         # Even if a stale cookie is present, only the proxy header grants
         # consent.
         req.COOKIES = {"ad_storage": "granted"}
@@ -226,11 +200,10 @@ class TestCompleteRegistrationConsent:
         ],
     )
     def test_event_source_url_is_store_signup_url_in_request_language(
-        self, bind_tenant, language, expected_url
+        self, language, expected_url
     ):
-        bind_tenant(_fake_store_tenant("shop-b.example"))
         user = UserAccountFactory()
-        req = self._request(
+        req = _signup_request(
             HTTP_X_CONSENT_ADS="granted",
             HTTP_X_LANGUAGE=language,
             HTTP_REFERER="https://other.example/not-used",
@@ -248,6 +221,7 @@ class TestCompleteRegistrationConsent:
 
 
 @pytest.mark.django_db
+@pytest.mark.usefixtures("capi_store")
 class TestCompleteRegistrationClientIp:
     """The IP sent to Meta is the visitor our edge vouched for, or none.
 
@@ -262,8 +236,7 @@ class TestCompleteRegistrationClientIp:
     FORGED = "198.51.100.66"
 
     def _sent_ip(self, **meta):
-        req = RequestFactory().post(
-            "/_allauth/app/v1/auth/signup",
+        req = _signup_request(
             REMOTE_ADDR="10.42.1.0",
             HTTP_X_CONSENT_ADS="granted",
             **meta,

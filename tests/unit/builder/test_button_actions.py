@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from builder.stored import Kept
 from builder.storefront import static_child_id
 from builder.validation import validate_document
 from tests.utils.builder import document, section
@@ -54,7 +55,7 @@ def saved(design: str, settings: dict[str, Any]):
         i18n={},
         catalogue=served,
         feature_on=lambda _name: True,
-        kept={},
+        kept=Kept(),
     )
 
 

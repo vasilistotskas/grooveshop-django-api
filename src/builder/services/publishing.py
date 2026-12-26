@@ -40,6 +40,7 @@ from builder.services.review import (
     current_catalogue,
     issues_of,
 )
+from builder.stored import kept_of
 from tenant.staff_actors import agent_client, staff_id
 
 
@@ -116,7 +117,7 @@ def validated_drafts(
             document.draft,
             document.draft_i18n,
             catalogue,
-            kept=validation.node_types(document.draft),
+            kept=kept_of(document.draft),
         )
         if validated is not None:
             issues = validation.check_before_release(
@@ -178,7 +179,7 @@ def check_publish(user: Any, *, keys: Iterable[str]) -> PublishCheck:
                 document.draft,
                 document.draft_i18n,
                 catalogue,
-                kept=validation.node_types(document.draft),
+                kept=kept_of(document.draft),
             )
             if validated is not None:
                 issues = validation.check_before_release(

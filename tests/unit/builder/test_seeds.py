@@ -16,6 +16,7 @@ import pytest
 from builder import seeding
 from builder.models import DocumentKind, kind_of_key
 from builder.seeding import CATALOGUES, SEED_CATALOGUE
+from builder.stored import Kept
 from builder.validation import validate_document
 from tests.utils.real_catalogues import DESIGNS, catalogue
 
@@ -43,7 +44,7 @@ class TestEverySeedOnEveryDesign:
             i18n=seed.i18n,
             catalogue=catalogue(design),
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
         assert issues == []
         assert validated is not None

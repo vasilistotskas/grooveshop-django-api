@@ -10,6 +10,7 @@ from typing import Any
 
 import pytest
 
+from builder.stored import Kept
 from builder.storefront import parse_catalogue
 from builder.validation import validate_document
 from tests.utils.builder import document, section
@@ -55,7 +56,7 @@ def _validate(design: str, data: dict[str, Any], *, parent_takes: bool = False):
         i18n={},
         catalogue=parse_catalogue(raw),
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
 

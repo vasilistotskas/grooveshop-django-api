@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from typing import Any
 
+from builder.stored import Kept
 from builder.storefront import parse_catalogue
 from builder.validation import validate_document
 from tests.utils.builder import (
@@ -27,13 +27,17 @@ CATALOGUE = parse_catalogue(
 )
 
 
+#: A document that replaces none keeps nothing.
+NOTHING = Kept()
+
+
 def run(
     data: Any,
     *,
     key: str = "template:home",
     i18n: Any = None,
     feature_on=lambda name: True,
-    kept: Mapping[str, str] | None = None,
+    kept: Kept = NOTHING,
 ):
     return validate_document(
         key=key,
@@ -41,7 +45,7 @@ def run(
         i18n={} if i18n is None else i18n,
         catalogue=CATALOGUE,
         feature_on=feature_on,
-        kept={} if kept is None else kept,
+        kept=kept,
     )
 
 

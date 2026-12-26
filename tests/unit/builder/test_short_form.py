@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from builder.short_form import full_blocks
+from builder.stored import Kept
 from builder.storefront import Catalogue, parse_catalogue, static_child_id
 from builder.validation import validate_document
 from core.storefront import StorefrontUnavailable
@@ -113,7 +114,7 @@ def _validate(cat: Catalogue, section: dict[str, Any]):
         i18n={},
         catalogue=cat,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
 

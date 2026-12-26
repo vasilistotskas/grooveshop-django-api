@@ -24,6 +24,7 @@ from typing import Any
 
 import pytest
 
+from builder.icons import format_checker
 from builder.models import kind_of_key
 from builder.storefront import _parse_block
 from builder.validation import _placement_allowed
@@ -61,7 +62,7 @@ def block(
         raw["templates"] = templates
     if anchor_of is not None:
         raw["anchorOf"] = anchor_of
-    return _parse_block(raw)
+    return _parse_block(raw, format_checker(None))
 
 
 def test_the_cases_cover_the_rule():

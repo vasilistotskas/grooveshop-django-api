@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from builder.stored import Kept
 from builder.storefront import parse_catalogue
 from builder.validation import validate_document
 from core.storefront import StorefrontUnavailable
@@ -126,7 +127,7 @@ class TestLinkReferences:
             i18n={},
             catalogue=catalogue,
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
 
         assert validated is None
@@ -202,7 +203,7 @@ class TestNestedTranslatablesBesideALink:
             i18n=i18n,
             catalogue=self.CATALOGUE,
             feature_on=lambda name: True,
-            kept={},
+            kept=Kept(),
         )
 
     def test_the_text_leaves_take_an_overlay_at_their_nested_pointers(self):

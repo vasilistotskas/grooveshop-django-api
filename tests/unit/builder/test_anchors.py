@@ -18,6 +18,7 @@ from django.utils import translation
 
 from builder.anchors import AnchorPlaceUnknown, with_anchor
 from builder.block_upgrades import NoUpgradePath, upgrade_document
+from builder.stored import Kept
 from builder.storefront import (
     NODE_ID_MAX_LENGTH,
     Catalogue,
@@ -79,7 +80,7 @@ def problems(
         i18n={},
         catalogue=catalogue,
         feature_on=lambda _name: True,
-        kept={},
+        kept=Kept(),
     )
     assert (validated is None) is bool(issues)
     return [(issue.path, issue.code) for issue in issues]
@@ -204,7 +205,7 @@ def test_the_problem_names_the_section_and_the_page(language, message):
             i18n={},
             catalogue=CATALOGUE,
             feature_on=lambda _name: True,
-            kept={},
+            kept=Kept(),
         )
 
     assert [issue.as_dict() for issue in issues] == [
@@ -235,7 +236,7 @@ class TestTemplateAccepts:
             i18n={},
             catalogue=self.CATALOGUE,
             feature_on=lambda _name: True,
-            kept={"a": "banner"},
+            kept=Kept(nodes={"a": "banner"}),
         )
 
         assert [(i.path, i.code, i.params) for i in issues] == [

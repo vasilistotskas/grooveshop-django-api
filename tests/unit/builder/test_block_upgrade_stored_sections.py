@@ -7,6 +7,7 @@ import pytest
 from builder.block_upgrades import (
     upgrade_document,
 )
+from builder.stored import Kept
 from builder.storefront import (
     NODE_ID_MAX_LENGTH,
     static_child_id,
@@ -69,7 +70,7 @@ def test_a_stored_hero_upgrades_into_a_document_its_catalogue_accepts(
         i18n=overlay,
         catalogue=catalogue,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
     assert issues == []
@@ -118,7 +119,7 @@ def test_a_stored_faq_upgrades_into_a_document_its_catalogue_accepts():
         i18n=overlay,
         catalogue=catalogue,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
     assert issues == []
@@ -155,7 +156,7 @@ def test_a_stored_search_bar_upgrades_into_a_document_its_catalogue_accepts():
         i18n=overlay,
         catalogue=catalogue,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
     assert issues == []
@@ -194,7 +195,7 @@ def test_a_stored_contact_panel_upgrades_into_a_document_its_catalogue_accepts()
         i18n=overlay,
         catalogue=catalogue,
         feature_on=lambda name: True,
-        kept={},
+        kept=Kept(),
     )
 
     assert issues == []

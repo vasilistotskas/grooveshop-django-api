@@ -60,6 +60,7 @@ from emails.models import EmailLog, EmailSuppression, EmailSwitch
 from emails.optout import address_hash
 from order.communications.email_claim import (
     MARKS_NAME_THEIR_TASK,
+    NOTE_OF_EMAIL,
     SENT,
     ConfirmationMark,
     EmailClaim,
@@ -75,6 +76,7 @@ from order.models import Order, OrderHistory, RefundNotification
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import status_update_reservation_key
 from order.models.retail_credit import CreditReason, RetailCredit
+from order.privacy import erase_orders
 from order.tasks.credit_receipts import credit_email_mark, send_credit_email
 from order.tasks.email import (
     send_order_confirmation_email,
@@ -86,6 +88,7 @@ from order.tasks.shipping_email import (
     SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG,
     send_shipping_notification_email,
 )
+from tests.utils.concurrency import in_thread
 from tests.utils.store_settings import switch_store_settings
 
 ADDRESS = "customer@example.com"
@@ -394,10 +397,10 @@ class TestOneTask:
         give_back = EmailClaim._give_back
         tries = [OperationalError("canceling statement"), None]
 
-        def fail_once(claim: EmailClaim) -> None:
+        def fail_once(claim: EmailClaim, unsent: str | None) -> None:
             if (error := tries.pop(0)) is not None:
                 raise error
-            give_back(claim)
+            give_back(claim, unsent)
 
         with patch(f"{_CLAIM}._give_back", fail_once):
             _fails(email, _refusal(), SMTPRecipientsRefused)
@@ -426,6 +429,68 @@ class TestOneTask:
 
         assert _sent_to() == [ADDRESS]
         assert email.state() is SENT
+
+
+class TestTheOrderChangesMeanwhile:
+    """Between the task's first look at the order and its last."""
+
+    @staticmethod
+    def _before(step: str, change: Callable[[], object]):
+        original = getattr(EmailClaim, step)
+
+        def changed_first(claim: EmailClaim, *args: Any) -> Any:
+            change()
+            return original(claim, *args)
+
+        return patch.object(EmailClaim, step, changed_first)
+
+    @pytest.mark.parametrize(
+        "email", [name for name in EMAILS if name != "receipt"], indirect=True
+    )
+    def test_it_goes_to_the_address_the_claim_found(self, email):
+        """The receipt's task holds the order's lock from its first look."""
+
+        def correct() -> None:
+            Order.objects.filter(pk=email.order.pk).update(email=CORRECTED)
+
+        with self._before("take", correct):
+            email.run()
+
+        assert _sent_to() == [CORRECTED]
+
+    def test_a_correction_after_the_claim_is_not_what_was_judged(self, email):
+        take = EmailClaim.take
+
+        def corrected_after(claim: EmailClaim) -> Order | None:
+            order = take(claim)
+            Order.objects.filter(pk=email.order.pk).update(email=CORRECTED)
+            return order
+
+        with patch.object(EmailClaim, "take", corrected_after):
+            email.run()
+
+        assert _sent_to() == [ADDRESS]
+
+    @pytest.mark.parametrize(
+        ("step", "outcome"), [("_mark_sent", "sent"), ("_give_back", "failed")]
+    )
+    def test_no_line_brings_an_erased_address_back(self, email, step, outcome):
+        def erase() -> None:
+            erase_orders(
+                [email.order.pk], placeholder_email="deleted@deleted.invalid"
+            )
+
+        with self._before(step, erase):
+            if outcome == "sent":
+                email.run()
+            else:
+                _fails(email, _refusal(), SMTPRecipientsRefused)
+
+        [line] = OrderHistory.objects.filter(
+            order=email.order, new_value__has_key=NOTE_OF_EMAIL
+        ).values_list("new_value", flat=True)
+        assert (line["status"], line["to"]) == (outcome, "[deleted]")
+        assert ADDRESS not in line["note"]
 
 
 class TestTheStoreTurnedItOff:
@@ -614,9 +679,9 @@ class TestTheReleaseBefore:
         email = _status()
         email.set_state(TASK)
 
-        [value] = Order.objects.get(pk=email.order.pk).metadata.values()
+        metadata = Order.objects.get(pk=email.order.pk).metadata
 
-        assert value == TASK
+        assert metadata["status_update_email_sent_DELIVERED"] == TASK
 
     def test_it_does_not_read_a_taken_confirmation_as_sent(self, db):
         email = _confirmation()
@@ -629,6 +694,72 @@ class TestTheReleaseBefore:
 
 class TestAtTheSameMoment:
     """Real commits on separate connections."""
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("outcome", ["sent", "failed"])
+    def test_the_line_is_there_as_the_email_is_free_again(self, outcome):
+        """A send that starts after this one ends writes its line after this
+        one's: nobody sees the email free before the line is written."""
+        email = EMAILS["status"]()
+        seen: list[Any] = []
+        failures: list[BaseException] = []
+        log_note = OrderHistory.log_note
+
+        def look_as_it_is_written(*args: Any, **details: Any) -> Any:
+            in_thread(lambda: seen.append(email.state()), failures).finish(10)
+            return log_note(*args, **details)
+
+        with patch.object(OrderHistory, "log_note", look_as_it_is_written):
+            if outcome == "sent":
+                email.run()
+            else:
+                _fails(email, _refusal(), SMTPRecipientsRefused)
+
+        assert failures == []
+        assert seen == [TASK]
+
+    @pytest.mark.django_db(transaction=True)
+    @pytest.mark.parametrize("name", EMAILS)
+    @pytest.mark.parametrize("outcome", ["sent", "failed"])
+    def test_the_connection_breaks_as_the_line_is_written(self, name, outcome):
+        """The mark is rolled back with the line, and both are written on the
+        second try."""
+        email = EMAILS[name]()
+        mail.outbox.clear()
+        OrderHistory.objects.filter(order=email.order).delete()
+        broken: list[int] = []
+        failures: list[BaseException] = []
+        log_note = OrderHistory.log_note
+
+        def end_the_session(pid: int) -> None:
+            with connection.cursor() as cursor:
+                cursor.execute("SELECT pg_terminate_backend(%s, 5000)", [pid])
+
+        def broken_once(*args: Any, **details: Any) -> Any:
+            if not broken:
+                broken.append(connection.connection.info.backend_pid)
+                in_thread(partial(end_the_session, broken[0]), failures).finish(
+                    10
+                )
+            return log_note(*args, **details)
+
+        with patch.object(OrderHistory, "log_note", broken_once):
+            if outcome == "sent":
+                assert email.run() is True
+            else:
+                _fails(email, _refusal(), SMTPRecipientsRefused)
+
+        assert (len(broken), failures) == (1, [])
+        assert [
+            row.new_value["status"]
+            for row in OrderHistory.objects.filter(
+                order=email.order, new_value__has_key=NOTE_OF_EMAIL
+            )
+        ] == [outcome]
+        assert email.state() is (SENT if outcome == "sent" else None)
+
+        assert email.run(OTHER) is True
+        assert _sent_to() == [ADDRESS]
 
     @staticmethod
     def _run_together(email: Email, task_ids: list[str]) -> list[Any]:
@@ -696,12 +827,12 @@ class TestAtTheSameMoment:
         mark_sent = EmailClaim._mark_sent
         failures: list[Exception] = []
 
-        def write(claim: EmailClaim) -> bool:
+        def write(claim: EmailClaim, said: Callable[[str], str]) -> bool:
             if not failures:
                 holder.start()
                 assert holds.wait(10)
             try:
-                return mark_sent(claim)
+                return mark_sent(claim, said)
             except OperationalError as error:
                 failures.append(error)
                 let_go.set()

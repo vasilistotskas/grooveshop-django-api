@@ -23,7 +23,11 @@ and says which file holds each § number used here.
    - An `EmailClaim` (`src/order/communications/email_claim.py`,
      [`email-claim.md`](email-claim.md)) on a mark of the order or of the
      object: `take` it before the send, `settle` it with the returned
-     `Delivery` list, hand any error to `failed`.
+     `Delivery` list and the words of its history line, hand any error to
+     `failed`. Send from the order `take` returns.
+   - An `asked_for` argument for the claim, `claim.again` for `send_email`, and the email's row in
+     `order.communications.send_again` ([`email-again.md`](email-again.md)),
+     if staff may send it again: its builder then says so (`env.again`).
    - `send_email("<type key>", obj)`: no subject, context, recipient,
      headers or `translation.override` of its own.
 4. Wire from a signal handler in `src/order/signals/handlers.py` via

@@ -81,7 +81,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             payment_status=PaymentStatus.PENDING,
         )
 
-    @patch("order.tasks.email.OrderHistory.log_note")
+    @patch("order.communications.email_claim.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
     @override_settings(
@@ -331,7 +331,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             "permanent sent_at timestamp must be set after a successful send",
         )
 
-    @patch("order.tasks.email.OrderHistory.log_note")
+    @patch("order.communications.email_claim.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
     @override_settings(
@@ -384,7 +384,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
 
     @patch("order.tasks.email.logger.error")
     def test_send_order_status_update_email_order_not_found(self, mock_logger):
-        result = send_order_status_update_email(999999, OrderStatus.PROCESSING)
+        result = send_order_status_update_email(999999, OrderStatus.DELIVERED)
 
         self.assertFalse(result)
         mock_logger.assert_called_once()
@@ -436,7 +436,7 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
                 },
             )
 
-    @patch("order.tasks.email.OrderHistory.log_note")
+    @patch("order.communications.email_claim.OrderHistory.log_note")
     @patch("emails.transport.EmailMultiAlternatives")
     @patch("emails.render.render_template")
     @override_settings(

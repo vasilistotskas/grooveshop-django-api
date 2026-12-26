@@ -25,6 +25,7 @@ from order.accounting.mydata.lookup import find_cancellation_mark
 from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
 from order.accounting.receipt_render import render_credit_pdf
+from order.communications.due import registered_credits
 from order.communications.email_claim import EmailClaim, OrderMark
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
@@ -391,34 +392,39 @@ def credit_email_mark(credit_id: int) -> OrderMark:
     max_retries=3,
     default_retry_delay=300,
 )
-def send_credit_email(self, credit_id: int) -> bool:
+def send_credit_email(self, credit_id: int, asked_for: str = "") -> bool:
     """Render a registered credit document's PDF and email it to the buyer,
-    once per credit (``order.communications.email_claim``).
+    once per credit (``order.communications.email_claim``), and once more each
+    time staff ask for it (*asked_for*, ``order.communications.send_again``).
     """
 
     claim = EmailClaim(
         self,
         credit_email_mark(credit_id),
+        email_type="order.credit_issued",
         about=f"email of credit #{credit_id}",
+        asked_for=asked_for,
+        due=lambda order: registered_credits().filter(pk=credit_id).exists(),
     )
     try:
-        credit = RetailCredit.objects.select_related(
-            "order", "order__user", "order__country", "invoice"
-        ).get(pk=credit_id)
-        order = credit.order
-        if not claim.take():
+        credit = RetailCredit.objects.select_related("invoice").get(
+            pk=credit_id
+        )
+        claim.which = credit.credit_number
+        order = claim.take()
+        if order is None:
             return True
+        credit.order = order
         # Rendered here, after the MARK landed, so the PDF carries it and
-        # AADE's QR; a retry re-renders from the same frozen figures.
-        render_credit_pdf(credit)
-        if not claim.settle(
-            receipt_tasks.send_document_email(credit, is_credit=True)
-        ):
-            return True
-        OrderHistory.log_note(
-            order=order,
-            note=f"Credit receipt {credit.credit_number} emailed to "
-            f"{order.email}",
+        # AADE's QR. Only once: every later send carries the document the
+        # customer was given.
+        if not credit.has_document():
+            render_credit_pdf(credit)
+        claim.settle(
+            receipt_tasks.send_document_email(
+                credit, is_credit=True, again=claim.again
+            ),
+            lambda to: f"Credit receipt {credit.credit_number} emailed to {to}",
         )
         return True
     except RetailCredit.DoesNotExist:

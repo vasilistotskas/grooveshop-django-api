@@ -1,4 +1,6 @@
-{% load i18n %}{% trans "ORDER RECEIVED" %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}{% trans "ORDER RECEIVED" %}
 
 {% if settled %}{% trans "Thank you — we have received your order and your payment is confirmed." %}{% elif collected_on_delivery %}{% trans "Thank you — we have received your order." %}{% else %}{% trans "Thank you — we have received your order. It is waiting for payment." %}{% endif %}
 
@@ -38,8 +40,8 @@
 {% endif %}{% if order.gift_card_amount.amount > 0 %}{% trans "Gift card" %}: -{{ order.gift_card_amount }}
 {% endif %}{% trans "Total" %}: {{ order.calculate_order_total_amount }}
 {% include "emails/base/_suggestions.txt" %}{% if expects_payment_confirmation %}{% trans "You will receive a second email as soon as we confirm your payment." %}
-{% endif %}{% trans "We will email you as your order progresses." %}
-
+{% endif %}{% if not again %}{% trans "We will email you as your order progresses." %}
+{% endif %}
 {% include "emails/base/_contract_terms.txt" %}
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}

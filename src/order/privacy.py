@@ -12,6 +12,7 @@ Soft-deleted orders are the subject's too, so every query here reads
 from __future__ import annotations
 
 import logging
+import re
 from datetime import timedelta
 from typing import Any
 
@@ -22,6 +23,7 @@ from django.utils import timezone
 
 from core.utils.json_paths import drop_paths, pick_paths
 from core.utils.redaction import redact, redaction_texts
+from order.communications.email_claim import NOTE_OF_EMAIL
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
@@ -35,6 +37,10 @@ from shipping.interfaces import registered_providers
 logger = logging.getLogger(__name__)
 
 PLACEHOLDER_NAME = "[deleted]"
+
+#: The address in the text of a note that an email went out, from before such
+#: a note named it apart (``NOTE_OF_EMAIL``).
+_EMAILED_TO = re.compile(r"(?:email sent|emailed) to (\S+@\S+)")
 
 
 def keeps_billing() -> Q:
@@ -291,8 +297,9 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
     """Each order's email, name, phone (also its national ten digits, as a
     carrier or a note writes it) and typed cancel reason, and the name,
     email (the order's when it was sent, which the order may since have
-    changed) and reason of its withdrawal statements, the texts its copies
-    are found by."""
+    changed) and reason of its withdrawal statements, and every address its
+    emails went to (one staff corrected since), the texts its copies are
+    found by."""
 
     found: dict[int, list[object]] = {}
     for order_id, email, first, last, phone, reason in (
@@ -318,12 +325,31 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
         order_id__in=order_ids
     ).values_list("order_id", "full_name", "email", "reason"):
         found.setdefault(order_id, []).extend((full_name, email, reason))
+    for order_id, value in OrderHistory.objects.filter(
+        order_id__in=order_ids, change_type="NOTE"
+    ).values_list("order_id", "new_value"):
+        found.setdefault(order_id, []).extend(
+            [value["to"]]
+            if NOTE_OF_EMAIL in value
+            else _EMAILED_TO.findall(value["note"])
+        )
     # Sorted once over all of an order's values, longest first: a name
     # inside a statement's reason must not be cut out before the reason.
     return {
         order_id: texts
         for order_id, raw in found.items()
         if (texts := redaction_texts(*raw))
+    }
+
+
+def _redacted_copy(value: Any, texts: list[str], *, emails: bool) -> Any:
+    """*value* without the buyer's *texts*. A note about an email
+    (``NOTE_OF_EMAIL``) has them in its text and its address alone; the rest
+    are codes the order's page reads, which a typed cancel reason can equal."""
+    if not (isinstance(value, dict) and NOTE_OF_EMAIL in value):
+        return redact(value, texts, emails=emails)
+    return value | {
+        key: redact(value[key], texts, emails=emails) for key in ("note", "to")
     }
 
 
@@ -349,7 +375,9 @@ def _erase_copies(values: dict[int, list[str]], *, emails: bool = False) -> int:
             update = {}
             for column in columns:
                 value = getattr(row, column)
-                redacted = redact(value, values[row.order_id], emails=emails)
+                redacted = _redacted_copy(
+                    value, values[row.order_id], emails=emails
+                )
                 if redacted != value:
                     update[column] = redacted
             if update:

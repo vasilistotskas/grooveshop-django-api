@@ -1,4 +1,6 @@
-{% load i18n %}
+{% load i18n %}{% if again %}{{ again }}
+
+{% endif %}
 ========================================
 {% trans "THANK YOU FOR YOUR PURCHASE!" %}
 ========================================

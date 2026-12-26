@@ -28,6 +28,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 5.5 | [`shipping-zones.md`](shipping-zones.md) | where a store delivers: `ShippingZone` (a whole country or some regions), which zone prices a destination, the served regions and the refusals, the admin rules |
 | 6 | [`emails-and-notifications.md`](emails-and-notifications.md) | an order email or a live toast: triggers, locale, suppression, marketing unsubscribe, account emails |
 | 6 | [`email-claim.md`](email-claim.md) | which task sends an order email: sent once, given back, a killed worker, a refused address |
+| 6 | [`email-again.md`](email-again.md) | "Send an email again" on the order's page: which emails an order offers, what a second one says, the press and the claim, the record of each send in the order's history |
 | 6 | [`checkout-reminder-notice.md`](checkout-reminder-notice.md) | the email that tells a guest they agreed to checkout reminders, before any of them (§6.8): when it leaves, how long the reminder waits, who gets none; the law behind the reminders |
 | 7, 7.1, 7.1.0 to 7.1.2 | [`cancel.md`](cancel.md) | cancelling an order: every path, the payment hold and its sweep, asking the courier first (a customer) or after the commit (staff) |
 | 7.2, first half | [`refunds.md`](refunds.md) | what a refund returns: the paths, value-based refunds, refund by lines, restock, cash on delivery |
@@ -45,7 +46,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-22 (a changed checkout replaces its cart's unpaid
+Last refresh: 2026-12-26 (staff send an order's email again,
+[§6](email-again.md)). Before that, 2026-12-22 (a changed checkout replaces its cart's unpaid
 order, [§3.2](creation-repeats.md); a parcel that comes back undelivered gets a return
 receipt in myDATA, [§7.4](fiscal-return-receipts.md)). Before that,
 2026-12-18 (a placed order's delivery address is locked once it has a live

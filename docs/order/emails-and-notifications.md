@@ -64,9 +64,10 @@ Every customer email is sent through `emails.send.send_email` and carries
 the transactional `List-ID` and `List-Unsubscribe: mailto:` headers
 (`emails.headers.build_headers`); store-staff mail carries no list headers.
 
-**Sent once, and not lost with its task**: the marks in the table's last
-column, on the order or the refund, are held through
+**Sent once, not lost with its task**: the marks in the last column, on the
+order or the refund, are held through
 `order.communications.email_claim` ([`email-claim.md`](email-claim.md)).
+Sent again by staff: [`email-again.md`](email-again.md).
 
 **Each order email is an `EmailType`, declared in the `order.emails`
 package** (`src/order/emails/`: `customer.py` the emails about an order,
@@ -90,7 +91,7 @@ gates and whether the store may switch it off (`delivered`, `completed` and
 calls `send_email(type_key, obj)`; choosing *when* to send (the idempotency
 claims above) and the bookkeeping after a send stay in the task. A task
 returns `True`/`False` by mapping the `Delivery` explicitly
-(`emails.send.was_sent`). A mail the pipeline did not send because the store
+(`emails.send.was_sent`). A mail not sent because the store
 switched it off or a gate is closed is a deliberate no-op: the task returns
 `True` and writes no "email sent" note, except the
 store-staff tasks, which return `False` for a store with neither a contact

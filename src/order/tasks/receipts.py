@@ -16,7 +16,7 @@ from order.accounting.receipt_rules import (
     ReceiptNotIssuable,
 )
 from order.communications.email_claim import EmailClaim, OrderMark
-from order.models import Order, OrderHistory
+from order.models import Order
 from order.tasks import mydata as mydata_tasks
 from tenant import celery as tenant_celery
 
@@ -137,9 +137,13 @@ INVOICE_EMAIL_SENT_FLAG = "invoice_email_sent"
 
 
 def send_document_email(
-    document, *, is_credit: bool
+    document, *, is_credit: bool, again: bool
 ) -> list[email_send.Delivery]:
-    """Email the document's PDF to the buyer."""
+    """Email the document's PDF to the buyer. Sent *again*, it is the document
+    already issued: the stored file, with its number and MARK. The email says
+    so and the file carries no "copy" mark: law 4308/2014 has the seller hand
+    the customer a counterpart of the document (art. 12(1)) and lists no such
+    mark among what it carries (art. 12(2))."""
     # ``storage.open`` works for both S3 and FileSystem — streams
     # from S3 in prod, opens the file in dev. ``.read()`` is fine
     # at these sizes (≤ ~50kB typical).
@@ -155,6 +159,7 @@ def send_document_email(
                 mimetype="application/pdf",
             )
         ],
+        again=again,
     )
 
 
@@ -165,9 +170,10 @@ def send_document_email(
     max_retries=3,
     default_retry_delay=300,
 )
-def send_invoice_email(self, order_id: int) -> bool:
+def send_invoice_email(self, order_id: int, asked_for: str = "") -> bool:
     """Email the registered retail receipt's PDF to the buyer, once
-    (``order.communications.email_claim``).
+    (``order.communications.email_claim``), and once more each time staff ask
+    for it (*asked_for*, ``order.communications.send_again``).
 
     Chained from ``send_invoice_to_mydata`` once the MARK is persisted and
     the PDF carries it.
@@ -175,7 +181,11 @@ def send_invoice_email(self, order_id: int) -> bool:
     claim = EmailClaim(
         self,
         OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order_id),
+        email_type="order.receipt_issued",
         about=f"receipt email of order #{order_id}",
+        asked_for=asked_for,
+        # Judged below, with the wait for its PDF.
+        due=lambda order: True,
     )
     try:
         # Judged and taken in one step, under the order's lock, which whoever
@@ -187,6 +197,8 @@ def send_invoice_email(self, order_id: int) -> bool:
         with transaction.atomic():
             order = Order.objects.select_for_update().get(id=order_id)
             invoice = getattr(order, "invoice", None)
+            if invoice is not None:
+                claim.which = invoice.invoice_number
             # A row with no PDF is recoverable, so retry rather than give
             # up on the first look: the registration clears the PDF
             # rendered before it (it prints no MARK) until its re-render
@@ -198,8 +210,8 @@ def send_invoice_email(self, order_id: int) -> bool:
             )
             due = invoice is not None and invoice.is_deliverable()
             if not (due or waits_for_pdf):
-                claim.give_back()
-            elif not claim.take():
+                claim.not_due()
+            elif claim.take() is None:
                 return True
 
         if waits_for_pdf:
@@ -225,17 +237,16 @@ def send_invoice_email(self, order_id: int) -> bool:
             )
             return False
 
-        if not claim.settle(send_document_email(invoice, is_credit=False)):
+        if not claim.settle(
+            send_document_email(invoice, is_credit=False, again=claim.again),
+            lambda to: f"Receipt {invoice.invoice_number} emailed to {to}",
+        ):
             return True
 
         logger.info(
             "Receipt email sent for order #%s (%s)",
             order.id,
             invoice.invoice_number,
-        )
-        OrderHistory.log_note(
-            order=order,
-            note=f"Receipt {invoice.invoice_number} emailed to {order.email}",
         )
         return True
 

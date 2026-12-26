@@ -10,7 +10,7 @@ from core.monitored_task import MonitoredTask
 from emails import send as email_send
 from order.communications.email_claim import SENT, EmailClaim, OrderMark
 from order.enum.status import OrderStatus
-from order.models import Order, OrderHistory
+from order.models import Order
 from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
@@ -29,11 +29,17 @@ def has_tracking_to_send(order: Order) -> bool:
     )
 
 
+def shipping_email_due(order: Order) -> bool:
+    """Whether the parcel is on its way with a number to show."""
+    return order.status == OrderStatus.SHIPPED and has_tracking_to_send(order)
+
+
 def shipping_email_settled(order: Order) -> bool:
     """Whether the email went out, or was due while the store had it turned
-    off. One a task is still sending, or waits to retry, is neither."""
+    off. One a task is still sending, or waits to retry, is neither, unless it
+    did before staff asked for it again."""
     mark = OrderMark(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG, pk=order.pk)
-    return mark.read(order) is SENT
+    return mark.read(order) is SENT or mark.was_sent_before(order)
 
 
 def shipped_email_waits(order: Order) -> bool:
@@ -67,9 +73,9 @@ def _taken_if_due(claim: EmailClaim, order_id: int) -> Order | None:
         # The order alone: a lock is never taken through a join
         # (``shipping.locks``).
         order = Order.objects.select_for_update().get(id=order_id)
-        if order.status == OrderStatus.SHIPPED and has_tracking_to_send(order):
-            return order if claim.take() else None
-        claim.give_back()
+        if shipping_email_due(order):
+            return claim.take()
+        claim.not_due()
     if order.status != OrderStatus.SHIPPED:
         logger.debug(
             "Order #%s is not SHIPPED yet — deferring shipped email", order_id
@@ -92,18 +98,32 @@ def _taken_if_due(claim: EmailClaim, order_id: int) -> Order | None:
     max_retries=3,
     default_retry_delay=300,
 )
-def send_shipping_notification_email(self, order_id: int) -> bool:
+def send_shipping_notification_email(
+    self, order_id: int, asked_for: str = ""
+) -> bool:
+    """Send the shipping email once it is due (:func:`_taken_if_due`), and once
+    more each time staff ask for it (*asked_for*,
+    ``order.communications.send_again``)."""
     claim = EmailClaim(
         self,
         OrderMark(SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG, pk=order_id),
+        email_type="order.shipped",
         about=f"shipping email of order #{order_id}",
+        asked_for=asked_for,
+        due=shipping_email_due,
     )
     try:
         order = _taken_if_due(claim, order_id)
         if order is None:
             return True
 
-        if not claim.settle(email_send.send_email("order.shipped", order)):
+        if not claim.settle(
+            email_send.send_email("order.shipped", order, again=claim.again),
+            lambda to: (
+                f"Shipping confirmation email sent to {to} with tracking "
+                f"number {order.tracking_number} via {order.shipping_carrier}"
+            ),
+        ):
             return True
 
         logger.info(
@@ -113,12 +133,6 @@ def send_shipping_notification_email(self, order_id: int) -> bool:
                 "tracking_number": order.tracking_number,
                 "carrier": order.shipping_carrier,
             },
-        )
-
-        OrderHistory.log_note(
-            order=order,
-            note=f"Shipping confirmation email sent to {order.email} with "
-            f"tracking number {order.tracking_number} via {order.shipping_carrier}",
         )
 
         return True

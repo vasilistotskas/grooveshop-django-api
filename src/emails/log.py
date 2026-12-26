@@ -86,15 +86,16 @@ def record_skip(
     reason: str = "",
     *,
     recipient: Recipient | None = None,
-) -> None:
-    _write(
-        EmailLog(
-            type_key=type_key,
-            status=status,
-            reason=reason[: EmailLog.reason.field.max_length],
-            **_recipient_fields(recipient),
-        )
+) -> uuid.UUID:
+    """Write the row of a mail that is not sent, and return its uuid."""
+    entry = EmailLog(
+        type_key=type_key,
+        status=status,
+        reason=reason[: EmailLog.reason.field.max_length],
+        **_recipient_fields(recipient),
     )
+    _write(entry)
+    return entry.uuid
 
 
 @contextmanager

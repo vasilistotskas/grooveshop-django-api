@@ -1,10 +1,11 @@
 # Emails: sending, gates, the store's switch and opt-out
 
-## `send_email(type_key, obj, *, recipient=None, attachments=())`
+## `send_email(type_key, obj, *, recipient=None, attachments=(), ref=None, again=False)`
 
-Returns one `Delivery(type_key, status, reason, recipient, subject)` per
-recipient (`subject` is the one that went out, for `SENT`), or a single
-skip. `was_sent(deliveries)` says whether any recipient was sent. In order:
+Returns one `Delivery(type_key, status, reason, recipient, subject, log)` per
+recipient (`subject` is the one that went out, for `SENT`; `log` is the uuid of
+its `EmailLog` row), or a single skip. `again` only reaches the builder
+(`RenderEnv.again`): the body says that the mail is sent again. `was_sent(deliveries)` says whether any recipient was sent. In order:
 
 1. The type is looked up (`UnknownEmailType` if absent).
 2. **Owner.** A `platform` type runs under `schema_context(public)`. A

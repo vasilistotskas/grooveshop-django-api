@@ -21,6 +21,19 @@ class FormAnswerQuerySet(models.QuerySet["FormAnswer"]):
         """What someone of the store has still to look at."""
         return self.filter(handled_at__isnull=True, suspected_spam=False)
 
+    def waiting_counts(self) -> dict[str, int]:
+        """What waits, and the suspected spam nobody has looked at, which is
+        deleted unread (``forms.tasks.purge_expired_form_answers``): apart, in
+        one query."""
+        return self.filter(handled_at__isnull=True).aggregate(
+            form_answers_waiting=models.Count(
+                "pk", filter=models.Q(suspected_spam=False)
+            ),
+            suspected_spam_waiting=models.Count(
+                "pk", filter=models.Q(suspected_spam=True)
+            ),
+        )
+
 
 class FormAnswer(models.Model):
     """One sent form. Written only by ``forms.answering.take``; the store's
@@ -122,3 +135,31 @@ class FormAnswer(models.Model):
 
     def __str__(self) -> str:
         return f"{self.form_name} #{self.pk}"
+
+
+class NoticeLevel(models.TextChoices):
+    NEARLY_FULL = "nearly_full", _("Nearly full")
+    FULL = "full", _("Full")
+
+
+class FormAnswersNotice(models.Model):
+    """What the store's team was told of its place for answers, one row a
+    level. Written only by ``forms.answering``, under its lock."""
+
+    level = models.CharField(
+        _("Level"), max_length=16, choices=NoticeLevel.choices, unique=True
+    )
+    due = models.BooleanField(
+        _("Due"),
+        default=True,
+        db_default=True,
+        help_text=_("The mark was passed and the team is not told yet."),
+    )
+    told_at = models.DateTimeField(_("Told at"), null=True, blank=True)
+
+    class Meta(TypedModelMeta):
+        verbose_name = _("Notice of the place for form answers")
+        verbose_name_plural = _("Notices of the place for form answers")
+
+    def __str__(self) -> str:
+        return self.level

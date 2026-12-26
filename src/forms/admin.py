@@ -9,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Callable
 
 from django import urls
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db import models
 from django.db.models import QuerySet
@@ -168,18 +169,30 @@ class FormAnswerAdmin(RetentionNoticeMixin, ExportActionMixin, BaseModelAdmin):
 
     def retention_notice(self) -> str:
         days = int(store_setting("FORM_ANSWERS_RETENTION_DAYS"))
+        spam_days = settings.FORM_ANSWERS_SPAM_RETENTION_DAYS
         if days <= 0:
-            return gettext(
-                "Answers are kept for ever: the store settings say so. Only "
-                "suspected spam that nobody handled is deleted by itself."
+            kept = gettext(
+                "Answers are kept for ever: the store settings say so."
             )
-        return ngettext(
-            "An answer is deleted %(days)d day after it was sent, handled or "
-            "not. Change the period in the store settings.",
-            "An answer is deleted %(days)d days after it was sent, handled or "
-            "not. Change the period in the store settings.",
-            days,
-        ) % {"days": days}
+        else:
+            spam_days = min(spam_days, days)
+            kept = ngettext(
+                "An answer is deleted %(days)d day after it was sent, handled "
+                "or not. Change the period in the store settings.",
+                "An answer is deleted %(days)d days after it was sent, handled "
+                "or not. Change the period in the store settings.",
+                days,
+            ) % {"days": days}
+        spam = ngettext(
+            "One held as suspected spam is not emailed to you, and is deleted "
+            "after %(days)d day if nobody marks it as handled: look through "
+            "them now and then.",
+            "One held as suspected spam is not emailed to you, and is deleted "
+            "after %(days)d days if nobody marks it as handled: look "
+            "through them now and then.",
+            spam_days,
+        ) % {"days": spam_days}
+        return f"{kept} {spam}"
 
     def export_extra_columns(
         self, queryset: QuerySet

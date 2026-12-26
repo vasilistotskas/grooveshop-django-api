@@ -216,7 +216,7 @@ an address; at most `FORM_ANSWER_EMAILS_PER_HOUR` an hour,
 | Key | About | Requirement / gates |
 |---|---|---|
 | `team.form_answer` | a `FormAnswerNotice` (the `FormAnswer`, and whether it is the last mailed for now) | switchable, store staff |
-| `team.form_answers_nearly_full` | a `FormAnswersPlace` (how many answers the store keeps), once in 30 days when it reaches 80% of what it may | switchable, store staff |
+| `team.form_answers_nearly_full`, `team.form_answers_full` | a `FormAnswersPlace` (how many answers the store keeps): at 80% of what it may, and when it may keep no more | switchable, store staff |
 
 Declared in `src/emails/emails.py` (templates in `emails/team/`), about one
 of the store's own inboxes on the suppression list (`inboxes.SuppressedInbox`):

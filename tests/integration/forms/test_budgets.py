@@ -134,3 +134,23 @@ def test_one_visitor_stops_themselves_and_nobody_else(
     assert send(body(version)).status_code == 201
     assert send(body(version)).status_code == 429
     assert send(body(version), other).status_code == 201
+
+
+def test_only_an_answer_that_is_kept_uses_up_the_visitors_hour(
+    release, monkeypatch
+):
+    """A school behind one address: a field to correct and a double press
+    are no answers."""
+    monkeypatch.setattr(
+        "forms.throttles.FormAnswerHourThrottle.rate", "2/hour", raising=False
+    )
+    version = release(quote_page())
+    twice = body(version)
+
+    for _each in range(4):
+        assert send(body(version, values={})).status_code == 400
+    assert [send(twice).status_code for _each in range(3)] == [201] * 3
+    assert send(body(version)).status_code == 201
+
+    assert send(body(version)).status_code == 429
+    assert FormAnswer.objects.count() == 2

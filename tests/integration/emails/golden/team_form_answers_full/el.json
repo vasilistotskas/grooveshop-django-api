@@ -1,0 +1,10 @@
+{
+  "attachments": [],
+  "from": "Acme Gadgets <noreply@platform.test>",
+  "headers": {},
+  "reply_to": [],
+  "subject": "Οι φόρμες σας δεν δέχονται άλλες απαντήσεις",
+  "to": [
+    "owner@store.test"
+  ]
+}

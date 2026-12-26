@@ -22,6 +22,7 @@ from datetime import timedelta
 from typing import Any
 from urllib.parse import urlencode
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import formats, timezone
 from django.utils.text import Truncator
@@ -478,6 +479,17 @@ class StoreAttention(DashboardWidget):
                 _("Sent through the forms of your pages"),
                 "forms.FormAnswer",
                 "state=waiting",
+            ),
+            (
+                True,
+                "suspected_spam_waiting",
+                "report",
+                "default",
+                _("Form answers held as spam"),
+                _("Not emailed, and deleted unread within %(days)s days")
+                % {"days": settings.FORM_ANSWERS_SPAM_RETENTION_DAYS},
+                "forms.FormAnswer",
+                "state=spam",
             ),
             (
                 features.live("wholesale"),

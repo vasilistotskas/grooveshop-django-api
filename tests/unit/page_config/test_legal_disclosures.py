@@ -281,10 +281,10 @@ class TestExpandGeneratedBlocks:
 @pytest.mark.parametrize(
     ("days", "language", "kept"),
     [
-        (None, "en", "are deleted 365 days after you send them."),
-        (None, "el", "διαγράφονται 365 ημέρες αφού τις στείλετε."),
-        (1, "en", "are deleted 1 day after you send them."),
-        (1, "el", "διαγράφονται 1 ημέρα αφού τις στείλετε."),
+        (None, "en", "are deleted at the latest 365 days after you send them."),
+        (None, "el", "διαγράφονται το αργότερο 365 ημέρες αφού τις στείλετε."),
+        (1, "en", "are deleted at the latest 1 day after you send them."),
+        (1, "el", "διαγράφονται το αργότερο 1 ημέρα αφού τις στείλετε."),
         (0, "en", "No time limit is set for your answers"),
         (0, "el", "Δεν έχει οριστεί χρονικό όριο για τις απαντήσεις σας"),
     ],

@@ -1,5 +1,6 @@
 """The emails about the answers to the forms of a store's pages: one about an
-answer, and one before the store keeps all it may.
+answer, and two about the store's place for them: before it is full, and when
+it is.
 
 The first goes to the store's own inboxes and to no address a page names: a page's
 settings are public and an AI app may write them, so an address there would let
@@ -128,4 +129,15 @@ staff_email(
     subject=gettext_noop("Your forms will soon stop taking answers"),
     build_context=_place_context,
     sample=lambda env: FormAnswersPlace(kept=40_000),
+)
+staff_email(
+    "team.form_answers_full",
+    title=_("No room left for form answers"),
+    description=_(
+        "Tells the store's staff that their forms take no more answers."
+    ),
+    templates="emails/forms/form_answers_full",
+    subject=gettext_noop("Your forms take no more answers"),
+    build_context=_place_context,
+    sample=lambda env: FormAnswersPlace(kept=settings.FORM_ANSWERS_MAX_KEPT),
 )

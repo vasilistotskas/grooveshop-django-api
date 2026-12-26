@@ -196,14 +196,15 @@ real answer's.
 | Budget | Whose | How many |
 |---|---|---|
 | `form_answer` | one visitor, over all forms | 10 a minute |
-| `form_answer_hour` | the same | 40 an hour, a fifth of a form's |
+| `FORM_ANSWERS_PER_VISITOR_PER_HOUR` | the same: answers that were kept | 40 an hour, a fifth of a form's |
 | `FORM_ANSWERS_PER_FORM_PER_HOUR` | one form, from everybody | 200 |
 | `FORM_ANSWERS_MAX_KEPT` | the store | 50,000 kept |
 | `FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR` | one form's suspected spam | 50 |
 | `FORM_ANSWERS_MAX_SPAM_KEPT` | the store's suspected spam | 5,000 kept |
 
 A visitor is `client_ip_or_peer` ([`client-ip.md`](../client-ip.md)), an IPv6 one by
-its /64; a refused answer counts too. What is full, and who is stopped by it
+its /64. A refused try counts to the minute and not to the hour: an office or a school
+is one visitor. What is full, and who is stopped by it
 (`tests/integration/forms/test_budgets.py` is this table):
 
 | Full | An answer | One held as spam |
@@ -217,10 +218,13 @@ its /64; a refused answer counts too. What is full, and who is stopped by it
 | this visitor's own | 429 | 429 |
 | another visitor's own | 201 | 201 |
 
-**The store is told before it is full.** The answer that brings it to
-`FORM_ANSWERS_NOTICE_AT_PERCENT` (80%) of what it may keep sends
-`team.form_answers_nearly_full` to its inboxes, once in 30 days. Spam fills no part of
-it.
+**The store is told before it is full, and when it is.** The answer that brings it to
+`FORM_ANSWERS_NOTICE_AT_PERCENT` (80%) of what it may keep mails its inboxes
+(`team.form_answers_nearly_full`), and the one that fills it does again
+(`team.form_answers_full`). Each is told once more when the count passes its mark after
+having been below it, at most once in 7 days; one that comes due sooner goes with the
+first answer or refusal after that (`FormAnswersNotice`, claimed under the lock). Spam
+fills no part of it.
 
 ## What is kept
 
@@ -232,7 +236,7 @@ path, the time, the customer when signed in, and the address in the form's first
 readable when the page is edited or deleted.
 
 **No IP address and no browser is kept.** The visitor's budget counts addresses in
-Redis for a minute (`forms.throttles`), and nothing else needs one.
+Redis for an hour at most (`forms.throttles`), and nothing else needs one.
 
 **Spam is marked, never dropped** (`suspected_spam`): a filled `trap`, or more than
 three links in one answer. A browser can fill a hidden field for a real person, and
@@ -270,7 +274,8 @@ path, not the questions, without case or accents (`FormAnswer.search_text`, writ
 with the answer, under a trigram index). An answer is read, marked as handled (who and when are kept) or as not
 handled, exported (a CSV with a column per question) and, by an admin or the owner,
 deleted; nothing of it is edited. Those to look at are counted in the sidebar and on
-the dashboard.
+the dashboard; suspected spam nobody looked at has a count of its own there, since it is
+not mailed and is deleted unread.
 
 ## Not a store feature
 

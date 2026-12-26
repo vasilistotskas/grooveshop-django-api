@@ -8,10 +8,8 @@ import pytest
 from django.core import mail
 from django.utils import timezone
 
-from emails.models import EmailLog
-from emails.status import Status
 from forms.factories import FormAnswerFactory
-from forms.models import FormAnswer
+from forms.models import FormAnswer, FormAnswersNotice
 from forms.tasks import send_form_answer_email
 from tenant.models import Tenant
 from tests.integration.forms.conftest import body, quote_page, send
@@ -113,48 +111,83 @@ class TestLittleRoomLeft:
         for _each in range(count):
             FormAnswerFactory(**fields)
 
-    def test_the_answer_that_passes_the_mark_tells_it_once(self, version):
+    @staticmethod
+    def _subjects() -> list[str]:
+        return [
+            "full" if "take no more" in message.subject else "nearly"
+            for message in mail.outbox
+        ]
+
+    @staticmethod
+    def _make_room(count: int = 1) -> None:
+        oldest = FormAnswer.objects.order_by("pk")[:count]
+        FormAnswer.objects.filter(pk__in=[each.pk for each in oldest]).delete()
+
+    @staticmethod
+    def _a_week_later() -> None:
+        notices = FormAnswersNotice.objects.exclude(told_at=None)
+        notices.update(told_at=timezone.now() - timedelta(days=7))
+
+    @pytest.fixture(autouse=True)
+    def in_english(self, tenant):
+        Tenant.objects.filter(pk=tenant.pk).update(default_locale="en")
+
+    def test_once_at_the_mark_and_once_when_it_is_full(self, version):
         self._keep(2)
-        for told in (0, 1, 1):
-            assert send(body(version)).status_code == 201
-            assert len(mail.outbox) == told
+        for status, told in (
+            (201, []),
+            (201, ["nearly"]),
+            (201, ["nearly", "full"]),
+            (503, ["nearly", "full"]),
+            (503, ["nearly", "full"]),
+        ):
+            assert send(body(version)).status_code == status
+            assert self._subjects() == told
 
-        (message,) = mail.outbox
-        assert message.to == [INBOX]
-        assert "4" in message.body
-        assert "5" in message.body
-        assert "/forms/formanswer/" in message.body
+        assert mail.outbox[0].to == [INBOX]
+        assert "/forms/formanswer/" in mail.outbox[0].body
 
-    def test_a_store_that_makes_room_is_not_told_again_at_once(self, version):
+    def test_one_out_and_one_in_is_no_storm(self, version):
+        self._keep(3)
+        for _each in range(4):
+            send(body(version))
+            self._make_room()
+
+        assert self._subjects() == ["nearly"]
+
+    def test_the_mark_passed_again_later_tells_it_again(self, version):
         self._keep(3)
         send(body(version))
-        FormAnswer.objects.order_by("pk").first().delete()
+        self._make_room()
+        self._a_week_later()
 
         send(body(version))
 
-        assert len(mail.outbox) == 1
+        assert self._subjects() == ["nearly", "nearly"]
 
-    def test_a_month_later_it_is(self, version):
+    def test_staying_above_it_does_not(self, version):
         self._keep(3)
         send(body(version))
-        EmailLog.objects.update(created_at=timezone.now() - timedelta(days=31))
-        FormAnswer.objects.order_by("pk").first().delete()
+        self._a_week_later()
 
         send(body(version))
 
-        assert len(mail.outbox) == 2
+        assert self._subjects() == ["nearly", "full"]
 
-    def test_a_test_send_is_no_notice(self, version):
-        self._keep(3)
-        EmailLog.objects.create(
-            type_key="team.form_answers_nearly_full",
-            status=Status.SENT,
-            is_test=True,
-        )
-
+    def test_full_again_too_soon_is_told_when_the_week_is_over(self, version):
+        """No answer is kept then: the refusal has to carry it."""
+        self._keep(4)
         send(body(version))
+        self._make_room()
+        send(body(version))
+        assert send(body(version)).status_code == 503
+        assert self._subjects() == ["full"]
+        self._a_week_later()
 
-        assert len(mail.outbox) == 1
+        for _each in range(2):
+            assert send(body(version)).status_code == 503
+
+        assert self._subjects() == ["full", "full"]
 
     def test_suspected_spam_fills_no_place(self, version):
         self._keep(3, suspected_spam=True)

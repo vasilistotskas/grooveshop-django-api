@@ -47,7 +47,7 @@ from forms.factories import FormAnswerFactory
 from forms.models import FormAnswer
 from forms.tasks import (
     send_form_answer_email,
-    send_form_answers_nearly_full,
+    send_form_answers_place,
 )
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
@@ -514,12 +514,13 @@ class TestContactEmails:
 
         assert_sent("team_form_answer", language)
 
-    def test_form_answers_nearly_full(self, language):
+    @pytest.mark.parametrize("level", ["nearly_full", "full"])
+    def test_form_answers_place(self, language, level):
         mail.outbox.clear()
 
-        assert send_form_answers_nearly_full.run(40_000) is True
+        assert send_form_answers_place.run(level, 40_000) is True
 
-        assert_sent("team_form_answers_nearly_full", language)
+        assert_sent(f"team_form_answers_{level}", language)
 
     def test_feedback(self, language):
         feedback = FeedbackFactory(

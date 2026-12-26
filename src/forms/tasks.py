@@ -21,8 +21,6 @@ lazy from forms.emails import FormAnswerNotice, FormAnswersPlace
 
 logger = logging.getLogger(__name__)
 
-NEARLY_FULL = "team.form_answers_nearly_full"
-
 
 @celery_app.task(
     base=MonitoredTask,
@@ -53,11 +51,13 @@ def send_form_answer_email(answer_id: int, is_last: bool) -> bool:
     retry_backoff=True,
     retry_jitter=True,
 )
-def send_form_answers_nearly_full(kept: int) -> bool:
-    """Tell the store that it keeps *kept* answers and can soon take no more
-    (``team.form_answers_nearly_full``)."""
+def send_form_answers_place(level: str, kept: int) -> bool:
+    """Tell the store that it keeps *kept* answers: soon it can take no more,
+    or it takes none now (``team.form_answers_nearly_full``, ``_full``)."""
     return email_send.was_sent(
-        email_send.send_email(NEARLY_FULL, FormAnswersPlace(kept))
+        email_send.send_email(
+            f"team.form_answers_{level}", FormAnswersPlace(kept)
+        )
     )
 
 

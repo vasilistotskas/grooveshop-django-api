@@ -529,6 +529,52 @@ class TestTheCodeOfAGuestsMergedCart:
 class TestTheSignInMerge:
     """What the claim shares with it (``CartService.merge_carts``)."""
 
+    @pytest.mark.parametrize("claim", [False, True])
+    def test_only_new_products_that_fit_join_the_cart(self, settings, claim):
+        settings.CART_MAX_LINES = 2
+        user = UserAccountFactory()
+        shared, first, extra = _product(), _product(), _product()
+        own = _cart((shared, 2), user=user)
+        guest = _cart((first, 1), (extra, 3), (shared, 1))
+        order = _waiting_order(guest, extra, 1)
+        StockReservations.reserve_stock(
+            product_id=extra.id,
+            quantity=1,
+            session_id=str(guest.uuid),
+            user_id=None,
+        )
+        client = APIClient()
+        client.force_authenticate(user)
+        if claim:
+            response = client.post(
+                URL,
+                {"uuid": str(guest.uuid)},
+                format="json",
+                HTTP_ACCEPT_LANGUAGE="en",
+            )
+        else:
+            response = client.get(
+                reverse("cart-detail"),
+                HTTP_X_CART_ID=str(guest.uuid),
+                HTTP_ACCEPT_LANGUAGE="en",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert _lines(own) == {shared.id: 3, first.id: 1}
+        body = response.json()
+        cart = body["cart"] if claim else body
+        assert cart["mergeWarning"] == (
+            "Some products were left out because your cart can hold "
+            "up to 2 different products."
+        )
+        assert not Cart.objects.filter(pk=guest.pk).exists()
+        order.refresh_from_db()
+        assert order.metadata["cart_snapshot"] == {
+            "cart_uuid": str(own.uuid),
+            "units_brought": {},
+        }
+        assert StockReservation.objects.get(product=extra).consumed is True
+
     def test_an_order_that_moves_lifts_the_stock_cap_once(self):
         """2 left, and 2 more out of the stock for the guest's unpaid
         order: 4 can be theirs, not 6."""

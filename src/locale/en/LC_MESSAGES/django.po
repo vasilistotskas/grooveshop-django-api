@@ -18766,6 +18766,10 @@ msgstr "Some of what these figures need is not recorded: goods sold without a co
 msgid "Some pictures did not come. The reason is beside each product."
 msgstr "Some pictures did not come. The reason is beside each product."
 
+#, python-format
+msgid "Some products were left out because your cart can hold up to %(limit)s different products."
+msgstr "Some products were left out because your cart can hold up to %(limit)s different products."
+
 msgid "Some rows have errors. Correct them, or choose to skip them."
 msgstr "Some rows have errors. Correct them, or choose to skip them."
 
@@ -26063,6 +26067,10 @@ msgstr "Your business details"
 
 msgid "Your business's legal details are missing"
 msgstr "Your business's legal details are missing"
+
+#, python-format
+msgid "Your cart can hold up to %(limit)s different products."
+msgstr "Your cart can hold up to %(limit)s different products."
 
 msgid "Your cart has changed since its total was shown. Review your order and place it again."
 msgstr "Your cart has changed since its total was shown. Review your order and place it again."

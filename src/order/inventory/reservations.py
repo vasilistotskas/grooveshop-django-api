@@ -306,9 +306,12 @@ class StockReservations:
 
     @classmethod
     @transaction.atomic
-    def rehome_cart_holds(cls, source: Cart, target: Cart) -> int:
+    def rehome_cart_holds(
+        cls, source: Cart, target: Cart, *, omitted: set[int]
+    ) -> int:
         """Give *target*, and its owner, the unconsumed holds of *source*,
-        a cart merged into it. Returns how many moved.
+        a cart merged into it. Release holds for products that did not fit.
+        Returns how many moved.
 
         The caller holds both carts' row locks, so *source* gains no hold
         meanwhile. The products are locked first, then the holds in pk
@@ -322,12 +325,18 @@ class StockReservations:
         StockManager.lock_products(held.values_list("product_id", flat=True))
         # Read again under the products' locks: one released or sold while
         # this waited for them stays where it was.
-        locked = list(
+        locked = (
             held.order_by("pk")
             .select_for_update(of=("self",))
-            .values_list("pk", flat=True)
+            .values_list("pk", "product_id")
         )
-        return StockReservation.objects.filter(pk__in=locked).update(
+        moving = []
+        for pk, product_id in locked:
+            if product_id in omitted:
+                cls.release_reservation(pk)
+            else:
+                moving.append(pk)
+        return StockReservation.objects.filter(pk__in=moving).update(
             session_id=str(target.uuid), reserved_by=target.user_id
         )
 

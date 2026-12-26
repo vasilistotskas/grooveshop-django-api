@@ -18776,6 +18776,10 @@ msgstr "Κάποια από όσα χρειάζονται αυτά τα ποσά
 msgid "Some pictures did not come. The reason is beside each product."
 msgstr "Κάποιες εικόνες δεν ήρθαν. Ο λόγος είναι δίπλα σε κάθε προϊόν."
 
+#, python-format
+msgid "Some products were left out because your cart can hold up to %(limit)s different products."
+msgstr "Ορισμένα προϊόντα δεν προστέθηκαν γιατί το καλάθι σας χωράει έως %(limit)s διαφορετικά προϊόντα."
+
 msgid "Some rows have errors. Correct them, or choose to skip them."
 msgstr "Κάποιες γραμμές έχουν σφάλματα. Διορθώστε τες ή επιλέξτε να παραλειφθούν."
 
@@ -26068,6 +26072,10 @@ msgstr "Τα στοιχεία της επιχείρησής σας"
 
 msgid "Your business's legal details are missing"
 msgstr "Λείπουν νομικά στοιχεία της επιχείρησής σας"
+
+#, python-format
+msgid "Your cart can hold up to %(limit)s different products."
+msgstr "Το καλάθι σας χωράει έως %(limit)s διαφορετικά προϊόντα."
 
 msgid "Your cart has changed since its total was shown. Review your order and place it again."
 msgstr "Το καλάθι σας άλλαξε από τότε που εμφανίστηκε το σύνολό του. Ελέγξτε την παραγγελία σας και υποβάλετέ την ξανά."

@@ -42,6 +42,7 @@ class CartWriteSerializer(serializers.ModelSerializer[Cart]):
 
 
 class CartSerializer(serializers.ModelSerializer[Cart]):
+    merge_warning = serializers.SerializerMethodField()
     items = CartItemSerializer(many=True, read_only=True)
     total_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     total_discount_value = MoneyField(
@@ -152,6 +153,9 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "merchant opts in)."
         ),
     )
+
+    def get_merge_warning(self, obj: Cart) -> str | None:
+        return self.context.get("merge_warning")
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_currency(self, obj: Cart) -> str:
@@ -564,6 +568,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "user",
             "uuid",
             "items",
+            "merge_warning",
             "total_price",
             "total_discount_value",
             "total_vat_value",

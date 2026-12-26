@@ -322,7 +322,7 @@ schedule's `failure` is the same `PublishProblem[]`. Codes are stable:
   while its feature is off or unknown — a node not in the stored document or
   kept under another block type — whereas a kept node stays and the storefront
   skips it until the feature is on), `invalid_reference`,
-  `reference_not_found` (publish only), `unsupported_markup` (rich text the
+  `reference_not_found` (publish only; `params` `{kind, target}`), `unsupported_markup` (rich text the
   sanitiser would lose; the rest is stored sanitised);
 - translations: `unknown_locale`, `unknown_node`, `untranslatable_setting`,
   `unknown_setting`, `invalid_i18n`.
@@ -492,6 +492,29 @@ and "where is it used" then treat it like any other reference. A link is not
 translatable: it resolves to the path of the viewer's language, so an overlay
 value on it is `untranslatable_setting`.
 
+**A window of the page (`src/builder/windows.py`).** A button may open a window
+(`modal`, `slideover`) of its own document: `{kind: "openWindow", window: <node
+id>}`. The catalogue marks such a setting in its schema with `x-builder-node`,
+the block types the node may be (`BlockDefinition.node_refs`). The target is a
+node, no record, so whether it is there is settled when the document is
+validated: one that is not is kept in the version's `refs` under the kind
+`window`, and one that is there leaves no row. A save takes either; a publish,
+its check, a schedule and the release of a stored version refuse the first as any
+reference that is gone: `reference_not_found` at the setting
+(`/sections/.../settings/action/window`), `params` `{kind: "window", target}`,
+with a sentence of its own (`errors.FAILURE_MESSAGES`, `<code>:<kind>`).
+
+- It is there when the document holds a node of that id and of a listed type, in
+  any section, and the button does not stand in it: such a window is open
+  already. This is the list the editor offers the button.
+- A hidden or an empty window is there. The storefront draws no button for one,
+  and the editor says why beside the button, so a store that hides a window
+  for a while can still publish the page.
+- Each document is judged alone: a menu or the page around an article does not
+  open a window of another.
+- A catalogue from before the marker names no such setting, and nothing is
+  checked.
+
 
 ### A theme keeps its contrast (`src/builder/contrast.py`)
 
@@ -551,94 +574,3 @@ theme is.
   requires) is logged at ERROR by `fetch_catalogue` with the storefront and the
   reason; every caller then refuses. The platform's own `Theme` release does not count as work an editor
   made (`seed_with_content` still applies).
-
-
-### Typed data props (`src/builder/data_sources.py`)
-
-A block can declare a setting in the catalogue's `data` map, beside `refs`:
-
-- `{field: "ref", kind, onMissing}`: the setting holds one record's id (a slug
-  for a page), checked like a `refs` entry;
-- `{field: "query", source, onEmpty, maxLimit}`: the setting holds a descriptor,
-  a hand-picked list (`{mode: "picked", ids}`) or a rule
-  (`{mode: "filter", ...}`, `{mode: "roots" | "children", ...}`, `{limit}`),
-  for `source` in `product`, `blogPost`, `category`, `blogCategory`,
-  `promotion`.
-
-A product rule (`{mode: "filter", ...}`) takes `categories`, `ordering`
-(`newest`, `mostViewed`, `mostLiked`, `topRated`, `discounted`, `priceAsc`,
-`priceDesc`), `limit` and an optional `stock`: `any` (or no key) ignores
-stock, `inStockFirst` puts products in stock before sold-out ones (each group
-in the chosen ordering), `inStockOnly` leaves sold-out products out. Any other
-value is `invalid_data_value`; a hand-picked list takes no `stock`
-(`unknown_filter`). Stock does not change the facets of the list (see the
-purge section below).
-
-`data_sources.check(declaration, value)` judges a value and says what it
-names. A value that is not valid yields problems and nothing else:
-`invalid_data_value`, `unknown_filter` (a key the list does not have) and
-`too_many_ids`, each at the pointer of the offending key; a document that
-asks for more lists than the catalogue's `dataLimits.maxQueriesPerDocument`
-gets `too_many_queries`. The caps (`maxPickedIds`, `maxFilterIds`,
-`maxQueriesPerDocument`, `maxQueryLimit`) live in the catalogue only; a
-catalogue that declares `data` without `dataLimits` is refused as unexpected.
-The vocabulary is held equal to the storefront's by
-`tests/fixtures/builder/data-cases.json`, copied and pinned like the other
-sources (`tests/unit/builder/test_data_sources.py` runs every case).
-
-A valid value yields two kinds of index row, both in `BuilderVersion.refs` and,
-for the current release, `BuilderReference`:
-
-- the records it names (`product`, `category`, `blogCategory`, `blogPost`,
-  `topic`, `promotion`): existence-checked at publish and listed by "used on N
-  pages";
-- the lists it asks for, as a query kind (`queryProduct`, `queryBlogPost`,
-  `queryCategory`, `queryBlogCategory`, `queryPromotion`) whose `target` is a
-  facet: `*` when no filter bounds the list, `category:<id>` or `parent:<id>`
-  when one does. One row per facet: a change matches any of them, which can
-  over-purge and never under-purge. A facet is not a record, so it is never
-  existence-checked.
-
-
-### A changed record reaches the pages that show it (`src/builder/data_purge.py`)
-
-The storefront caches a rendered page, so a product, category, post or
-promotion that changes must purge the pages that show it. The index above
-answers which: `documents_for` looks up the documents of the current release
-that name the record (a `product` row) or ask for a list it can enter or leave
-(a `queryProduct` row whose facet is `*` or one of the record's categories,
-WITH its ancestors, in its old and its new value).
-
-Receivers on `Product`, `ProductCategory`, `BlogPost`, `BlogCategory`,
-`Promotion`, their translations and `PromotionCode` compute the affected documents when the
-transaction commits and queue them in a per-store Redis set; the batched purge
-(`core.cache.invalidation`) then sends the storefront `builderDocuments`
-(document keys, at most 64 per call, `patterns` empty) through the
-`builder_documents` surface, and the storefront maps a key to its own routes.
-A save of `stock` or `updated_at` alone queues nothing, unless it sells the
-product out or brings it back (stock crossing zero, `product.availability`): a
-list that puts products in stock first or leaves sold-out ones out then shows
-something else, so the save reaches the same pages a product edit does. The
-index records a list's facets, not its `stock` rule, so every list is reached.
-That one definition of "this stock save matters" serves both purges: the
-documents here and the `products` and `sitemap_seo` cache surfaces
-(`core.cache.invalidation.register_significant_save`), which are the data the
-pages are rebuilt from (`builderDataProduct`), the product pages and the
-listing. A `pre_save` of the product reads the stored category and stock in
-one query, so a sale costs no query for either purge. In a batched purge the
-surfaces that purge documents run last, so a page rendered in between never
-stores the data cache that is about to go. A promotion reaches the pages that
-name it, the offer lists and every page that shows a product. So does one that
-enters or leaves what shoppers are told of with no save: its window opens or
-closes, or its total or code usage limit is reached or freed
-(`promotion.offer_sync.listing_changed`). A canceled unpaid order gives its use
-back, and reaches a page only where the limit had been reached
-(`promotion.signals._had_reached`): below it nothing was hidden, and such orders
-are ordinary traffic. A coupon code moves no price: it reaches the pages that name
-its offer and the offer lists, looked up once per transaction. A deleted record's id is read
-before the commit: Django clears it from the instance when the delete returns,
-and the admin's transaction commits later. A write that sends no
-`post_save` (a queryset `update()` of stock, as the demo reset's restore in
-`src/devtools/demo_account/reset.py: _refresh_restocked`) queues the same documents
-with `data_purge.record_products`. Over-purging is safe;
-under-purging is the bug, so a list is matched by ANY of its facets.

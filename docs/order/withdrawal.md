@@ -500,40 +500,6 @@ failed", "dispute", "loss" and "pay" are the payment alert
 | Gift cards switched off in the store | Still available: the right does not depend on the switch. `GET /settings/public` answers `withdrawalTakesGiftCards`, true while cards are on or the store has a paid gift card purchase, so the storefront keeps asking. |
 | The buyer's data is erased | The statement loses the name, email and reason; what is owed stays visible. |
 
-**Once, after the rollout that applies `giftcard 0017`.** That migration gives
-each recorded dispute its row. A pod of the release before it can still open one
-between the migration and its own exit, which leaves the purchase open with no
-row: the provider's report still closes it, but staff have none to close. It can
-also close one, which leaves the row open: the card then stays on hold after the
-next dispute is won. List both in `manage.py shell` once the old pods are gone;
-it reads only:
-
-```python
-from django_tenants.utils import schema_context
-from giftcard.models import GiftCardPurchase
-from tenant.models import Tenant
-
-for store in Tenant.objects.stores():
-    with schema_context(store.schema_name):
-        purchases = GiftCardPurchase.objects.order_by("pk")
-        for purchase in purchases.filter(dispute_status="OPEN").exclude(
-            disputes__status="OPEN"
-        ):
-            print("no row", store.schema_name, purchase.pk)
-        for purchase in (
-            purchases.filter(disputes__status="OPEN")
-            .exclude(dispute_status="OPEN")
-            .distinct()
-        ):
-            print("row left open", store.schema_name, purchase.pk)
-```
-
-Look each one up at the payment provider. "no row": create its `GiftCardDispute`
-(`dispute_id`, for Viva the purchase's `provider_transaction_id`;
-`status="OPEN"`). "row left open": staff close it with "Close the dispute",
-unless the provider shows it open, which is right for a purchase that lost
-another dispute.
-
 **Once, after the rollout that applies `giftcard 0014`.** That migration marks
 the purchases a dispute had cancelled as lost. A pod of the release before it
 can still cancel one between the migration and its own exit, and leaves its

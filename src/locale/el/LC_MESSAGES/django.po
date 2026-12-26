@@ -4761,6 +4761,9 @@ msgstr "Καθαρό"
 msgid "Clean up empty guest carts"
 msgstr "Καθαρισμός άδειων καλαθιών επισκεπτών"
 
+msgid "Clear"
+msgstr "Καθαρισμός"
+
 msgid "Clear discount from selected products"
 msgstr "Αφαίρεση έκπτωσης από τα επιλεγμένα προϊόντα"
 
@@ -4852,6 +4855,9 @@ msgstr "Εισπράχθηκαν"
 
 msgid "Collected off-platform"
 msgstr "Εισπράχθηκε εκτός πλατφόρμας"
+
+msgid "Colors of the page"
+msgstr "Χρώματα σελίδας"
 
 msgid "Colour"
 msgstr "Χρώμα"
@@ -5809,6 +5815,9 @@ msgstr "Αναβληθείσες αποστολές"
 msgid "Delayed"
 msgstr "Καθυστερημένο"
 
+msgid "Delete"
+msgstr "Διαγραφή"
+
 #, python-format
 msgid "Delete a %(name)s"
 msgstr "Διαγραφή %(name)s"
@@ -6000,6 +6009,9 @@ msgstr "Αναλυτικές ρυθμίσεις"
 
 msgid "Detailed description of what this subscription includes"
 msgstr "Αναλυτική περιγραφή του τι περιλαμβάνει αυτή η εγγραφή"
+
+msgid "Details"
+msgstr "Λεπτομέρειες"
 
 msgid "Details needed to issue receipts are missing"
 msgstr "Λείπουν στοιχεία για την έκδοση αποδείξεων"
@@ -9996,6 +10008,9 @@ msgstr "Τύπος εικόνας"
 msgid "Image URL"
 msgstr "URL εικόνας"
 
+msgid "Image preview"
+msgstr "Προεπισκόπηση εικόνας"
+
 msgid "Images"
 msgstr "Εικόνες"
 
@@ -11717,6 +11732,9 @@ msgstr "Τα μέλη της ομάδας σας συνδέουν μια εφα�
 msgid "Memberships"
 msgstr "Συμμετοχές"
 
+msgid "Menu"
+msgstr "Μενού"
+
 msgid "Merchant curated"
 msgstr "Επιλογή εμπόρου"
 
@@ -11893,6 +11911,12 @@ msgstr "Έχουν ήδη επιστραφεί χρήματα για αυτή τ
 
 msgid "Month"
 msgstr "Μήνας"
+
+msgid "More actions"
+msgstr "Περισσότερες ενέργειες"
+
+msgid "More tabs"
+msgstr "Περισσότερες καρτέλες"
 
 msgid "Most orders per customer."
 msgstr "Μέγιστες παραγγελίες ανά πελάτη."
@@ -16404,6 +16428,9 @@ msgstr "Αφαίρεση σήμανσης προτεινόμενου από επ
 msgid "Remove from cart"
 msgstr "Αφαίρεση από καλάθι"
 
+msgid "Remove from sorting"
+msgstr "Αφαίρεση από την ταξινόμηση"
+
 msgid "Remove the answer"
 msgstr "Αφαίρεση της απάντησης"
 
@@ -18386,6 +18413,9 @@ msgstr "Κάτι πήγε στραβά με αυτό το προϊόν."
 msgid "Sort Order"
 msgstr "Σειρά ταξινόμησης"
 
+msgid "Sort by"
+msgstr "Ταξινόμηση"
+
 msgid "Sort field (effectivePrice, -effectivePrice, -likesCount, -viewCount, -createdAt)."
 msgstr "Πεδίο ταξινόμησης (effectivePrice, -effectivePrice, -likesCount, -viewCount, -createdAt)."
 
@@ -18397,6 +18427,10 @@ msgstr "Σειρά ταξινόμησης στην ολοκλήρωση αγορ
 
 msgid "Sortable Fields"
 msgstr "Πεδία ταξινόμησης"
+
+#, python-format
+msgid "Sorting priority: %(priority_number)s"
+msgstr "Προτεραιότητα ταξινόμησης: %(priority_number)s"
 
 msgid "Source"
 msgstr "Πηγή"
@@ -22747,6 +22781,9 @@ msgstr "Εναλλαγή επισήμανσης σχολίου"
 msgid "Toggle post like"
 msgstr "Εναλλαγή επισήμανσης άρθρου"
 
+msgid "Toggle sorting"
+msgstr "Αλλαγή ταξινόμησης"
+
 msgid "Token for email confirmation if required"
 msgstr "Token για επιβεβαίωση email, αν απαιτείται"
 
@@ -25923,6 +25960,9 @@ msgstr "και %(count)d ακόμη"
 msgid "approve publishes the review, reject hides it."
 msgstr "Το approve δημοσιεύει την κριτική, το reject την κρύβει."
 
+msgid "ascending"
+msgstr "αύξουσα"
+
 #, python-format
 msgid "block %(position)d (%(title)s)"
 msgstr "τμήμα %(position)d (%(title)s)"
@@ -25957,6 +25997,9 @@ msgstr "ημέρα"
 
 msgid "days ago"
 msgstr "ημέρες πριν"
+
+msgid "descending"
+msgstr "φθίνουσα"
 
 msgid "django-extra-settings cache (extra_settings_*) and the admin dashboard summary. Touches the Nuxt /api/settings/public proxy and the published seller identity."
 msgstr "Cache django-extra-settings (extra_settings_*) και η σύνοψη του admin dashboard. Επηρεάζει τον proxy Nuxt /api/settings/public και τη δημοσιευμένη ταυτότητα πωλητή."
@@ -27350,9 +27393,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Media service flushed at"
 #~ msgstr "Εκκαθάριση στην υπηρεσία εικόνων στις"
-
-#~ msgid "Menu"
-#~ msgstr "Μενού"
 
 #~ msgid "Menu Columns"
 #~ msgstr "Στήλες μενού"

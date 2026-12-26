@@ -9,6 +9,7 @@
 
 {% block extrahead %}
     {{ block.super }}
+    {% include "admin/button_names.html" %}
     <script src="{% static 'admin/js/staff_login.js' %}" defer></script>
 {% endblock %}
 

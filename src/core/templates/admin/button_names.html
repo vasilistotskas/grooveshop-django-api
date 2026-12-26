@@ -1,0 +1,20 @@
+{% load i18n %}
+{% comment %}
+The words static/admin/js/button_names.js gives the buttons that show only an
+icon, by the icon.
+{% endcomment %}
+<template id="admin-button-names"
+          data-icon-left-panel-open="{% trans "Menu" %}"
+          data-icon-left-panel-close="{% trans "Menu" %}"
+          data-icon-search="{% trans "Search" %}"
+          data-icon-close="{% trans "Clear" %}"
+          data-icon-more-horiz="{% trans "More actions" %}"
+          data-icon-more-vert="{% trans "More actions" %}"
+          data-icon-download="{% trans "Download" %}"
+          data-icon-delete="{% trans "Delete" %}"
+          data-icon-storefront="{% trans "Home" context "navigation link" %}"
+          data-icon-hub="{% trans "Home" context "navigation link" %}"
+          data-icon-computer="{% trans "Colors of the page" %}"
+          data-icon-light-mode="{% trans "Colors of the page" %}"
+          data-icon-dark-mode="{% trans "Colors of the page" %}"
+          data-picture="{% trans "Image preview" %}"></template>

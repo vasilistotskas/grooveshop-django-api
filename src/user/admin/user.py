@@ -276,6 +276,12 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         "last_activity",
         "created_at",
     ]
+    card_columns = (
+        "identity",
+        "contact_info_display",
+        "last_activity",
+        "created_at",
+    )
 
     list_filter = [
         UserStatusFilter,

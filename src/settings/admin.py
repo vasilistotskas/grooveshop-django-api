@@ -102,6 +102,8 @@ UNFOLD_PLATFORM = {
         lambda request: static("css/styles.css"),
         lambda request: static("css/admin.css"),
     ],
+    # Names for the buttons that show only an icon, as on the store admin.
+    "SCRIPTS": [lambda request: static("admin/js/button_names.js")],
     # Built per request, like the store's (src/admin/navigation.py).
     "SIDEBAR": {
         "show_search": True,
@@ -188,8 +190,11 @@ UNFOLD = {
     # 302 success and django-simple-history writes a row, but the field
     # value is unchanged because the form body has the page-load
     # textarea value, not the edited iframe content.
+    #
+    # ``button_names.js`` names the buttons that show only an icon.
     "SCRIPTS": [
         lambda request: static("admin/js/tinymce_save_sync.js"),
+        lambda request: static("admin/js/button_names.js"),
         # The amounts of a chart, as the rest of the admin writes them.
         lambda request: static("admin/js/chart_money.js"),
     ],

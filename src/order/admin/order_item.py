@@ -30,6 +30,15 @@ class OrderItemAdmin(BaseModelAdmin):
         "refund_status_display",
         "created_at",
     ]
+    # The first column is a link to another record, and a link inside a link
+    # is two links to a browser, one of them empty.
+    list_display_links = ["product_display"]
+    card_columns = (
+        "product_display",
+        "order_link",
+        "quantity_display",
+        "pricing_info",
+    )
     list_filter = [
         "order__status",
         "order__payment_status",

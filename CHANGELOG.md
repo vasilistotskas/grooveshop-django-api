@@ -3,6 +3,14 @@
 
 
 
+## v3.371.1 (2026-12-26)
+
+### Bug fixes
+
+* fix(builder): the refusal of an unknown icon reads better in Greek, and today's catalogue is pinned (#1444)
+
+The page builder's catalogue with the carousel, tables and charts is pinned, a test holds that no block of it offers more parts than a save takes, and two tests an earlier review asked for are here. ([`82f3816`](https://github.com/vasilistotskas/grooveshop-django-api/commit/82f3816fc2b137546a6803a78c70d8478cc51773))
+
 ## v3.371.0 (2026-12-26)
 
 ### Features

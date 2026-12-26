@@ -22081,7 +22081,7 @@ msgstr "Δεν υπάρχει εικονίδιο με όνομα %(icon)s."
 
 #, python-format
 msgid "There is no icon called %(icon)s. Close names: %(near)s."
-msgstr "Δεν υπάρχει εικονίδιο με όνομα %(icon)s. Κοντινά ονόματα: %(near)s."
+msgstr "Δεν υπάρχει εικονίδιο με όνομα %(icon)s. Παρόμοια ονόματα: %(near)s."
 
 msgid "There is no pending refund of this order to retry."
 msgstr "Αυτή η παραγγελία δεν έχει εκκρεμή επιστροφή προς επανάληψη."

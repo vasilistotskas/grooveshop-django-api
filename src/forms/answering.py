@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import timedelta
@@ -29,6 +30,7 @@ from builder import published
 from builder.forms import Form, find_form, is_switched_off
 from core.cache_backend import BurstLogger
 from forms import values
+from forms.display import search_text
 from forms.errors import (
     AnswersFull,
     AnswerTooLarge,
@@ -36,7 +38,12 @@ from forms.errors import (
     FormClosed,
     FormNotFound,
 )
-from forms.models import FormAnswer
+from forms.models import FormAnswer, FormAnswersNotice, NoticeLevel
+from forms.tasks import (
+    send_form_answer_email,
+    send_form_answers_place,
+)
+from tenant import celery as tenant_celery
 lazy from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
@@ -57,6 +64,8 @@ _store_full = BurstLogger(
 MOST_LINKS = 3
 #: The window ``FORM_ANSWERS_PER_FORM_PER_HOUR`` counts over.
 _HOUR = timedelta(hours=1)
+#: How long a store is not told the same again of its place for answers.
+_NOTICE_REST = timedelta(days=7)
 
 
 @dataclass(frozen=True, slots=True)
@@ -74,25 +83,45 @@ class Submission:
     trapped: bool
 
 
-def take(submission: Submission, user: UserAccount | None) -> None:
+def take(submission: Submission, user: UserAccount | None) -> bool:
     """Check *submission* and keep it, or raise why not. One that is kept
-    already is taken again without a second row: the visitor pressed twice, or
-    the storefront never heard the first answer."""
+    already is taken again without a second row (``False``): the visitor
+    pressed twice, or the storefront never heard the first answer."""
     if _is_kept(submission):
-        return
+        return False
     form = _released_form(submission)
     answers = _checked(form, submission.values)
     size = len(json.dumps(answers, ensure_ascii=False).encode())
     if size > settings.FORM_ANSWER_MAX_BYTES:
         raise AnswerTooLarge()
+    try:
+        return _keep(submission, form, answers, user)
+    except AnswersFull as refusal:
+        # Its transaction is gone, and the store may still have to be told.
+        if not refusal.suspected_spam:
+            with transaction.atomic():
+                _lock_answers()
+                kept = FormAnswer.objects.filter(suspected_spam=False).count()
+                _tell_of_the_place(kept, before=kept)
+        raise
+
+
+def _keep(
+    submission: Submission,
+    form: Form,
+    answers: list[dict[str, Any]],
+    user: UserAccount | None,
+) -> bool:
     suspected_spam = submission.trapped or _has_many_links(answers)
+    email = _email_of(form, answers)
     with transaction.atomic():
         _lock_answers()
         # The first press may have committed while this one waited.
         if _is_kept(submission):
-            return
-        _refuse_a_flood(submission, suspected_spam=suspected_spam)
-        FormAnswer.objects.create(
+            return False
+        kept = _refuse_a_flood(submission, suspected_spam=suspected_spam)
+        emails_left = 0 if suspected_spam else _emails_left()
+        answer = FormAnswer.objects.create(
             answer_id=submission.answer_id,
             document_key=submission.document,
             version_number=submission.version,
@@ -102,10 +131,24 @@ def take(submission: Submission, user: UserAccount | None) -> None:
             locale=submission.locale,
             path=submission.path,
             answers=answers,
-            email=_email_of(form, answers),
+            search_text=search_text(
+                form_name=form.name,
+                path=submission.path,
+                email=email,
+                answers=answers,
+            ),
+            email=email,
             user=user,
             suspected_spam=suspected_spam,
+            emailed=emails_left > 0,
         )
+        if answer.emailed:
+            tenant_celery.dispatch_on_commit(
+                send_form_answer_email, [answer.pk, emails_left == 1]
+            )
+        if not suspected_spam:
+            _tell_of_the_place(kept + 1, before=kept)
+    return True
 
 
 def _is_kept(submission: Submission) -> bool:
@@ -176,10 +219,40 @@ def _lock_answers() -> None:
         )
 
 
-def _refuse_a_flood(submission: Submission, *, suspected_spam: bool) -> None:
+def _tell_of_the_place(kept: int, *, before: int) -> None:
+    """Tell the store's team that its place for answers fills up, or is full:
+    *kept* now, *before* this answer. Called under the lock, which makes the
+    claim of a notice atomic.
+
+    A level is due each time the count passes its mark after having been below
+    it, and is told at most once in ``_NOTICE_REST``: a store that deletes one
+    and gets one passes it over and over. One that is due meanwhile stays due,
+    and goes with the first answer or refusal after that."""
+    level, mark = NoticeLevel.FULL, settings.FORM_ANSWERS_MAX_KEPT
+    if kept < mark:
+        level = NoticeLevel.NEARLY_FULL
+        mark = math.ceil(mark * settings.FORM_ANSWERS_NOTICE_AT_PERCENT / 100)
+    if kept < mark:
+        return
+    notice, _created = FormAnswersNotice.objects.get_or_create(level=level)
+    if before < mark:
+        notice.due = True
+    now = timezone.now()
+    if notice.due and (
+        notice.told_at is None or notice.told_at <= now - _NOTICE_REST
+    ):
+        notice.due, notice.told_at = False, now
+        tenant_celery.dispatch_on_commit(
+            send_form_answers_place, [level.value, kept]
+        )
+    notice.save()
+
+
+def _refuse_a_flood(submission: Submission, *, suspected_spam: bool) -> int:
     """What a visitor's own budgets (``forms.throttles``) cannot stop: many
     visitors, or one with many addresses. Suspected spam has budgets of its
-    own, so it never takes the place of an answer someone meant."""
+    own, so it never takes the place of an answer someone meant. Gives how many
+    of its kind the store keeps."""
     per_hour, most_kept = (
         (
             settings.FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR,
@@ -204,9 +277,21 @@ def _refuse_a_flood(submission: Submission, *, suspected_spam: bool) -> None:
         )
         oldest = recent.values_list("created_at", flat=True)[0]
         raise Throttled(wait=(oldest + _HOUR - now).total_seconds())
-    if kept.count() >= most_kept:
+    count = kept.count()
+    if count >= most_kept:
         _store_full.report(db.connection.schema_name, most_kept, suspected_spam)
-        raise AnswersFull()
+        raise AnswersFull(suspected_spam=suspected_spam)
+    return count
+
+
+def _emails_left() -> int:
+    """How many emails about answers the store may still get within the hour,
+    the one about this answer included: a flood fills the list, not the
+    store's inbox."""
+    emailed = FormAnswer.objects.filter(
+        emailed=True, created_at__gt=timezone.now() - _HOUR
+    ).count()
+    return max(0, settings.FORM_ANSWER_EMAILS_PER_HOUR - emailed)
 
 
 def _email_of(form: Form, answers: list[dict[str, Any]]) -> str:

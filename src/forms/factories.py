@@ -3,6 +3,7 @@ import uuid
 import factory
 
 from devtools.factories import ModelFactory
+from forms.display import search_text
 from forms.models import FormAnswer
 
 
@@ -31,6 +32,15 @@ class FormAnswerFactory(ModelFactory[FormAnswer]):
                 "value": answer.email or None,
             },
         ]
+    )
+
+    search_text = factory.LazyAttribute(
+        lambda answer: search_text(
+            form_name=answer.form_name,
+            path=answer.path,
+            email=answer.email,
+            answers=answer.answers,
+        )
     )
 
     class Meta:

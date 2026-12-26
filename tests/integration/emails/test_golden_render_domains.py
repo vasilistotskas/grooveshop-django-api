@@ -43,6 +43,12 @@ from contact.tasks import (
     send_contact_notification_email_task,
     send_feedback_notification_email_task,
 )
+from forms.factories import FormAnswerFactory
+from forms.models import FormAnswer
+from forms.tasks import (
+    send_form_answer_email,
+    send_form_answers_place,
+)
 from giftcard.enum import GiftCardPurchaseStatus, GiftCardStatus
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from giftcard.models import GiftCard
@@ -467,6 +473,54 @@ class TestContactEmails:
         assert send_contact_notification_email_task.run(contact.pk) is True
 
         assert_sent("team_contact_message", language)
+
+    def test_form_answer(self, language):
+        """The last of the hour: with every line the mail can have."""
+        answer = FormAnswerFactory(
+            form_name="Quote request",
+            email=CUSTOMER_INBOX,
+            path="/quote",
+            answers=[
+                {
+                    "id": "name",
+                    "type": "input",
+                    "label": "Your name",
+                    "value": "Nikos <Georgiou>",
+                },
+                {
+                    "id": "days",
+                    "type": "input_date",
+                    "label": "When?",
+                    "value": {"start": "2027-03-04", "end": "2027-03-08"},
+                },
+                {
+                    "id": "call",
+                    "type": "checkbox",
+                    "label": "Call me",
+                    "value": True,
+                },
+                {
+                    "id": "more",
+                    "type": "textarea",
+                    "label": "Anything else?",
+                    "value": None,
+                },
+            ],
+        )
+        FormAnswer.objects.filter(pk=answer.pk).update(id=128)
+        mail.outbox.clear()
+
+        assert send_form_answer_email.run(128, True) is True
+
+        assert_sent("team_form_answer", language)
+
+    @pytest.mark.parametrize("level", ["nearly_full", "full"])
+    def test_form_answers_place(self, language, level):
+        mail.outbox.clear()
+
+        assert send_form_answers_place.run(level, 40_000) is True
+
+        assert_sent(f"team_form_answers_{level}", language)
 
     def test_feedback(self, language):
         feedback = FeedbackFactory(

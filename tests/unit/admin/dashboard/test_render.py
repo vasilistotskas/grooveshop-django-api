@@ -52,9 +52,10 @@ pytestmark = pytest.mark.django_db
 # and its counter are asked once whether they hold rows, as every page of a
 # feature that is off; 92 cold on 2026-12-24: the gift card withdrawals page
 # is one more such look, and the campaigns something paused are one query, in
-# the alerts); re-measure before raising.
+# the alerts; 93 cold on 2026-12-26: the answers to the store's forms are
+# counted in one query); re-measure before raising.
 WARM_BUDGET = 41
-COLD_BUDGET = 92
+COLD_BUDGET = 93
 
 
 @pytest.fixture

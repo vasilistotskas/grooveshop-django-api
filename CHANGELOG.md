@@ -3,6 +3,14 @@
 
 
 
+## v3.374.0 (2026-12-26)
+
+### Features
+
+* feat(forms): the store reads, exports and is told of the answers to its pages' forms (#1447)
+
+An email with the answer, a list in the admin with search, state and export, the time answers are kept and their nightly deletion, a notice before a store is full and when it is, suspected spam counted apart, and the privacy policy's section on the pages' forms. ([`cf6cdc6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf6cdc69c75a0df79bfc555c7d45dbad3e002554))
+
 ## v3.373.0 (2026-12-26)
 
 ### Features

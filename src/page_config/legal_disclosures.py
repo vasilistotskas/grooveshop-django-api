@@ -73,6 +73,8 @@ lazy from order.payments import payment
 DPO_SETTING = "DATA_PROTECTION_OFFICER_CONTACT"
 #: The setting that says how many days the store's email log is kept.
 EMAIL_LOG_SETTING = "EMAIL_LOG_RETENTION_DAYS"
+#: The setting that says how many days an answer to a page's form is kept.
+FORM_ANSWERS_SETTING = "FORM_ANSWERS_RETENTION_DAYS"
 
 YES_USA = _("Yes (USA)")
 YES = _("Yes")
@@ -404,6 +406,7 @@ SETTING_KEYS: tuple[str, ...] = (
     "CHECKOUT_ABANDONMENT_REMINDER_HOURS",
     "OLD_GUEST_CART_CLEANUP_DAYS",
     EMAIL_LOG_SETTING,
+    FORM_ANSWERS_SETTING,
     *(
         gate.setting_key
         for feature in ("cart", "customer_accounts")
@@ -563,6 +566,15 @@ def _email_log(tenant: object) -> str:
     )
 
 
+def _form_answers(tenant: object) -> str:
+    """How long an answer to a form of a page is kept
+    (``forms.tasks.purge_expired_form_answers``); 0 days keeps it."""
+    return render_to_string(
+        "legal/form_answers.html",
+        {"days": store_settings((FORM_ANSWERS_SETTING,))[FORM_ANSWERS_SETTING]},
+    )
+
+
 #: The marker id → what replaces it.
 GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "store-identity": _store_identity,
@@ -571,6 +583,7 @@ GENERATED_BLOCKS: Mapping[str, Callable[[object], str]] = {
     "data-recipients": _data_recipients,
     "checkout-reminders": _checkout_reminders,
     "email-log": _email_log,
+    "form-answers": _form_answers,
 }
 
 

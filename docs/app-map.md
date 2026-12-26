@@ -469,7 +469,7 @@ overwrites a merchant's edit: a rewrite is offered in the store's update
 review), the guard (`src/page_config/legal_guard.py`), the generated blocks
 that state the store's own setup (the seller, the cookie table, the data
 recipients, YouTube among them while a text embeds a video, the checkout
-reminders, the email log; `src/page_config/legal_disclosures.py`,
+reminders, the email log, how long the answers to a form are kept; `src/page_config/legal_disclosures.py`,
 filled in when a page is read and when an order records it, through one
 reading, `served_text`)
 and the version each order accepted (`LegalDocumentVersion`), whose hash a
@@ -509,7 +509,9 @@ catalogue is the storefront's. Read `docs/builder/index.md`.
 `FormAnswer`: what visitors answered to the forms a store makes in the page
 builder. A form itself is part of a page's document
 (`src/builder/forms.py` reads it); `src/forms/answering.py` checks an answer
-against the released page and is the only writer. Read `docs/builder/forms.md`.
+against the released page and is the only writer. The store is mailed
+(`src/forms/emails.py`), reads them in its admin and keeps them for
+`FORM_ANSWERS_RETENTION_DAYS` (`src/forms/tasks.py`). Read `docs/builder/forms.md`.
 
 ### `recommendation/`
 

@@ -190,6 +190,11 @@ NOT_PERSONAL: dict[str, str] = {
         "tenant.TenantDomain",
     ),
     **_exempt(
+        "when a store was told that its place for form answers fills up: a "
+        "level and a timestamp",
+        "forms.FormAnswersNotice",
+    ),
+    **_exempt(
         "a staff decision about a lost dispute: a yes/no, a timestamp and "
         "the platform staff member's id, nothing about the customer; "
         "staging keeps operator identities",

@@ -307,6 +307,17 @@ FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR = int(
     getenv("FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR", "50")
 )
 FORM_ANSWERS_MAX_SPAM_KEPT = int(getenv("FORM_ANSWERS_MAX_SPAM_KEPT", "5000"))
+# How full the store's place for answers is, in percent, when its team is told.
+FORM_ANSWERS_NOTICE_AT_PERCENT = int(
+    getenv("FORM_ANSWERS_NOTICE_AT_PERCENT", "80")
+)
+# How long suspected spam nobody handled is kept, whatever the store's period.
+FORM_ANSWERS_SPAM_RETENTION_DAYS = int(
+    getenv("FORM_ANSWERS_SPAM_RETENTION_DAYS", "30")
+)
+# How many emails about answers a store gets within an hour; the last one says
+# that the next answers wait in the admin.
+FORM_ANSWER_EMAILS_PER_HOUR = int(getenv("FORM_ANSWER_EMAILS_PER_HOUR", "20"))
 # The size of one answer as it is kept, its labels included; a request may be
 # twice that.
 FORM_ANSWER_MAX_BYTES = int(getenv("FORM_ANSWER_MAX_BYTES", str(64 * 1024)))

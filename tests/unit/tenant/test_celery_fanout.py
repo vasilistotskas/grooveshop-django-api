@@ -134,6 +134,7 @@ class TestSuspendedStores:
         "core.tasks.purge_expired_admin_log_entries",
         "core.tasks.purge_unreferenced_files",
         "emails.tasks.purge_expired_email_logs",
+        "forms.tasks.purge_expired_form_answers",
         "ga4_mp.tasks.purge_expired_ga4_mp_event_logs",
         "google_ads_dm.tasks.purge_expired_google_ads_dm_event_logs",
         "meta_capi.tasks.purge_expired_meta_capi_event_logs",

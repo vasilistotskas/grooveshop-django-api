@@ -650,9 +650,8 @@ class TestSweep:
         product = make_product(vat, category)
         clock.advance(days=40)
 
-        result = reevaluate_price_episodes()
+        reevaluate_price_episodes()
 
-        assert result == {"products": 0}
         assert len(spells_of(product)) == 1
 
     def test_spells_are_not_swept_by_the_history_purge(

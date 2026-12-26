@@ -622,8 +622,9 @@ def reindex_products_for_search_text(source: str, pk: int) -> dict[str, int]:
     retry_backoff=True,
     retry_jitter=True,
 )
-def reevaluate_price_episodes() -> dict[str, int]:
-    """Reconcile every product's price records with its live price.
+def reevaluate_price_episodes() -> None:
+    """Ask for every product's price records to be reconciled with its live
+    price (``promotion.offer_sync.request_catalogue_run``).
 
     Every path that moves a price records it as it happens (see
     ``product.pricing.service``); this is the net under them. It picks up
@@ -632,9 +633,7 @@ def reevaluate_price_episodes() -> dict[str, int]:
     release that predates the records. A product already in line costs
     one comparison and writes nothing.
     """
-    changed = offer_sync.refresh_catalogue()
-    logger.info("Price episode sweep: %s products changed", changed)
-    return {"products": changed}
+    offer_sync.request_catalogue_run()
 
 
 @celery_app.task(

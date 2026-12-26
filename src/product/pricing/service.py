@@ -29,7 +29,7 @@ import copy
 import logging
 from collections.abc import Collection, Iterable, Sequence
 from dataclasses import dataclass, replace
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.conf import settings
@@ -89,6 +89,14 @@ class _History:
     open_offer_id: int | None
 
 
+@dataclass(frozen=True, slots=True)
+class _OfferedBefore:
+    """The lower price everybody was offered until a save, worked out from
+    what it is about to change; ``None`` when nobody was offered one."""
+
+    price: Decimal | None
+
+
 @dataclass(slots=True)
 class PricePlan:
     """What one product's price records must become."""
@@ -103,9 +111,11 @@ class PricePlan:
     #: The spell to open; ``None`` when neither did.
     open_spell: PriceSpell | None
     #: The same of the lower price everybody is offered (``OfferSpell``):
-    #: the one that ended, and the one that began.
+    #: the one that ended and when, and what to record after it: the one that
+    #: began, and before it one this save ends that no run had recorded yet.
     close_offer_id: int | None
-    open_offer: OfferSpell | None
+    close_offer_at: datetime
+    new_offers: list[OfferSpell]
     #: The product's own price: with VAT and its markdown, no promotion.
     own_price: Decimal
     #: ``effective_price`` had the save changed no price field: the same
@@ -265,7 +275,16 @@ def _plan(
     history: _History | None,
     promotions: PricePromotions,
     now: datetime,
+    *,
+    before: _OfferedBefore | None = None,
 ) -> PricePlan:
+    """What the records of *product* must become.
+
+    *before* is given by a save of a product that is on sale. The runs that
+    follow a promotion take minutes, so a code published just now may not be
+    recorded yet, or one that ended still be: a reduction that starts or goes
+    deeper with the save counts what was so all the same.
+    """
     promotion_discount = promotion_discount_of(product, promotions.shown)
     effective = product.final_price.amount - promotion_discount
     is_reduction = product.discount_percent > 0 or promotion_discount > 0
@@ -288,16 +307,31 @@ def _plan(
 
     offers = list(history.offers) if history else []
     close_offer_id: int | None = None
-    open_offer: OfferSpell | None = None
+    new_offers: list[OfferSpell] = []
     offered = lower_offer(product, promotions, effective) if on_sale else None
     running = offers[-1] if history and history.open_offer_id else None
-    if offered != (running.price if running else None):
+    recorded = running.price if running else None
+    close_offer_at = now
+    unseen: Decimal | None = None
+    if (
+        before is not None
+        and before.price != recorded
+        and (open_spell is not None or before.price != offered)
+    ):
+        unseen = before.price
+        if running and unseen is None:
+            # It had ended: some time before now is all that is known.
+            close_offer_at = max(running.valid_from, now - timedelta.resolution)
+    if offered != recorded or unseen is not None:
         if history and running:
-            offers[-1] = replace(running, valid_to=now)
+            offers[-1] = replace(running, valid_to=close_offer_at)
             close_offer_id = history.open_offer_id
+        if unseen is not None:
+            # Nothing says since when: only that it was so at this moment.
+            new_offers.append(OfferSpell(unseen, now, now))
         if offered is not None:
-            open_offer = OfferSpell(offered, now, None)
-            offers.append(open_offer)
+            new_offers.append(OfferSpell(offered, now, None))
+        offers += new_offers
 
     # A product with no spells yet is new to the records, so whatever
     # episode its columns carry is not its own (a duplicated product
@@ -323,7 +357,8 @@ def _plan(
         close_spell_id=close_spell_id,
         open_spell=open_spell,
         close_offer_id=close_offer_id,
-        open_offer=open_offer,
+        close_offer_at=close_offer_at,
+        new_offers=new_offers,
         own_price=product.final_price.amount,
     )
 
@@ -395,12 +430,24 @@ def plan_for_save(
         if stored is not None:
             subject = _as_saved(product, stored, update_fields)
     promotions = load_price_promotions()
-    plan = _plan(subject, history, promotions, now)
+    price_before: Decimal | None = None
+    offered_before: _OfferedBefore | None = None
     if stored is not None:
         before = _at_the_price_of(subject, stored)
-        plan.price_before = before.final_price.amount - promotion_discount_of(
+        price_before = before.final_price.amount - promotion_discount_of(
             before, promotions.shown
         )
+        if stored.is_offered:
+            offered_before = _OfferedBefore(
+                lower_offer(
+                    stored,
+                    promotions,
+                    stored.final_price.amount
+                    - promotion_discount_of(stored, promotions.shown),
+                )
+            )
+    plan = _plan(subject, history, promotions, now, before=offered_before)
+    plan.price_before = price_before
     plan.product = product
     plan.apply_to_product()
     return plan
@@ -443,19 +490,23 @@ def record_spells(plans: Collection[PricePlan]) -> None:
 
 
 def _record_offers(plans: Collection[PricePlan]) -> None:
-    ended = [plan for plan in plans if plan.close_offer_id]
-    if ended:
-        ProductOfferSpell.objects.filter(
-            pk__in=[plan.close_offer_id for plan in ended]
-        ).update(valid_to=ended[0].now)
+    ended: dict[datetime, list[int]] = {}
+    for plan in plans:
+        if plan.close_offer_id:
+            ended.setdefault(plan.close_offer_at, []).append(
+                plan.close_offer_id
+            )
+    for at, ids in ended.items():
+        ProductOfferSpell.objects.filter(pk__in=ids).update(valid_to=at)
     begun = [
         ProductOfferSpell(
             product_id=plan.product.pk,
-            price=Money(plan.open_offer.price, settings.DEFAULT_CURRENCY),
-            valid_from=plan.now,
+            price=Money(offer.price, settings.DEFAULT_CURRENCY),
+            valid_from=offer.valid_from,
+            valid_to=offer.valid_to,
         )
         for plan in plans
-        if plan.open_offer is not None
+        for offer in plan.new_offers
     ]
     if begun:
         ProductOfferSpell.objects.bulk_create(begun)

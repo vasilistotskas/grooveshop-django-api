@@ -11,24 +11,33 @@ from unittest.mock import patch
 
 import pytest
 from django.apps import apps
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.management import CommandError, call_command
 from django.db import connection
+from djmoney.money import Money
 from extra_settings.models import Setting
 
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
+from order.models.order import Order
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
-from product.models import ProductOfferSpell
+from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import Product
 from product.pricing import offer_backfill
+from product.pricing.offer_evidence import OfferEvidence
 from product.tasks import reevaluate_price_episodes
+from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion
+from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from tests.utils.staff import store_tenant
+from user.factories.account import UserAccountFactory
 from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
@@ -53,6 +62,7 @@ class Shop:
             num_images=0,
             num_reviews=0,
         ).pk
+        self.switches_promotions()
         self.days(60)
 
     @property
@@ -68,6 +78,37 @@ class Shop:
         for name, value in changes.items():
             setattr(product, name, value)
         product.save(update_fields=list(changes))
+
+    def switches_promotions(self) -> None:
+        """Staff save the store's switch in the admin."""
+        setting, _made = Setting.objects.get_or_create(
+            name="PROMOTIONS_ENABLED",
+            defaults={"value_type": Setting.TYPE_BOOL, "value_bool": True},
+        )
+        LogEntry.objects.create(
+            user=UserAccountFactory(num_addresses=0),
+            content_type=ContentType.objects.get_for_model(Setting),
+            object_id=str(setting.pk),
+            object_repr=setting.name,
+            action_flag=CHANGE,
+        )
+
+    def order(self, code: PromotionCode, **fields: Any) -> Order:
+        """An order made now that used *code*."""
+        order = OrderFactory(
+            **{
+                "status": OrderStatus.PENDING,
+                "payment_status": PaymentStatus.PENDING,
+                **fields,
+            }
+        )
+        PromotionRedemption.objects.create(
+            promotion=code.promotion,
+            code=code,
+            order=order,
+            amount=Money(1, "EUR"),
+        )
+        return order
 
     def code(self, **fields: Any) -> Promotion:
         """The code 20% off the whole order."""
@@ -253,7 +294,10 @@ def test_names_one_that_is_switched_off(shop):
     out = _run()
 
     assert shop.recorded() == []
-    assert f"promotion {promotion.pk}: off or used up now" in out
+    assert (
+        f"promotion {promotion.pk}: not recorded, it, or its code, was saved "
+        "since"
+    ) in out
 
 
 def test_follows_the_price_and_the_time_on_sale(shop):
@@ -343,15 +387,229 @@ def test_a_product_no_history_is_left_of_is_as_it_is_now(shop):
 
 
 def test_reads_the_products_a_promotion_names(shop):
+    began = shop.now
     promotion = shop.code(target_scope=TargetScope.PRODUCTS)
+    promotion.products.set([shop.pk])
     shop.days(10)
     shop.forgets()
-    assert "0 periods recorded for 0 products" in _run()
 
+    _run()
+
+    assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
+
+
+def test_a_product_added_to_a_promotion_later_counts_from_then(shop):
+    promotion = shop.code(target_scope=TargetScope.PRODUCTS)
+    added = shop.days(6)
+    promotion.products.add(shop.pk)
+    shop.days(4)
+    shop.forgets()
+
+    out = _run()
+
+    assert shop.recorded() == [(Decimal("9.92"), added, shop.now)]
+    assert "what it offered before is not recorded" in out
+
+
+def test_a_product_added_just_now_proves_nothing(shop):
+    promotion = shop.code(target_scope=TargetScope.PRODUCTS)
+    shop.days(10)
     promotion.products.set([shop.pk])
     shop.forgets()
 
-    assert "1 periods recorded for 1 products" in _run()
+    out = _run()
+
+    assert shop.recorded() == []
+    assert f"promotion {promotion.pk}: not recorded, it, or its code" in out
+
+
+class TestTheSwitch:
+    def test_nothing_is_written_when_nothing_says_it_was_on(self, shop):
+        promotion = shop.code()
+        shop.days(10)
+        shop.forgets()
+        LogEntry.objects.all().delete()
+
+        out = _run()
+
+        assert shop.recorded() == []
+        assert "promotions: nothing says since when they are on" in out
+        assert (
+            f"promotion {promotion.pk}: not recorded, nothing says that "
+            "promotions were switched on then"
+        ) in out
+
+    def test_a_promotion_counts_from_when_it_came_on(self, shop):
+        shop.code()
+        on = shop.days(6)
+        shop.switches_promotions()
+        shop.days(4)
+        shop.forgets()
+
+        out = _run()
+
+        assert shop.recorded() == [(Decimal("9.92"), on, shop.now)]
+        assert f"promotions: on since {on:%Y-%m-%d %H:%M} UTC" in out
+        assert "what it offered before is not recorded" in out
+
+    def test_while_it_is_off_the_promotions_are_named(self, shop, monkeypatch):
+        promotion = shop.code()
+        shop.days(10)
+        shop.forgets()
+        monkeypatch.setattr(PromotionEngine, "is_enabled", lambda: False)
+
+        out = _run()
+
+        assert shop.recorded() == []
+        assert f"promotion {promotion.pk}: not recorded, nothing says" in out
+
+
+class TestCodesAndUses:
+    """A promotion made 40 days ago, saved once: only its code moved since."""
+
+    @pytest.fixture
+    def old(self, shop) -> PromotionCode:
+        code = shop.code().codes.get()
+        shop.days(35)
+        return code
+
+    def _not_recorded(self, shop, code, why: str) -> None:
+        shop.days(5)
+        shop.forgets()
+        out = _run()
+        assert shop.recorded() == []
+        assert f"promotion {code.promotion_id}: not recorded, {why}" in out
+
+    def test_a_code_switched_off_since_is_named(self, shop, old):
+        old.is_active = False
+        old.save()
+
+        self._not_recorded(shop, old, "it, or its code, was saved since")
+
+    def test_a_code_deleted_since_is_named(self, shop, old):
+        old.delete()
+
+        self._not_recorded(shop, old, "it has no code left")
+
+    @pytest.mark.parametrize("limited", ["code", "promotion"])
+    def test_one_used_up_since_is_named(self, shop, old, limited):
+        self._limit(old, limited)
+        shop.order(old)
+        shop.order(old)
+
+        self._not_recorded(shop, old, "its uses reached a limit, or may have")
+
+    @pytest.mark.parametrize("limited", ["code", "promotion"])
+    def test_one_whose_uses_came_back_since_is_named(self, shop, old, limited):
+        """Offered again now, but not all the time."""
+        self._limit(old, limited)
+        shop.order(old)
+        order = shop.order(old)
+        Order.objects.filter(pk=order.pk).update(
+            status=OrderStatus.CANCELED,
+            payment_status=PaymentStatus.CANCELED,
+            status_updated_at=shop.now,
+        )
+
+        self._not_recorded(shop, old, "its uses reached a limit, or may have")
+
+    @pytest.mark.parametrize("limited", ["code", "promotion"])
+    def test_one_that_never_reached_its_limit_is_recorded(
+        self, shop, old, limited
+    ):
+        self._limit(old, limited)
+        shop.order(old)
+        began = shop.now - timedelta(days=35)
+        shop.days(5)
+        shop.forgets()
+
+        _run()
+
+        assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
+
+    def test_one_switched_off_for_longer_than_30_days_is_not_named(self, shop):
+        promotion = shop.code()
+        promotion.is_active = False
+        promotion.save()
+        shop.days(31)
+        promotion.codes.get().save()
+
+        assert f"promotion {promotion.pk}" not in _run()
+
+    def _limit(self, code: PromotionCode, limited: str) -> None:
+        if limited == "code":
+            PromotionCode.objects.filter(pk=code.pk).update(usage_limit=2)
+        else:
+            Promotion.objects.filter(pk=code.promotion_id).update(
+                usage_limit_total=2
+            )
+
+
+class TestTheCategoryTree:
+    @pytest.fixture
+    def parent(self, shop) -> ProductCategory:
+        return ProductCategoryFactory()
+
+    def _moves(self, shop, parent) -> datetime:
+        category = ProductCategory.objects.get(pk=shop.category.pk)
+        category.parent = parent
+        category.save()
+        return shop.now
+
+    def test_a_category_moved_under_it_counts_from_then(self, shop, parent):
+        promotion = shop.code(target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([parent])
+        shop.days(6)
+        moved = self._moves(shop, parent)
+        shop.days(4)
+        shop.forgets()
+
+        out = _run()
+
+        assert shop.recorded() == [(Decimal("9.92"), moved, shop.now)]
+        assert "1 left out, not proven" in out
+
+    def test_one_above_it_counts_too(self, shop, parent):
+        self._moves(shop, parent)
+        promotion = shop.code(target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([root := ProductCategoryFactory()])
+        moved = shop.days(6)
+        parent = ProductCategory.objects.get(pk=parent.pk)
+        parent.parent = ProductCategory.objects.get(pk=root.pk)
+        parent.save()
+        shop.days(4)
+        shop.forgets()
+
+        _run()
+
+        assert shop.recorded() == [(Decimal("9.92"), moved, shop.now)]
+
+    def test_it_does_not_matter_to_one_that_lists_no_category(
+        self, shop, parent
+    ):
+        began = shop.now
+        shop.code()
+        shop.days(6)
+        self._moves(shop, parent)
+        shop.days(4)
+        shop.forgets()
+
+        _run()
+
+        assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
+
+    def test_a_deleted_one_proves_nothing(self, shop):
+        """It may have been one the promotion left out."""
+        shop.code()
+        shop.days(6)
+        ProductCategory.objects.get(pk=shop.category.pk).delete()
+        shop.days(4)
+        shop.forgets()
+
+        out = _run()
+
+        assert shop.recorded() == []
+        assert "1 left out, not proven" in out
 
 
 def test_does_not_touch_a_reduction_in_force(shop):
@@ -376,7 +634,7 @@ def test_one_store_that_fails_does_not_stop_the_others():
         seen.append(connection.schema_name)
         if connection.schema_name == first.schema_name:
             raise ValueError("no such rate")
-        return offer_backfill.OfferBackfill()
+        return offer_backfill.OfferBackfill(OfferEvidence(None))
 
     with (
         patch(

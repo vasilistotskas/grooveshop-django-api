@@ -107,6 +107,31 @@ def dead_window_reason(promotion: Promotion) -> CouponRejectionReason:
     return CouponRejectionReason.EXPIRED
 
 
+def basket_refusal(
+    promotion: Promotion, cart_items, items_total: Decimal
+) -> CouponRejectionReason | None:
+    """Why the lines alone do not earn the promotion, or ``None``: what it
+    covers, then its minimums. No query, once its scope is attached
+    (``engine.scope.attach_scopes``)."""
+    # Scope before minimums: a code for chargers on a cart of cables
+    # is "not applicable", not "minimum not met", and it must not be
+    # accepted just because it would discount nothing.
+    matching = matching_items(promotion, cart_items)
+    if cart_items and not matching:
+        return CouponRejectionReason.NOT_APPLICABLE
+
+    if promotion.min_subtotal and items_total < Decimal(
+        str(promotion.min_subtotal.amount)
+    ):
+        return CouponRejectionReason.MINIMUM_NOT_MET
+
+    if promotion.min_quantity:
+        eligible_units = sum(item.quantity for item in matching)
+        if eligible_units < promotion.min_quantity:
+            return CouponRejectionReason.MINIMUM_NOT_MET
+    return None
+
+
 def check_eligibility(
     promotion: Promotion,
     code: PromotionCode | None,
@@ -130,22 +155,9 @@ def check_eligibility(
     ):
         return str(CouponRejectionReason.USER_INELIGIBLE)
 
-    # Scope before minimums: a code for chargers on a cart of cables
-    # is "not applicable", not "minimum not met", and it must not be
-    # accepted just because it would discount nothing.
-    matching = matching_items(promotion, cart_items)
-    if cart_items and not matching:
-        return str(CouponRejectionReason.NOT_APPLICABLE)
-
-    if promotion.min_subtotal and items_total < Decimal(
-        str(promotion.min_subtotal.amount)
-    ):
-        return str(CouponRejectionReason.MINIMUM_NOT_MET)
-
-    if promotion.min_quantity:
-        eligible_units = sum(item.quantity for item in matching)
-        if eligible_units < promotion.min_quantity:
-            return str(CouponRejectionReason.MINIMUM_NOT_MET)
+    refusal = basket_refusal(promotion, cart_items, items_total)
+    if refusal is not None:
+        return str(refusal)
 
     if promotion.first_order_only:
         identity = _identity_q(user, email)

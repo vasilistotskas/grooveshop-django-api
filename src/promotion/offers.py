@@ -79,11 +79,12 @@ REDUCES_PRICE = Q(
     usage_limit_per_customer__isnull=True,
 )
 
-#: What makes one piece of a product cost less to every shopper who buys it
-#: alone, live or not and with a code or not (``load_price_promotions``).
+#: What can make one piece of a product cost less to every shopper who buys it
+#: alone, live or not and with a code or not (``load_price_promotions``). A
+#: minimum amount is judged for each product, by the engine: the piece may meet
+#: it. No piece meets a minimum of two.
 OFFERS_PRICE = Q(
     Q(min_quantity__isnull=True) | Q(min_quantity__lte=1),
-    Q(min_subtotal__isnull=True) | Q(min_subtotal=0),
     Q(benefit_type=BenefitType.PERCENTAGE)
     | Q(
         benefit_type=BenefitType.FIXED_AMOUNT,
@@ -184,12 +185,15 @@ def load_price_promotions() -> PricePromotions:
     notice 2021/C 526/02, 2.3; Code of Conduct, ΦΕΚ Β' 1140/2025, questions
     33 and 34):
 
-    * a minimum amount or quantity is an offer under a condition, which the
-      rule leaves out (the Code, par. 58). A minimum of one piece is none;
+    * a minimum amount or quantity the piece does not meet by itself is an
+      offer under a condition, which the rule leaves out (the Code, par. 58).
+      One it meets asks for nothing
+      (``PromotionEngine.lowest_single_unit_discount``);
     * "first order only" picks shoppers by what they bought before, so it is
       not offered to all. A limit per customer is: everybody gets it;
-    * a fixed amount off the whole order is the order's, not a product's:
-      what it takes off one depends on the rest of the cart.
+    * a fixed amount off the whole order is left out by the decision of
+      #1384, not by the texts: it names no product or category it makes
+      cheaper, though a piece bought alone costs less with it.
 
     Read in one pass, like :func:`load_price_reducing_promotions`.
     """

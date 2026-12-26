@@ -17,6 +17,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
 from djmoney.money import Money
+from extra_settings.models import Setting
 
 from core.models import SweepCursor
 from core.sweeps import advance_sweep
@@ -25,6 +26,7 @@ from order.factories.order import OrderFactory
 from order.models.order import Order
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
+from product.models import ProductCategory
 from promotion import offer_sync
 from promotion.enum import PromotionTrigger, TargetScope
 from promotion.factories.promotion import (
@@ -72,6 +74,18 @@ def _promotion(**kwargs):
     kwargs.setdefault("target_scope", TargetScope.PRODUCTS)
     kwargs.setdefault("is_active", True)
     return PromotionFactory(**kwargs)
+
+
+@pytest.fixture
+def promotions_on(monkeypatch):
+    original = Setting.get.__func__
+
+    def _get(cls, key, default=None):
+        if key == "PROMOTIONS_ENABLED":
+            return True
+        return original(cls, key, default)
+
+    monkeypatch.setattr(Setting, "get", classmethod(_get))
 
 
 @pytest.mark.django_db
@@ -654,6 +668,142 @@ class TestCodeUsageLimitPurge:
 
 
 @pytest.mark.django_db
+class TestListsOfAPromotion:
+    """A list is part of what a promotion offers: ``updated_at`` dates both,
+    from whichever side the list is changed."""
+
+    @pytest.fixture
+    def old(self) -> Promotion:
+        promotion = _promotion()
+        promotion.products.set([ProductFactory(active=True)])
+        self._age(promotion)
+        return promotion
+
+    def _age(self, promotion: Promotion) -> None:
+        Promotion.objects.filter(pk=promotion.pk).update(
+            updated_at=timezone.now() - timedelta(days=40)
+        )
+        offer_sync.settle_marks(offer_sync.claim_pending())
+
+    @pytest.mark.parametrize(
+        "change",
+        [
+            lambda promotion, listed, new: promotion.products.add(new),
+            lambda promotion, listed, new: promotion.products.remove(listed),
+            lambda promotion, listed, new: promotion.products.clear(),
+            lambda promotion, listed, new: promotion.excluded_products.add(new),
+            lambda promotion, listed, new: promotion.categories.add(
+                new.category
+            ),
+            lambda promotion, listed, new: new.promotions.add(promotion),
+            lambda promotion, listed, new: listed.promotions.remove(promotion),
+            lambda promotion, listed, new: listed.promotions.clear(),
+            lambda promotion, listed, new: new.category.promotions.set(
+                [promotion]
+            ),
+        ],
+        ids=[
+            "added",
+            "removed",
+            "cleared",
+            "excluded",
+            "category",
+            "added-from-the-product",
+            "removed-from-the-product",
+            "cleared-from-the-product",
+            "set-from-the-category",
+        ],
+    )
+    def test_a_change_of_one_dates_the_promotion_and_marks_it(
+        self, old, change
+    ):
+        [listed] = old.products.all()
+        began = timezone.now()
+
+        change(old, listed, ProductFactory(active=True))
+
+        old.refresh_from_db()
+        assert old.updated_at >= began
+        assert offer_sync.claim_pending().promotions == {str(old.pk)}
+
+    @pytest.mark.parametrize("how", ["remove", "clear"])
+    def test_a_product_taken_off_from_its_own_side_is_marked(self, old, how):
+        [listed] = old.products.all()
+
+        if how == "remove":
+            listed.promotions.remove(old)
+        else:
+            listed.promotions.clear()
+
+        assert offer_sync.claim_pending().products == {str(listed.pk)}
+
+    def test_a_save_of_the_same_list_changes_nothing(self, old):
+        before = Promotion.objects.get(pk=old.pk).updated_at
+
+        old.products.set(old.products.all())
+
+        assert Promotion.objects.get(pk=old.pk).updated_at == before
+
+
+@pytest.mark.django_db
+class TestCategoryTree:
+    @pytest.fixture
+    def tree(self):
+        root, other = ProductCategoryFactory(), ProductCategoryFactory()
+        child = ProductCategoryFactory(parent=root)
+        below = ProductCategoryFactory(parent=child)
+        ProductFactory(active=True, category=other)
+        products = {
+            ProductFactory(active=True, category=category).pk
+            for category in (child, below)
+        }
+        promotion = _promotion(target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([other])
+        offer_sync.settle_marks(offer_sync.claim_pending())
+        return child, other, products
+
+    def _marked(self) -> set[int]:
+        claimed = offer_sync.claim_pending()
+        offer_sync.settle_marks(claimed)
+        return {int(pk) for pk in claimed.products}
+
+    def test_a_moved_one_marks_the_products_of_its_branch(self, tree):
+        child, other, products = tree
+
+        for parent in (other, None):
+            child = ProductCategory.objects.get(pk=child.pk)
+            child.parent = parent
+            child.save()
+            assert self._marked() == products
+
+    def test_a_deleted_one_marks_the_products_of_its_branch(self, tree):
+        child, _other, products = tree
+
+        ProductCategory.objects.get(pk=child.pk).delete()
+
+        assert self._marked() >= products
+
+    def test_a_save_that_moves_nothing_marks_nothing(self, tree):
+        child, _other, _products = tree
+        child = ProductCategory.objects.get(pk=child.pk)
+        child.sort_order += 1
+        child.active = False
+        child.save()
+
+        assert self._marked() == set()
+
+    def test_nothing_is_marked_while_no_promotion_lists_a_category(self, tree):
+        child, other, _products = tree
+        Promotion.objects.get().categories.clear()
+        offer_sync.settle_marks(offer_sync.claim_pending())
+        child = ProductCategory.objects.get(pk=child.pk)
+        child.parent = other
+        child.save()
+
+        assert self._marked() == set()
+
+
+@pytest.mark.django_db
 class TestPublishedCodes:
     """The promotion's products are refreshed when its first code that
     everybody may be shown appears and when the last one goes."""
@@ -662,6 +812,7 @@ class TestPublishedCodes:
     def promotion(self):
         promotion = _promotion(trigger=PromotionTrigger.CODE)
         promotion.products.set([ProductFactory(active=True)])
+        offer_sync.settle_marks(offer_sync.claim_pending())
         return promotion
 
     @pytest.fixture(autouse=True)
@@ -671,7 +822,9 @@ class TestPublishedCodes:
         def look() -> set[str]:
             claimed = offer_sync.claim_pending()
             offer_sync.settle_marks(claimed)
-            return set(claimed.promotions)
+            # The index is told only of the ones whose price moves.
+            assert claimed.promotions == frozenset()
+            return set(claimed.prices)
 
         return look
 
@@ -724,7 +877,7 @@ class TestPublishedCodes:
     ):
         code = PromotionCodeFactory(promotion=promotion)
         other = _promotion(trigger=PromotionTrigger.CODE)
-        marked()
+        offer_sync.settle_marks(offer_sync.claim_pending())
 
         code.promotion = other
         code.save()
@@ -734,7 +887,7 @@ class TestPublishedCodes:
     @pytest.mark.parametrize(
         "terms",
         [
-            {"min_subtotal": Money(20, "EUR")},
+            {"min_quantity": 2},
             {"first_order_only": True},
             {"trigger": PromotionTrigger.AUTOMATIC},
         ],
@@ -742,7 +895,7 @@ class TestPublishedCodes:
     )
     def test_a_code_that_lowers_no_price_marks_nothing(self, marked, terms):
         promotion = _promotion(**{"trigger": PromotionTrigger.CODE, **terms})
-        marked()
+        offer_sync.settle_marks(offer_sync.claim_pending())
 
         PromotionCodeFactory(promotion=promotion)
 
@@ -758,8 +911,34 @@ class TestPublishedCodes:
         promotion.delete()
 
         claimed = offer_sync.claim_pending()
-        assert claimed.promotions == frozenset()
+        assert claimed.promotions == claimed.prices == frozenset()
         assert {int(pk) for pk in claimed.products} == product_ids
+
+    def test_no_product_is_reindexed_for_one(
+        self, promotion, reindexed, promotions_on
+    ):
+        """The page and the index show no price with a code."""
+        PromotionCodeFactory(promotion=promotion)
+
+        reindex_offer_products_task()
+
+        [product] = promotion.products.all()
+        assert product.offer_spells.count() == 1
+        assert _ids(reindexed) == set()
+
+    def test_no_product_is_reindexed_as_its_window_opens(
+        self, promotion, reindexed, promotions_on
+    ):
+        PromotionCodeFactory(promotion=promotion)
+        Promotion.objects.filter(pk=promotion.pk).update(
+            starts_at=timezone.now() - timedelta(minutes=1)
+        )
+
+        reindex_offer_window_changes_task()
+
+        [product] = promotion.products.all()
+        assert product.offer_spells.count() == 1
+        assert _ids(reindexed) == set()
 
 
 @pytest.mark.django_db

@@ -555,3 +555,90 @@ class TestALowerPriceEverybodyWasOffered:
         assert evaluate(
             spells, offers=[offer("90", -20, 0)]
         ) == ReductionEpisode(NOW, None)
+
+
+class TestADeeperReductionAfterAnOffer:
+    """20% off since day -20, against 100; it goes deeper now. What everybody
+    was offered meanwhile decides whether it is still one reduction."""
+
+    BEFORE = (spell("100", -90, -20), spell("80", -20, 0))
+    FIRST = ReductionEpisode(day(-20), Decimal(100))
+
+    def deeper(self, *offers, to="70", now=NOW):
+        return evaluate(
+            [*self.BEFORE, spell(to, 0)],
+            offers=offers,
+            episode=self.FIRST,
+            now=now,
+        )
+
+    def test_one_that_ended_makes_it_a_new_one(self):
+        assert self.deeper(offer("75", -10, -5)) == ReductionEpisode(
+            NOW, Decimal(75)
+        )
+        assert self.deeper(offer("60", -10, -5)) is None
+
+    def test_one_that_ends_with_it_does_too(self):
+        assert self.deeper(offer("60", -10, 0)) is None
+
+    def test_one_that_gave_less_later_does_too(self):
+        assert (
+            self.deeper(
+                offer("50", -10, -5), offer("60", -5, 0), offer("52", 0)
+            )
+            is None
+        )
+
+    def test_one_that_still_runs_does_not(self):
+        assert self.deeper(offer("60", -10, 0), offer("52", 0)) == self.FIRST
+
+    def test_one_the_page_took_over_does_not(self):
+        assert self.deeper(offer("70", -10, 0)) == self.FIRST
+
+    def test_one_from_before_the_reduction_does_not(self):
+        assert self.deeper(offer("60", -30, -20)) == self.FIRST
+        assert self.deeper(offer("60", -30, -25)) == self.FIRST
+
+    def test_one_that_ended_leaves_an_unchanged_one_alone(self):
+        spells = [spell("100", -90, -20), spell("80", -20)]
+
+        assert (
+            evaluate(spells, offers=[offer("60", -10, -5)], episode=self.FIRST)
+            == self.FIRST
+        )
+
+    def test_what_is_recorded_later_does_not_move_it(self):
+        """The backfill adds an offer that ended before a drop of the past."""
+        assert self.deeper(offer("60", -10, -5), now=day(1)) == self.FIRST
+
+    def test_time_off_sale_is_no_rise(self):
+        """While it was off sale nobody was offered anything."""
+        spells = [
+            spell("100", -90, -20),
+            spell("80", -20, -10),
+            hidden("80", -10, -8),
+            spell("80", -8, 0),
+            spell("70", 0),
+        ]
+
+        assert (
+            evaluate(
+                spells,
+                offers=[
+                    offer("60", -15, -10),
+                    offer("60", -8, 0),
+                    offer("52", 0),
+                ],
+                episode=self.FIRST,
+            )
+            == self.FIRST
+        )
+
+
+def test_an_offer_seen_only_as_the_reduction_starts_is_a_reference():
+    """A save ended it before any run recorded it."""
+    spells = [spell("100", -90, 0), spell("80", 0)]
+
+    assert evaluate(spells, offers=[offer("90", 0, 0)]) == ReductionEpisode(
+        NOW, Decimal(90)
+    )

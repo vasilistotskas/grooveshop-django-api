@@ -78,7 +78,10 @@ amounts from this table).
 | `code-used-up` | the code 20% off the order for 2 orders, used by 2 on the 3rd day | 9.92 | 6.20 | 9.92 | 37 |
 | `personal-code` | the code 20% off the order, for one customer | none | 6.20 | 12.40 | 50 |
 | `single-use-code` | the code 20% off the order, for one order | none | 6.20 | 12.40 | 50 |
-| `minimum-amount` | the code 20% off the order, from 1.00 | none | 6.20 | 12.40 | 50 |
+| `minimum-amount` | the code 20% off the order, from 1.00 | 9.92 | 6.20 | 9.92 | 37 |
+| `minimum-amount-of-its-price` | the same, from 12.40 | 9.92 | 6.20 | 9.92 | 37 |
+| `minimum-amount-above-its-price` | the same, from 12.41 | none | 6.20 | 12.40 | 50 |
+| `automatic-with-a-minimum-amount` | 10% off the order, from 1.00 | 11.16 | 6.20 | 11.16 | 44 |
 | `minimum-quantity` | 5.00 off the product from 2 pieces | none | 6.20 | 12.40 | 50 |
 | `minimum-of-one-piece` | 5.00 off the product from 1 piece | 7.40 | 6.20 | 7.40 | 16 |
 | `first-order` | the code 20% off a first order | none | 6.20 | 12.40 | 50 |
@@ -90,7 +93,16 @@ amounts from this table).
 | `wholesale` | a wholesale price of 3.00 | none | 6.20 | 12.40 | 50 |
 | `another-variant` | 5.00 off another variant of it | none | 6.20 | 12.40 | 50 |
 | `free-product` | its price becomes 0.00; the code 20% off the order | none | 0.00 | none | none |
-| `already-reduced` | a 20% markdown; after 5 days the code 20% off the order | 7.94 | 6.20 | 12.40 | 50 |
+| `already-reduced` | a 20% markdown; after 5 days the code 20% off the order, still running | 7.94 | 6.20 | 12.40 | 50 |
+| `already-reduced-and-ended` | a 20% markdown; after 5 days the code 50% off the order for 5 days, ended 2 days before the markdown goes deeper | 4.96 | 6.20 | none | none |
+| `already-reduced-and-ended-higher` | the same with the code 20% off | 7.94 | 6.20 | 7.94 | 21 |
+| `already-reduced-and-ended-with-it` | the same, ended by its date 2 minutes before, recorded by no run yet | 7.94 | 6.20 | 7.94 | 21 |
+| `already-reduced-and-made-automatic` | the same, made automatic the day before instead | 7.94 | 4.96 | 12.40 | 60 |
+| `reduced-before-it-is-recorded` | the code 20% off the order began 4 minutes before the markdown, recorded by no run yet | 9.92 | 6.20 | 9.92 | 37 |
+| `reduced-before-it-is-recorded-below-its-minimum` | the same, from 10.00 | 9.92 | 6.20 | 9.92 | 37 |
+| `category-moved-under-it` | the code 20% off another category, which the product's own is moved under after 3 days | 9.92 | 6.20 | 9.92 | 37 |
+| `category-moved-away` | 5.00 off the products of the category above its own, which is moved away 31 days before the markdown | 7.40 | 6.20 | 12.40 | 50 |
+| `category-deleted` | the code 20% off its category, which is deleted 31 days before the markdown | 9.92 | 6.20 | 12.40 | 50 |
 | `reduced-while-it-runs` | the code 20% off the order; a 10% markdown the day before the one of 50% | 8.93 | 6.20 | 8.93 | 30 |
 | `code-made-automatic` | the code 20% off the order is made automatic, and ended, on the day of the markdown | 9.92 | 6.20 | 9.92 | 37 |
 

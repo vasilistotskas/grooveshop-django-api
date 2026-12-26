@@ -85,8 +85,8 @@ class PromotionCode(TimeStampMixinModel):
     )
 
     objects: PromotionCodeManager = PromotionCodeManager()
-    #: Set for one save or delete (``promotion.signals``): the promotion the code was
-    #: shown for before it.
+    #: Set for one save or delete (``promotion.signals``): the promotion the
+    #: code was shown for before it.
     _was_published_in: int | None
 
     class Meta(TypedModelMeta):

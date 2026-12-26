@@ -47,6 +47,7 @@ from promotion.models import (
     PromotionRedemption,
 )
 from promotion.offers import scope_product_ids
+from promotion.tasks import reindex_offer_products_task
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
 
@@ -399,6 +400,28 @@ def _(shop):
     shop.days(10)
 
 
+@case("minimum-amount-of-its-price")
+def _(shop):
+    shop.code(20, min_subtotal=Money("12.40", "EUR"))
+    shop.days(10)
+
+
+@case("minimum-amount-above-its-price")
+def _(shop):
+    dearer = shop.makes(price=Decimal("20.00"))
+    shop.code(20, min_subtotal=Money("12.41", "EUR"))
+    shop.days(10)
+    # 24.80 meets it by itself.
+    assert dearer.offer_spells.get().price == Money("19.84", "EUR")
+
+
+@case("automatic-with-a-minimum-amount")
+def _(shop):
+    shop.percent(10, min_subtotal=Money(1, "EUR"))
+    shop.days(10)
+    assert shop.product.effective_price == Decimal("12.40")
+
+
 @case("minimum-quantity")
 def _(shop):
     shop.amount(5, min_quantity=2)
@@ -498,6 +521,106 @@ def _(shop):
     assert shop.product.prior_price == Decimal("12.40")
 
 
+def _reduced_with_a_code(shop: Shop, value: int) -> Promotion:
+    """A 20% markdown runs; after 5 days a code beside it, for 5 more."""
+    shop.save(discount_percent=Decimal(20))
+    shop.days(5)
+    promotion = shop.code(value).promotion
+    shop.days(5)
+    return promotion
+
+
+@case("already-reduced-and-ended")
+def _(shop):
+    _ends(_reduced_with_a_code(shop, 50))
+    shop.days(2)
+    # The markdown did not change, so it keeps its reference.
+    assert shop.product.prior_price == Decimal("12.40")
+
+
+@case("already-reduced-and-ended-higher")
+def _(shop):
+    _ends(_reduced_with_a_code(shop, 20))
+    shop.days(2)
+
+
+@case("already-reduced-and-ended-with-it")
+def _(shop):
+    promotion = _reduced_with_a_code(shop, 20)
+    promotion.ends_at = shop.now + timedelta(minutes=2)
+    promotion.save()
+    # Over, but no run has recorded it when the markdown goes deeper.
+    shop.now += timedelta(minutes=4)
+
+
+@case("already-reduced-and-made-automatic")
+def _(shop):
+    promotion = _reduced_with_a_code(shop, 20)
+    promotion.trigger = PromotionTrigger.AUTOMATIC
+    promotion.save()
+    product = shop.product
+    assert (product.effective_price, product.prior_price) == (
+        Decimal("7.94"),
+        Decimal("12.40"),
+    )
+    shop.days(1)
+
+
+@case("reduced-before-it-is-recorded")
+def _(shop):
+    shop.code(20, starts_at=shop.now + timedelta(minutes=1))
+    shop.now += timedelta(minutes=5)
+
+
+@case("reduced-before-it-is-recorded-below-its-minimum")
+def _(shop):
+    shop.code(
+        20,
+        starts_at=shop.now + timedelta(minutes=1),
+        min_subtotal=Money(10, "EUR"),
+    )
+    shop.now += timedelta(minutes=5)
+
+
+@case("category-moved-under-it")
+def _(shop):
+    other = ProductCategoryFactory()
+    shop.parent = other
+    shop.code(20, "parent")
+    shop.days(3)
+    assert not ProductOfferSpell.objects.exists()
+    _moves(shop, other)
+    assert shop.product.offer_spells.get().valid_from == shop.now
+    shop.days(7)
+
+
+@case("category-moved-away")
+def _(shop):
+    shop.amount(5, "parent")
+    shop.days(10)
+    _moves(shop, None)
+    assert shop.product.offer_spells.get().valid_to == shop.now
+    shop.days(31)
+
+
+@case("category-deleted")
+def _(shop):
+    shop.code(20, "category")
+    shop.days(10)
+    # The suite runs a commit hook at once, before the delete is made.
+    with patch.object(reindex_offer_products_task, "apply_async"):
+        ProductCategory.objects.get(pk=shop.category.pk).delete()
+    reindex_offer_products_task()
+    assert shop.product.offer_spells.get().valid_to == shop.now
+    shop.days(31)
+
+
+def _moves(shop: Shop, parent: ProductCategory | None) -> None:
+    category = ProductCategory.objects.get(pk=shop.category.pk)
+    category.parent = parent
+    category.save()
+
+
 @case("reduced-while-it-runs")
 def _(shop):
     shop.code(20)
@@ -571,13 +694,17 @@ def test_the_table_and_the_cases_are_the_same():
 @pytest.mark.parametrize("name", CASES)
 def test_the_case(shop, name):
     CASES[name](shop)
-    lowest = min(
-        shop.product.offer_spells.values_list("price", flat=True), default=None
-    )
 
     shop.save(discount_percent=Decimal(50))
 
     product = shop.product
+    # All but what is offered beside the new price.
+    lowest = min(
+        product.offer_spells.exclude(
+            valid_from=shop.now, valid_to=None
+        ).values_list("price", flat=True),
+        default=None,
+    )
     percent = product.announced_discount_percent
     assert (
         _amount(lowest),
@@ -597,10 +724,10 @@ class TestNothingShoppersSeeMoves:
             patch("product.pricing.service.mark_surface_stale") as purged,
             patch("product.signals.reindex_products_by_pk") as reindexed,
         ):
-            moved = offer_sync.refresh_catalogue()
+            offer_sync.request_catalogue_run()
 
         assert shop.product.offer_spells.get().price == Money("9.92", "EUR")
-        assert (moved, purged.called, reindexed.called) == (0, False, False)
+        assert (purged.called, reindexed.called) == (False, False)
         after = shop.product
         assert [getattr(after, name) for name in PRICING_DERIVED_FIELDS] == [
             getattr(before, name) for name in PRICING_DERIVED_FIELDS
@@ -626,6 +753,47 @@ def test_a_run_that_finds_the_price_recorded_writes_nothing(shop):
     shop.days(3)
 
     assert list(shop.product.offer_spells.values()) == rows
+
+
+def test_one_the_save_ends_is_recorded_as_seen_at_that_moment(shop):
+    """Published minutes before, and recorded by no run yet."""
+    shop.code(20, starts_at=shop.now + timedelta(minutes=1))
+    shop.now += timedelta(minutes=5)
+
+    shop.save(discount_percent=Decimal(50))
+
+    assert [
+        (row.price.amount, row.valid_from, row.valid_to)
+        for row in shop.product.offer_spells.order_by("id")
+    ] == [
+        (Decimal("9.92"), shop.now, shop.now),
+        (Decimal("4.96"), shop.now, None),
+    ]
+
+
+def test_a_save_that_changes_no_price_records_it_from_then(shop):
+    shop.code(20, starts_at=shop.now + timedelta(minutes=1))
+    shop.now += timedelta(minutes=5)
+
+    shop.save(price=Decimal("10.00"))
+
+    [row] = shop.product.offer_spells.all()
+    assert (row.price.amount, row.valid_from, row.valid_to) == (
+        Decimal("9.92"),
+        shop.now,
+        None,
+    )
+
+
+def test_a_moved_category_moves_the_page_s_own_price_at_once(shop):
+    other = ProductCategoryFactory()
+    shop.parent = other
+    shop.percent(10, "parent")
+    assert shop.product.effective_price == Decimal("12.40")
+
+    _moves(shop, other)
+
+    assert shop.product.effective_price == Decimal("11.16")
 
 
 def test_switching_promotions_off_ends_it(shop, monkeypatch):

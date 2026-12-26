@@ -160,11 +160,12 @@ Execution Time: 10 ms
 ```
 
 One on the whole order has a price to record for each product, so a run goes over all
-of them, in the background: @@RATE@@. A row each is the
-point of the record: `Promotion` keeps no history, so a price worked out later
-would follow today's terms, category and rules instead of what was charged. A
-second code, a personal code, one of a promotion no single piece earns, and the
-window of a promotion that lowers no price start no such run.
+of them, in the background: 0.2 to 0.5 ms a product, so 4 to 11 minutes for 1.2
+million, in tasks of 2 to 6 seconds. A row each is the point of the record:
+`Promotion` keeps no history, so a price worked out later would follow today's
+terms, category and rules instead of what was charged. A second code, a personal
+code, one of a promotion no single piece earns, and the window of a promotion that
+lowers no price start no such run.
 
 **Every run over the whole catalogue goes one way**
 (`promotion.offer_sync.request_catalogue_run`): a promotion on the whole order, the

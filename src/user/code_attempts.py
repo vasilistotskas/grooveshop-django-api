@@ -66,12 +66,17 @@ class _DailyLimit:
         self._digest = hashlib.sha256(
             fold_mailbox(address.strip()).encode()
         ).hexdigest()
-        self._key = f"{STRICT_NAMESPACE}daily_limit:{name}:{self._digest}"
+        self._key = (
+            f"{STRICT_NAMESPACE}daily_limit:window:{name}:{self._digest}"
+        )
+        self._window: str | None = None
 
     def take(self) -> bool:
         """Count one more; False when the day's are used up."""
-        taken = django_cache.cache.count_in_window(self._key, _DAY)
-        if taken == self._limit + 1:
+        taken, window, first_over = django_cache.cache.take_in_window(
+            self._key, _DAY, limit=self._limit
+        )
+        if first_over:
             logger.warning(
                 "A daily limit of an address is used up",
                 extra={
@@ -79,10 +84,13 @@ class _DailyLimit:
                     "address_hash": self._digest[:12],
                 },
             )
-        return taken <= self._limit
+        if taken <= self._limit:
+            self._window = window
+            return True
+        return False
 
     def used_up(self) -> bool:
-        return django_cache.cache.get(self._key, 0) >= self._limit
+        return django_cache.cache.window_count(self._key) >= self._limit
 
     def clear(self) -> bool:
         """Begin the day again; False when nothing was counted."""
@@ -138,8 +146,12 @@ class CodeAttempts(_DailyLimit):
         )
 
     def give_back(self) -> None:
-        """The code was right."""
-        django_cache.cache.uncount(self._key)
+        """The code was right (or not entered): return the try this instance
+        took, only if that day's window is still the one running."""
+        if self._window is None:
+            return
+        window, self._window = self._window, None
+        django_cache.cache.uncount_in_window(self._key, window)
 
     def refuse_if_used_up(self, request: HttpRequest) -> None:
         if self.used_up():

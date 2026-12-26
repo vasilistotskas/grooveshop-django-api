@@ -23,7 +23,7 @@ from promotion.engine.scope import attach_category_scopes
 from promotion.engine.stacking import settle, settle_codes
 from promotion.engine.teasers import bxgy_shortfall, worthless_code_reason
 from promotion.enum import BenefitType, CouponRejectionReason, PromotionTrigger
-from promotion.managers.promotion import publishable_code_q
+from promotion.managers.code import publishable_code_q
 from promotion.models import CartPromotionCode, Promotion, PromotionCode
 lazy from order.payments.unpaid_orders import ReplaceableOrders
 
@@ -172,9 +172,13 @@ class CouponPickerService:
         queries for eight codes, which is the whole reason this
         service exists instead of an ``evaluate()`` per code.
         """
+        # Exhausted promotions (``usage_limit_total``) leave the picker,
+        # while a public code that has used up its own ``usage_limit``
+        # stays listed here so checkout can show it as not usable
+        # (``USAGE_LIMIT_REACHED``).
         listable = (
             Promotion.objects.live()
-            .publicly_listable()
+            .within_total_limit()
             .filter(trigger=PromotionTrigger.CODE)
             .values_list("id", flat=True)
         )

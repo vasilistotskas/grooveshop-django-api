@@ -207,6 +207,51 @@ def test_the_ways_share_one_count():
     assert _refused(_enter(token))
 
 
+@pytest.mark.parametrize("way", [_a_sign_up, _a_customers_new_address])
+class TestAnAddressRegisteredInTheMeantime:
+    def test_a_right_code_is_not_counted(self, way):
+        token, address = way()
+        code = _code()
+        _account(address)
+        _use_up(address, times=LIMIT - 1)
+
+        for response in (
+            _enter(token, code),
+            Client().get(
+                f"{BASE}/auth/email/verify",
+                headers={
+                    "X-Session-Token": token,
+                    "X-Email-Verification-Key": code,
+                    "X-Language": "en",
+                },
+            ),
+        ):
+            assert response.status_code == status.HTTP_400_BAD_REQUEST
+            assert [e["code"] for e in response.json()["errors"]] == [
+                "email_taken"
+            ]
+        assert not CodeAttempts("prove_address", address).used_up()
+        wrong = _enter(token, "wrong!")
+        assert wrong.status_code == status.HTTP_400_BAD_REQUEST
+        assert [e["code"] for e in wrong.json()["errors"]] == ["incorrect_code"]
+        assert CodeAttempts("prove_address", address).used_up()
+
+    def test_nor_on_the_page(self, way):
+        browser = Client()
+        address = _begin_on_the_page(browser, way)
+        code = _code()
+        _account(address)
+        _use_up(address, times=LIMIT - 1)
+
+        response = browser.post(
+            reverse("account_email_verification_sent"), {"code": code}
+        )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert response.context["form"].has_error("code", "email_taken")
+        assert not CodeAttempts("prove_address", address).used_up()
+
+
 class TestPastTheLimit:
     @pytest.fixture(autouse=True)
     def _accounts(self):
@@ -350,12 +395,13 @@ class TestASignUpsMails:
 
         assert _enter(token, code).status_code == status.HTTP_200_OK
 
-    def test_no_other_mail_is_counted(self):
+    def test_no_other_mail_is_counted(self, settings):
+        settings.SIGN_UP_MAILS_PER_DAY = 1
         _account(UNPROVEN, verified=False)
         _log_in(UNPROVEN)
 
-        assert SignUpMails(UNPROVEN).take()
         assert not SignUpMails(UNPROVEN).used_up()
+        assert SignUpMails(UNPROVEN).take()
 
 
 class TestTheCodeThatConfirmsItIsYou:

@@ -38,6 +38,7 @@ from promotion.factories.promotion import (
     PromotionFactory,
     PromotionTranslationFactory,
 )
+from promotion.models import PromotionRedemption
 
 
 @pytest.fixture
@@ -463,3 +464,39 @@ class TestPayload:
         assert row["firstOrderOnly"] is True
         assert row["rewardProducts"] == []
         assert row["eligibleCategories"] == []
+
+    def test_code_at_its_limit_is_hidden_and_next_usable_code_is_shown(
+        self, client, product, promotions_on
+    ):
+        promotion = _named(
+            PromotionFactory(
+                trigger=PromotionTrigger.CODE,
+                target_scope=TargetScope.ORDER,
+            )
+        )
+        first = PromotionCodeFactory(
+            promotion=promotion, code="FIRST", usage_limit=2
+        )
+        second = PromotionCodeFactory(
+            promotion=promotion, code="SECOND", usage_limit=2
+        )
+        for index in range(2):
+            PromotionRedemption.objects.create(
+                promotion=promotion,
+                code=first,
+                email=f"{index}@example.test",
+                amount=Money(Decimal("1.00"), "EUR"),
+            )
+
+        rows = client.get(url_for(product)).json()
+        assert [row["code"] for row in rows] == ["SECOND"]
+
+        for index in range(2):
+            PromotionRedemption.objects.create(
+                promotion=promotion,
+                code=second,
+                email=f"second-{index}@example.test",
+                amount=Money(Decimal("1.00"), "EUR"),
+            )
+
+        assert client.get(url_for(product)).json() == []

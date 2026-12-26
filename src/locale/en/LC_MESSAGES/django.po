@@ -2423,8 +2423,8 @@ msgstr "After how many days the record of who added, changed or deleted what is 
 msgid "After how many days without a change an empty guest cart is deleted, at least 1. Nobody sees a difference: it only keeps the table small."
 msgstr "After how many days without a change an empty guest cart is deleted, at least 1. Nobody sees a difference: it only keeps the table small."
 
-msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1; 0 deletes them all the next night. While checkout reminders are on, your privacy policy states this number."
-msgstr "After how many days without a change the cart of a visitor without an account is deleted. At least 1; 0 deletes them all the next night. While checkout reminders are on, your privacy policy states this number."
+msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1. While checkout reminders are on, your privacy policy states this number."
+msgstr "After how many days without a change the cart of a visitor without an account is deleted. At least 1. While checkout reminders are on, your privacy policy states this number."
 
 msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
 msgstr "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
@@ -5590,8 +5590,8 @@ msgstr "Current VAT-inclusive price"
 msgid "Currently in Use"
 msgstr "Currently in Use"
 
-msgid "Currently-live promotions that a shopper can act on: every AUTOMATIC promotion, plus CODE promotions that have at least one publicly advertisable code. Personal coupons, single-use codes, and promotions that have reached their total usage limit are excluded. Returns 404 when the store has promotions disabled at either tier."
-msgstr "Currently-live promotions that a shopper can act on: every AUTOMATIC promotion, plus CODE promotions that have at least one publicly advertisable code. Personal coupons, single-use codes, and promotions that have reached their total usage limit are excluded. Returns 404 when the store has promotions disabled at either tier."
+msgid "Currently-live promotions that a shopper can act on: every AUTOMATIC promotion, plus CODE promotions that have at least one publicly advertisable code with uses left. Personal coupons, single-use codes, codes that have used up their own limit, and promotions that have reached their total usage limit are excluded. Returns 404 when the store has promotions disabled at either tier."
+msgstr "Currently-live promotions that a shopper can act on: every AUTOMATIC promotion, plus CODE promotions that have at least one publicly advertisable code with uses left. Personal coupons, single-use codes, codes that have used up their own limit, and promotions that have reached their total usage limit are excluded. Returns 404 when the store has promotions disabled at either tier."
 
 msgid "Currently-live, publicly advertisable promotions that touch this product, each carrying the RELATION that makes it relevant: the promotion names the product (PRODUCT), gives it away (REWARD), targets its category (CATEGORY), or applies to any order (ORDER). Scope and exclusions are resolved with the same rules the cart engine uses, so an excluded product never advertises the offer that skips it. Returns 404 when the store has promotions disabled at either tier, or when the product does not exist."
 msgstr "Currently-live, publicly advertisable promotions that touch this product, each carrying the RELATION that makes it relevant: the promotion names the product (PRODUCT), gives it away (REWARD), targets its category (CATEGORY), or applies to any order (ORDER). Scope and exclusions are resolved with the same rules the cart engine uses, so an excluded product never advertises the offer that skips it. Returns 404 when the store has promotions disabled at either tier, or when the product does not exist."
@@ -11519,8 +11519,8 @@ msgstr "Make the topic active again, with a newsletter or marketing category, or
 msgid "Make the topic active again, with a newsletter or marketing category, then press Continue."
 msgstr "Make the topic active again, with a newsletter or marketing category, then press Continue."
 
-msgid "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
-msgstr "Makes a new draft with the same texts, products and topic. Sent, it goes to everybody subscribed then, whoever got this one included."
+msgid "Makes a new draft with the same texts, products, topic and choices under \"Who gets it\". Sent, it goes to whoever is subscribed and meets them then, whoever got this one included."
+msgstr "Makes a new draft with the same texts, products, topic and choices under \"Who gets it\". Sent, it goes to whoever is subscribed and meets them then, whoever got this one included."
 
 msgid "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
 msgstr "Makes the change now, as you: the AI app asked for it and nothing has been done yet. It is refused if what it would change has changed since."
@@ -12678,8 +12678,8 @@ msgstr "No, back to the orders"
 msgid "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 msgstr "Nobody else gets it until you press Continue. Emails that have already left cannot be called back."
 
-msgid "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
-msgstr "Nobody else gets it, and it cannot be started again. A duplicate of it would go to everybody, whoever got it included."
+msgid "Nobody else gets it, and it cannot be started again. A duplicate of it keeps the choices under \"Who gets it\" and would go to whoever is subscribed and meets them then, whoever got it included."
+msgstr "Nobody else gets it, and it cannot be started again. A duplicate of it keeps the choices under \"Who gets it\" and would go to whoever is subscribed and meets them then, whoever got it included."
 
 msgid "Nobody on the topic meets all the conditions together."
 msgstr "Nobody on the topic meets all the conditions together."

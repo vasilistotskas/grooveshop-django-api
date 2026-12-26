@@ -348,5 +348,7 @@ if ENABLE_DEBUG_TOOLBAR:
     ]
     DEBUG_TOOLBAR_CONFIG = {
         "INTERCEPT_REDIRECTS": False,
-        "RESULTS_CACHE_SIZE": 100,
+        # Each page kept is 75 to 400 MB with the admin's queries: 100 of them
+        # took 5 GB of a developer's PC in four minutes.
+        "RESULTS_CACHE_SIZE": 5,
     }

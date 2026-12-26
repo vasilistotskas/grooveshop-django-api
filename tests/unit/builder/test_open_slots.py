@@ -124,7 +124,10 @@ def test_element_group_and_elements_match_the_open_slot_contract(design):
     for name in ELEMENT_SETTINGS:
         element = cat.get(name)
         assert element is not None
-        assert not element.children_allowed
+        # An alert holds its buttons, the others nothing.
+        assert element.children_allowed == (
+            {"button"} if name == "alert" else set()
+        )
         assert not element.static_children
 
 

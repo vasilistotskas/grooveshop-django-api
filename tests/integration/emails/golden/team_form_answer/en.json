@@ -1,0 +1,12 @@
+{
+  "attachments": [],
+  "from": "Acme Gadgets <noreply@platform.test>",
+  "headers": {},
+  "reply_to": [
+    "customer@example.test"
+  ],
+  "subject": "New answer to the form Quote request",
+  "to": [
+    "owner@store.test"
+  ]
+}

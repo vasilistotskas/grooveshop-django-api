@@ -44,6 +44,7 @@ from page_config.legal_texts import (
     PRIVACY_EMAIL_LOG_PURPOSE,
     PRIVACY_NEWSLETTER_CHOICE,
     PRIVACY_ORDER_ATTRIBUTION,
+    PRIVACY_PAGE_FORMS,
     PRIVACY_QUIZ_REWARDS,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
@@ -226,6 +227,9 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     LegalTextUpdate(
         revision=15, slug="privacy", sections=PRIVACY_NEWSLETTER_CHOICE
     ),
+    # What is kept of an answer to a form of a page
+    # (grooveshop-storefront-ui-node-nuxt#897).
+    LegalTextUpdate(revision=16, slug="privacy", sections=PRIVACY_PAGE_FORMS),
 )
 """Every platform change to a legal document, oldest first.
 

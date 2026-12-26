@@ -122,6 +122,18 @@ msgid "%(code)s on cart %(cart)s"
 msgstr "%(code)s on cart %(cart)s"
 
 #, python-format
+msgid "%(count)d answer is to be looked at again."
+msgid_plural "%(count)d answers are to be looked at again."
+msgstr[0] "%(count)d answer is to be looked at again."
+msgstr[1] "%(count)d answers are to be looked at again."
+
+#, python-format
+msgid "%(count)d answer was marked as handled."
+msgid_plural "%(count)d answers were marked as handled."
+msgstr[0] "%(count)d answer was marked as handled."
+msgstr[1] "%(count)d answers were marked as handled."
+
+#, python-format
 msgid "%(count)d attribute value was successfully activated."
 msgid_plural "%(count)d attribute values were successfully activated."
 msgstr[0] "%(count)d attribute value was successfully activated."
@@ -2428,6 +2440,9 @@ msgstr "After how many days a line of the email log is deleted for good. It says
 msgid "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
 msgstr "After how many days a new gift card expires; cards already issued keep their date. 1825 days are five years; 0 means it never expires."
 
+msgid "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. Suspected spam that nobody marks as handled is deleted after 30 days at the latest. The form and your privacy policy tell visitors the number set here. The copy that arrived in your own inbox is not deleted."
+msgstr "After how many days an answer to a form you made in the Page Builder is deleted for good, handled or not. A lower number deletes the older ones the next night; 0 keeps them for ever, though the law lets you keep personal data only as long as you need it. Suspected spam that nobody marks as handled is deleted after 30 days at the latest. The form and your privacy policy tell visitors the number set here. The copy that arrived in your own inbox is not deleted."
+
 msgid "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 msgstr "After how many days points earned from an order expire; 0 means never. A lower number can expire points customers already have, the next night."
 
@@ -2647,6 +2662,12 @@ msgstr "An animated image cannot be resized or have its location removed. Upload
 msgid "An answer has at most %(limit)d characters; this has %(size)d."
 msgstr "An answer has at most %(limit)d characters; this has %(size)d."
 
+#, python-format
+msgid "An answer is deleted %(days)d day after it was sent, handled or not. Change the period in the store settings."
+msgid_plural "An answer is deleted %(days)d days after it was sent, handled or not. Change the period in the store settings."
+msgstr[0] "An answer is deleted %(days)d day after it was sent, handled or not. Change the period in the store settings."
+msgstr[1] "An answer is deleted %(days)d days after it was sent, handled or not. Change the period in the store settings."
+
 msgid "An article can have only one place for the inside-the-article section. Remove the extra ones."
 msgstr "An article can have only one place for the inside-the-article section. Remove the extra ones."
 
@@ -2661,6 +2682,9 @@ msgstr "An authenticator or unused recovery code. Required for a platform superu
 
 msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
 msgstr "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
+
+msgid "An email about it was asked for: none is for suspected spam, nor past the hourly limit."
+msgstr "An email about it was asked for: none is for suspected spam, nor past the hourly limit."
 
 msgid "An email address is required for guest alerts."
 msgstr "An email address is required for guest alerts."
@@ -2791,6 +2815,9 @@ msgstr "Answer id"
 msgid "Answer the review"
 msgstr "Answer the review"
 
+msgid "Answer to a form"
+msgstr "Answer to a form"
+
 msgid "Answer to a review"
 msgstr "Answer to a review"
 
@@ -2799,6 +2826,9 @@ msgstr "Answer yes or no."
 
 msgid "Answers"
 msgstr "Answers"
+
+msgid "Answers are kept for ever: the store settings say so."
+msgstr "Answers are kept for ever: the store settings say so."
 
 msgid "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
 msgstr "Answers the questions you type in the store's shopping assistant: receives the messages you write in it."
@@ -5936,6 +5966,9 @@ msgstr "Delete cart"
 msgid "Delete pictures nothing uses"
 msgstr "Delete pictures nothing uses"
 
+msgid "Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once."
+msgstr "Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once."
+
 msgid "Delete this voucher at ACS"
 msgstr "Delete this voucher at ACS"
 
@@ -6400,6 +6433,9 @@ msgstr "Dry run"
 msgid "Dry run: %(d)s Django + %(n)s Nuxt keys would be removed across %(s)s surface(s)."
 msgstr "Dry run: %(d)s Django + %(n)s Nuxt keys would be removed across %(s)s surface(s)."
 
+msgid "Due"
+msgstr "Due"
+
 msgid "Duplicate"
 msgstr "Duplicate"
 
@@ -6633,6 +6669,9 @@ msgstr "Email type"
 
 msgid "Email when back in stock or cheaper"
 msgstr "Email when back in stock or cheaper"
+
+msgid "Emailed"
+msgstr "Emailed"
 
 msgid "Emails"
 msgstr "Emails"
@@ -8597,6 +8636,9 @@ msgstr "For example sole trader, ΟΕ, ΙΚΕ or ΑΕ. The law requires it on th
 msgid "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
 msgstr "For goods sold by weight, volume, length or area, the law asks for the price per kilogram, litre or metre beside the price. Write what the pack holds and the store works it out: a bottle of 750 ml that costs 6.00 € comes to 8.00 € per litre. Kitchen and toilet paper, napkins and tissues go by the kilogram, laundry detergents by the wash and fabric softeners by the dose, when the pack says how many it gives, nappies and wet wipes by the piece, foil and baking paper by the square metre. Leave both empty for cosmetics, perfumes and jewellery, for packs up to 50 g or 50 ml that are usually sold by the piece, and for everything sold one by one."
 
+msgid "For how long."
+msgstr "For how long."
+
 msgid "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 msgstr "For how many friends one customer is rewarded. After that the friends still earn their own points and the customer earns no more. Nobody is rewarded when the friend's order goes to an address the customer uses, or to one a rewarded friend's order already went to. A friend whose order was refunded in full stops counting once all the points came back."
 
@@ -8649,6 +8691,12 @@ msgstr "Form answer"
 
 msgid "Form answers"
 msgstr "Form answers"
+
+msgid "Form answers held as spam"
+msgstr "Form answers held as spam"
+
+msgid "Form answers to look at"
+msgstr "Form answers to look at"
 
 msgid "Form id"
 msgstr "Form id"
@@ -8755,6 +8803,9 @@ msgstr[1] "From the log of its emails, the store sees whether it sent that email
 
 msgid "Fulfilment kind of the chosen delivery; omit while none is chosen."
 msgstr "Fulfilment kind of the chosen delivery; omit while none is chosen."
+
+msgid "Full"
+msgstr "Full"
 
 msgid "Full delivery-request response and diagnostics from BoxNow"
 msgstr "Full delivery-request response and diagnostics from BoxNow"
@@ -9542,6 +9593,15 @@ msgstr "HOW TO COMPLETE YOUR PAYMENT"
 
 msgid "HTTP status"
 msgstr "HTTP status"
+
+msgid "Handled"
+msgstr "Handled"
+
+msgid "Handled at"
+msgstr "Handled at"
+
+msgid "Handled by (staff)"
+msgstr "Handled by (staff)"
 
 msgid "Handling non-payment"
 msgstr "Handling non-payment"
@@ -10719,6 +10779,9 @@ msgstr "Its variable product is not in the file, so what all the variations shar
 msgid "Keep contact messages and feedback"
 msgstr "Keep contact messages and feedback"
 
+msgid "Keep the answers to your forms"
+msgstr "Keep the answers to your forms"
+
 msgid "Keep the carts of guests"
 msgstr "Keep the carts of guests"
 
@@ -11338,6 +11401,9 @@ msgstr "Lists the vouchers ACS reported for the store that match none of its shi
 msgid "Litre (L)"
 msgstr "Litre (L)"
 
+msgid "Little room left for form answers"
+msgstr "Little room left for form answers"
+
 msgid "Live"
 msgstr "Live"
 
@@ -11677,6 +11743,12 @@ msgstr "Mark all of the authenticated user's notifications as unseen."
 
 msgid "Mark as checked"
 msgstr "Mark as checked"
+
+msgid "Mark as handled"
+msgstr "Mark as handled"
+
+msgid "Mark as not handled"
+msgstr "Mark as not handled"
 
 msgid "Mark as reconciled"
 msgstr "Mark as reconciled"
@@ -12246,6 +12318,9 @@ msgstr "Names of the ad click-id parameters the landing URL carried. Their value
 msgid "Namespace"
 msgstr "Namespace"
 
+msgid "Nearly full"
+msgstr "Nearly full"
+
 msgid "Needs attention"
 msgstr "Needs attention"
 
@@ -12345,6 +12420,14 @@ msgstr "New address"
 
 msgid "New and improved user interface"
 msgstr "New and improved user interface"
+
+#, python-format
+msgid "New answer to the form %(form)s"
+msgstr "New answer to the form %(form)s"
+
+#, python-brace-format
+msgid "New answer to the form {form}"
+msgstr "New answer to the form {form}"
 
 msgid "New business application"
 msgstr "New business application"
@@ -12705,6 +12788,9 @@ msgstr "No reminder"
 msgid "No request waits: the next one goes alone"
 msgstr "No request waits: the next one goes alone"
 
+msgid "No room left for form answers"
+msgstr "No room left for form answers"
+
 msgid "No sales in the same period last year"
 msgstr "No sales in the same period last year"
 
@@ -12756,6 +12842,9 @@ msgstr "No threshold"
 
 msgid "No tier"
 msgstr "No tier"
+
+msgid "No time limit is set for your answers in the store's system. You can ask for them to be deleted at any time."
+msgstr "No time limit is set for your answers in the store's system. You can ask for them to be deleted at any time."
 
 msgid "No title"
 msgstr "No title"
@@ -12864,6 +12953,10 @@ msgstr "Not counted yet when this campaign was sent."
 
 msgid "Not delivered or lost in transit"
 msgstr "Not delivered or lost in transit"
+
+#, python-format
+msgid "Not emailed, and deleted unread within %(days)s days"
+msgstr "Not emailed, and deleted unread within %(days)s days"
 
 #, python-brace-format
 msgid "Not enough stock available. Only {product_stock} remaining."
@@ -13009,8 +13102,14 @@ msgstr "Nothing was saved. Fix the marked texts."
 msgid "Notice of consent to checkout reminders"
 msgstr "Notice of consent to checkout reminders"
 
+msgid "Notice of the place for form answers"
+msgstr "Notice of the place for form answers"
+
 msgid "Notices"
 msgstr "Notices"
+
+msgid "Notices of the place for form answers"
+msgstr "Notices of the place for form answers"
 
 msgid "Notification"
 msgstr "Notification"
@@ -13229,6 +13328,12 @@ msgstr "One campaign is sent at a time. These come first or are planned:"
 
 msgid "One entry per promotion that took money off; the amounts sum to discountTotal."
 msgstr "One entry per promotion that took money off; the amounts sum to discountTotal."
+
+#, python-format
+msgid "One held as suspected spam is not emailed to you, and is deleted after %(days)d day if nobody marks it as handled: look through them now and then."
+msgid_plural "One held as suspected spam is not emailed to you, and is deleted after %(days)d days if nobody marks it as handled: look through them now and then."
+msgstr[0] "One held as suspected spam is not emailed to you, and is deleted after %(days)d day if nobody marks it as handled: look through them now and then."
+msgstr[1] "One held as suspected spam is not emailed to you, and is deleted after %(days)d days if nobody marks it as handled: look through them now and then."
 
 msgid "One held voucher request is being sent to ACS. The others follow once ACS answers it."
 msgstr "One held voucher request is being sent to ACS. The others follow once ACS answers it."
@@ -16719,6 +16824,9 @@ msgstr "Replaces this surface's chain, weights, weight learning, limits and pric
 msgid "Reply to this email to answer the customer."
 msgstr "Reply to this email to answer the customer."
 
+msgid "Reply to this email to answer the visitor."
+msgstr "Reply to this email to answer the visitor."
+
 msgid "Report"
 msgstr "Report"
 
@@ -17554,6 +17662,9 @@ msgstr "Search products with advanced filters"
 msgid "Search query string"
 msgstr "Search query string"
 
+msgid "Search text"
+msgstr "Search text"
+
 msgid "Search timeout in milliseconds (searchCutoffMs)"
 msgstr "Search timeout in milliseconds (searchCutoffMs)"
 
@@ -17593,8 +17704,14 @@ msgstr "Security key added"
 msgid "Security key removed"
 msgstr "Security key removed"
 
+msgid "See it in the admin"
+msgstr "See it in the admin"
+
 msgid "See the answer"
 msgstr "See the answer"
+
+msgid "See the answers"
+msgstr "See the answers"
 
 msgid "See the comment in the admin"
 msgstr "See the comment in the admin"
@@ -17797,6 +17914,9 @@ msgstr "Sent once, a few days after an order was delivered, to ask for a review 
 
 msgid "Sent once, shortly before an unused gift card expires."
 msgstr "Sent once, shortly before an unused gift card expires."
+
+msgid "Sent through the forms of your pages"
+msgstr "Sent through the forms of your pages"
 
 msgid "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
 msgstr "Sent to a customer who has bought from the store and has not signed in for a long while, a few times at most."
@@ -19550,6 +19670,9 @@ msgstr "Tells the store's staff that an order was placed."
 msgid "Tells the store's staff that someone left feedback."
 msgstr "Tells the store's staff that someone left feedback."
 
+msgid "Tells the store's staff that someone sent a form you made in the Page Builder."
+msgstr "Tells the store's staff that someone sent a form you made in the Page Builder."
+
 msgid "Tells the store's staff that someone used the contact form."
 msgstr "Tells the store's staff that someone used the contact form."
 
@@ -19559,8 +19682,14 @@ msgstr "Tells the store's staff that the payment of a gift card purchase was dis
 msgid "Tells the store's staff that the recipient's address refuses a gift card's email, so that they correct it."
 msgstr "Tells the store's staff that the recipient's address refuses a gift card's email, so that they correct it."
 
+msgid "Tells the store's staff that their forms take no more answers."
+msgstr "Tells the store's staff that their forms take no more answers."
+
 msgid "Tells the store's staff which products have run down to their low-stock threshold."
 msgstr "Tells the store's staff which products have run down to their low-stock threshold."
+
+msgid "Tells the store's staff, before it happens, that their forms will stop taking answers."
+msgstr "Tells the store's staff, before it happens, that their forms will stop taking answers."
 
 msgid "Tells your team that a campaign stopped before everybody got it, why, and what to do."
 msgstr "Tells your team that a campaign stopped before everybody got it, why, and what to do."
@@ -19953,6 +20082,12 @@ msgstr "The answer has a link: \"%(link)s\". Take it out, or put a space after t
 #, python-format
 msgid "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
 msgstr "The answer has an email address, or a number that can be a phone: \"%(detail)s\". Everybody reads it on the product page, so take it out."
+
+msgid "The answer is one to look at again."
+msgstr "The answer is one to look at again."
+
+msgid "The answer stays in the list and is no longer counted as one to look at."
+msgstr "The answer stays in the list and is no longer counted as one to look at."
 
 msgid "The answer was removed."
 msgstr "The answer was removed."
@@ -20602,6 +20737,9 @@ msgstr "The form has no field to fill in."
 msgid "The form has no such field."
 msgstr "The form has no such field."
 
+msgid "The form, the address, the email and the answers, without case or accents: what the list's search reads."
+msgstr "The form, the address, the email and the answers, without case or accents: what the list's search reads."
+
 msgid "The friend and the referrer use the same email address"
 msgstr "The friend and the referrer use the same email address"
 
@@ -20965,6 +21103,9 @@ msgstr "The manufacturer's part number, as the manufacturer prints it. Use it fo
 
 msgid "The manufacturer's part number."
 msgstr "The manufacturer's part number."
+
+msgid "The mark was passed and the team is not told yet."
+msgstr "The mark was passed and the team is not told yet."
 
 msgid "The marketing emails this store sends, each with whether your account's address still receives it."
 msgstr "The marketing emails this store sends, each with whether your account's address still receives it."
@@ -23055,6 +23196,9 @@ msgstr "To exercise the right of withdrawal, you must inform us, at the details 
 
 msgid "To issue in timologio"
 msgstr "To issue in timologio"
+
+msgid "To look at"
+msgstr "To look at"
 
 msgid "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
 msgstr "To meet the withdrawal deadline, it is sufficient for you to send your communication concerning your exercise of the right of withdrawal before the withdrawal period has expired."
@@ -25635,6 +25779,12 @@ msgid "You have already reviewed this product."
 msgstr "You have already reviewed this product."
 
 #, python-format
+msgid "You have had %(counter)s email about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
+msgid_plural "You have had %(counter)s emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
+msgstr[0] "You have had %(counter)s email about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
+msgstr[1] "You have had %(counter)s emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
+
+#, python-format
 msgid "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day of the conclusion of the contract."
 msgid_plural "You have the right to withdraw from this contract within %(days)s days without giving any reason. The withdrawal period will expire after %(days)s days from the day of the conclusion of the contract."
 msgstr[0] "You have the right to withdraw from this contract within %(days)s day without giving any reason. The withdrawal period will expire after %(days)s day from the day of the conclusion of the contract."
@@ -25779,6 +25929,12 @@ msgstr "Your account is still active and all your data is exactly where you left
 msgid "Your alerts are not reaching an address"
 msgstr "Your alerts are not reaching an address"
 
+#, python-format
+msgid "Your answers in the store's system are deleted at the latest %(days)s day after you send them."
+msgid_plural "Your answers in the store's system are deleted at the latest %(days)s days after you send them."
+msgstr[0] "Your answers in the store's system are deleted at the latest %(days)s day after you send them."
+msgstr[1] "Your answers in the store's system are deleted at the latest %(days)s days after you send them."
+
 msgid "Your business account has been approved"
 msgstr "Your business account has been approved"
 
@@ -25816,6 +25972,15 @@ msgstr "Your email has been changed from %(from_email)s to %(to_email)s."
 
 msgid "Your email verification code is listed below. Please enter it in your open browser window."
 msgstr "Your email verification code is listed below. Please enter it in your open browser window."
+
+msgid "Your forms take answers again as soon as you delete some you no longer need. You can also keep them for fewer days in the store settings: the older ones are deleted the next night. If many of them look like spam, switch the form off on its page: it stops at once."
+msgstr "Your forms take answers again as soon as you delete some you no longer need. You can also keep them for fewer days in the store settings: the older ones are deleted the next night. If many of them look like spam, switch the form off on its page: it stops at once."
+
+msgid "Your forms take no more answers"
+msgstr "Your forms take no more answers"
+
+msgid "Your forms will soon stop taking answers"
+msgstr "Your forms will soon stop taking answers"
 
 msgid "Your gift card"
 msgstr "Your gift card"
@@ -26048,6 +26213,14 @@ msgstr "Your store has too many names for an import: %(count)d categories, brand
 #, python-format
 msgid "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
 msgstr "Your store is not served in this language yet. Choose one it is served in: %(languages)s. The platform's team adds a language."
+
+#, python-format
+msgid "Your store keeps %(kept)s form answers and can keep up to %(most)s. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer."
+msgstr "Your store keeps %(kept)s form answers and can keep up to %(most)s. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer."
+
+#, python-format
+msgid "Your store keeps %(kept)s form answers, the most it can. The forms on your pages now tell visitors that the store cannot take their answer."
+msgstr "Your store keeps %(kept)s form answers, the most it can. The forms on your pages now tell visitors that the store cannot take their answer."
 
 #, python-format
 msgid "Your store no longer has \"%(name)s\"."

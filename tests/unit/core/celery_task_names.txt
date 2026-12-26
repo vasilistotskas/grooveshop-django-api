@@ -52,6 +52,9 @@ emails.tasks.purge_expired_email_logs
 emails.tasks.tell_owners_inbox_suppressed
 emails.tasks.tell_platform_inbox_suppressed
 export_user_data
+forms.tasks.purge_expired_form_answers
+forms.tasks.send_form_answer_email
+forms.tasks.send_form_answers_place
 ga4_mp.tasks.dispatch_purchase_event
 ga4_mp.tasks.purge_expired_ga4_mp_event_logs
 giftcard.tasks.credit_refund_to_gift_cards
@@ -225,6 +228,7 @@ tenant.tasks.fanout_purge_expired_builder_preview_links
 tenant.tasks.fanout_purge_expired_campaign_recipients
 tenant.tasks.fanout_purge_expired_contact_records
 tenant.tasks.fanout_purge_expired_email_logs
+tenant.tasks.fanout_purge_expired_form_answers
 tenant.tasks.fanout_purge_expired_ga4_mp_event_logs
 tenant.tasks.fanout_purge_expired_google_ads_dm_event_logs
 tenant.tasks.fanout_purge_expired_meta_capi_event_logs

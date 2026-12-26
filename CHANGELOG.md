@@ -3,6 +3,28 @@
 
 
 
+## v3.374.0 (2026-12-26)
+
+### Features
+
+* feat(forms): the store reads, exports and is told of the answers to its pages' forms (#1447)
+
+An email with the answer, a list in the admin with search, state and export, the time answers are kept and their nightly deletion, a notice before a store is full and when it is, suspected spam counted apart, and the privacy policy's section on the pages' forms. ([`cf6cdc6`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cf6cdc69c75a0df79bfc555c7d45dbad3e002554))
+
+## v3.373.0 (2026-12-26)
+
+### Features
+
+* feat(forms): a page's own forms, what they accept and what is kept of an answer (#1446)
+
+A form of a page in the builder is read from the published document; an answer is checked against it, kept for the time the store sets, sent to the store by email and erased with its customer. A visitor, a form and suspected spam each have their own budget. Nothing uses it until the storefront's forms arrive. ([`018ad80`](https://github.com/vasilistotskas/grooveshop-django-api/commit/018ad80e5a459ae3657ea29ad690f2c694fe2d3c))
+
+### Refactoring
+
+* refactor(builder): stored pages are brought on by the steps the catalogue states (#1445)
+
+The steps of a block's upgrade come from the storefront's catalogue and run here with the same shared cases. About 700 lines of a ported table go. persist_block_upgrades stops, with nothing written in that store, at a step it does not know. ([`cb5ee86`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cb5ee86a962e9f0c75e802f8f4b9e3d13bb6b2a0))
+
 ## v3.372.0 (2026-12-26)
 
 ### Features

@@ -1,0 +1,13 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "Your forms will soon stop taking answers" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% trans "Your forms will soon stop taking answers" %}</h1>
+
+<p>{% blocktrans %}Your store keeps {{ kept }} form answers and can keep up to {{ most }}. When it reaches that number, the forms on your pages tell visitors that the store cannot take their answer.{% endblocktrans %}</p>
+<p>{% trans "Delete the answers you no longer need, or keep them for fewer days in the store settings. If many of them look like spam, switch the form off on its page: it stops at once." %}</p>
+
+<p><a href="{{ admin_url }}" class="btn">{% trans "See the answers" %}</a></p>
+{% endblock %}

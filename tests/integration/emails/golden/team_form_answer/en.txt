@@ -1,0 +1,23 @@
+New answer to the form Quote request
+Acme Gadgets
+================================================================================
+
+Your name
+Nikos <Georgiou>
+
+When?
+2027-03-04 – 2027-03-08
+
+Call me
+Yes
+
+Anything else?
+-
+
+Page: /quote
+
+See it in the admin: https://api.shop.example/en/admin/forms/formanswer/128/change/
+
+You have had 20 emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed.
+
+Reply to this email to answer the visitor.

@@ -56638,6 +56638,8 @@ components:
           type: string
         dispatchCutoff:
           type: string
+        formAnswersRetentionDays:
+          type: integer
         giftCardMaxAmount:
           type: number
           format: double
@@ -56695,6 +56697,7 @@ components:
       - demoAccountEmail
       - demoAccountPassword
       - dispatchCutoff
+      - formAnswersRetentionDays
       - giftCardMaxAmount
       - giftCardMinAmount
       - giftCardValidityDays

@@ -191,10 +191,15 @@ class Issue:
 #: The sentences of the problems a scheduled publish can be left with, by
 #: code. The message is written when the sweep runs, in whatever language
 #: that process has; the email re-reads it from the code and the params in
-#: the language it is sent in (``message_for``).
+#: the language it is sent in (``message_for``). ``<code>:<kind>`` is the
+#: sentence of one kind of target, where the shared one would not help.
 FAILURE_MESSAGES = {
     "reference_not_found": _(
         "%(kind)s %(target)s does not exist in this store."
+    ),
+    "reference_not_found:window": _(
+        "The window this button opens is not on this page, or the button "
+        "stands inside it. Choose another window for the button."
     ),
     "document_gone": _("%(key)s no longer exists."),
     "nothing_to_publish": _("Nothing has changed since the last release."),
@@ -251,13 +256,14 @@ def _in_active_language(params: dict[str, str]) -> dict[str, str]:
 
 def message_for(code: str, params: dict[str, str] | None, fallback: str) -> str:
     """The sentence for *code* in the active language, else *fallback*."""
-    place = (params or {}).get("template", "")
+    given = params or {}
+    group = given.get("template", "").startswith("group:")
     messages = (
         GROUP_MESSAGES
-        if place.startswith("group:") and code in GROUP_MESSAGES
+        if group and code in GROUP_MESSAGES
         else FAILURE_MESSAGES
     )
-    template = messages.get(code)
+    template = messages.get(f"{code}:{given.get('kind')}") or messages.get(code)
     if template is None or (params is None and "%(" in str(template)):
         return fallback
     return str(template) % _in_active_language(params or {})

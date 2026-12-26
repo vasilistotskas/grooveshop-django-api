@@ -458,7 +458,7 @@ While the two services are not at the same version:
 | An AI app adds or changes a block at the older version | `block_version_outdated`: it reads the catalogue again and writes the current one |
 | An AI app saves a page that still holds an older block, before `persist_block_upgrades` ran | `block_version_outdated`, though it never touched that block: the whole page is sent back. The run ends it |
 | `persist_block_upgrades` meets a catalogue without the steps | it stops with `no upgrade from`, nothing written |
-| `persist_block_upgrades` ran, then the storefront goes back | restore the run's backup first (above) |
+| `persist_block_upgrades` ran, then the storefront goes back | two steps, in the order that what the run wrote decides (above) |
 
 Limits come from settings, never from code paths:
 `BUILDER_MAX_SECTIONS_PER_DOCUMENT`, `BUILDER_MAX_BLOCKS_PER_NODE`,

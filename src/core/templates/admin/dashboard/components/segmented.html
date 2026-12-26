@@ -6,6 +6,6 @@ A row of mutually exclusive choices drawn as one control: `items` are
     {% for item in items %}
         <a href="{{ item.href }}"
            {% if item.active %}aria-current="true"{% endif %}
-           class="font-medium px-2.5 py-1 rounded-default text-sm transition-colors whitespace-nowrap {% if item.active %}bg-white shadow-xs text-important dark:bg-base-900{% else %}text-subtle hover:text-important{% endif %}">{{ item.label }}</a>
+           class="font-medium px-2.5 py-1 rounded-default text-sm transition-colors whitespace-nowrap {% if item.active %}bg-white shadow-xs text-important dark:bg-base-900{% else %}text-subtle hover:text-font-important-light dark:hover:text-font-important-dark{% endif %}">{{ item.label }}</a>
     {% endfor %}
 </nav>

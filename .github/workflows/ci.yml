@@ -554,6 +554,13 @@ jobs:
         # a missing one.
         run: uv run python manage.py compilemessages --ignore=.venv
 
+      - name: Install the npm packages
+        # Tailwind and axe-core, for the test that reads the admin's pages
+        # in both themes (tests/integration/admin/test_both_themes.py) with
+        # the Chrome and the Node the runner image has. In every shard: the
+        # split decides at run time which one gets it.
+        run: npm ci --no-audit --no-fund
+
       - name: Build the test database once, copy it for each worker
         # Every xdist worker used to build its own database by replaying
         # the whole migration history: 3.5 minutes with two workers side

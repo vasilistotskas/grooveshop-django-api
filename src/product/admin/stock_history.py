@@ -181,7 +181,14 @@ class StockHistoryAdminMixin(admin.ModelAdmin):
             "stock_state": stock_state,
             "stock_tone": STOCK_STATUS_VARIANT[stock_state],
             "window_days": window_days,
-            "windows": windows,
+            "windows": [
+                {
+                    "label": _("%(days)sd") % {"days": days_shown},
+                    "href": f"?days={days_shown}",
+                    "active": days_shown == window_days,
+                }
+                for days_shown in windows
+            ],
             "has_activity": bool(totals),
             "chart_data": chart_json(chart),
             "chart_options": chart_json(

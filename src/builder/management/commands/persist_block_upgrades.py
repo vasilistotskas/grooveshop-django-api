@@ -15,10 +15,14 @@ stop a store: its block may still be on a page, which is for its next publish
 to refuse and no reason for that page to stay on an old version. A feature the
 platform has never heard of does.
 
-An older storefront leaves out a node newer than it knows, and Django refuses
-to save a page that holds a block that storefront does not have, so run this
-once the release it follows has proved itself. Going back to the older
-storefront after a run means restoring the run's backup too.
+A storefront release that brings a new version of a block has this run as one
+of its steps, right after it is live: an AI app's write sends the whole page
+back, and an older block in it is refused. A run that only gives pages their
+anchor waits until the release it follows has proved itself. An older
+storefront leaves out a node newer than it knows, and Django refuses to save a
+page that holds a block that storefront does not have, so going back to the
+older storefront after a run means restoring the run's backup too.
+(``docs/builder/documents.md``.)
 What each draft and version held is kept as a backup of the run, whose id is
 printed: ``builder_rewrite_backups`` puts a run back, and deletes its backups
 once they are no longer wanted.

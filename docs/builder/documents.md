@@ -319,11 +319,19 @@ store's catalogue, then rebuilds the current release's reference index; a run
 that rewrote a version does so in a new release of the same versions, which
 serves the upgraded pages at once. One document that does not pass stops its store with nothing written; a feature
 switched off does not count against a document here, nor does an unknown icon it
-held already, but a feature the platform does not know does. An older storefront leaves out a node
-newer than it knows, so run it once the storefront release it follows has
-proved itself: `--dry-run` first, which names each page that would gain its
-anchor (`template:contact gained contact_form@1`) and counts the nodes of each
-older version.
+held already, but a feature the platform does not know does. `--dry-run`
+first: it names each page that would gain its anchor (`template:contact gained
+contact_form@1`) and counts the nodes of each older version.
+
+**When it runs.** For a storefront release that brings a new version of a
+block it is a step of the release: the lead runs it in production, the dry run
+and then the run, right after that release is live there and before anything is
+written against the new catalogue. An AI app's write sends the whole page back,
+and this service refuses an older block anywhere in it
+(`block_version_outdated`): until the run, an AI app cannot save a page that
+holds one, even where it never touched that block. A run that only gives pages
+their anchor waits until the release it follows has proved itself: an older
+storefront leaves out a node newer than it knows.
 
 **Going back to the older storefront after a run** takes two steps, and what the
 run wrote decides their order:
@@ -381,7 +389,7 @@ brought to the version the catalogue states, never past it.
 | `map` | writes a value of `at` under its new name, or takes the setting out (`null`); a value it does not list stays |
 | `set` | writes `value` where `at` has none |
 | `part` | makes the static part `slot` from the settings it names, which leave the node; with `shownBy` it is disabled unless that setting was `true` |
-| `icon`, `mark`, `navLink`, `productRail`, `blogRail`, `productCategories`, `artworks` | one past change of our own blocks each, which the five above cannot say |
+| `icon`, `mark`, `navLink`, `productRail`, `productCategories`, `artworks` | one past change of our own blocks each, which the five above cannot say |
 
 A setting is named by its JSON pointer, so a step reaches into an object setting
 and leaves its other keys. **A step that finds nothing to work on changes
@@ -407,7 +415,8 @@ While the two services are not at the same version:
 |---|---|
 | The storefront's new release rolls out, or is rolled back, after a page was saved at the new version | a storefront of the older release opens the page and leaves that block out; the newer one draws it |
 | This service still holds the older catalogue (up to `BUILDER_CATALOGUE_REVALIDATE_SECONDS`) | a save at the new version is `unknown_block_version`, and the next one after the catalogue is read again passes |
-| An AI app writes the older version | `block_version_outdated`: it reads the catalogue again and writes the current one |
+| An AI app adds or changes a block at the older version | `block_version_outdated`: it reads the catalogue again and writes the current one |
+| An AI app saves a page that still holds an older block, before `persist_block_upgrades` ran | `block_version_outdated`, though it never touched that block: the whole page is sent back. The run ends it |
 | `persist_block_upgrades` meets a catalogue without the steps | it stops with `no upgrade from`, nothing written |
 | `persist_block_upgrades` ran, then the storefront goes back | restore the run's backup first (above) |
 

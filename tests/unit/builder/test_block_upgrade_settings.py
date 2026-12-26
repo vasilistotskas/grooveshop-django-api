@@ -264,6 +264,13 @@ class TestANewName:
         assert run({"a": {"b": None}}, step) == {"a": {"b": None}}
         assert run({"a": "text"}, step) == {"a": "text"}
 
+    def test_each_node_gets_its_own_copy_of_what_is_set(self):
+        step = {"do": "set", "at": "/posts", "value": {"limit": 10}}
+
+        run({}, step)["posts"]["limit"] = 99
+
+        assert run({}, step) == {"posts": {"limit": 10}}
+
 
 class TestAStepThisReleaseCannotRun:
     """A newer storefront may state a kind of step this release has not

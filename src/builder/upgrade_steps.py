@@ -138,7 +138,10 @@ def _map(settings: Settings, step: Step, _context: Context) -> Settings:
 def _set(settings: Settings, step: Step, _context: Context) -> Settings:
     if _at(settings, step["at"]):
         return settings
-    return _with(settings, pointers.parse(step["at"]), step["value"])
+    # A copy: what a step states is its block's, and what a node holds is the
+    # node's own.
+    value = copy.deepcopy(step["value"])
+    return _with(settings, pointers.parse(step["at"]), value)
 
 
 def _icon(settings: Settings, _step: Step, context: Context) -> Settings:
@@ -214,23 +217,6 @@ def _product_rail(
             "mode": "filter",
             **({"categories": [category]} if _is_number(category) else {}),
             "ordering": _FIRST_ORDERINGS[ordering],
-            "limit": min(limit, step["most"]),
-        },
-    }
-
-
-def _blog_rail(settings: Settings, step: Step, _context: Context) -> Settings:
-    category = settings.get("categoryId")
-    limit = _number_or(
-        settings.get("pageSize"),
-        _number_or(settings.get("count"), step["limit"]),
-    )
-    return {
-        **_leaving(settings, ["/categoryId", "/count", "/pageSize"]),
-        "posts": {
-            "mode": "filter",
-            **({"category": category} if _is_number(category) else {}),
-            "ordering": "newest",
             "limit": min(limit, step["most"]),
         },
     }
@@ -371,7 +357,6 @@ _KINDS: dict[str, _Kind] = {
     "productRail": _Kind(
         _product_rail, frozenset({"ordering", "limit", "most"})
     ),
-    "blogRail": _Kind(_blog_rail, frozenset({"limit", "most"})),
     "productCategories": _Kind(_product_categories, frozenset({"limit"})),
     "artworks": _Kind(_artworks, whole=True),
 }

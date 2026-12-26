@@ -265,28 +265,40 @@ fieldset.module {
   display: none;
 }
 
+/* What opens a row's details, at any width: 18px of picture, more to press. */
+.row-details {
+  cursor: pointer;
+  margin: -0.6875rem;
+  padding: 0.6875rem;
+}
+
 @media (max-width: 639.98px) {
   .card-list {
     overflow: visible;
     position: relative;
   }
 
-  .card-list :is(table, thead, tbody, tr, td, th) {
+  /* Down to the cells of the list's own rows and no further: what a row opens
+     (``list_sections``) can hold a table of its own. */
+  .card-list > table,
+  .card-list > table > *,
+  .card-list > table > * > tr,
+  .card-list > table > * > tr > * {
     display: block;
   }
 
-  .card-list :is([data-card=""], [data-card="move"]):not(.errors) {
+  .card-list [data-card=""]:not(.errors) {
     display: none;
   }
 
   /* A cell says the name of its column itself (``::before`` below), so of the
      header row only the box that ticks every row stays. */
-  .card-list thead:not(.card-bar),
-  .card-list thead th:not([data-card="tick"]) {
+  .card-list > table > thead:not(.card-bar),
+  .card-list > table > thead th:not([data-card="tick"]) {
     display: none;
   }
 
-  .card-list thead {
+  .card-list > table > thead {
     padding-inline: 0.75rem;
   }
 
@@ -378,31 +390,32 @@ fieldset.module {
 
   /* The card: its title with the tick box at the end of the line, then up to
      three lines, then what else the row has to press. */
-  .card-list tbody {
+  .card-list > table > tbody {
     border-top: 1px solid var(--color-base-200);
     padding: 0.5rem 0.75rem;
   }
 
-  .dark .card-list tbody {
+  .dark .card-list > table > tbody {
     border-color: var(--color-base-800);
   }
 
   /* A ticked card is marked as a whole, not cell by cell. */
-  .card-list tbody:has(.action-select:checked) {
+  .card-list > table > tbody:has(.action-select:checked) {
     background: color-mix(in oklch, var(--color-primary-500) 10%, transparent);
   }
 
-  .card-list .data-row > * {
+  .card-list > table > tbody > .data-row,
+  .card-list > table > tbody > .data-row > * {
     background: none !important;
   }
 
-  .card-list .data-row {
+  .card-list > table > tbody > .data-row {
     column-gap: 0.75rem;
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
   }
 
-  .card-list :is(td, th) {
+  .card-list > table > * > tr > :is(td, th) {
     border: 0;
     height: auto;
     overflow-wrap: anywhere;
@@ -410,6 +423,13 @@ fieldset.module {
     text-align: start !important;
     white-space: normal;
     width: auto;
+  }
+
+  /* What a row opens scrolls inside the card: a table there is wider. */
+  .card-list > table > tbody > tr:not(.data-row) > td {
+    overflow-wrap: normal;
+    overflow-x: auto;
+    padding: 0.5rem;
   }
 
   .card-list tbody [data-card="title"] {
@@ -435,16 +455,41 @@ fieldset.module {
     min-height: 2.5rem;
   }
 
-  .card-list tbody [data-card="open"] {
+  .card-list tbody :is([data-card="move"], [data-card="open"]) {
+    align-self: center;
+  }
+
+  /* The line that marks an open row on the table's edge. */
+  .card-list tbody [data-card="open"] > div {
+    display: none;
+  }
+
+  /* The handle that a row is dragged by. */
+  .card-list tbody [data-card="move"] {
     grid-column: 2;
     grid-row: 1;
-    padding: 0.75rem;
+  }
+
+  .card-list tbody [data-card="open"] {
+    grid-column: 3;
+    grid-row: 1;
   }
 
   .card-list tbody [data-card="tick"] {
     align-content: center;
-    grid-column: 3;
+    grid-column: 4;
     grid-row: 1;
+  }
+
+  .card-list tbody [data-card="subtitle"] {
+    color: var(--color-font-subtle-light);
+    grid-column: 1 / -1;
+    grid-row: 2;
+    padding-top: 0;
+  }
+
+  .dark .card-list tbody [data-card="subtitle"] {
+    color: var(--color-font-subtle-dark);
   }
 
   .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors) {
@@ -457,15 +502,15 @@ fieldset.module {
   }
 
   .card-list tbody [data-card="1"] {
-    grid-row: 2;
-  }
-
-  .card-list tbody [data-card="2"] {
     grid-row: 3;
   }
 
-  .card-list tbody [data-card="3"] {
+  .card-list tbody [data-card="2"] {
     grid-row: 4;
+  }
+
+  .card-list tbody [data-card="3"] {
+    grid-row: 5;
   }
 
   .card-list tbody :is([data-card="1"], [data-card="2"], [data-card="3"], .errors)::before {
@@ -482,11 +527,16 @@ fieldset.module {
     grid-column: 2;
   }
 
-  .card-list .data-row + .data-row {
+  .card-list > table > tbody > .data-row + .data-row {
     padding-top: 0.5rem;
   }
 
-  .card-list tbody .whitespace-nowrap {
+  /* The circle of a picture or of initials stays round beside a long name. */
+  .card-list [data-card] .h-8 {
+    flex-shrink: 0;
+  }
+
+  .card-list [data-card] .whitespace-nowrap {
     height: auto;
     white-space: normal;
   }
@@ -500,12 +550,12 @@ fieldset.module {
 
   .card-list .field-actions_holder:not(:has(a)) {
     align-self: end;
-    grid-column: 3;
-    grid-row: 4;
+    grid-column: 4;
+    grid-row: 5;
   }
 
   .card-list .data-row:has(> .field-actions_holder:not(:has(a))) > [data-card="3"] {
-    grid-column: 1 / 3;
+    grid-column: 1 / 4;
   }
 }
 
@@ -667,7 +717,7 @@ a.h-\[18px\].me-3 {
     max-width: 100%;
   }
 
-  .card-list td > a {
+  .card-list [data-card] > a {
     display: inline-block;
     padding-block: 0.25rem;
   }

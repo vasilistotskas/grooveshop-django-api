@@ -127,6 +127,9 @@ class BaseModelAdmin(
         The columns a list's row shows on a phone, where it is a card
         (``admin.cards``): at most four names out of ``list_display``, the
         first of them the card's title. Left empty, they are the first four.
+    card_subtitle
+        One more column of ``list_display``, under the card's title without
+        its name: for what reads by itself, such as a date.
     warn_unsaved_form
         Shows the "you have unsaved changes" prompt before navigating
         away from a dirty form. Catches accidental closes.
@@ -190,6 +193,7 @@ class BaseModelAdmin(
         )
 
     card_columns: tuple[str, ...] = ()
+    card_subtitle = ""
     warn_unsaved_form = True
     list_fullwidth = True
     list_filter_submit = True

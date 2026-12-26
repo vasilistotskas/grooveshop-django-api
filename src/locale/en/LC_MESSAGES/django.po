@@ -6004,6 +6004,9 @@ msgstr "Detailed Settings"
 msgid "Detailed description of what this subscription includes"
 msgstr "Detailed description of what this subscription includes"
 
+msgid "Details"
+msgstr "Details"
+
 msgid "Details needed to issue receipts are missing"
 msgstr "Details needed to issue receipts are missing"
 

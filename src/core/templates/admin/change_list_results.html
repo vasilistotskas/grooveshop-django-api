@@ -7,7 +7,8 @@ every django-unfold upgrade (tests/unit/admin/test_unfold_copies.py). Ours:
 
 - ``cards`` gives each header and cell its place on the card;
 - every part of the table says its role, which a changed ``display`` can drop;
-- the sort menu, because a card has no column header to press.
+- the sort menu, because a card has no column header to press;
+- what opens a row's details is a button, with a name.
 {% endcomment %}
 
 {% if result_hidden_fields %}
@@ -73,11 +74,13 @@ every django-unfold upgrade (tests/unit/admin/test_unfold_copies.py). Ours:
                         {% endif %}
 
                         {% if cl.model_admin.list_sections|length > 0 %}
-                            <td role="cell" data-card="open" class="align-middle border-t border-base-200 cursor-pointer font-normal px-2.5 py-2 relative text-start lg:ps-3 lg:pe-0 w-px dark:border-base-800" x-on:click="rowOpen = !rowOpen">
+                            <td role="cell" data-card="open" class="align-middle border-t border-base-200 cursor-pointer font-normal px-2.5 py-2 relative text-start lg:ps-3 lg:pe-0 w-px dark:border-base-800">
                                 <div class="absolute bg-primary-600 bottom-0 start-0 -top-px w-0.5" x-show="rowOpen"></div>
-                                <span class="material-symbols-outlined select-none block! h-[18px] w-[18px] -rotate-90 transition-all rtl:rotate-90" x-bind:class="{'rotate-0': rowOpen, 'rtl:rotate-90': !rowOpen}">
-                                    expand_more
-                                </span>
+                                <button type="button" class="row-details" aria-label="{% trans "Details" %}" x-bind:aria-expanded="rowOpen" x-on:click="rowOpen = !rowOpen">
+                                    <span class="material-symbols-outlined select-none block! h-[18px] w-[18px] -rotate-90 transition-all rtl:rotate-90" aria-hidden="true" x-bind:class="{'rotate-0': rowOpen, 'rtl:rotate-90': !rowOpen}">
+                                        expand_more
+                                    </span>
+                                </button>
                             </td>
                         {% endif %}
 

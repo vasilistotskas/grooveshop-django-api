@@ -623,10 +623,19 @@ class TestWhoMay:
 
         apply_all(this, owner, skip_errors=True)
 
-        assert "Download" not in text(as_admin.get(page(this)))
-        assert "Download the values from before" in text(
-            as_owner.get(page(this))
-        )
+        def files(content: str) -> list[str]:
+            """The downloads the page links to."""
+            return [
+                name
+                for name in ("report", "before", "not_applied")
+                if f'href="{page(this, name)}"' in content
+            ]
+
+        assert files(as_admin.get(page(this)).content.decode()) == []
+        assert files(as_owner.get(page(this)).content.decode()) == [
+            "report",
+            "before",
+        ]
         assert as_admin.get(page(this, "before")).status_code == 403
         assert as_admin.get(page(this, "not_applied")).status_code == 403
 

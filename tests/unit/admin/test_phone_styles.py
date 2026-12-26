@@ -113,3 +113,40 @@ def test_the_name_of_a_field_may_take_a_second_line(css):
     assert _rule(css, f"{labels}.whitespace-nowrap") == {
         "white-space": "normal"
     }
+
+
+def test_a_row_is_dragged_by_its_handle_on_a_phone(css):
+    hidden = _rule(css, '.card-list [data-card=""]:not(.errors)')
+    assert hidden == {"display": "none"}
+    assert "display" not in _rule(css, '.card-list tbody [data-card="move"]')
+
+
+def test_a_circle_stays_round_beside_a_long_name(css):
+    assert _rule(css, ".card-list [data-card] .h-8") == {"flex-shrink": "0"}
+
+
+def test_a_ticked_card_has_one_background(css):
+    """The row keeps one of its own when it is ticked or hovered."""
+    (body,) = re.findall(
+        r"> \.data-row,\s*\.card-list > table > tbody > \.data-row > \*\s*"
+        r"\{([^}]*)\}",
+        css,
+    )
+    assert body.strip() == "background: none !important;"
+
+
+def test_a_table_inside_the_details_of_a_row_stays_a_table(css):
+    """The rows a gift card opens were laid out as cards in their turn."""
+    reaching = [
+        selector.strip()
+        for selector in re.findall(r"[^{},]*\.card-list [^{]*(?=\{)", css)
+        for each in re.split(r",\s*(?![^(]*\))", selector)
+        if re.search(
+            r"\.card-list (?:thead|tbody|td|tr|table|\.data-row"
+            r"|:is\((?:table|td))(?![^,]*data-card)",
+            each,
+        )
+    ]
+    assert reaching == []
+    opened = _rule(css, ".card-list > table > tbody > tr:not(.data-row) > td")
+    assert opened["overflow-x"] == "auto"

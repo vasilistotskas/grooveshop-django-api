@@ -9,7 +9,8 @@ of each part out.
 A card shows at most :data:`CARD_COLUMNS_MAX` columns: the first is its title,
 each other one a line that starts with the column's name. An admin names them
 in ``card_columns`` (``admin.base.BaseModelAdmin``); without that they are the
-first ones of its ``list_display``.
+first ones of its ``list_display``. One more column may stand under the title
+without its name (``card_subtitle``).
 """
 
 from __future__ import annotations
@@ -28,6 +29,14 @@ CARD_COLUMNS_MAX = 4
 TICK_BOX = "action_checkbox"
 
 
+def _is_hidden(model_admin: Any, column: Any) -> bool:
+    """The column that keeps the order of a list whose rows are dragged,
+    which Unfold draws and hides (``hide_ordering_field``)."""
+    return getattr(
+        model_admin, "hide_ordering_field", False
+    ) and column == getattr(model_admin, "ordering_field", None)
+
+
 def card_columns(model_admin: Any, list_display: Iterable[Any]) -> list[Any]:
     """The columns on the card of *model_admin*'s list, its title first.
 
@@ -36,7 +45,11 @@ def card_columns(model_admin: Any, list_display: Iterable[Any]) -> list[Any]:
     that is not ours (a package's, on Unfold's own class) has no choice to
     read.
     """
-    shown = [column for column in list_display if column != TICK_BOX]
+    shown = [
+        column
+        for column in list_display
+        if column != TICK_BOX and not _is_hidden(model_admin, column)
+    ]
     chosen = getattr(model_admin, "card_columns", ())
     if chosen:
         return [column for column in chosen if column in shown]
@@ -45,13 +58,15 @@ def card_columns(model_admin: Any, list_display: Iterable[Any]) -> list[Any]:
 
 def card_places(model_admin: Any, list_display: Sequence[Any]) -> list[str]:
     """Where each column of *list_display* goes on the card, in its order:
-    ``tick``, ``title``, ``1`` to ``3``, or an empty string for a column the
-    card leaves out."""
+    ``tick``, ``title``, ``subtitle``, ``1`` to ``3``, or an empty string for a
+    column the card leaves out."""
     columns = card_columns(model_admin, list_display)
     places = []
     for column in list_display:
         if column == TICK_BOX:
             places.append("tick")
+        elif column == getattr(model_admin, "card_subtitle", ""):
+            places.append("subtitle")
         elif column not in columns:
             places.append("")
         else:

@@ -44,10 +44,14 @@ def test_the_walk_sees_both_sites():
 @pytest.mark.parametrize("model_admin", [each for _, each in LISTS], ids=IDS)
 def test_a_card_names_columns_of_its_own_list(model_admin):
     chosen = list(getattr(model_admin, "card_columns", ()))
+    assert len(set(chosen)) == len(chosen) <= CARD_COLUMNS_MAX
+    # Under the title or on a line, never both.
+    if subtitle := getattr(model_admin, "card_subtitle", ""):
+        chosen.append(subtitle)
+        assert len(set(chosen)) == len(chosen)
     assert [
         column for column in chosen if column not in model_admin.list_display
     ] == []
-    assert len(set(chosen)) == len(chosen) <= CARD_COLUMNS_MAX
 
 
 @pytest.mark.parametrize("model_admin", [each for _, each in LISTS], ids=IDS)
@@ -145,6 +149,32 @@ def test_the_places_follow_the_choice_and_not_the_order_of_the_table():
     ]
 
 
+def test_the_column_that_only_keeps_the_order_takes_no_line():
+    """Unfold draws it and hides it: the card of a tag was a line short."""
+    dragged = SimpleNamespace(ordering_field="b", hide_ordering_field=True)
+    assert card_columns(dragged, SHOWN) == ["a", "c", "d", "e"]
+    dragged.hide_ordering_field = False
+    assert card_columns(dragged, SHOWN) == ["a", "b", "c", "d"]
+
+
+def test_an_order_has_its_date_under_its_number():
+    order = dict(LISTS)["admin:order.Order"]
+    places = dict(
+        zip(
+            order.list_display,
+            card_places(order, order.list_display),
+            strict=True,
+        )
+    )
+    assert {name: place for name, place in places.items() if place} == {
+        "number": "title",
+        "created": "subtitle",
+        "customer": "1",
+        "status_label": "2",
+        "total": "3",
+    }
+
+
 def test_a_column_this_reader_does_not_see_is_not_on_the_card():
     model_admin = SimpleNamespace(card_columns=("a", "x", "d"))
     assert card_columns(model_admin, SHOWN) == ["a", "d"]
@@ -202,4 +232,13 @@ def test_the_stylesheet_places_every_part_of_a_card():
         encoding="utf-8"
     )
     placed = set(re.findall(r'tbody \[data-card="(\w+)"\] \{', css))
-    assert placed == {"title", "open", "tick", "1", "2", "3"}
+    assert placed == {
+        "title",
+        "subtitle",
+        "move",
+        "open",
+        "tick",
+        "1",
+        "2",
+        "3",
+    }

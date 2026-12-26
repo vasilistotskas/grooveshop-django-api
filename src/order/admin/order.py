@@ -163,6 +163,8 @@ class OrderAdmin(
         "status_label",
         "total",
     )
+    # Today's order from last month's.
+    card_subtitle = "created"
     list_display_links = ["number", "customer"]
     list_filter = [
         # Multi-select: a status "group" (active, problematic, needs

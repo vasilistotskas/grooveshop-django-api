@@ -6010,6 +6010,9 @@ msgstr "Αναλυτικές ρυθμίσεις"
 msgid "Detailed description of what this subscription includes"
 msgstr "Αναλυτική περιγραφή του τι περιλαμβάνει αυτή η εγγραφή"
 
+msgid "Details"
+msgstr "Λεπτομέρειες"
+
 msgid "Details needed to issue receipts are missing"
 msgstr "Λείπουν στοιχεία για την έκδοση αποδείξεων"
 

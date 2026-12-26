@@ -8,11 +8,13 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import translation
 
+from giftcard.factories import GiftCardFactory
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.models.history import OrderHistory
 from order.models.item import OrderItem
 from product.factories.product import ProductFactory
+from tag.factories.tag import TagFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.page import Element, read_page
 from user.factories.account import UserAccountFactory
@@ -56,6 +58,7 @@ def test_a_row_carries_its_card(client):
     } == {
         "tick": "",
         "title": "Order",
+        "subtitle": "Created",
         "1": "Customer",
         "2": "Status",
         "3": "Total",
@@ -122,6 +125,27 @@ def test_the_box_that_ticks_every_row_says_so(client):
     assert len(label.all("input", id="action-toggle")) == 1
 
 
+def test_what_opens_the_details_of_a_row_is_a_button_with_a_name(client):
+    GiftCardFactory()
+    row = _row(_page(client, "giftcard_giftcard_changelist"))
+    cell = row.one(data_card="open")
+    button = cell.one("button", class_="row-details")
+
+    assert "x-on:click" not in cell.attrs
+    assert button.attrs["type"] == "button"
+    assert button.attrs["aria-label"] == "Details"
+    assert button.attrs["x-bind:aria-expanded"] == "rowOpen"
+    assert button.attrs["x-on:click"] == "rowOpen = !rowOpen"
+
+
+def test_a_row_that_is_dragged_has_its_handle_on_the_card(client):
+    TagFactory()
+    row = _row(_page(client, "tag_tag_changelist"))
+    handle = row.one(data_card="move")
+    assert "x-sort:handle" in handle.attrs
+    assert "data-label" not in handle.attrs
+
+
 @pytest.mark.parametrize("model", [OrderItem, OrderHistory])
 def test_the_title_opens_the_record_where_another_column_links_elsewhere(
     client, model
@@ -175,6 +199,8 @@ def test_every_page_has_the_words_for_the_buttons_with_an_icon(client, name):
     assert words["data-icon-left-panel-open"] == "Μενού"
     assert words["data-icon-search"] == "Αναζήτηση"
     assert words["data-icon-more-horiz"] == "Περισσότερες ενέργειες"
+    # The first page, not a house.
+    assert words["data-icon-storefront"] == words["data-icon-hub"] == "Αρχική"
     assert "/static/admin/js/button_names.js" in {
         script.attrs.get("src") for script in page.all("script")
     }

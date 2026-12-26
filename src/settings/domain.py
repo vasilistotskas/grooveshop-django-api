@@ -116,11 +116,12 @@ BUILDER_STOREFRONT_TIMEOUT_SECONDS = float(
     getenv("BUILDER_STOREFRONT_TIMEOUT_SECONDS", "5")
 )
 # Limits a save is refused beyond. A block's own ``limits`` in the
-# catalogue can only tighten them.
+# catalogue can only tighten them. A table holds 50 rows and 8 columns, the
+# most any block of the catalogue asks for.
 BUILDER_MAX_SECTIONS_PER_DOCUMENT = int(
     getenv("BUILDER_MAX_SECTIONS_PER_DOCUMENT", "40")
 )
-BUILDER_MAX_BLOCKS_PER_NODE = int(getenv("BUILDER_MAX_BLOCKS_PER_NODE", "50"))
+BUILDER_MAX_BLOCKS_PER_NODE = int(getenv("BUILDER_MAX_BLOCKS_PER_NODE", "60"))
 # The furthest back a "last N days" window may reach (blog trending, review
 # and cart filters): a larger value is a 400, not a date that cannot exist.
 MAX_WINDOW_DAYS = int(getenv("MAX_WINDOW_DAYS", "36500"))

@@ -185,7 +185,7 @@ def test_a_failed_task_logs_its_traceback_without_the_request(
         capi_store,
         dispatch_complete_registration_event,
         [user.pk],
-        VISITOR,
+        {"event_id": "a" * 32, **VISITOR},
         retries=dispatch_complete_registration_event.max_retries,
     )
 
@@ -244,7 +244,11 @@ def publishing():
     "task, args, kwargs",
     [
         (dispatch_browse_event, (), browse_kwargs(3, "a" * 32)),
-        (dispatch_complete_registration_event, (7,), VISITOR),
+        (
+            dispatch_complete_registration_event,
+            (7,),
+            {"event_id": "a" * 32, **VISITOR},
+        ),
     ],
     ids=["browse", "registration"],
 )

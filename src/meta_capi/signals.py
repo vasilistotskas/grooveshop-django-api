@@ -19,6 +19,7 @@ Hooks (intentionally narrow):
 from __future__ import annotations
 
 import logging
+import uuid
 from typing import Any
 
 from allauth.account.signals import user_signed_up
@@ -28,6 +29,7 @@ from djmoney.money import Money
 from core.utils.i18n import resolve_request_language
 from core.utils.tenant_urls import get_tenant_frontend_url
 from meta_capi.request_context import visitor_context
+from meta_capi.services import is_capi_enabled
 from meta_capi.tasks import (
     dispatch_complete_registration_event,
     schedule_initiate_checkout,
@@ -36,6 +38,7 @@ from meta_capi.tasks import (
 )
 from order.signals import order_created, order_paid, order_refunded
 from tenant.celery import dispatch_on_commit
+from user.signup import mark_reported_to_meta
 
 logger = logging.getLogger(__name__)
 
@@ -76,25 +79,31 @@ def _on_order_refunded(
 def _on_user_signed_up(
     sender: Any, request: Any, user: Any, **kwargs: Any
 ) -> None:
-    """allauth fires this for every signup path (email, social).
+    """allauth fires this for every signup path (email, passkey, social).
 
-    The request carries the storefront signup proxy's consent and Meta
-    headers (``meta_capi.request_context``, django #1052). Without those,
-    EMQ on registration drops enough that the event is barely useful — so
+    The request that made the account carries the storefront proxy's consent
+    and Meta headers (``meta_capi.request_context``, django #1052): for a
+    sign-up that needs a code, the one that entered it. Without those, EMQ
+    on registration drops enough that the event is barely useful — so
     we read them here rather than letting the Celery task figure it out
     cold.
+
+    The event's id is made here and told to the browser with the answer that
+    signs the new customer in (``user.signup``), so the pixel's event and
+    this one are always a pair.
     """
     # Gate on ad-storage consent: without ``X-Consent-Ads: granted`` from
-    # the storefront signup proxy we must NOT send the registrant's PII to
+    # the storefront's proxy we must NOT send the registrant's PII to
     # Meta (G0199, django #1052). Fail closed: no request (e.g. programmatic
     # signup) means no consent signal, so we skip the dispatch entirely.
     if request is None:
         return
 
     visitor = visitor_context(request)
-    if visitor is None:
+    if visitor is None or not is_capi_enabled():
         return
 
+    event_id = uuid.uuid4().hex
     # The store's signup page: Meta needs an event_source_url for a
     # website event, and the signup arrives through the storefront's proxy,
     # which forwards no Referer.
@@ -115,6 +124,7 @@ def _on_user_signed_up(
             "client_ip_address": visitor.client_ip_address,
             "client_user_agent": visitor.client_user_agent,
             "event_source_url": event_source_url,
-            "event_id": visitor.event_id,
+            "event_id": event_id,
         },
     )
+    mark_reported_to_meta(request, user, event_id)

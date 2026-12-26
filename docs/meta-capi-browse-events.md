@@ -39,11 +39,14 @@ way (the view answers `202`, the cart write is unaffected).
 | `X-Real-IP`, `X-Origin-Verify` | the visitor's address and the edge's proof; without the proof no address is sent |
 | `X-Language` | picks the product page's URL and name |
 
-The same headers serve both paths, and the signup request
-(`CompleteRegistration`). That event is sent when the account is made, which for a
-sign-up that needs a code is when the code is entered: its headers are kept with it
-until then, only with consent (`src/user/kept_signup.py`), so it goes out with the
-event id of the pixel's own call.
+The same headers serve both paths, and, all but the event id, the request that makes
+a customer's account (`CompleteRegistration`): the one that enters the code of a
+sign-up, or a provider's sign-in where the provider vouches for the address. Consent
+is read there and not on the sign-up's form, because it can be withdrawn between the
+two. The event's id is Django's: the answer that signs the new customer in carries it
+as `meta.signed_up_event_id` beside `meta.signed_up` (`src/meta_capi/signals.py`,
+`src/user/signup.py`), and the pixel sends its own event under it. Without consent, or
+in a store that cannot send, there is no server event and no id.
 
 ## The two paths
 

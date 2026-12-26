@@ -14,7 +14,6 @@ from types import SimpleNamespace
 import pytest
 from allauth.account.internal.flows.signup import complete_signup
 from allauth.account.models import EmailAddress
-from allauth.account.signals import user_signed_up
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.contrib.sessions.models import Session
 from django.core import mail
@@ -115,8 +114,10 @@ def _code() -> str:
     return match.group(1)
 
 
-def _confirm(token, code=None):
-    return _call("/auth/email/verify", {"key": code or _code()}, token=token)
+def _confirm(token, code=None, **headers):
+    return _call(
+        "/auth/email/verify", {"key": code or _code()}, token=token, **headers
+    )
 
 
 def _mails() -> list[tuple[list[str], str]]:
@@ -515,36 +516,20 @@ class TestTheAccount:
             EmailOptOut.objects.values_list("address_hash", "source")
         ) == [(optout.address_hash(RIGHT["free"]), EmailOptOut.Source.SIGNUP)]
 
-    @pytest.mark.parametrize("consent", ["granted", "denied"])
-    def test_the_receivers_read_the_sign_ups_own_request(self, consent):
-        seen = []
+    def test_what_is_said_of_advertising_is_not_kept(self):
+        """Consent can be withdrawn before the code is entered."""
+        _sign_up(
+            TYPED["free"],
+            **{
+                "X-Consent-Ads": "granted",
+                "X-Meta-Fbp": "fb.1.1700000000.1",
+                "X-Meta-Fbc": "fb.1.1700000000.2",
+                "X-Meta-Event-Id": hashlib.md5(b"event").hexdigest(),
+            },
+        )
 
-        def receiver(sender, request, user, **kwargs):
-            seen.append(
-                (
-                    user.email,
-                    request.headers.get("X-Consent-Ads"),
-                    request.headers.get("X-Meta-Event-Id"),
-                )
-            )
-
-        event = hashlib.md5(b"event").hexdigest()
-        user_signed_up.connect(receiver)
-        try:
-            token = _sign_up(
-                TYPED["free"],
-                **{"X-Consent-Ads": consent, "X-Meta-Event-Id": event},
-            )
-            assert seen == []
-            _confirm(token)
-        finally:
-            user_signed_up.disconnect(receiver)
-
-        assert seen == [
-            (TYPED["free"], "granted", event)
-            if consent == "granted"
-            else (TYPED["free"], None, None)
-        ]
+        state = cache.get(KEPT_PREFIX + kept()[0].partition(KEPT_PREFIX)[2])
+        assert list(state["asked"]["meta"]) == ["HTTP_X_LANGUAGE"]
 
     def test_a_passkey_sign_up_goes_on_to_its_passkey(self, typed):
         started = _call("/auth/webauthn/signup", {"email": typed})

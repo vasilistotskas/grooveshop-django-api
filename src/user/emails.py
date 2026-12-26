@@ -253,7 +253,6 @@ REENGAGEMENT = marketing_email(
 #: it passes (the request, the account row, the reset key) is dropped.
 ALLAUTH_CONTEXT_KEYS = frozenset(
     {
-        "activate_url",
         "code",
         "deleted_email",
         "from_email",
@@ -271,7 +270,6 @@ ALLAUTH_CONTEXT_KEYS = frozenset(
 #: The links allauth resolves from ``HEADLESS_FRONTEND_URLS`` before it
 #: knows the mail's language; the builder puts that language on them.
 ALLAUTH_STOREFRONT_URL_KEYS = (
-    "activate_url",
     "password_reset_url",
     "signup_url",
 )

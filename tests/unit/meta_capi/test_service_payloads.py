@@ -210,24 +210,12 @@ class TestCustomData:
 
 
 class TestCompleteRegistration:
-    def test_names_the_event_after_the_account(self):
+    def test_carries_the_id_and_the_account(self):
         user = UserAccountFactory(email="New@Example.com")
 
-        event, event_id = build_complete_registration_event(user)
+        event = build_complete_registration_event(user, event_id="a" * 32)
 
-        assert event.event_id == event_id
-        assert event_id == f"complete-registration-{user.pk}"
+        assert event.event_id == "a" * 32
         assert event.user_data.emails == ["new@example.com"]
         assert event.event_source_url is None
         assert event.custom_data is None
-
-    def test_uses_browser_event_id_when_supplied(self):
-        user = UserAccountFactory(email="New@Example.com")
-        browser_id = "550e8400-e29b-41d4-a716-446655440000"
-
-        event, event_id = build_complete_registration_event(
-            user, event_id=browser_id
-        )
-
-        assert event_id == browser_id
-        assert event.event_id == browser_id

@@ -26,6 +26,7 @@ from __future__ import annotations
 import copy
 from collections.abc import Iterable
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
 
 from django.conf import settings
@@ -281,6 +282,61 @@ def published_page(page_key: str, locale: str) -> dict[str, Any] | None:
     if built is not None:
         cache.set(key, built, settings.BUILDER_PUBLISHED_CACHE_SECONDS)
     return built
+
+
+@dataclass(frozen=True, slots=True)
+class Released:
+    """A document as a release served it (resolved for one language), and
+    until when it was served: ``None`` while the current release holds it.
+    ``now`` is the document as the current release has it, as it is stored,
+    and ``None`` when it has none."""
+
+    document: dict[str, Any]
+    replaced_at: datetime | None
+    now: dict[str, Any] | None
+
+
+def released_document(key: str, number: int, locale: str) -> Released | None:
+    """Version *number* of document *key* as visitors were served it, or
+    ``None`` when no release ever held it: a draft, a named save and a preview
+    were shown to nobody. A version is judged by the last release that held
+    it."""
+    version = BuilderVersion.objects.filter(
+        document__key=key, number=number
+    ).first()
+    if version is None:
+        return None
+    last = (
+        BuilderRelease.objects.filter(versions__contains={key: version.pk})
+        .order_by("-number")
+        .first()
+    )
+    if last is None:
+        return None
+    after = (
+        BuilderRelease.objects.filter(number__gt=last.number)
+        .order_by("number")
+        .first()
+    )
+    now = version.data
+    if after is not None:
+        current = BuilderRelease.objects.order_by("-number")[:1]
+        now = (
+            BuilderVersion.objects.filter(
+                pk__in=[
+                    release.versions[key]
+                    for release in current
+                    if key in release.versions
+                ]
+            )
+            .values_list("data", flat=True)
+            .first()
+        )
+    return Released(
+        document=resolve_document(key, Source.of(version), locale),
+        replaced_at=after.published_at if after is not None else None,
+        now=now,
+    )
 
 
 def _build_index(release_id: int, locale: str) -> dict[str, Any] | None:

@@ -35,6 +35,7 @@ from blog.factories.comment import BlogCommentFactory
 from blog.factories.post import BlogPostFactory
 from blog.models.quiz import BlogQuizCompletion, BlogQuizQuestion
 from cart.factories import CartFactory, CartItemFactory
+from forms.factories import FormAnswerFactory
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from loyalty.factories.transaction import PointsTransactionFactory
 from loyalty.models import ReferralCode
@@ -79,6 +80,7 @@ SEEDED = {
     "blog.BlogPost",
     "blog.BlogQuizCompletion",
     "cart.Cart",
+    "forms.FormAnswer",
     "giftcard.GiftCard",
     "giftcard.GiftCardPurchase",
     "loyalty.PointsTransaction",
@@ -400,6 +402,7 @@ def _seed():
         expires_at=order.created_at,
     )
     UserDataExport.objects.create(id=ROW, user=customer)
+    FormAnswerFactory(id=ROW, user=customer, form_name=MARK)
 
 
 def _switch_everything_on(store):

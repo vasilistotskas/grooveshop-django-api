@@ -110,6 +110,17 @@ files. A crash or a storage failure at that moment leaves a file no row names:
 the hourly `contact.tasks.reap_unclaimed_attachments` removes every such file a
 week after it was written.
 
+## Answers to a page's forms
+
+`form_answers` lists what the subject answered to the forms a store makes in the
+page builder ([`docs/builder/forms.md`](builder/forms.md)): the answers sent signed in,
+and those of a visitor whose form had an email field that holds one of the
+account's verified addresses (`src/forms/privacy.py`). Each question is given as
+it was asked. The erasure deletes the same rows; a plain delete of the account in the
+admin only takes the link to it off them. An answer without an email field
+sent by someone not signed in names nobody the platform can find: the store
+deletes it by hand, and its retention period ends it.
+
 ## Checkout reminders
 
 A guest who ticked the checkout's marketing box left an address and a consent on

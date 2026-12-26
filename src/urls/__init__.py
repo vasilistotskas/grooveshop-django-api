@@ -420,6 +420,7 @@ _storefront_i18n_patterns = [
     path("api/v1/", include("texts.urls")),
     path("api/v1/", include("redirects.urls")),
     path("api/v1/", include("builder.urls")),
+    path("api/v1/", include("forms.urls")),
     path(
         "api/v1/whats-new/summary",
         WhatsNewSummaryView.as_view(),

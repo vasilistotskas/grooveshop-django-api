@@ -288,6 +288,28 @@ BUILDER_MAX_DOCUMENT_BYTES = int(
     getenv("BUILDER_MAX_DOCUMENT_BYTES", str(256 * 1024))
 )
 BUILDER_MAX_PAGES = int(getenv("BUILDER_MAX_PAGES", "100"))
+
+# The answers to the forms of a store's pages (``forms.answering``).
+# How long a version of a page takes answers after it was replaced: a visitor
+# may have it open while the store publishes again.
+FORM_ANSWER_OLD_VERSION_HOURS = int(
+    getenv("FORM_ANSWER_OLD_VERSION_HOURS", "24")
+)
+# What all visitors together may send to one form within an hour, and how
+# many answers one store may keep.
+FORM_ANSWERS_PER_FORM_PER_HOUR = int(
+    getenv("FORM_ANSWERS_PER_FORM_PER_HOUR", "200")
+)
+FORM_ANSWERS_MAX_KEPT = int(getenv("FORM_ANSWERS_MAX_KEPT", "50000"))
+# The same two for answers held as suspected spam: they never take the place
+# of a real one.
+FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR = int(
+    getenv("FORM_ANSWERS_SPAM_PER_FORM_PER_HOUR", "50")
+)
+FORM_ANSWERS_MAX_SPAM_KEPT = int(getenv("FORM_ANSWERS_MAX_SPAM_KEPT", "5000"))
+# The size of one answer as it is kept, its labels included; a request may be
+# twice that.
+FORM_ANSWER_MAX_BYTES = int(getenv("FORM_ANSWER_MAX_BYTES", str(64 * 1024)))
 # Named saves kept per document that no release points at; older ones go.
 BUILDER_UNRELEASED_CHECKPOINTS_KEPT = int(
     getenv("BUILDER_UNRELEASED_CHECKPOINTS_KEPT", "20")

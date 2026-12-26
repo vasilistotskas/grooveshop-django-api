@@ -1,5 +1,4 @@
 import hashlib
-import re
 from datetime import timedelta
 
 from django.db import transaction
@@ -20,12 +19,8 @@ from contact.utils import (
     validate_contact_content,
     validate_feedback_content,
 )
+from core.utils.phone import is_phone_text
 from tenant.celery import dispatch_on_commit
-
-# Digits plus the punctuation phone numbers are written with, in any
-# country: `+30 2310 924 440`, `(0030) 2310-924440 ext. 12` is not
-# accepted — an extension goes in the message.
-_PHONE_RE = re.compile(r"[0-9+()\-.\s]{5,30}")
 
 
 class ContactAttachmentSerializer(
@@ -318,15 +313,8 @@ class ContactWriteSerializer(serializers.ModelSerializer[Contact]):
         return sanitize_message(value)
 
     def validate_phone(self, value: str) -> str:
-        """Digits and the punctuation a phone number is written with.
-
-        Not a format check: an office number, a mobile, an
-        international prefix and an extension are all valid here, and
-        the platform serves more than one country. This only refuses
-        the field being used as a second message body.
-        """
         cleaned = sanitize_message(value)
-        if cleaned and not _PHONE_RE.fullmatch(cleaned):
+        if cleaned and not is_phone_text(cleaned):
             raise serializers.ValidationError(
                 _("Enter a phone number, using digits and + ( ) - only."),
                 code="phone_invalid",

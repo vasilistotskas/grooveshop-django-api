@@ -1328,6 +1328,9 @@ msgstr "A file cannot set this to %(value)s, which looks like something a spread
 msgid "A focal point is between 0 and 1."
 msgstr "A focal point is between 0 and 1."
 
+msgid "A form cannot take files yet. Remove this field."
+msgstr "A form cannot take files yet. Remove this field."
+
 msgid "A free gift promotion names exactly one gift product."
 msgstr "A free gift promotion names exactly one gift product."
 
@@ -2782,11 +2785,17 @@ msgstr "Answer"
 msgid "Answer from %(site_name)s"
 msgstr "Answer from %(site_name)s"
 
+msgid "Answer id"
+msgstr "Answer id"
+
 msgid "Answer the review"
 msgstr "Answer the review"
 
 msgid "Answer to a review"
 msgstr "Answer to a review"
+
+msgid "Answer yes or no."
+msgstr "Answer yes or no."
 
 msgid "Answers"
 msgstr "Answers"
@@ -4706,6 +4715,23 @@ msgstr "Cheque"
 msgid "Choose"
 msgstr "Choose"
 
+#, python-format
+msgid "Choose %(limit)s or earlier."
+msgstr "Choose %(limit)s or earlier."
+
+#, python-format
+msgid "Choose %(limit)s or later."
+msgstr "Choose %(limit)s or later."
+
+msgid "Choose a colour."
+msgstr "Choose a colour."
+
+msgid "Choose a date and a time."
+msgstr "Choose a date and a time."
+
+msgid "Choose a date."
+msgstr "Choose a date."
+
 msgid "Choose a new password"
 msgstr "Choose a new password"
 
@@ -4720,11 +4746,17 @@ msgstr "Choose a new password for {store_name}"
 msgid "Choose a pickup point."
 msgstr "Choose a pickup point."
 
+msgid "Choose a start and an end."
+msgstr "Choose a start and an end."
+
 msgid "Choose a time at least 5 minutes from now."
 msgstr "Choose a time at least 5 minutes from now."
 
 msgid "Choose a time in the future."
 msgstr "Choose a time in the future."
+
+msgid "Choose a time."
+msgstr "Choose a time."
 
 msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
 msgstr "Choose a topic that has subscribers, then send the campaign or schedule it again."
@@ -4742,11 +4774,20 @@ msgid "Choose at least one thing the app may view."
 msgstr "Choose at least one thing the app may view."
 
 #, python-format
+msgid "Choose at most %(count)d."
+msgid_plural "Choose at most %(count)d."
+msgstr[0] "Choose at most %(count)d."
+msgstr[1] "Choose at most %(count)d."
+
+#, python-format
 msgid "Choose at most %(most)d orders at a time."
 msgstr "Choose at most %(most)d orders at a time."
 
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Choose lines to refund, or enter a goodwill amount, not both."
+
+msgid "Choose one of the options offered."
+msgstr "Choose one of the options offered."
 
 msgid "Choose the courier of this tracking number."
 msgstr "Choose the courier of this tracking number."
@@ -6690,6 +6731,20 @@ msgstr "English"
 msgid "Enhanced performance and faster loading times"
 msgstr "Enhanced performance and faster loading times"
 
+msgid "Enter a full address, such as https://example.com."
+msgstr "Enter a full address, such as https://example.com."
+
+#, python-format
+msgid "Enter a number from %(limit)s up."
+msgstr "Enter a number from %(limit)s up."
+
+#, python-format
+msgid "Enter a number up to %(limit)s."
+msgstr "Enter a number up to %(limit)s."
+
+msgid "Enter a number."
+msgstr "Enter a number."
+
 msgid "Enter a path starting with '/', or a full address on one of your store's own domains."
 msgstr "Enter a path starting with '/', or a full address on one of your store's own domains."
 
@@ -7274,6 +7329,12 @@ msgstr "Fill in details"
 
 msgid "Fill in how much of the unit it holds."
 msgstr "Fill in how much of the unit it holds."
+
+#, python-format
+msgid "Fill in the %(count)d box."
+msgid_plural "Fill in all %(count)d boxes."
+msgstr[0] "Fill in the %(count)d box."
+msgstr[1] "Fill in all %(count)d boxes."
 
 msgid "Fill in the email, the web address or both."
 msgstr "Fill in the email, the web address or both."
@@ -8580,6 +8641,18 @@ msgstr "For your staff only, never shown to shoppers (e.g. 'Greece', 'Greek isla
 msgid "Forgotten your password or username?"
 msgstr "Forgotten your password or username?"
 
+msgid "Form"
+msgstr "Form"
+
+msgid "Form answer"
+msgstr "Form answer"
+
+msgid "Form answers"
+msgstr "Form answers"
+
+msgid "Form id"
+msgstr "Form id"
+
 msgid "Form of address"
 msgstr "Form of address"
 
@@ -9188,6 +9261,12 @@ msgstr "Give the email the gift card was bought with."
 
 msgid "Give the email the order was placed with."
 msgstr "Give the email the order was placed with."
+
+msgid "Give the field a label: an answer is read by it."
+msgstr "Give the field a label: an answer is read by it."
+
+msgid "Give the option a label."
+msgstr "Give the option a label."
 
 msgid "Give the price before VAT and the price a shopper pays together."
 msgstr "Give the price before VAT and the price a shopper pays together."
@@ -10655,6 +10734,9 @@ msgstr "Keep the files of contact messages"
 msgid "Keep the history of your team's changes"
 msgstr "Keep the history of your team's changes"
 
+msgid "Keeps what a visitor answered to a form of a published page. The answers are checked against the form as it was published in the version named: what a field refuses is a 400 whose `fields.values` names it by the id of its block. The same `answerId` sent again is answered the same and kept once."
+msgstr "Keeps what a visitor answered to a form of a published page. The answers are checked against the form as it was published in the version named: what a field refuses is a 400 whose `fields.values` names it by the id of its block. The same `answerId` sent again is answered the same and kept once."
+
 msgid "Kept from the assistant"
 msgstr "Kept from the assistant"
 
@@ -11530,6 +11612,9 @@ msgstr "Machine-readable rejection reason (ACP discount-extension vocabulary, e.
 msgid "Made For Kids"
 msgstr "Made For Kids"
 
+msgid "Made by the page when the form is opened and kept until it is sent: the same one twice is one answer."
+msgstr "Made by the page when the form is opened and kept until it is sent: the same one twice is one answer."
+
 msgid "Mailpit"
 msgstr "Mailpit"
 
@@ -12140,6 +12225,9 @@ msgstr "Name of the content type"
 msgid "Name of the responsible person"
 msgstr "Name of the responsible person"
 
+msgid "Name the form: your team finds its answers by the name."
+msgstr "Name the form: your team finds its answers by the name."
+
 msgid "Name the reviewed revision of exactly the documents chosen."
 msgstr "Name the reviewed revision of exactly the documents chosen."
 
@@ -12438,6 +12526,9 @@ msgstr "No address serves the page key %(slug)s: it is a name the storefront alr
 #, python-format
 msgid "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
 msgstr "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
+
+msgid "No answer fits: the lowest is above the highest."
+msgstr "No answer fits: the lowest is above the highest."
 
 msgid "No answer yet"
 msgstr "No answer yet"
@@ -12741,6 +12832,9 @@ msgstr "Not a valid %(kind)s reference."
 
 msgid "Not a valid document key."
 msgstr "Not a valid document key."
+
+msgid "Not a valid id of a field."
+msgstr "Not a valid id of a field."
 
 msgid "Not a valid id."
 msgstr "Not a valid id."
@@ -14053,6 +14147,9 @@ msgstr "Page editor assistant"
 
 msgid "Page number (pageNumber pagination strategy)"
 msgstr "Page number (pageNumber pagination strategy)"
+
+msgid "Page version"
+msgstr "Page version"
 
 msgid "Pages"
 msgstr "Pages"
@@ -17296,6 +17393,9 @@ msgstr "Say how the cash was paid back (a bank transfer id, for example): part o
 msgid "Say how the cash was paid back: this refund returns money collected on delivery."
 msgstr "Say how the cash was paid back: this refund returns money collected on delivery."
 
+msgid "Say what the answers are for: the law requires visitors to know it before they send them."
+msgstr "Say what the answers are for: the law requires visitors to know it before they send them."
+
 msgid "Say whether the goods came back, so the receipt is credited"
 msgstr "Say whether the goods came back, so the receipt is credited"
 
@@ -17579,6 +17679,12 @@ msgstr "Send"
 
 msgid "Send a contact message to the site administrators."
 msgstr "Send a contact message to the site administrators."
+
+msgid "Send a form of a page"
+msgstr "Send a form of a page"
+
+msgid "Send a list."
+msgstr "Send a list."
 
 msgid "Send a test to the alert addresses"
 msgstr "Send a test to the alert addresses"
@@ -19148,6 +19254,9 @@ msgstr "Surface"
 msgid "Surfaces"
 msgstr "Surfaces"
 
+msgid "Suspected spam"
+msgstr "Suspected spam"
+
 msgid "Suspend"
 msgstr "Suspend"
 
@@ -19778,6 +19887,9 @@ msgstr "The ``cartDigest`` of the ``POST /cart/quote`` the buyer was shown. The 
 msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 msgstr "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 
+msgid "The account the visitor was signed in to, if any."
+msgstr "The account the visitor was signed in to, if any."
+
 msgid "The acknowledgement the law requires of a buyer's withdrawal from a gift card purchase."
 msgstr "The acknowledgement the law requires of a buyer's withdrawal from a gift card purchase."
 
@@ -19847,6 +19959,12 @@ msgstr "The answer was removed."
 
 msgid "The answer was saved."
 msgstr "The answer was saved."
+
+msgid "The answers are too long. Shorten them and try again."
+msgstr "The answers are too long. Shorten them and try again."
+
+msgid "The answers by the id of their field's block; a choice is the id of its option."
+msgstr "The answers by the id of their field's block; a choice is the id of its option."
 
 msgid "The attribute that is the brand"
 msgstr "The attribute that is the brand"
@@ -20351,6 +20469,9 @@ msgstr "The failure's class and code; never the address."
 msgid "The feature this change needs is switched off for this store."
 msgstr "The feature this change needs is switched off for this store."
 
+msgid "The field has no option to choose."
+msgstr "The field has no option to choose."
+
 msgid "The file cannot be imported."
 msgstr "The file cannot be imported."
 
@@ -20475,6 +20596,12 @@ msgid_plural "The following %(counter)s shipments have shown no tracking movemen
 msgstr[0] "The following %(counter)s shipment has shown no tracking movement for %(threshold_days)s+ days:"
 msgstr[1] "The following %(counter)s shipments have shown no tracking movement for %(threshold_days)s+ days:"
 
+msgid "The form has no field to fill in."
+msgstr "The form has no field to fill in."
+
+msgid "The form has no such field."
+msgstr "The form has no such field."
+
 msgid "The friend and the referrer use the same email address"
 msgstr "The friend and the referrer use the same email address"
 
@@ -20554,6 +20681,9 @@ msgstr "The id of the category to put it under. Left out, it is a top category."
 
 msgid "The id of the category."
 msgstr "The id of the category."
+
+msgid "The id of the form's block."
+msgstr "The id of the form's block."
 
 msgid "The id of the order, as list_orders gives."
 msgstr "The id of the order, as list_orders gives."
@@ -20654,6 +20784,9 @@ msgstr "The items of a guest's order that are still open to a withdrawal and the
 msgid "The items of the signed-in owner's order that are still open to a withdrawal and the last day to send one. 404 when nothing is open."
 msgstr "The items of the signed-in owner's order that are still open to a withdrawal and the last day to send one. 404 when nothing is open."
 
+msgid "The key of the published document."
+msgstr "The key of the published document."
+
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 
@@ -20677,6 +20810,9 @@ msgstr "The language of the texts"
 
 msgid "The language the guest agreed in; the email uses it."
 msgstr "The language the guest agreed in; the email uses it."
+
+msgid "The language the page was drawn in."
+msgstr "The language the page was drawn in."
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
@@ -21097,6 +21233,9 @@ msgstr "The password of the shared demo account, public while the demo account i
 msgid "The password of the wholesale demo account, public while the demo account is on. Never the password of a real customer or team member."
 msgstr "The password of the wholesale demo account, public while the demo account is on. Never the password of a real customer or team member."
 
+msgid "The path of the page, without its query."
+msgstr "The path of the page, without its query."
+
 msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "The pay way's key, as on the pay-way endpoint."
 
@@ -21430,6 +21569,9 @@ msgstr "The provider's suppressions page"
 msgid "The public offers listing and the per-product offer panel. An offer is a commercial commitment with an end date, so a stale entry advertises a discount the cart will refuse — purge after editing a promotion, its codes, its scope or its schedule."
 msgstr "The public offers listing and the per-product offer panel. An offer is a commercial commitment with an end date, so a stale entry advertises a discount the cart will refuse — purge after editing a promotion, its codes, its scope or its schedule."
 
+msgid "The published version of the page the form was on."
+msgstr "The published version of the page the form was on."
+
 msgid "The quantity exceeds the available stock."
 msgstr "The quantity exceeds the available stock."
 
@@ -21745,6 +21887,9 @@ msgstr "The store also keeps when it sent you the email about your consent and w
 msgid "The store answered your review"
 msgstr "The store answered your review"
 
+msgid "The store cannot take more answers right now. Please contact it another way."
+msgstr "The store cannot take more answers right now. Please contact it another way."
+
 msgid "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 msgstr "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 
@@ -22010,6 +22155,9 @@ msgstr "The version of each of the terms of use and the privacy policy the buyer
 
 msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the purchase with 409 legal_document_changed. The purchase records the terms."
 msgstr "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the purchase with 409 legal_document_changed. The purchase records the terms."
+
+msgid "The version of the document the page was drawn from."
+msgstr "The version of the document the page was drawn from."
 
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
@@ -22355,6 +22503,15 @@ msgstr "This file was exported by a newer version. Export it again from this sto
 msgid "This file was exported from another store, %(store)s. A code can be a different product there: look at what each row would change."
 msgstr "This file was exported from another store, %(store)s. A code can be a different product there: look at what each row would change."
 
+msgid "This form does not exist."
+msgstr "This form does not exist."
+
+msgid "This form has changed since you opened it. Load the page again and send it once more."
+msgstr "This form has changed since you opened it. Load the page again and send it once more."
+
+msgid "This form takes no answers at the moment."
+msgstr "This form takes no answers at the moment."
+
 msgid "This hold is no longer in force."
 msgstr "This hold is no longer in force."
 
@@ -22414,6 +22571,9 @@ msgstr "This is less than one percent. For 15 percent write 15."
 
 msgid "This is longer than an Excel cell can hold. Change it on the product's page."
 msgstr "This is longer than an Excel cell can hold. Change it on the product's page."
+
+msgid "This is no date or time a visitor could choose."
+msgstr "This is no date or time a visitor could choose."
 
 msgid "This is not a list of blocks."
 msgstr "This is not a list of blocks."
@@ -22782,6 +22942,9 @@ msgstr "Tick ONLY once this store's sending domain is authenticated on the platf
 msgid "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
 msgstr "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
 
+msgid "Tick this to go on."
+msgstr "Tick this to go on."
+
 msgid "Tier"
 msgstr "Tier"
 
@@ -22957,6 +23120,9 @@ msgstr "Tone is required for every language the store serves."
 
 msgid "Too many addresses do not exist"
 msgstr "Too many addresses do not exist"
+
+msgid "Too many answers."
+msgstr "Too many answers."
 
 msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 msgstr "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
@@ -24460,8 +24626,14 @@ msgstr "What the consent is for"
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 
+msgid "What the field that visitors do not see holds: empty, unless a program filled it in."
+msgstr "What the field that visitors do not see holds: empty, unless a program filled it in."
+
 msgid "What the file does not say"
 msgstr "What the file does not say"
+
+msgid "What the form's first email field holds."
+msgstr "What the form's first email field holds."
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "What the gift cards settle of the total; they are payment, applied last."
@@ -24511,6 +24683,9 @@ msgstr "What the street line does not hold: a flat, a floor, a building. Optiona
 #, python-format
 msgid "What the undo would change is being worked out: %(done)s products so far. No product changes."
 msgstr "What the undo would change is being worked out: %(done)s products so far. No product changes."
+
+msgid "What the visitor was told the answers are for."
+msgstr "What the visitor was told the answers are for."
 
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
@@ -24761,6 +24936,9 @@ msgstr "Where the strip is rendered; selects the slot."
 
 msgid "Where the subscription was made."
 msgstr "Where the subscription was made."
+
+msgid "Where the visitor was, as their browser said."
+msgstr "Where the visitor was, as their browser said."
 
 msgid "Where things are used"
 msgstr "Where things are used"
@@ -25171,6 +25349,9 @@ msgstr "Write a quantity above zero."
 msgid "Write a review"
 msgstr "Write a review"
 
+msgid "Write a text."
+msgstr "Write a text."
+
 msgid "Write a whole number."
 msgstr "Write a whole number."
 
@@ -25179,6 +25360,18 @@ msgstr "Write an answer."
 
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
+
+#, python-format
+msgid "Write at least %(count)d character."
+msgid_plural "Write at least %(count)d characters."
+msgstr[0] "Write at least %(count)d character."
+msgstr[1] "Write at least %(count)d characters."
+
+#, python-format
+msgid "Write at most %(count)d character."
+msgid_plural "Write at most %(count)d characters."
+msgstr[0] "Write at most %(count)d character."
+msgstr[1] "Write at most %(count)d characters."
 
 msgid "Write each attribute as Colour: Red | Blue."
 msgstr "Write each attribute as Colour: Red | Blue."
@@ -25927,6 +26120,9 @@ msgstr "Zipcode is required."
 
 msgid "[Test]"
 msgstr "[Test]"
+
+msgid "[{id, type, label, value}], in the order of the form"
+msgstr "[{id, type, label, value}], in the order of the form"
 
 #, python-brace-format
 msgid "[{site}] A gift card did not reach its recipient"
@@ -27337,9 +27533,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "PAYMENT FAILED"
 #~ msgstr "PAYMENT FAILED"
-
-#~ msgid "Page Hero"
-#~ msgstr "Page Hero"
 
 #~ msgid "Page Layout"
 #~ msgstr "Page Layout"

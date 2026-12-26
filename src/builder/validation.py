@@ -38,6 +38,7 @@ from builder.errors import (
     message_for,
     per_language,
 )
+from builder.forms import form_issues
 from builder.icons import UnknownIcon
 from builder.models import DocumentKind, kind_of_key
 from builder.stored import VERSIONED_TYPE, Kept
@@ -906,10 +907,12 @@ def check_before_release(
     key: str, validated: Validated, catalogue: Catalogue
 ) -> list[Issue]:
     """What stops a RELEASE of a document that is valid to save: a reference
-    to something that does not exist, and a theme whose colours miss a
-    contrast the catalogue requires (``severity: error`` rules only; a
-    warning is the editor's)."""
+    to something that does not exist, a form nobody could answer
+    (``builder.forms``), and a theme whose colours miss a contrast the
+    catalogue requires (``severity: error`` rules only; a warning is the
+    editor's)."""
     issues = check_references(validated.refs, catalogue)
+    issues += form_issues(validated.data)
     kind = kind_of_key(key)
     root = catalogue.roots.get(kind.value) if kind else None
     if root is not None and root.contrast:

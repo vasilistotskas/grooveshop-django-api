@@ -1334,6 +1334,9 @@ msgstr "Ένα αρχείο δεν μπορεί να βάλει εδώ το %(va
 msgid "A focal point is between 0 and 1."
 msgstr "Το σημείο εστίασης είναι μεταξύ 0 και 1."
 
+msgid "A form cannot take files yet. Remove this field."
+msgstr "Οι φόρμες δεν δέχονται ακόμα αρχεία. Αφαιρέστε αυτό το πεδίο."
+
 msgid "A free gift promotion names exactly one gift product."
 msgstr "Μια προσφορά δώρου ορίζει ακριβώς ένα προϊόν δώρο."
 
@@ -2788,11 +2791,17 @@ msgstr "Απάντηση"
 msgid "Answer from %(site_name)s"
 msgstr "Απάντηση από το κατάστημα %(site_name)s"
 
+msgid "Answer id"
+msgstr "Αναγνωριστικό απάντησης"
+
 msgid "Answer the review"
 msgstr "Απάντηση στην κριτική"
 
 msgid "Answer to a review"
 msgstr "Απάντηση σε κριτική"
+
+msgid "Answer yes or no."
+msgstr "Απαντήστε με ναι ή όχι."
 
 msgid "Answers"
 msgstr "Απαντήσεις"
@@ -4714,6 +4723,23 @@ msgstr "Επιταγή"
 msgid "Choose"
 msgstr "Επιλέξτε"
 
+#, python-format
+msgid "Choose %(limit)s or earlier."
+msgstr "Επιλέξτε %(limit)s ή νωρίτερα."
+
+#, python-format
+msgid "Choose %(limit)s or later."
+msgstr "Επιλέξτε %(limit)s ή αργότερα."
+
+msgid "Choose a colour."
+msgstr "Επιλέξτε χρώμα."
+
+msgid "Choose a date and a time."
+msgstr "Επιλέξτε ημερομηνία και ώρα."
+
+msgid "Choose a date."
+msgstr "Επιλέξτε ημερομηνία."
+
 msgid "Choose a new password"
 msgstr "Επιλέξτε νέο κωδικό πρόσβασης"
 
@@ -4728,11 +4754,17 @@ msgstr "Νέος κωδικός πρόσβασης για {store_name}"
 msgid "Choose a pickup point."
 msgstr "Επιλέξτε σημείο παραλαβής."
 
+msgid "Choose a start and an end."
+msgstr "Επιλέξτε αρχή και τέλος."
+
 msgid "Choose a time at least 5 minutes from now."
 msgstr "Διαλέξτε ώρα τουλάχιστον 5 λεπτά από τώρα."
 
 msgid "Choose a time in the future."
 msgstr "Διάλεξε μια ώρα στο μέλλον."
+
+msgid "Choose a time."
+msgstr "Επιλέξτε ώρα."
 
 msgid "Choose a topic that has subscribers, then send the campaign or schedule it again."
 msgstr "Διαλέξτε θεματική που έχει συνδρομητές και μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
@@ -4750,11 +4782,20 @@ msgid "Choose at least one thing the app may view."
 msgstr "Επιλέξτε τουλάχιστον ένα πράγμα που μπορεί να βλέπει η εφαρμογή."
 
 #, python-format
+msgid "Choose at most %(count)d."
+msgid_plural "Choose at most %(count)d."
+msgstr[0] "Επιλέξτε το πολύ %(count)d."
+msgstr[1] "Επιλέξτε το πολύ %(count)d."
+
+#, python-format
 msgid "Choose at most %(most)d orders at a time."
 msgstr "Επιλέξτε έως %(most)d παραγγελίες κάθε φορά."
 
 msgid "Choose lines to refund, or enter a goodwill amount, not both."
 msgstr "Επιλέξτε γραμμές προς επιστροφή ή εισάγετε ποσό καλής θελήσεως, όχι και τα δύο."
+
+msgid "Choose one of the options offered."
+msgstr "Διαλέξτε μία από τις επιλογές που υπάρχουν."
 
 msgid "Choose the courier of this tracking number."
 msgstr "Επιλέξτε την εταιρεία courier αυτού του αριθμού."
@@ -6696,6 +6737,20 @@ msgstr "Αγγλικά"
 msgid "Enhanced performance and faster loading times"
 msgstr "Καλύτερη απόδοση και πιο γρήγορους χρόνους φόρτωσης"
 
+msgid "Enter a full address, such as https://example.com."
+msgstr "Γράψτε ολόκληρη τη διεύθυνση, όπως https://example.com."
+
+#, python-format
+msgid "Enter a number from %(limit)s up."
+msgstr "Γράψτε έναν αριθμό από %(limit)s και πάνω."
+
+#, python-format
+msgid "Enter a number up to %(limit)s."
+msgstr "Γράψτε έναν αριθμό έως %(limit)s."
+
+msgid "Enter a number."
+msgstr "Γράψτε έναν αριθμό."
+
 msgid "Enter a path starting with '/', or a full address on one of your store's own domains."
 msgstr "Δώστε μια διαδρομή που αρχίζει με «/», ή ολόκληρη διεύθυνση σε ένα από τα domains του καταστήματός σας."
 
@@ -7280,6 +7335,12 @@ msgstr "Συμπλήρωση στοιχείων"
 
 msgid "Fill in how much of the unit it holds."
 msgstr "Συμπληρώστε πόσο περιέχει στη μονάδα αυτή."
+
+#, python-format
+msgid "Fill in the %(count)d box."
+msgid_plural "Fill in all %(count)d boxes."
+msgstr[0] "Συμπληρώστε το %(count)d κουτάκι."
+msgstr[1] "Συμπληρώστε και τα %(count)d κουτάκια."
 
 msgid "Fill in the email, the web address or both."
 msgstr "Συμπληρώστε το email, τη διεύθυνση ιστοσελίδας ή και τα δύο."
@@ -8586,6 +8647,18 @@ msgstr "Μόνο για το προσωπικό σας, δεν εμφανίζε�
 msgid "Forgotten your password or username?"
 msgstr "Ξεχάσατε τον κωδικό πρόσβασης ή το όνομα χρήστη;"
 
+msgid "Form"
+msgstr "Φόρμα"
+
+msgid "Form answer"
+msgstr "Απάντηση φόρμας"
+
+msgid "Form answers"
+msgstr "Απαντήσεις φορμών"
+
+msgid "Form id"
+msgstr "Αναγνωριστικό φόρμας"
+
 msgid "Form of address"
 msgstr "Τρόπος προσφώνησης"
 
@@ -9196,6 +9269,12 @@ msgstr "Δώστε το email με το οποίο αγοράστηκε η δω�
 
 msgid "Give the email the order was placed with."
 msgstr "Δώστε το email με το οποίο έγινε η παραγγελία."
+
+msgid "Give the field a label: an answer is read by it."
+msgstr "Δώστε στο πεδίο ετικέτα: με αυτήν διαβάζεται η απάντηση."
+
+msgid "Give the option a label."
+msgstr "Δώστε στην επιλογή ετικέτα."
 
 msgid "Give the price before VAT and the price a shopper pays together."
 msgstr "Δώστε μαζί την τιμή χωρίς ΦΠΑ και την τιμή που πληρώνει ο πελάτης."
@@ -10665,6 +10744,9 @@ msgstr "Διατήρηση αρχείων από μηνύματα επικοιν
 msgid "Keep the history of your team's changes"
 msgstr "Διατήρηση ιστορικού αλλαγών της ομάδας σας"
 
+msgid "Keeps what a visitor answered to a form of a published page. The answers are checked against the form as it was published in the version named: what a field refuses is a 400 whose `fields.values` names it by the id of its block. The same `answerId` sent again is answered the same and kept once."
+msgstr "Κρατά ό,τι απάντησε ένας επισκέπτης σε φόρμα δημοσιευμένης σελίδας. Οι απαντήσεις ελέγχονται με τη φόρμα όπως δημοσιεύτηκε στην έκδοση που ονομάζεται: ό,τι δεν δέχεται ένα πεδίο είναι 400, και το `fields.values` το ονομάζει με το id του μπλοκ του. Το ίδιο `answerId`, αν σταλεί ξανά, παίρνει την ίδια απάντηση και κρατιέται μία φορά."
+
 msgid "Kept from the assistant"
 msgstr "Από τον βοηθό"
 
@@ -11540,6 +11622,9 @@ msgstr "Αιτία απόρριψης σε μορφή αναγνώσιμη απ�
 msgid "Made For Kids"
 msgstr "Για παιδιά"
 
+msgid "Made by the page when the form is opened and kept until it is sent: the same one twice is one answer."
+msgstr "Το φτιάχνει η σελίδα όταν ανοίγει η φόρμα και το κρατά μέχρι να σταλεί: το ίδιο δύο φορές είναι μία απάντηση."
+
 msgid "Mailpit"
 msgstr "Mailpit"
 
@@ -12150,6 +12235,9 @@ msgstr "Όνομα τύπου περιεχομένου"
 msgid "Name of the responsible person"
 msgstr "Όνομα του υπεύθυνου προσώπου"
 
+msgid "Name the form: your team finds its answers by the name."
+msgstr "Δώστε όνομα στη φόρμα: με αυτό βρίσκει η ομάδα σας τις απαντήσεις της."
+
 msgid "Name the reviewed revision of exactly the documents chosen."
 msgstr "Δώστε την αναθεώρηση που ελέγξατε για ακριβώς τα έγγραφα που επιλέξατε."
 
@@ -12448,6 +12536,9 @@ msgstr "Καμία διεύθυνση δεν εξυπηρετεί το κλει�
 #, python-format
 msgid "No address serves the page key %(slug)s: use lowercase letters, digits and hyphens only."
 msgstr "Καμία διεύθυνση δεν εξυπηρετεί το κλειδί σελίδας %(slug)s: χρησιμοποιήστε μόνο μικρά λατινικά γράμματα, αριθμούς και παύλες."
+
+msgid "No answer fits: the lowest is above the highest."
+msgstr "Καμία απάντηση δεν ταιριάζει: το ελάχιστο είναι πάνω από το μέγιστο."
 
 msgid "No answer yet"
 msgstr "Δεν υπάρχει ακόμα απάντηση"
@@ -12750,6 +12841,9 @@ msgstr "Δεν είναι έγκυρη αναφορά τύπου %(kind)s."
 
 msgid "Not a valid document key."
 msgstr "Δεν είναι έγκυρο κλειδί εγγράφου."
+
+msgid "Not a valid id of a field."
+msgstr "Μη έγκυρο αναγνωριστικό πεδίου."
 
 msgid "Not a valid id."
 msgstr "Δεν είναι έγκυρο αναγνωριστικό."
@@ -14063,6 +14157,9 @@ msgstr "Βοηθός του Page Builder"
 
 msgid "Page number (pageNumber pagination strategy)"
 msgstr "Αριθμός σελίδας (στρατηγική σελιδοποίησης pageNumber)"
+
+msgid "Page version"
+msgstr "Έκδοση σελίδας"
 
 msgid "Pages"
 msgstr "Σελίδες"
@@ -17305,6 +17402,9 @@ msgstr "Δηλώστε πώς επιστράφηκαν τα μετρητά (π.�
 msgid "Say how the cash was paid back: this refund returns money collected on delivery."
 msgstr "Δηλώστε πώς επιστράφηκαν τα μετρητά: αυτή η επιστροφή αφορά χρήματα που εισπράχθηκαν με αντικαταβολή."
 
+msgid "Say what the answers are for: the law requires visitors to know it before they send them."
+msgstr "Γράψτε για ποιον σκοπό ζητάτε τις απαντήσεις: ο νόμος απαιτεί να το γνωρίζουν οι επισκέπτες πριν τις στείλουν."
+
 msgid "Say whether the goods came back, so the receipt is credited"
 msgstr "Δηλώστε αν τα προϊόντα επέστρεψαν, ώστε να πιστωθεί η απόδειξη"
 
@@ -17588,6 +17688,12 @@ msgstr "Αποστολή"
 
 msgid "Send a contact message to the site administrators."
 msgstr "Αποστολή μηνύματος επικοινωνίας στους διαχειριστές του ιστότοπου."
+
+msgid "Send a form of a page"
+msgstr "Αποστολή φόρμας μιας σελίδας"
+
+msgid "Send a list."
+msgstr "Στείλτε μια λίστα."
 
 msgid "Send a test to the alert addresses"
 msgstr "Αποστολή δοκιμής στις διευθύνσεις ειδοποιήσεων"
@@ -19152,6 +19258,9 @@ msgstr "Επιφάνεια"
 msgid "Surfaces"
 msgstr "Επιφάνειες"
 
+msgid "Suspected spam"
+msgstr "Πιθανό spam"
+
 msgid "Suspend"
 msgstr "Αναστολή"
 
@@ -19782,6 +19891,9 @@ msgstr "Το ``cartDigest`` του ``POST /cart/quote`` που είδε ο αγ�
 msgid "The aade-user-id of the store's TAXISnet myDATA developer account. No platform fallback — empty disables myDATA."
 msgstr "Το aade-user-id του λογαριασμού προγραμματιστή myDATA του καταστήματος στο TAXISnet. Χωρίς εναλλακτική τιμή πλατφόρμας — κενό απενεργοποιεί το myDATA."
 
+msgid "The account the visitor was signed in to, if any."
+msgstr "Ο λογαριασμός με τον οποίο ήταν συνδεδεμένος ο επισκέπτης, αν υπήρχε."
+
 msgid "The acknowledgement the law requires of a buyer's withdrawal from a gift card purchase."
 msgstr "Η επιβεβαίωση που απαιτεί ο νόμος για την υπαναχώρηση ενός αγοραστή από αγορά δωροκάρτας."
 
@@ -19851,6 +19963,12 @@ msgstr "Η απάντηση αφαιρέθηκε."
 
 msgid "The answer was saved."
 msgstr "Η απάντηση αποθηκεύτηκε."
+
+msgid "The answers are too long. Shorten them and try again."
+msgstr "Οι απαντήσεις είναι πολύ μεγάλες. Συντομεύστε τις και δοκιμάστε ξανά."
+
+msgid "The answers by the id of their field's block; a choice is the id of its option."
+msgstr "Οι απαντήσεις με κλειδί το id του μπλοκ του πεδίου τους· μια επιλογή είναι το id της."
 
 msgid "The attribute that is the brand"
 msgstr "Το χαρακτηριστικό που είναι η μάρκα"
@@ -20355,6 +20473,9 @@ msgstr "Η κλάση και ο κωδικός του σφάλματος· πο�
 msgid "The feature this change needs is switched off for this store."
 msgstr "Η λειτουργία που χρειάζεται αυτή η αλλαγή είναι απενεργοποιημένη για αυτό το κατάστημα."
 
+msgid "The field has no option to choose."
+msgstr "Το πεδίο δεν έχει καμία επιλογή."
+
 msgid "The file cannot be imported."
 msgstr "Το αρχείο δεν μπορεί να εισαχθεί."
 
@@ -20479,6 +20600,12 @@ msgid_plural "The following %(counter)s shipments have shown no tracking movemen
 msgstr[0] "Η ακόλουθη %(counter)s αποστολή δεν έχει δείξει κίνηση παρακολούθησης για %(threshold_days)s+ ημέρες:"
 msgstr[1] "Οι ακόλουθες %(counter)s αποστολές δεν έχουν δείξει κίνηση παρακολούθησης για %(threshold_days)s+ ημέρες:"
 
+msgid "The form has no field to fill in."
+msgstr "Η φόρμα δεν έχει κανένα πεδίο για συμπλήρωση."
+
+msgid "The form has no such field."
+msgstr "Η φόρμα δεν έχει τέτοιο πεδίο."
+
 msgid "The friend and the referrer use the same email address"
 msgstr "Ο φίλος και ο πελάτης που έκανε τη σύσταση χρησιμοποιούν την ίδια διεύθυνση email"
 
@@ -20558,6 +20685,9 @@ msgstr "Το αναγνωριστικό της κατηγορίας κάτω α�
 
 msgid "The id of the category."
 msgstr "Το αναγνωριστικό της κατηγορίας."
+
+msgid "The id of the form's block."
+msgstr "Το id του μπλοκ της φόρμας."
 
 msgid "The id of the order, as list_orders gives."
 msgstr "Το αναγνωριστικό της παραγγελίας, όπως το δίνει το list_orders."
@@ -20658,6 +20788,9 @@ msgstr "Τα είδη μιας παραγγελίας επισκέπτη που 
 msgid "The items of the signed-in owner's order that are still open to a withdrawal and the last day to send one. 404 when nothing is open."
 msgstr "Τα είδη της παραγγελίας του συνδεδεμένου κατόχου που επιδέχονται ακόμη υπαναχώρηση και η τελευταία ημέρα για να σταλεί. 404 όταν δεν απομένει τίποτα."
 
+msgid "The key of the published document."
+msgstr "Το κλειδί του δημοσιευμένου εγγράφου."
+
 msgid "The key the store proves its ownership to search engines with when it notifies them through IndexNow. The storefront serves it at /<key>.txt while the store's INDEXNOW_ENABLED setting is on. Public by design."
 msgstr "Το κλειδί με το οποίο το κατάστημα αποδεικνύει στις μηχανές αναζήτησης ότι είναι ιδιοκτήτης του όταν τις ειδοποιεί μέσω IndexNow. Το storefront το σερβίρει στη διεύθυνση /<key>.txt όσο η ρύθμιση INDEXNOW_ENABLED του καταστήματος είναι ενεργή. Δημόσιο εκ σχεδιασμού."
 
@@ -20681,6 +20814,9 @@ msgstr "Η γλώσσα των κειμένων"
 
 msgid "The language the guest agreed in; the email uses it."
 msgstr "Η γλώσσα στην οποία συμφώνησε ο επισκέπτης· σε αυτή γράφεται το email."
+
+msgid "The language the page was drawn in."
+msgstr "Η γλώσσα στην οποία εμφανίστηκε η σελίδα."
 
 msgid "The language the visitor subscribed in, which their alert email is written in. Empty means the store's language."
 msgstr "Η γλώσσα στην οποία έκανε εγγραφή ο επισκέπτης, και στην οποία γράφεται το email ειδοποίησής του. Κενό σημαίνει η γλώσσα του καταστήματος."
@@ -21101,6 +21237,9 @@ msgstr "Ο κωδικός του κοινόχρηστου λογαριασμού
 msgid "The password of the wholesale demo account, public while the demo account is on. Never the password of a real customer or team member."
 msgstr "Ο κωδικός του λογαριασμού επίδειξης χονδρικής, δημόσιος όσο ο λογαριασμός επίδειξης είναι ενεργός. Ποτέ ο κωδικός πραγματικού πελάτη ή μέλους της ομάδας."
 
+msgid "The path of the page, without its query."
+msgstr "Η διαδρομή της σελίδας, χωρίς τις παραμέτρους της."
+
 msgid "The pay way's key, as on the pay-way endpoint."
 msgstr "Το κλειδί της μεθόδου πληρωμής, όπως στο endpoint των μεθόδων πληρωμής."
 
@@ -21434,6 +21573,9 @@ msgstr "Η σελίδα αποκλεισμών του παρόχου"
 msgid "The public offers listing and the per-product offer panel. An offer is a commercial commitment with an end date, so a stale entry advertises a discount the cart will refuse — purge after editing a promotion, its codes, its scope or its schedule."
 msgstr "Η δημόσια λίστα προσφορών και το πλαίσιο προσφορών κάθε προϊόντος. Μια προσφορά είναι εμπορική δέσμευση με ημερομηνία λήξης, οπότε μια παρωχημένη εγγραφή διαφημίζει έκπτωση που το καλάθι θα απορρίψει — εκκαθαρίστε μετά από επεξεργασία μιας προσφοράς, των κωδικών της, του εύρους ή του χρονοδιαγράμματός της."
 
+msgid "The published version of the page the form was on."
+msgstr "Η δημοσιευμένη έκδοση της σελίδας όπου ήταν η φόρμα."
+
 msgid "The quantity exceeds the available stock."
 msgstr "Η ποσότητα υπερβαίνει το διαθέσιμο απόθεμα."
 
@@ -21749,6 +21891,9 @@ msgstr "Το κατάστημα τηρεί επίσης πότε σας έστε
 msgid "The store answered your review"
 msgstr "Το κατάστημα απάντησε στην κριτική σας"
 
+msgid "The store cannot take more answers right now. Please contact it another way."
+msgstr "Το κατάστημα δεν μπορεί να δεχτεί άλλες απαντήσεις αυτή τη στιγμή. Επικοινωνήστε μαζί του με άλλον τρόπο."
+
 msgid "The store does not try again by itself. Check the address with the buyer, correct it on the card and press Resend delivery email."
 msgstr "Το κατάστημα δεν ξαναδοκιμάζει μόνο του. Επιβεβαιώστε τη διεύθυνση με τον αγοραστή, διορθώστε την στην κάρτα και πατήστε «Επαναποστολή email παράδοσης»."
 
@@ -22014,6 +22159,9 @@ msgstr "Η έκδοση των όρων χρήσης και της πολιτι�
 
 msgid "The version of each of the terms of use and the privacy policy the buyer was shown, each named once. A version that is no longer the one in force refuses the purchase with 409 legal_document_changed. The purchase records the terms."
 msgstr "Η έκδοση των όρων χρήσης και της πολιτικής απορρήτου που είδε ο αγοραστής, από μία φορά η καθεμία. Αν μια έκδοση δεν ισχύει πλέον, η αγορά απορρίπτεται με 409 legal_document_changed. Η αγορά καταγράφει τους όρους."
+
+msgid "The version of the document the page was drawn from."
+msgstr "Η έκδοση του εγγράφου από την οποία εμφανίστηκε η σελίδα."
 
 msgid "The version of the store's terms of use the order was last placed under. Empty for an order that recorded none."
 msgstr "Η έκδοση των όρων χρήσης του καταστήματος υπό την οποία καταχωρήθηκε τελευταία η παραγγελία. Κενό για παραγγελία που δεν κατέγραψε καμία."
@@ -22359,6 +22507,15 @@ msgstr "Το αρχείο προέρχεται από νεότερη έκδοσ�
 msgid "This file was exported from another store, %(store)s. A code can be a different product there: look at what each row would change."
 msgstr "Το αρχείο προέρχεται από άλλο κατάστημα, %(store)s. Ο ίδιος κωδικός μπορεί να είναι εκεί άλλο προϊόν: δείτε τι θα άλλαζε κάθε γραμμή."
 
+msgid "This form does not exist."
+msgstr "Αυτή η φόρμα δεν υπάρχει."
+
+msgid "This form has changed since you opened it. Load the page again and send it once more."
+msgstr "Η φόρμα άλλαξε από τότε που την ανοίξατε. Φορτώστε ξανά τη σελίδα και στείλτε την ακόμα μία φορά."
+
+msgid "This form takes no answers at the moment."
+msgstr "Η φόρμα δεν δέχεται απαντήσεις αυτή τη στιγμή."
+
 msgid "This hold is no longer in force."
 msgstr "Αυτή η αναμονή δεν ισχύει πλέον."
 
@@ -22418,6 +22575,9 @@ msgstr "Είναι λιγότερο από ένα τοις εκατό. Για 15
 
 msgid "This is longer than an Excel cell can hold. Change it on the product's page."
 msgstr "Είναι μεγαλύτερο από όσο χωράει ένα κελί του Excel. Αλλάξτε το στη σελίδα του προϊόντος."
+
+msgid "This is no date or time a visitor could choose."
+msgstr "Αυτή δεν είναι ημερομηνία ή ώρα που υπάρχει."
 
 msgid "This is not a list of blocks."
 msgstr "Δεν είναι λίστα τμημάτων."
@@ -22786,6 +22946,9 @@ msgstr "Επιλέξτε το ΜΟΝΟ αφού πιστοποιηθεί το do
 msgid "Tick it for goods sold under your store's own name, also when another company makes them for you. Your business details from the store settings are shown, so leave the fields below empty."
 msgstr "Επιλέξτε το για προϊόντα που πουλάτε με το όνομα του καταστήματός σας, ακόμη κι αν τα κατασκευάζει άλλη εταιρεία για εσάς. Εμφανίζονται τα στοιχεία της επιχείρησής σας από τις ρυθμίσεις του καταστήματος, οπότε αφήστε κενά τα παρακάτω πεδία."
 
+msgid "Tick this to go on."
+msgstr "Επιλέξτε το για να συνεχίσετε."
+
 msgid "Tier"
 msgstr "Βαθμίδα"
 
@@ -22961,6 +23124,9 @@ msgstr "Ο τόνος είναι υποχρεωτικός για κάθε γλώ
 
 msgid "Too many addresses do not exist"
 msgstr "Πολλές διευθύνσεις δεν υπάρχουν"
+
+msgid "Too many answers."
+msgstr "Πάρα πολλές απαντήσεις."
 
 msgid "Too many changes this AI app asked for are waiting for a decision. Decide them in the store admin, or wait for them to expire, then ask again."
 msgstr "Πάρα πολλές αλλαγές που ζήτησε αυτή η εφαρμογή AI περιμένουν απόφαση. Αποφασίστε τες στο διαχειριστικό του καταστήματος ή περιμένετε να λήξουν και ζητήστε ξανά."
@@ -24464,8 +24630,14 @@ msgstr "Για τι δόθηκε η συγκατάθεση"
 msgid "What the customer owes for the order, fixed at creation: lines and extras, less every deduction. Not what was collected; that is on the payment ledger."
 msgstr "Το ποσό που οφείλει ο πελάτης για την παραγγελία, καθορισμένο κατά τη δημιουργία: προϊόντα και έξτρα, μείον κάθε έκπτωση. Δεν είναι το ποσό που εισπράχθηκε· αυτό βρίσκεται στο καθολικό πληρωμών."
 
+msgid "What the field that visitors do not see holds: empty, unless a program filled it in."
+msgstr "Ό,τι έχει το πεδίο που δεν βλέπουν οι επισκέπτες: κενό, εκτός αν το συμπλήρωσε κάποιο πρόγραμμα."
+
 msgid "What the file does not say"
 msgstr "Όσα δεν λέει το αρχείο"
+
+msgid "What the form's first email field holds."
+msgstr "Ό,τι γράφτηκε στο πρώτο πεδίο email της φόρμας."
 
 msgid "What the gift cards settle of the total; they are payment, applied last."
 msgstr "Το μέρος του συνόλου που εξοφλούν οι δωροκάρτες· είναι πληρωμή και εφαρμόζονται τελευταίες."
@@ -24515,6 +24687,9 @@ msgstr "Ό,τι δεν περιέχει η γραμμή της οδού: δια�
 #, python-format
 msgid "What the undo would change is being worked out: %(done)s products so far. No product changes."
 msgstr "Υπολογίζεται τι θα άλλαζε η αναίρεση: %(done)s προϊόντα ως τώρα. Κανένα προϊόν δεν αλλάζει."
+
+msgid "What the visitor was told the answers are for."
+msgstr "Ο σκοπός των απαντήσεων, όπως τον διάβασε ο επισκέπτης."
 
 msgid "What the voucher is (made in the ACS portal, handled at an ACS store, ...). Kept on the voucher."
 msgstr "Τι είναι το voucher (δημιουργήθηκε στην πύλη της ACS, διευθετήθηκε σε κατάστημα ACS, ...). Φυλάσσεται στο voucher."
@@ -24765,6 +24940,9 @@ msgstr "Πού εμφανίζεται η λωρίδα· καθορίζει τη 
 
 msgid "Where the subscription was made."
 msgstr "Πού έγινε η εγγραφή."
+
+msgid "Where the visitor was, as their browser said."
+msgstr "Η σελίδα όπου βρισκόταν ο επισκέπτης, όπως τη δήλωσε ο browser του."
 
 msgid "Where things are used"
 msgstr "Πού χρησιμοποιούνται"
@@ -25175,6 +25353,9 @@ msgstr "Γράψτε ποσότητα μεγαλύτερη από το μηδέ�
 msgid "Write a review"
 msgstr "Γράψτε κριτική"
 
+msgid "Write a text."
+msgstr "Γράψτε ένα κείμενο."
+
 msgid "Write a whole number."
 msgstr "Γράψτε έναν ακέραιο αριθμό."
 
@@ -25183,6 +25364,18 @@ msgstr "Γράψτε μια απάντηση."
 
 msgid "Write and edit blog posts; a change customers would see waits until you confirm it in the store admin"
 msgstr "Σύνταξη και επεξεργασία άρθρων του blog· μια αλλαγή που θα έβλεπαν οι πελάτες περιμένει μέχρι να την επιβεβαιώσετε στο διαχειριστικό του καταστήματος"
+
+#, python-format
+msgid "Write at least %(count)d character."
+msgid_plural "Write at least %(count)d characters."
+msgstr[0] "Γράψτε τουλάχιστον %(count)d χαρακτήρα."
+msgstr[1] "Γράψτε τουλάχιστον %(count)d χαρακτήρες."
+
+#, python-format
+msgid "Write at most %(count)d character."
+msgid_plural "Write at most %(count)d characters."
+msgstr[0] "Γράψτε το πολύ %(count)d χαρακτήρα."
+msgstr[1] "Γράψτε το πολύ %(count)d χαρακτήρες."
 
 msgid "Write each attribute as Colour: Red | Blue."
 msgstr "Γράψτε κάθε χαρακτηριστικό όπως Χρώμα: Κόκκινο | Μπλε."
@@ -25931,6 +26124,9 @@ msgstr "Ο ταχυδρομικός κώδικας είναι υποχρεωτι
 
 msgid "[Test]"
 msgstr "[Δοκιμή]"
+
+msgid "[{id, type, label, value}], in the order of the form"
+msgstr "[{id, type, label, value}], με τη σειρά της φόρμας"
 
 #, python-brace-format
 msgid "[{site}] A gift card did not reach its recipient"
@@ -27819,9 +28015,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "PAYMENT FAILED"
 #~ msgstr "Η ΠΛΗΡΩΜΗ ΑΠΕΤΥΧΕ"
-
-#~ msgid "Page Hero"
-#~ msgstr "Κεντρική ενότητα σελίδας"
 
 #~ msgid "Page Layout"
 #~ msgstr "Διάταξη σελίδας"

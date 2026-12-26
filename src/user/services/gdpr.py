@@ -49,6 +49,7 @@ from cart.models.cart import Cart
 from cart.models.checkout_visit import (
     ReminderConsentModel,
 )
+from forms.privacy import erase_answers, export_answers
 from giftcard.privacy import (
     erase_gift_cards,
     export_issued_cards,
@@ -501,6 +502,7 @@ def compile_user_data(user) -> dict[str, Any]:
         ),
         "product_alerts": product_alerts,
         "contact_messages": contact_messages,
+        "form_answers": export_answers(user, verified_emails(user)),
         "loyalty": loyalty,
         "search_history": search_history,
         "cart": cart,
@@ -813,6 +815,10 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # ``contact.signals.delete_attachment_file`` has their bytes removed once
     # this commits.
     counts["contact_messages"] = subject_contact_messages(user).delete()[0]
+
+    # The answers to the forms of the store's pages: the account's own, which
+    # a plain delete of it only unlinks, and those with a verified address.
+    counts["form_answers"] = erase_answers(user, verified_emails(user))
 
     # The account's own subscriptions cascade with the user row; guest
     # newsletter rows made with one of its verified addresses do not,

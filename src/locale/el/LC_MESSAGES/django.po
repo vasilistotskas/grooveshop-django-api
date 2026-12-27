@@ -1324,6 +1324,9 @@ msgstr "Ένα κουπόνι που δείχνει δεν ισχύει πια"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "Μια προσφορά με κουπόνι χρειάζεται ενεργό κωδικό πριν ενεργοποιηθεί."
 
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "Αυτά τα χρήματα τα εισέπραξε courier, οπότε ο πελάτης μπορεί να κράτησε τα προϊόντα. Αν τα προϊόντα γύρισαν σε εσάς, επιστρέψτε τα χρήματα από τη σελίδα της παραγγελίας. Αν τα κράτησε ο πελάτης, μην τα επιστρέψετε: πλήρωσε για όσα έχει. Το ιστορικό της παραγγελίας λέει τι κάνετε τότε."
+
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "Ένα πιστωτικό παραστατικό χωρίς ημερομηνία επιστροφής αναιρεί κάτι που αυτή η αναφορά δεν μέτρησε ποτέ, όπως μια παραγγελία που δεν έφυγε ποτέ από το κατάστημα. Οι παραγγελίες με τιμολόγιο δεν εμφανίζονται: το κατάστημά σας τα εκδίδει εκτός της πλατφόρμας."
 
@@ -19526,6 +19529,9 @@ msgstr "Προτάσεις στο παράθυρο του καλαθιού"
 msgid "Summary"
 msgstr "Σύνοψη"
 
+msgid "Summary changed at"
+msgstr "Αλλαγή σύνοψης στις"
+
 msgid "Super Users"
 msgstr "Υπερχρήστες"
 
@@ -19822,8 +19828,8 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια δημοσίευση σελίδων που είχε προγραμματιστεί για κάποια ώρα δεν μπόρεσε να γίνει, με τις σελίδες και τους λόγους."
 
-msgid "Tells the store's staff that a payment arrived for an order that had already closed, so the customer must be refunded."
-msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έφτασε πληρωμή για παραγγελία που είχε ήδη κλείσει, οπότε πρέπει να επιστραφούν τα χρήματα στον πελάτη."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έφτασε πληρωμή για παραγγελία που είχε ήδη κλείσει: επιστρέφεται στον πελάτη, εκτός αν την εισέπραξε courier και ο πελάτης κράτησε τα προϊόντα."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια πληρωμή αμφισβητήθηκε."
@@ -25164,6 +25170,9 @@ msgstr "Πότε θα ρωτηθεί ξανά η ACS για αυτή την απ
 
 msgid "When ACS was last asked about this shipment."
 msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυτή την αποστολή."
+
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "Πότε η σύνοψη παρακολούθησης της ACS είπε τελευταία φορά κάτι νέο για το δέμα, με ή χωρίς νέο συμβάν."
 
 msgid "When YouTube last answered about the video."
 msgstr "Πότε απάντησε τελευταία φορά το YouTube για το βίντεο."

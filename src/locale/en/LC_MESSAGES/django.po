@@ -1318,6 +1318,9 @@ msgstr "A coupon it shows can no longer be used"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "A coupon promotion needs an active code before it is switched on."
 
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 
@@ -19521,6 +19524,9 @@ msgstr "Suggestions in the cart panel"
 msgid "Summary"
 msgstr "Summary"
 
+msgid "Summary changed at"
+msgstr "Summary changed at"
+
 msgid "Super Users"
 msgstr "Super Users"
 
@@ -19817,8 +19823,8 @@ msgstr "Tells the store's staff that a dispute closed against it."
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 
-msgid "Tells the store's staff that a payment arrived for an order that had already closed, so the customer must be refunded."
-msgstr "Tells the store's staff that a payment arrived for an order that had already closed, so the customer must be refunded."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Tells the store's staff that a payment was disputed."
@@ -25159,6 +25165,9 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
+
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "When ACS's tracking summary last said something new of the parcel, with or without a new event."
 
 msgid "When YouTube last answered about the video."
 msgstr "When YouTube last answered about the video."

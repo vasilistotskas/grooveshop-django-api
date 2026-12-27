@@ -89,6 +89,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             answer,
             OrderStatus.SHIPPED,
             _("Order %(order_id)s marked as shipped"),
+            question=bulk_question.SHIP,
         )
 
     @action(
@@ -139,6 +140,7 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             answer,
             OrderStatus.RETURNED,
             _("Order %(order_id)s marked as returned"),
+            question=bulk_question.RETURN,
         )
 
     @action(
@@ -163,11 +165,14 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             answer,
             OrderStatus.REFUNDED,
             _("Order %(order_id)s marked as refunded"),
+            question=bulk_question.REFUND,
         )
 
     def _bulk_update_status(
-        self, request, orders, target_status, success_message
+        self, request, orders, target_status, success_message, *, question=None
     ):
+        """*question*: the one staff answered before this change, for a change
+        that asks one."""
         # No outer ``transaction.atomic``: ``update_order_status`` is atomic
         # per row, so a batch-wide rollback would undo successful updates
         # just because one selected row is in a terminal/invalid state.
@@ -182,8 +187,10 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
                     # The order as it is now, not as the list read it.
                     locked = Order.objects.select_for_update().get(pk=order.pk)
                     refusal = why_not_sent(locked)
-                    if refusal is None and target_status == OrderStatus.SHIPPED:
-                        refusal = bulk_question.unnamed_request(request, locked)
+                    if refusal is None and question is not None:
+                        refusal = bulk_question.untold(
+                            request, locked, question
+                        )
                     if refusal is None:
                         OrderLifecycleService.update_order_status(
                             order, target_status

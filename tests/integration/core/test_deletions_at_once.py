@@ -295,8 +295,9 @@ def _the_import(photo: ProductImage) -> None:
 @pytest.mark.parametrize("is_main", [False, True], ids=["", "the-main-one"])
 def test_a_new_photo_beside_the_deletion_of_another(first_lock, is_main):
     product = plain_product()
+    # The main one comes after the one that goes, so both want to write it.
     photos = [
-        ProductImageFactory(product=product, is_main=i == 0) for i in range(3)
+        ProductImageFactory(product=product, is_main=i == 2) for i in range(3)
     ]
     client = APIClient()
     client.force_authenticate(UserAccountFactory(admin=True))
@@ -327,7 +328,7 @@ def test_a_new_photo_beside_the_deletion_of_another(first_lock, is_main):
     left = ProductImage.objects.filter(product=product)
     assert left.count() == 3
     main = left.get(is_main=True)
-    assert (main.pk == photos[0].pk) is not is_main
+    assert (main.pk == photos[2].pk) is not is_main
     assert_no_gap(ProductImage, "product_id")
 
 

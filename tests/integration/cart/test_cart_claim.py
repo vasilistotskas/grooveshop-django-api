@@ -10,22 +10,30 @@ from datetime import timedelta
 from decimal import Decimal
 
 import pytest
+from django.contrib.auth.models import AnonymousUser
 from django.db import transaction
 from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
+from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from cart.agent_token import mint_cart_token
 from cart.factories import CartItemFactory
 from cart.models import Cart, CheckoutVisit
+from cart.serializers.cart import CartSerializer
 from cart.services import CartService
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.inventory.reservations import StockReservations
 from order.models import Order
 from order.models.stock_reservation import StockReservation
+from order.payments.cart_clear import (
+    clear_locked_cart_for_order,
+    lock_cart_for_order_id,
+)
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
@@ -41,6 +49,10 @@ pytestmark = pytest.mark.django_db
 
 URL = reverse("cart-claim")
 DAY = timedelta(days=1)
+LEFT_OUT = (
+    "Some products were left out because your cart can hold up to 1 "
+    "different products."
+)
 
 
 @pytest.fixture(autouse=True)
@@ -103,6 +115,13 @@ def _sign_in(guest: Cart, user) -> None:
         reverse("cart-detail"), headers={"X-Cart-Id": str(guest.uuid)}
     )
     assert response.status_code == status.HTTP_200_OK
+
+
+def _service_of(cart: Cart) -> CartService:
+    """As a guest's request with *cart* has it."""
+    request = RequestFactory().get("/", HTTP_X_CART_ID=str(cart.uuid))
+    request.user = AnonymousUser()
+    return CartService(request)
 
 
 def _claim_signed_in(link: Cart, user) -> None:
@@ -528,6 +547,199 @@ class TestTheCodeOfAGuestsMergedCart:
 
 class TestTheSignInMerge:
     """What the claim shares with it (``CartService.merge_carts``)."""
+
+    @pytest.mark.parametrize("claim", [False, True])
+    def test_only_new_products_that_fit_join_the_cart(self, settings, claim):
+        settings.CART_MAX_LINES = 2
+        user = UserAccountFactory()
+        shared, first, extra = _product(), _product(), _product()
+        own = _cart((shared, 2), user=user)
+        guest = _cart((first, 1), (extra, 3), (shared, 1))
+        order = _waiting_order(guest, extra, 1)
+        StockReservations.reserve_stock(
+            product_id=extra.id,
+            quantity=1,
+            session_id=str(guest.uuid),
+            user_id=None,
+        )
+        client = APIClient()
+        client.force_authenticate(user)
+        if claim:
+            response = client.post(
+                URL,
+                {"uuid": str(guest.uuid)},
+                format="json",
+                HTTP_ACCEPT_LANGUAGE="en",
+            )
+        else:
+            response = client.get(
+                reverse("cart-detail"),
+                HTTP_X_CART_ID=str(guest.uuid),
+                HTTP_ACCEPT_LANGUAGE="en",
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        assert _lines(own) == {shared.id: 3, first.id: 1}
+        body = response.json()
+        cart = body["cart"] if claim else body
+        assert cart["mergeWarning"] == LEFT_OUT.replace("1", "2")
+        assert not Cart.objects.filter(pk=guest.pk).exists()
+        order.refresh_from_db()
+        assert order.metadata["cart_snapshot"] == {
+            "cart_uuid": str(own.uuid),
+            "units_brought": {},
+        }
+        assert StockReservation.objects.get(product=extra).consumed is True
+
+    @pytest.fixture
+    def left_out(self, settings):
+        """A signed-in shopper with a full cart, and a guest's cart of theirs
+        that brings one product more."""
+        settings.CART_MAX_LINES = 1
+        user = UserAccountFactory(num_addresses=0)
+        own, extra = _cart((_product(), 1), user=user), _product()
+        guest = _cart((extra, 2))
+        client = APIClient(headers={"Accept-Language": "en"})
+        client.force_authenticate(user)
+        return client, own, guest
+
+    def _warning(self, client, **headers) -> str | None:
+        response = client.get(reverse("cart-detail"), **headers)
+        assert response.status_code == status.HTTP_200_OK
+        return response.json()["mergeWarning"]
+
+    @pytest.mark.parametrize(
+        ("method", "url", "answers"),
+        [
+            ("post", reverse("cart-quote"), {200}),
+            ("get", reverse("cart-coupons"), {200}),
+            ("get", reverse("cart-item-list"), {200}),
+            ("get", reverse("shipping-cart"), {200}),
+            ("post", reverse("cart-item-list"), {400}),
+        ],
+        ids=["quote", "coupons", "lines", "delivery", "refused-add"],
+    )
+    def test_a_join_whose_answer_has_no_cart_is_told_by_the_next(
+        self, left_out, method, url, answers
+    ):
+        client, _own, guest = left_out
+
+        response = getattr(client, method)(
+            url, {}, format="json", HTTP_X_CART_ID=str(guest.uuid)
+        )
+
+        assert response.status_code in answers
+        assert not Cart.objects.filter(pk=guest.pk).exists()
+        assert self._warning(client) == LEFT_OUT
+        assert self._warning(client) is None
+
+    def test_it_is_told_in_the_language_of_the_answer(self, left_out):
+        client, _own, guest = left_out
+        client.get(
+            reverse("cart-item-list"),
+            HTTP_X_CART_ID=str(guest.uuid),
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+
+        assert self._warning(client, HTTP_ACCEPT_LANGUAGE="el") == (
+            "Ορισμένα προϊόντα δεν προστέθηκαν γιατί το καλάθι σας χωράει "
+            "έως 1 διαφορετικά προϊόντα."
+        )
+
+    def test_a_changed_line_tells_it_with_the_cart_it_answers(self, left_out):
+        client, own, guest = left_out
+        client.get(reverse("cart-item-list"), HTTP_X_CART_ID=str(guest.uuid))
+
+        response = client.patch(
+            reverse("cart-item-detail", args=[own.items.get().pk]),
+            {"quantity": 2},
+            format="json",
+        )
+
+        assert response.json()["cart"]["mergeWarning"] == LEFT_OUT
+        assert self._warning(client) is None
+
+    def test_a_claim_made_again_does_not_tell_it_again(self, left_out):
+        client, own, guest = left_out
+        answers = [
+            client.post(
+                URL,
+                {"uuid": str(guest.uuid)},
+                format="json",
+                HTTP_X_CART_ID=str(own.uuid),
+            ).json()
+            for _time in range(2)
+        ]
+
+        assert [answer["cart"]["mergeWarning"] for answer in answers] == [
+            LEFT_OUT,
+            None,
+        ]
+        assert [answer["merged"] for answer in answers] == [False, False]
+
+    def test_the_assistant_s_read_leaves_it_to_the_shopper(self, left_out):
+        client, own, guest = left_out
+        client.get(reverse("cart-item-list"), HTTP_X_CART_ID=str(guest.uuid))
+        login, _token = get_token_model().objects.create(user=own.user)
+        assistant = APIClient(
+            headers={"X-Cart-Token": mint_cart_token(own, login)}
+        )
+
+        assert self._warning(assistant) is None
+        assert self._warning(client) == LEFT_OUT
+
+    def test_a_cart_joined_again_before_it_is_told_keeps_it(self, settings):
+        """A guest's link left products out, then the guest signed in."""
+        settings.CART_MAX_LINES = 1
+        guest = _cart((_product(), 1))
+        _service_of(guest).merge_carts(_cart((_product(), 1)), guest)
+        user = UserAccountFactory(num_addresses=0)
+        settings.CART_MAX_LINES = 5
+        client = APIClient(headers={"Accept-Language": "en"})
+        client.force_authenticate(user)
+
+        assert self._warning(client, HTTP_X_CART_ID=str(guest.uuid)) == (
+            LEFT_OUT.replace("1", "5")
+        )
+
+    def test_a_staff_list_of_carts_tells_nobody(self, left_out):
+        client, _own, guest = left_out
+        client.get(reverse("cart-item-list"), HTTP_X_CART_ID=str(guest.uuid))
+        shown = CartSerializer(
+            Cart.objects.for_list(),
+            many=True,
+            context={
+                "request": None,
+                "cart_service": _service_of(_cart()),
+            },
+        ).data
+
+        assert {row["merge_warning"] for row in shown} == {None}
+        assert self._warning(client) == LEFT_OUT
+
+    def test_a_payment_after_it_takes_only_what_joined(self, settings):
+        """The guest's unpaid order holds a product that joined the account's
+        cart and one that did not fit, which the account added since."""
+        settings.CART_MAX_LINES = 2
+        user = UserAccountFactory(num_addresses=0)
+        kept, joined, extra = _product(), _product(), _product()
+        own = _cart((kept, 1), user=user)
+        guest = _cart((joined, 2), (extra, 3))
+        order = _waiting_order(guest, joined, 2)
+        order.metadata["checkout_fingerprint"]["lines"][str(extra.pk)] = 3
+        order.save(update_fields=["metadata"])
+        _sign_in(guest, user)
+        assert _lines(own) == {kept.id: 1, joined.id: 2}
+        settings.CART_MAX_LINES = 5
+        CartItemFactory(cart=own, product=extra, quantity=3)
+
+        # As the settlement of its payment does.
+        with transaction.atomic():
+            cart = lock_cart_for_order_id(order.pk)
+            order.refresh_from_db()
+            clear_locked_cart_for_order(order, cart)
+
+        assert _lines(own) == {kept.id: 1, extra.id: 3}
 
     def test_an_order_that_moves_lifts_the_stock_cap_once(self):
         """2 left, and 2 more out of the stock for the guest's unpaid

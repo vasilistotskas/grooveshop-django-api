@@ -1,5 +1,7 @@
 from datetime import timedelta
 
+from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db import transaction
 from django.db.models import (
@@ -39,6 +41,7 @@ from admin.filters import (
     AnnotatedRangeFilter,
     NumberRangeFilter,
 )
+from cart.limits import CartLineLimit, has_room
 from cart.managers.cart import abandoned_cutoff, abandoned_hours
 from cart.models import Cart, CartAttribution, CartItem
 from order.managers.order import awaiting_online_payment_q
@@ -405,8 +408,27 @@ class CartAdmin(BaseModelAdmin):
         }
 
 
+class CartItemForm(forms.ModelForm):
+    def clean_cart(self):
+        # The admin holds the transaction through save. A change to a
+        # line already in this cart needs no extra place.
+        cart = self.cleaned_data["cart"]
+        if not cart.lock_row():
+            raise forms.ValidationError(
+                _("Cart not found"), code="cart_not_found"
+            )
+        if self.instance.cart_id != cart.pk and not has_room(cart):
+            raise forms.ValidationError(
+                _("A cart can hold up to %(limit)s different products."),
+                code=CartLineLimit.default_code,
+                params={"limit": settings.CART_MAX_LINES},
+            )
+        return cart
+
+
 @admin.register(CartItem)
 class CartItemAdmin(BaseModelAdmin):
+    form = CartItemForm
     date_hierarchy = "created_at"
 
     list_display = (

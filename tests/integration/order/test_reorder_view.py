@@ -10,6 +10,7 @@ BOTH lists with reason ``partial``.
 
 from __future__ import annotations
 
+import json
 from decimal import Decimal
 
 import pytest
@@ -90,6 +91,42 @@ class TestReorderAccess:
 
 
 class TestReorderToCart:
+    @pytest.mark.parametrize(
+        "path", ["/api/v1/cart/item", "/api/v1/order/{id}/reorder"]
+    )
+    def test_the_refusal_of_a_full_cart_has_a_body_of_its_own(
+        self, openapi_schema, path
+    ):
+        """So a client that is generated knows ``limit``."""
+        declared = json.dumps(
+            openapi_schema["paths"][path]["post"]["responses"]["400"]
+        )
+
+        assert "#/components/schemas/CartLineLimitError" in declared
+        body = openapi_schema["components"]["schemas"]["CartLineLimitError"]
+        assert body["properties"]["limit"]["type"] == "integer"
+        assert set(body["required"]) == {"code", "detail", "limit"}
+
+    def test_overflow_refuses_the_whole_reorder(self, settings):
+        settings.CART_MAX_LINES = 2
+        user = UserAccountFactory()
+        cart = Cart.objects.create(user=user)
+        own, first, extra = ProductFactory.create_batch(3, stock=5, active=True)
+        CartItem.objects.create(cart=cart, product=own, quantity=1)
+        order = _order_with(user, (first, 1), (extra, 1))
+
+        response = _client(user).post(_url(order), HTTP_ACCEPT_LANGUAGE="el")
+
+        assert response.status_code == 400
+        assert response.json() == {
+            "code": "cart_line_limit",
+            "limit": 2,
+            "detail": "Το καλάθι σας χωράει έως 2 διαφορετικά προϊόντα.",
+        }
+        assert list(cart.items.values_list("product_id", "quantity")) == [
+            (own.id, 1)
+        ]
+
     def test_every_line_in_stock_is_added_to_the_users_cart(self):
         user = UserAccountFactory()
         first = ProductFactory(stock=10, active=True)

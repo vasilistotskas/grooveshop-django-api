@@ -332,7 +332,26 @@ class BaseModelAdmin(
         )
 
 
-class BaseTranslatableAdmin(TranslatableAdmin, BaseModelAdmin):
+class TranslatableAdminMixin(TranslatableAdmin):
+    """Project-wide ``parler.admin.TranslatableAdmin`` behaviour.
+
+    Extended by ``BaseTranslatableAdmin`` and directly by ``ProductAdmin``
+    (which places ``SimpleHistoryAdmin`` between parler and
+    ``BaseModelAdmin``).
+    """
+
+    def get_language_tabs(
+        self, request, obj, available_languages, css_class=None
+    ):
+        tabs = super().get_language_tabs(
+            request, obj, available_languages, css_class=css_class
+        )
+        if tabs.allow_deletion and not self.has_delete_permission(request, obj):
+            tabs.allow_deletion = False
+        return tabs
+
+
+class BaseTranslatableAdmin(TranslatableAdminMixin, BaseModelAdmin):
     """Canonical base for django-parler translated admins.
 
     MRO puts parler FIRST: parler owns the view/URL/form machinery

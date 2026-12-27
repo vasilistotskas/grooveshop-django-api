@@ -1,0 +1,515 @@
+"""``manage.py start_offer_periods``: since when each promotion that runs as
+``OfferPeriod`` arrives is offered as it is, as far as the store's own rows
+prove it."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from io import StringIO
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from django.contrib.admin.models import CHANGE, LogEntry
+from django.contrib.contenttypes.models import ContentType
+from django.core.cache import cache
+from django.core.management import CommandError, call_command
+from django.db import connection
+from djmoney.money import Money
+from extra_settings.models import Setting
+
+from core.db import serving_migrations
+from core.models import SweepCursor
+from order.enum.status import OrderStatus, PaymentStatus
+from order.factories.order import OrderFactory
+from order.models.order import Order
+from product.factories import ProductFactory
+from product.factories.category import ProductCategoryFactory
+from product.models import ProductCategory, ProductOfferSpell
+from product.models.product import Product
+from product.tasks import reevaluate_price_episodes
+from promotion import first_offer_periods
+from promotion.engine.evaluation import PromotionEngine
+from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.factories.promotion import (
+    PromotionCodeFactory,
+    PromotionFactory,
+)
+from promotion.models import (
+    OfferPeriod,
+    Promotion,
+    PromotionCode,
+    PromotionRedemption,
+)
+from tenant.models import DeferredDispatch
+from tests.utils.staff import store_tenant
+from user.factories.account import UserAccountFactory
+from vat.models import Vat
+
+pytestmark = pytest.mark.django_db
+
+OPENED = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
+
+
+class Shop:
+    """A product at 12.40 in a store whose promotions are on for 60 days."""
+
+    def __init__(self) -> None:
+        self.now = OPENED
+
+    def opens(self) -> None:
+        self.category = ProductCategoryFactory()
+        self.pk = ProductFactory(
+            active=True,
+            category=self.category,
+            vat=Vat.objects.get_or_create(value=Decimal(24))[0],
+            price=Decimal("10.00"),
+            discount_percent=Decimal(0),
+            stock=5,
+            num_images=0,
+            num_reviews=0,
+        ).pk
+        self.switches_promotions()
+        self.passes(days=60)
+
+    def passes(self, **time: int) -> datetime:
+        self.now += timedelta(**time)
+        return self.now
+
+    def switches_promotions(self) -> None:
+        """Staff save the store's switch in the admin."""
+        setting, _made = Setting.objects.get_or_create(
+            name="PROMOTIONS_ENABLED",
+            defaults={"value_type": Setting.TYPE_BOOL, "value_bool": True},
+        )
+        LogEntry.objects.create(
+            user=UserAccountFactory(num_addresses=0),
+            content_type=ContentType.objects.get_for_model(Setting),
+            object_id=str(setting.pk),
+            object_repr=setting.name,
+            action_flag=CHANGE,
+            action_time=self.now,
+        )
+
+    def order(self, code: PromotionCode) -> Order:
+        """An order made now that used *code*."""
+        order = OrderFactory(
+            status=OrderStatus.PENDING, payment_status=PaymentStatus.PENDING
+        )
+        PromotionRedemption.objects.create(
+            promotion=code.promotion,
+            code=code,
+            order=order,
+            amount=Money(1, "EUR"),
+        )
+        return order
+
+    def code(self, **fields: Any) -> Promotion:
+        """The code 20% off the whole order."""
+        promotion = PromotionFactory(
+            **{
+                "trigger": PromotionTrigger.CODE,
+                "target_scope": TargetScope.ORDER,
+                "benefit_type": BenefitType.PERCENTAGE,
+                "benefit_value": Decimal(20),
+                **fields,
+            }
+        )
+        PromotionCodeFactory(promotion=promotion)
+        return promotion
+
+    def moves(self, category: ProductCategory, parent: ProductCategory) -> None:
+        category = ProductCategory.objects.get(pk=category.pk)
+        category.parent = ProductCategory.objects.get(pk=parent.pk)
+        category.save()
+
+
+@pytest.fixture(autouse=True)
+def promotions_on(monkeypatch):
+    original = Setting.get.__func__
+
+    def _get(cls, key, default=None):
+        if key == "PROMOTIONS_ENABLED":
+            return True
+        return original(cls, key, default)
+
+    monkeypatch.setattr(Setting, "get", classmethod(_get))
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture
+def shop():
+    shop = Shop()
+    with patch("django.utils.timezone.now", side_effect=lambda: shop.now):
+        shop.opens()
+        yield shop
+
+
+def _run() -> str:
+    out = StringIO()
+    # The suite's own schema is the public one.
+    with patch(
+        "promotion.management.commands.start_offer_periods.Command"
+        ".require_tenant_scope",
+        False,
+    ):
+        call_command("start_offer_periods", stdout=out)
+    return out.getvalue()
+
+
+def _rows() -> list[tuple[int, datetime, datetime | None]]:
+    return list(
+        OfferPeriod.objects.order_by("promotion_id", "valid_from").values_list(
+            "promotion_id", "valid_from", "valid_to"
+        )
+    )
+
+
+def _dated(promotion: Promotion, since: datetime) -> str:
+    return (
+        f"promotion {promotion.pk}: since {since:%Y-%m-%d %H:%M} UTC\n"
+        "1 promotions dated, 0 not\n"
+    )
+
+
+def _not_dated(promotion: Promotion, why: str) -> str:
+    return (
+        f"promotion {promotion.pk}: since this release, not dated: {why}\n"
+        "0 promotions dated, 1 not\n"
+    )
+
+
+SWITCH = "nothing says since when promotions are on"
+USES = "its uses reached a limit once, and may have been given back since"
+SAVED = "it was changed during this step"
+
+
+class TestSinceWhen:
+    def test_the_promotion_was_last_saved(self, shop):
+        promotion = shop.code()
+        saved = shop.passes(days=4)
+        promotion.benefit_value = Decimal(10)
+        promotion.save()
+        shop.passes(days=50)
+
+        assert _run() == _dated(promotion, saved)
+        assert _rows() == [(promotion.pk, saved, None)]
+        assert OfferPeriod.objects.get().terms["benefit_value"] == "10.00"
+
+    def test_one_of_its_lists_last_changed(self, shop):
+        promotion = shop.code(target_scope=TargetScope.PRODUCTS)
+        added = shop.passes(days=6)
+        promotion.products.add(shop.pk)
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, added)
+        assert _rows() == [(promotion.pk, added, None)]
+
+    def test_its_code_was_last_saved(self, shop):
+        promotion = shop.code()
+        saved = shop.passes(days=4)
+        promotion.codes.get().save()
+        shop.passes(days=6)
+
+        assert _run() == _dated(promotion, saved)
+
+    def test_the_first_of_its_codes_was_published(self, shop):
+        """Everybody could use one of them all along."""
+        promotion = shop.code()
+        first = shop.passes(days=2)
+        promotion.codes.get().save()
+        shop.passes(days=4)
+        PromotionCodeFactory(promotion=promotion)
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, first)
+
+    def test_a_code_that_is_not_published_does_not_count(self, shop):
+        promotion = shop.code()
+        promotion.codes.update(is_active=False)
+        published = shop.passes(days=4)
+        PromotionCodeFactory(promotion=promotion)
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, published)
+
+    def test_a_code_an_automatic_one_was_left_with_does_not_count(self, shop):
+        began = shop.now
+        promotion = PromotionFactory(
+            trigger=PromotionTrigger.AUTOMATIC,
+            target_scope=TargetScope.ORDER,
+            benefit_type=BenefitType.PERCENTAGE,
+            benefit_value=Decimal(5),
+        )
+        shop.passes(days=9)
+        PromotionCodeFactory(promotion=promotion)
+        shop.passes(days=1)
+
+        assert _run() == _dated(promotion, began)
+
+    def test_the_switch_was_last_saved(self, shop):
+        promotion = shop.code()
+        on = shop.passes(days=6)
+        shop.switches_promotions()
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, on)
+
+    def test_one_that_starts_later_has_its_terms(self, shop):
+        """Its window is a part of them."""
+        made = shop.now
+        promotion = shop.code(starts_at=shop.now + timedelta(days=90))
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, made)
+
+    def test_one_that_is_over_has_no_row(self, shop):
+        shop.code(ends_at=shop.now + timedelta(days=5))
+        shop.passes(days=10)
+
+        assert _run() == "0 promotions dated, 0 not\n"
+        assert _rows() == []
+
+
+class TestTheCategoryTree:
+    @pytest.fixture
+    def parent(self, shop) -> ProductCategory:
+        return ProductCategoryFactory()
+
+    def test_a_category_moved_under_it_counts_from_then(self, shop, parent):
+        promotion = shop.code(target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([parent])
+        moved = shop.passes(days=6)
+        shop.moves(shop.category, parent)
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, moved)
+
+    def test_one_above_it_counts_too(self, shop, parent):
+        shop.moves(shop.category, parent)
+        promotion = shop.code(target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([shop.category])
+        moved = shop.passes(days=6)
+        shop.moves(parent, ProductCategoryFactory())
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, moved)
+
+    def test_one_it_does_not_cover_does_not_count(self, shop, parent):
+        began = shop.now
+        promotion = shop.code(target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([shop.category])
+        shop.passes(days=6)
+        shop.moves(parent, ProductCategoryFactory())
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, began)
+
+    def test_with_one_it_leaves_out_any_counts(self, shop, parent):
+        """Moved out of the one left out, it is offered from then."""
+        shop.moves(shop.category, parent)
+        promotion = shop.code()
+        promotion.excluded_categories.set([parent])
+        moved = shop.passes(days=6)
+        shop.moves(shop.category, ProductCategoryFactory())
+        shop.passes(days=4)
+
+        assert _run() == _dated(promotion, moved)
+
+
+class TestNoDate:
+    def test_when_nothing_says_that_promotions_were_on(self, shop):
+        promotion = shop.code()
+        shop.passes(days=10)
+        LogEntry.objects.all().delete()
+
+        assert _run() == _not_dated(promotion, SWITCH)
+        assert _rows() == [(promotion.pk, shop.now, None)]
+
+    @pytest.mark.parametrize("limited", ["code", "promotion"])
+    def test_when_its_uses_reached_a_limit_and_came_back(self, shop, limited):
+        code = self._limited(shop, limited)
+        shop.order(code)
+        Order.objects.filter(pk=shop.order(code).pk).update(
+            status=OrderStatus.CANCELED,
+            payment_status=PaymentStatus.CANCELED,
+            status_updated_at=shop.now,
+        )
+        shop.passes(days=5)
+
+        assert _run() == _not_dated(code.promotion, USES)
+        assert _rows() == [(code.promotion_id, shop.now, None)]
+
+    @pytest.mark.parametrize("limited", ["code", "promotion"])
+    def test_but_not_when_they_never_reached_it(self, shop, limited):
+        code = self._limited(shop, limited)
+        shop.order(code)
+        shop.passes(days=5)
+
+        assert _run() == _dated(code.promotion, OPENED + timedelta(days=60))
+
+    def test_when_it_is_changed_while_the_step_runs(self, shop):
+        """The change commits between its row and its dates."""
+        promotion = shop.code()
+        step = shop.passes(days=10)
+
+        def record() -> set[int]:
+            noted = original()
+            shop.passes(seconds=1)
+            Promotion.objects.filter(pk=promotion.pk).update(
+                updated_at=shop.now
+            )
+            return noted
+
+        original = first_offer_periods.record_offer_periods
+        with patch.object(first_offer_periods, "record_offer_periods", record):
+            out = _run()
+
+        assert out == _not_dated(promotion, SAVED)
+        assert _rows() == [(promotion.pk, step, None)]
+
+    def _limited(self, shop, limited: str) -> PromotionCode:
+        """Used after 35 days; its limit is as old as itself."""
+        code = shop.code().codes.get()
+        if limited == "code":
+            PromotionCode.objects.filter(pk=code.pk).update(usage_limit=2)
+        else:
+            Promotion.objects.filter(pk=code.promotion_id).update(
+                usage_limit_total=2
+            )
+        shop.passes(days=35)
+        return code
+
+
+def test_while_promotions_are_off_nothing_runs(shop, monkeypatch):
+    shop.code()
+    monkeypatch.setattr(PromotionEngine, "is_enabled", lambda: False)
+
+    assert _run() == "0 promotions dated, 0 not\n"
+    assert _rows() == []
+
+
+def test_a_deploy_after_one_that_stopped_begins_the_rows_anew(shop):
+    """The release before keeps none: this one went off and came back on."""
+    promotion = shop.code()
+    shop.passes(days=10)
+    _run()
+    with patch("promotion.offer_sync.record_offer_periods"):
+        shop.passes(hours=1)
+        promotion.is_active = False
+        promotion.save()
+        back = shop.passes(hours=1)
+        promotion.is_active = True
+        promotion.save()
+    shop.passes(hours=1)
+
+    assert _run() == _dated(promotion, back)
+    assert _rows() == [(promotion.pk, back, None)]
+
+
+@pytest.mark.parametrize(
+    "write",
+    [serving_migrations.write_record, serving_migrations.write_unconfirmed],
+)
+def test_once_a_release_that_keeps_the_rows_may_have_served_it_does_nothing(
+    shop, write
+):
+    promotion = shop.code()
+    DeferredDispatch.objects.all().delete()
+    noted = _rows()
+    shop.passes(days=10)
+    promotion.name = "Another name"
+    promotion.save()
+    write(connection, frozenset({("promotion", "0012_offer_period")}))
+
+    out = _run()
+
+    assert out == (
+        "A release that keeps what promotions offered has served: nothing to "
+        "start.\n"
+    )
+    assert _rows() == noted
+    assert not DeferredDispatch.objects.exists()
+
+
+def test_the_release_before_does_not_count_as_one(shop):
+    promotion = shop.code()
+    began = shop.now
+    shop.passes(days=10)
+    serving_migrations.write_record(
+        connection, frozenset({("promotion", "0011_price_run")})
+    )
+
+    assert _run() == _dated(promotion, began)
+
+
+def test_a_date_works_out_no_price_of_the_past(shop):
+    """What everybody paid then is the price records' to say."""
+    shop.code()
+    shop.passes(days=10)
+    # No run of a release that keeps the rows has been over the products.
+    SweepCursor.objects.all().delete()
+    ProductOfferSpell.objects.all().delete()
+    _run()
+    shop.passes(minutes=15)
+
+    reevaluate_price_episodes()
+
+    assert list(
+        ProductOfferSpell.objects.values_list("valid_from", "valid_to")
+    ) == [(shop.now, None)]
+
+
+class TestThePriceRun:
+    """Each deploy queues it, so the one that goes live has it."""
+
+    @pytest.fixture(autouse=True)
+    def none_waits(self, shop):
+        DeferredDispatch.objects.all().delete()
+
+    def test_one_waits_for_the_last_try_of_the_deploy(self, shop):
+        _run()
+        shop.passes(minutes=5)
+
+        _run()
+
+        [row] = DeferredDispatch.objects.all()
+        assert row.task_name == reevaluate_price_episodes.name
+        assert (row.args, row.kwargs, row.options) == ([], {}, {})
+        assert row.headers == {"_schema_name": connection.schema_name}
+        assert row.schema_name == connection.schema_name
+        assert row.next_attempt_at == shop.now + timedelta(minutes=15)
+
+    def test_a_store_with_no_products_gets_none(self, shop):
+        Product._base_manager.filter(pk=shop.pk).delete()
+
+        _run()
+
+        assert not DeferredDispatch.objects.exists()
+
+
+def test_one_store_that_fails_does_not_stop_the_others():
+    first, second = store_tenant("offers_first"), store_tenant("offers_second")
+    seen: list[str] = []
+
+    def run() -> first_offer_periods.FirstPeriods:
+        seen.append(connection.schema_name)
+        if connection.schema_name == first.schema_name:
+            raise ValueError("no such row")
+        return first_offer_periods.FirstPeriods()
+
+    command = "promotion.management.commands.start_offer_periods"
+    with (
+        patch(f"{command}.start_offer_periods", side_effect=run),
+        patch(f"{command}.queue_price_run"),
+        pytest.raises(
+            CommandError,
+            match=r"^Not started for offers_first: ValueError\('no such row'\)$",
+        ),
+    ):
+        call_command("start_offer_periods", all_tenants=True, stdout=StringIO())
+
+    assert {first.schema_name, second.schema_name} <= set(seen)

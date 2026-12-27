@@ -66,8 +66,8 @@ STEPS = (
         advice="Run manage.py backfill_recommendation_slots again",
     ),
     Step(
-        "backfill_offered_prices",
-        "offers from before their record",
+        "start_offer_periods",
+        "since when each promotion runs",
         {"all_tenants": True},
     ),
     Step("mark_migrations_may_serve", "this release may serve from here on"),

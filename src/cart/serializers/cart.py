@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -8,7 +10,11 @@ from rest_framework import serializers
 
 from b2b.services import B2BPricingService, B2BService
 from cart.models import Cart
-from cart.serializers.item import CartItemSerializer, replaceable_orders
+from cart.serializers.item import (
+    CartItemSerializer,
+    replaceable_orders,
+    units_for,
+)
 from cart.services import CartService
 from country import address as address_rules
 from order.checkout.quote_types import threshold_value
@@ -39,6 +45,17 @@ class CartWriteSerializer(serializers.ModelSerializer[Cart]):
         # be client-writable, or an anonymous caller could attach a guest
         # cart to any account via update (mass-assignment IDOR).
         read_only_fields = ("user",)
+
+
+class CartsSerializer(serializers.ListSerializer):
+    """Several carts, the units of whose lines are read together."""
+
+    def to_representation(self, data: Any) -> list[Any]:
+        carts = list(data)
+        units_for(
+            self.context, (line for cart in carts for line in cart.items.all())
+        )
+        return super().to_representation(carts)
 
 
 class CartSerializer(serializers.ModelSerializer[Cart]):
@@ -578,6 +595,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
 
     class Meta:
         model = Cart
+        list_serializer_class = CartsSerializer
         fields = (
             "id",
             "user",

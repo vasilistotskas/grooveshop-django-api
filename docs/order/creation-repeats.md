@@ -193,11 +193,12 @@ and says which file holds each § number used here.
     too), and the reserve holds what is free, up to the line's quantity. A
     resume releases the hold.
   - **What a line of the cart can have** is one rule,
-    `StockReservations.units_for_cart`: the free units (the stock without what
-    other carts hold) and, for a line they do not cover, those of the
-    replaceable orders; none of a product that is not sold. The cart check
-    judges by it, and so does the cart's own quantity check (`CartLines`,
-    `src/cart/lines.py`), so a line can go up to the stock and those units, and
+    `StockReservations.units_for_carts`: the free units (the stock without what
+    other carts hold, below zero when they hold more than there is) and, for a
+    line they do not cover, those of the replaceable orders; none of a product
+    that is not sold. The cart check judges by it, and so do the lines a
+    reminder offers back (`offered_lines`, `src/cart/checkout_reminder.py`) and
+    the cart's own quantity check (`CartLines`, `src/cart/lines.py`), so a line can go up to the stock and those units, and
     lowering one is never refused for stock (#1212). Each line of the cart's
     answer says it, so that no client works it out: `isPurchasable`
     (`Product.is_purchasable`) and `availableQuantity` (#1472). The unpaid

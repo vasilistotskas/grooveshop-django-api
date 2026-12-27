@@ -1,10 +1,14 @@
 """Stock reservations: holding stock for a cart while it checks out, and
 handing it back when the hold ends."""
 
+from collections import defaultdict
 from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 
+from django.contrib.postgres.expressions import ArraySubquery
 from django.db import transaction
+from django.db.models import OuterRef
+from django.db.models.functions import JSONObject
 from django.utils import timezone
 
 from cart.models import Cart
@@ -615,35 +619,74 @@ class StockReservations:
         *,
         replaceable: ReplaceableOrders,
     ) -> dict[int, int]:
-        """How many units of each product *cart* can have, by product id: the
-        one rule its checkout judges a line by, and its answer says.
+        """:meth:`units_for_carts` of one cart: the units by product id."""
+        return cls.units_for_carts({cart: (asked, replaceable)})[cart]
 
-        *asked* are the products with the quantity the cart asks for. The
-        free units are the cart's: the stock without what other carts hold.
-        Where they do not cover the quantity, what the cart's own unpaid
-        orders took is the cart's too (*replaceable*): the next checkout
-        resumes such an order or replaces it. So the orders are read, once,
-        only for a cart that is short, and a line the free units cover can
-        be told less than it could have, never less than it asks for.
+    @staticmethod
+    def units_for_carts(
+        asked: Mapping[
+            Cart, tuple[Collection[tuple[Product, int]], ReplaceableOrders]
+        ],
+    ) -> dict[Cart, dict[int, int]]:
+        """How many units of each product each cart can have, by product id:
+        the one rule its checkout judges a line by, and its answer says.
+
+        *asked* holds for each cart the products with the quantity it asks
+        for, and its replaceable orders. The free units are the cart's: the
+        stock without what other carts hold. Where they do not cover the
+        quantity, what the cart's own unpaid orders took is the cart's too:
+        the next checkout resumes such an order or replaces it. So the orders
+        are read only for a cart that is short, and a line the free units
+        cover can be told less than it could have, never less than it asks
+        for. Other carts can hold more than there is, after a count or an
+        import lowered the stock: that is missing from the orders' units too.
 
         A product that is not sold gives none, whatever its stock.
+
+        The stock and the holds are read in one statement, however many the
+        carts and the products, so they are of one moment.
         """
-        free = cls.get_available_stocks(
-            [
-                product.pk
-                for product, _quantity in asked
-                if product.is_purchasable
-            ],
-            exclude_session_id=str(cart.uuid),
+        sold = {
+            product.pk
+            for lines, _replaceable in asked.values()
+            for product, _quantity in lines
+            if product.is_purchasable
+        }
+        own_holds = (
+            StockReservation.objects.active()
+            .filter(
+                product=OuterRef("pk"),
+                session_id__in=[str(cart.uuid) for cart in asked],
+            )
+            .order_by()
+            .values(hold=JSONObject(cart="session_id", units="quantity"))
         )
-        units = dict.fromkeys((product.pk for product, _quantity in asked), 0)
-        for product, quantity in asked:
-            if product.pk not in free:
-                continue
-            units[product.pk] = free[product.pk]
-            if units[product.pk] < quantity:
-                units[product.pk] += replaceable.units.get(product.pk, 0)
-        return units
+        # By product, the units free of every hold, and each asked cart's own.
+        unheld: dict[int, int] = {}
+        own: defaultdict[tuple[int, str], int] = defaultdict(int)
+        for pk, stock, held, holds in (
+            Product.objects.filter(pk__in=sold)
+            .annotate(
+                held_quantity=active_reserved_quantity_expression(),
+                own_holds=ArraySubquery(own_holds),
+            )
+            .values_list("pk", "stock", "held_quantity", "own_holds")
+        ):
+            unheld[pk] = stock - held
+            for hold in holds:
+                own[pk, hold["cart"]] += hold["units"]
+        found: dict[Cart, dict[int, int]] = {}
+        for cart, (lines, replaceable) in asked.items():
+            units = found[cart] = {}
+            for product, quantity in lines:
+                available = 0
+                if product.pk in unheld:
+                    available = unheld[product.pk]
+                    available += own[product.pk, str(cart.uuid)]
+                    if available < quantity:
+                        available += replaceable.units.get(product.pk, 0)
+                units[product.pk] = max(0, available)
+        return found
 
     @classmethod
     def cleanup_expired_reservations(cls) -> int:

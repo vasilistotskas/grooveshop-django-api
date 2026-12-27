@@ -17,6 +17,7 @@ from order.checkout.attribution_service import OrderAttributionService
 from order.inventory.reservations import StockReservations
 from order.payments.unpaid_orders import ReplaceableOrders
 from order.serializers.order_create import OrderAttributionInputSerializer
+from product.models.product import Product
 from product.serializers.per_unit import PricePerUnitSerializer
 from product.serializers.product import ProductSerializer
 
@@ -54,35 +55,41 @@ def replaceable_orders(
     )
 
 
-def _units_for(
+def units_for(
     context: Mapping[str, Any], lines: Iterable[CartItem]
 ) -> dict[tuple[int, int], int]:
     """How many units its cart can have of each of *lines*, by cart and
-    product (``StockReservations.units_for_cart``), read together for the
-    lines of a cart. A line the answer shows twice says the same twice."""
+    product (``StockReservations.units_for_carts``), read together whichever
+    carts they are of. A line the answer shows twice says the same twice."""
     assert isinstance(context, dict)
     known: dict[tuple[int, int], int] = context.setdefault("_cart_units", {})
-    unread: dict[int, list[CartItem]] = {}
+    unread: dict[Cart, list[tuple[Product, int]]] = {}
     for line in lines:
         if (line.cart_id, line.product_id) not in known:
-            unread.setdefault(line.cart_id, []).append(line)
-    for of_one_cart in unread.values():
-        cart = of_one_cart[0].cart
-        units = StockReservations.units_for_cart(
-            cart,
-            [(line.product, line.quantity) for line in of_one_cart],
-            replaceable=replaceable_orders(context, cart),
+            unread.setdefault(line.cart, []).append(
+                (line.product, line.quantity)
+            )
+    if unread:
+        read = StockReservations.units_for_carts(
+            {
+                cart: (asked, replaceable_orders(context, cart))
+                for cart, asked in unread.items()
+            }
         )
-        known |= {(cart.pk, pk): number for pk, number in units.items()}
+        known |= {
+            (cart.pk, product_pk): number
+            for cart, units in read.items()
+            for product_pk, number in units.items()
+        }
     return known
 
 
 class CartLinesSerializer(serializers.ListSerializer):
-    """Several lines, whose units are read in one query for each cart."""
+    """Several lines, whose units are read together."""
 
     def to_representation(self, data: Any) -> list[Any]:
         lines = list(data.all() if isinstance(data, Manager) else data)
-        _units_for(self.context, lines)
+        units_for(self.context, lines)
         return super().to_representation(lines)
 
 
@@ -120,7 +127,7 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
     )
 
     def get_available_quantity(self, obj: CartItem) -> int:
-        units = _units_for(self.context, [obj])
+        units = units_for(self.context, [obj])
         return units[obj.cart_id, obj.product_id]
 
     def get_cart_id(self, obj: CartItem) -> str:

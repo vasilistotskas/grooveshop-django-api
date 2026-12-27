@@ -307,7 +307,7 @@ class CartLines:
         product id, and why.
 
         What the cart can have is the checkout's rule
-        (``StockReservations.units_for_cart``), read only when the stock
+        (``StockReservations.units_for_carts``), read only when the stock
         alone does not suffice, once for all of them.
         Best-effort UX gate; the authoritative oversell guard is
         ``StockReservations.reserve_stock``.

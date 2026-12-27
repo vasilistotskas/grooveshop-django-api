@@ -18,9 +18,11 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from cart.checkout_reminder import offered_lines
 from cart.models import Cart, CartItem
 from order.checkout.validation import CheckoutValidation
 from order.enum.attribution import OrderSourceType
+from order.exceptions import CartStockUnavailableError
 from order.inventory.reservations import StockReservations
 from order.models import OrderAttribution, StockReservation
 from order.models.order import AMOUNT_MISMATCH_FLAG
@@ -29,7 +31,9 @@ from product.models import Product
 from promotion.enum import PromotionTrigger
 from promotion.factories.promotion import PromotionFactory
 from tests.utils.guest_checkout import STOCK, GuestCheckout
+from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
+from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -102,6 +106,21 @@ def _own_order_and_another_carts_hold() -> GuestCheckout:
     return checkout
 
 
+def _another_carts_hold_of_more_than_there_is() -> GuestCheckout:
+    """Staff lowered the stock under a hold: 2 are left, of the 4 held."""
+    return _stock_lowered_under_a_hold(GuestCheckout())
+
+
+def _own_order_and_a_hold_of_more_than_there_is() -> GuestCheckout:
+    return _stock_lowered_under_a_hold(_ordered(STOCK - 4))
+
+
+def _stock_lowered_under_a_hold(checkout: GuestCheckout) -> GuestCheckout:
+    _held_elsewhere(checkout, 4)
+    Product.objects.filter(pk=checkout.product.pk).update(stock=2)
+    return checkout
+
+
 def _another_carts_order() -> GuestCheckout:
     checkout = _ordered(STOCK)
     checkout.cart = Cart.objects.create(user=None)
@@ -155,6 +174,8 @@ CASES: list[tuple[Callable[[], GuestCheckout], bool, int, bool]] = [
     (_another_carts_hold, True, 8, False),
     (_another_carts_hold_that_ended, True, 10, True),
     (_own_order_and_another_carts_hold, True, 8, False),
+    (_another_carts_hold_of_more_than_there_is, True, 0, False),
+    (_own_order_and_a_hold_of_more_than_there_is, True, 4, False),
     (_another_carts_order, True, 0, False),
     (_own_order_the_checkout_leaves_alone, True, 0, False),
     (_an_agents_order, True, 0, False),
@@ -187,6 +208,13 @@ def test_the_line_says_what_the_checkout_judges(build, sold, units, taken):
     # Whoever goes by the two fields says the same as the checkout.
     assert (sold and units >= line["quantity"]) is taken
     assert verdict["insufficient_stock"] is (sold and not taken)
+    # A reminder offers the line back when the checkout takes it.
+    assert offered_lines(checkout.cart) == ([checkout.item] if taken else [])
+    if sold and not taken:
+        with pytest.raises(CartStockUnavailableError) as refused:
+            checkout.reserve()
+        [short] = refused.value.shortfalls
+        assert short.available == units
 
 
 def test_every_answer_with_the_line_says_it():
@@ -235,6 +263,36 @@ def test_the_queries_do_not_grow_with_the_lines(name):
         return len(captured)
 
     assert queries(6) == queries(1)
+
+
+@pytest.mark.parametrize("name", ["cart-list", "cart-item-list"])
+def test_the_staffs_lists_read_the_units_of_all_carts_together(name):
+    client = APIClient()
+    client.force_authenticate(
+        user=stamp_platform_identity(
+            UserAccountFactory(is_staff=True, is_superuser=True)
+        )
+    )
+    product = ProductFactory(num_images=0, num_reviews=0, stock=STOCK)
+    for asked in (1, 2, 3):
+        cart = Cart.objects.create(user=None)
+        CartItem.objects.create(cart=cart, product=product, quantity=asked)
+        StockReservations.reserve_stock(
+            product.pk, asked, session_id=str(cart.uuid)
+        )
+
+    with CaptureQueriesContext(connection) as captured:
+        body = client.get(reverse(name)).json()
+
+    rows = body["results"]
+    lines = [line for row in rows for line in row.get("items", [row])]
+    # Each leaves out what the other two hold.
+    assert {line["quantity"]: line["availableQuantity"] for line in lines} == {
+        1: STOCK - 5,
+        2: STOCK - 4,
+        3: STOCK - 3,
+    }
+    assert sum('"held_quantity"' in q["sql"] for q in captured) == 1
 
 
 @pytest.mark.parametrize("name", ["cart-detail", "cart-item-list"])

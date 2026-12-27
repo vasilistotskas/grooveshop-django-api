@@ -71,7 +71,7 @@ class CheckoutValidation:
         Performs comprehensive validation of cart state including:
         - Cart is not empty
         - All products are still sold (``Product.is_purchasable``)
-        - All products are in stock (``StockReservations.units_for_cart``)
+        - All products are in stock (``StockReservations.units_for_carts``)
 
         Args:
             cart: Cart object to validate

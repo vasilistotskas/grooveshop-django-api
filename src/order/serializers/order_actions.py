@@ -13,6 +13,13 @@ class AddTrackingSerializer(serializers.Serializer):
 
 class UpdateStatusSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=OrderStatus.choices)
+    drop_voucher_request = serializers.BooleanField(
+        default=False,
+        help_text=_(
+            "Ship the order although its courier voucher is still to come: "
+            "none is requested for it afterwards."
+        ),
+    )
 
 
 class CreateCheckoutSessionRequestSerializer(serializers.Serializer):

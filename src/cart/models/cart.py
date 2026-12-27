@@ -16,6 +16,7 @@ from djmoney.money import Money
 from cart.managers.cart import CartManager
 from cart.models.checkout_visit import CheckoutVisit
 from cart.models.item import CartItem
+from core.db.row_locks import lock_parents
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
@@ -129,22 +130,18 @@ class Cart(TimeStampMixinModel, UUIDModel):
         this began, by their ids. *lines* read again could hold one added
         since, in a cart that is not locked.
 
-        A merge can move a line while this waits for it. Two carts are only
-        ever locked together, in one order, so the locks it has are given back
-        (a rollback to the savepoint releases them) and all are taken anew.
+        A merge can move a line while this waits for it: ``lock_parents`` then
+        takes every cart anew.
         """
         named = CartItem.objects.filter(
             pk__in=list(lines.values_list("pk", flat=True))
         )
-        holding = named.order_by().values_list("cart_id", flat=True)
-        while True:
-            carts = set(holding.all())
-            before = transaction.savepoint_create()
-            Cart.lock_rows(*carts, *others)
-            if carts.issuperset(holding.all()):
-                transaction.savepoint_commit(before)
-                return named
-            transaction.savepoint_rollback(before)
+        lock_parents(
+            Cart.objects.all(),
+            named.order_by().values_list("cart_id", flat=True),
+            *others,
+        )
+        return named
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         # The lines go before the cart: its row is taken first (``lock_row``).

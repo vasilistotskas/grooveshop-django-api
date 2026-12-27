@@ -436,6 +436,15 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
         )
 
     @property
+    def standing_number(self) -> str | None:
+        """The number of the voucher this shipment travels under: ``None``
+        before there is one, and once it is canceled. A cancel leaves
+        ``voucher_no`` on the row, where staff find it."""
+        if self.shipment_state == AcsShipmentState.CANCELED:
+            return None
+        return self.voucher_no or None
+
+    @property
     def is_active(self) -> bool:
         """Return True when the shipment has not yet reached terminal state."""
         return self.shipment_state not in TERMINAL_STATES

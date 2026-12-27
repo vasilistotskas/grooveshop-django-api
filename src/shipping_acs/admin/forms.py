@@ -10,6 +10,9 @@ from unfold.widgets import (
     UnfoldAdminTextInputWidget,
 )
 
+from shipping.admin_forms import VoucherRequestForm
+from shipping_acs.models import AcsShipment
+
 
 class CodReceivedOutsideAcsForm(BaseDialogForm):
     note = forms.CharField(
@@ -53,7 +56,11 @@ class AdoptVoucherForm(BaseDialogForm):
     )
 
 
-class RequestVoucherAgainForm(BaseDialogForm):
+class IssueVoucherForm(VoucherRequestForm):
+    shipment_model = AcsShipment
+
+
+class CloseVoucherRequestForm(BaseDialogForm):
     note = forms.CharField(
         label=_("How you checked"),
         widget=UnfoldAdminTextareaWidget(attrs={"rows": 3}),
@@ -62,6 +69,10 @@ class RequestVoucherAgainForm(BaseDialogForm):
             "the order."
         ),
     )
+
+
+class RequestVoucherAgainForm(CloseVoucherRequestForm, IssueVoucherForm):
+    """The same check, before another voucher is requested."""
 
 
 class ResolveUnrecognisedVoucherForm(BaseDialogForm):

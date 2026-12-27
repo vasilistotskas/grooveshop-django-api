@@ -14,9 +14,15 @@ from order.models.history import OrderHistory
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.locks import lock_with_order
+from shipping.voucher_requests import (
+    keep_parcel_here,
+    requested_by_itself,
+    staff_refusal,
+    without_parcel_here,
+)
 from shipping_acs import client as acs_client
 from shipping_acs import voucher_hold
-from shipping_acs.attention import needs_no_voucher
+from shipping_acs.attention import needs_no_voucher, voucher_request_unknown
 from shipping_acs.emails import VoucherRequestUnknown
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.exceptions import (
@@ -54,6 +60,15 @@ class AcsMintClaims:
     # still recovers a crashed worker within one Celery task-timeout
     # window while giving healthy slow mints enough budget.
     _MINT_CLAIM_TTL_SECONDS = 300
+
+    @staticmethod
+    def request_is_open(shipment: AcsShipment) -> bool:
+        """Whether a voucher request of *shipment* may have reached ACS and is
+        not settled: its claim is out, or its outcome is unknown."""
+        return (
+            voucher_request_unknown(shipment)
+            or (shipment.metadata or {}).get("mint_started_at") is not None
+        )
 
     @staticmethod
     def _request_id(shipment: AcsShipment, claim: str | None) -> str:
@@ -284,7 +299,7 @@ class AcsMintClaims:
         """End the unknown state on a row the caller holds locked and will
         save with ``voucher_request_unknown_at`` and ``metadata``."""
         shipment.voucher_request_unknown_at = None
-        metadata = shipment.metadata or {}
+        metadata = without_parcel_here(shipment.metadata)
         metadata.pop("unknown_request", None)
         shipment.metadata = metadata
 
@@ -475,7 +490,9 @@ class AcsMintClaims:
     ) -> None:
         """Refuse unless the shipment's voucher request has an unknown
         outcome and the order needs a voucher (adopt, request again) or
-        no longer needs one (close); the order is ``shipment.order``."""
+        no longer needs one (close); the order is ``shipment.order``. One
+        whose parcel goes some other way can still have the lost voucher, and
+        can be closed."""
 
         if shipment.voucher_no or shipment.voucher_request_unknown_at is None:
             raise AcsVoucherResolutionError(
@@ -493,7 +510,11 @@ class AcsMintClaims:
                 )
                 % {"order": shipment.order_id}
             )
-        if not order_needs_a_voucher and not needs_no_voucher(shipment):
+        if (
+            not order_needs_a_voucher
+            and not needs_no_voucher(shipment)
+            and requested_by_itself(shipment.order)
+        ):
             raise AcsVoucherResolutionError(
                 gettext(
                     "Order #%(order)s still needs its voucher: adopt the one "
@@ -557,12 +578,19 @@ class AcsMintClaims:
 
     @classmethod
     def request_voucher_again(
-        cls, shipment: AcsShipment, *, user: Any, note: str
+        cls,
+        shipment: AcsShipment,
+        *,
+        user: Any,
+        note: str,
+        parcel_here: bool,
     ) -> None:
         """Staff checked ACS and found no voucher: request one again.
 
         Clears the unknown outcome and queues the mint task once, after
-        the commit; the mint takes a fresh claim as usual.
+        the commit; the mint takes a fresh claim as usual. *parcel_here* is
+        their word on the parcel of a shipped order
+        (``shipping.voucher_requests``).
         """
 
         with transaction.atomic():
@@ -570,12 +598,15 @@ class AcsMintClaims:
             cls._require_voucher_request_unknown(
                 fresh, order_needs_a_voucher=True
             )
+            if refusal := staff_refusal(fresh.order, parcel_here=parcel_here):
+                raise AcsVoucherResolutionError(str(refusal))
             cls._forget_voucher_request_unknown(fresh)
             # The staff note goes on the order note only: the history
             # column is short and the staging anonymiser keeps its text
             # (``Kind.TEXT``), while a note's ``note`` key is replaced.
             fresh._change_reason = "Voucher requested again by staff"
             fresh.save(update_fields=["voucher_request_unknown_at", "metadata"])
+            keep_parcel_here(fresh)
             OrderHistory.log_note(
                 order=fresh.order,
                 note=(
@@ -599,7 +630,7 @@ class AcsMintClaims:
     ) -> None:
         """End a voucher request of unknown outcome for an order that no
         longer needs a voucher (the shipment retired, the order canceled
-        or refunded), without minting anything.
+        or refunded, or already sent), without minting anything.
 
         ACS may still hold the lost voucher, so the note says what staff
         did about it (deleted in the ACS portal, found nothing, ...); it

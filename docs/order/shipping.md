@@ -45,12 +45,64 @@ Rules both carriers share:
   the shipment recorded CANCELED, as for a canceled order
   ([BOX NOW](shipping-boxnow.md)). No receipt with movement indication is
   issued for such an order (`receipt_issuable`).
+- **No voucher for a parcel that goes another way**
+  (`src/shipping/voucher_requests.py`, #1423): its number would take the place
+  of the one the customer follows. Both mint choke points ask `may_request`
+  under the order's lock and raise `VoucherNotRequestedError`:
+  - *By itself* (the first request, a retry, a held ACS request, a payment) a
+    voucher is requested only for an order that is not shipped and has no
+    tracking number (`requested_by_itself`; the number of a canceled voucher is
+    none, `order.couriers.parcel_number`). Otherwise the task returns
+    `{"status": "not_requested"}`, with no retry and no alert, and notes why on
+    the order; the shipment's page says it too ("Voucher request").
+  - *By staff*, from the shipment's buttons, also for an order that is SHIPPED
+    with no number to follow (`requested_by_staff`), because nothing takes an
+    order back from SHIPPED. The dialog then asks whether the parcel is still
+    here (`shipping.admin_forms.VoucherRequestForm`), and the answer is stamped
+    on the shipment under the lock (`metadata["parcel_here_at"]`) for the task
+    and its retries: last of all, once the request is certain to be made. It
+    goes when the voucher comes, when another number is written on the order
+    (`end_parcel_here`, from the order's `post_save`), or when the task requests
+    none after all.
+  - Whoever ships an order whose voucher is still to be requested is told first
+    that it will not be (`drops_a_request`): the "Ship" dialog, an AI app's
+    proposal, and the list's "Mark selected orders as shipped", which then asks
+    before it runs. The staff API's `update_status` answers 409
+    `voucher_request_waiting` until it is sent `dropVoucherRequest`. Each judges
+    it again under the order's lock, so a request made after staff looked is not
+    ended unsaid: the list leaves that order out and says why
+    (`bulk_question.unnamed_request`), the dialog changes nothing, the proposal
+    is refused as `proposal_stale`.
+  - A request the courier may have taken already is settled as for any order
+    and is no new request: ACS's of unknown outcome by staff, BOX NOW's
+    uncertain creation by the sweep. No note says then that none was asked for.
+  - An alert's remedy that names one of these buttons is chosen by the caller
+    (`remedy_with_a_button`): where the button would request nothing, it says
+    why, after whatever is still to do (the store's missing credentials).
+- **No other tracking number while a voucher can be canceled or is asked for**
+  (`order.edit_rules.tracking_refusal`): a late voucher is real and writes its
+  own number. `add_tracking_info` (the API, the "Ship" dialog, AI apps) and the
+  order's form refuse it with `order_has_voucher` and what to do instead, by the
+  voucher's state: cancel it, wait for the answer, or settle it on the shipment.
+  A voucher the carrier would no longer cancel (`can_cancel_shipment`: on ACS's
+  pickup list, a BOX NOW parcel that moved, was lost or came back) keeps nothing
+  off: another parcel may go in its place, and nothing writes the voucher's
+  number again by itself. The "Ship" dialog then offers the voucher's number in
+  its boxes (`voucher_keeping_its_number` decides both).
+  The number and the request's claim are both written under the order's lock, so
+  one always sees the other.
+- **A canceled voucher is not shown to the customer.** The number stays on the
+  order and on the shipment, for staff. The carriers' serializers give
+  `standing_number` of the shipment (null once canceled) and no label, the
+  order's `trackingNumber` and `trackingDetails` give `loaded_parcel_number`,
+  judged by the shipment the same answer shows (`parcel_number` reads the
+  shipment as stored now), and a canceled voucher has no label to download, by
+  the order (`has_label`) or by its number.
 - **The receipt follows the voucher, never the other way round.** Every
   path that makes a voucher or parcel live records it with
   `Order.add_tracking_info`, and recording it issues the receipt with
-  movement indication (`issue_receipt_for_pickup`), also over a number
-  staff typed before the carrier held the parcel, the voucher's own number
-  included, for a
+  movement indication (`issue_receipt_for_pickup`), also when the order
+  already holds that number, for a
   store whose receipts the platform issues and that has set its dispatch
   point ([§7.4](fiscal-movement-receipts.md)), dated the day the voucher is
   created.

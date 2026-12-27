@@ -9,9 +9,9 @@ from core import celery_app
 from core.monitored_task import MonitoredTask
 from emails import send as email_send
 from order.communications.email_claim import SENT, EmailClaim, OrderMark
+from order.couriers import parcel_number
 from order.enum.status import OrderStatus
 from order.models import Order
-from shipping.services import ShippingService
 
 logger = logging.getLogger(__name__)
 
@@ -20,13 +20,8 @@ SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG = "shipping_notification_email_sent"
 
 def has_tracking_to_send(order: Order) -> bool:
     """Whether *order* holds what the shipping email shows: a courier and a
-    tracking number that is not of a canceled voucher. A cancel leaves its
-    number on the order, and no parcel travels under it."""
-    return bool(
-        order.tracking_number and order.shipping_carrier
-    ) and not ShippingService.is_canceled_number(
-        order, order.tracking_number, order.shipping_carrier
-    )
+    tracking number that can be followed (``order.couriers.parcel_number``)."""
+    return bool(order.shipping_carrier and parcel_number(order))
 
 
 def shipping_email_due(order: Order) -> bool:

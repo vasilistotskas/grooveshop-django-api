@@ -242,7 +242,7 @@ class TestTypedNotesReachStagingReplaced:
                 "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ):
                 AcsMintClaims.request_voucher_again(
-                    shipment, user=None, note=self.TYPED
+                    shipment, user=None, note=self.TYPED, parcel_here=False
                 )
 
         history = rules.REGISTRY["shipping_acs.HistoricalAcsShipment"]
@@ -340,7 +340,10 @@ class TestTwoLostAnswersWithTheHoldInForce:
             "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
         ):
             AcsMintClaims.request_voucher_again(
-                second, user=None, note="Checked the ACS portal: none."
+                second,
+                user=None,
+                note="Checked the ACS portal: none.",
+                parcel_here=False,
             )
         held = create_acs_voucher_for_order.run(second.order_id)
 
@@ -369,7 +372,10 @@ class TestRequestAgain:
             "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
         ) as dispatched:
             AcsMintClaims.request_voucher_again(
-                shipment, user=None, note="Checked the ACS portal: none."
+                shipment,
+                user=None,
+                note="Checked the ACS portal: none.",
+                parcel_here=False,
             )
         # The lost answer began a voucher hold (#631): the new request
         # waits until ACS answers again, and is then the one sent first.
@@ -393,4 +399,6 @@ class TestRequestAgain:
         shipment = support.new_shipment()
 
         with pytest.raises(AcsVoucherResolutionError):
-            AcsMintClaims.request_voucher_again(shipment, user=None, note="x")
+            AcsMintClaims.request_voucher_again(
+                shipment, user=None, note="x", parcel_here=False
+            )

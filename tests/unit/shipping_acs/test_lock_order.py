@@ -182,7 +182,7 @@ def test_requesting_a_voucher_again():
     with patch.object(tenant_celery, "dispatch_on_commit"):
         locks = _locks(
             lambda: AcsMintClaims.request_voucher_again(
-                shipment, user=None, note="nothing at ACS"
+                shipment, user=None, note="nothing at ACS", parcel_here=False
             )
         )
 

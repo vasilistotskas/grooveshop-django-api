@@ -435,8 +435,10 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
         The lookup reads the order's own columns and its lines' snapshot
         (name, SKU, price, quantity), never a line's product, the
-        customer, the history, the invoice or a carrier's shipment, so it
-        prefetches the bare lines. ``with_total_amounts()`` keeps
+        customer, the history or the invoice, so it prefetches the bare
+        lines. The carriers' shipments are joined: they say whether its
+        number is of a canceled voucher (``order.couriers.parcel_number``).
+        ``with_total_amounts()`` keeps
         ``total_price_items`` off the aggregate the pricing breakdown
         would otherwise run for each read, ``with_vat_total()`` its VAT
         off a read of the VAT lines.
@@ -445,6 +447,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
             self.exclude_deleted()
             .with_total_amounts()
             .with_vat_total()
+            .select_related(*shipment_relations())
             .prefetch_related("items")
         )
 

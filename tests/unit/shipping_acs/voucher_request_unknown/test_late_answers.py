@@ -159,7 +159,10 @@ class TestALateAnswerAfterStaffResolvedTheCheck:
             "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
         ):
             AcsMintClaims.request_voucher_again(
-                shipment, user=None, note="Nothing in the ACS portal."
+                shipment,
+                user=None,
+                note="Nothing in the ACS portal.",
+                parcel_here=False,
             )
 
     @staticmethod
@@ -397,7 +400,7 @@ class TestTheUnknownStateBelongsToARequest:
                 "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ):
                 AcsMintClaims.request_voucher_again(
-                    shipment, user=None, note="x"
+                    shipment, user=None, note="x", parcel_here=False
                 )
         elif resolve == "close":
             Order.objects.filter(pk=shipment.order_id).update(

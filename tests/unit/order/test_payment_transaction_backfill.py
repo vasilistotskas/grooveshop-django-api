@@ -11,14 +11,11 @@ migration actually receives.
 
 from __future__ import annotations
 
-import functools
-import importlib
 from datetime import UTC, datetime
 from decimal import Decimal
 
 import pytest
 from django.db import connection
-from django.db.migrations.executor import MigrationExecutor
 from djmoney.money import Money
 
 from order.enum.payment_transaction import PaymentTransactionKind
@@ -27,47 +24,21 @@ from order.factories.order import OrderFactory
 from order.models.payment_transaction import PaymentTransaction
 from order.payments.payment_ledger import PaymentLedger
 from pay_way.factories import PayWayFactory
+from tests.utils.ledger_backfill import (
+    add_paid_amount_columns,
+    paid_before_the_ledger,
+    run_backfill,
+)
 
 pytestmark = pytest.mark.django_db
 
-_migration = importlib.import_module(
-    "order.migrations.0067_backfill_payment_transactions"
-)
 CHARGE = PaymentTransactionKind.CHARGE
 REFUND = PaymentTransactionKind.REFUND
 
 
-@functools.cache
-def _historical_apps():
-    """The model registry a migration actually receives (see
-    ``test_invoice_component_backfill``)."""
-    executor = MigrationExecutor(connection)
-    state = executor.loader.project_state(
-        ("order", "0067_backfill_payment_transactions")
-    )
-    return state.apps
-
-
 @pytest.fixture(autouse=True)
 def _legacy_paid_amount_columns(db):
-    """Give ``order_order`` the columns 0067 reads.
-
-    ``0071_order_drop_paid_amount_columns`` dropped them from the database
-    the tests run on, but the backfill runs against the registry as of
-    0067, whose ``Order`` still has ``paid_amount`` and its currency. The
-    shape is the one 0070 left them in, nullable (the contract migration's
-    ``reverse_sql``); the test transaction rolls the DDL back.
-    """
-    with connection.cursor() as cursor:
-        cursor.execute(
-            "ALTER TABLE order_order "
-            "ADD COLUMN IF NOT EXISTS paid_amount numeric(11, 2) NULL, "
-            "ADD COLUMN IF NOT EXISTS paid_amount_currency varchar(3) NULL"
-        )
-
-
-def _run():
-    _migration.backfill_payment_transactions(_historical_apps(), None)
+    add_paid_amount_columns()
 
 
 def _eur(amount: str) -> Money:
@@ -84,12 +55,7 @@ def _paid(provider="stripe", payment_id="pi_bf_1", amount="50.00", **kwargs):
         amount_due=_eur(amount),
         **kwargs,
     )
-    # The rows this migration reads were written by the release that still
-    # called the column ``paid_amount``; the model no longer has it, so it
-    # is written through the registry the migration receives.
-    _historical_apps().get_model("order", "Order").objects.filter(
-        pk=order.pk
-    ).update(paid_amount=Decimal(amount), paid_amount_currency="EUR")
+    paid_before_the_ledger(order, Decimal(amount))
     return order
 
 
@@ -102,7 +68,7 @@ class TestCharges:
     def test_a_stripe_order_gets_its_charge(self):
         order = _paid("stripe", "pi_bf_1", "50.00")
 
-        _run()
+        run_backfill()
 
         [charge] = _rows(order)
         assert charge.kind == CHARGE
@@ -113,7 +79,7 @@ class TestCharges:
     def test_a_viva_order_gets_its_charge(self):
         order = _paid("viva_wallet", "viva-txn-1", "21.10")
 
-        _run()
+        run_backfill()
 
         [charge] = _rows(order)
         assert (charge.provider, charge.provider_reference) == (
@@ -128,7 +94,7 @@ class TestCharges:
         )
         by_prefix = _paid("stripe", "pi_bf_2", pay_way=None, payment_method="")
 
-        _run()
+        run_backfill()
 
         assert _rows(by_method)[0].provider == "viva_wallet"
         assert _rows(by_prefix)[0].provider == "stripe"
@@ -140,7 +106,7 @@ class TestCharges:
     def test_an_order_refunded_since_still_had_its_charge(self, payment_status):
         order = _paid(payment_status=payment_status)
 
-        _run()
+        run_backfill()
 
         assert [r.kind for r in _rows(order)] == [CHARGE]
 
@@ -151,7 +117,7 @@ class TestCharges:
     def test_an_order_that_was_never_paid_gets_nothing(self, payment_status):
         order = _paid(payment_status=payment_status)
 
-        _run()
+        run_backfill()
 
         assert _rows(order) == []
 
@@ -159,7 +125,7 @@ class TestCharges:
         gift_card = _paid(payment_id="GIFTCARD_abc", amount="0.00")
         offline = _paid(payment_id="OFFLINE_7", pay_way=None, payment_method="")
 
-        _run()
+        run_backfill()
 
         assert _rows(gift_card) == []
         assert _rows(offline) == []
@@ -172,7 +138,7 @@ class TestCharges:
             payment_id="OFFLINE_2", pay_way=None, payment_method="boxnow_cod"
         )
 
-        _run()
+        run_backfill()
 
         for order, provider in ((acs, "acs_cod"), (boxnow, "boxnow_cod")):
             [row] = _rows(order)
@@ -187,7 +153,7 @@ class TestCharges:
     def test_the_payment_status_is_left_alone(self):
         order = _paid(payment_status=PaymentStatus.REFUNDED)
 
-        _run()
+        run_backfill()
 
         order.refresh_from_db()
         assert order.payment_status == PaymentStatus.REFUNDED
@@ -201,8 +167,8 @@ class TestCharges:
             }
         )
 
-        _run()
-        _run()
+        run_backfill()
+        run_backfill()
 
         assert len(_rows(order)) == 2
 
@@ -217,7 +183,7 @@ class TestCharges:
         first = _paid(payment_id="pi_shared")
         second = _paid(payment_id="pi_shared")
 
-        _run()
+        run_backfill()
 
         assert len(_rows(first)) + len(_rows(second)) == 1
         assert (
@@ -246,7 +212,7 @@ class TestRefunds:
             payment_status=PaymentStatus.PARTIALLY_REFUNDED,
         )
 
-        _run()
+        run_backfill()
 
         [refund] = _rows(order, REFUND)
         assert refund.provider == "stripe"
@@ -276,7 +242,7 @@ class TestRefunds:
             },
         )
 
-        _run()
+        run_backfill()
 
         [refund] = _rows(order, REFUND)
         assert refund.provider == "viva_wallet"
@@ -303,7 +269,7 @@ class TestRefunds:
             },
         )
 
-        _run()
+        run_backfill()
 
         assert [r.kind for r in _rows(order)] == [CHARGE]
         assert PaymentLedger.refundable(order) == Decimal("0.12")
@@ -315,7 +281,7 @@ class TestRefunds:
             metadata={"refunds": [{"refund_id": "re_full", "amount": "full"}]},
         )
 
-        _run()
+        run_backfill()
 
         [refund] = _rows(order, REFUND)
         assert refund.amount == _eur("50.00")
@@ -345,7 +311,7 @@ class TestRefunds:
             },
         )
 
-        _run()
+        run_backfill()
 
         [refund] = _rows(order, REFUND)
         assert refund.provider_reference == "evt_2"
@@ -372,7 +338,7 @@ class TestRefunds:
             },
         )
 
-        _run()
+        run_backfill()
 
         assert [r.provider_reference for r in _rows(order, REFUND)] == ["re_1"]
 
@@ -393,7 +359,7 @@ class TestRefunds:
             },
         )
 
-        _run()
+        run_backfill()
 
         assert {
             r.provider_reference: r.amount.amount for r in _rows(order, REFUND)
@@ -415,7 +381,7 @@ class TestRefunds:
             },
         )
 
-        _run()
+        run_backfill()
 
         [refund] = _rows(order, REFUND)
         assert refund.amount.amount == Decimal("500.00")
@@ -436,6 +402,6 @@ class TestRefunds:
             }
         )
 
-        _run()
+        run_backfill()
 
         assert [r.provider_reference for r in _rows(order, REFUND)] == ["re_ok"]

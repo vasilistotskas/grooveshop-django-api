@@ -549,9 +549,13 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return redirect("admin:order_order_changelist")
 
-        url = urls.reverse("admin:order_order_changelist")
         # Prefer linking by user FK when authenticated; fall back to
         # email for guest checkouts. `q=<email>` hits search_fields.
-        if order.user_id:
-            return redirect(f"{url}?user__id__exact={order.user_id}")
-        return redirect(f"{url}?q={order.email}")
+        customer = (
+            {"user__id__exact": order.user_id}
+            if order.user_id
+            else {"q": order.email}
+        )
+        return redirect(
+            urls.reverse("admin:order_order_changelist", query=customer)
+        )

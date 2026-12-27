@@ -56,11 +56,9 @@ def _invoice(order, *, subtotal, vat, total, number="TEST-1"):
 def _historical_apps():
     """The model registry a migration actually receives.
 
-    Not ``django.apps.apps``: historical models carry no custom
-    ``__init__``, and ``Order.__init__`` reads ``self.payment_status``,
-    which on a ``.only()``-deferred instance would reload the row and
-    recurse. Running the backfill against live models would therefore
-    test something the migration never does.
+    Not ``django.apps.apps``: historical models carry none of the live
+    ones' methods, so a backfill run against those would test something the
+    migration never does.
     """
     executor = MigrationExecutor(connection)
     state = executor.loader.project_state(

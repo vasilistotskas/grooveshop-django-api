@@ -12,6 +12,7 @@ interprets, and every caller of a method on an order instance would need
 to learn its new home.
 """
 
+from collections.abc import Iterable
 from datetime import timedelta
 from decimal import Decimal
 from typing import Any, ClassVar, cast
@@ -740,6 +741,19 @@ class Order(
     )
 
     objects: OrderManager = OrderManager()
+
+    #: The columns whose change ``save()`` and the ``post_save`` handler act
+    #: on (a transition, a payment, a tracking number, another way to pay).
+    #: ``_original_<name>`` is what the row was read or written with, and is
+    #: missing while the column is deferred.
+    TRACKED_FIELDS: ClassVar[tuple[str, ...]] = (
+        "status",
+        "payment_status",
+        "tracking_number",
+        "shipping_carrier",
+        "pay_way_id",
+    )
+    _original_status: str
     items: RelatedManager[OrderItem]
     vat_lines: RelatedManager[OrderVatLine]
     payment_transactions: RelatedManager[PaymentTransaction]
@@ -929,21 +943,54 @@ class Order(
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
-        self._original_status = self.status
-        # Payment status is snapshotted too so the post_save handler can
-        # detect payment transitions (they can occur without a status
-        # change, e.g. a refund) for the agent gateway's order events.
-        self._original_payment_status = self.payment_status
-        # Cache tracking state so the post_save handler can detect the
-        # tracking change that fires ``order_shipment_dispatched``.
-        # Using the field values (not pk) covers both fresh instances
-        # and refreshed-from-DB ones without a second query.
-        self._original_tracking_number = self.tracking_number
-        self._original_shipping_carrier = self.shipping_carrier
-        # Lets ``save()`` tell "the pay way was just chosen/changed"
-        # from "it is unchanged", so the ``pay_way_key`` snapshot is
-        # taken once and never silently rewritten afterwards.
-        self._original_pay_way_id = self.pay_way_id
+        self._note_stored(self.TRACKED_FIELDS)
+
+    def refresh_from_db(
+        self,
+        using: str | None = None,
+        fields: Iterable[str] | None = None,
+        from_queryset: models.QuerySet | None = None,
+    ) -> None:
+        named = None if fields is None else list(fields)
+        super().refresh_from_db(using, named, from_queryset)
+        # Django loads a deferred field through here as well, by its name.
+        self._note_stored(
+            self.TRACKED_FIELDS
+            if named is None
+            else {
+                getattr(self._meta.get_field(name), "attname", name)
+                for name in named
+            }
+        )
+
+    def _note_stored(self, names: Iterable[str]) -> None:
+        """Remember the tracked values the row was read or written with.
+
+        ``__dict__``: reading a deferred field would load it, through another
+        ``Order`` with every other field deferred, without end. It is noted
+        when it loads.
+        """
+        for name in names:
+            if name in self.TRACKED_FIELDS and name in self.__dict__:
+                setattr(self, f"_original_{name}", self.__dict__[name])
+
+    def _note_unread(self) -> None:
+        """Read the stored value of each tracked field that this instance was
+        given without having read it, or its change would pass unseen."""
+        unread = [
+            name
+            for name in self.TRACKED_FIELDS
+            if name in self.__dict__ and not hasattr(self, f"_original_{name}")
+        ]
+        if unread:
+            stored = (
+                type(self)
+                ._base_manager.filter(pk=self.pk)
+                .values(*unread)
+                .first()
+            )
+            for name, value in (stored or {}).items():
+                setattr(self, f"_original_{name}", value)
 
     def __str__(self) -> str:
         return gettext("Order %(id)s - %(first_name)s %(last_name)s") % {
@@ -953,6 +1000,8 @@ class Order(
         }
 
     def save(self, *args: Any, **kwargs: Any) -> None:
+        if not self._state.adding:
+            self._note_unread()
         status_changed = bool(
             self.pk
             and hasattr(self, "_original_status")
@@ -1043,11 +1092,7 @@ class Order(
             kwargs["update_fields"] = fields
 
         super().save(*args, **kwargs)
-        self._original_status = self.status
-        self._original_payment_status = self.payment_status
-        self._original_tracking_number = self.tracking_number
-        self._original_shipping_carrier = self.shipping_carrier
-        self._original_pay_way_id = self.pay_way_id
+        self._note_stored(self.TRACKED_FIELDS)
 
     def settle_unpaid_payment(self) -> bool:
         """Settle the financial state of an order that closes unpaid.

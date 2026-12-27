@@ -271,11 +271,8 @@ class OrderLifecycleService:
         Idempotent and silent when the order is not eligible — a
         non-paid order or one already past DELIVERED no-ops.
 
-        Status fields are read with ``values_list`` rather than
-        ``refresh_from_db(fields=...)``: the latter leaves other
-        columns deferred, and ``Order.__init__`` lazy-loads them when
-        it snapshots ``_original_tracking_number`` etc., which
-        recurses through the manager.
+        The columns it decides by are read under the row's lock, not taken
+        from the caller's order, which may be older.
         """
         row = (
             Order.objects.select_for_update()

@@ -32,7 +32,7 @@ from tenant.models import Tenant
 #: code. It stays non-zero: an operator who asked for every tenant and
 #: got none needs to know the run was vacuous.
 #:
-#: ``prepare_release`` reads it, so a fresh bring-up, a rebuilt namespace or
+#: ``core.management.release_steps`` reads it, so a fresh bring-up, a rebuilt namespace or
 #: a DR restore deploys with no tenants yet while a real failure is still
 #: reported as one.
 NO_ACTIVE_TENANTS_RETURNCODE = 3

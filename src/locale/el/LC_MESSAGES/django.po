@@ -4448,6 +4448,9 @@ msgstr "Αρχεία καταλόγου"
 msgid "Catalogue hash"
 msgstr "Αποτύπωμα καταλόγου"
 
+msgid "Catalogue hash of the page texts"
+msgstr "Αποτύπωμα καταλόγου των κειμένων των σελίδων"
+
 msgid "Catalogue import"
 msgstr "Εισαγωγή καταλόγου"
 

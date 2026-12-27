@@ -40553,6 +40553,18 @@ components:
                 subtitle:
                   type: string
           additionalProperties: false
+        translatedLocales:
+          type: array
+          items:
+            type: string
+          description: |-
+            The languages the post is written in: its body shows something
+            (``has_visible_content``), sorted.
+
+            A translation row is no evidence of an article (a title with an
+            emptied body is still a row), so the storefront's sitemap and
+            hreflang read this instead of fetching every post's detail.
+          readOnly: true
         author:
           type: integer
         category:
@@ -40640,6 +40652,7 @@ components:
       - slug
       - tags
       - tagsCount
+      - translatedLocales
       - translations
       - updatedAt
       - uuid
@@ -40834,6 +40847,18 @@ components:
                 body:
                   type: string
           additionalProperties: false
+        translatedLocales:
+          type: array
+          items:
+            type: string
+          description: |-
+            The languages the post is written in: its body shows something
+            (``has_visible_content``), sorted.
+
+            A translation row is no evidence of an article (a title with an
+            emptied body is still a row), so the storefront's sitemap and
+            hreflang read this instead of fetching every post's detail.
+          readOnly: true
         author:
           allOf:
           - $ref: '#/components/schemas/BlogAuthorDetail'
@@ -40961,6 +40986,7 @@ components:
       - slug
       - tags
       - tagsCount
+      - translatedLocales
       - translations
       - updatedAt
       - userHasLiked

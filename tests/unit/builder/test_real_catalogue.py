@@ -107,5 +107,7 @@ def test_the_templates_no_link_can_name(design):
         "not-found",
         "product",
         "products-category",
+        "sign-in",
+        "sign-up",
     }
     assert found.templates_without_address <= found.templates

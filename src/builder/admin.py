@@ -65,7 +65,7 @@ class BuilderReleaseAdmin(ReadOnlyAdmin):
         "note",
         "rolled_back_from",
     )
-    exclude = ("published_by_staff_id",)
+    exclude = ("published_by_staff_id", "page_text_catalogue_hash")
 
 
 @admin.register(BuilderReference)

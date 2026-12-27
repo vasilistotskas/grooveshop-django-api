@@ -693,6 +693,8 @@ class TestTheCatalogue:
             "products": "product_listing",
             "products-category": "product_listing",
             "search": "search_results",
+            "sign-in": "auth_form",
+            "sign-up": "auth_form",
             "withdrawal": "withdrawal_form",
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()
@@ -705,6 +707,8 @@ class TestTheCatalogue:
             "message",
             "not-found",
             "product",
+            "sign-in",
+            "sign-up",
         }
 
     @pytest.mark.parametrize("design", DESIGNS)

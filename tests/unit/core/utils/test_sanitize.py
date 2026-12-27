@@ -1,5 +1,6 @@
 import unittest
 from html.parser import HTMLParser
+from unittest.mock import patch
 
 from hypothesis import given
 from hypothesis import strategies as st
@@ -7,6 +8,7 @@ from hypothesis import strategies as st
 from core.utils.sanitize import (
     BLOG_POST_MIDDLE_SLOT,
     BUILDER_SLOT_ATTR,
+    _VisibleContent,
     drop_empty_headings,
     empty_builder_slots,
     has_visible_content,
@@ -429,6 +431,23 @@ class TestHasVisibleContent(unittest.TestCase):
         ):
             with self.subTest(html=html):
                 self.assertTrue(has_visible_content(html))
+
+    def test_it_reads_no_further_than_the_first_thing_shown(self):
+        """A list of articles asks it of every one of them, in each language."""
+        read: list[str] = []
+        start = _VisibleContent.handle_starttag
+
+        def counted(parser, tag, attrs):
+            read.append(tag)
+            return start(parser, tag, attrs)
+
+        with patch.object(_VisibleContent, "handle_starttag", counted):
+            shown = has_visible_content(
+                "<p>&nbsp;</p><h2>a</h2>" + "<p>b</p>" * 9
+            )
+
+        self.assertTrue(shown)
+        self.assertEqual(read, ["p", "h2"])
 
     def test_media_without_a_source_shows_nothing(self):
         for html in (

@@ -300,6 +300,16 @@ class BuilderRelease(_Immutable):
         verbose_name=_("Rolled back to"),
         help_text=_("The release whose versions this one restores."),
     )
+    # Of the index beside the release, not of the release: the one column
+    # written again, by ``page_text.rebuild`` alone. Empty until its page
+    # texts are built by a release that knows the column.
+    page_text_catalogue_hash = models.CharField(
+        _("Catalogue hash of the page texts"),
+        max_length=128,
+        blank=True,
+        default="",
+        db_default="",
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Builder release")

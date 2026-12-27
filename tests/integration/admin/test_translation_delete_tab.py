@@ -16,6 +16,7 @@ from django.contrib import admin as django_admin
 from django.test import Client
 from django.urls import reverse
 from parler.admin import TranslatableAdmin
+from rest_framework import status
 
 from admin.base import TranslatableAdminMixin
 from admin.platform_site import platform_admin_site
@@ -95,7 +96,7 @@ def test_base_translatable_admin_tabs_follow_role_delete_permission(
 
     response = _client(tenant, role).get(url)
 
-    assert response.status_code == 200
+    assert response.status_code == status.HTTP_200_OK
     assert response.context["language_tabs"].allow_deletion is may_delete
     html = response.content.decode()
     assert ('href="./delete-translation/el/"' in html) is may_delete
@@ -118,7 +119,7 @@ def test_product_admin_tabs_follow_role_delete_permission(
 
     response = _client(tenant, role).get(url)
 
-    assert response.status_code == 200
+    assert response.status_code == status.HTTP_200_OK
     assert response.context["language_tabs"].allow_deletion is may_delete
     html = response.content.decode()
     assert ('href="./delete-translation/el/"' in html) is may_delete
@@ -139,7 +140,7 @@ def test_record_level_delete_refusal_hides_translation_bin_for_owner(tenant):
 
     response = _client(tenant, TenantMembershipRole.OWNER).get(url)
 
-    assert response.status_code == 200
+    assert response.status_code == status.HTTP_200_OK
     assert response.context["language_tabs"].allow_deletion is False
     html = response.content.decode()
     assert "./delete-translation/" not in html
@@ -152,7 +153,7 @@ def test_single_language_record_still_hides_translation_bin_for_owner(tenant):
 
     response = _client(tenant, TenantMembershipRole.OWNER).get(url)
 
-    assert response.status_code == 200
+    assert response.status_code == status.HTTP_200_OK
     assert response.context["language_tabs"].allow_deletion is False
     html = response.content.decode()
     assert "./delete-translation/" not in html

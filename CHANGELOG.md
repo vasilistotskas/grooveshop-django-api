@@ -3,6 +3,42 @@
 
 
 
+## v3.381.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): the built stylesheet is no file of the repository (#1468)
+
+Closes #1467
+
+What's new: none
+
+Nothing changes for store staff: production already builds its own copy.
+
+## After pulling this
+
+Git deletes your `src/static/css/styles.css`. Build it (Node.js needed):
+
+```bash
+npm ci
+npm run build # after later pulls too; `npm run dev` rebuilds it while you edit
+```
+
+With `docker compose up -d --build` there is nothing to do: the stack builds it at each start. A branch that still carries the file gets a modify/delete conflict once: `git rm src/static/css/styles.css`.
+
+## What changes
+
+- **Git ignores the file.** It is what `npm run build` writes, and two pull requests that touched a class conflicted on its one line.
+- **One command, in `package.json`.** The image runs it as before; a new `styles` service of `app.compose.yml` runs it over the checkout before the backend starts, with the packages of the image's own stage; the tests that read the stylesheet run it into a folder of their own.
+- **A missing file says so.** `core.static_files.SourceStaticFilesStorage`, the development server's storage, refuses to link a static file that is not there, as `ManifestStaticFilesStorage` does in production. The page fails with the command to run instead of an admin without styles. An API-only checkout needs no Node.js. The tests render pages with Django's own storage, so they do not need the build either.
+- **Classes come from `src/`'s markup and code alone** (`source(none)`). Tailwind read every file of the project, so an edit of the changelog could change the stylesheet. 149 rules go, none of them a class of ours: 135 are `.m-<number>` out of a favicon's path, the rest words of the changelog, the docs and the storefront's catalogues. No rule is added. The colours `admin.css` reads beside them are in Unfold's own stylesheet.
+- **Gone:** the test that compared the committed copy with its source, and the file's exception in the pre-commit hook.
+- The heading comment of `tests/utils/contrast.js` has its overlong line wrapped.
+
+## Checked
+
+The build of the image's stage, of the `styles` service and of a checkout are the same bytes. Every static file the templates, the code and the forms of the store's admin ask for is found by the new storage. The admin's pages read in both themes in Chrome with the new stylesheet. ([`f5f4ff7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f5f4ff7453bda32297acc6ba4ea8b1902fc23d15))
+
 ## v3.381.0 (2026-12-27)
 
 ### Bug fixes

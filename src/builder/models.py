@@ -856,6 +856,13 @@ class BuilderPageText(IndexMixin):
     language_code = models.CharField(_("Language code"), max_length=15)
     title = models.CharField(_("Title"), max_length=255, blank=True, default="")
     body = models.TextField(_("Body"), blank=True, default="")
+    catalogue_hash = models.CharField(
+        _("Catalogue hash"),
+        max_length=128,
+        blank=True,
+        default="",
+        db_default="",
+    )
     updated_at = models.DateTimeField(_("Updated at"), auto_now=True)
 
     class Meta(TypedModelMeta):

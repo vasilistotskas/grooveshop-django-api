@@ -266,7 +266,10 @@ records, in tables of its own kept out of the migration state like
   the sync is healthy, and writes what its own migration files name of what
   the schema has applied (the rows of `django_migrations`, a squash's
   originals included). It also clears the markers below: the release that
-  serves is confirmed, and no older pod is left.
+  serves is confirmed, and no older pod is left. After that transaction
+  commits, it runs `rebuild_page_text --all-tenants` so stores whose
+  `BuilderPageText` rows carry an older pinned catalogue hash are rebuilt
+  (`docs/builder/brain.md`).
 - **the markers** (`serving_migrations_unconfirmed`): `manage.py
   mark_migrations_may_serve` runs as the PreSync hook's last step, after
   every migration step finished, and adds a marker with the same content for

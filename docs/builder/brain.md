@@ -41,11 +41,23 @@ live content pages (`master.is_live`).
 
 - **Builder releases**: `builder.services.publishing.create_release` calls
   `page_text.rebuild(versions)` right after `references.rebuild_index`,
-  saving only new or changed rows inside `meili.batching.collect_reindex()`
-  and deleting removed rows. That single hook covers `publish`,
-  `publish_version`, `rollback`, `delete_page`, `release_again`, scheduled
-  publishes (`scheduling.execute`), `seed_store`, `seed_with_content` and
-  `install_document`.
+  recording the pinned catalogue's `catalogue_hash` on each row, saving only
+  new or changed rows inside `meili.batching.collect_reindex()` (rows whose
+  text did not change get only their `catalogue_hash` updated without
+  re-queueing Meilisearch) and deleting removed rows. That single hook covers
+  `publish`, `publish_version`, `rollback`, `delete_page`, `release_again`,
+  scheduled publishes (`scheduling.execute`), `seed_store`,
+  `seed_with_content` and `install_document`.
+- **Pinned catalogue refresh**: `manage.py record_serving_migrations` (the
+  Argo CD PostSync hook) runs `rebuild_page_text --all-tenants` after
+  recording serving migrations. For every store (suspended stores included),
+  `page_text.rebuild_if_stale()` takes the release lock, skips stores whose
+  rows already carry the current pinned catalogue's hash, and rebuilds and
+  re-indexes any store whose hash differs (so pages published with a new
+  block type before Django's pinned catalogue caught up get their text
+  without waiting for a publish). One store's failure is reported without
+  stopping the remaining stores. `manage.py rebuild_page_text` calls the
+  same function and is safe to run by hand at any time.
 - **Content pages**: `page_config.signals` re-queues a page's translations on
   `ContentPage` `post_save` (publish, unpublish, future `published_at`, slug
   change) and on `core.publication.went_live`. Translation saves and deletes
@@ -58,8 +70,9 @@ live content pages (`master.is_live`).
   and the daily 02:00 `sync_meilisearch_indexes` task discover them via the
   MRO; tenant provisioning (`_create_meili_indexes`) iterates
   `IndexMixin.__subclasses__()` and reaches both models directly.
-- **First-fill runbook** (once after deploy):
-  1. `uv run python manage.py rebuild_page_text --all-tenants`
+- **First-fill / manual sync runbook**:
+  1. `uv run python manage.py rebuild_page_text --all-tenants` (PostSync runs
+     this automatically on deploy)
   2. `uv run python manage.py meilisearch_sync_index builder.BuilderPageText --all-tenants`
   3. `uv run python manage.py meilisearch_sync_index page_config.ContentPageTranslation --all-tenants`
   (Steps 2 and 3 can also be left to the 02:00 daily sync.)

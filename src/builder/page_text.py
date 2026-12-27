@@ -16,7 +16,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from django.conf import settings
-from django.db import connection
+from django.db import connection, transaction
 
 from builder import pointers, published, storefront
 from builder.models import (
@@ -25,11 +25,13 @@ from builder.models import (
     DocumentKind,
     kind_of_key,
 )
+from builder.services import releases
 from builder.stored import VERSIONED_TYPE
 from core.utils.html_text import visible_text
 from core.utils.i18n import available_language_codes
 from meili.batching import collect_reindex
 from tenant.membership import bound_tenant
+lazy from builder.services import publishing
 
 _PAGE_KINDS = frozenset({DocumentKind.PAGE, DocumentKind.TEMPLATE})
 _TITLE_MAX_LEN = 255
@@ -184,6 +186,7 @@ def rebuild(versions: dict[str, int]) -> None:
     }
 
     wanted: dict[tuple[str, str], tuple[str, str, str, str]] = {}
+    catalogue_hash = ""
     if page_keys:
         by_version_id = {
             version.pk: version
@@ -192,6 +195,7 @@ def rebuild(versions: dict[str, int]) -> None:
             ).select_related("document")
         }
         catalogue = storefront.pinned_catalogue(connection.schema_name)
+        catalogue_hash = catalogue.hash
         locales = _locales()
         for key, version_id in page_keys.items():
             version = by_version_id.get(version_id)
@@ -209,6 +213,7 @@ def rebuild(versions: dict[str, int]) -> None:
                 wanted[key, locale] = (name, kind.value, title, body)
 
     stale_pks = [row.pk for key, row in existing.items() if key not in wanted]
+    hash_only_pks: list[int] = []
 
     with collect_reindex():
         for (doc_key, locale), (
@@ -226,6 +231,7 @@ def rebuild(versions: dict[str, int]) -> None:
                     language_code=locale,
                     title=title,
                     body=body,
+                    catalogue_hash=catalogue_hash,
                 ).save()
             elif (row.name, row.source, row.title, row.body) != (
                 name,
@@ -237,7 +243,42 @@ def rebuild(versions: dict[str, int]) -> None:
                 row.source = source_kind
                 row.title = title
                 row.body = body
+                row.catalogue_hash = catalogue_hash
                 row.save()
+            elif row.catalogue_hash != catalogue_hash:
+                hash_only_pks.append(row.pk)
 
         if stale_pks:
             BuilderPageText.objects.filter(pk__in=stale_pks).delete()
+
+    if hash_only_pks:
+        BuilderPageText.objects.filter(pk__in=hash_only_pks).update(
+            catalogue_hash=catalogue_hash
+        )
+
+
+def rebuild_if_stale() -> bool:
+    """Rebuild ``BuilderPageText`` for the current store when its rows were
+    not built from the current pinned catalogue.
+
+    Runs under the release lock so it cannot interleave with a publish, and
+    returns ``True`` when a rebuild ran, ``False`` when every row already
+    carries the current catalogue hash (or there are no released pages).
+    """
+    with transaction.atomic():
+        publishing.lock_release_sequence()
+        catalogue = storefront.pinned_catalogue(connection.schema_name)
+        hashes = set(
+            BuilderPageText.objects.values_list(
+                "catalogue_hash", flat=True
+            ).distinct()
+        )
+        if hashes == {catalogue.hash}:
+            return False
+        versions = releases.published_versions()
+        if not hashes and not any(
+            kind_of_key(key) in _PAGE_KINDS for key in versions
+        ):
+            return False
+        rebuild(versions)
+        return True

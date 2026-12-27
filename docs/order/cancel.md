@@ -37,10 +37,10 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   `cancel_order(only_as_given=True)` asks that again under the order's lock
   (`OrderMovedError`), since a batch waits on a provider for each order. "Mark as
   returned" and "mark as refunded" ask the same way, and "mark as shipped" does
-  when it would end a voucher's request ([§5](shipping.md)). The change form's `status` field
-  is **read-only**: a form save wrote the column straight to the row, bypassing
-  both `cancel_order` (so no stock restore) and the transition table in `update_order_status`. Every other transition is
-  an action too (`mark_as_processing` … `mark_as_returned`,
+  when it would end a voucher's request ([§5](shipping.md)). The change form's
+  `status` field is **read-only**: a form save wrote the column straight to the
+  row, bypassing both `cancel_order` (so no stock restore) and the transition
+  table in `update_order_status`. Every other transition is an action too (`mark_as_processing` … `mark_as_returned`,
   `mark_as_refunded`), routed through `update_order_status`. RETURNED and
   REFUNDED deliberately leave stock alone ([§5.1](shipping-acs.md)).
 - **Auto**: `auto_cancel_stuck_pending_orders` Celery beat (every 15 minutes) —

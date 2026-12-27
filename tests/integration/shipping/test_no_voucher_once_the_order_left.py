@@ -14,6 +14,7 @@ from datetime import timedelta
 from unittest.mock import MagicMock
 
 import pytest
+from django.contrib import admin
 from django.contrib.messages import get_messages
 from django.core import mail
 from django.test import Client
@@ -25,6 +26,7 @@ from rest_framework.test import APIClient
 from agent.outbox import _order_state
 from core.utils.i18n import store_language
 from order.admin.bulk_question import as_shown
+from order.couriers import parcel_number
 from order.enum.status import OrderStatus
 from order.lifecycle.tracking import add_tracking_info
 from order.models.history import OrderHistory
@@ -37,6 +39,7 @@ from shipping.voucher_requests import (
     PARCEL_HERE_KEY,
     REQUEST_WILL_BE_DROPPED,
     SHIPPED_WITHOUT_A_NUMBER,
+    may_request,
     remedy_with_a_button,
 )
 from shipping_acs.attention import stale_shipments
@@ -59,6 +62,7 @@ from shipping_boxnow.exceptions import (
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tests.utils.orders import admin_change_form
 from tests.utils.voucher_states import order_with_voucher
 from user.factories.account import UserAccountFactory
 
@@ -509,6 +513,53 @@ class TestStaffSayTheParcelIsStillHere:
         assert _tracking(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
         assert PARCEL_HERE_KEY not in courier.shipment(order).metadata
 
+    @pytest.mark.parametrize("by_the_form", [False, True])
+    def test_a_number_written_after_the_request_failed_ends_it(
+        self, courier, by_the_form
+    ):
+        """No task runs any more that would take the word back."""
+        order = courier.order(status=OrderStatus.SHIPPED)
+        courier.press(order, parcel_here="on")
+        assert PARCEL_HERE_KEY in courier.shipment(order).metadata
+
+        if by_the_form:
+            form = admin_change_form(
+                Order.objects.get(pk=order.pk),
+                tracking_number="EL1",
+                shipping_carrier="ELTA",
+            )
+            assert form.is_valid(), form.errors
+            form.save()
+        else:
+            add_tracking_info(order, "EL1", "ELTA")
+
+        assert PARCEL_HERE_KEY not in courier.shipment(order).metadata
+
+    @pytest.mark.parametrize(
+        ("carrier", "reset"),
+        [
+            ("acs", "AcsVoucherRepairs.reset_shipment_for_remint"),
+            ("boxnow", "BoxNowCancellation.reset_shipment_for_reissue"),
+        ],
+    )
+    def test_a_request_that_is_not_made_keeps_no_word(
+        self, courier_of, monkeypatch, carrier, reset
+    ):
+        """The reset of a canceled voucher can refuse after the judging."""
+        courier = courier_of(carrier)
+        order = _under_its_canceled_number(courier, OrderStatus.SHIPPED)
+        module = type(admin.site.get_model_admin(type(courier.shipment(order))))
+        monkeypatch.setattr(
+            f"{module.__module__}.{reset}",
+            MagicMock(side_effect=RuntimeError("in progress")),
+        )
+
+        [said] = courier.press(order, parcel_here="on")
+
+        assert "in progress" in said
+        assert courier.queued == []
+        assert PARCEL_HERE_KEY not in courier.shipment(order).metadata
+
     def test_the_order_is_judged_again_under_its_lock(
         self, courier, monkeypatch
     ):
@@ -531,6 +582,32 @@ class TestStaffSayTheParcelIsStillHere:
         acs.press(order, parcel_here="on")
 
         assert _is_stranded(order)
+
+    @pytest.mark.parametrize(
+        ("fields", "counted"),
+        [
+            ({}, True),
+            ({"tracking_number": "EL1", "shipping_carrier": "ELTA"}, False),
+            # Of the voucher canceled before the reset: no parcel's.
+            ({"tracking_number": "OLD-1", "shipping_carrier": "acs"}, True),
+            ({"status": OrderStatus.DELIVERED}, False),
+        ],
+    )
+    @pytest.mark.parametrize("stamped", [False, True])
+    def test_the_count_and_the_request_agree(
+        self, courier_of, fields, counted, stamped
+    ):
+        acs = courier_of("acs")
+        order = acs.order(**fields)
+        AcsShipment.objects.filter(order=order).update(
+            metadata={
+                "previous_vouchers": ["OLD-0", "OLD-1"],
+                **({PARCEL_HERE_KEY: "2026-12-27"} if stamped else {}),
+            }
+        )
+
+        assert _is_stranded(order) is counted
+        assert may_request(acs.shipment(order)) is counted
 
     def test_a_canceled_vouchers_successor_that_never_came_is_too(
         self, courier_of
@@ -626,6 +703,50 @@ class TestAVoucherThatWasCanceled:
         order = _under_its_canceled_number(courier, OrderStatus.DELIVERED)
 
         assert courier.press(order) == [str(ALREADY_ARRIVED)]
+
+
+class TestTheStaffApi:
+    """``update_status`` asks as the window does: a refusal with the way out."""
+
+    @staticmethod
+    def _ship(order: Order, **answer):
+        client = APIClient(headers={"Accept-Language": "en"})
+        client.force_authenticate(UserAccountFactory(admin=True))
+        return client.post(
+            reverse("order-update-status", args=[order.pk]),
+            {"status": "SHIPPED", **answer},
+            format="json",
+        )
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    def test_a_waiting_request_is_named_first(self, carrier):
+        order = order_with_voucher(carrier, None)
+
+        refused = self._ship(order)
+
+        assert refused.status_code == 409
+        assert refused.json() == {
+            "detail": str(REQUEST_WILL_BE_DROPPED),
+            "code": "voucher_request_waiting",
+        }
+        assert _tracking(order)[0] == OrderStatus.PROCESSING
+
+        assert self._ship(order, dropVoucherRequest=True).status_code == 200
+        assert _tracking(order)[0] == OrderStatus.SHIPPED
+
+    @pytest.mark.parametrize(
+        ("carrier", "state"),
+        [("acs", "live"), ("boxnow", "claim"), (None, None)],
+    )
+    def test_nothing_is_asked_where_nothing_is_given_up(self, carrier, state):
+        order = order_with_voucher(carrier, state)
+
+        assert self._ship(order).status_code == 200
+
+    def test_a_status_the_order_does_not_take_says_only_that(self):
+        order = order_with_voucher("acs", None, status=OrderStatus.PENDING)
+
+        assert self._ship(order).json()["code"] == "invalid_status_transition"
 
 
 class TestARequestTheCourierMayHaveTaken:
@@ -750,6 +871,47 @@ class TestTheNumberACustomerFollows:
         response = client.get(reverse("order-shipment-label", args=[order.pk]))
 
         assert response.status_code == has
+
+    @pytest.mark.parametrize(
+        ("state", "has"), [("live", 200), ("canceled", 404)]
+    )
+    def test_nor_by_the_number_a_customer_had_before(
+        self, courier, monkeypatch, state, has
+    ):
+        order = courier.order(state)
+        shipment = courier.shipment(order)
+        number, fetch, route = {
+            "acs": lambda: (
+                shipment.voucher_no,
+                "shipping_acs.views.shipment.AcsDocuments.fetch_label_bytes",
+                "shipping-acs-label",
+            ),
+            "boxnow": lambda: (
+                shipment.parcel_id,
+                "shipping_boxnow.views.shipment.BoxNowLabels.fetch_label_bytes",
+                "shipping-boxnow-label",
+            ),
+        }[courier.code]()
+        fetched = MagicMock(return_value=b"%PDF")
+        monkeypatch.setattr(fetch, fetched)
+        client = APIClient()
+        client.force_authenticate(order.user)
+
+        response = client.get(reverse(route, args=[number]))
+
+        assert response.status_code == has
+        assert fetched.called is (has == 200)
+
+    def test_it_is_read_once_for_an_answer(self, courier, monkeypatch):
+        order = _under_its_canceled_number(courier, OrderStatus.SHIPPED)
+        read = MagicMock(wraps=parcel_number)
+        monkeypatch.setattr(
+            "order.serializers.order_detail.parcel_number", read
+        )
+
+        assert _seen_by_the_customer(order) == ("", "", False, None)
+
+        assert read.call_count == 1
 
     def test_the_parcels_own_is(self, courier):
         order = courier.order(

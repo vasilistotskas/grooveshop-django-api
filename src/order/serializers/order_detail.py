@@ -323,6 +323,7 @@ class OrderDetailSerializer(OrderSerializer):
     def __init__(self, *args, **kwargs) -> None:
         super().__init__(*args, **kwargs)
         self._shipments: dict[int, dict | None] = {}
+        self._parcel_numbers: dict[int, str] = {}
 
     def serialized_shipment(self, obj: Order) -> dict | None:
         """The carrier shipment payload of ``obj``, computed once per order
@@ -333,6 +334,14 @@ class OrderDetailSerializer(OrderSerializer):
                 obj, context=self.context
             )
         return self._shipments[obj.pk]
+
+    def parcel_number(self, obj: Order) -> str:
+        """The number the customer follows (``order.couriers.parcel_number``),
+        read once per order this serializer renders: ``tracking_number`` and
+        ``tracking_details`` both give it."""
+        if obj.pk not in self._parcel_numbers:
+            self._parcel_numbers[obj.pk] = parcel_number(obj)
+        return self._parcel_numbers[obj.pk]
 
     def get_fields(self):
         """The declared fields, and before the generic ``shipment`` each
@@ -671,7 +680,7 @@ class OrderDetailSerializer(OrderSerializer):
         }
     )
     def get_tracking_details(self, obj) -> dict | None:
-        number = parcel_number(obj)
+        number = self.parcel_number(obj)
         return {
             "tracking_number": number,
             "shipping_carrier": obj.shipping_carrier,
@@ -691,7 +700,7 @@ class OrderDetailSerializer(OrderSerializer):
         }
     )
     def get_tracking_number(self, obj: Order) -> str:
-        return parcel_number(obj)
+        return self.parcel_number(obj)
 
     class Meta(OrderSerializer.Meta):
         fields = (

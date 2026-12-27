@@ -48,8 +48,10 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     API's `tracking_url` reads too); another one is written by name. With
     neither, the order's page says that the customer was not told
     ([§6](emails-and-notifications.md)).
-  - With a live voucher (`ShippingService.live_voucher`) none is asked for, and
-    the dialog says what its carrier knows (`VoucherState`): issued, with the
+  - With a live voucher (`ShippingService.live_vouchers`) none is asked for,
+    unless the voucher cannot be canceled any more: another parcel may then go
+    in its place, so its number is offered and can be written over. The dialog
+    says what its carrier knows (`VoucherState`): issued, with the
     shipment's own number, which is what goes on the order; requested, its number
     still to come; or unknown, with a link to the shipment, where staff settle
     it. The number of a canceled voucher is not offered and is refused when typed

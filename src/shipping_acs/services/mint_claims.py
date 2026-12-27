@@ -15,8 +15,9 @@ from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.locks import lock_with_order
 from shipping.voucher_requests import (
-    refuse_or_stamp,
+    keep_parcel_here,
     requested_by_itself,
+    staff_refusal,
     without_parcel_here,
 )
 from shipping_acs import client as acs_client
@@ -597,14 +598,15 @@ class AcsMintClaims:
             cls._require_voucher_request_unknown(
                 fresh, order_needs_a_voucher=True
             )
-            cls._forget_voucher_request_unknown(fresh)
-            if refusal := refuse_or_stamp(fresh, parcel_here=parcel_here):
+            if refusal := staff_refusal(fresh.order, parcel_here=parcel_here):
                 raise AcsVoucherResolutionError(str(refusal))
+            cls._forget_voucher_request_unknown(fresh)
             # The staff note goes on the order note only: the history
             # column is short and the staging anonymiser keeps its text
             # (``Kind.TEXT``), while a note's ``note`` key is replaced.
             fresh._change_reason = "Voucher requested again by staff"
             fresh.save(update_fields=["voucher_request_unknown_at", "metadata"])
+            keep_parcel_here(fresh)
             OrderHistory.log_note(
                 order=fresh.order,
                 note=(

@@ -482,8 +482,10 @@ and says which file holds each § number used here.
 - The stale digest's "stranded mint" class (`pending_creation` > 24 h)
   excludes shipments whose voucher request has an unknown outcome (their
   own alert and counter; its remedy, "Issue ACS voucher now", is what they
-  must not get), orders SHIPPED or past it unless staff asked for the
-  voucher since (`shipping.voucher_requests.never_requested_q`), and orders awaiting their online payment: the auto-cancel owns
+  must not get), orders whose voucher is not requested
+  (`shipping.voucher_requests.may_request_q`: another parcel's number, or
+  shipped without one and staff did not ask since), and orders awaiting their
+  online payment: the auto-cancel owns
   those, and "Issue ACS voucher now" must not be offered for unpaid
   goods. The exclusion is `awaiting_online_payment_q("order__")`, the
   same rule as `OrderQuerySet.awaiting_online_payment()` and the

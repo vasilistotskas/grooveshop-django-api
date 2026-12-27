@@ -12,11 +12,19 @@ from __future__ import annotations
 from datetime import datetime, timedelta
 
 from django.conf import settings
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import (
+    Exists,
+    F,
+    Func,
+    JSONField,
+    OuterRef,
+    Q,
+    QuerySet,
+)
 from django.utils import timezone
 
 from order.managers.order import awaiting_online_payment_q, ships_nothing_q
-from shipping.voucher_requests import never_requested_q
+from shipping.voucher_requests import may_request_q
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import (
@@ -56,9 +64,9 @@ def stale_shipment_q(
       order is an online one still waiting for its payment: its voucher is
       dispatched by the payment webhook, and the mint refuses it until then
       (``ShipmentAwaitingPaymentError``). Reporting it would invite staff
-      to issue a voucher for unpaid goods. Nor when the order was shipped
-      without one, unless staff asked for it since
-      (``shipping.voucher_requests``).
+      to issue a voucher for unpaid goods. Nor when none is requested
+      (``shipping.voucher_requests.may_request``): the order has another
+      parcel's number, or was shipped without one and staff did not ask since.
     """
     now = now or timezone.now()
     cutoff = now - timedelta(
@@ -88,10 +96,22 @@ def stale_shipment_q(
             created_at__lt=now - STRANDED_MINT_AFTER,
         )
         & ~awaiting_online_payment_q("order__")
-        & ~never_requested_q()
+        & may_request_q(_canceled_number_q())
         & ~voucher_request_unknown_q()
     )
     return stale_tracking | stranded_mint
+
+
+def _canceled_number_q() -> Q:
+    """The order's number is of a voucher canceled before this shipment was
+    reset for a new one (``AcsVoucherRepairs.reset_shipment_for_remint``)."""
+    return Q(
+        metadata__previous_vouchers__contains=Func(
+            F("order__tracking_number"),
+            function="to_jsonb",
+            output_field=JSONField(),
+        )
+    )
 
 
 def voucher_request_unknown_q() -> Q:

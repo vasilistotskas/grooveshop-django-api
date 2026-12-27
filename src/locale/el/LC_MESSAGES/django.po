@@ -10678,6 +10678,9 @@ msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβ�
 msgid "Issuing receipts through myDATA"
 msgstr "Έκδοση αποδείξεων μέσω myDATA"
 
+msgid "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
+msgstr "Δεν ακυρώνεται πια. Αν στείλετε άλλο δέμα στη θέση του, γράψτε τη μεταφορική και τον αριθμό εκείνου του δέματος."
+
 msgid "It changed while you were being asked."
 msgstr "Άλλαξε όσο ήταν ανοιχτή η ερώτηση."
 
@@ -18418,6 +18421,9 @@ msgstr "Κοινό κείμενο"
 msgid "Ship"
 msgstr "Αποστολή"
 
+msgid "Ship the order although its courier voucher is still to come: none is requested for it afterwards."
+msgstr "Αποστολή της παραγγελίας παρότι το voucher courier της δεν έχει έρθει ακόμη: μετά δεν ζητείται κανένα για αυτήν."
+
 msgid "Ship this order"
 msgstr "Αποστολή της παραγγελίας"
 
@@ -24093,8 +24099,8 @@ msgstr "Ενημέρωση για την αίτηση εταιρικού λογ�
 msgid "Update order metadata or status manually if you accept the dispute."
 msgstr "Αν αποδεχτείτε την αμφισβήτηση, ενημερώστε χειροκίνητα τα στοιχεία ή την κατάσταση της παραγγελίας."
 
-msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
-msgstr "Ενημέρωση της κατάστασης υπάρχουσας παραγγελίας. Η κατάσταση CANCELED απορρίπτεται: η ακύρωση παραγγελίας γίνεται μέσω της ενέργειας ακύρωσης."
+msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action. 409 refund_outstanding: refund its payment first. 409 voucher_request_waiting: the order's courier voucher is still to come, and none is requested once it is shipped; wait for it, or send dropVoucherRequest."
+msgstr "Ενημέρωση της κατάστασης μιας υπάρχουσας παραγγελίας. Η CANCELED δεν γίνεται δεκτή: ακυρώστε την παραγγελία με την ενέργεια ακύρωσης. 409 refund_outstanding: επιστρέψτε πρώτα την πληρωμή της. 409 voucher_request_waiting: το voucher courier της παραγγελίας δεν έχει έρθει ακόμη, και δεν ζητείται κανένα αφού αποσταλεί· περιμένετέ το ή στείλτε dropVoucherRequest."
 
 msgid "Update the status of an order"
 msgstr "Ενημέρωση κατάστασης παραγγελίας"
@@ -29180,6 +29186,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Update the status of an existing order"
 #~ msgstr "Ενημέρωση της κατάστασης υπάρχουσας παραγγελίας"
+
+#~ msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
+#~ msgstr "Ενημέρωση της κατάστασης υπάρχουσας παραγγελίας. Η κατάσταση CANCELED απορρίπτεται: η ακύρωση παραγγελίας γίνεται μέσω της ενέργειας ακύρωσης."
 
 #, python-format
 #~ msgid "Updated sort order for %(count)d countries."

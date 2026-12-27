@@ -24,8 +24,9 @@ from order.models.order import Order
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
 from shipping.locks import lock_with_order
 from shipping.voucher_requests import (
-    refuse_or_stamp,
+    keep_parcel_here,
     requested_by_staff,
+    staff_refusal,
     voucher_notice,
 )
 from shipping_acs import voucher_hold
@@ -848,7 +849,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             return
         # As it does an order whose parcel goes some other way
         # (``VoucherNotRequestedError``).
-        if refusal := refuse_or_stamp(shipment, parcel_here=parcel_here):
+        if refusal := staff_refusal(shipment.order, parcel_here=parcel_here):
             messages.error(request, str(refusal))
             return
 
@@ -877,6 +878,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 _("Cancelled shipment reset — minting a fresh voucher."),
             )
 
+        keep_parcel_here(shipment)
         # The mint holds the request (``AcsVoucherRequestHeldError``) in a
         # Celery task whose answer never reaches this page, so the page
         # says what the mint's own rule says at the press, read before

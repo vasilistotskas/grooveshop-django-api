@@ -24,6 +24,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from django.utils.text import format_lazy
@@ -33,11 +34,13 @@ from django_stubs_ext import StrOrPromise
 from order.couriers import parcel_number
 from order.enum.status import DISPATCHED_STATUSES, OrderStatus
 from order.models.order import Order
+from shipping.interfaces import shipment_relations
 from shipping.services import ShippingService
 
 #: Stamped in the metadata of a shipment when staff ask for its voucher and say
 #: that the parcel of the shipped order is still here. It goes with the request:
-#: once a voucher comes, or none is requested after all.
+#: once a voucher comes, another number is written, or none is requested after
+#: all.
 PARCEL_HERE_KEY = "parcel_here_at"
 
 HAS_ANOTHER_NUMBER = _(
@@ -100,21 +103,28 @@ def why_not_requested(order: Order) -> StrOrPromise:
     return SHIPPED_WITHOUT_A_NUMBER
 
 
-def refuse_or_stamp(shipment: Any, *, parcel_here: bool) -> StrOrPromise | None:
-    """Judge staff's request for the voucher of *shipment*, which the caller
-    holds locked with its order: why it is refused, or ``None``, with their
-    word on the parcel (*parcel_here*) kept for the task that asks."""
-    order = shipment.order
-    asks = asks_if_the_parcel_is_here(order)
-    if not requested_by_staff(order) or (asks and not parcel_here):
+def staff_refusal(order: Order, *, parcel_here: bool) -> StrOrPromise | None:
+    """Why staff's request for the voucher of *order*, which the caller holds
+    locked, is refused, or ``None``. *parcel_here*: their word on its parcel."""
+    if not requested_by_staff(order) or (
+        asks_if_the_parcel_is_here(order) and not parcel_here
+    ):
         return why_not_requested(order)
-    if asks:
+    return None
+
+
+def keep_parcel_here(shipment: Any) -> None:
+    """Keep staff's word on the parcel of *shipment*, held locked with its
+    order, for the task that asks; the last step of a request that
+    :func:`staff_refusal` let through, so none is kept of one that is not made
+    after all. The row is read again: a reset may have written it since."""
+    if asks_if_the_parcel_is_here(shipment.order):
+        shipment.refresh_from_db(fields=["metadata"])
         shipment.metadata = {
             **shipment.metadata,
             PARCEL_HERE_KEY: timezone.now().isoformat(),
         }
         shipment.save(update_fields=["metadata", "updated_at"])
-    return None
 
 
 def without_parcel_here(metadata: dict[str, Any]) -> dict[str, Any]:
@@ -129,12 +139,32 @@ def drop_parcel_here(shipment: Any) -> None:
         shipment.save(update_fields=["metadata", "updated_at"])
 
 
-def never_requested_q() -> Q:
-    """The shipments whose voucher nobody requests any more because their order
-    was shipped without it, as a ``Q`` on a carrier's shipment."""
-    return Q(order__status__in=DISPATCHED_STATUSES) & ~Q(
-        metadata__has_key=PARCEL_HERE_KEY
-    )
+def end_parcel_here(order: Order) -> None:
+    """End staff's word on the parcel of *order* once another number is written
+    on it: the parcel goes some other way, whether or not a task still runs."""
+    if not parcel_number(order):
+        return
+    with transaction.atomic():
+        for relation in shipment_relations():
+            shipments = Order._meta.get_field(relation).related_model
+            assert shipments is not None
+            for shipment in shipments._base_manager.select_for_update().filter(
+                order_id=order.pk, metadata__has_key=PARCEL_HERE_KEY
+            ):
+                drop_parcel_here(shipment)
+
+
+def may_request_q(canceled_number: Q) -> Q:
+    """:func:`may_request` as a ``Q`` on a carrier's shipment.
+    *canceled_number*: the order's number is of a voucher of the shipment that
+    was canceled, which each carrier keeps in its own way."""
+    return (
+        ~Q(order__status__in=DISPATCHED_STATUSES)
+        | Q(
+            order__status=OrderStatus.SHIPPED,
+            metadata__has_key=PARCEL_HERE_KEY,
+        )
+    ) & (Q(order__tracking_number="") | canceled_number)
 
 
 def voucher_notice(shipment: Any) -> StrOrPromise:

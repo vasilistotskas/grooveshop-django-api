@@ -50,5 +50,5 @@ class VoucherRequestForm(BaseDialogForm):
 
     def says_parcel_here(self) -> bool:
         """Whether staff said so; the order is judged again under its lock
-        (``voucher_requests.refuse_or_stamp``)."""
+        (``voucher_requests.staff_refusal``)."""
         return self.cleaned_data.get("parcel_here", False)

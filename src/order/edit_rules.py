@@ -2,10 +2,10 @@
 
 The one place for the rules, called by every path that writes a placed
 order's data: the API's ``OrderWriteSerializer``, the admin's change form
-(through ``Order.clean()``) and ``order.lifecycle.tracking``. A new write path calls these functions; it does
-not copy a rule. Each takes the order as stored and the values a write
-proposes, and answers the fields it refuses with a message each, none when
-the write is allowed.
+(through ``Order.clean()``) and ``order.lifecycle.tracking``. A new write path
+calls these functions; it does not copy a rule. Each takes the order as stored
+and the values a write proposes, and answers the fields it refuses with a
+message each, none when the write is allowed.
 
 - :func:`locked_field_errors`: the delivery address and the carrier. The
   country and region are never changed (the shipping cost and the VAT were
@@ -19,7 +19,7 @@ the write is allowed.
   order is its point's; the API refuses a write over it.
 - :func:`tracking_refusal`: the courier and the tracking number that somebody
   writes are of the parcel that is sent, never of a canceled voucher nor
-  another parcel's while a voucher is live or asked for.
+  another parcel's while a voucher can be canceled or is asked for.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
   identity and billing address) stays what checkout accepts.
 
@@ -42,7 +42,7 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.order import Order
 from shipping.enum import ShippingKind, VoucherState
 from shipping.interfaces import get_provider
-from shipping.services import ShippingService
+from shipping.services import LiveVoucher, ShippingService
 
 #: The error code of a refusal to change a field of a placed order.
 ORDER_FIELD_LOCKED = "order_field_locked"
@@ -126,33 +126,52 @@ class TrackingRefusal:
     message: StrOrPromise
 
 
+def voucher_keeping_its_number(order: Order) -> LiveVoucher | None:
+    """The live voucher that lets no other parcel's number on *order*, or
+    ``None``: a request that may have reached the courier, whose late answer
+    would write its number over another, or a voucher that can still be
+    canceled, which is how the parcel goes another way. One that cannot (its
+    parcel is on a pickup list, lost, on its way back) stays the courier's,
+    while another parcel may be sent in its place."""
+    return next(
+        (
+            live
+            for live in ShippingService.live_vouchers(order)
+            if live.voucher.state is not VoucherState.ISSUED
+            or get_provider(live.carrier).can_cancel_shipment(live.shipment)
+        ),
+        None,
+    )
+
+
 def tracking_refusal(
     order: Order, number: str, courier: str
 ) -> TrackingRefusal | None:
     """Why *number* of *courier* is not written on *order*, or ``None``.
 
     Not the number of a voucher that was canceled: no parcel travels under it.
-    And, while the order has a live voucher or a request for one that may have
-    reached the courier, none but that voucher's own: it is the courier's to
-    collect money by, and a late answer would write its number over another. A
-    request has no number yet, so nothing may be written, only cleared.
+    And, while a voucher keeps others off (:func:`voucher_keeping_its_number`),
+    none but that voucher's own. A request has no number yet, so nothing may be
+    written, only cleared.
 
     Judged for an order the caller holds locked: a request is claimed under
     the same lock, so one of the two always sees the other."""
     if ShippingService.is_canceled_number(order, number, courier):
         return TrackingRefusal(CANCELED_VOUCHER_NUMBER, CANCELED_NUMBER)
-    live = ShippingService.live_voucher(order)
-    if live is None or (
-        number == live.voucher.number
+    keeping = voucher_keeping_its_number(order)
+    if keeping is None or (
+        number == keeping.voucher.number
         and (
             not number
             or ShippingService.names_carrier(
-                courier, get_provider(live.carrier)
+                courier, get_provider(keeping.carrier)
             )
         )
     ):
         return None
-    return TrackingRefusal(ORDER_HAS_VOUCHER, HAS_VOUCHER[live.voucher.state])
+    return TrackingRefusal(
+        ORDER_HAS_VOUCHER, HAS_VOUCHER[keeping.voucher.state]
+    )
 
 
 def _tracking_errors(

@@ -166,10 +166,10 @@ shipment:
   (CANCELED), or whose order is canceled, refunded, shipped, or has another
   tracking number (`shipping.voucher_requests.requested_by_itself`). Request
   again refuses all of those but the one just named, and adopt the canceled and
-  the refunded: a sent parcel may have left under the lost voucher. The shipment stays counted (ACS may hold a billed
-  voucher) until closed. Nothing is sent to ACS; delete a lost voucher in
-  the ACS portal or from "ACS vouchers matching no order", and say so in
-  the note.
+  the refunded: a sent parcel may have left under the lost voucher. The
+  shipment stays counted (ACS may hold a billed voucher) until closed.
+  Nothing is sent to ACS; delete a lost voucher in the ACS portal or from
+  "ACS vouchers matching no order", and say so in the note.
 
 A late answer settles it too: when a worker's request outlives the claim's
 TTL, another worker records the outcome as unknown, and the first one's

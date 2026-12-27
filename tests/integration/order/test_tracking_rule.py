@@ -25,8 +25,11 @@ from order.exceptions import TrackingRefusedError
 from order.lifecycle.tracking import add_tracking_info
 from order.models.order import Order
 from shipping.enum import VoucherState
+from shipping_acs.enum.shipment_state import AcsShipmentState
+from shipping_acs.factories import AcsPickupListFactory
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from tests.utils.orders import admin_change_form
-from tests.utils.voucher_states import order_with_voucher
+from tests.utils.voucher_states import add_shipment, order_with_voucher
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -55,6 +58,31 @@ NOT_OPEN = [
     ("boxnow", "canceled"),
     ("boxnow", "cleared"),
 ]
+
+
+#: A voucher that cannot be canceled any more: what its shipment holds then.
+PAST_CANCELING = [
+    ("acs", {}),
+    ("acs", {"shipment_state": AcsShipmentState.LOST}),
+    ("acs", {"shipment_state": AcsShipmentState.RETURNED}),
+    ("boxnow", {"parcel_state": BoxNowParcelState.IN_DEPOT}),
+    ("boxnow", {"parcel_state": BoxNowParcelState.LOST}),
+    ("boxnow", {"parcel_state": BoxNowParcelState.MISSING}),
+    ("boxnow", {"parcel_state": BoxNowParcelState.RETURNED}),
+]
+
+
+def order_past_canceling(carrier: str, state: dict, **fields) -> Order:
+    order = order_with_voucher(carrier, "live", **fields)
+    if carrier == "acs":
+        # A parcel that moved was handed over on a pickup list.
+        state = {**state, "pickup_list": AcsPickupListFactory()}
+    shipment = getattr(order, f"{carrier}_shipment")
+    type(shipment).objects.filter(pk=shipment.pk).update(**state)
+    Order.objects.filter(pk=order.pk).update(
+        tracking_number=shipment.standing_number, shipping_carrier=carrier
+    )
+    return Order.objects.get(pk=order.pk)
 
 
 def _own_number(order: Order, carrier: str) -> str:
@@ -86,6 +114,37 @@ def test_any_number_goes_where_none_is_open(carrier, voucher):
     add_tracking_info(order, "EL1", "ELTA")
 
     assert _stored(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+
+
+@pytest.mark.parametrize(
+    "status", [OrderStatus.PROCESSING, OrderStatus.SHIPPED]
+)
+@pytest.mark.parametrize(("carrier", "state"), PAST_CANCELING)
+def test_another_parcel_goes_in_the_place_of_one_past_canceling(
+    carrier, state, status
+):
+    """Lost, on its way back, or handed to another courier: "cancel the voucher
+    first" is advice nobody could follow."""
+    order = order_past_canceling(carrier, state, status=status)
+    form = admin_change_form(
+        order, tracking_number="EL1", shipping_carrier="ELTA"
+    )
+    assert "tracking_number" not in form.errors
+
+    add_tracking_info(order, "EL1", "ELTA")
+
+    assert _stored(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+
+
+def test_a_request_out_keeps_its_place_beside_a_voucher_past_canceling():
+    """The other courier's late answer would still write over the number."""
+    order = order_past_canceling("acs", {})
+    add_shipment(order, "boxnow", "claim")
+
+    refusal = tracking_refusal(Order.objects.get(pk=order.pk), "EL1", "ELTA")
+
+    assert refusal is not None
+    assert refusal.message == HAS_VOUCHER[REQUESTED]
 
 
 @pytest.mark.parametrize("carrier", ["acs", "boxnow"])

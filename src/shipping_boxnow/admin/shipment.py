@@ -22,7 +22,11 @@ from shipping.admin_forms import VoucherRequestForm
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
 from shipping.locks import lock_with_order
 from shipping.services import ShippingService
-from shipping.voucher_requests import refuse_or_stamp, voucher_notice
+from shipping.voucher_requests import (
+    keep_parcel_here,
+    staff_refusal,
+    voucher_notice,
+)
 from shipping_boxnow import tasks as boxnow_tasks
 from shipping_boxnow.admin.filters import BoxNowParcelStateBadgeFilter
 from shipping_boxnow.admin.inlines import BoxNowParcelEventInline
@@ -500,7 +504,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             )
             return
         # One whose parcel goes some other way (``VoucherNotRequestedError``).
-        if refusal := refuse_or_stamp(shipment, parcel_here=parcel_here):
+        if refusal := staff_refusal(order, parcel_here=parcel_here):
             messages.error(request, str(refusal))
             return
         # An unpaid online order (``ShipmentAwaitingPaymentError``).
@@ -511,6 +515,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             # then creates the parcel.
             if reissue:
                 if self._reset_for_reissue(request, shipment):
+                    keep_parcel_here(shipment)
                     messages.info(
                         request,
                         _(
@@ -522,6 +527,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                         % {"order": order.pk},
                     )
                 return
+            keep_parcel_here(shipment)
             messages.error(
                 request,
                 _(
@@ -548,6 +554,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         # alerts that handed it to staff say to check first), so the
         # delivery lock they left is released.
         BoxNowMintClaims.clear_staff_check(shipment.pk)
+        keep_parcel_here(shipment)
         tenant_celery.dispatch_on_commit(
             boxnow_tasks.create_boxnow_shipment_for_order, [order.pk]
         )

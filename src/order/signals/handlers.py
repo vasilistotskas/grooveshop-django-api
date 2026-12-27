@@ -79,6 +79,7 @@ from order.tasks.shipping_email import (
     send_shipping_notification_email,
 )
 from order.withdrawals.service import WithdrawalService
+from shipping.voucher_requests import end_parcel_here
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -147,11 +148,27 @@ def handle_order_post_save(
 
         transaction.on_commit(send_status_changed_signal)
 
+    tracking_changed = (
+        not written.isdisjoint({"tracking_number", "shipping_carrier"})
+        and hasattr(instance, "_original_tracking_number")
+        and hasattr(instance, "_original_shipping_carrier")
+        and (
+            instance._original_tracking_number,
+            instance._original_shipping_carrier,
+        )
+        != (instance.tracking_number, instance.shipping_carrier)
+    )
+    if tracking_changed:
+        # In the save's own transaction: whoever writes the number holds the
+        # order locked, as whoever asks for its voucher does.
+        end_parcel_here(instance)
+
     # Fires, both fields set, whenever the order's tracking becomes a value
     # it did not have (set for the first time, or replaced: another number
-    # staff wrote, a voucher made after one was canceled), and whenever ``Order.add_tracking_info`` records it,
-    # unchanged values included (the voucher number staff typed, which the
-    # carrier then records). Any other save with the same values fires
+    # staff wrote, a voucher made after one was canceled), and whenever
+    # ``Order.add_tracking_info`` records it, unchanged values included (the
+    # voucher number staff typed, which the carrier then records). Any other
+    # save with the same values fires
     # nothing. Every receiver is safe to run again: the tracking email is
     # sent once (``shipping_notification_email_sent``), and the receipt is
     # issued once (``issue_receipt_when_the_shipment_is_live``: an order's
@@ -160,19 +177,7 @@ def handle_order_post_save(
     tracking_dispatched = (
         bool(instance.tracking_number)
         and bool(instance.shipping_carrier)
-        and (
-            getattr(instance, "_tracking_recorded", False)
-            or (
-                not written.isdisjoint({"tracking_number", "shipping_carrier"})
-                and hasattr(instance, "_original_tracking_number")
-                and hasattr(instance, "_original_shipping_carrier")
-                and (
-                    instance._original_tracking_number,
-                    instance._original_shipping_carrier,
-                )
-                != (instance.tracking_number, instance.shipping_carrier)
-            )
-        )
+        and (getattr(instance, "_tracking_recorded", False) or tracking_changed)
     )
     if tracking_dispatched:
 

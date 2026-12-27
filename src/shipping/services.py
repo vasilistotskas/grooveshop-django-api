@@ -374,19 +374,18 @@ class ShippingService:
         )
 
     @classmethod
-    def live_voucher(cls, order: Order) -> LiveVoucher | None:
-        """The voucher behind :meth:`has_live_voucher`, with its carrier and
-        shipment; an issued one before a request for another."""
+    def live_vouchers(cls, order: Order) -> list[LiveVoucher]:
+        """The vouchers behind :meth:`has_live_voucher`, each with its carrier
+        and shipment; the issued ones before the requests for another."""
         found = [
             LiveVoucher(adapter.code, shipment, voucher)
             for adapter, shipment in cls._stored_shipments(order)
             if adapter.has_live_voucher(shipment)
             and (voucher := adapter.voucher(shipment)) is not None
         ]
-        return min(
+        return sorted(
             found,
             key=lambda each: each.voucher.state is not VoucherState.ISSUED,
-            default=None,
         )
 
     @classmethod

@@ -10668,6 +10668,9 @@ msgstr "Issues today's ACS pickup list now, without waiting for the daily run. A
 msgid "Issuing receipts through myDATA"
 msgstr "Issuing receipts through myDATA"
 
+msgid "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
+msgstr "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
+
 msgid "It changed while you were being asked."
 msgstr "It changed while you were being asked."
 
@@ -18408,6 +18411,9 @@ msgstr "Shared text"
 msgid "Ship"
 msgstr "Ship"
 
+msgid "Ship the order although its courier voucher is still to come: none is requested for it afterwards."
+msgstr "Ship the order although its courier voucher is still to come: none is requested for it afterwards."
+
 msgid "Ship this order"
 msgstr "Ship this order"
 
@@ -24088,8 +24094,8 @@ msgstr "Update on your business account application"
 msgid "Update order metadata or status manually if you accept the dispute."
 msgstr "Update order metadata or status manually if you accept the dispute."
 
-msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
-msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
+msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action. 409 refund_outstanding: refund its payment first. 409 voucher_request_waiting: the order's courier voucher is still to come, and none is requested once it is shipped; wait for it, or send dropVoucherRequest."
+msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action. 409 refund_outstanding: refund its payment first. 409 voucher_request_waiting: the order's courier voucher is still to come, and none is requested once it is shipped; wait for it, or send dropVoucherRequest."
 
 msgid "Update the status of an order"
 msgstr "Update the status of an order"
@@ -28491,6 +28497,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Update the status of an existing order"
 #~ msgstr "Update the status of an existing order"
+
+#~ msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
+#~ msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
 
 #~ msgid "Upload a valid image. The file you uploaded was either not an image or a corrupted image."
 #~ msgstr "Upload a valid image. The file you uploaded was either not an image or a corrupted image."

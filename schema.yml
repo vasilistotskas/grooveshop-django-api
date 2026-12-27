@@ -21071,8 +21071,11 @@ paths:
   /api/v1/order/{id}/update_status:
     post:
       operationId: updateOrderStatus
-      description: 'Ενημέρωση της κατάστασης υπάρχουσας παραγγελίας. Η κατάσταση CANCELED
-        απορρίπτεται: η ακύρωση παραγγελίας γίνεται μέσω της ενέργειας ακύρωσης.'
+      description: 'Ενημέρωση της κατάστασης μιας υπάρχουσας παραγγελίας. Η CANCELED
+        δεν γίνεται δεκτή: ακυρώστε την παραγγελία με την ενέργεια ακύρωσης. 409 refund_outstanding:
+        επιστρέψτε πρώτα την πληρωμή της. 409 voucher_request_waiting: το voucher
+        courier της παραγγελίας δεν έχει έρθει ακόμη, και δεν ζητείται κανένα αφού
+        αποσταλεί· περιμένετέ το ή στείλτε dropVoucherRequest.'
       summary: Ενημέρωση κατάστασης παραγγελίας
       parameters:
       - in: path
@@ -21139,6 +21142,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
   /api/v1/order/{id}/withdrawal-eligibility:
     get:
@@ -60819,6 +60828,11 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/OrderStatus'
+        dropVoucherRequest:
+          type: boolean
+          default: false
+          description: 'Αποστολή της παραγγελίας παρότι το voucher courier της δεν
+            έχει έρθει ακόμη: μετά δεν ζητείται κανένα για αυτήν.'
       required:
       - status
     UserAddress:

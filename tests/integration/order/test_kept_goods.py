@@ -49,7 +49,10 @@ from order.payments.offline_settlement import (
 )
 from order.reporting.month_edges import month_edges
 from order.reporting.turnover import Bucket, figures
-from order.tasks.receipts import INVOICE_EMAIL_SENT_FLAG
+from order.tasks.receipts import (
+    INVOICE_EMAIL_SENT_FLAG,
+    send_invoice_email,
+)
 from order.vat_snapshot import write_vat_lines
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.models import AcsShipment
@@ -170,6 +173,27 @@ class TestTheDocuments:
         create_pending_credits(closed.pk)
         assert _credits(closed) == [SETTLED]
 
+    def test_d1_the_new_receipt_is_emailed_again(
+        self, aade, closed, mailoutbox
+    ):
+        def receipts_sent() -> int:
+            return sum(
+                name.startswith("INV-")
+                for mail in mailoutbox
+                for name, *_rest in mail.attachments
+            )
+
+        Order.objects.filter(pk=closed.pk).update(email="customer@example.com")
+        send_invoice_email(closed.pk)
+        before = receipts_sent()
+        assert before == 1
+
+        customer_kept_the_goods(closed)
+
+        assert receipts_sent() == 2
+        send_invoice_email(closed.pk)
+        assert receipts_sent() == 2
+
     def test_the_note_names_the_credit_whose_vat_period_may_be_another(
         self, closed
     ):
@@ -232,6 +256,21 @@ class TestTheDocuments:
 
         assert _receipts(order) == [(TOTAL, True, CONFIRMED)]
         assert _credits(order) == [(CreditReason.REFUND, Decimal(24))]
+
+    def test_d3_a_refund_auto_credited_on_it(self, aade):
+        order = _order()
+        _shipped(order)
+        _closes(order)
+        _collected(order)
+        RetailCredit.objects.filter(order=order).update(
+            mydata_status=MyDataStatus.CANCELED
+        )
+        _refund(order, "TRX-1", "24.00")
+
+        customer_kept_the_goods(order)
+
+        assert _receipts(order) == [(TOTAL, True, CONFIRMED)]
+        assert _credits(order)[1:] == [(CreditReason.REFUND, Decimal(24))]
 
     def test_d4_a_receipt_mydata_has_not_taken_yet_is_sent_and_stands(
         self, aade

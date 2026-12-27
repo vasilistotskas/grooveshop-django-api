@@ -82,7 +82,7 @@ holding the new pin.
 
 ## An accepted break
 
-Only a break with no safe order is accepted, in one of the two cases below.
+Only a break with no safe order is accepted, in one of the cases below.
 Add the line oasdiff printed to `ignore.txt` in the pull request that makes
 the change:
 
@@ -115,6 +115,14 @@ they cannot declare the `204` before Django does, and Django first adds a
 success status and removes one. The pull request must show, with the release,
 that the live consumers' routes no longer read the status or the body, and
 that the response judge receives the `204` in the suite.
+
+**A refusal with a body of its own.** An action answers a status it already
+declares (a `400`) with one more body, which adds fields to `detail` and
+`code` (django #1385: `limit` of a full cart). The consumers' documents are
+generated from this schema, so they cannot declare it first, and Django first
+adds a shape they do not list. The pull request must show that the live
+consumers' routes hand a refusal on or read only `detail` and `code`, and
+`until` names the consumer's release that brings the new types.
 
 **A declaration that never matched the body.** The schema declared a response
 field the server never sent (a comment's parent author declared as the full

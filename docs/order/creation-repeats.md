@@ -56,8 +56,8 @@ and says which file holds each § number used here.
     that changed meanwhile, the cart the racing call deleted, its stock,
     the index), the view looks again and answers the order if the checkout
     has one now; otherwise the refusal stands.
-  - Deleted orders count: the checkout placed it, and deleting it does not
-    let the checkout place another. The response carries `agentCheckout`
+  - The lookup reads every row of the table (`all_with_deleted`). The response
+    carries `agentCheckout`
     (`OrderDetailSerializer`; null for any other order), and so does the
     gateway's internal read of an order.
 - **An agent order is refused while its cart's earlier order awaits its
@@ -73,12 +73,12 @@ and says which file holds each § number used here.
     matter: cash on delivery is refused too.
   - **Which earlier order.** Any order of this cart
     (`metadata["cart_snapshot"]["cart_uuid"]`, a `@>` lookup that
-    `order_meta_ix` serves) in `OrderQuerySet.awaiting_online_payment()`: not
-    deleted, an ONLINE pay way, a payment that is not settled. A payment
+    `order_meta_ix` serves) in `OrderQuerySet.awaiting_online_payment()`: an
+    ONLINE pay way, a payment that is not settled. A payment
     that FAILED or is PROCESSING is still awaited: a failed attempt does not
     end the payment ([§7.1.0](cancel.md)). The earlier order need not be an
     agent's. It stops counting when it is paid, canceled (by its buyer, staff
-    or the sweep at the end of its hold) or deleted.
+    or the sweep at the end of its hold).
   - **Where.** In `create_order_from_cart` alone, under the cart row
     lock and before the cart is validated. The lock is what serialises two
     agent orders racing for one cart: the second waits for it and then finds

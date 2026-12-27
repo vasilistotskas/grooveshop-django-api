@@ -209,7 +209,7 @@ class TestStaffRole:
         _member(user, tenant, TenantMembershipRole.STAFF)
         bind_tenant(tenant)
         assert not TenantRolePermissionBackend().has_perm(
-            user, "order.delete_order"
+            user, "product.delete_product"
         )
 
 

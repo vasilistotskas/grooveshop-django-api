@@ -164,7 +164,6 @@ class OrderViewSet(
         }
         guest_allowed_actions = {"retrieve_by_uuid", *GUEST_UUID_QUERY_ACTIONS}
         admin_only_actions = {
-            "destroy",
             "add_tracking",
             "update_status",
             "shipment_cancel",
@@ -177,15 +176,15 @@ class OrderViewSet(
         # was placed with, or the cart token of its owner.
         public_actions = {"viva_return", "lookup"}
 
-        if self.action in owner_or_admin_actions:
+        if self.action is None:
+            # A method the route does not have (an order is never deleted) is
+            # a 405 for everyone. The permissions are asked first, and would
+            # answer that this caller may not.
+            self.permission_classes = [AllowAny]
+        elif self.action in owner_or_admin_actions:
             self.permission_classes = [IsOwnerOrAdmin]
         elif self.action in guest_allowed_actions:
             self.permission_classes = [IsOwnerOrAdminOrGuest]
-        elif self.action == "destroy":
-            # DELETE maps to delete_order — ADMIN/OWNER hold it, STAFF
-            # deliberately does not ("delete is the irreversible
-            # action", tenant.role_scopes).
-            self.permission_classes = [StoreStaffModelPermissions]
         elif self.action in admin_only_actions:
             # Custom operational actions are POSTs, which
             # DjangoModelPermissions would map to add_order — but a

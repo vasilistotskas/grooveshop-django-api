@@ -15,7 +15,7 @@ import pytest
 from django.contrib.messages import get_messages
 from django.test import Client
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import timezone
 
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from giftcard.services import GiftCardService
@@ -518,6 +518,7 @@ class TestTheOrder:
         assert StockManager.units_held_by([order.pk]) == {product.pk: 1}
 
 
+@pytest.mark.assert_english
 class TestWhenItIsRefused:
     @staticmethod
     def _refused(order: Order, why: str) -> None:
@@ -525,11 +526,6 @@ class TestWhenItIsRefused:
         with pytest.raises(KeptGoodsRefused, match=why):
             customer_kept_the_goods(order)
         assert (_now(order).status, _receipts(order), _notes(order)) == before
-
-    @pytest.fixture(autouse=True)
-    def _english(self, settings):
-        with translation.override("en"):
-            yield
 
     def test_r1_no_cash(self, aade):
         order = _order()
@@ -670,6 +666,7 @@ def test_a_canceled_orders_points_are_earned(aade):
     assert process.mock_calls
 
 
+@pytest.mark.assert_english
 class TestTheButton:
     @pytest.fixture
     def staff(self):
@@ -684,7 +681,7 @@ class TestTheButton:
         return reverse("admin:order_order_put_sale_back", args=[order.pk])
 
     def _open(self, staff, order):
-        page = staff.get(self._url(order), HTTP_ACCEPT_LANGUAGE="en")
+        page = staff.get(self._url(order))
         form = page.context["form"]
         said = " ".join(unescape(page.content.decode()).split())
         return said, {

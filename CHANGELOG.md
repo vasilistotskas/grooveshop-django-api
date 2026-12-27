@@ -3,6 +3,14 @@
 
 
 
+## v3.377.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): a new blog series is saved, a refused form answers on its page, and small finds (#1463)
+
+A new blog series could not be saved since 24 December. A form of the admin that is refused answers on its page. An order read in part or read again announces only its own changes, and one marked returned keeps a payment that came meanwhile. The contract check asks GitHub again for a file it did not serve. Closes #1433. Closes #1435. ([`0fb3cc0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0fb3cc0a25146f09dea6740c8a6e217b9e751c50))
+
 ## v3.377.0 (2026-12-27)
 
 ### Bug fixes

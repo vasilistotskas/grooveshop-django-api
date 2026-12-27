@@ -84,6 +84,43 @@ def test_a_link_reads_on_a_dark_page_and_on_its_cards(css, background):
     assert _contrast(_shade(link["color"]), page) >= 4.5
 
 
+@pytest.mark.parametrize(
+    ("theme", "page", "this_span"),
+    [
+        ("html:not(.dark)", WHITE, ("primary", "500")),
+        ("html.dark", ("base", "900"), ("primary", "400")),
+    ],
+)
+def test_the_bars_of_an_earlier_span_stay_behind_this_ones(
+    css, theme, page, this_span
+):
+    """Told apart by how light they are, not by their colour alone, and still
+    seen on the page (WCAG 2.2, 1.4.11)."""
+    colours = settings.UNFOLD["COLORS"]
+    tokens = _rule(css, theme)
+    page = page if page == WHITE else colours[page[0]][page[1]]
+    this = colours[this_span[0]][this_span[1]]
+    earlier = _shade(tokens["--color-chart-earlier"])
+    edge = _shade(tokens["--color-chart-earlier-edge"])
+
+    assert _contrast(this, earlier) >= 3
+    assert _contrast(edge, page) >= 3
+    assert _contrast(this, page) > _contrast(earlier, page)
+
+
+def test_the_palette_is_the_same_wherever_it_is_written():
+    """Tailwind builds from its own copy: it cannot read the settings."""
+    written = (settings.BASE_DIR / "tailwind/input.css").read_text("utf-8")
+    colours = settings.UNFOLD["COLORS"]
+
+    assert settings.UNFOLD_PLATFORM["COLORS"]["base"] == colours["base"]
+    for name in ("base", "primary"):
+        assert (
+            dict(re.findall(rf"--color-{name}-(\d+): (oklch\(.+?\));", written))
+            == colours[name]
+        )
+
+
 def test_save_alone_stays_at_the_bottom_of_a_phone(css):
     save = _rule(css, '#submit-row [name="_save"]')
     assert (save["position"], save["bottom"]) == ("sticky", "0.75rem")

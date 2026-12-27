@@ -78,7 +78,25 @@ ADMIN_LANGUAGE_FLAGS = {
     "en": "🇬🇧",
 }
 
+# The greys of both admin sites, the same as in ``tailwind/input.css``. All
+# but one are Unfold's own: its 500 (55.1%), the small text of a light page,
+# has 4.4 to 1 on a row or a menu entry under the pointer.
+ADMIN_GREYS = {
+    "50": "oklch(98.5% 0.002 247.839)",
+    "100": "oklch(96.7% 0.003 264.542)",
+    "200": "oklch(92.8% 0.006 264.531)",
+    "300": "oklch(87.2% 0.010 258.338)",
+    "400": "oklch(70.7% 0.022 261.325)",
+    "500": "oklch(53% 0.027 264.364)",
+    "600": "oklch(44.6% 0.030 256.802)",
+    "700": "oklch(37.3% 0.034 259.733)",
+    "800": "oklch(27.8% 0.033 256.848)",
+    "900": "oklch(21.0% 0.034 264.665)",
+    "950": "oklch(13.0% 0.028 261.692)",
+}
+
 UNFOLD_PLATFORM = {
+    "COLORS": {"base": ADMIN_GREYS},
     "SHOW_LANGUAGES": True,
     "LANGUAGE_FLAGS": ADMIN_LANGUAGE_FLAGS,
     "SITE_TITLE": _("Platform Admin"),
@@ -136,19 +154,7 @@ UNFOLD = {
         "admin.environment.environment_title_prefix_callback"
     ),
     "COLORS": {
-        "base": {
-            "50": "oklch(98.5% 0.002 247.839)",
-            "100": "oklch(96.7% 0.003 264.542)",
-            "200": "oklch(92.8% 0.006 264.531)",
-            "300": "oklch(87.2% 0.010 258.338)",
-            "400": "oklch(70.7% 0.022 261.325)",
-            "500": "oklch(55.1% 0.027 264.364)",
-            "600": "oklch(44.6% 0.030 256.802)",
-            "700": "oklch(37.3% 0.034 259.733)",
-            "800": "oklch(27.8% 0.033 256.848)",
-            "900": "oklch(21.0% 0.034 264.665)",
-            "950": "oklch(13.0% 0.028 261.692)",
-        },
+        "base": ADMIN_GREYS,
         "primary": {
             "50": "oklch(96.2% 0.018 272.314)",
             "100": "oklch(93.0% 0.034 272.788)",
@@ -197,6 +203,8 @@ UNFOLD = {
         lambda request: static("admin/js/button_names.js"),
         # The amounts of a chart, as the rest of the admin writes them.
         lambda request: static("admin/js/chart_money.js"),
+        # A chart in the colours of the page's theme, bars and texts.
+        lambda request: static("admin/js/chart_colors.js"),
     ],
     # Built per request (src/admin/navigation.py): each entry is listed only
     # for a user its admin page would open for, and only while the

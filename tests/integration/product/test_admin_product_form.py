@@ -14,6 +14,7 @@ from django.contrib import admin as django_admin
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.utils.translation import override
 from djmoney.money import Money
@@ -24,6 +25,7 @@ from product.admin.product import ProductAdmin
 from product.admin.product_inlines import ProductImageInline
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
+from product.models.offer_spell import ProductOfferSpell
 from product.models.product import Product
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories import PromotionFactory
@@ -154,13 +156,40 @@ def test_the_add_form_asks_only_for_what_can_be_filled_in(client):
         for inline in page.context["inline_admin_formsets"]
     ]
     assert "images" in prefixes
-    assert not {"stock_reservations", "price_spells"} & set(prefixes)
+    assert not {"stock_reservations", "price_spells", "offer_spells"} & set(
+        prefixes
+    )
     [photos] = [
         inline.formset
         for inline in page.context["inline_admin_formsets"]
         if inline.formset.prefix == "images"
     ]
     assert [form["is_main"].value() for form in photos.forms] == [True]
+
+
+def test_the_lower_prices_with_an_offer_are_shown_and_not_edited(client):
+    product = ProductFactory(num_images=0, num_reviews=0)
+    ProductOfferSpell.objects.create(
+        product=product, price=Money("9.92", "EUR"), valid_from=timezone.now()
+    )
+
+    page = client.get(
+        reverse("admin:product_product_change", args=[product.pk])
+    )
+
+    [offers] = [
+        inline
+        for inline in page.context["inline_admin_formsets"]
+        if inline.formset.prefix == "offer_spells"
+    ]
+    assert [form.instance.price for form in offers.formset.forms] == [
+        Money("9.92", "EUR")
+    ]
+    assert (
+        offers.has_add_permission,
+        offers.has_change_permission,
+        offers.has_delete_permission,
+    ) == (False, False, False)
 
 
 def add_data(client):

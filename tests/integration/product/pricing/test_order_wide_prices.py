@@ -261,12 +261,12 @@ def test_a_run_killed_after_its_prices_leaves_them_to_be_reindexed(
     with monkeypatch.context() as patched:
         patched.setattr(offer_sync, "_schedule", killed)
         with pytest.raises(Killed):
-            offer_sync.refresh_catalogue()
+            offer_sync.record_prices([product.pk for product in products])
 
     assert set(Product.objects.values_list("effective_price", flat=True)) == {
         Decimal("11.16")
     }
-    assert offer_sync.refresh_catalogue() == 0
+    assert offer_sync.record_prices([product.pk for product in products]) == 0
 
     reindexed: set[int] = set()
     monkeypatch.setattr(
@@ -278,22 +278,3 @@ def test_a_run_killed_after_its_prices_leaves_them_to_be_reindexed(
         offer_sync.refresh_window_changes()
 
     assert reindexed == {product.pk for product in products}
-
-
-def test_a_run_settles_only_the_catalogue_marks_it_claimed(
-    monkeypatch, django_capture_on_commit_callbacks
-):
-    monkeypatch.setattr(offer_sync, "dispatch_on_commit", lambda *a, **kw: None)
-
-    def claimed() -> offer_sync.ClaimedMarks:
-        with django_capture_on_commit_callbacks(execute=True):
-            offer_sync.queue_refresh(whole_catalogue=True)
-        return offer_sync.claim_pending()
-
-    first, second = claimed(), claimed()
-
-    offer_sync.settle_marks(first)
-
-    # The second run was killed: what it had to do comes back.
-    assert second.whole_catalogue()
-    assert offer_sync.claim_pending().whole_catalogue()

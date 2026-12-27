@@ -260,6 +260,16 @@ class TestUsageLimits:
 
         assert [row["id"] for row in client.get(url).json()] == [promotion.id]
 
+    @pytest.mark.parametrize(("limit", "listed"), [(0, False), (1, True)])
+    def test_excludes_one_no_customer_may_use(
+        self, client, url, promotions_on, limit, listed
+    ):
+        promotion = _automatic(usage_limit_per_customer=limit)
+
+        rows = client.get(url).json()
+
+        assert [row["id"] for row in rows] == ([promotion.pk] if listed else [])
+
     def test_excludes_a_promotion_at_its_total_limit(
         self, client, url, promotions_on
     ):

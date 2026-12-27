@@ -99,6 +99,7 @@ INCLUDE_SUSPENDED_STORES = {
     "backfill_extra_settings_defaults": True,
     "backfill_image_dimensions": True,
     "backfill_line_snapshots": True,
+    "backfill_offered_prices": True,
     "backfill_recommendation_slots": True,
     "backfill_turnover_snapshots": True,
     # Reads which pages a store made, before a new page type takes their key.

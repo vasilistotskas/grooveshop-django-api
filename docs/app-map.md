@@ -234,7 +234,7 @@ The catalogue. Models under `src/product/models/`: `Product`,
 `Manufacturer` (who makes a product, `docs/api/products.md`),
 `Attribute`, `AttributeValue`, `ProductAttribute`, `ProductVariantGroup`,
 `ProductReview`, `ReviewAnswer`, `ProductFavourite`, `ProductAlert`, `ProductRelation`,
-`ProductHighlight`, `ProductPriceSpell`, `CatalogueJob`,
+`ProductHighlight`, `ProductPriceSpell`, `ProductOfferSpell`, `CatalogueJob`,
 `CatalogueImport`, `CatalogueImportRow`, `CatalogueImportName` and
 `CatalogueImportPicture`. Views under
 `src/product/views/`, one module per model; the admin is the package

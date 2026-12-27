@@ -14,6 +14,7 @@ from core.store_settings import store_setting
 from promotion.engine.benefits import claim_for, gift_entitlement
 from promotion.engine.eligibility import (
     automatic_candidates,
+    basket_refusal,
     check_eligibility,
     collect_candidates,
 )
@@ -205,6 +206,38 @@ class PromotionEngine:
                 )
             ),
             Decimal(0),
+        )
+
+    @classmethod
+    def lowest_single_unit_discount(
+        cls,
+        automatic: list[Promotion],
+        codes: list[Promotion],
+        product,
+        unit_price: Money,
+    ) -> Decimal:
+        """The most a cart of one ``product`` can take off it: what the
+        *automatic* promotions do, alone or beside the code of one of
+        *codes*, since a cart holds one code (``CouponService.apply``).
+
+        The caller passes only promotions that ask nothing of the shopper
+        (``promotion.offers.load_price_promotions``). What one asks of the
+        basket is judged here, on that cart: a minimum the piece meets by
+        itself is no condition.
+        """
+        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
+
+        def earned(promotions: list[Promotion]) -> list[Promotion]:
+            return [
+                promotion
+                for promotion in promotions
+                if basket_refusal(promotion, line, unit_price.amount) is None
+            ]
+
+        given = earned(automatic)
+        return max(
+            cls.single_unit_discount([*given, *code], product, unit_price)
+            for code in ([], *([code] for code in earned(codes)))
         )
 
     @classmethod

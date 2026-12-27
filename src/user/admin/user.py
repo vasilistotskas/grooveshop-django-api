@@ -4,6 +4,7 @@ orders dataset.
 
 from django import forms, urls
 from django.contrib import admin, messages
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse
 from django.utils.html import format_html_join
@@ -41,6 +42,7 @@ from admin.export import ExportActionMixin
 from admin.features import Gate, store_features
 from admin.filters import NumberRangeListFilter
 from admin.mixins import FeatureInline
+from cart.models import Cart
 from core.forms.numbers import TypedIntegerField
 from emails import optout
 from emails.models import EmailOptOut
@@ -474,6 +476,19 @@ class UserAdmin(ExportActionMixin, BaseModelAdmin):
         if obj is None:
             kwargs.setdefault("form", self.add_form)
         return super().get_form(request, obj, change=change, **kwargs)
+
+    def delete_model(self, request, obj) -> None:
+        # In the delete page's transaction.
+        Cart.lock_rows_of_accounts([obj.pk])
+        super().delete_model(request, obj)
+
+    def delete_queryset(self, request, queryset) -> None:
+        # Read once: an account that joins a "select all" once the carts
+        # are locked has a cart that is not.
+        pks = list(queryset.values_list("pk", flat=True))
+        with transaction.atomic():
+            Cart.lock_rows_of_accounts(pks)
+            super().delete_queryset(request, queryset.filter(pk__in=pks))
 
     def save_model(self, request, obj, form, change):
         super().save_model(request, obj, form, change)

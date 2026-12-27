@@ -868,7 +868,8 @@ class CartClaimSerializer(serializers.Serializer):
 
 class CartLineLimitErrorSerializer(serializers.Serializer):
     """The 400 body of adding a new product to a full cart
-    (``cart.limits.CartLineLimit``), alone or with "order again".
+    (``cart.limits.CartLineLimit``), alone or with "order again", or of a
+    whole list longer than a cart may be.
 
     The same actions also refuse with a plain error and a field-error map;
     the schema hook adds both variants.

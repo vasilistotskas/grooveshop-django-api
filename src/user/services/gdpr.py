@@ -770,11 +770,7 @@ def anonymise_and_delete_user(user) -> dict[str, int]:
     # The cart, the account, then the orders: the order a checkout takes them
     # in, which would otherwise wait for the account while the delete of its
     # cart, last below, waits for the checkout.
-    list(
-        Cart.objects.select_for_update()
-        .filter(user=user)
-        .values_list("pk", flat=True)
-    )
+    Cart.lock_rows_of_accounts([user.pk])
     lock_account(user.pk)
     order_ids = list(subject_orders(user).values_list("id", flat=True))
     # The orders are kept (tax law, payment reconciliation, finance

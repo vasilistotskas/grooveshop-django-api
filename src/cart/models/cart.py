@@ -1,10 +1,11 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from decimal import Decimal
 from typing import Any, cast
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -106,28 +107,50 @@ class Cart(TimeStampMixinModel, UUIDModel):
             .values_list("pk", flat=True)
         )
 
+    @staticmethod
+    def lock_rows_of_accounts(account_pks: Iterable[int]) -> None:
+        """Lock the rows of these accounts' carts, before the accounts are
+        deleted: the cascade takes a cart's lines before the cart
+        (``lock_row``)."""
+        list(
+            Cart.objects.select_for_update()
+            .filter(user_id__in=account_pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+
+    @staticmethod
+    def lock_carts_of(
+        lines: QuerySet[CartItem], *others: int
+    ) -> QuerySet[CartItem]:
+        """Lock the rows of the carts that hold *lines*, and of *others*,
+        before a caller that names lines and not a cart writes them
+        (``lock_row``). Returns the lines to write: those *lines* named when
+        this began, by their ids. *lines* read again could hold one added
+        since, in a cart that is not locked.
+
+        A merge can move a line while this waits for it. Two carts are only
+        ever locked together, in one order, so the locks it has are given back
+        (a rollback to the savepoint releases them) and all are taken anew.
+        """
+        named = CartItem.objects.filter(
+            pk__in=list(lines.values_list("pk", flat=True))
+        )
+        holding = named.order_by().values_list("cart_id", flat=True)
+        while True:
+            carts = set(holding.all())
+            before = transaction.savepoint_create()
+            Cart.lock_rows(*carts, *others)
+            if carts.issuperset(holding.all()):
+                transaction.savepoint_commit(before)
+                return named
+            transaction.savepoint_rollback(before)
+
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         # The lines go before the cart: its row is taken first (``lock_row``).
         with transaction.atomic():
             self.lock_row()
             return super().delete(*args, **kwargs)
-
-    def remove_line(self, line: CartItem) -> bool:
-        """Remove *line*, read from this cart, under the cart's row lock.
-        Returns whether it was there to remove.
-
-        A merge (``CartService.merge_carts``) reads this cart's lines more
-        than once and holds the same lock, so a removal comes before all of
-        it or after. After it, a line that moved keeps its row and is
-        removed from the joined cart; one added to a line the joined cart
-        already had is gone, its units part of that line: ``False``, for the
-        caller to say so rather than report a product removed that is still
-        there.
-        """
-        with transaction.atomic():
-            self.lock_row()
-            deleted, _per_model = CartItem.objects.filter(pk=line.pk).delete()
-        return bool(deleted)
 
     def take_lines(self, quantities: Mapping[int, int]) -> bool:
         """Take *quantities* (product id -> units) out of this cart, and

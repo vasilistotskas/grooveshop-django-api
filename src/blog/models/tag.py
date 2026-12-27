@@ -45,9 +45,6 @@ class BlogTag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
             return gettext("%(name)s (active)") % {"name": tag_name}
         return gettext("%(name)s (inactive)") % {"name": tag_name}
 
-    def get_ordering_queryset(self):
-        return BlogTag.objects.all()
-
     @property
     def get_posts_count(self) -> int:
         """Published posts carrying this tag; the list annotation

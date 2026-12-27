@@ -9,7 +9,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.fields.rich_text import RichTextField
 from core.models import (
     SeoTranslationModel,
-    SortableCategory,
+    SortableModel,
     TimeStampMixinModel,
     UUIDModel,
 )
@@ -20,11 +20,14 @@ from product.models.category_image import ProductCategoryImage
 
 class ProductCategory(
     TranslatableModel,
-    SortableCategory,
+    SortableModel,
     MPTTModel,
     UUIDModel,
     TimeStampMixinModel,
 ):
+    # Its siblings only, never what is below them (G0310).
+    ordering_scope = ("parent",)
+
     id = models.BigAutoField(primary_key=True)
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     active = models.BooleanField(_("Active"), default=True)
@@ -60,7 +63,7 @@ class ProductCategory(
         ordering = ["sort_order"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
-            *SortableCategory.Meta.indexes,
+            *SortableModel.Meta.indexes,
             BTreeIndex(fields=["slug"], name="product_category_slug_ix"),
             BTreeIndex(fields=["parent"], name="product_category_parent_ix"),
         ]
@@ -86,13 +89,6 @@ class ProductCategory(
         """The category page's path on the storefront, without a locale
         prefix — ``core.utils.tenant_urls`` adds the host and prefix."""
         return f"/products/category/{self.id}/{self.slug}"
-
-    def get_ordering_queryset(self):
-        # SortableModel orders items WITHIN a scope; for a tree that scope is
-        # the direct siblings (same parent). Spanning descendants too made
-        # move_up/move_down and SortableModel.delete() renumber unrelated
-        # subtree nodes, corrupting sort_order (G0310).
-        return ProductCategory.objects.filter(parent=self.parent)
 
     @property
     def recursive_product_count(self) -> int:

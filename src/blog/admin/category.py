@@ -4,7 +4,7 @@ from django.utils.translation import gettext_lazy as _
 from parler.forms import TranslatableModelForm
 from unfold.widgets import UnfoldAdminSelectWidget
 
-from admin.base import BaseCategoryAdmin
+from admin.base import BaseTranslatableAdmin
 from blog import icons
 from blog.models.category import BlogCategory
 from blog.models.post import BlogPost
@@ -96,7 +96,7 @@ class BlogCategoryAdminForm(TranslatableModelForm):
 
 
 @admin.register(BlogCategory)
-class BlogCategoryAdmin(BaseCategoryAdmin):
+class BlogCategoryAdmin(BaseTranslatableAdmin):
     form = BlogCategoryAdminForm
     list_filter_sheet = False
 

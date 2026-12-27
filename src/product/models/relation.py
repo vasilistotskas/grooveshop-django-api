@@ -25,6 +25,9 @@ class ProductRelation(TimeStampMixinModel, SortableModel):
     which is what the drag-and-drop inline on ``ProductAdmin`` edits.
     """
 
+    # Which of THIS product's relations comes first, not a global sequence.
+    ordering_scope = ("from_product",)
+
     from_product = models.ForeignKey(
         "product.Product",
         on_delete=models.CASCADE,
@@ -73,11 +76,4 @@ class ProductRelation(TimeStampMixinModel, SortableModel):
         return (
             f"{self.from_product_id} -{self.relation_type}-> "
             f"{self.to_product_id}"
-        )
-
-    def get_ordering_queryset(self) -> models.QuerySet[ProductRelation]:
-        # Ordering is per source product: "which of THIS product's
-        # relations comes first", not a global sequence.
-        return ProductRelation.objects.filter(
-            from_product_id=self.from_product_id
         )

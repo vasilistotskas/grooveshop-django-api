@@ -25,6 +25,8 @@ class ProductImage(
     SortableModel,
     UUIDModel,
 ):
+    ordering_scope = ("product",)
+
     id = models.BigAutoField(primary_key=True)
     product = models.ForeignKey(
         "product.Product",
@@ -105,9 +107,6 @@ class ProductImage(
         return gettext("%(product)s image (secondary)") % {
             "product": product_name
         }
-
-    def get_ordering_queryset(self):
-        return self.product.images.all()
 
     def _forget_another_source(self) -> None:
         """A file that someone put in the place of the fetched one is not from

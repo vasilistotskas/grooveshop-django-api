@@ -14,7 +14,12 @@ from django.utils import timezone
 from meili.batching import _collector
 from product.catalogue import imports, locks, purging
 from product.catalogue.imports import NotNow
-from product.models import CatalogueImport, CatalogueJob, Product
+from product.models import (
+    CatalogueImport,
+    CatalogueJob,
+    Product,
+    ProductCategory,
+)
 from tests.integration.product.catalogue.test_import_apply import (
     file_of,
     line,
@@ -23,7 +28,9 @@ from tests.integration.product.catalogue.test_import_apply import (
 )
 from tests.integration.product.catalogue.uploads import (
     apply_all,
+    csv_file,
     rows_of,
+    undo_of,
     uploaded,
 )
 from tests.utils.concurrency import in_thread, lock_held_elsewhere
@@ -207,3 +214,41 @@ class TestAppliedAsItsWeekEnds:
         over.refresh_from_db()
         over.job.refresh_from_db()
         assert (over.is_busy, over.job.status) == (False, "EXPIRED")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_undo_waits_for_the_ordering_of_a_name_without_the_name(
+    owner, tenant, monkeypatch
+):
+    """Staff delete the category above the one the import made, at the same
+    moment: each would hold what the other wants next."""
+    monkeypatch.setattr(locks, "LOCK_WAIT_MS", SECONDS * 1000)
+    product("mug")
+    this = apply_all(
+        uploaded(
+            owner,
+            csv_file(["sku", "category"], ["mug", "Σπίτι > Κουζίνα"]),
+            create_structure=True,
+        ),
+        owner,
+    )
+    made = ProductCategory.objects.filter(parent__isnull=False)
+    kitchen = made.get()
+    undo = undo_of(this, owner)
+    failures: list[BaseException] = []
+
+    def undoing() -> None:
+        bind_store_tenant(tenant)
+        apply_all(undo, owner)
+
+    with transaction.atomic():
+        ProductCategory.lock_ordering()
+        other = in_thread(undoing, failures)
+        assert other.blocked_within(SECONDS), failures
+        list(made.select_for_update(nowait=True))
+        kitchen.parent.delete()
+    other.finish(SECONDS)
+
+    assert failures == []
+    assert set(undo.names.values_list("state", flat=True)) == {"REMOVED"}
+    assert not made.exists()

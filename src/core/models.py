@@ -2,16 +2,23 @@ from __future__ import annotations
 
 import uuid
 import zlib
+from collections import defaultdict
+from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from typing import Any, Self
+from functools import reduce
+from operator import or_
+from typing import Any, ClassVar, Self
 
+from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connection, models, transaction
 from django.db.models import F, Func, JSONField, Max, Q, Value
+from django.db.models.functions import Cast
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from mptt.managers import TreeManager
 
 from core.cache.models import CachePurgeLog  # noqa: F401
 from core.fields.plain_text import PlainTextField
@@ -100,10 +107,17 @@ class SortableModel(models.Model):
     """
     Abstract model that adds a sort_order field and methods for moving items up/down.
 
-    Concurrent appends are serialised with a transaction-scoped advisory
-    lock; ``_lock_ordering_scope`` records why the row lock that used to
-    stand there could not have worked.
+    The items that share the values of ``ordering_scope`` are ordered among
+    each other: 0, 1, 2 and so on.
+
+    Whoever changes several rows of an ordering takes its lock before any of
+    them (``lock_ordering_before``), so two writers never hold rows that the
+    other waits for.
     """
+
+    #: The fields whose values an item shares with those it is ordered
+    #: among, such as its product. None: every row of the model.
+    ordering_scope: ClassVar[tuple[str, ...]] = ()
 
     # ``blank``: ``save`` numbers a new row, so a form posts it empty (a
     # sortable inline hides the box, and only a drag fills it).
@@ -119,11 +133,11 @@ class SortableModel(models.Model):
         """
         Save the model instance, automatically assigning sort_order for new instances.
 
-        Concurrent appends are serialised; see ``_lock_ordering_scope``.
+        Concurrent appends are serialised; see ``lock_ordering``.
         """
         if self.pk is None:
             with transaction.atomic():
-                self._lock_ordering_scope()
+                self.lock_ordering()
                 existing_max = self.get_max_sort_order(
                     self.get_ordering_queryset()
                 )
@@ -134,8 +148,9 @@ class SortableModel(models.Model):
         else:
             super().save(*args, **kwargs)
 
-    def _lock_ordering_scope(self) -> None:
-        """Serialise concurrent appends to this model's ordering.
+    @classmethod
+    def lock_ordering(cls) -> None:
+        """Hold the ordering of this model's rows until the transaction ends.
 
         What stood here was ``get_ordering_queryset().select_for_update()``
         under the comment "Lock the table to prevent race conditions",
@@ -150,40 +165,62 @@ class SortableModel(models.Model):
         contend over a row that does not exist yet, which is a phantom,
         and READ COMMITTED row locks do not prevent phantoms.
         Reproduced against the real database with two threads —
-        ``sort_order`` came back ``[0, 0]`` on two runs out of three —
-        and the duplicate is not cosmetic: ``move_up`` then raises
-        ``MultipleObjectsReturned`` from its ``get()``.
+        ``sort_order`` came back ``[0, 0]`` on two runs out of three.
+        Nor do they order two deletions: each writes rows the other
+        deletes, and which it comes to first is the database's choice.
 
         A transaction-scoped advisory lock is the narrowest thing that
         does work. It is released at COMMIT, so it can never be leaked
-        to a pooled connection; it blocks nothing except another append
-        to the same model; and the key carries the schema name because
-        advisory locks are per DATABASE while every tenant shares one.
-        The key is hashed in Python rather than with Postgres'
+        to a pooled connection; it blocks nothing except another change
+        of the same model's ordering; and the key carries the schema name
+        because advisory locks are per DATABASE while every tenant shares
+        one. The key is hashed in Python rather than with Postgres'
         ``hashtext`` so the value does not depend on a function that is
         an undocumented internal.
         """
-        scope = f"{connection.schema_name}:{self._meta.label_lower}"
+        scope = f"{connection.schema_name}:{cls._meta.label_lower}"
         with connection.cursor() as cursor:
             cursor.execute(
                 "SELECT pg_advisory_xact_lock(%s)",
                 [zlib.crc32(scope.encode())],
             )
 
-    def get_ordering_queryset(self) -> models.QuerySet[SortableModel]:
-        """
-        Get the queryset used for ordering operations.
+    @classmethod
+    def goes_with(cls) -> dict[type[models.Model], list[str]]:
+        """The models whose deletion takes rows of this one along, each with
+        the columns that point at it. Not the model itself: a category's
+        children are of the ordering it holds."""
+        found: defaultdict[type[models.Model], list[str]] = defaultdict(list)
+        for field in cls._meta.concrete_fields:
+            if not isinstance(field, models.ForeignKey):
+                continue
+            parent = field.remote_field.model
+            if (
+                field.remote_field.on_delete is models.CASCADE
+                and parent is not cls
+            ):
+                found[parent].append(field.attname)
+        return found
 
-        Override this method to customize ordering scope (e.g., per category).
+    @classmethod
+    def _scope_columns(cls) -> list[str]:
+        columns = {
+            each.name: each.attname for each in cls._meta.concrete_fields
+        }
+        return [columns[name] for name in cls.ordering_scope]
 
-        Returns:
-            QuerySet of all instances to consider for ordering
-        """
-        model_class = self.__class__
-        return model_class._default_manager.all()
+    @classmethod
+    def _ordered_among(cls, scope: Mapping[str, Any]) -> models.QuerySet[Self]:
+        return cls._default_manager.filter(**scope)
+
+    def get_ordering_queryset(self) -> models.QuerySet[Self]:
+        """The items this one is ordered among, itself included."""
+        return self._ordered_among(
+            {name: getattr(self, name) for name in self._scope_columns()}
+        )
 
     @staticmethod
-    def get_max_sort_order(qs: models.QuerySet[SortableModel]) -> int | None:
+    def get_max_sort_order(qs: models.QuerySet[Any]) -> int | None:
         """
         Get the maximum sort_order value from a queryset.
 
@@ -195,104 +232,154 @@ class SortableModel(models.Model):
         """
         return qs.aggregate(Max("sort_order"))["sort_order__max"]
 
+    def _hold_place(self) -> bool:
+        """Lock the ordering and read again where this item stands in it:
+        another change may have moved it since it was loaded. Returns False
+        when it is gone."""
+        this = type(self)._base_manager.filter(pk=self.pk)
+        lock_ordering_before(this)
+        place = this.values("sort_order", *self._scope_columns()).first()
+        if place is None:
+            return False
+        for name, value in place.items():
+            setattr(self, name, value)
+        return True
+
+    def _swap_with(self, other: Self | None) -> None:
+        if other is None:
+            return
+        other.sort_order, self.sort_order = self.sort_order, other.sort_order
+        other.save(update_fields=["sort_order"])
+        self.save(update_fields=["sort_order"])
+
+    @transaction.atomic
     def move_up(self) -> None:
         """
-        Move this item up in the sort order (decrease sort_order by 1).
+        Move this item up in the sort order: it swaps places with the
+        nearest one before it.
 
-        Swaps sort_order with the previous item in a transaction.
-
-        Picks the nearest preceding item rather than requiring exactly
-        one at ``sort_order - 1``. The old ``get()`` raised
-        ``MultipleObjectsReturned`` — a 500 on the admin's move-up
-        action — the moment two rows shared a position, which is what
-        the unlocked append produced, and repairing the append does not
-        repair rows already stored that way. It also skips a gap, which
-        ``delete()``'s renumbering is supposed to prevent but a raw
-        ``sort_order`` edit can still leave.
+        Nearest, not the one at ``sort_order - 1``: rows stored by the
+        append that did not lock can share a position, and a raw
+        ``sort_order`` edit can leave a gap.
         """
-        if self.sort_order is not None and self.sort_order > 0:
-            with transaction.atomic():
-                qs = self.get_ordering_queryset().select_for_update()
-                prev_item = (
-                    qs.filter(sort_order__lt=self.sort_order)
-                    .order_by("-sort_order")
-                    .first()
-                )
-                if prev_item is not None:
-                    prev_item.sort_order, self.sort_order = (
-                        self.sort_order,
-                        prev_item.sort_order,
-                    )
-                    prev_item.save(update_fields=["sort_order"])
-                    self.save(update_fields=["sort_order"])
+        if self._hold_place() and self.sort_order is not None:
+            self._swap_with(
+                self.get_ordering_queryset()
+                .filter(sort_order__lt=self.sort_order)
+                .order_by("-sort_order")
+                .first()
+            )
 
+    @transaction.atomic
     def move_down(self) -> None:
         """
-        Move this item down in the sort order (increase sort_order by 1).
-
-        Swaps sort_order with the next item in a transaction.
-
-        Orders explicitly rather than leaning on the subclass's
-        ``Meta.ordering``: ``first()`` without it returns whichever row
-        the database felt like, which is only the nearest neighbour by
-        coincidence.
+        Move this item down in the sort order: it swaps places with the
+        nearest one after it.
         """
-        if self.sort_order is not None:
-            with transaction.atomic():
-                qs = self.get_ordering_queryset().select_for_update()
-                next_item = (
-                    qs.filter(sort_order__gt=self.sort_order)
-                    .order_by("sort_order")
-                    .first()
-                )
-                if next_item:
-                    next_item.sort_order, self.sort_order = (
-                        self.sort_order,
-                        next_item.sort_order,
-                    )
-                    next_item.save(update_fields=["sort_order"])
-                    self.save(update_fields=["sort_order"])
+        if self._hold_place() and self.sort_order is not None:
+            self._swap_with(
+                self.get_ordering_queryset()
+                .filter(sort_order__gt=self.sort_order)
+                .order_by("sort_order")
+                .first()
+            )
+
+    @classmethod
+    def _close_gaps(cls, scope: Mapping[str, Any], gone: list[int]) -> None:
+        """Move the items of *scope* down by as many as went before them,
+        which were at the positions *gone*."""
+        # ``width_bucket`` counts the positions up to a number, in one
+        # statement however many went.
+        before = Func(
+            F("sort_order") - 1,
+            Cast(Value(sorted(gone)), ArrayField(models.IntegerField())),
+            function="width_bucket",
+            output_field=models.IntegerField(),
+        )
+        cls._ordered_among(scope).filter(sort_order__gt=min(gone)).update(
+            sort_order=F("sort_order") - before
+        )
 
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         """
-        Delete the instance and reorder remaining items.
-
-        Decrements sort_order for all items after this one to maintain
-        continuous ordering.
+        Delete the instance and move up those after it, so the ordering
+        keeps no gap.
 
         Returns:
-            Tuple of (number of objects deleted, dict of deletions per type)
+            Tuple of (number of objects deleted, dict of deletions per type):
+            ``(0, {})`` when the row is already gone, with its parent or by
+            another deletion, as Django answers for any other model.
         """
-        if self.sort_order is not None:
-            qs = self.get_ordering_queryset().select_for_update()
-            qs.filter(sort_order__gt=self.sort_order).update(
-                sort_order=F("sort_order") - 1
-            )
-        return super().delete(*args, **kwargs)
-
-
-class SortableCategory(SortableModel):
-    """A parent delete cascades to its children without calling delete()."""
-
-    already_deleted_message = _("This category has already been deleted.")
-
-    class Meta(SortableModel.Meta):
-        abstract = True
-
-    @transaction.atomic
-    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
-        # A cascade may have removed this row since the request read it.
-        # Lock it before SortableModel looks up the parent or renumbers
-        # siblings, and use the current parent and position if it moved.
         if self.pk is not None:
-            try:
-                self.refresh_from_db(
-                    from_queryset=type(self)._base_manager.select_for_update()
-                )
-            except type(self).DoesNotExist:
+            if not self._hold_place():
                 return 0, {}
+            if self.sort_order is not None:
+                self._close_gaps(
+                    {n: getattr(self, n) for n in self._scope_columns()},
+                    [self.sort_order],
+                )
         return super().delete(*args, **kwargs)
+
+    @classmethod
+    @transaction.atomic
+    def delete_rows(
+        cls, rows: models.QuerySet[Any]
+    ) -> tuple[int, dict[str, int]]:
+        """Delete *rows* and leave the ordering, and the tree of a model that
+        has one, as ``delete()`` of each would: a queryset's own ``delete()``
+        does neither. The queries are per ordering and per tree touched, not
+        per row."""
+        going = cls._base_manager.filter(
+            pk__in=list(rows.values_list("pk", flat=True))
+        ).order_by()
+        lock_ordering_before(going)
+        columns = cls._scope_columns()
+        gone: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+        for place, *scope in going.exclude(sort_order=None).values_list(
+            "sort_order", *columns
+        ):
+            gone[tuple(scope)].append(place)
+        manager = cls._default_manager
+        trees: list[int] = []
+        if isinstance(manager, TreeManager):
+            trees = list(going.values_list("tree_id", flat=True).distinct())
+        deleted = going.delete()
+        for scope, places in gone.items():
+            cls._close_gaps(dict(zip(columns, scope, strict=True)), places)
+        if isinstance(manager, TreeManager):
+            for tree_id in trees:
+                manager.partial_rebuild(tree_id)
+        return deleted
+
+
+def lock_ordering_before(rows: models.QuerySet[Any]) -> None:
+    """Take what comes before the locks of *rows* themselves, in the one
+    order every writer takes them; nothing for a model without an ordering.
+
+    First the rows whose deletion takes these along, such as their product,
+    and before those what comes before them. Then the ordering. A deletion
+    writes the rows after the one that goes, and one of the parent deletes
+    them all: both hold the parent first, so neither has rows that the other
+    waits for (``core.signals.ordering`` does it for the parent).
+
+    Call it in the transaction that writes, before it locks any of *rows*.
+    """
+    model = rows.model
+    if not issubclass(model, SortableModel):
+        return
+    for parent, columns in model.goes_with().items():
+        parents = parent._base_manager.filter(
+            reduce(or_, (Q(pk__in=rows.values(name)) for name in columns))
+        )
+        lock_ordering_before(parents)
+        # ``no_key``: a new row that points at one does not wait for it.
+        list(
+            parents.select_for_update(no_key=True)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+    model.lock_ordering()
 
 
 class TimeStampMixinModel(models.Model):

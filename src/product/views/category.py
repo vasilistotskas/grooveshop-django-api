@@ -14,7 +14,7 @@ from core.api.action_config import (
 )
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
-from core.api.views import BaseCategoryViewSet
+from core.api.views import BaseModelViewSet
 from core.utils.views import cache_methods
 from product.filters.category import ProductCategoryFilter
 from product.models.category import ProductCategory
@@ -56,7 +56,7 @@ serializers_config: SerializersConfig = {
     )
 )
 @cache_methods(settings.DEFAULT_CACHE_TTL, methods=["list", "retrieve", "all"])
-class ProductCategoryViewSet(BaseCategoryViewSet):
+class ProductCategoryViewSet(BaseModelViewSet):
     staff_actions = frozenset({"list", "retrieve", "all"})
     queryset = ProductCategory.objects.all()
     filterset_class = ProductCategoryFilter

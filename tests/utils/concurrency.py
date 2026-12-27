@@ -1,10 +1,10 @@
 """Calls racing on real database connections.
 
 For ``django_db(transaction=True)`` tests: each call runs on a thread of its
-own, so on a connection of its own. :func:`race` starts calls together;
-:func:`in_thread`, :func:`wait_for_a_blocked_backend` and
-:meth:`Worker.blocked_within` order them, one holding a row lock while
-another waits on it.
+own, so on a connection of its own. :func:`race` and :func:`race_each`
+start calls together; :func:`in_thread`,
+:func:`wait_for_a_blocked_backend` and :meth:`Worker.blocked_within` order
+them, one holding a row lock while another waits on it.
 """
 
 from __future__ import annotations
@@ -60,19 +60,26 @@ def _terminate(
 def race[T](
     call: Callable[[], T], *, workers: int = 2
 ) -> tuple[list[T], list[BaseException]]:
-    """Run *call* on *workers* threads at once; their results and what
-    they raised, each in the order the calls finished.
+    """Run *call* on *workers* threads at once (:func:`race_each`)."""
+    return race_each(*[call] * workers)
+
+
+def race_each[T](
+    *calls: Callable[[], T],
+) -> tuple[list[T], list[BaseException]]:
+    """Run *calls* at once, each on a thread of its own; their results and
+    what they raised, each in the order the calls finished.
 
     A worker still running at the deadline fails the test. Its database
     session is terminated first, which ends its transaction and releases
     its locks, so the test database's teardown does not wait on it.
     """
-    barrier = threading.Barrier(workers)
+    barrier = threading.Barrier(len(calls))
     results: list[T] = []
     failures: list[BaseException] = []
     backends: dict[threading.Thread, int] = {}
 
-    def run() -> None:
+    def run(call: Callable[[], T]) -> None:
         try:
             backends[threading.current_thread()] = _bounded_session()
             barrier.wait(timeout=START_TIMEOUT_SECONDS)
@@ -83,7 +90,7 @@ def race[T](
             connection.close()
 
     threads = [
-        threading.Thread(target=run, daemon=True) for _ in range(workers)
+        threading.Thread(target=run, args=[call], daemon=True) for call in calls
     ]
     for thread in threads:
         thread.start()
@@ -95,7 +102,7 @@ def race[T](
     if stuck:
         _terminate(stuck, backends)
         pytest.fail(
-            f"{len(stuck)} of {workers} racing calls still ran after "
+            f"{len(stuck)} of {len(calls)} racing calls still ran after "
             f"{JOIN_TIMEOUT_SECONDS} s; their sessions were terminated"
         )
     return results, failures

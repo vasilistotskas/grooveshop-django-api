@@ -54,6 +54,3 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         )
         region_name = self.safe_translation_getter("name", any_language=True)
         return f"{region_name}, {country_name}"
-
-    def get_ordering_queryset(self):
-        return Region.objects.all()

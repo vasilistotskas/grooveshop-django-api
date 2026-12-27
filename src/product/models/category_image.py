@@ -17,6 +17,8 @@ from product.managers.category_image import CategoryImageManager
 class ProductCategoryImage(
     TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel
 ):
+    ordering_scope = ("category", "image_type")
+
     id = models.BigAutoField(primary_key=True)
     category = models.ForeignKey(
         "product.ProductCategory",
@@ -70,9 +72,6 @@ class ProductCategoryImage(
             "name", any_language=True
         )
         return f"{category_name} - {self.get_image_type_display()}"
-
-    def get_ordering_queryset(self):
-        return self.category.images.filter(image_type=self.image_type)
 
     def clean(self):
         super().clean()

@@ -19,6 +19,8 @@ class ProductHighlight(TranslatableModel, TimeStampMixinModel, SortableModel):
     ``product_highlight``. A product has a list of them, in the order the
     merchant sets; each is written per language."""
 
+    ordering_scope = ("product",)
+
     id = models.BigAutoField(primary_key=True)
     product = models.ForeignKey(
         "product.Product",
@@ -59,6 +61,3 @@ class ProductHighlight(TranslatableModel, TimeStampMixinModel, SortableModel):
 
     def __str__(self):
         return self.safe_translation_getter("text", any_language=True) or ""
-
-    def get_ordering_queryset(self):
-        return self.product.highlights.all()

@@ -16,12 +16,10 @@ Example:
 
 from __future__ import annotations
 
-from django.contrib import messages
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
-from django.db import models
+from django.db import models, transaction
 from django.forms import MultiWidget
-from django.shortcuts import redirect
 from djmoney.models.fields import MoneyField
 from parler.admin import (
     TranslatableAdmin,
@@ -69,6 +67,7 @@ from core.forms.numbers import (
     TypedMoneyField,
 )
 from core.json_schema import schema_validator
+from core.models import SortableModel, lock_ordering_before
 
 #: How every number column is typed in, on a page and in a row of an inline:
 #: 24,90 and 24.90 are one price, and 1.000 is asked about
@@ -112,6 +111,11 @@ def unfold_filter_for(field: models.Field) -> type:
     if field.is_relation:
         return RelatedDropdownFilter
     return AllValuesCheckboxFilter
+
+
+class _AlreadyGone(Exception):
+    """Undoes the line about the deletion, which Django writes in the row's
+    history before it deletes."""
 
 
 class BaseModelAdmin(
@@ -209,6 +213,39 @@ class BaseModelAdmin(
         return match is not None and match.url_name == (
             f"{opts.app_label}_{opts.model_name}_changelist"
         )
+
+    def lock_first(self, request, pk) -> None:
+        """A save can move a category in the tree, and with it others."""
+        lock_ordering_before(self.model._base_manager.filter(pk=pk))
+
+    def _save_formset(self, request, formset):
+        """The rows of a list, which a drag saves one by one."""
+        with transaction.atomic():
+            lock_ordering_before(
+                self.model._base_manager.filter(
+                    pk__in=[form.instance.pk for form in formset.forms]
+                )
+            )
+            super()._save_formset(request, formset)
+
+    def delete_model(self, request, obj):
+        deleted, _each = obj.delete()
+        if not deleted:
+            raise _AlreadyGone
+
+    def delete_view(self, request, object_id, extra_context=None):
+        """A row that went, with its parent or by a colleague's hand, after
+        Django read it is answered as one that went before."""
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except _AlreadyGone:
+            return super().delete_view(request, object_id, extra_context)
+
+    def delete_queryset(self, request, queryset):
+        if issubclass(self.model, SortableModel):
+            self.model.delete_rows(queryset)
+        else:
+            super().delete_queryset(request, queryset)
 
     def get_inline_instances(self, request, obj=None):
         inlines = super().get_inline_instances(request, obj)
@@ -369,26 +406,6 @@ class BaseTranslatableAdmin(TranslatableAdminMixin, BaseModelAdmin):
     class instead of hand-mixing the two bases (the codebase previously
     carried three different orderings).
     """
-
-
-class _CategoryGone(Exception):
-    """Roll back the admin log entry Django wrote before delete_model."""
-
-
-class BaseCategoryAdmin(BaseTranslatableAdmin):
-    def delete_model(self, request, obj):
-        deleted, _ = obj.delete()
-        if not deleted:
-            raise _CategoryGone
-
-    def delete_view(self, request, object_id, extra_context=None):
-        try:
-            return super().delete_view(request, object_id, extra_context)
-        except _CategoryGone:
-            self.message_user(
-                request, self.model.already_deleted_message, messages.WARNING
-            )
-            return redirect("admin:index")
 
 
 class TranslatableRowForm(TranslatableModelForm):

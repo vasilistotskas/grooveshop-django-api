@@ -13,7 +13,7 @@ from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.rich_text import RichTextField
 from core.models import (
     SeoTranslationModel,
-    SortableCategory,
+    SortableModel,
     TimeStampMixinModel,
     UUIDModel,
 )
@@ -27,10 +27,13 @@ class BlogCategory(
     ImageSizeModelMixin,
     TranslatableModel,
     TimeStampMixinModel,
-    SortableCategory,
+    SortableModel,
     UUIDModel,
     MPTTModel,
 ):
+    # Its siblings only, never what is below them.
+    ordering_scope = ("parent",)
+
     id = models.BigAutoField(primary_key=True)
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     image = ImageAndSvgField(
@@ -108,7 +111,7 @@ class BlogCategory(
         ordering = ["sort_order"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
-            *SortableCategory.Meta.indexes,
+            *SortableModel.Meta.indexes,
             BTreeIndex(fields=["slug"], name="blog_category_slug_ix"),
             BTreeIndex(fields=["parent"], name="blog_category_parent_ix"),
         ]
@@ -142,11 +145,6 @@ class BlogCategory(
         """The category page's path on the storefront, without a locale
         prefix — ``core.utils.tenant_urls`` adds the host and prefix."""
         return f"/blog/category/{self.id}/{self.slug}"
-
-    def get_ordering_queryset(self):
-        return BlogCategory.objects.filter(parent=self.parent).get_descendants(
-            include_self=True
-        )
 
     @property
     def recursive_post_count(self) -> int:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from django.conf import settings
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import (
     OpenApiParameter,
@@ -32,7 +33,8 @@ from core.api.action_config import (
 )
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
-from core.api.views import BaseCategoryViewSet
+from core.api.views import BaseModelViewSet
+from core.models import lock_ordering_before
 from core.utils.views import cache_methods
 from tenant.permissions import IsBlogEnabled
 
@@ -130,7 +132,7 @@ serializers_config: SerializersConfig = {
     settings.DEFAULT_CACHE_TTL,
     methods=["list", "retrieve", "posts", "tree", "ancestors", "descendants"],
 )
-class BlogCategoryViewSet(BaseCategoryViewSet):
+class BlogCategoryViewSet(BaseModelViewSet):
     staff_actions = frozenset(
         {
             "list",
@@ -304,14 +306,20 @@ class BlogCategoryViewSet(BaseCategoryViewSet):
         categories_data = serializer.validated_data["categories"]
         updated_count = 0
 
-        for category_data in categories_data:
-            try:
-                category = BlogCategory.objects.get(id=category_data["id"])
-                category.sort_order = category_data["sort_order"]
-                category.save(update_fields=["sort_order"])
-                updated_count += 1
-            except BlogCategory.DoesNotExist:
-                continue
+        with transaction.atomic():
+            lock_ordering_before(
+                BlogCategory.objects.filter(
+                    pk__in=[each["id"] for each in categories_data]
+                )
+            )
+            for category_data in categories_data:
+                try:
+                    category = BlogCategory.objects.get(id=category_data["id"])
+                    category.sort_order = category_data["sort_order"]
+                    category.save(update_fields=["sort_order"])
+                    updated_count += 1
+                except BlogCategory.DoesNotExist:
+                    continue
 
         response_data = {
             "updated_count": updated_count,

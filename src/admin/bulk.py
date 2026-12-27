@@ -7,6 +7,8 @@ from typing import Any
 from django.db import transaction
 from django.db.models import QuerySet
 
+from core.models import lock_ordering_before
+
 
 def update_each(queryset: QuerySet, **values: Any) -> int:
     """Set *values* on every row of *queryset* through ``save``.
@@ -39,9 +41,10 @@ def update_each(queryset: QuerySet, **values: Any) -> int:
     changed = 0
     with transaction.atomic():
         # On the table alone: the list's queryset may join or group.
+        rows = queryset.model._base_manager.filter(pk__in=queryset.values("pk"))
+        lock_ordering_before(rows)
         list(
-            queryset.model._base_manager.select_for_update(no_key=True)
-            .filter(pk__in=queryset.values("pk"))
+            rows.select_for_update(no_key=True)
             .order_by("pk")
             .values_list("pk", flat=True)
         )

@@ -40,6 +40,9 @@ class CoreConfig(AppConfig):
         from core.api.url_field import WebURLField as WebURLSerializerField
         from core.fields.image import ImageAndSvgField
         from core.fields.url import WebURLField
+        from core.signals.ordering import connect_parents_of_sortable_rows
+
+        connect_parents_of_sortable_rows()
 
         serializers.ModelSerializer.serializer_field_mapping[
             ImageAndSvgField

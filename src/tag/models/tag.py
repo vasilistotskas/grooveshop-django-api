@@ -46,9 +46,6 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
             return gettext("%(name)s (active)") % {"name": tag_label}
         return gettext("%(name)s (inactive)") % {"name": tag_label}
 
-    def get_ordering_queryset(self):
-        return Tag.objects.all()
-
     def get_usage_count(self):
         """Get the number of times this tag is used; the list annotation
         (``TagQuerySet.with_usage``) when present."""

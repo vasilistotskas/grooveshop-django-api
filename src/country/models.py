@@ -116,9 +116,6 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         self.alpha_3 = self.alpha_3.upper()
         super().save(*args, **kwargs)
 
-    def get_ordering_queryset(self):
-        return Country.objects.all()
-
     @property
     def has_regions(self) -> bool:
         """Whether any ``Region`` row belongs to this country: the

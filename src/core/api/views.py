@@ -19,6 +19,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ViewSetMixin
 
 from core.api.action_config import SerializersConfig
+from core.models import lock_ordering_before
 from core.pagination.cursor import CursorPaginator
 from core.pagination.limit_offset import LimitOffsetPaginator
 from core.pagination.page_number import PageNumberPaginator
@@ -436,10 +437,15 @@ class LockObjectForUpdateMixin(GenericAPIView):
             queryset if queryset is not None else self.get_queryset()
         ).model
         try:
-            rows = model._base_manager.select_for_update(no_key=True).filter(
-                **{field: value}
+            rows = model._base_manager.filter(**{field: value})
+            lock_ordering_before(rows)
+            return bool(
+                list(
+                    rows.select_for_update(no_key=True).values_list(
+                        "pk", flat=True
+                    )
+                )
             )
-            return bool(list(rows.values_list("pk", flat=True)))
         except ValueError, TypeError, DjangoValidationError:
             return False  # malformed key: get_object answers 404
 
@@ -539,9 +545,8 @@ class BaseModelViewSet(
         data = meta.determine_metadata(request, self)
         return Response(data)
 
-
-class BaseCategoryViewSet(BaseModelViewSet):
     def perform_destroy(self, instance):
-        deleted, _ = instance.delete()
+        """Another request may have deleted it since it was read."""
+        deleted, _each = instance.delete()
         if not deleted:
-            raise NotFound(instance.already_deleted_message)
+            raise NotFound

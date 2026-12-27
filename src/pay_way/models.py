@@ -165,9 +165,6 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     def __str__(self):
         return self.display_name
 
-    def get_ordering_queryset(self):
-        return PayWay.objects.all()
-
     @property
     def main_image_path(self) -> str:
         return image_to_media_path(self.icon)

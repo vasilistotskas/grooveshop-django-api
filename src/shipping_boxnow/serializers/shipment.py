@@ -63,7 +63,8 @@ class BoxNowShipmentDetailSerializer(BoxNowShipmentSerializer):
     - ``events`` — last 20 ``BoxNowParcelEvent`` records ordered by
       ``event_time`` descending
     - ``label_url`` — relative URL for downloading the parcel label PDF
-      via the Django proxy route; ``None`` when ``parcel_id`` is
+      via the Django proxy route; ``None`` before there is a parcel and
+      once it is canceled
 
     Imports of ``BoxNowLockerSerializer`` and
     ``BoxNowParcelEventSerializer`` are deferred to method bodies to
@@ -78,8 +79,9 @@ class BoxNowShipmentDetailSerializer(BoxNowShipmentSerializer):
     )
     label_url = serializers.SerializerMethodField(
         help_text=_(
-            "Relative URL to download the parcel label PDF "
-            "via the Django proxy endpoint"
+            "Relative URL to download the parcel label PDF via the Django "
+            "proxy endpoint; null before there is a parcel and once it is "
+            "canceled."
         ),
     )
 
@@ -100,16 +102,7 @@ class BoxNowShipmentDetailSerializer(BoxNowShipmentSerializer):
             qs, many=True, context=self.context
         ).data
 
-    @extend_schema_field(
-        {
-            "type": "string",
-            "nullable": True,
-            "description": (
-                "Relative URL for the parcel label PDF proxy; "
-                "null when parcel_id is"
-            ),
-        }
-    )
+    @extend_schema_field({"type": "string", "nullable": True})
     def get_label_url(self, obj: BoxNowShipment) -> str | None:
         if obj.standing_number is None:
             return None

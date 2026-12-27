@@ -20,6 +20,7 @@ from django.core import mail
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext, gettext_lazy
+from rest_framework import status as http
 from rest_framework.test import APIClient
 
 from agent.outbox import _order_state
@@ -861,7 +862,8 @@ class TestTheNumberACustomerFollows:
         assert f"/{number}/label.pdf" in answer["labelUrl"]
 
     @pytest.mark.parametrize(
-        ("state", "has"), [("live", 200), ("canceled", 404)]
+        ("state", "has"),
+        [("live", http.HTTP_200_OK), ("canceled", http.HTTP_404_NOT_FOUND)],
     )
     def test_a_canceled_vouchers_label_is_not_given(
         self, courier, monkeypatch, state, has
@@ -879,7 +881,8 @@ class TestTheNumberACustomerFollows:
         assert response.status_code == has
 
     @pytest.mark.parametrize(
-        ("state", "has"), [("live", 200), ("canceled", 404)]
+        ("state", "has"),
+        [("live", http.HTTP_200_OK), ("canceled", http.HTTP_404_NOT_FOUND)],
     )
     def test_nor_by_the_number_a_customer_had_before(
         self, courier, monkeypatch, state, has
@@ -906,7 +909,7 @@ class TestTheNumberACustomerFollows:
         response = client.get(reverse(route, args=[number]))
 
         assert response.status_code == has
-        assert fetched.called is (has == 200)
+        assert fetched.called is (has == http.HTTP_200_OK)
 
     @pytest.mark.parametrize("cancel_first", [False, True])
     def test_an_answer_is_of_one_moment(self, courier, cancel_first):

@@ -16789,11 +16789,11 @@ msgstr "Relations"
 msgid "Relationship"
 msgstr "Relationship"
 
-msgid "Relative URL to download the parcel label PDF via the Django proxy endpoint"
-msgstr "Relative URL to download the parcel label PDF via the Django proxy endpoint"
+msgid "Relative URL to download the parcel label PDF via the Django proxy endpoint; null before there is a parcel and once it is canceled."
+msgstr "Relative URL to download the parcel label PDF via the Django proxy endpoint; null before there is a parcel and once it is canceled."
 
-msgid "Relative URL to download the voucher PDF via the Django proxy."
-msgstr "Relative URL to download the voucher PDF via the Django proxy."
+msgid "Relative URL to download the voucher PDF via the Django proxy; null before there is a voucher and once it is canceled."
+msgstr "Relative URL to download the voucher PDF via the Django proxy; null before there is a voucher and once it is canceled."
 
 #, python-brace-format
 msgid "Relative media path (``media/{schema}/uploads/shipping/…``) of the operator-uploaded brand logo, resolved per (provider, kind) so the home-delivery row and the pickup-point row of the same carrier can show different images; the storefront renders it through media-stream at the size it shows. Null when no logo is uploaded — the storefront then falls back to its bundled default."

@@ -63,7 +63,8 @@ class AcsShipmentDetailSerializer(AcsShipmentSerializer):
     )
     label_url = serializers.SerializerMethodField(
         help_text=_(
-            "Relative URL to download the voucher PDF via the Django proxy."
+            "Relative URL to download the voucher PDF via the Django proxy; "
+            "null before there is a voucher and once it is canceled."
         ),
     )
 
@@ -82,16 +83,7 @@ class AcsShipmentDetailSerializer(AcsShipmentSerializer):
             qs, many=True, context=self.context
         ).data
 
-    @extend_schema_field(
-        {
-            "type": "string",
-            "nullable": True,
-            "description": (
-                "Relative URL for the ACS voucher label PDF; null when "
-                "voucher_no is."
-            ),
-        }
-    )
+    @extend_schema_field({"type": "string", "nullable": True})
     def get_label_url(self, obj: AcsShipment) -> str | None:
         if obj.standing_number is None:
             return None

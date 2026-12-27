@@ -112,9 +112,8 @@ def hold_receipt_for_cancel(order: Order) -> bool:
         return False
     now = timezone.now()
     return bool(
-        Invoice.objects.filter(
-            order_id=order.pk, cancel_requested_at__isnull=True
-        )
+        Invoice.objects.in_force()
+        .filter(order_id=order.pk, cancel_requested_at__isnull=True)
         .exclude(mydata_status=MyDataStatus.CANCELED)
         # A plain receipt AADE registered was emailed at its MARK: used.
         .exclude(movement={}, mydata_mark__isnull=False)

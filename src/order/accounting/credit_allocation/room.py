@@ -26,7 +26,7 @@ from order.payments.ledger_sums import ZERO
 
 def _base(order: Order) -> tuple[dict[Decimal, Decimal], Invoice | None]:
     """The gross per rate there is to credit, and the receipt row if any."""
-    invoice = Invoice.objects.filter(order=order).first()
+    invoice = Invoice.objects.of(order)
     if invoice is not None:
         rows = invoice.vat_breakdown
     else:

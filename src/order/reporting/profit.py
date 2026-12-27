@@ -268,8 +268,9 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
         period_of(row): row["cost"]
         for row in by_period(
             StockLog.objects.filter(
+                # Units put back, less the ones taken off again because the
+                # customer had kept them (``order.lifecycle.kept_goods``).
                 order_item__order__is_deleted=False,
-                operation_type=StockLog.OPERATION_INCREMENT,
                 order_item__unit_cost__isnull=False,
                 created_at__gte=first,
                 created_at__lt=last,

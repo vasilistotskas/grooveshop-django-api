@@ -145,10 +145,10 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
   late online payment. The close credited the whole receipt, so the refund, and
   a gift card given back with it, owes no credit of its own
   ([VAT split](fiscal-credit-vat-split.md)).
-- **When the customer kept A, the sale did happen** and needs a new receipt,
-  which the platform does not issue yet. The note tells staff not to refund it.
-  To keep it from coming to this, the question before "Returned" names the
-  parcel its courier delivered.
+- **When the customer kept A, the sale did happen.** The note tells staff not
+  to refund it and names the step that puts the sale back, with a new receipt
+  ([§7.4, kept goods](kept-goods.md)). To keep it from coming to this, the
+  question before "Returned" names the parcel its courier delivered.
 - **The booking, the note and the alert are one transaction**
   (`record_collected_cash`): a collection is booked once, so what follows it
   could not be made up for.

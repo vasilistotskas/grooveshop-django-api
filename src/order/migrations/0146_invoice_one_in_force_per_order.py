@@ -1,0 +1,33 @@
+"""One receipt in force per order: ``invoice_one_in_force_per_order``.
+
+It takes the place of the unique ``order`` column, which ``0148`` drops: until
+then both hold, so nothing is ever unguarded. The release that serves writes
+one receipt per order, held to it by that column, and never fills
+``superseded_at`` (``contract_of``). No duplicate can be there.
+"""
+
+from django.db import migrations, models
+
+from core.db.migration_operations import AddUniqueConstraintAdaptively
+
+
+class Migration(migrations.Migration):
+    # Lets the PreSync job build CONCURRENTLY; see AddUniqueConstraintAdaptively.
+    atomic = False
+
+    contract_of = [("order", "0144_refund_notification_sending_task")]
+
+    dependencies = [
+        ("order", "0145_receipt_in_force"),
+    ]
+
+    operations = [
+        AddUniqueConstraintAdaptively(
+            "invoice",
+            models.UniqueConstraint(
+                condition=models.Q(superseded_at__isnull=True),
+                fields=["order"],
+                name="invoice_one_in_force_per_order",
+            ),
+        ),
+    ]

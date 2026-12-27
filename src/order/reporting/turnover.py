@@ -536,12 +536,84 @@ def _ledger_goods(rows: QuerySet) -> QuerySet:
     )
 
 
+#: An order whose sale the close reversed: one canceled before it left counts
+#: as shipped only since its sale was put back.
+_LEFT_BEFORE_IT_CLOSED = Q(order__shipped_at__lte=F("order__closed_unpaid_at"))
+
+
 def _before_it_closed(when: str) -> Q:
     """The returns that count by themselves: those of an order that did not
-    close unpaid, or from before it did. Closing reversed the whole sale."""
-    return Q(order__closed_unpaid_at__isnull=True) | Q(
-        **{f"{when}__lt": F("order__closed_unpaid_at")}
+    close unpaid, or from before it did, or from after its sale was put back.
+    Closing reversed the whole sale, and what went back until it was put back
+    is left out of what came in again then."""
+    return (
+        Q(order__closed_unpaid_at__isnull=True)
+        | (
+            _LEFT_BEFORE_IT_CLOSED
+            & Q(**{f"{when}__lt": F("order__closed_unpaid_at")})
+        )
+        | Q(**{f"{when}__gte": F("order__sale_restored_at")})
     )
+
+
+def _put_back(
+    start: datetime,
+    end: datetime,
+    bucket: Bucket | None,
+    onto_gift_cards: QuerySet,
+) -> list[QuerySet]:
+    """The sales put back after they closed unpaid, because the customer had
+    kept the goods (``Order.sale_restored_at``): what the close reversed comes
+    in again, less everything that has gone back until then."""
+    when = "order__sale_restored_at"
+    then = {f"{when}__gte": start, f"{when}__lt": end}
+    return [
+        by_period(
+            OrderVatLine.objects.filter(
+                _LEFT_BEFORE_IT_CLOSED, order__is_deleted=False, **then
+            ),
+            when,
+            bucket,
+        )
+        .order_by()
+        .annotate(
+            net_sum=-Sum("net"),
+            gross_sum=-Sum(F("net") + F("vat"), output_field=_MONEY),
+        )
+        .values_list("period", "net_sum", "gross_sum"),
+        _returned(
+            _ledger_goods(
+                PaymentTransaction.objects.filter(
+                    kind__in=(
+                        PaymentTransactionKind.REFUND,
+                        PaymentTransactionKind.REFUND_REVERSAL,
+                    ),
+                    created_at__lt=F(when),
+                    **then,
+                )
+            ),
+            amount="goods",
+            when=when,
+            bucket=bucket,
+        ),
+        _returned(
+            onto_gift_cards.filter(created_at__lt=F(when), **then),
+            amount="amount",
+            when=when,
+            bucket=bucket,
+        ),
+        _returned(
+            PaymentTransaction.objects.filter(
+                kind=PaymentTransactionKind.CHARGEBACK,
+                decision__goods_returned=True,
+                decision__decided_at__lt=F(when),
+                **then,
+            ),
+            amount="amount",
+            when=when,
+            bucket=bucket,
+        ),
+    ]
 
 
 def _returns(
@@ -596,8 +668,8 @@ def _returns(
         # (the payment status, the last status change) moves later.
         by_period(
             OrderVatLine.objects.filter(
+                _LEFT_BEFORE_IT_CLOSED,
                 order__is_deleted=False,
-                order__shipped_at__isnull=False,
                 order__closed_unpaid_at__gte=start,
                 order__closed_unpaid_at__lt=end,
             ),
@@ -638,6 +710,7 @@ def _returns(
             bucket=bucket,
             sign=-1,
         ),
+        *_put_back(start, end, bucket, onto_gift_cards),
     ]
     totals: dict[date | None, tuple[Decimal, Decimal]] = {}
     # One round trip for all of them: they share one shape.

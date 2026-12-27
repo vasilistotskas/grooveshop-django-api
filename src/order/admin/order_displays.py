@@ -181,7 +181,7 @@ class OrderDisplaysMixin(OrderAdminHelpers):
 
     def _summary(self, request, order) -> list[dict]:
         shipment = self.shipment_state(order)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         return [
             {
                 "title": _("Status"),

@@ -199,7 +199,7 @@ def create_return_receipt(
     keeps no gap."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         existing = ReturnReceipt.objects.live().filter(invoice=invoice).first()
         if existing is not None:
             return existing
@@ -224,8 +224,8 @@ def request_return_receipt(order_id: int) -> None:
     (``MYDATA_AUTO_SUBMIT``). Idempotent, for every trigger to call."""
     if not mydata_config.load_config().issues_automatically():
         return
-    order = Order.objects.select_related("invoice").get(pk=order_id)
-    invoice = getattr(order, "invoice", None)
+    order = Order.objects.get(pk=order_id)
+    invoice = order.invoice
     if return_receipt_refusal(order, invoice) is None:
         tenant_celery.dispatch_on_commit(
             return_tasks.issue_return_receipt, [order_id]
@@ -329,7 +329,7 @@ def _owes_an_explanation(order: Order) -> bool:
     return (
         timezone.localdate() >= settings.MYDATA_RETURN_RECEIPTS_FROM
         and mydata_config.load_config().is_ready()
-        and _declares_a_movement(Invoice.objects.filter(order=order).first())
+        and _declares_a_movement(Invoice.objects.of(order))
     )
 
 

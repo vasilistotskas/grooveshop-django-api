@@ -41,7 +41,9 @@ earned when the order leaves the store (`Order.shipped_at`).
   the restocks `OrderItem.refund` made (`StockLog.order_item`), in the period of
   the restock. A return that was not restocked is a write-off and keeps its cost.
   A cancel restocks by product, not by line, and names no line, so it never
-  reverses a cost.
+  reverses a cost. Units taken off the stock again because the customer had kept
+  them (`order.lifecycle.kept_goods`) name their line, and their cost comes back
+  in that period.
 - A line sold with **no recorded cost** (`unit_cost` is null) adds nothing and
   is reported as `goods_uncosted`. A cost of zero is a recorded cost.
 

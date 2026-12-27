@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from decimal import Decimal
 
-from django.db.models import F, Q
+from django.db.models import F, OuterRef, Q, Subquery
 from django.utils.translation import gettext
 
 from order.accounting.credit_allocation import records, reversals, room
@@ -128,15 +128,26 @@ class Owing:
     reversed_: Decimal = ZERO
 
 
+def _receipt_since(order: str) -> Subquery:
+    """When the receipt in force of the row's order (*order*, the lookup that
+    leads to it) was created."""
+    return Subquery(
+        Invoice.objects.in_force()
+        .filter(order=OuterRef(order))
+        .values("created_at")[:1]
+    )
+
+
 def owing_sources(order: Order | None = None) -> list[Owing]:
     """Every source that owes a credit and has no allocation (of one
     *order*, or of all), as the live models say. A source whose money moved
     before its order's receipt is netted by the receipt and owes none."""
     scope = {"order": order} if order is not None else {}
     out: list[Owing] = []
-    for refund in PaymentTransaction.objects.filter(
-        Q(order__invoice__isnull=True)
-        | Q(created_at__gte=F("order__invoice__created_at")),
+    for refund in PaymentTransaction.objects.annotate(
+        receipt_at=_receipt_since("order")
+    ).filter(
+        Q(receipt_at__isnull=True) | Q(created_at__gte=F("receipt_at")),
         kind=PaymentTransactionKind.REFUND,
         attempt__isnull=True,
         credit_document__isnull=True,
@@ -157,7 +168,8 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                 )
             )
     attempts = (
-        RefundAttempt.objects.filter(
+        RefundAttempt.objects.annotate(receipt_at=_receipt_since("order"))
+        .filter(
             # No refund yet: only a claim still in flight holds room. A
             # SETTLED attempt without one answered a refund another attempt
             # owns and holds nothing.
@@ -167,8 +179,8 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                 refund__credit_document__isnull=True,
             )
             & (
-                Q(order__invoice__isnull=True)
-                | Q(refund__created_at__gte=F("order__invoice__created_at"))
+                Q(receipt_at__isnull=True)
+                | Q(refund__created_at__gte=F("receipt_at"))
             ),
             kind=RefundAttemptKind.PROVIDER,
             credit_document__isnull=True,
@@ -200,7 +212,9 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
     # payment the receipt holds. One that moved before an existing receipt
     # is netted by it and owes none, like every other source.
     receipts = dict(
-        Invoice.objects.filter(**scope).values_list("order_id", "created_at")
+        Invoice.objects.in_force()
+        .filter(**scope)
+        .values_list("order_id", "created_at")
     )
     for attempt in RefundAttempt.objects.filter(
         kind=RefundAttemptKind.STORED_VALUE,
@@ -226,14 +240,19 @@ def owing_sources(order: Order | None = None) -> list[Owing]:
                 has_excess=False,
             )
         )
-    decisions = ChargebackDecision.objects.filter(
-        Q(chargeback__order__invoice__isnull=True)
-        | Q(decided_at__gte=F("chargeback__order__invoice__created_at")),
-        goods_returned=True,
-        chargeback__chargeback_credit__isnull=True,
-        allocations__isnull=True,
-        **{f"chargeback__{key}": value for key, value in scope.items()},
-    ).select_related("chargeback")
+    decisions = (
+        ChargebackDecision.objects.annotate(
+            receipt_at=_receipt_since("chargeback__order")
+        )
+        .filter(
+            Q(receipt_at__isnull=True) | Q(decided_at__gte=F("receipt_at")),
+            goods_returned=True,
+            chargeback__chargeback_credit__isnull=True,
+            allocations__isnull=True,
+            **{f"chargeback__{key}": value for key, value in scope.items()},
+        )
+        .select_related("chargeback")
+    )
     for decision in decisions:
         out.append(
             Owing(

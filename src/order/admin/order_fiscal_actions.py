@@ -82,7 +82,7 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        existing = Invoice.objects.filter(order=order).first()
+        existing = Invoice.objects.of(order)
         blockers = ""
         why = receipt_refusal(order, existing)
         if why is None and existing is None:
@@ -197,12 +197,12 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         dealt with.
         """
         try:
-            order = Order.objects.select_related("invoice").get(pk=object_id)
+            order = Order.objects.get(pk=object_id)
         except Order.DoesNotExist:
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         existing = ReturnReceipt.objects.live().filter(order=order).first()
         if existing is None:
             refusal = return_receipt_refusal(order, invoice, by_staff=True)
@@ -312,12 +312,12 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         admin's ``myDATA`` column within seconds.
         """
         try:
-            order = Order.objects.select_related("invoice").get(pk=object_id)
+            order = Order.objects.get(pk=object_id)
         except Order.DoesNotExist:
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         if invoice is None or not invoice.has_document():
             messages.warning(
                 request,
@@ -365,12 +365,12 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         document, never by cancelling the receipt.
         """
         try:
-            order = Order.objects.select_related("invoice").get(pk=object_id)
+            order = Order.objects.get(pk=object_id)
         except Order.DoesNotExist:
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         if invoice is None or not invoice.mydata_mark:
             messages.warning(
                 request,

@@ -59,7 +59,7 @@ from promotion.enum import (
     TargetScope,
 )
 from promotion.managers.promotion import PromotionQuerySet
-from promotion.models import Promotion
+from promotion.models import Promotion, PromotionCode
 
 #: What makes a promotion an offer on products, live or not.
 _ON_PRODUCTS = Q(
@@ -224,6 +224,45 @@ def load_offered_promotions(promotions: PromotionQuerySet) -> list[Promotion]:
     )
     attach_scopes(offered)
     return offered
+
+
+def load_listed_promotions() -> list[Promotion]:
+    """Every live promotion a shopper may be told of, with its texts, its
+    published codes (``publishable_codes``, the one to show first) and its
+    scope, ready for ``PromotionEngine``. Each says whether it can be a price
+    of one piece (``OFFERS_PRICE``) and whether the page's price holds it
+    (``REDUCES_PRICE``). Read once for all that a product's page asks of
+    them. Empty while promotions are off."""
+    if not PromotionEngine.is_enabled():
+        return []
+    promotions = list(
+        _advertised()
+        .for_list()
+        .with_scope_relations()
+        .annotate(
+            is_shown=ExpressionWrapper(
+                REDUCES_PRICE, output_field=BooleanField()
+            ),
+            offers_price=ExpressionWrapper(
+                OFFERS_PRICE, output_field=BooleanField()
+            ),
+        )
+        .prefetch_related(
+            Prefetch(
+                "codes",
+                queryset=PromotionCode.objects.publishable().order_by(
+                    "created_at", "pk"
+                ),
+                to_attr="publishable_codes",
+            ),
+            "products__translations",
+            "get_products__translations",
+            "categories__translations",
+        )
+        .order_by("priority", "id")
+    )
+    attach_scopes(promotions)
+    return promotions
 
 
 def _in_category_subtree(categories, prefix: str):

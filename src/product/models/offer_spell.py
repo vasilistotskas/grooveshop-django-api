@@ -53,6 +53,15 @@ class ProductOfferSpell(models.Model):
         blank=True,
         help_text=_("Empty while the offer runs."),
     )
+    began_after = models.DateTimeField(
+        _("Began after"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "The last moment it is known that nobody was offered this price. "
+            "Empty when nothing says: no earlier price stands beside it then."
+        ),
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("Lower price with an offer")

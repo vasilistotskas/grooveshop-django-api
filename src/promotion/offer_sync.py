@@ -389,7 +389,6 @@ def record_prices(product_ids: Sequence[int]) -> int:
 def request_catalogue_run() -> None:
     """Have every product's price recorded again: now, or once the run under
     way ends, which may have passed products already."""
-    _note_missed_offers()
     _add_marks({_PENDING_CATALOGUE_KEY: [_catalogue_mark()]})
     start_catalogue_run()
 
@@ -405,7 +404,15 @@ def start_catalogue_run() -> bool:
         # Only the holder claims, so what is in flight is a killed run's.
         marks = _claim(_PENDING_CATALOGUE_KEY)
         if marks:
-            note_run_started()
+            # Compared before the moment that says so.
+            compared_at = timezone.now()
+            try:
+                _note_missed_offers()
+            except Exception:
+                # The marks stay claimed: the next sweep starts it again.
+                lease.release()
+                raise
+            note_run_started(compared_at)
             _queue_slice(token, sorted(marks), after=0)
             return True
         lease.release()

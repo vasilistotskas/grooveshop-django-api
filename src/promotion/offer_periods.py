@@ -8,7 +8,7 @@ called it, and one that was missed is made up for by the next.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -17,7 +17,7 @@ from typing import Any
 from django import db
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Q
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -33,8 +33,10 @@ from promotion.models import OfferPeriod, Promotion
 from promotion.offers import PricePromotions, load_offered_promotions
 
 #: In ``core.models.SweepCursor``: when the last run over every product
-#: began, and until when every product's price records are complete, which is
-#: the beginning of the last run that ended.
+#: began, which compares the periods with all that is offered
+#: (``promotion.offer_sync.start_catalogue_run``), and until when every
+#: product's price records are complete, which is the beginning of the last run
+#: that ended.
 _RUN_STARTED = "offer-prices-run-started"
 _RECORDED_UNTIL = "offer-prices-recorded"
 
@@ -59,6 +61,10 @@ def record_offer_periods() -> set[int]:
     """End the periods of what is not offered any longer, or on other terms,
     and begin those of what is. Returns the promotions that differed.
 
+    What begins here can have begun earlier, when its own note was lost. The
+    last run compared all that was offered as this does, so it began after
+    that one.
+
     A window (``starts_at``, ``ends_at``) is a part of the terms, so nothing
     has to happen as it opens or closes: one that is over ends its row with
     the next change, and does not count as a difference.
@@ -69,6 +75,7 @@ def record_offer_periods() -> set[int]:
     ):
         # Read once the lock is held: another change is behind it.
         now = timezone.now()
+        compared_at = run_started_at()
         offered = (
             load_offered_promotions(
                 Promotion.objects.filter(
@@ -98,6 +105,7 @@ def record_offer_periods() -> set[int]:
                 starts_at=promotion.starts_at,
                 ends_at=promotion.ends_at,
                 valid_from=now,
+                began_after=compared_at,
             )
             for promotion in offered
             if promotion.pk not in torn
@@ -176,6 +184,8 @@ class _Offered:
     promotion: Promotion
     start: datetime
     end: datetime | None
+    #: The last moment it is known not to have been offered, if there is one.
+    began_after: datetime | None
 
 
 @dataclass(slots=True)
@@ -192,25 +202,33 @@ class OfferTimeline:
 
     def moments(
         self, product: Product, *, since: datetime, until: datetime
-    ) -> list[datetime]:
+    ) -> dict[datetime, datetime | None]:
         """When the price of *product* may have changed, from *since* up to
-        *until*: as an offer that covers it began or ended."""
+        *until*: as an offer that covers it began or ended. With each moment,
+        the last one at which none of those that begin there is known to have
+        run (``_Offered.began_after``)."""
         moved = [
-            (edge, offer.promotion)
+            (edge, offer.promotion, began_after)
             for offer in self.offered
-            for edge in (offer.start, offer.end)
+            for edge, began_after in (
+                (offer.start, offer.began_after),
+                (offer.end, offer.end),
+            )
             if edge is not None and since <= edge <= until
         ]
         if not moved:
-            return []
+            return {}
         line = SimulatedLine(NEW_LINE_PK, product, 1, product.final_price)
-        return sorted(
-            {
-                edge
-                for edge, promotion in moved
-                if matching_items(promotion, [line])
-            }
-        )
+        moments: dict[datetime, datetime | None] = {}
+        for edge, promotion, began_after in moved:
+            if matching_items(promotion, [line]):
+                known = moments.get(edge, edge)
+                moments[edge] = (
+                    None
+                    if known is None or began_after is None
+                    else min(known, began_after)
+                )
+        return dict(sorted(moments.items()))
 
     def noted_after(self, moment: datetime) -> datetime | None:
         return min((at for at in self.noted if at > moment), default=None)
@@ -234,6 +252,11 @@ def recorded_until() -> datetime | None:
 
 
 def load_offer_timeline() -> OfferTimeline:
+    """What was offered since the records of every product were last complete.
+
+    A reader that holds no lock on its products reads it before their records
+    (``product.pricing.service``): a run that ends in between has recorded
+    what this then still tells, and a change told twice is replayed once."""
     recorded = recorded_until()
     periods = OfferPeriod.objects.all()
     if recorded is not None:
@@ -241,24 +264,39 @@ def load_offer_timeline() -> OfferTimeline:
             Q(valid_to__isnull=True) | Q(valid_to__gt=recorded),
             Q(ends_at__isnull=True) | Q(ends_at__gt=recorded),
         )
-    offered = []
-    noted: set[datetime] = set()
-    for row in periods.order_by("promotion_id", "valid_from", "id"):
-        noted.add(row.valid_from)
-        if row.valid_to is not None:
-            noted.add(row.valid_to)
+    rows = list(periods.order_by("promotion_id", "valid_from", "id"))
+    noted = {
+        moment
+        for row in rows
+        for moment in (row.valid_from, row.valid_to)
+        if moment is not None
+    }
+    return OfferTimeline(recorded, list(_offered_in(rows)), noted)
+
+
+def _offered_in(rows: Iterable[OfferPeriod]) -> Iterator[_Offered]:
+    """Each of *rows* with the promotion as it was, for the part of it that
+    its window was open."""
+    for row in rows:
         start = max(row.valid_from, row.starts_at or row.valid_from)
         end = min(
             (moment for moment in (row.valid_to, row.ends_at) if moment),
             default=None,
         )
         if end is None or start < end:
-            offered.append(_Offered(_promotion_of(row), start, end))
-    return OfferTimeline(recorded, offered, noted)
+            yield _Offered(
+                _promotion_of(row),
+                start,
+                end,
+                # A window that opens while the row holds is a start by itself.
+                start if start > row.valid_from else row.began_after,
+            )
 
 
-def note_run_started() -> None:
-    advance_sweep(_RUN_STARTED, timezone.now())
+def note_run_started(moment: datetime) -> None:
+    """A run over every product began at *moment*, and what was offered since
+    was compared with the periods."""
+    advance_sweep(_RUN_STARTED, moment)
 
 
 def run_started_at() -> datetime | None:
@@ -273,20 +311,10 @@ def note_recorded_until(moment: datetime) -> None:
 
 
 def forget_unread_periods() -> int:
-    """Delete the periods nothing reads any longer, and return how many.
-
-    A replay reads what ended after the records of every product were last
-    complete. Of a promotion that is offered now all are kept: its open row
-    says since when these terms run, and the ones before it since when it is
-    offered without a break, on whatever terms, which is where the earlier
-    price beside it is measured from (#1366). They go once it ends.
-    """
+    """Delete the periods nothing reads any longer, and return how many: a
+    replay reads what ended after the records of every product were last
+    complete."""
     recorded = recorded_until()
     if recorded is None:
         return 0
-    current = OfferPeriod.objects.filter(
-        promotion_id=OuterRef("promotion_id"), valid_to__isnull=True
-    )
-    return delete_in_batches(
-        OfferPeriod.objects.filter(~Exists(current), valid_to__lte=recorded)
-    )
+    return delete_in_batches(OfferPeriod.objects.filter(valid_to__lte=recorded))

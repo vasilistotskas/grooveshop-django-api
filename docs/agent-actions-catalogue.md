@@ -171,7 +171,9 @@ Both are tier C: they reach the customer.
 The proposal's page says what is known of the payment, for every move: an
 unpaid or refunded order moves as a paid one does. The payment status is part
 of what a proposal compares, so one that changes before the approval (a
-refund) answers 409 `proposal_stale`. The page also says what follows: the
+refund) answers 409 `proposal_stale`. So does a request for the order's courier
+voucher made since, which shipping the order would end
+([Shipping](order/shipping.md)). The page also says what follows: the
 customer's emails (the shipping email goes out once, when the order is shipped
 and has its tracking; one the store turned off does not), the message in the
 account of a customer who has one, which needs no tracking, the receipt that

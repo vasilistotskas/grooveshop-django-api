@@ -33,6 +33,7 @@ from order.tasks.shipping_email import (
     has_tracking_to_send,
 )
 from shipping.services import ShippingService
+from shipping.voucher_requests import drops_a_request
 
 #: The choice for a courier the storefront has no tracking page of.
 ANOTHER_COURIER = "another"
@@ -192,6 +193,7 @@ class ShipOrderForm(NextStepForm):
                     for live in ShippingService.live_vouchers(order)
                 ],
                 voucher_keeping_its_number(order) is not None,
+                drops_a_request(order),
                 order.shipping_carrier,
                 order.tracking_number,
             ]

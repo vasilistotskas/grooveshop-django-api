@@ -15,7 +15,9 @@ asked about (``only_as_given``).
 An answer is about what the page said. It carries each order as the page
 showed it, and one whose status or payment has moved since is named and left
 as it is, also when the change could still apply to it: a customer who was to
-get nothing back may have paid meanwhile.
+get nothing back may have paid meanwhile. An order that waits for its voucher
+is shipped only if the page named its request (:func:`unnamed_request`), which
+is judged under the order's lock.
 """
 
 from __future__ import annotations
@@ -43,6 +45,9 @@ from order.payments.stored_value import StoredValues
 
 #: Posted once per order the page said would change, as :func:`as_shown`.
 CONFIRMED = "_confirmed"
+
+#: Posted once per order the page said something of, by its number.
+NAMED = "_named"
 
 #: How many orders one question is about: a page nobody reads asks nothing,
 #: and its answer has to fit ``DATA_UPLOAD_MAX_NUMBER_FIELDS``.
@@ -292,9 +297,19 @@ def ask_first(
             "stays": stays,
             "back": request.get_full_path(),
             "confirmed": CONFIRMED,
+            "named": NAMED,
             "checkbox": ACTION_CHECKBOX_NAME,
         },
     )
+
+
+def unnamed_request(request: HttpRequest, order: Order) -> StrOrPromise | None:
+    """The voucher request that shipping *order*, which the caller holds
+    locked, would end and staff were not told of, or ``None``: one made since
+    the page they answered, or since the list was found to have none to name."""
+    if str(order.pk) in request.POST.getlist(NAMED):
+        return None
+    return next(iter(dropped_request(order)), None)
 
 
 def _still_as_shown(

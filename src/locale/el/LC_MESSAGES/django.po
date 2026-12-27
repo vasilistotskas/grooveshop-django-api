@@ -1521,6 +1521,9 @@ msgstr "Μια προεπισκόπηση μπορεί να περιέχει τ�
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "Τιμή %(price)s χωρίς ΦΠΑ σημαίνει %(expected)s για τον πελάτη με ΦΠΑ %(vat)s%% και την έκπτωση %(discount)s%% του προϊόντος, όχι %(final)s."
 
+msgid "A price of one piece"
+msgstr "Τιμή ενός τεμαχίου"
+
 msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 msgstr "Μια εξαγωγή προϊόντων του WooCommerce ανεβαίνει όπως είναι. Μετά σας ρωτάμε όσα δεν λέει, όπως αν οι τιμές της είναι με ΦΠΑ."
 
@@ -2821,6 +2824,9 @@ msgstr "Άλλη εταιρεία courier"
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Μια άλλη εισαγωγή ελέγχεται ή εφαρμόζεται. Δοκιμάστε ξανά όταν τελειώσει."
 
+msgid "Another offer gives one piece as much or more"
+msgstr "Μια άλλη προσφορά δίνει το ίδιο ή περισσότερο σε ένα τεμάχιο"
+
 #, python-format
 msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 msgstr "Ένα άλλο προϊόν έχει τον κωδικό %(code)s. Αν ένα υπολογιστικό φύλλο αφαίρεσε τα μηδενικά του, η γραμμή αφορά εκείνο."
@@ -3423,6 +3429,9 @@ msgstr "Πριν μπορέσει να σταλεί η καμπάνια"
 
 msgid "Before, by number"
 msgstr "Πριν, με τους αριθμούς"
+
+msgid "Began after"
+msgstr "Ξεκίνησε μετά από"
 
 msgid "Benefit"
 msgstr "Όφελος"
@@ -10781,6 +10790,9 @@ msgstr "Παραμένει κρυμμένη από τους αγοραστές �
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "Μένει κρυφή όσο είναι κρυφή μια κατηγορία από πάνω της."
+
+msgid "It takes nothing off one piece, or is no price"
+msgstr "Δεν αφαιρεί τίποτα από ένα τεμάχιο ή δεν είναι τιμή"
 
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
@@ -21184,6 +21196,9 @@ msgstr "Η τελευταία ημέρα υπαναχώρησης από μια 
 msgid "The last digit of this GTIN does not match the others."
 msgstr "Το τελευταίο ψηφίο αυτού του GTIN δεν ταιριάζει με τα υπόλοιπα."
 
+msgid "The last moment it is known that nobody was offered this price. Empty when nothing says: no earlier price stands beside it then."
+msgstr "Η τελευταία στιγμή που είναι γνωστό ότι αυτή η τιμή δεν προσφερόταν σε κανέναν. Κενό όταν δεν προκύπτει από πουθενά: τότε δεν εμφανίζεται δίπλα της προηγούμενη τιμή."
+
 #, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
 msgstr "Το τελευταίο αίτημα voucher για την παραγγελία #%(order)s μπορεί να έφτασε στην ACS χωρίς απάντηση, και δεν ζητείται άλλο: η παραγγελία έχει αριθμό παρακολούθησης ή έχει περάσει το στάδιο της αποστολής. Αν το δέμα της έφυγε με voucher που έχει η ACS, χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» στην αποστολή. Αν όχι, διαγράψτε το voucher στην ACS και χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»."
@@ -21290,6 +21305,9 @@ msgstr "Το μέγιστο διάστημα που μια απλήρωτη onli
 
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "Ο μικρότερος αριθμός είναι το πρώτο μέρος. Ένα άρθρο που μπαίνει σε σειρά πηγαίνει τελευταίο. Η σειρά αλλάζει σύροντας τα άρθρα στη σελίδα της σειράς."
+
+msgid "The lowest price everybody could pay in the 30 days on sale before the reduction began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+msgstr "Η χαμηλότερη τιμή που μπορούσαν να πληρώσουν όλοι στις 30 ημέρες πώλησης πριν ξεκινήσει η μείωση (Οδηγία 98/6/ΕΚ, άρθρο 6α), για να εμφανιστεί διαγραμμένη δίπλα στο ``price``. Null όταν δεν επιτρέπεται να ανακοινωθεί μείωση: η γραμμή δεν λέει τότε ούτε ποσοστό ούτε ποσό έκπτωσης."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει δωρεάν. Null όταν καμία δεν το κάνει ποτέ."
@@ -21824,6 +21842,9 @@ msgstr "Η τιμή χωρίς ΦΠΑ κρατιέται με δύο δεκαδ�
 
 msgid "The prices in the file"
 msgstr "Οι τιμές στο αρχείο"
+
+msgid "The product cannot be bought now"
+msgstr "Το προϊόν δεν μπορεί να αγοραστεί τώρα"
 
 #, python-format
 msgid "The product has %(now)s here, and keeps it."
@@ -24941,6 +24962,9 @@ msgstr "Τι Σημαίνει Αυτό"
 msgid "What You'll Receive"
 msgstr "Τι θα λαμβάνετε"
 
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null unless ``standing`` is PRICE. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+msgstr "Τι πληρώνει ένας καταναλωτής για ένα τεμάχιο μόνο του στο καλάθι με αυτή την προσφορά, με ΦΠΑ. Null εκτός αν το ``standing`` είναι PRICE. Μια εφαρμογή που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα τρία πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους."
+
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "Τι πλήρωνε ο πελάτης όταν το προϊόν βγήκε από την πώληση, μαζί με τις προσφορές. Κενό όσο πωλείται."
 
@@ -25066,6 +25090,9 @@ msgstr "Το μέρος του συνόλου που εξοφλούν οι δω�
 
 msgid "What the import would also create or rename"
 msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε η εισαγωγή"
+
+msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
+msgstr "Τι είναι η προσφορά για ένα τεμάχιο αυτού του προϊόντος μόνο του στο καλάθι, και επομένως τι μπορεί να πει μια εφαρμογή για αυτήν. PRICE: το καλάθι την παίρνει και το ``price`` λέει πόσο κοστίζει το τεμάχιο. OUTDONE: μια άλλη προσφορά δίνει στο καλάθι το ίδιο ή περισσότερο και η ολοκλήρωση αγοράς απορρίπτει αυτή. UNAVAILABLE: το προϊόν δεν μπορεί να αγοραστεί τώρα. TERMS: ζητά περισσότερα από ένα τεμάχιο, δεν αφαιρεί τίποτα από ένα, ή δεν είναι τιμή προϊόντος. Μόνο με TERMS μπορεί μια εφαρμογή να πει το ποσοστό, το ποσό ή το όνομα της ίδιας της προσφοράς, που μπορεί να δηλώνει μείωση."
 
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"
@@ -25275,6 +25302,9 @@ msgstr "Πότε η εξαγωγή παύει να είναι διαθέσιμη
 
 msgid "When the file names one your store does not have. You see each of them before anything is created."
 msgstr "Όταν το αρχείο γράφει κάτι που δεν έχει το κατάστημά σας. Τα βλέπετε όλα πριν δημιουργηθεί οτιδήποτε."
+
+msgid "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
+msgstr "Πότε λήγει η πρώτη από τις προσφορές στις οποίες στηρίζεται αυτή η γραμμή, οπότε ένα αντίγραφό της δεν εμφανίζεται από εκεί και πέρα: η ίδια (``endsAt``) ή μια άλλη που παίρνει το καλάθι της, η οποία μπορεί να είναι ήδη στην τιμή του προϊόντος και να μην έχει γραμμή. Null όταν καμία δεν έχει λήξη."
 
 msgid "When the guest ticked the box."
 msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."
@@ -25533,6 +25563,9 @@ msgstr "Όποιος διαγραφεί πριν έρθει η σειρά του
 
 msgid "Whole country"
 msgstr "Ολόκληρη η χώρα"
+
+msgid "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
+msgstr "Ακέραιο ποσοστό ανάμεσα στο ``priorPrice`` και το ``price``, στρογγυλεμένο προς τα κάτω. Null όποτε είναι null το ``priorPrice``."
 
 msgid "Wholesale"
 msgstr "Χονδρική"

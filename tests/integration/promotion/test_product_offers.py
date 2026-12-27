@@ -141,8 +141,9 @@ class TestInThePrice:
 
     def test_the_storefront_s_copy_goes_with_the_price(self):
         """Purged with the promotion alone, it could be cached again before
-        the price follows, and stand beside the price that holds it."""
-        for surface in ("promotions", "products"):
+        the price follows, and stand beside the price that holds it. A
+        category that moves takes its products under another offer."""
+        for surface in ("promotions", "products", "categories"):
             assert (
                 "cache:nitro:handlers:ProductPromotionList*"
                 in get_surface(surface).nuxt_patterns

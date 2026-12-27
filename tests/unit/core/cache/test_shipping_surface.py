@@ -38,14 +38,16 @@ def test_the_surface_is_stale_when_a_policy_input_changes():
 
 def test_a_product_or_promotion_edit_purges_the_product_shipping_price():
     """``GET /shipping/product/<id>`` moves with a rate, with the
-    product (price, weight, size) and with a promotion, so each of the
-    three surfaces those edits mark stale purges it, Django and Nuxt."""
+    product (price, weight, size), with a promotion and with the category
+    tree one covers, so each of the four surfaces those edits mark stale
+    purges it, Django and Nuxt."""
     key = response_cache_key_prefix(ProductShippingView.__name__, "get")
 
     for code, model in (
         ("shipping", "shipping.ShippingRate"),
         ("products", "product.Product"),
         ("promotions", "promotion.Promotion"),
+        ("categories", "product.ProductCategory"),
     ):
         surface = get_surface(code)
         assert model in surface.invalidated_by

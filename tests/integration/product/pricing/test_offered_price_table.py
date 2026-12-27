@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
 from unittest.mock import patch
@@ -27,11 +27,10 @@ from rest_framework.test import APIClient
 
 from b2b.factories import PriceListItemFactory
 from cart.factories import CartFactory, CartItemFactory
-from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.factories.variant_group import ProductVariantGroupFactory
 from product.models import ProductCategory, ProductOfferSpell
-from product.models.product import PRICING_DERIVED_FIELDS, Product
+from product.models.product import PRICING_DERIVED_FIELDS
 from product.pricing.service import (
     lower_offer,
     preview_plans,
@@ -41,15 +40,13 @@ from product.pricing.service import (
 from product.tasks import reevaluate_price_episodes, sync_price_records
 from promotion import offer_sync
 from promotion.engine.evaluation import PromotionEngine
-from promotion.enum import BenefitType, PromotionTrigger, TargetScope
+from promotion.enum import BenefitType, PromotionTrigger
 from promotion.factories.promotion import (
     PromotionCodeFactory,
-    PromotionFactory,
 )
 from promotion.models import (
     CartPromotionCode,
     Promotion,
-    PromotionCode,
     PromotionRedemption,
 )
 from promotion.offer_periods import (
@@ -58,124 +55,10 @@ from promotion.offer_periods import (
 )
 from promotion.offers import load_price_promotions, scope_product_ids
 from promotion.tasks import reindex_offer_products_task
+from tests.utils.offer_shop import PRICE_TABLES, Shop, a_run_ends_after_reading
 from user.factories.account import UserAccountFactory
-from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
-
-OPENED = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
-
-
-class Shop:
-    """One product at 12.40, on sale for 60 days, and a clock."""
-
-    def __init__(self) -> None:
-        self.now = OPENED
-        self.parent = ProductCategoryFactory()
-        self.category = ProductCategoryFactory(parent=self.parent)
-        self.vat = Vat.objects.get_or_create(value=Decimal(24))[0]
-        # The seeded one is as old as the test database, by the real clock.
-        Vat.objects.update(updated_at=self.now)
-        self.vat.refresh_from_db()
-        self.pk = 0
-        self.has_promotions = True
-
-    def opens(self) -> None:
-        self.pk = self.makes().pk
-
-    def makes(self, **fields: Any) -> Product:
-        return ProductFactory(
-            **{
-                "active": True,
-                "category": self.category,
-                "vat": self.vat,
-                "price": Decimal("10.00"),
-                "discount_percent": Decimal(0),
-                "stock": 5,
-                "num_images": 0,
-                "num_reviews": 0,
-                **fields,
-            }
-        )
-
-    @property
-    def product(self) -> Product:
-        return Product._base_manager.get(pk=self.pk)
-
-    def days(self, count: int) -> None:
-        """Days pass, with the sweep of the windows and the nightly one."""
-        self.now += timedelta(days=count)
-        offer_sync.refresh_window_changes()
-        reevaluate_price_episodes()
-
-    def passes(self, **time: int) -> None:
-        """Time passes, and no worker comes."""
-        self.now += timedelta(**time)
-
-    def save(self, **changes: Any) -> None:
-        product = self.product
-        for name, value in changes.items():
-            setattr(product, name, value)
-        product.save(update_fields=list(changes))
-
-    def runs(
-        self,
-        on: str = "",
-        *,
-        of: Product | None = None,
-        without: ProductCategory | None = None,
-        **fields: Any,
-    ) -> Promotion:
-        """An automatic promotion on the product (or another, *of*), on
-        "category" or "parent", or on the whole order, switched on once its
-        scope is set, as staff do in one save."""
-        scope = {
-            "": TargetScope.ORDER,
-            "product": TargetScope.PRODUCTS,
-        }.get(on, TargetScope.CATEGORIES)
-        promotion = PromotionFactory(
-            **{
-                "trigger": PromotionTrigger.AUTOMATIC,
-                "target_scope": scope,
-                "benefit_type": BenefitType.PERCENTAGE,
-                "is_active": False,
-                **fields,
-            }
-        )
-        if on == "product":
-            promotion.products.set([of or self.product])
-        elif on:
-            promotion.categories.set([getattr(self, on)])
-        if without:
-            promotion.excluded_categories.set([without])
-        promotion.is_active = True
-        promotion.save()
-        return promotion
-
-    def percent(self, value: int, on: str = "", **fields: Any) -> Promotion:
-        return self.runs(on, benefit_value=Decimal(value), **fields)
-
-    def amount(
-        self, value: int, on: str = "product", **fields: Any
-    ) -> Promotion:
-        return self.runs(
-            on,
-            benefit_type=BenefitType.FIXED_AMOUNT,
-            benefit_value=Decimal(value),
-            **fields,
-        )
-
-    def code(
-        self,
-        value: int = 20,
-        on: str = "",
-        code: dict[str, Any] | None = None,
-        **fields: Any,
-    ) -> PromotionCode:
-        promotion = self.percent(
-            value, on, trigger=PromotionTrigger.CODE, **fields
-        )
-        return PromotionCodeFactory(promotion=promotion, **(code or {}))
 
 
 type Steps = Callable[[Shop], None]
@@ -830,6 +713,31 @@ def test_the_case(shop, name):
         _amount(product.announced_prior_price),
         "none" if percent is None else str(percent),
     ) == ROWS[name]
+
+
+@pytest.mark.parametrize("table", PRICE_TABLES)
+@pytest.mark.parametrize(
+    "at_half",
+    [Shop.half_with_a_code_for_ten_minutes, Shop.half_for_ten_minutes],
+)
+def test_a_run_that_ends_while_a_preview_reads_hides_no_price(
+    shop, at_half, table
+):
+    at_half(shop)
+    with patch.object(offer_sync, "_mark"):
+        shop.code(20)
+    shop.passes(minutes=1)
+    product = shop.product
+    product.discount_percent = Decimal(50)
+
+    with a_run_ends_after_reading(table):
+        [preview] = preview_plans([product])
+
+    # Everybody could pay 6.20 minutes ago.
+    assert (preview.effective_price, preview.prior_price) == (
+        Decimal("6.20"),
+        None,
+    )
 
 
 class TestNothingShoppersSeeMoves:

@@ -381,8 +381,8 @@ accepting Cyprus orders at the Greek flat rate.
   A client keeps the same rule for every copy it holds (its cached
   route, its cached pages, a browser tab left open): it shows the date
   only before `estimatedDeliveryValidUntil`. The `shipping`, `products`
-  (the product's price, weight and size) and `promotions` surfaces all
-  purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
+  (the product's price, weight and size), `promotions` and `categories`
+  (what a promotion on a category covers) surfaces all purge it (`PRODUCT_SHIPPING_VIEW` / `PRODUCT_SHIPPING_HANDLER` in
   `src/shipping/cache_surfaces.py`), and so does an edit of
   `DISPATCH_CUTOFF`: the `settings` surface it marks stale purges
   `shipping` with it (`related`). A live ACS price can move within

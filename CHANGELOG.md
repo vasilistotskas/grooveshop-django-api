@@ -3,6 +3,76 @@
 
 
 
+## v3.383.0 (2026-12-27)
+
+### Features
+
+* feat(promotion): the price and the earlier price on an offer's row (#1469)
+
+Refs #1366: the Django half of its second part. The storefront's half shows the fields and closes it.
+
+What's new: none
+
+## Why
+
+An offer on the product's page ("20% off with SUMMER", "5.00 off") is a price reduction of that product, and article 6a of Directive 98/6/EC asks for the lowest price of the 30 days before it beside the price. The row said only the percentage, so where the product had been cheaper in those days it announced more than the rule allows.
+
+## What
+
+On each row of `GET /promotion/product/{id}`:
+
+- `standing`: what the row is, by what the cart of one piece gets at the checkout. `PRICE`, it gets the offer. `OUTDONE`, another offer gives as much or more, or the two do not combine. `UNAVAILABLE`, the product cannot be bought now. `TERMS`, the offer asks for more, takes nothing off one piece (a free product), or is no price of a product. The answer comes from the checkout's own candidates and code identity (`PromotionEngine.single_unit_carts`).
+- `validUntil`: until when a copy of the row may be shown, the first end among the promotions it rests on: the offer's own, and those its cart gets. One of them can be in the page's price and have no row, so `endsAt` does not say it.
+- `price`: one piece with this offer. Null unless `PRICE`.
+- `priorPrice`: the lowest price everybody could pay in the 30 days on sale before the reduction began. Null when no reduction may be announced: the row then says the price alone.
+- `announcedDiscountPercent`: whole percent between them, rounded down.
+- `pricePerUnit`: both for one kilogram, litre and so on.
+
+`usageLimitPerCustomer` is on every public offer, as a term the row says: the answer is the same for everybody, so it cannot know who has used theirs. The total limit stays private.
+
+## When a reduction is announced
+
+**Only for the offer that gives the lowest price everybody can pay now, and only as the two price records prove it.** That price is one line through time, already recorded as it happens (`ProductPriceSpell`, `ProductOfferSpell`), and the page's own rule is asked of it, in one pass. An offer's own course (since when one piece earned it, at what price, beside which others) is in no record, and working it out again was wrong in several cases.
+
+The 30 days end where the offer is known not to have run yet: `began_after`, the last run over every product that compared all offers with the kept periods and did not find it. A lost note only makes that time longer, which can only lower the earlier price. Without such a moment nothing is announced.
+
+**What a shopper does not see by it:** an offer that is not the cheapest one shows its price without a percentage, also after a better one beside it has ended. So does an offer that ran before `began_after` was kept, until it begins anew.
+
+The request works out in memory what a run would record now and writes nothing. It locks nothing, so it reads what was offered first, then both price records in one statement: a run that commits in between then hides no price. A test ends a run after each of the four tables is read, for the row and for the preview. The preview of a catalogue file reads in the same order. At most 8 rows are returned, and only those are priced.
+
+**Every case with its answer** is a table in `docs/offered-prices.md`, "The offer's row on the product's page": 59 cases, each a test that reads its amounts from the page and asks the API.
+
+## Migrations
+
+`promotion` 0013 and `product` 0102 each add one nullable column, `began_after`. Nothing is filled in: a start that was not observed is not known.
+
+## Purges
+
+A category that moves takes its products under another offer, so the `categories` surface now purges the storefront's `ProductPromotionList` and, for the same reason, the shipping price of a product (Django's and the storefront's).
+
+## Release order
+
+Fields are only added: Django goes first, the storefront follows.
+
+## Wholesale customers
+
+The route is public and the storefront caches it for everybody, so the fields are the consumer's, whom article 6a protects. The storefront hides them for a shopper it has a wholesale price of that product for.
+
+## What a lost note can still do
+
+Four rare cases where a note is lost with its process can leave an earlier price too high. They are listed in the same document under "What it misses".
+
+## Checks
+
+- `ruff`, `ty`, `lint-imports` (17 contracts), `makemigrations --check`: clean; `schema.yml` and the catalogues regenerated.
+- About 1,140 tests passed on this change: offers, periods, first rows, both case tables, the evaluator, price records, the migrations, the multi-tenant file (5) and the guards of documents, texts and labels. 992 of the files this round touches or reads (rows, offered prices, periods, public offers, shipping price, purges, guards), and 1,318 again with #1486, #1502 and #1503 merged in (guards, both case tables, periods, price records, the migrations, the multi-tenant file). CI runs the rest.
+- 22 lines broken one at a time: a test fails for 21. The other is equivalent on a cart of one piece. The run that ends between two reads is a test of the request and of the preview.
+- 95 random histories against an independent oracle, every note made: 149 announcements, all exact. 95 more with lost notes: one too high, one of the four cases above.
+- One request makes 14 queries, however many offers there are. With 4.2 million page prices and 2.4 million offered ones, both records of a product are read in 0.07 ms and of 500 products in 1.2 ms, each by its index on the product.
+- 2,000 records are evaluated in 1.7 ms, and the time grows with their number.
+
+Docs: vasilistotskas/grooveshop-docs#361. ([`90e4f3c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/90e4f3cfbb5ee118e2933e63b4ef23705930d964))
+
 ## v3.382.0 (2026-12-27)
 
 ### Features

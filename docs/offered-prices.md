@@ -146,15 +146,172 @@ amounts from this table).
 A code made automatic (`code-made-automatic`) announces nothing on the day it
 moves into the page's price: everybody could pay that price the day before.
 
+## The offer's row on the product's page
+
+"Offers for this product" announces each offer (`GET /api/v1/promotion/product/{id}`),
+and one that asks for nothing more is a reduction of that product's price. `standing`
+says what the row is, by what the cart of one piece gets at the checkout
+(`promotion.engine.evaluation.PromotionEngine.single_unit_carts`: the same candidates,
+the code with its own identity, a shopper nobody knows yet):
+
+| `standing` | When | What the row may say |
+|---|---|---|
+| `PRICE` | that cart gets the offer | `price`, what the piece then costs |
+| `OUTDONE` | another offer gives that cart as much or more, or this one does not combine with it | neither a price, a percentage nor an amount: the checkout refuses the code |
+| `UNAVAILABLE` | the product cannot be bought now | the same |
+| `TERMS` | the offer asks for more (a second piece, a minimum the piece does not meet, a first order), takes nothing off one piece (a free product, a percentage that is less than a cent), or is no price of a product (free shipping, a gift, an amount off the whole order) | its own terms, "-20%" included: article 6a leaves conditional offers out |
+
+Beside `price` stand `priorPrice`, the lowest price everybody could pay in the 30 days on
+sale before the reduction began, `announcedDiscountPercent`, whole percent between the
+two, rounded down, and `pricePerUnit`, both for one kilogram, litre and so on
+([`price-per-unit.md`](price-per-unit.md)). Where `priorPrice` is null no reduction may
+be announced: the row says the price alone.
+
+`validUntil` is until when a copy of the row may be shown: the first end among the
+promotions it rests on, the offer itself and those the cart gets with it or in its place.
+One of them can be in the page's price and have no row ("10% off everything", beside the
+code), so `endsAt`, the offer's own end, does not say it. It covers an end alone: a better
+offer that starts reaches an open page at its next read.
+
+`/offers`, a newsletter and the checkout's list announce an offer in general and say no
+price: the notice, 2.2, asks for the earlier price of each product "at the point of
+sale, i.e. on the respective price tags in shops or price sections in online shop
+interfaces". An automatic amount ("5.00 off") has its price on the row like a code:
+neither text sets it apart from a percentage.
+
+### When a reduction is announced
+
+**Only for the offer that gives the lowest price everybody can pay now, and only as the
+two price records prove it.** That lowest price is one line through time, on the page or
+with an offer beside it, and `ProductPriceSpell` and `ProductOfferSpell` hold all of it.
+The page's own rule is asked of that line (`evaluation.py: prior_price_with_offer`):
+
+- **the reduction begins** when an offer first makes the piece cheaper than its page while
+  shoppers can buy it. It begins anew at a rise of the lowest price, at a drop more than
+  60 days after the start or across time off sale, and at a return after 30 days off sale;
+- **a further drop keeps its reference**, whichever offer makes it: a price is reduced, not
+  a promotion;
+- **the 30 days end where the offer is known not to have run yet**
+  (`ProductOfferSpell.began_after`), and every price since is one of them. The note of a
+  change can be lost, so an offer can have begun before its record. But each run over every
+  product, one a night at the least, first compares all that is offered with the periods
+  that are kept, so an offer whose period begins later began after that run
+  (`OfferPeriod.began_after`). Whenever that was, the lowest price of the 30 days before it
+  is among those counted: a longer time can only lower the earlier price. What a save of
+  the product makes begins with it, and a window's opening is a moment of its own;
+- **with no such moment nothing is announced**: an offer that ran before the periods were
+  kept, or one that a request finds and no period explains.
+
+The request works out what a run would record now (`service.py: lowest_offer_now`) and
+writes nothing, so a change no run has recorded yet counts at once.
+
+**Why this and not each offer's own history.** An offer's own course (since when one piece
+earned it, at what price, beside which others) is in no record: it would be worked out
+again from the terms of the time, the page's prices of the time and the product's
+categories of the time, and each of these was wrong in some case. The lowest price is what
+the law measures ("the lowest price applied by the trader"), it is recorded as it happens,
+and the page decides by the same line.
+
+**What a shopper does not see by it:** an offer that is not the cheapest one shows its price
+without a percentage, also where a reduction could be proven for it by itself. So does one
+that was lawfully announced and goes on after a better one beside it has ended: the lowest
+price has risen. And so does an offer that ran before `began_after` was kept, until it
+begins anew.
+
+Nothing is stored for the answer, and what it reads is only added to. The start is fixed
+once it is recorded, so the answer changes with a price and not with time.
+
+**How often each customer may use it** (`usageLimitPerCustomer`) is a term every row says. The
+response is the same for everybody, so it cannot know who has used theirs.
+
+**A wholesale customer** gets the same answer: the route is public and the storefront
+caches it for everybody, so the prices are the consumer's, whom article 6a protects. The
+storefront leaves them out for a shopper it shows a wholesale price of that product
+(`GET /b2b/prices` answered one), whether or not the store lets promotions combine with
+wholesale prices: the offer then comes off another price.
+
+In each case the product is **12.40** and was on sale for 60 days, and the offer runs for
+10 days unless the case says more (`tests/integration/product/pricing/test_offer_row_table.py`,
+which reads the answers from this table). "Lost" is a change whose process died before it
+was noted.
+
+| Case | What happens | The row is | Price | Earlier price | Percent |
+|---|---|---|---|---|---|
+| `code` | the code 20% off the order | `PRICE` | 9.92 | 12.40 | 20 |
+| `amount` | 5.00 off the product, with no code | `PRICE` | 7.40 | 12.40 | 40 |
+| `ceiling` | the code 50% off the order, at most 3.00 | `PRICE` | 9.40 | 12.40 | 24 |
+| `after-a-smaller-one` | a code 20% off for 10 days, a week with none, then the code 25% off | `PRICE` | 9.30 | 9.92 | 6 |
+| `after-a-better-one` | the same with 25% first and then the code 20% off | `PRICE` | 9.92 | none | none |
+| `on-sale-for-20-days` | the code 20% off for a product that was on sale for 20 days | `PRICE` | 9.92 | none | none |
+| `from-two-pieces` | the code 20% off from 2 pieces | `TERMS` | none | none | none |
+| `first-order` | the code 20% off a first order | `TERMS` | none | none | none |
+| `a-minimum-it-does-not-meet` | the code 20% off from 13.00 | `TERMS` | none | none | none |
+| `a-minimum-it-meets` | the code 20% off from 1.00 | `PRICE` | 9.92 | 12.40 | 20 |
+| `renamed` | the code 20% off gets another name after 5 days | `PRICE` | 9.92 | 12.40 | 20 |
+| `another-code` | the promotion gets another code after 5 days, and the first is withdrawn | `PRICE` | 9.92 | 12.40 | 20 |
+| `made-better` | the code 20% off gives 25% after 5 days | `PRICE` | 9.30 | 12.40 | 25 |
+| `made-better-after-60-days` | the same after 61 days | `PRICE` | 9.30 | 9.92 | 6 |
+| `made-worse` | the code 25% off gives 20% after 5 days | `PRICE` | 9.92 | none | none |
+| `made-worse-beside-a-better-one` | the same, with another code 50% off from the 3rd day | `PRICE` | 9.92 | none | none |
+| `made-automatic` | the code 20% off the product, at most 5.00, needs no code after 5 days | `PRICE` | 9.92 | 12.40 | 20 |
+| `switched-off-and-on` | the code 20% off, off for 3 days between | `PRICE` | 9.92 | none | none |
+| `switched-off-and-on-beside-a-better-one` | the same, with another code 50% off from the 3rd day | `PRICE` | 9.92 | none | none |
+| `starts-later` | the code 20% off, from the 5th day | `PRICE` | 9.92 | 12.40 | 20 |
+| `added-to-its-list-later` | the code 20% off another product; after 3 days this one becomes 9.92, and 2 days later the code takes it too | `PRICE` | 7.94 | 9.92 | 19 |
+| `moved-into-its-category` | the code 20% off another category; after 3 days the product becomes 9.92, and 2 days later moves into it | `PRICE` | 7.94 | 9.92 | 19 |
+| `page-price-rises` | the code 20% off; after 5 days the product becomes 13.64 | `PRICE` | 10.91 | none | none |
+| `page-price-falls` | the code 20% off; after 5 days the product becomes 11.16 | `PRICE` | 8.93 | 12.40 | 27 |
+| `already-reduced` | a 20% markdown; after 5 days the code 20% off | `PRICE` | 7.94 | 9.92 | 19 |
+| `beside-an-automatic-one-alone` | 10% off the order alone; a minute later the code 20% off alone | `PRICE` | 9.92 | 11.16 | 11 |
+| `beside-an-automatic-one-together` | the same, both with others | `PRICE` | 8.68 | 11.16 | 22 |
+| `worth-less-than-the-page` | 20% off the order alone; the code 10% off alone | `OUTDONE` | none | none | none |
+| `beside-a-better-code` | the code 10% off; after 5 days another of 20% as well | `PRICE` | 11.16 | none | none |
+| `after-a-better-code-beside-it` | the same, the other one ended after 3 days | `PRICE` | 11.16 | none | none |
+| `after-a-cheaper-day` | the product is 9.92 for one day, 30 days before the code 20% off | `PRICE` | 9.92 | none | none |
+| `after-a-cheaper-day-found-by-a-run` | the same; the note of the code is lost, and a run finds it 4 days later | `PRICE` | 9.92 | none | none |
+| `made-worse-beside-a-better-one-found-by-a-run` | as in `made-worse-beside-a-better-one`; the note of the change is lost, and a run finds it 5 days later | `PRICE` | 9.92 | none | none |
+| `starts-after-a-run-found-it` | the code 20% off, from the 5th day; its note is lost, and a run finds it on the 3rd | `PRICE` | 9.92 | 12.40 | 20 |
+| `sold-out` | the code 20% off; sold out after 5 days | `UNAVAILABLE` | none | none | none |
+| `sold-out-for-a-week` | the same, sold out for 7 days and back | `PRICE` | 9.92 | 12.40 | 20 |
+| `sold-out-for-30-days` | the same, sold out for 30 days and back | `PRICE` | 9.92 | none | none |
+| `wholesale` | the code 20% off; a wholesale price of 3.00 | `PRICE` | 9.92 | 12.40 | 20 |
+| `the-better-code-beside-it` | the row of that other code, 20%, begun beside one of 10% | `PRICE` | 9.92 | 12.40 | 20 |
+| `begun-before-the-run` | the code 20% off is a minute old, and no run came | `PRICE` | 9.92 | 12.40 | 20 |
+| `another-code-before-the-run` | the code 20% off for a minute, then the code 10% off, and no run came | `PRICE` | 11.16 | none | none |
+| `rate-rises-before-the-run` | the code 20% off; after 5 days the 24% rate itself becomes 30%, and no run came | `PRICE` | 10.40 | none | none |
+| `found-by-another-change` | as in `after-a-cheaper-day`; the code's note is lost, and 4 days later another promotion is changed | `PRICE` | 9.92 | none | none |
+| `resumed-and-lost` | the code 20% off is switched off for a minute after 5 days, and its return is lost | `PRICE` | 9.92 | none | none |
+| `earned-after-a-rise` | the code 20% off from 13.00; the product becomes 11.16, and 5 days later 13.64 | `PRICE` | 10.91 | 11.16 | 2 |
+| `not-on-a-markdown` | the code 20% off all but discounted products, made during a 10% markdown that ends 5 days later | `PRICE` | 9.92 | 11.16 | 11 |
+| `dearer-beside-a-free-one` | the code 20% off; after 2 days another code of 100% as well, and 3 days later the product becomes 13.64 | `PRICE` | 10.91 | none | none |
+| `begun-while-sold-out-for-long` | sold out for 31 days; the code 20% off begins 2 days before it is back | `PRICE` | 9.92 | none | none |
+| `begun-while-sold-out` | the same, sold out for 10 days | `PRICE` | 9.92 | 12.40 | 20 |
+| `tied-with-an-automatic-one` | 20% off the order alone; the code 20% off alone, first by its priority | `OUTDONE` | none | none | none |
+| `beside-an-amount-off-the-order` | 2.00 off the order with others, with no code; the code 20% off with others | `PRICE` | 7.92 | none | none |
+| `amount-off-the-order` | 5.00 off the order, with no code | `TERMS` | none | none | none |
+| `free-shipping` | free shipping | `TERMS` | none | none | none |
+| `amount-beaten-by-the-page` | 20% off the order alone; 1.00 off the product alone, with no code | `OUTDONE` | none | none | none |
+| `sold-out-from-two-pieces` | the code 20% off from 2 pieces, sold out | `TERMS` | none | none | none |
+| `moved-to-another-category` | the code 20% off the order; after 5 days the product moves to another category | `PRICE` | 9.92 | 12.40 | 20 |
+| `once-per-customer` | the code 20% off, once for each customer | `PRICE` | 9.92 | 12.40 | 20 |
+| `free-product` | the code 20% off the order, for a product that costs nothing | `TERMS` | none | none | none |
+| `less-than-a-cent` | the code 1% off, for a product of 0.12 | `TERMS` | none | none | none |
+
 ## How it is recorded
 
 It rides every path that moves a price
 ([`product-pricing.md`](product-pricing.md), "Every path that moves a price"): one plan
 (`service.py: _plan`) works out both prices of a product, and `record_spells`
 writes both records under the product's row lock, in the transaction of the save.
-A run that finds the price of the row that is open writes nothing. A change of the
-offered price alone reindexes nothing and purges no page: nothing shoppers see
-moved.
+A run that finds the price of the row that is open writes nothing. One that records an
+offered price alone reindexes and purges nothing: only the offer's row says it, and that
+one is worked out with what no run has recorded yet. The row is purged by what changes
+it: a promotion's save, window or limit (`promotions`), the product's save (`products`)
+and the category tree, which says what an offer on a category covers (`categories`).
+
+**A reader that locks no product reads the periods first, then both records in one
+statement** (`lowest_offer_now`, `preview_plans`; `_stored_spells`): a run writes both in one
+transaction. (A file's preview, for staff alone, can miss one for a moment.)
 
 **Which products a promotion touches is read by index**
 (`promotion.offers.scope_product_ids`): the ones it names through its own table
@@ -192,9 +349,9 @@ the next under a new token and queues it, so other tasks get their turn between 
 - the sweep only asks for a run, so its cursor moves at once and the next sweep
   asks for nothing more.
 
-**The index is told only of what moved.** A code published, withdrawn, or used up (its
-own limit or its promotion's in total), or whose window opens or closes changes no page: its products have a price to record,
-and only those whose page shows another one are reindexed. An automatic promotion
+**The index is told only of what moved.** A code that begins, ends or is used up
+changes no page: its products have a price to record, and only those whose page shows
+another one are reindexed. An automatic promotion
 also decides whether a product is on offer, so its products are reindexed, moved or
 not.
 
@@ -234,8 +391,9 @@ after it commits (`promotion.offer_periods.record_offer_periods`, before the mar
   is made up for by the next change or run, from the moment it finds it. So an offer
   never seems to begin too early. A run that finds a difference logs a warning with the
   promotions;
-- a name, a description or a limit that is not reached begins no row, so the start of
-  the open one says since when these terms run;
+- a name, a description or a limit that is not reached begins no row;
+- each row says the last run that did not find the offer (`began_after`): when a note is
+  lost, that is all that is known of its beginning;
 - a deleted promotion's rows stay, with its number.
 
 **A run and a save replay it** (`service.py: _replay`). Each works out what the product
@@ -251,7 +409,11 @@ price. When the rows give another one, a row is missing, and they only add a low
 never a higher one in the place of what was seen. Each note compares the rows with all
 that is offered, so from the next one on they are whole again. So a lost note costs a
 record that is too low for a while, or a lower price nobody saw, never one that a save or
-a run had recorded.
+a run had recorded. With one exception: the rows can explain the price that was seen by
+coincidence. Of two equal offers that do not combine, the note of one is lost and the
+window of the other ends: the higher price is recorded until the next note, though the
+page still had the lower one. The reduction then loses its earlier price, which is the
+safe side of the law.
 
 Nothing is worked out for a time the product was something else, since a row is legal
 evidence. The replay starts at the latest of:
@@ -271,8 +433,13 @@ What it misses:
 - an offer whose beginning was not noted, and which ended before the next change of a
   promotion, save of the product or run: nothing says what it offered;
 - a rise of the price between two offers, when a note before them was lost and no save or
-  run came in between: the second one seems to go on from the first. This and the one
-  above are how a lost note can leave an earlier price too high;
+  run came in between: the second one seems to go on from the first;
+- an offer whose beginning was not noted, and which still runs as the next change of a
+  promotion starts a reduction: both begin with that note, so the reduction does not count
+  the offer;
+- an offer that stopped and came back on the same terms, when both notes were lost and no
+  save or run came in between: it seems to have gone on. These four are how a lost note can
+  leave an earlier price too high;
 - an offer that ended before the VAT rate changed, or before the product's category was
   deleted, and had no run or save in between;
 - the end of an offer on a category that is deleted. It ends with the category, but the
@@ -284,11 +451,9 @@ What it misses:
   ran on.
 
 **How long the rows are kept.** The replay reads what ended after the records of every
-product were last complete, and the rows of a promotion that is offered now say since when
-its terms run: the open one these terms, the ones before it the offer without a break,
-on whatever terms, which the earlier price beside it is measured from (#1366). At the end
-of a run over every product the others go (`offer_periods.py: forget_unread_periods`):
-nothing reads them, and the legal record is the two of the product.
+product were last complete. At the end of a run over every product the others that ended go
+(`offer_periods.py: forget_unread_periods`): nothing reads them, and the legal record is
+the two of the product.
 
 **What it costs** (1.2 million products, one core of a development PC, 27 December
 2026). A run where no offer moved takes 0.16 ms a product, so 3 minutes for them all.

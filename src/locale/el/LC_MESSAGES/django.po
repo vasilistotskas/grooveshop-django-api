@@ -1174,8 +1174,14 @@ msgstr "1 όταν το προϊόν φαίνεται στο κατάστημα,
 msgid "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher)."
 msgstr "10ψήφιο voucher ACS (Voucher_No από το ACS_Create_Voucher)."
 
+msgid "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher); null before there is one and once it is canceled."
+msgstr "10ψήφιο voucher ACS (Voucher_No από το ACS_Create_Voucher)· null πριν εκδοθεί και αφού ακυρωθεί."
+
 msgid "10-digit BoxNow voucher number"
 msgstr "10ψήφιος αριθμός BoxNow voucher"
+
+msgid "10-digit BoxNow voucher number; null before there is one and once it is canceled."
+msgstr "10ψήφιος αριθμός BoxNow voucher· null πριν εκδοθεί και αφού ακυρωθεί."
 
 msgid "10-digit BoxNow voucher/parcel number"
 msgstr "10ψήφιος αριθμός voucher/δέματος BoxNow"
@@ -1319,6 +1325,9 @@ msgstr "Ένα πιστωτικό παραστατικό χωρίς ημερομ
 
 msgid "A customer can review only a product they bought. Off, every signed-in customer can; a buyer's review keeps its verified purchase mark either way."
 msgstr "Ένας πελάτης γράφει κριτική μόνο για προϊόν που αγόρασε. Όταν είναι ανενεργό, γράφει κάθε συνδεδεμένος πελάτης· η κριτική αγοραστή έχει πάντα την ένδειξη επιβεβαιωμένης αγοράς."
+
+msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
+msgstr "Ο πελάτης λαμβάνει email μόλις η παραγγελία του έχει μεταφορική και αριθμό παρακολούθησης. Αυτό δεν αναιρείται."
 
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -2299,8 +2308,14 @@ msgstr "Προσθέστε συνώνυμα, προϊόντα ή περιεχό�
 msgid "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
 msgstr "Προσθέστε τα διαπιστευτήρια ACS του καταστήματος και πατήστε «Έκδοση voucher ACS τώρα» στην αποστολή ACS της παραγγελίας."
 
+msgid "Add the store's ACS credentials."
+msgstr "Προσθέστε τα διαπιστευτήρια ACS του καταστήματος."
+
 msgid "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
 msgstr "Προσθέστε τα διαπιστευτήρια BoxNow του καταστήματος και πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας."
+
+msgid "Add the store's BoxNow credentials."
+msgstr "Προσθέστε τα διαπιστευτήρια BoxNow του καταστήματος."
 
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Προσθέστε τον αριθμό μετά το όνομα της οδού, για παράδειγμα Ερμού 12, ή συμπληρώστε τον στο πεδίο του αριθμού οδού."
@@ -4670,6 +4685,9 @@ msgstr "Έλεγχος του αρχείου"
 msgid "Check the health status of database, Redis, and Celery"
 msgstr "Έλεγχος κατάστασης υγείας βάσης δεδομένων, Redis και Celery"
 
+msgid "Check the order's parcels with BoxNow, and cancel there any that is not used."
+msgstr "Ελέγξτε τα δέματα της παραγγελίας με την BoxNow και ακυρώστε εκεί όποιο δεν χρησιμοποιείται."
+
 msgid "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
 msgstr "Ελέγξτε με το BoxNow τα δέματα της παραγγελίας και πατήστε «Δημιουργία δέματος BoxNow τώρα» στην αποστολή BoxNow της παραγγελίας μόνο αν το BoxNow δεν έχει κανένα για αυτήν."
 
@@ -4690,6 +4708,9 @@ msgstr "Έλεγχος ποια σχόλια από μια λίστα έχει �
 
 msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
 msgstr "Ελέγξτε με το BOX NOW για το δέμα, ακυρώστε το εκεί και μετά πατήστε «Άρση του κλειδώματος της παράδοσης της παραγγελίας» στην αποστολή BoxNow και «Δημιουργία δέματος BoxNow τώρα»."
+
+msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment."
+msgstr "Ελέγξτε με το BOX NOW για το δέμα, ακυρώστε το εκεί και μετά πατήστε «Άρση του κλειδώματος της παράδοσης της παραγγελίας» στην αποστολή BoxNow."
 
 msgid "Check your email"
 msgstr "Ελέγξτε το email σας"
@@ -10696,6 +10717,9 @@ msgstr "Χρησιμοποιείται: %(what)s."
 msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
 msgstr "Δεν είναι γνωστό αν εκδόθηκε voucher από %(voucher_carrier)s για αυτή την παραγγελία, γι' αυτό δεν γράφεται αριθμός εδώ. Τακτοποιήστε το πρώτα στη σελίδα της αποστολής."
 
+msgid "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
+msgstr "Δεν είναι γνωστό αν η μεταφορική εξέδωσε voucher για αυτή την παραγγελία, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Τακτοποιήστε το πρώτα στην αποστολή courier της παραγγελίας."
+
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "Δεν στέλνεται στην ώρα της και μπορείτε να την αλλάξετε ξανά."
 
@@ -11864,6 +11888,9 @@ msgstr "Σήμανση της υπαναχώρησης ως «Επιστράφη
 msgid "Mark these orders as returned?"
 msgstr "Να σημειωθούν αυτές οι παραγγελίες ως «Επιστράφηκε»;"
 
+msgid "Mark these orders as shipped?"
+msgstr "Σήμανση αυτών των παραγγελιών ως απεσταλμένων;"
+
 msgid "Mark this voucher as checked"
 msgstr "Σήμανση αυτού του voucher ως ελεγμένου"
 
@@ -12918,8 +12945,8 @@ msgid "No voucher at ACS: request again"
 msgstr "Κανένα voucher στην ACS: νέο αίτημα"
 
 #, python-format
-msgid "No voucher available for order #%(order_id)s — the %(carrier)s shipment is in state '%(state)s'. The carrier has not yet assigned a voucher number."
-msgstr "Δεν υπάρχει διαθέσιμο voucher για την παραγγελία #%(order_id)s — η αποστολή %(carrier)s βρίσκεται σε κατάσταση '%(state)s'. Ο μεταφορέας δεν έχει αναθέσει ακόμη αριθμό voucher."
+msgid "No voucher available for order #%(order_id)s — the %(carrier)s shipment is in state '%(state)s'."
+msgstr "Δεν υπάρχει διαθέσιμο voucher για την παραγγελία #%(order_id)s — η αποστολή %(carrier)s βρίσκεται σε κατάσταση '%(state)s'."
 
 #, python-format
 msgid "No voucher available — shipment is in state '%(state)s'. The BoxNow delivery-request task has not yet assigned a parcel ID for this order."
@@ -20513,6 +20540,9 @@ msgstr "Το κουπόνι που έδωσε την εγγραφή· null γι�
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "Δεν είναι δυνατή η επικοινωνία με τον courier αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
 
+msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
+msgstr "Ζητήθηκε voucher από τη μεταφορική και δεν έχει απαντήσει ακόμη, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Δοκιμάστε ξανά σε λίγα λεπτά: ο αριθμός του voucher μπαίνει στην παραγγελία μόλις έρθει."
+
 msgid "The courier's name"
 msgstr "Όνομα εταιρείας courier"
 
@@ -21119,8 +21149,8 @@ msgid "The last digit of this GTIN does not match the others."
 msgstr "Το τελευταίο ψηφίο αυτού του GTIN δεν ταιριάζει με τα υπόλοιπα."
 
 #, python-format
-msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order has already shipped. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
-msgstr "Το τελευταίο αίτημα voucher για την παραγγελία #%(order)s μπορεί να έφτασε στην ACS χωρίς απάντηση, και η παραγγελία έχει ήδη αποσταλεί. Αν το δέμα της έφυγε με voucher που έχει η ACS, χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» στην αποστολή. Αν όχι, διαγράψτε το voucher στην ACS και χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»."
+msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
+msgstr "Το τελευταίο αίτημα voucher για την παραγγελία #%(order)s μπορεί να έφτασε στην ACS χωρίς απάντηση, και δεν ζητείται άλλο: η παραγγελία έχει αριθμό παρακολούθησης ή έχει περάσει το στάδιο της αποστολής. Αν το δέμα της έφυγε με voucher που έχει η ACS, χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» στην αποστολή. Αν όχι, διαγράψτε το voucher στην ACS και χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»."
 
 #, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order no longer needs a voucher. If ACS holds one, delete it there, then use “No voucher needed: close” on the shipment."
@@ -21386,6 +21416,9 @@ msgstr "Οι παλιές εικόνες ενός προϊόντος φεύγο�
 msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
 msgstr "Η ηλεκτρονική λειτουργία ζητά τον αριθμό αγοράς %(number)s και τη διεύθυνση email αυτής της επιβεβαίωσης."
 
+msgid "The order already has a tracking number, so no voucher is requested for it. If that number is wrong and the parcel is still here, clear the number on the order, then ask for the voucher on the order's courier shipment."
+msgstr "Η παραγγελία έχει ήδη αριθμό παρακολούθησης, οπότε δεν ζητείται voucher για αυτήν. Αν ο αριθμός είναι λάθος και το δέμα είναι ακόμη εδώ, σβήστε τον αριθμό στην παραγγελία και μετά ζητήστε το voucher από την αποστολή courier της."
+
 msgid "The order carries no GA4 client context"
 msgstr "Η παραγγελία δεν έχει στοιχεία πελάτη GA4"
 
@@ -21399,18 +21432,30 @@ msgstr "Η παραγγελία κοστίζει {due}· επιβεβαιώστ�
 msgid "The order could not be created."
 msgstr "Δεν ήταν δυνατή η δημιουργία της παραγγελίας."
 
+msgid "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
+msgstr "Η παραγγελία έχει voucher courier, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Αν το δέμα φεύγει με άλλον τρόπο, ακυρώστε πρώτα το voucher."
+
 msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 msgstr "Η παραγγελία έχει voucher courier, οπότε η παράδοσή της δεν μπορεί να αλλάξει: η διεύθυνση, ο μεταφορέας και ο τρόπος παράδοσης. Ακυρώστε πρώτα το voucher (ή επικοινωνήστε με το courier) και μετά αλλάξτε την."
 
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "Η παραγγελία έχει δήλωση υπαναχώρησης που μπορεί να αφορά αυτό. Επιλέξτε τη όταν αυτά τα τεμάχια είναι εκείνα που ζήτησε, ώστε να μη μετρηθούν δύο φορές· αλλιώς επιλέξτε ότι δεν αφορά δήλωση."
 
-msgid "The order has already shipped, so no new voucher is requested for it. If the courier holds one that is not used, cancel it there. If the parcel has not left, make its voucher at the courier and write the number on the order."
-msgstr "Η παραγγελία έχει ήδη αποσταλεί, οπότε δεν ζητείται νέο voucher για αυτήν. Αν η μεταφορική έχει κάποιο που δεν χρησιμοποιείται, ακυρώστε το εκεί. Αν το δέμα δεν έχει φύγει, εκδώστε το voucher του στη μεταφορική και γράψτε τον αριθμό στην παραγγελία."
+msgid "The order has gone past shipping, so no voucher is requested for it. If the courier holds one that is not used, cancel it there."
+msgstr "Η παραγγελία έχει περάσει το στάδιο της αποστολής, οπότε δεν ζητείται voucher για αυτήν. Αν η μεταφορική έχει κάποιο που δεν χρησιμοποιείται, ακυρώστε το εκεί."
+
+msgid "The order has no voucher from its courier yet, and none is requested once it is shipped. If the parcel goes with that courier, wait for the voucher first."
+msgstr "Η παραγγελία δεν έχει ακόμη voucher από τη μεταφορική της, και δεν ζητείται πια αφού σημανθεί ως απεσταλμένη. Αν το δέμα φεύγει με αυτή τη μεταφορική, περιμένετε πρώτα το voucher."
 
 #, python-format
 msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
 msgstr "Η παραγγελία έχει στο μεταξύ αυτόν τον αριθμό: %(carrier)s, %(number)s."
+
+msgid "The order is marked as shipped and has no tracking number to follow, so its voucher is not requested automatically. If the parcel is still here, ask for the voucher on the order's courier shipment."
+msgstr "Η παραγγελία είναι σημασμένη ως απεσταλμένη χωρίς αριθμό που να δείχνει πού βρίσκεται το δέμα, οπότε το voucher της δεν ζητείται αυτόματα. Αν το δέμα είναι ακόμη εδώ, ζητήστε το voucher από την αποστολή courier της παραγγελίας."
+
+msgid "The order is marked as shipped and has no tracking number to follow. Confirm only if no courier has taken its parcel: the number of the new voucher then goes on the order."
+msgstr "Η παραγγελία είναι σημασμένη ως απεσταλμένη χωρίς αριθμό που να δείχνει πού βρίσκεται το δέμα. Επιβεβαιώστε το μόνο αν κανένας courier δεν έχει παραλάβει το δέμα: ο αριθμός του νέου voucher μπαίνει μετά στην παραγγελία."
 
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "Η γραμμή παραγγελίας της οποίας τα επιστρεφόμενα τεμάχια επανέφερε αυτή η επαναφορά αποθέματος (κενό σε κάθε άλλη κίνηση αποθέματος). Η αναφορά κέρδους επιστρέφει το κόστος μιας γραμμής με βάση αυτό."
@@ -21497,6 +21542,9 @@ msgstr "Η δημιουργία του δέματος είχε αβέβαιο α
 #, python-brace-format
 msgid "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
 msgstr "Η δημιουργία του δέματος είχε αβέβαιο αποτέλεσμα και το BoxNow απέρριψε την αναζήτηση των δεμάτων της παραγγελίας: {error}"
+
+msgid "The parcel is still here"
+msgstr "Το δέμα είναι ακόμη εδώ"
 
 #, python-format
 msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
@@ -22937,9 +22985,6 @@ msgstr "Ο αριθμός είναι πολύ μεγάλος."
 
 msgid "This order changed while the payment was being prepared. Reload it and try again."
 msgstr "Η παραγγελία άλλαξε όσο ετοιμαζόταν η πληρωμή. Ανανεώστε τη σελίδα και δοκιμάστε ξανά."
-
-msgid "This order has a courier voucher from this store, so its tracking number is already there."
-msgstr "Η παραγγελία έχει voucher courier από αυτό το κατάστημα, οπότε ο αριθμός παρακολούθησης υπάρχει ήδη."
 
 msgid "This order has already been paid."
 msgstr "Αυτή η παραγγελία έχει ήδη πληρωθεί."
@@ -25840,6 +25885,12 @@ msgid "Yes, mark %(count)d order as returned"
 msgid_plural "Yes, mark %(count)d orders as returned"
 msgstr[0] "Ναι, σημείωση %(count)d παραγγελίας ως επιστροφής"
 msgstr[1] "Ναι, σημείωση %(count)d παραγγελιών ως επιστροφών"
+
+#, python-format
+msgid "Yes, mark %(count)d order as shipped"
+msgid_plural "Yes, mark %(count)d orders as shipped"
+msgstr[0] "Ναι, σήμανση %(count)d παραγγελίας ως απεσταλμένης"
+msgstr[1] "Ναι, σήμανση %(count)d παραγγελιών ως απεσταλμένων"
 
 msgid "Yes, permanently destroy"
 msgstr "Ναι, οριστική διαγραφή"

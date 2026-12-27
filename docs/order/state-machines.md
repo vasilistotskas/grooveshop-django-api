@@ -53,8 +53,9 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     shipment's own number, which is what goes on the order; requested, its number
     still to come; or unknown, with a link to the shipment, where staff settle
     it. The number of a canceled voucher is not offered and is refused when typed
-    (`add_tracking_info`, `CanceledVoucherNumberError`; the API answers
-    `canceled_voucher_number`).
+    (`order.edit_rules.tracking_refusal`; the API answers
+    `canceled_voucher_number`). An order whose voucher is still to be requested
+    is told apart: none is requested once it ships ([§5](shipping.md)).
   - An order that ships nothing (`Order.ships_nothing` before it left: its online
     payment went back in full, or was canceled with nothing collected) has no
     step, and its page says why.

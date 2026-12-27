@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from order.enum.status import OrderStatus
 from order.exceptions import (
-    CanceledVoucherNumberError,
+    TrackingRefusedError,
 )
 from order.lifecycle.tracking import add_tracking_info
 from order.models.order import Order
@@ -319,7 +319,7 @@ def test_a_number_the_shipment_no_longer_holds_stays_canceled():
 def test_tracking_refuses_the_number_of_a_canceled_voucher():
     order = _with_canceled_voucher("acs")
 
-    with pytest.raises(CanceledVoucherNumberError):
+    with pytest.raises(TrackingRefusedError):
         add_tracking_info(order, "9000000001", "acs")
 
     assert stored(order)[0] == OrderStatus.PROCESSING
@@ -361,7 +361,7 @@ def test_a_canceled_voucher_is_known_by_its_couriers_names(name):
     ShippingProvider.objects.filter(pk=acs().pk).update(name="ACS Courier")
     order = _with_canceled_voucher("acs")
 
-    with pytest.raises(CanceledVoucherNumberError):
+    with pytest.raises(TrackingRefusedError):
         add_tracking_info(order, "9000000001", name)
 
 

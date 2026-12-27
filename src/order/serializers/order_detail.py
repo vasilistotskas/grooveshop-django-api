@@ -1,5 +1,5 @@
 import logging
-from typing import Any, ClassVar
+from typing import ClassVar
 
 from django.conf import settings
 from drf_spectacular.utils import extend_schema_field
@@ -65,6 +65,12 @@ class OrderDetailSerializer(OrderSerializer):
     )
     tracking_details = serializers.SerializerMethodField(
         help_text="Tracking and shipping details"
+    )
+    tracking_number = serializers.SerializerMethodField(
+        help_text=(
+            "The number the customer can follow the parcel by; empty before "
+            "there is one, and when it is of a voucher that was canceled."
+        )
     )
     has_invoice = serializers.SerializerMethodField(
         help_text=(
@@ -678,13 +684,14 @@ class OrderDetailSerializer(OrderSerializer):
             "tracking_url": tracking_url(obj.shipping_carrier, number),
         }
 
-    def to_representation(self, instance: Order) -> dict[str, Any]:
-        data = super().to_representation(instance)
-        if "tracking_number" in data:
-            data["tracking_number"] = data["tracking_details"][
-                "tracking_number"
-            ]
-        return data
+    @extend_schema_field(
+        {
+            "type": "string",
+            "maxLength": Order.tracking_number.field.max_length,
+        }
+    )
+    def get_tracking_number(self, obj: Order) -> str:
+        return parcel_number(obj)
 
     class Meta(OrderSerializer.Meta):
         fields = (

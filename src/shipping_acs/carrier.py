@@ -54,7 +54,7 @@ from shipping_acs.services.stations import AcsStations
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from shipping_acs.tasks import vouchers as voucher_tasks
 from tenant import celery as tenant_celery
-lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
+lazy from shipping_acs.admin.inlines import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ class AcsCarrier(ShippingCarrierInterface):
         return AcsVoucherRepairs.can_cancel_voucher(shipment)
 
     def has_label(self, shipment: Any) -> bool:
-        return bool(shipment.voucher_no)
+        return shipment.standing_number is not None
 
     def fetch_label_bytes(
         self, shipment: Any, *, by_store_staff: bool
@@ -234,6 +234,12 @@ class AcsCarrier(ShippingCarrierInterface):
         if shipment.voucher_no:
             return Voucher(VoucherState.CANCELED, shipment.voucher_no)
         return None
+
+    def awaits_voucher(self, shipment: Any) -> bool:
+        return (
+            shipment.shipment_state == AcsShipmentState.PENDING_CREATION
+            and self.voucher(shipment) is None
+        )
 
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         numbers = set((shipment.metadata or {}).get("previous_vouchers", []))

@@ -15,10 +15,11 @@ from django.utils.translation import gettext_lazy as _
 from order.models.order import Order
 from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
-    OrderAlreadyLeftError,
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
+    VoucherNotRequestedError,
 )
+from shipping.voucher_requests import remedy_with_a_button
 from shipping_acs import voucher_hold
 from shipping_acs.attention import (
     voucher_requests_held,
@@ -96,7 +97,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             extra={"order_id": order_id},
         )
         return {"status": "not_needed", "order_id": order_id}
-    except OrderAlreadyLeftError as exc:
+    except VoucherNotRequestedError as exc:
         # Not a failure: staff sent the order another way while the request
         # waited. No retry and no alert, only a note on the order.
         logger.warning(
@@ -105,8 +106,10 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             exc,
             extra={"order_id": order_id},
         )
-        shipping_alerts.note_order_already_left(order_id, carrier="ACS")
-        return {"status": "order_left", "order_id": order_id}
+        shipping_alerts.note_voucher_not_requested(
+            order_id, carrier="ACS", why=exc.why
+        )
+        return {"status": "not_requested", "order_id": order_id}
     except AcsConfigError as exc:
         # The tenant has no ACS credentials. AcsConfigError is a SIBLING
         # of AcsAPIError, not a subclass, so it matched neither the
@@ -135,9 +138,13 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
                 _("ACS credentials missing for this store: {error}"),
                 error=exc,
             ),
-            remedy=_(
-                "Add the store's ACS credentials, then press “Issue ACS "
-                "voucher now” on the order's ACS shipment."
+            remedy=remedy_with_a_button(
+                Order.objects.get(pk=order_id),
+                _(
+                    "Add the store's ACS credentials, then press “Issue ACS "
+                    "voucher now” on the order's ACS shipment."
+                ),
+                anyway=_("Add the store's ACS credentials."),
             ),
         )
         return {
@@ -217,10 +224,13 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="ACS",
             error=str(exc),
-            remedy=_(
-                "The answer did not come from ACS itself, so ACS refused "
-                "nothing about the order. Press “Issue ACS voucher now” on "
-                "the order's ACS shipment to send the request again."
+            remedy=remedy_with_a_button(
+                Order.objects.get(pk=order_id),
+                _(
+                    "The answer did not come from ACS itself, so ACS refused "
+                    "nothing about the order. Press “Issue ACS voucher now” "
+                    "on the order's ACS shipment to send the request again."
+                ),
             ),
         )
         return {
@@ -248,9 +258,12 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="ACS",
             error=str(exc),
-            remedy=_(
-                "Fix the address on the order, then press “Issue ACS "
-                "voucher now” on the order's ACS shipment."
+            remedy=remedy_with_a_button(
+                Order.objects.get(pk=order_id),
+                _(
+                    "Fix the address on the order, then press “Issue ACS "
+                    "voucher now” on the order's ACS shipment."
+                ),
             ),
         )
         return {

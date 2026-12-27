@@ -19,6 +19,7 @@ from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextInputWidget
 from core.forms.choices import BLANK_CHOICE_LABEL
 from order.admin.bulk_question import as_shown
 from order.couriers import linked_couriers
+from order.edit_rules import tracking_refusal
 from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
     dispute_note,
@@ -27,7 +28,6 @@ from order.lifecycle.next_steps import (
     staff_steps,
     step_effects,
 )
-from order.lifecycle.tracking import CANCELED_VOUCHER_NUMBER
 from order.models.order import Order
 from order.tasks.shipping_email import (
     has_tracking_to_send,
@@ -243,12 +243,10 @@ class ShipOrderForm(NextStepForm):
                 )
                 return cleaned
         number = self.cleaned_data.get("tracking_number", "")
-        if ShippingService.is_canceled_number(self.order, number, courier):
+        if refusal := tracking_refusal(self.order, number, courier):
             self.add_error(
                 "tracking_number",
-                ValidationError(
-                    CANCELED_VOUCHER_NUMBER, code="canceled_voucher_number"
-                ),
+                ValidationError(refusal.message, code=refusal.code),
             )
         if self.errors or bool(courier) == bool(number):
             return cleaned

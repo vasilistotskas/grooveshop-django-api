@@ -408,6 +408,14 @@ class ShippingCarrierInterface(ABC):
             voucher is not None and voucher.state is not VoucherState.CANCELED
         )
 
+    def awaits_voucher(self, shipment: Any) -> bool:
+        """Whether the voucher or parcel of *shipment* is still to be
+        requested: none came yet, none was canceled, and no request is out.
+        Read from the shipment row only, no carrier call.
+
+        Default: never, for a carrier that issues no vouchers."""
+        return False
+
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         """The numbers of the vouchers or parcels of *shipment* that were
         canceled, the ones a new request replaced among them. The order can

@@ -1,8 +1,8 @@
 """What may change on an order that is already placed.
 
 The one place for the rules, called by every path that writes a placed
-order's data: the API's ``OrderWriteSerializer`` and the admin's change form
-(through ``Order.clean()``). A new write path calls these functions; it does
+order's data: the API's ``OrderWriteSerializer``, the admin's change form
+(through ``Order.clean()``) and ``order.lifecycle.tracking``. A new write path calls these functions; it does
 not copy a rule. Each takes the order as stored and the values a write
 proposes, and answers the fields it refuses with a message each, none when
 the write is allowed.
@@ -17,6 +17,9 @@ the write is allowed.
   shipment's own admin forms can write.
 - :func:`pickup_point_address_errors`: the delivery address of a pickup-point
   order is its point's; the API refuses a write over it.
+- :func:`tracking_refusal`: the courier and the tracking number that somebody
+  writes are of the parcel that is sent, never of a canceled voucher nor
+  another parcel's while a voucher is live or asked for.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
   identity and billing address) stays what checkout accepts.
 
@@ -27,6 +30,7 @@ predates a rule can still be saved for an unrelated reason.
 from __future__ import annotations
 
 from collections.abc import Collection, Mapping
+from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import ValidationError
@@ -36,11 +40,15 @@ lazy from django_stubs_ext import StrOrPromise
 from order.checkout.billing import InvoiceDetailsRefused, invoice_details
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.models.order import Order
-from shipping.enum import ShippingKind
+from shipping.enum import ShippingKind, VoucherState
+from shipping.interfaces import get_provider
 from shipping.services import ShippingService
 
 #: The error code of a refusal to change a field of a placed order.
 ORDER_FIELD_LOCKED = "order_field_locked"
+#: The codes of :func:`tracking_refusal`.
+CANCELED_VOUCHER_NUMBER = "canceled_voucher_number"
+ORDER_HAS_VOUCHER = "order_has_voucher"
 
 #: Who delivers and how: with the address, what a courier voucher locks.
 #: Changing the carrier would also hide the voucher from the paths that
@@ -55,6 +63,9 @@ DELIVERY_FIELDS = (
 )
 #: What decides whether an order is an invoice or a receipt.
 DOCUMENT_FIELDS = ("document_type", *Order.BILLING_FIELDS)
+
+#: The parcel's number and the courier it is of.
+TRACKING_FIELDS = ("tracking_number", "shipping_carrier")
 
 type Errors = dict[str, list[StrOrPromise]]
 
@@ -107,6 +118,59 @@ def shipment_destination_errors(
     if changed and ShippingService.has_live_voucher(order):
         return {field: [VOUCHER_DELIVERY_LOCKED] for field in changed}
     return {}
+
+
+@dataclass(frozen=True, slots=True)
+class TrackingRefusal:
+    code: str
+    message: StrOrPromise
+
+
+def tracking_refusal(
+    order: Order, number: str, courier: str
+) -> TrackingRefusal | None:
+    """Why *number* of *courier* is not written on *order*, or ``None``.
+
+    Not the number of a voucher that was canceled: no parcel travels under it.
+    And, while the order has a live voucher or a request for one that may have
+    reached the courier, none but that voucher's own: it is the courier's to
+    collect money by, and a late answer would write its number over another. A
+    request has no number yet, so nothing may be written, only cleared.
+
+    Judged for an order the caller holds locked: a request is claimed under
+    the same lock, so one of the two always sees the other."""
+    if ShippingService.is_canceled_number(order, number, courier):
+        return TrackingRefusal(CANCELED_VOUCHER_NUMBER, CANCELED_NUMBER)
+    live = ShippingService.live_voucher(order)
+    if live is None or (
+        number == live.voucher.number
+        and (
+            not number
+            or ShippingService.names_carrier(
+                courier, get_provider(live.carrier)
+            )
+        )
+    ):
+        return None
+    return TrackingRefusal(ORDER_HAS_VOUCHER, HAS_VOUCHER[live.voucher.state])
+
+
+def _tracking_errors(
+    stored: Order, candidate: Order
+) -> dict[str, list[ValidationError]]:
+    changed = _changed(
+        stored,
+        {field: getattr(candidate, field) for field in TRACKING_FIELDS},
+        TRACKING_FIELDS,
+    )
+    if not changed:
+        return {}
+    refusal = tracking_refusal(
+        stored, candidate.tracking_number, candidate.shipping_carrier
+    )
+    if refusal is None:
+        return {}
+    return {changed[0]: [ValidationError(refusal.message, code=refusal.code)]}
 
 
 def pickup_point_address_errors(
@@ -206,6 +270,7 @@ def model_errors(candidate: Order) -> dict[str, list[ValidationError]]:
             for field, found in document.items()
             if field not in locked
         },
+        **_tracking_errors(stored, candidate),
     }
 
 
@@ -218,6 +283,26 @@ VOUCHER_DELIVERY_LOCKED = _(
     "address, the carrier and the delivery method. Cancel the voucher first "
     "(or contact the courier), then change it."
 )
+CANCELED_NUMBER = _(
+    "This is the number of a voucher that was canceled. Give the number of the "
+    "parcel that is sent."
+)
+HAS_VOUCHER: dict[VoucherState, StrOrPromise] = {
+    VoucherState.ISSUED: _(
+        "The order has a courier voucher, so it takes no other tracking "
+        "number. If the parcel goes another way, cancel the voucher first."
+    ),
+    VoucherState.REQUESTED: _(
+        "The courier was asked for the order's voucher and has not answered "
+        "yet, so the order takes no other tracking number. Try again in a few "
+        "minutes: the voucher's number is added when it comes."
+    ),
+    VoucherState.UNKNOWN: _(
+        "It is not known whether the courier issued a voucher for this order, "
+        "so it takes no other tracking number. Settle it first on the order's "
+        "courier shipment."
+    ),
+}
 PICKUP_POINT_ADDRESS_LOCKED = _(
     "A pickup-point order is delivered to its point's address, which can't "
     "be changed."

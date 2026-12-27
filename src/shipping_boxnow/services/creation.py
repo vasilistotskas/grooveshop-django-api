@@ -10,14 +10,19 @@ from django.utils import timezone
 
 from emails import sender as email_sender
 from order.models.order import Order
-from shipping.departure import has_left
 from shipping.exceptions import (
-    OrderAlreadyLeftError,
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
+    VoucherNotRequestedError,
 )
 from shipping.locks import lock_with_order
 from shipping.services import DELIVERY_NOTES_MAX_LEN, sanitize_delivery_notes
+from shipping.voucher_requests import (
+    drop_parcel_here,
+    may_request,
+    why_not_requested,
+    without_parcel_here,
+)
 from shipping_boxnow import client as boxnow_client
 from shipping_boxnow.enum import (
     BoxNowParcelState,
@@ -203,23 +208,33 @@ class BoxNowShipmentCreation:
                     ),
                 )
 
-            # Never ask for a parcel once the order left without one: its
-            # number would take the place of the parcel's that was sent.
-            # An earlier request BoxNow may have taken is not asked again
-            # either: the sweep settles it (``BoxNowUncertainCreation``),
-            # and one whose worker stopped is handed to it here.
-            left = has_left(order)
-            if not left:
+            # Nor for an order whose parcel goes some other way: the new
+            # one's number would take the place of the one its customer
+            # follows. An earlier request BoxNow may have taken is not asked
+            # again either: the sweep settles it
+            # (``BoxNowUncertainCreation``), and one whose worker stopped is
+            # handed to it here.
+            refusal = None
+            if may_request(shipment):
                 cls._claim(shipment, stale_claim_age=age)
-            elif age is not None:
-                shipment.metadata = {
-                    **metadata,
-                    "mint_started_at": None,
-                    "creation_uncertain_at": timezone.now().isoformat(),
-                }
-                shipment.save(update_fields=["metadata", "updated_at"])
-        if left:
-            raise OrderAlreadyLeftError(order.id)
+            else:
+                drop_parcel_here(shipment)
+                if age is not None:
+                    shipment.metadata = {
+                        **shipment.metadata,
+                        "mint_started_at": None,
+                        "creation_uncertain_at": timezone.now().isoformat(),
+                    }
+                    shipment.save(update_fields=["metadata", "updated_at"])
+                refusal = VoucherNotRequestedError(
+                    order.id,
+                    why=why_not_requested(order),
+                    asked_before=bool(
+                        shipment.metadata.get("creation_uncertain_at")
+                    ),
+                )
+        if refusal is not None:
+            raise refusal
 
         # ---- Phase 2: API call (no transaction, no lock) -----------------
         bn_creds = tenant_credentials.box_now_credentials()
@@ -647,7 +662,7 @@ class BoxNowShipmentCreation:
                 shipment.parcel_state = BoxNowParcelState.NEW
                 shipment.last_event_at = timezone.now()
                 shipment.metadata = {
-                    **shipment.metadata,
+                    **without_parcel_here(shipment.metadata),
                     **record,
                     "last_error": None,
                     "mint_started_at": None,

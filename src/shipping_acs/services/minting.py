@@ -12,15 +12,20 @@ from django.utils import timezone
 
 from order.models.history import OrderHistory
 from order.models.order import Order
-from shipping.departure import has_left
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
-    OrderAlreadyLeftError,
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
+    VoucherNotRequestedError,
 )
 from shipping.locks import lock_with_order
 from shipping.services import DELIVERY_NOTES_MAX_LEN
+from shipping.voucher_requests import (
+    drop_parcel_here,
+    may_request,
+    why_not_requested,
+    without_parcel_here,
+)
 from shipping_acs import client as acs_client
 from shipping_acs import config as acs_config
 from shipping_acs import voucher_hold
@@ -168,14 +173,17 @@ class AcsVoucherMinting:
             # sweep would send it tick after tick to be refused here.
             awaits_payment = shipment.order.awaits_online_payment
 
-            # Never ask for a voucher once the order left without one: its
-            # number would take the place of the parcel's that was sent. A
-            # request that may have reached ACS is no new one: it is
-            # settled below, as for any order.
-            left = not AcsMintClaims.request_is_open(shipment) and has_left(
-                order
+            # Nor for an order whose parcel goes some other way: the
+            # voucher's number would take the place of the one its customer
+            # follows. A request that may have reached ACS is no new one: it
+            # is settled below, as for any order.
+            why_not = (
+                None
+                if AcsMintClaims.request_is_open(shipment)
+                or may_request(shipment)
+                else why_not_requested(order)
             )
-            if ships_nothing or awaits_payment or left:
+            if ships_nothing or awaits_payment or why_not:
                 stale_claim, hold = "", None
                 AcsMintClaims._voucher_request_no_longer_held(
                     shipment,
@@ -183,12 +191,15 @@ class AcsVoucherMinting:
                     if ships_nothing
                     else "Held voucher request: order awaits payment"
                     if awaits_payment
-                    else "Held voucher request: order already left",
+                    else "Held voucher request: none is requested",
                 )
+                if why_not:
+                    drop_parcel_here(shipment)
             else:
                 # Only an order that is sent needs the store's ACS
                 # credentials (``AcsConfigError``): one that ships nothing,
-                # awaits payment or left is refused above whatever they are.
+                # awaits payment or goes another way is refused above
+                # whatever they are.
                 # Nothing is written before this, so a failure leaves no
                 # claim.
                 client = acs_client.AcsClient()
@@ -245,8 +256,8 @@ class AcsVoucherMinting:
             raise ShipmentNotNeededError(order.id)
         if awaits_payment:
             raise ShipmentAwaitingPaymentError(order.id)
-        if left:
-            raise OrderAlreadyLeftError(order.id)
+        if why_not:
+            raise VoucherNotRequestedError(order.id, why=why_not)
         if stale_claim:
             AcsMintClaims._alert_voucher_request_unknown(order.id, stale_claim)
             raise AcsVoucherRequestUnknownError(stale_claim)
@@ -462,7 +473,7 @@ class AcsVoucherMinting:
                 unused_answer = True
 
             else:
-                metadata = shipment.metadata or {}
+                metadata = without_parcel_here(shipment.metadata)
                 metadata.pop("mint_started_at", None)
                 metadata.pop("unknown_request", None)
                 # Clear any stale ``last_error`` from a prior failed

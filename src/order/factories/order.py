@@ -217,16 +217,10 @@ class OrderFactory(ModelFactory[Order]):
             else ""
         )
     )
-    tracking_number = factory.LazyFunction(
-        lambda: generate_tracking_number() if random.randint(1, 10) > 5 else ""
-    )
-    shipping_carrier = factory.LazyFunction(
-        lambda: (
-            random.choice(["FEDEX", "UPS", "USPS", "DHL"])
-            if random.randint(1, 10) > 5
-            else ""
-        )
-    )
+    # As checkout places it: a number says that its parcel goes with it, and no
+    # courier is asked for a voucher then (``shipping.voucher_requests``).
+    tracking_number = ""
+    shipping_carrier = ""
     status_updated_at = factory.LazyFunction(
         lambda: (
             timezone.now() - timedelta(days=random.randint(0, 30))

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+lazy from django_stubs_ext import StrOrPromise
+
 
 class ShippingError(Exception):
     """Base class for shipping-abstraction errors."""
@@ -211,18 +213,24 @@ class ShipmentNotNeededError(ShippingError):
         )
 
 
-class OrderAlreadyLeftError(ShippingError):
-    """A courier shipment was requested for an order whose parcel left
-    without it (``shipping.departure.has_left``): shipped by hand with
-    another courier, say, while the request waited. Like
+class VoucherNotRequestedError(ShippingError):
+    """A courier shipment was requested for an order whose parcel goes some
+    other way (``shipping.voucher_requests``): shipped by hand with another
+    courier, say, while the request waited. Like
     :class:`ShipmentNotNeededError`, no retry policy matches it and no
-    "creation failed" alert fires; the order gets a note
-    (``shipping.alerts.note_order_already_left``).
+    "creation failed" alert fires; the order gets a note with *why*
+    (``shipping.alerts.note_voucher_not_requested``).
+
+    *asked_before*: an earlier request may have reached the courier, whose
+    voucher can still come, so there is nothing to note yet.
     """
 
-    def __init__(self, order_id: int) -> None:
+    def __init__(
+        self, order_id: int, *, why: StrOrPromise, asked_before: bool = False
+    ) -> None:
         self.order_id = order_id
+        self.why = why
+        self.asked_before = asked_before
         super().__init__(
-            f"Order {order_id} has already left, so no courier shipment is "
-            "requested for it."
+            f"No courier shipment is requested for order {order_id}: {why}"
         )

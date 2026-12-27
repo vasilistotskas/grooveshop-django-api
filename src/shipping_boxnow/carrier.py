@@ -155,7 +155,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return Q(boxnow_shipment__parcel_state=BoxNowParcelState.CANCELED)
 
     def has_label(self, shipment: Any) -> bool:
-        return bool(shipment.parcel_id)
+        return shipment.standing_number is not None
 
     def fetch_label_bytes(
         self, shipment: Any, *, by_store_staff: bool
@@ -267,6 +267,12 @@ class BoxNowCarrier(ShippingCarrierInterface):
             VoucherState.UNKNOWN
             if BoxNowMintClaims._claim_expired(metadata)
             else VoucherState.REQUESTED
+        )
+
+    def awaits_voucher(self, shipment: Any) -> bool:
+        return (
+            shipment.parcel_state == BoxNowParcelState.PENDING_CREATION
+            and self.voucher(shipment) is None
         )
 
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:

@@ -25,15 +25,12 @@ from order.enum.status import (
     OrderStatus,
 )
 from order.exceptions import (
-    CanceledVoucherNumberError,
     InvalidStatusTransitionError,
     RefundOutstandingError,
+    TrackingRefusedError,
 )
 from order.lifecycle.service import OrderLifecycleService
-from order.lifecycle.tracking import (
-    CANCELED_VOUCHER_NUMBER,
-    add_tracking_info,
-)
+from order.lifecycle.tracking import add_tracking_info
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.throttles import (
     OrderSpecimenThrottle,
@@ -166,10 +163,10 @@ class OrderFulfilmentMixin(BaseModelViewSet):
                 shipping_carrier=shipping_carrier,
                 auto_update_status=True,
             )
-        except CanceledVoucherNumberError as exc:
+        except TrackingRefusedError as exc:
             raise ValidationError(
-                {"tracking_number": [CANCELED_VOUCHER_NUMBER]},
-                code="canceled_voucher_number",
+                {"tracking_number": [exc.refusal.message]},
+                code=exc.refusal.code,
             ) from exc
 
         response_serializer_class = self.get_response_serializer()

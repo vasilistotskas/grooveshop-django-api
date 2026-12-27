@@ -11,11 +11,13 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 
 from order.models.history import OrderHistory
 from order.models.order import Order
 from shipping import alerts as shipping_alerts
 from shipping.locks import lock_with_order
+from shipping.voucher_requests import remedy_with_a_button
 from shipping_boxnow.enum import (
     BoxNowParcelState,
 )
@@ -291,11 +293,7 @@ class BoxNowUncertainCreation:
                     ),
                     error=exc.message,
                 ),
-                remedy=_(
-                    "Check the order's parcels with BoxNow, and press "
-                    "“Create BoxNow parcel now” on the order's BoxNow "
-                    "shipment only if BoxNow holds none for it."
-                ),
+                remedy=cls._remedy_of_a_check(order),
             )
             return "lookup_refused"
         except Exception:
@@ -350,9 +348,12 @@ class BoxNowUncertainCreation:
                             "and BoxNow lists no parcel for the order after "
                             "the settle time, so none was created"
                         ),
-                        remedy=_(
-                            "Press “Create BoxNow parcel now” on the order's "
-                            "BoxNow shipment."
+                        remedy=remedy_with_a_button(
+                            Order.objects.get(pk=order.pk),
+                            _(
+                                "Press “Create BoxNow parcel now” on the "
+                                "order's BoxNow shipment."
+                            ),
                         ),
                     )
                 return "not_created"
@@ -372,13 +373,25 @@ class BoxNowUncertainCreation:
                         ),
                         parcels=listed,
                     ),
-                    remedy=_(
-                        "Check the order's parcels with BoxNow, and press "
-                        "“Create BoxNow parcel now” on the order's BoxNow "
-                        "shipment only if BoxNow holds none for it."
-                    ),
+                    remedy=cls._remedy_of_a_check(order),
                 )
                 return "not_taken_over"
+
+    @staticmethod
+    def _remedy_of_a_check(order: Order) -> StrOrPromise:
+        """What staff do with parcels only they can tell apart."""
+        return remedy_with_a_button(
+            Order.objects.get(pk=order.pk),
+            _(
+                "Check the order's parcels with BoxNow, and press "
+                "“Create BoxNow parcel now” on the order's BoxNow "
+                "shipment only if BoxNow holds none for it."
+            ),
+            anyway=_(
+                "Check the order's parcels with BoxNow, and cancel there "
+                "any that is not used."
+            ),
+        )
 
     @staticmethod
     def _shipment_terms(shipment: BoxNowShipment) -> dict[str, Any]:

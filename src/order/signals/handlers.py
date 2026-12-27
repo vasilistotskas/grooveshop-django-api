@@ -148,9 +148,8 @@ def handle_order_post_save(
         transaction.on_commit(send_status_changed_signal)
 
     # Fires, both fields set, whenever the order's tracking becomes a value
-    # it did not have (set for the first time, or replaced: a carrier's
-    # voucher recorded over a number staff typed before the carrier held
-    # the parcel), and whenever ``Order.add_tracking_info`` records it,
+    # it did not have (set for the first time, or replaced: another number
+    # staff wrote, a voucher made after one was canceled), and whenever ``Order.add_tracking_info`` records it,
     # unchanged values included (the voucher number staff typed, which the
     # carrier then records). Any other save with the same values fires
     # nothing. Every receiver is safe to run again: the tracking email is

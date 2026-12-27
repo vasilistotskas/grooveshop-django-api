@@ -390,6 +390,16 @@ class ShippingService:
         )
 
     @classmethod
+    def awaits_voucher(cls, order: Order) -> bool:
+        """Whether the order's carrier is still to be asked for its voucher
+        (:meth:`ShippingCarrierInterface.awaits_voucher`)."""
+        stored = cls._stored_shipment(order)
+        if stored is None:
+            return False
+        adapter, shipment = stored
+        return adapter.awaits_voucher(shipment)
+
+    @classmethod
     def is_canceled_number(
         cls, order: Order, number: str, courier: str
     ) -> bool:
@@ -399,7 +409,7 @@ class ShippingService:
         staff adopt after a cancel, nor the same number of another courier."""
         return any(
             number in adapter.canceled_numbers(shipment)
-            and cls._names_carrier(courier, adapter)
+            and cls.names_carrier(courier, adapter)
             and not (
                 adapter.has_live_voucher(shipment)
                 and (voucher := adapter.voucher(shipment)) is not None
@@ -409,7 +419,7 @@ class ShippingService:
         )
 
     @staticmethod
-    def _names_carrier(courier: str, adapter: ShippingCarrierInterface) -> bool:
+    def names_carrier(courier: str, adapter: ShippingCarrierInterface) -> bool:
         """Whether *courier* is *adapter*'s: its code, as it records itself,
         or the name the store shows for it, as staff and AI apps write it."""
         name = courier.strip().casefold()

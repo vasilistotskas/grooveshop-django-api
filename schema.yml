@@ -38496,7 +38496,8 @@ components:
           readOnly: true
           nullable: true
           title: Αριθμός voucher
-          description: 10ψήφιο voucher ACS (Voucher_No από το ACS_Create_Voucher).
+          description: 10ψήφιο voucher ACS (Voucher_No από το ACS_Create_Voucher)·
+            null πριν εκδοθεί και αφού ακυρωθεί.
         shipmentState:
           allOf:
           - $ref: '#/components/schemas/ShipmentStateEnum'
@@ -42092,7 +42093,7 @@ components:
         - ``events`` — last 20 ``BoxNowParcelEvent`` records ordered by
           ``event_time`` descending
         - ``label_url`` — relative URL for downloading the parcel label PDF
-          via the Django proxy route; ``None`` when ``parcel_id`` is blank
+          via the Django proxy route; ``None`` when ``parcel_id`` is
 
         Imports of ``BoxNowLockerSerializer`` and
         ``BoxNowParcelEventSerializer`` are deferred to method bodies to
@@ -42117,7 +42118,8 @@ components:
           readOnly: true
           nullable: true
           title: ID δέματος
-          description: 10ψήφιος αριθμός BoxNow voucher
+          description: 10ψήφιος αριθμός BoxNow voucher· null πριν εκδοθεί και αφού
+            ακυρωθεί.
         lockerExternalId:
           type: string
           readOnly: true
@@ -48654,8 +48656,10 @@ components:
           readOnly: true
         trackingNumber:
           type: string
-          title: Αριθμός Παρακολούθησης
           maxLength: 255
+          readOnly: true
+          description: The number the customer can follow the parcel by; empty before
+            there is one, and when it is of a voucher that was canceled.
         shippingCarrier:
           type: string
           title: Εταιρεία μεταφοράς
@@ -48816,6 +48820,7 @@ components:
       - totalPriceExtra
       - totalPriceItems
       - trackingDetails
+      - trackingNumber
       - updatedAt
       - uuid
       - zipcode

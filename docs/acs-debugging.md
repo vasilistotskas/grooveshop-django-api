@@ -160,12 +160,13 @@ shipment:
   number gets the same refusal. Saves the voucher, fetches multipart
   children, never calls `ACS_Create_Voucher`.
 - **No voucher at ACS: request again** (a note on how you checked): clears
-  the state and queues the mint once.
+  the state and queues the mint once. For an order that is SHIPPED with no
+  number to follow it asks whether the parcel is still here.
 - **No voucher needed: close** (a note): for a shipment that is retired
-  (CANCELED), or whose order is canceled, refunded or already sent
-  (`shipping.departure.has_left`). Request again refuses all of those, and
-  adopt all but the sent one, whose parcel may have left under the lost
-  voucher; the shipment stays counted (ACS may hold a billed
+  (CANCELED), or whose order is canceled, refunded, shipped, or has another
+  tracking number (`shipping.voucher_requests.requested_by_itself`). Request
+  again refuses all of those but the one just named, and adopt the canceled and
+  the refunded: a sent parcel may have left under the lost voucher. The shipment stays counted (ACS may hold a billed
   voucher) until closed. Nothing is sent to ACS; delete a lost voucher in
   the ACS portal or from "ACS vouchers matching no order", and say so in
   the note.

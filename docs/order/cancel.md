@@ -36,7 +36,8 @@ in [`payment-ledger.md`](payment-ledger.md) (§7.3) and the tax documents in
   shown: one whose status or payment moved meanwhile is named and left alone.
   `cancel_order(only_as_given=True)` asks that again under the order's lock
   (`OrderMovedError`), since a batch waits on a provider for each order. "Mark as
-  returned" and "mark as refunded" ask the same way. The change form's `status` field
+  returned" and "mark as refunded" ask the same way, and "mark as shipped" does
+  when it would end a voucher's request ([§5](shipping.md)). The change form's `status` field
   is **read-only**: a form save wrote the column straight to the row, bypassing
   both `cancel_order` (so no stock restore) and the transition table in `update_order_status`. Every other transition is
   an action too (`mark_as_processing` … `mark_as_returned`,

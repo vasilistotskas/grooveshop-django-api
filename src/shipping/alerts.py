@@ -31,7 +31,6 @@ from core.utils.i18n import store_language
 from emails.send import send_email, was_sent
 from order.models.history import OrderHistory
 from order.models.order import Order
-from shipping.departure import NO_VOUCHER_AFTER_LEAVING, has_left
 from shipping.emails import ShipmentRejected, WebhookFailed
 
 logger = logging.getLogger(__name__)
@@ -50,26 +49,16 @@ def _note_on_order(order_id: int, note: str) -> None:
         )
 
 
-def note_order_already_left(order_id: int, *, carrier: str) -> None:
+def note_voucher_not_requested(
+    order_id: int, *, carrier: str, why: StrOrPromise
+) -> None:
     """Say on the order why its courier was not asked for a voucher
-    (``OrderAlreadyLeftError``). A note and no email: nothing failed."""
+    (``VoucherNotRequestedError``). A note and no email: nothing failed."""
     with translation.override(store_language()):
         note = gettext("{carrier} was not asked for a voucher. {why}").format(
-            carrier=carrier, why=NO_VOUCHER_AFTER_LEAVING
+            carrier=carrier, why=why
         )
     _note_on_order(order_id, note)
-
-
-def _remedy_now(order_id: int, remedy: StrOrPromise) -> StrOrPromise:
-    """*remedy*, unless the order left meanwhile: the buttons the carriers'
-    remedies name then request nothing."""
-    try:
-        order = Order.objects.filter(pk=order_id).first()
-        if order is not None and has_left(order):
-            return NO_VOUCHER_AFTER_LEAVING
-    except Exception:
-        logger.exception("Could not read whether order %s left", order_id)
-    return remedy
 
 
 def alert_admins_shipment_creation_failed(
@@ -82,13 +71,13 @@ def alert_admins_shipment_creation_failed(
     is where staff look when the customer asks where the parcel is (prod
     order 316, 2026-09-24: the alert went out, the order page said
     nothing). ``remedy`` is the carrier's own next step — only the
-    carrier knows which admin action re-dispatches it.
+    carrier knows which admin action re-dispatches it, and whether that
+    action still does (``shipping.voucher_requests.remedy_with_a_button``).
 
     Best-effort: neither an SMTP nor a database failure may mask the
     original carrier error or fail the calling task — the task's own
     error handling and return value stay authoritative.
     """
-    remedy = _remedy_now(order_id, remedy)
     # The note is written once and read by the store's staff.
     with translation.override(store_language()):
         note = gettext(

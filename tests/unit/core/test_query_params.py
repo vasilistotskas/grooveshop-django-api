@@ -23,10 +23,18 @@ def test_the_limit_itself_is_accepted():
     )
 
 
+def _field_error(exc: ValidationError, key: str):
+    detail = exc.detail
+    assert isinstance(detail, dict)
+    err = detail[key]
+    assert not isinstance(err, (list, dict))
+    return err
+
+
 def test_over_the_limit_is_rejected_with_a_stable_code():
     with pytest.raises(ValidationError) as exc:
         parse_int_csv(_ids(MAX_INT_CSV_ITEMS + 1), "brands")
-    detail = exc.value.detail["brands"]
+    detail = _field_error(exc.value, "brands")
     assert detail.code == "too_many_values"
     assert str(MAX_INT_CSV_ITEMS) in str(detail)
 
@@ -36,7 +44,7 @@ def test_the_count_is_checked_before_values_are_converted():
     with pytest.raises(ValidationError) as exc:
         garbage = [f"x{i}" for i in range(MAX_INT_CSV_ITEMS + 1)]
         parse_int_csv(",".join(garbage), "brands")
-    assert exc.value.detail["brands"].code == "too_many_values"
+    assert _field_error(exc.value, "brands").code == "too_many_values"
 
 
 def test_custom_limit_is_honoured():
@@ -48,7 +56,7 @@ def test_custom_limit_is_honoured():
 def test_garbage_is_still_invalid_integer_list():
     with pytest.raises(ValidationError) as exc:
         parse_int_csv("1,two,3", "categories")
-    assert exc.value.detail["categories"].code == "invalid_integer_list"
+    assert _field_error(exc.value, "categories").code == "invalid_integer_list"
 
 
 def test_no_limit_when_the_caller_bounds_the_list_itself():

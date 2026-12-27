@@ -6,10 +6,13 @@ This module provides models for:
 - SearchClick: Records user clicks on search results for CTR analysis
 """
 
+from __future__ import annotations
+
 from django.core.validators import MaxLengthValidator
 from django.db import models
 from django.utils.translation import gettext, ngettext
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext.db.models.manager import RelatedManager
 
 from search.managers import SearchClickManager, SearchQueryManager
 
@@ -124,6 +127,8 @@ class SearchQuery(models.Model):
         help_text="When the search was performed",
         verbose_name=_("Timestamp"),
     )
+
+    clicks: RelatedManager[SearchClick]
 
     class Meta:
         db_table = "search_query"

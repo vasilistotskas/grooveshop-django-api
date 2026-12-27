@@ -203,6 +203,7 @@ def test_a_save_records_the_size(media):
 def test_backfill_updates_rows_saved_before_and_is_idempotent(media):
     post = BlogPostFactory(slug="natural-size-backfill", body="<p>x</p>")
     translation = post.translations.first()
+    assert translation is not None
     media.add("a.png", (800, 600))
     old = f'<p><img src="{media.url}a.png" width="100%"></p>'
     type(translation).objects.filter(pk=translation.pk).update(body=old)
@@ -227,6 +228,7 @@ def test_backfill_leaves_a_text_saved_after_it_was_read(monkeypatch):
     than what the command would write."""
     post = BlogPostFactory(slug="saved-meanwhile", body="<p>x</p>")
     translation = post.translations.first()
+    assert translation is not None
     rows = type(translation).objects.filter(pk=translation.pk)
     old = '<h2 id="a"></h2><p>x</p>'
     rows.update(body=old)
@@ -250,6 +252,7 @@ def test_backfill_leaves_a_text_saved_after_it_was_read(monkeypatch):
 def test_backfill_applies_the_policy_a_save_does():
     post = BlogPostFactory(slug="typography-backfill", body="<p>x</p>")
     translation = post.translations.first()
+    assert translation is not None
     old = (
         '<p class="MsoNormal" style="font-family: arial; font-size: 14pt;'
         ' color: #333">x</p>'
@@ -269,6 +272,7 @@ def test_backfill_applies_the_policy_a_save_does():
 def test_backfill_leaves_a_row_a_save_would_refuse_and_counts_it():
     post = BlogPostFactory(slug="refused-backfill", body="<p>x</p>")
     translation = post.translations.first()
+    assert translation is not None
     old = (
         '<p style="font-size: 14pt">x</p>'
         '<iframe src="https://example.com/embed"></iframe>'
@@ -288,6 +292,7 @@ def test_a_save_and_the_backfill_both_drop_an_empty_heading():
         slug="empty-heading", body='<h2 id="a"></h2><p>x</p>'
     )
     translation = post.translations.first()
+    assert translation is not None
     assert translation.body == "<p>x</p>"
 
     old = '<h2 id="a"></h2><p>x</p>'

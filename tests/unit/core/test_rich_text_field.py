@@ -183,6 +183,7 @@ def test_unvalidated_save_refuses_instead_of_stripping():
     markup either: it raises, and the stored body is untouched."""
     post = BlogPostFactory(slug="rich-text-unvalidated", body=YOUTUBE)
     translation = post.translations.first()
+    assert translation is not None
     translation.body = VIDEO_FILE
 
     # Django marks the enclosing transaction for rollback when save()
@@ -331,6 +332,7 @@ def test_translation_full_clean_refuses_unsupported_markup():
     """What parler's admin form runs on each translation."""
     post = BlogPostFactory(slug="rich-text-full-clean")
     translation = post.translations.first()
+    assert translation is not None
     translation.body = VIDEO_FILE
 
     with pytest.raises(ValidationError) as exc:
@@ -510,6 +512,7 @@ def test_blog_post_save_stores_empty_marker_and_indexes_no_residue():
 def test_blog_post_save_refuses_marker_holding_content():
     post = BlogPostFactory(slug="rich-text-blog-slot-refused", body="<p>ok</p>")
     translation = post.translations.first()
+    assert translation is not None
     translation.body = (
         "<p>Before</p>"
         f'<div {BUILDER_SLOT_ATTR}="{BLOG_POST_MIDDLE_SLOT}">'

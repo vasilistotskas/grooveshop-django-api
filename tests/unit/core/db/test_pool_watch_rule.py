@@ -112,7 +112,9 @@ def test_gunicorn_switches_the_watch_on_in_each_worker(kill):
         mock.patch.object(pool_watch, "watch", watch),
         mock.patch.object(warm_up, "warm_up"),
     ):
-        ConfigOnly().cfg.post_worker_init(mock.Mock())
+        cfg = ConfigOnly().cfg
+        assert cfg is not None
+        cfg.post_worker_init(mock.Mock())
         watch.handed_out(POOL, connection)
         time.sleep(BOUND * 2)
         watch.wait_ran_out(POOL, lambda: FULL, lambda: True)

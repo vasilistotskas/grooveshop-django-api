@@ -241,14 +241,18 @@ def _bounded(call: Callable[[], object]) -> BaseException | None:
 def _send_task(connection) -> Callable[[], object]:
     """A task publish as beat and the request path make it: Celery's
     ``send_task`` with the publish retry policy from the settings."""
-    producer = celery_app.amqp.Producer(connection, auto_declare=False)
+    amqp = getattr(celery_app, "amqp", None)
+    assert amqp is not None
+    producer = amqp.Producer(connection, auto_declare=False)
     return lambda: celery_app.send_task("demo.task", producer=producer)
 
 
 def _publish_retrying_forever(connection) -> Callable[[], object]:
     """An event, heartbeat or control command: ``retry=True`` and no
     policy, so kombu retries a connection error without end."""
-    producer = celery_app.amqp.Producer(connection, auto_declare=False)
+    amqp = getattr(celery_app, "amqp", None)
+    assert amqp is not None
+    producer = amqp.Producer(connection, auto_declare=False)
     return lambda: producer.publish(
         {"event": 1}, routing_key="events", retry=True
     )

@@ -23,7 +23,7 @@ def test_each_rate_meaning_has_its_own_greek_translation():
 def test_review_rate_field_keeps_the_rating_translation():
     field = ProductReview._meta.get_field("rate")
     with translation.override("el"):
-        assert str(field.verbose_name) == "Βαθμολογία"
+        assert str(getattr(field, "verbose_name", "")) == "Βαθμολογία"
 
 
 def test_shipping_rate_inline_is_labelled_as_a_price():

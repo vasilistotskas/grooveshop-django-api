@@ -62,7 +62,8 @@ def test_an_address_fits_its_field(factory, title_field):
 @pytest.mark.django_db
 def test_an_address_is_not_cut_at_a_hyphen():
     """What is cut off can leave one at the end."""
-    longest = Brand._meta.get_field("name").max_length
+    longest = getattr(Brand._meta.get_field("name"), "max_length", 0)
+    assert isinstance(longest, int) and longest > 0
     brand = Brand(name=f"{'a' * (longest - 1)} b")
 
     slug = unique_slugify(

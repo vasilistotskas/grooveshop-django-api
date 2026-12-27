@@ -77,11 +77,11 @@ def test_an_offer_reindex_killed_mid_run_is_redone():
 
 
 def test_builder_documents_stay_claimed_until_settled():
-    cache.add_to_set(data_purge.KEY, ["page:a", "page:b"], timeout=60)
+    cache.add_to_set(data_purge.QUEUE.key, ["page:a", "page:b"], timeout=60)
 
-    claimed = data_purge.claim()
-    assert claimed == ["page:a", "page:b"]
-    assert data_purge.claim() == claimed
+    claimed = data_purge.QUEUE.claim()
+    assert claimed == [["page:a", "page:b"]]
+    assert data_purge.QUEUE.claim() == claimed
 
-    data_purge.settle(["page:a"])
-    assert data_purge.claim() == ["page:b"]
+    data_purge.QUEUE.settle(["page:a"])
+    assert data_purge.QUEUE.claim() == [["page:b"]]

@@ -10,14 +10,16 @@ from admin.displays import (
     change_link,
     choice_label,
 )
-from admin.mixins import IsSuperuserOnlyModelAdmin
+from admin.mixins import IsSuperuserOnlyModelAdmin, NotAddedByHandMixin
 from order.admin.variants import ORDER_HISTORY_CHANGE_TYPE_VARIANT
 from order.models.history import OrderHistory
 from order.models.order import Order
 
 
 @admin.register(OrderHistory)
-class OrderHistoryAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
+class OrderHistoryAdmin(
+    NotAddedByHandMixin, IsSuperuserOnlyModelAdmin, BaseModelAdmin
+):
     list_display = [
         "order_link",
         "change_type_label",

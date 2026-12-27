@@ -54,7 +54,8 @@ and says which file holds each § number used here.
   request can mint a second voucher. The client raises
   `AcsOutcomeUnknownError` for every failure after the request may have
   left (a read timeout, a connection dropped after the body was sent, which
-  `requests` reports as a plain `ConnectionError`, a 5xx, a non-JSON 200);
+  `requests` reports as a plain `ConnectionError`, a 5xx, a non-JSON 200,
+  an error in which ACS says it could not reach its own system);
   only a connection never made (`ConnectTimeout`, `NewConnectionError`,
   `NameResolutionError`), the request cap, a 403/406 and an ACS refusal
   release the claim for a retry. An unknown outcome, an exception the

@@ -28,6 +28,7 @@ from unfold.decorators import action, display
 
 from admin.base import BaseModelAdmin
 from admin.displays import choice_label
+from admin.mixins import ReadOnlyRecordMixin
 from recommendation import presets
 from recommendation.context import current_vertical
 from recommendation.enum import AttachMatch, EventKind, StrategyCode, Surface
@@ -191,16 +192,8 @@ class RecommendationSlotAdmin(BaseModelAdmin):
         )
 
 
-class _ReadOnlyAdmin(BaseModelAdmin):
-    def has_add_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-
 @admin.register(RecommendationCandidate)
-class RecommendationCandidateAdmin(_ReadOnlyAdmin):
+class RecommendationCandidateAdmin(ReadOnlyRecordMixin, BaseModelAdmin):
     prefetch_translations = (
         "product__translations",
         "candidate__translations",
@@ -228,7 +221,7 @@ class RecommendationCandidateAdmin(_ReadOnlyAdmin):
 
 
 @admin.register(RecommendationEvent)
-class RecommendationEventAdmin(_ReadOnlyAdmin):
+class RecommendationEventAdmin(ReadOnlyRecordMixin, BaseModelAdmin):
     prefetch_translations = (
         "seed__translations",
         "product__translations",

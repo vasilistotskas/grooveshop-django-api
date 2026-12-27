@@ -1,0 +1,10 @@
+kind: fixed
+area: content
+audience: staff
+feature: blog
+el:
+  title: Μια νέα σειρά άρθρων αποθηκεύεται
+  body: Η προσθήκη μιας νέας σειράς στο Blog έβγαζε σφάλμα και η σειρά δεν αποθηκευόταν. Τώρα αποθηκεύεται, και μετά βάζετε σε αυτή τα άρθρα από τη σελίδα του καθενός.
+en:
+  title: A new series of blog posts is saved
+  body: Adding a new series to the blog ended in an error, and the series was not saved. It is saved now, and you then put posts in it from each post's own page.

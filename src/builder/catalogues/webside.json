@@ -1,5 +1,5 @@
 {
-  "hash": "c785d58b5a0af29b",
+  "hash": "43d2eccda013e193",
   "blocks": [
     {
       "type": "about_content",
@@ -168,6 +168,80 @@
         {
           "id": "default",
           "settings": {}
+        }
+      ]
+    },
+    {
+      "type": "account_overview",
+      "version": 1,
+      "purpose": "The working part of the first page of a customer's account: the latest order, the rewards and the profile at a glance, with the way to every other page of the account. The page always draws it once and first; other sections go below it, at the width of the account's column.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "account"
+      ],
+      "anchorOf": [
+        "account"
+      ],
+      "presets": [
+        {
+          "id": "default"
+        }
+      ]
+    },
+    {
+      "type": "account_page",
+      "version": 1,
+      "purpose": "The working part of every page of a customer's account but the first: the page the customer is on, such as their orders, one order with the way to withdraw from it, their addresses, favourites, settings or security. The page always draws it once and first; other sections go below it, on all of those pages alike, at the width of the account's column.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "account-page"
+      ],
+      "anchorOf": [
+        "account-page"
+      ],
+      "presets": [
+        {
+          "id": "default"
         }
       ]
     },
@@ -2105,6 +2179,46 @@
               "type": "card"
             }
           ]
+        }
+      ]
+    },
+    {
+      "type": "cart_main",
+      "version": 1,
+      "purpose": "The working part of the cart: the products in it with their stock warnings, the total, the checkout button with how the store delivers and is paid, the reminder of an order that waits for its payment, and what an empty cart says. The page always draws it once and first; other sections go below it. Its extras slot takes a few small elements under the products, such as a badge or a notice; an empty cart does not draw them.",
+      "accepts": [
+        1
+      ],
+      "schema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      },
+      "translatable": [],
+      "refs": {},
+      "linkRefs": [],
+      "limits": {
+        "maxPerTemplate": 1
+      },
+      "children": {
+        "allowed": []
+      },
+      "static": {
+        "extras": "element_group"
+      },
+      "kinds": [
+        "section"
+      ],
+      "templates": [
+        "cart"
+      ],
+      "anchorOf": [
+        "cart"
+      ],
+      "presets": [
+        {
+          "id": "default"
         }
       ]
     },
@@ -8048,7 +8162,7 @@
     {
       "type": "product_suggestions",
       "version": 1,
-      "purpose": "Products suggested beside the one the visitor opened, chosen by the store's suggestion settings: related products, or replacements when it is sold out (webside shows the replacements beside the price instead). Only on the product page, once. It draws nothing while the store has suggestions turned off or there is nothing to suggest.",
+      "purpose": "Products suggested beside the one the visitor opened, chosen by the store's suggestion settings: related products, or replacements when it is sold out (webside shows the replacements beside the price instead). On the cart, products that go with what is in it, or popular ones when it is empty. Only on the product page and the cart, once. It draws nothing while the store has suggestions turned off or there is nothing to suggest.",
       "accepts": [
         1
       ],
@@ -8071,7 +8185,8 @@
         "section"
       ],
       "templates": [
-        "product"
+        "product",
+        "cart"
       ],
       "presets": [
         {
@@ -12476,6 +12591,29 @@
           }
         },
         {
+          "id": "soft-text-light",
+          "foreground": {
+            "mix": {
+              "pointer": "/colors/light/ground",
+              "fallback": "#ffffff"
+            },
+            "toward": "/colors/light/primary/scale/400",
+            "percent": 30,
+            "space": "srgb"
+          },
+          "background": "/colors/light/neutral/scale/700",
+          "min": 4.5,
+          "severity": "warning",
+          "label": {
+            "el": "Κείμενο στην απαλή απόχρωση, ανοιχτό",
+            "en": "Text on the soft tint, light"
+          },
+          "fix": {
+            "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το κείμενο και στην απαλή απόχρωση, που είναι το ίδιο φόντο με λίγο από το κύριο χρώμα.",
+            "en": "Changes the muted ground just enough for text to read on the soft tint too, which is that ground with some of the primary colour."
+          }
+        },
+        {
           "id": "ground-text-dark",
           "foreground": {
             "pointer": "/colors/dark/ground",
@@ -12509,6 +12647,29 @@
           "fix": {
             "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το δευτερεύον κείμενο πάνω του. Αν το φόντο δεν έχει περιθώριο, αλλάζει το δευτερεύον κείμενο.",
             "en": "Changes the muted ground just enough for the secondary text on it to read. If the ground has no room, it changes the secondary text."
+          }
+        },
+        {
+          "id": "soft-text-dark",
+          "foreground": {
+            "mix": {
+              "pointer": "/colors/dark/ground",
+              "fallback": "/colors/dark/neutral/scale/900"
+            },
+            "toward": "/colors/dark/primary/scale/400",
+            "percent": 12,
+            "space": "srgb"
+          },
+          "background": "/colors/dark/neutral/scale/200",
+          "min": 4.5,
+          "severity": "warning",
+          "label": {
+            "el": "Κείμενο στην απαλή απόχρωση, σκούρο",
+            "en": "Text on the soft tint, dark"
+          },
+          "fix": {
+            "el": "Αλλάζει το απαλό φόντο όσο χρειάζεται για να διαβάζεται το κείμενο και στην απαλή απόχρωση, που είναι το ίδιο φόντο με λίγο από το κύριο χρώμα.",
+            "en": "Changes the muted ground just enough for text to read on the soft tint too, which is that ground with some of the primary colour."
           }
         },
         {
@@ -12719,12 +12880,15 @@
   },
   "templates": [
     "about",
+    "account",
+    "account-page",
     "blog",
     "blog-author",
     "blog-categories",
     "blog-category",
     "blog-post",
     "blog-post-middle",
+    "cart",
     "contact",
     "content-page",
     "feedback",
@@ -12744,10 +12908,13 @@
     "withdrawal"
   ],
   "templatesWithoutAddress": [
+    "account",
+    "account-page",
     "blog-author",
     "blog-category",
     "blog-post",
     "blog-post-middle",
+    "cart",
     "content-page",
     "message",
     "not-found",
@@ -12849,6 +13016,28 @@
     }
   },
   "templateDefaults": {
+    "account": {
+      "sections": {
+        "account_overview": {
+          "type": "account_overview@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "account_overview"
+      ]
+    },
+    "account-page": {
+      "sections": {
+        "account_page": {
+          "type": "account_page@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "account_page"
+      ]
+    },
     "blog": {
       "sections": {
         "blog_listing": {
@@ -12902,6 +13091,31 @@
       },
       "order": [
         "article"
+      ]
+    },
+    "cart": {
+      "sections": {
+        "cart_main": {
+          "type": "cart_main@1",
+          "settings": {},
+          "blocks": {
+            "cart_main-extras": {
+              "type": "element_group@1",
+              "settings": {}
+            }
+          },
+          "blockOrder": [
+            "cart_main-extras"
+          ]
+        },
+        "product_suggestions": {
+          "type": "product_suggestions@1",
+          "settings": {}
+        }
+      },
+      "order": [
+        "cart_main",
+        "product_suggestions"
       ]
     },
     "contact": {
@@ -13068,13 +13282,47 @@
     }
   },
   "templatesAnchorFirst": [
+    "account",
+    "account-page",
     "blog-post",
+    "cart",
     "content-page",
     "message",
     "not-found",
     "product"
   ],
   "templateAccepts": {
+    "account": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
+    "account-page": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
+    "cart": [
+      "cta_banner",
+      "divider",
+      "faq",
+      "media_text",
+      "product_suggestions",
+      "rich_text",
+      "spacer",
+      "store_assurances",
+      "trust_badges"
+    ],
     "message": [
       "cta_banner",
       "divider",
@@ -13125,6 +13373,7 @@
   "reservedSegments": [
     "about",
     "account",
+    "account-page",
     "acp",
     "alerts",
     "api",

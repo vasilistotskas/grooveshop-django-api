@@ -413,8 +413,6 @@ class LockObjectForUpdateMixin(GenericAPIView):
     # - PostgreSQL refuses ``FOR UPDATE`` with ``GROUP BY`` or ``DISTINCT``,
     #   and the Order, ProductCategory, Attribute, AttributeValue,
     #   SubscriptionTopic and ProductCategoryImage querysets have them.
-    # - Refreshing after the read would leave ``Order``'s ``_original_*``
-    #   snapshots stale.
     # - A caller without access holds the lock only until ``get_object()``
     #   raises 403/404 and the transaction rolls back.
     def get_object_for_update(self):

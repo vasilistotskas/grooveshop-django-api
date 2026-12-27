@@ -108,13 +108,13 @@ class OfflineSettlementService:
                 "note": note,
             },
         )
-        order.payment_status = locked.payment_status
-        order.payment_method = locked.payment_method
         if locked.status == OrderStatus.PENDING:
             OrderLifecycleService.update_order_status(
                 locked, OrderStatus.PROCESSING
             )
-            order.status = locked.status
+        order.refresh_from_db(
+            fields=["status", "payment_status", "payment_method"]
+        )
 
     @classmethod
     @transaction.atomic

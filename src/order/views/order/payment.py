@@ -377,10 +377,6 @@ class OrderPaymentMixin(BaseModelViewSet):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        # Use ``.values(...)`` rather than ``.only(...)`` because the
-        # Order model's ``__init__`` lazy-loads ``_original_tracking_number``
-        # from any deferred attribute access and recurses indefinitely
-        # under DRF's serialization path (``docs/order/invariants.md``).
         value_fields = (
             "id",
             "uuid",

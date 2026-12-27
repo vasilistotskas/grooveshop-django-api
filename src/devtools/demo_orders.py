@@ -106,7 +106,7 @@ def create_orders(fixtures: Sequence[FixtureOrder]) -> list[Any]:
     orders = []
     for fixture in fixtures:
         order = Order(**fixture.fields, metadata=fixture.metadata)
-        order._snapshot_pay_way_key()
+        order._snapshot_pay_way_key(order.tracked_in(None))
         order.snapshot_placement_terms()
         orders.append(order)
     created = Order.objects.bulk_create(orders)

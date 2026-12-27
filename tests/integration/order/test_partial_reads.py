@@ -7,15 +7,25 @@ partial order, which read the next, until the stack ended.
 
 from __future__ import annotations
 
+from datetime import timedelta
+from unittest import mock
+
 import pytest
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
+from order.payments.offline_settlement import OfflineSettlementService
+from order.payments.payment_poll import PaymentPollService
 from order.signals import order_status_changed
+from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
+from shipping_acs.services.order_status import AcsOrderStatus
+from shipping_boxnow.services.tracking import BoxNowTracking
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from user.factories.account import UserAccountFactory
 
@@ -84,6 +94,125 @@ def test_a_change_someone_else_made_is_not_announced_again(order, transitions):
     seen_before.save()
 
     assert transitions == [(OrderStatus.PENDING, OrderStatus.PROCESSING)]
+
+
+@pytest.fixture
+def stale():
+    """An order read as SHIPPED, which somebody else has since delivered."""
+    other = OrderFactory(
+        num_order_items=0,
+        status=OrderStatus.SHIPPED,
+        payment_status=PaymentStatus.COMPLETED,
+    )
+    read_before = Order.objects.get(pk=other.pk)
+    other.status = OrderStatus.DELIVERED
+    other.save()
+    return read_before
+
+
+@pytest.mark.parametrize("silent", [True, False])
+def test_completing_an_order_read_before_its_delivery_tells_only_that(
+    stale, transitions, silent
+):
+    transitions.clear()
+
+    done = OrderLifecycleService.maybe_advance_to_completed(
+        stale, silent_for_customer=silent
+    )
+
+    assert done.status == OrderStatus.COMPLETED
+    assert transitions == [(OrderStatus.DELIVERED, OrderStatus.COMPLETED)]
+
+
+def test_a_status_the_row_has_already_is_not_announced(stale, transitions):
+    transitions.clear()
+
+    OrderLifecycleService.update_order_status(stale, OrderStatus.DELIVERED)
+    stale.save()
+
+    assert transitions == []
+
+
+@pytest.mark.parametrize(
+    "advance",
+    [
+        AcsOrderStatus._advance_pending_order_to_processing,
+        BoxNowTracking._advance_pending_order_to_processing,
+    ],
+)
+def test_a_voucher_moves_an_order_put_back_to_pending(transitions, advance):
+    other = OrderFactory(num_order_items=0, status=OrderStatus.SHIPPED)
+    read_before = Order.objects.get(pk=other.pk)
+    Order.objects.filter(pk=other.pk).update(status=OrderStatus.PENDING)
+
+    advance(read_before)
+
+    assert transitions == [(OrderStatus.PENDING, OrderStatus.PROCESSING)]
+
+
+def test_a_payment_somebody_else_recorded_is_not_this_orders_change(order):
+    """Both ways a service hands the caller the payment state of the row."""
+    polled = Order.objects.get(pk=order.pk)
+    Order.objects.filter(pk=order.pk).update(
+        payment_status=PaymentStatus.COMPLETED
+    )
+
+    PaymentPollService._apply_polled_payment_status(
+        polled, PaymentStatus.FAILED
+    )
+
+    assert polled.payment_status == PaymentStatus.COMPLETED
+    with mock.patch("order.signals.handlers.record_order_changed") as told:
+        polled.save()
+    told.assert_not_called()
+
+
+def test_a_confirmed_transfer_is_not_told_again_by_the_callers_order(
+    transitions,
+):
+    order = OrderFactory(
+        num_order_items=1,
+        status=OrderStatus.PENDING,
+        payment_status=PaymentStatus.PENDING,
+        pay_way=PayWayFactory(settlement=PaySettlement.OFFLINE_TRANSFER),
+    )
+    order.amount_due = order.calculate_order_total_amount()
+    order.save()
+
+    OfflineSettlementService.confirm_offline_payment(
+        order, amount=order.amount_due, reference="T1", confirmed_by="staff"
+    )
+    order.save()
+
+    assert order.payment_status == PaymentStatus.COMPLETED
+    assert transitions == [(OrderStatus.PENDING, OrderStatus.PROCESSING)]
+
+
+def test_a_status_not_written_yet_is_told_by_the_save_that_writes_it(
+    order, transitions
+):
+    order.status = OrderStatus.PROCESSING
+    order.save(update_fields=["metadata"])
+    assert transitions == []
+
+    order.save(update_fields=["status"])
+
+    order.refresh_from_db()
+    assert order.status == OrderStatus.PROCESSING
+    assert order.status_updated_at is not None
+    assert transitions == [(OrderStatus.PENDING, OrderStatus.PROCESSING)]
+
+
+def test_a_partial_order_saved_whole_says_when(order):
+    long_ago = timezone.now() - timedelta(days=3)
+    Order.objects.filter(pk=order.pk).update(updated_at=long_ago)
+    partial = Order.objects.only("id").get(pk=order.pk)
+
+    partial.status = OrderStatus.PROCESSING
+    partial.save()
+
+    order.refresh_from_db()
+    assert order.updated_at > long_ago + timedelta(days=2)
 
 
 @pytest.mark.parametrize("read_first", [True, False])

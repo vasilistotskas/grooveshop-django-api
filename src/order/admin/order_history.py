@@ -10,14 +10,16 @@ from admin.displays import (
     change_link,
     choice_label,
 )
-from admin.mixins import IsSuperuserOnlyModelAdmin
+from admin.mixins import IsSuperuserOnlyModelAdmin, NotAddedByHandMixin
 from order.admin.variants import ORDER_HISTORY_CHANGE_TYPE_VARIANT
 from order.models.history import OrderHistory
 from order.models.order import Order
 
 
 @admin.register(OrderHistory)
-class OrderHistoryAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
+class OrderHistoryAdmin(
+    NotAddedByHandMixin, IsSuperuserOnlyModelAdmin, BaseModelAdmin
+):
     list_display = [
         "order_link",
         "change_type_label",
@@ -61,11 +63,6 @@ class OrderHistoryAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
         "created_at",
     ]
     list_select_related = ["order", "user"]
-
-    def has_add_permission(self, request):
-        # The record is written by what it records, never by hand: every
-        # field of it is read-only.
-        return False
 
     change_type_label = choice_label(
         "change_type",

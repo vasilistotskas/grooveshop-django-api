@@ -102,15 +102,13 @@ class OrderLifecycleService:
 
         # Lock + re-read the CURRENT status so concurrent transitions
         # serialize and validate against the committed row, not the
-        # caller's stale snapshot (G0285). Sync the caller's object to
-        # the committed status so callers that read ``order`` after this
-        # (rather than the returned instance) stay consistent.
-        current_status = (
-            Order.objects.select_for_update()
-            .values_list("status", flat=True)
-            .get(pk=order.pk)
+        # caller's stale snapshot (G0285). Read into the caller's object, so
+        # callers that read ``order`` after this (rather than the returned
+        # instance) stay consistent, and through ``refresh_from_db``: a
+        # status set by hand would be announced as this order's change.
+        order.refresh_from_db(
+            fields=["status"], from_queryset=Order.objects.select_for_update()
         )
-        order.status = current_status
 
         if order.status == new_status:
             logger.info("Order %s status is already %s", order.id, new_status)
@@ -274,24 +272,21 @@ class OrderLifecycleService:
         The columns it decides by are read under the row's lock, not taken
         from the caller's order, which may be older.
         """
-        row = (
-            Order.objects.select_for_update()
-            .filter(pk=order.pk)
-            .values("status", "payment_status", "metadata")
-            .first()
-        )
-        if not row:
+        try:
+            order.refresh_from_db(
+                fields=["status", "payment_status"],
+                from_queryset=Order.objects.select_for_update(),
+            )
+        except Order.DoesNotExist:
             return order
-        if row["status"] != OrderStatus.DELIVERED:
+        if order.status != OrderStatus.DELIVERED:
             return order
-        if row["payment_status"] != PaymentStatus.COMPLETED:
+        if order.payment_status != PaymentStatus.COMPLETED:
             return order
-        order.status = row["status"]
-        order.payment_status = row["payment_status"]
         # The suppression writes the whole of it back: from the row as it is,
         # not as the caller read it, or a mark written since is undone (an
         # email's "sent", ``order.communications.email_claim``).
-        order.metadata = row["metadata"]
+        order.refresh_from_db(fields=["metadata"])
         if silent_for_customer:
             cls.suppress_customer_status_notifications(
                 order, OrderStatus.COMPLETED.value

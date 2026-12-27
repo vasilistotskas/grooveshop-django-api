@@ -954,14 +954,18 @@ class Order(
         named = None if fields is None else list(fields)
         super().refresh_from_db(using, named, from_queryset)
         # Django loads a deferred field through here as well, by its name.
-        self._note_stored(
-            self.TRACKED_FIELDS
-            if named is None
-            else {
-                getattr(self._meta.get_field(name), "attname", name)
-                for name in named
-            }
-        )
+        self._note_stored(self.tracked_in(named))
+
+    @classmethod
+    def tracked_in(cls, names: Iterable[str] | None) -> set[str]:
+        """Which of the tracked columns *names* names, by the field's name or
+        the column's; ``None`` names every one."""
+        if names is None:
+            return set(cls.TRACKED_FIELDS)
+        return {
+            getattr(cls._meta.get_field(name), "attname", name)
+            for name in names
+        } & set(cls.TRACKED_FIELDS)
 
     def _note_stored(self, names: Iterable[str]) -> None:
         """Remember the tracked values the row was read or written with.
@@ -971,7 +975,7 @@ class Order(
         when it loads.
         """
         for name in names:
-            if name in self.TRACKED_FIELDS and name in self.__dict__:
+            if name in self.__dict__:
                 setattr(self, f"_original_{name}", self.__dict__[name])
 
     def _note_unread(self) -> None:
@@ -1002,8 +1006,15 @@ class Order(
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:
             self._note_unread()
+            if "updated_at" not in self.__dict__:
+                # Django writes only the columns that were loaded.
+                self.updated_at = timezone.now()
+        # What this save writes: a change that stays in memory is no change of
+        # the row, and is told by the save that writes it.
+        written = self.tracked_in(kwargs.get("update_fields"))
         status_changed = bool(
             self.pk
+            and "status" in written
             and hasattr(self, "_original_status")
             and self.status != self._original_status
         )
@@ -1050,7 +1061,7 @@ class Order(
         ):
             self.email = self.user.email
 
-        pay_way_key_changed = self._snapshot_pay_way_key()
+        pay_way_key_changed = self._snapshot_pay_way_key(written)
         if self._state.adding:
             self.snapshot_placement_terms()
 
@@ -1092,7 +1103,7 @@ class Order(
             kwargs["update_fields"] = fields
 
         super().save(*args, **kwargs)
-        self._note_stored(self.TRACKED_FIELDS)
+        self._note_stored(self.tracked_in(kwargs.get("update_fields")))
 
     def settle_unpaid_payment(self) -> bool:
         """Settle the financial state of an order that closes unpaid.
@@ -1110,7 +1121,7 @@ class Order(
         self.payment_status = PaymentStatus.CANCELED
         return True
 
-    def _snapshot_pay_way_key(self) -> bool:
+    def _snapshot_pay_way_key(self, written: set[str]) -> bool:
         """Freeze which payment method the shopper chose.
 
         Done here, not at the order-creation call sites, because there
@@ -1136,6 +1147,8 @@ class Order(
         pay_way_changed = self.pay_way_id != getattr(
             self, "_original_pay_way_id", None
         )
+        if pay_way_changed and "pay_way_id" not in written:
+            return False
         if self.pay_way_key and not pay_way_changed:
             return False
 

@@ -137,9 +137,8 @@ def complete_paid_delivered_orders() -> dict[str, int]:
     customer, like every automatic COMPLETED: the shopper already has the
     DELIVERED message and this is bookkeeping.
 
-    The row is loaded whole, not through ``values``: ``maybe_advance_to_
-    completed`` re-reads what it needs, and ``Order.__init__`` snapshots
-    columns a partial load would leave deferred.
+    Each order is read again as its turn comes, and ``maybe_advance_to_
+    completed`` decides by the row under its lock.
     """
     candidate_ids = list(
         Order.objects.filter(

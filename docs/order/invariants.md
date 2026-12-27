@@ -115,7 +115,11 @@ These invariants need more than a table row. Each ends with its anchor.
   doing so built another partial order, which read the next one, without end
   (`.only(...)` and `refresh_from_db(fields=...)` both did). A column left out
   is noted when it loads, a refresh notes what it read, and `save()` first
-  reads what the row holds for a column that was set without being read
+  reads what the row holds for a column that was set without being read. A
+  save compares and notes only the columns it writes. A newer value of the row
+  goes onto an order through `refresh_from_db(fields=...)`, never by hand
+  (`order.status = <what the row says>`): the next save would announce it as
+  this order's own change
   - Anchor: `tests/integration/order/test_partial_reads.py`
 - `suppress_customer_status_notifications` on chained transitions. A carrier
   DELIVERED that completes the order, a payment that moves it to PROCESSING

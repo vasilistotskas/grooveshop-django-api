@@ -230,7 +230,6 @@ class AcsOrderStatus:
         )
         if current_status != "PENDING":
             return
-        order.status = current_status
         try:
             OrderLifecycleService.update_order_status(order, "PROCESSING")
         except InvalidStatusTransitionError as exc:

@@ -547,6 +547,11 @@ include = [
     "tests/unit/tag/**",
     "tests/unit/user/**",
     "tests/unit/videos/**",
+    "tests/unit/builder/**",
+    "tests/unit/contact/**",
+    "tests/unit/giftcard/**",
+    "tests/unit/tenant/**",
+    "tests/unit/test_*.py",
 ]
 
 [tool.ty.overrides.rules]

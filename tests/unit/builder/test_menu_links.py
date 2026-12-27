@@ -24,12 +24,14 @@ MENU = "header_menu"
 def _menu(design: str, *links: dict[str, Any], version: int | None = None):
     """A header with one ``nav_link`` per setting of *links*, validated."""
     nav = catalogue(design).get("nav_link")
+    assert nav is not None
     written = nav.version if version is None else version
     blocks = {
         f"link{index}": {"type": f"nav_link@{written}", "settings": settings}
         for index, settings in enumerate(links)
     }
     menu = catalogue(design).get(MENU)
+    assert menu is not None
     node = section(
         f"{MENU}@{menu.version}",
         {},

@@ -86,8 +86,10 @@ class TestTheFieldsEnforceThem:
     def test_a_bad_value_is_refused_by_the_field(
         self, field: str, value: str
     ) -> None:
+        model_field = Tenant._meta.get_field(field)
+        assert hasattr(model_field, "run_validators")
         with pytest.raises(ValidationError) as caught:
-            Tenant._meta.get_field(field).run_validators(value)
+            getattr(model_field, "run_validators", lambda _v: None)(value)
 
         assert caught.value.messages
 
@@ -97,8 +99,8 @@ class TestTheFieldsEnforceThem:
     ) -> None:
         model_field = Tenant._meta.get_field(field)
 
-        assert model_field.blank is True
-        assert model_field.db_default == ""
+        assert getattr(model_field, "blank", None) is True
+        assert getattr(model_field, "db_default", None) == ""
 
 
 class TestManagerAccountNeedsTheAccount:

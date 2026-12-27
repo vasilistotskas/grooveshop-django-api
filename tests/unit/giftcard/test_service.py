@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -211,9 +212,7 @@ class TestPlanRedemption:
         assert excinfo.value.reason == "gift_card_not_redeemable"
 
     def test_expired_card_rejected(self, enable_gift_cards):
-        card = GiftCardFactory(
-            expires_at=timezone.now() - timezone.timedelta(days=1)
-        )
+        card = GiftCardFactory(expires_at=timezone.now() - timedelta(days=1))
 
         with pytest.raises(GiftCardError):
             GiftCardService.plan_redemption(
@@ -244,7 +243,7 @@ class TestExpiry:
     def test_expire_writes_min_clamped_row(self, enable_gift_cards):
         card = GiftCardFactory(
             initial_value=Money(Decimal(50), "EUR"),
-            expires_at=timezone.now() - timezone.timedelta(days=1),
+            expires_at=timezone.now() - timedelta(days=1),
         )
         GiftCardTransaction.objects.create(
             gift_card=card,
@@ -263,7 +262,7 @@ class TestExpiry:
         GiftCardFactory()  # not expired
         empty = GiftCardFactory(
             with_issue_transaction=False,
-            expires_at=timezone.now() - timezone.timedelta(days=1),
+            expires_at=timezone.now() - timedelta(days=1),
         )
 
         assert GiftCardService.expire_cards() == 0
@@ -274,7 +273,7 @@ class TestExpiry:
         the store turns gift cards back on."""
         card = GiftCardFactory(
             initial_value=Money(Decimal(50), "EUR"),
-            expires_at=timezone.now() - timezone.timedelta(days=1),
+            expires_at=timezone.now() - timedelta(days=1),
         )
 
         with patch(

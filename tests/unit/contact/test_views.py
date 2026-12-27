@@ -25,6 +25,7 @@ class TestContactCreateView(APITestCase):
         assert Contact.objects.count() == 1
 
         contact = Contact.objects.first()
+        assert contact is not None
         assert contact.name == self.valid_data["name"]
         assert contact.email == self.valid_data["email"]
         assert contact.message == self.valid_data["message"]

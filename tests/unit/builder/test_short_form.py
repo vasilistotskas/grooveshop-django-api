@@ -76,7 +76,9 @@ class TestTheTwoFormsAreOneCatalogue:
     def test_both_are_parsed_into_the_same_blocks(self):
         assert parsed("short").blocks == parsed("long").blocks
         assert parsed("short").hash == parsed("long").hash
-        assert len(parsed("short").get("card").children_allowed) == 62
+        card = parsed("short").get("card")
+        assert card is not None
+        assert len(card.children_allowed) == 62
 
     def test_what_the_storefront_answered_is_left_as_it_was(self):
         body = copy.deepcopy(form("short"))
@@ -89,8 +91,10 @@ class TestTheTwoFormsAreOneCatalogue:
 
 def _node(cat: Catalogue, name: str, settings: Any = None, **blocks: Any):
     """A node of *name* at its current version holding *blocks*."""
+    definition = cat.get(name)
+    assert definition is not None
     node = {
-        "type": cat.get(name).versioned_type,
+        "type": definition.versioned_type,
         "settings": settings or {},
     }
     if blocks:
@@ -100,9 +104,11 @@ def _node(cat: Catalogue, name: str, settings: Any = None, **blocks: Any):
 
 def _with_parts(cat: Catalogue, name: str, node_id: str, **blocks: Any):
     """:func:`_node` with the fixed parts *name* declares, empty."""
+    definition = cat.get(name)
+    assert definition is not None
     parts = {
         static_child_id(node_id, slot): _node(cat, part)
-        for slot, part in cat.get(name).static_children.items()
+        for slot, part in definition.static_children.items()
     }
     return _node(cat, name, None, **blocks, **parts)
 
@@ -157,7 +163,9 @@ class TestADocumentIsHeldToBothFormsAlike:
             "/sections/s/blocks/t/blocks/i/settings/icon": "invalid_settings"
         }
 
-        offered = cat.get("tabs_item").schema["properties"]["icon"]["enum"]
+        tabs_item = cat.get("tabs_item")
+        assert tabs_item is not None
+        offered = tabs_item.schema["properties"]["icon"]["enum"]
         assert len(offered) == 39
         tab = _node(cat, "tabs_item", {"icon": offered[0]})
         assert _validate(cat, self._tabs(cat, tab))[0] == []
@@ -266,6 +274,7 @@ REF = {"$ref": "#/$defs/s1"}
 )
 def test_a_shape_is_written_out_wherever_a_schema_stands(setting, full):
     box = parse_catalogue(_catalogue(blocks=[_box(setting)])).get("box")
+    assert box is not None
 
     assert box.schema["properties"] == {"gap": full}
 
@@ -274,6 +283,7 @@ def test_a_group_and_plain_types_stand_together():
     blocks = [_box(allowed=("@element", "other"))]
 
     box = parse_catalogue(_catalogue(blocks=blocks)).get("box")
+    assert box is not None
 
     assert box.children_allowed == {"box", "other"}
 
@@ -285,7 +295,9 @@ def test_both_keys_may_be_empty():
         blocks=[_box({"type": "string"}, allowed=("box",))],
     )
 
-    assert parse_catalogue(body).get("box").children_allowed == {"box"}
+    box = parse_catalogue(body).get("box")
+    assert box is not None
+    assert box.children_allowed == {"box"}
 
 
 @pytest.mark.parametrize(

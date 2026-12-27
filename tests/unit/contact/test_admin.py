@@ -480,21 +480,23 @@ class TestContactAdmin(TestCase):
 
     def test_method_short_descriptions(self):
         self.assertEqual(
-            str(self.admin.contact_info.short_description), gettext("Contact")
+            str(getattr(self.admin.contact_info, "short_description", "")),
+            gettext("Contact"),
         )
         self.assertEqual(
-            str(self.admin.message_preview.short_description),
+            str(getattr(self.admin.message_preview, "short_description", "")),
             gettext("Message"),
         )
         self.assertEqual(
-            str(self.admin.message_stats.short_description),
+            str(getattr(self.admin.message_stats, "short_description", "")),
             gettext("Message Stats"),
         )
         self.assertEqual(
-            str(self.admin.contact_timing.short_description), gettext("Timing")
+            str(getattr(self.admin.contact_timing, "short_description", "")),
+            gettext("Timing"),
         )
         self.assertEqual(
-            str(self.admin.priority.short_description),
+            str(getattr(self.admin.priority, "short_description", "")),
             gettext("Priority"),
         )
 

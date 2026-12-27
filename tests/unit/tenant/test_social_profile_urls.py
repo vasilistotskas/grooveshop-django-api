@@ -13,7 +13,7 @@ from types import SimpleNamespace
 import pytest
 from django.apps import apps
 from django.core.exceptions import ValidationError
-from django.db import connection
+from django.db import connection, models
 
 from tenant.models import Tenant
 from tenant.validators import SocialProfileUrlValidator
@@ -88,17 +88,21 @@ HOMES = {
 
 
 def _field_validator(name: str) -> SocialProfileUrlValidator:
+    field = Tenant._meta.get_field(name)
+    assert isinstance(field, models.Field)
     (validator,) = [
         validator
-        for validator in Tenant._meta.get_field(name).validators
+        for validator in field.validators
         if isinstance(validator, SocialProfileUrlValidator)
     ]
     return validator
 
 
 def _accepts(name: str, value: str) -> bool:
+    field = Tenant._meta.get_field(name)
+    assert isinstance(field, models.Field)
     try:
-        Tenant._meta.get_field(name).run_validators(value)
+        field.run_validators(value)
     except ValidationError:
         return False
     return True

@@ -574,5 +574,5 @@ def test_locales_are_limited_to_the_storefront_ones():
     assert {"default_locale", "available_locales"} <= set(
         exc_info.value.message_dict
     )
-    choices = Tenant._meta.get_field("default_locale").choices
+    choices = getattr(Tenant._meta.get_field("default_locale"), "choices", ())
     assert [code for code, _label in choices] == list(STOREFRONT_LOCALES)

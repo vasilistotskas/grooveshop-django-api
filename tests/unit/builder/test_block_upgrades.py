@@ -141,6 +141,7 @@ def test_a_language_reads_what_it_read_across_an_upgrade(case):
     ]
 
     for current_id, current, before, current_definition in pairs:
+        assert current_definition is not None
         after = localised(current["settings"], moved.get(current_id, {}))
         for pointer in current_definition.translatable:
             name = pointer.removeprefix("/")

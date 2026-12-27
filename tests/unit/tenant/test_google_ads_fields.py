@@ -103,7 +103,7 @@ class TestAddPaymentInfoLabel:
         # ``db_default`` keeps the column writable by the previous
         # release's INSERTs during the PreSync rollout.
         field = Tenant._meta.get_field("google_ads_add_payment_info_label")
-        assert field.db_default == ""
+        assert getattr(field, "db_default", None) == ""
 
     def test_resolve_payload_field_is_optional(self) -> None:
         # Read-only would be REQUIRED in the schema, and a storefront

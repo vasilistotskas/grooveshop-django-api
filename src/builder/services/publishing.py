@@ -74,7 +74,7 @@ def create_release(
         rolled_back_from=rolled_back_from,
     )
     references.rebuild_index(versions)
-    page_text.rebuild(versions)
+    page_text.rebuild(release)
     return release
 
 

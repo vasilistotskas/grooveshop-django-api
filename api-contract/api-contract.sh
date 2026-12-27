@@ -169,7 +169,7 @@ document_missing() {
 # it, or returns NOT_CHECKED / 2.
 resolve_document() {
     case $2 in
-        http*)
+        http://* | https://*)
             DOC="$WORK_DIR/doc-$(printf %s "$2" | cksum | cut -d' ' -f1).yml"
             fetch "$2" "$DOC" "$3"
             code=$?

@@ -4425,6 +4425,9 @@ msgstr "Catalogue files"
 msgid "Catalogue hash"
 msgstr "Catalogue hash"
 
+msgid "Catalogue hash of the page texts"
+msgstr "Catalogue hash of the page texts"
+
 msgid "Catalogue import"
 msgstr "Catalogue import"
 

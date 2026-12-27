@@ -378,8 +378,13 @@ def hides_content(tag: str, attributes: Mapping[str, str | None]) -> bool:
     return tag == "iframe" or _conceals(attributes)
 
 
+class _SomethingShows(Exception):
+    """Ends the reading: nothing after it can change the answer."""
+
+
 class _VisibleContent(HTMLParser):
-    """Whether any text or loadable media sits outside a hidden subtree.
+    """Raises :class:`_SomethingShows` at the first text or loadable media
+    outside a hidden subtree.
 
     ``as_read`` judges what a reader sees (``hides_content``). Without it
     only the ``hidden`` attribute hides: what a save may delete is judged by
@@ -388,7 +393,6 @@ class _VisibleContent(HTMLParser):
 
     def __init__(self, *, as_read: bool) -> None:
         super().__init__(convert_charrefs=True)
-        self.visible = False
         self._as_read = as_read
         self._open: list[bool] = []
 
@@ -406,7 +410,7 @@ class _VisibleContent(HTMLParser):
             if tag == "svg" or (
                 source and (attributes.get(source) or "").strip()
             ):
-                self.visible = True
+                raise _SomethingShows
         if tag not in VOID_ELEMENTS:
             self._open.append(
                 hides_content(tag, attributes) if self._as_read else hidden
@@ -425,7 +429,7 @@ class _VisibleContent(HTMLParser):
         # ``data`` is already decoded (``convert_charrefs``), so a space
         # written ``&#x20;`` or ``&nbsp;`` is whitespace here.
         if not self._hidden and data.strip():
-            self.visible = True
+            raise _SomethingShows
 
 
 def has_visible_content(html: str | None) -> bool:
@@ -448,9 +452,12 @@ def _has_content(html: str | None, *, as_read: bool) -> bool:
     if not html:
         return False
     parser = _VisibleContent(as_read=as_read)
-    parser.feed(html)
-    parser.close()
-    return parser.visible
+    try:
+        parser.feed(html)
+        parser.close()
+    except _SomethingShows:
+        return True
+    return False
 
 
 def sanitize_html(html: str) -> str:

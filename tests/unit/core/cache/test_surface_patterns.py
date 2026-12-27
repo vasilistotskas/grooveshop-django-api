@@ -28,6 +28,7 @@ from core.cache.surfaces import (
     nuxt_functions,
     nuxt_handlers,
     nuxt_handlers_matching,
+    nuxt_page,
     nuxt_routes,
 )
 
@@ -81,6 +82,66 @@ class TestPatternBuilders:
             assert regex.match(key), key
 
         assert not regex.match("cache:nitro:routes:_:index.a:host.b.json")
+
+
+def _purged(patterns, key: str) -> bool:
+    """Whether the purge endpoint takes ``key`` for one of ``patterns``
+    (``patternToMatcher``, ``server/api/admin/cache/purge.post.ts``)."""
+    return any(
+        re.match(
+            "^" + ".*".join(re.escape(part) for part in p.split("*")) + "$", key
+        )
+        for p in patterns
+    )
+
+
+#: Keys Nitro writes for the blog's pages, by the page they are.
+BLOG_KEYS = {
+    "list": "blog.h1:host.h2:xdeviceclass.h3.json",
+    "list in English": "enblog.h1:host.h2:xdeviceclass.h3.json",
+    "list, payload": "blog_payloadjson.h1:host.h2:xdeviceclass.h3.json",
+    "list in English, payload": "enblog_payloadjs.h1:host.h2.json",
+    "category": "blogcategory5kin.h1:host.h2.json",
+    "categories": "blogcategories.h1:host.h2.json",
+    "author": "blogauthor1.h1:host.h2.json",
+    "post 34": "blogpost34ti.h1:host.h2.json",
+    "post 34 in English": "enblogpost34ti.h1:host.h2.json",
+    "post 77": "blogpost77ti.h1:host.h2.json",
+}
+
+
+class TestAPostThatChanged:
+    def _taken(self, patterns) -> set[str]:
+        return {
+            name
+            for name, key in BLOG_KEYS.items()
+            if _purged(patterns, f"cache:nitro:routes:_:{key}")
+        }
+
+    def test_its_surface_takes_every_list_and_no_post(self):
+        assert self._taken(get_surface("blog_posts").nuxt_patterns) == {
+            "list",
+            "list in English",
+            "list, payload",
+            "list in English, payload",
+            "category",
+            "categories",
+            "author",
+        }
+
+    def test_a_posts_address_takes_it_in_every_language(self):
+        assert self._taken(nuxt_routes("/blog/post/34")) == {
+            "post 34",
+            "post 34 in English",
+        }
+
+    def test_one_page_is_not_the_pages_under_it(self):
+        assert self._taken(nuxt_page("/blog")) == {
+            "list",
+            "list in English",
+            "list, payload",
+            "list in English, payload",
+        }
 
 
 class TestSurfacesPurgeRenderedPages:

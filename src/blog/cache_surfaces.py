@@ -5,15 +5,55 @@ from __future__ import annotations
 
 from django.utils.translation import gettext_lazy as _
 
+from blog import page_purge
 from core.cache.registry import CacheSurface
 from core.cache.surfaces import (
     ACCOUNT_BOOKKEEPING_FIELDS,
     nuxt_functions,
     nuxt_handlers_matching,
+    nuxt_page,
     nuxt_routes,
 )
 
+DJANGO_ANSWERS = (
+    "*BlogPostViewSet_*",
+    "*BlogCategoryViewSet_*",
+    "*BlogTagViewSet_*",
+    "*BlogAuthorViewSet_*",
+)
+
+# ``cache:nitro:handlers:Blog*`` prefix-matches every Nuxt
+# blog handler (BlogPostViewSet, BlogPostDetailViewSet,
+# BlogPostComments, BlogCategoryViewSet, BlogCategoryDetail,
+# BlogCategoryPostsViewSet, BlogTagViewSet, BlogTagDetail,
+# BlogAuthorViewSet, BlogAuthorDetail, BlogCommentViewSet).
+# ``nuxt_handlers_matching("Blog")``, not ``nuxt_handlers("Blog")``: the
+# latter matched zero keys (see the helper docstrings).
+STOREFRONT_ANSWERS = nuxt_handlers_matching("Blog") + nuxt_functions(
+    "builderDataBlogPost",
+    "builderDataBlogCategory",
+    "builderDataSlug",
+)
+
 SURFACES = (
+    CacheSurface(
+        code=page_purge.QUEUE.surface,
+        label=_("Blog posts that changed"),
+        description=_(
+            "The lists of posts, and the pages of the posts that show a post"
+            " that changed. Purges itself when a post, its quiz or a comment"
+            " is saved."
+        ),
+        django_patterns=DJANGO_ANSWERS,
+        # Every page that lists posts; the posts' own pages are named one by
+        # one (``blog.page_purge``).
+        nuxt_patterns=STOREFRONT_ANSWERS
+        + nuxt_page("/blog")
+        + nuxt_routes("/blog/category", "/blog/categories", "/blog/author"),
+        pages=page_purge.QUEUE,
+        icon="article",
+        group="content",
+    ),
     CacheSurface(
         code="blog",
         label=_("Blog"),
@@ -21,29 +61,14 @@ SURFACES = (
             "Blog post list/detail, related posts, comments,"
             " categories, tags, and authors."
         ),
-        django_patterns=(
-            "*BlogPostViewSet_*",
-            "*BlogCategoryViewSet_*",
-            "*BlogTagViewSet_*",
-            "*BlogAuthorViewSet_*",
-        ),
-        # ``cache:nitro:handlers:Blog*`` prefix-matches every Nuxt
-        # blog handler (BlogPostViewSet, BlogPostDetailViewSet,
-        # BlogPostComments, BlogCategoryViewSet, BlogCategoryDetail,
-        # BlogCategoryPostsViewSet, BlogTagViewSet, BlogTagDetail,
-        # BlogAuthorViewSet, BlogAuthorDetail, BlogCommentViewSet).
-        # ``nuxt_handlers_matching("Blog")``, not ``nuxt_handlers("Blog")``: the
-        # latter matched zero keys (see the helper docstrings).
+        django_patterns=DJANGO_ANSWERS,
         # ``nuxt_routes("/blog")`` adds the rendered pages —
         # /blog, /blog/categories, /blog/category/**, /blog/post/**
         # are SWR-cached (600s).
-        nuxt_patterns=nuxt_handlers_matching("Blog")
-        + nuxt_functions(
-            "builderDataBlogPost",
-            "builderDataBlogCategory",
-            "builderDataSlug",
-        )
-        + nuxt_routes("/blog"),
+        nuxt_patterns=STOREFRONT_ANSWERS + nuxt_routes("/blog"),
+        # A save of a post, its quiz or its comments purges only the pages
+        # that show the post (``blog.page_purge``); their other writes, and
+        # every write to the rest, purge the whole blog.
         invalidated_by=(
             "blog.BlogPost",
             "blog.BlogPostTranslation",

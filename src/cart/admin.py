@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 from django import forms
+from django.conf import settings
 from django.contrib import admin, messages
 from django.db import transaction
 from django.db.models import (
@@ -40,7 +41,7 @@ from admin.filters import (
     AnnotatedRangeFilter,
     NumberRangeFilter,
 )
-from cart.limits import CartLineLimit, require_new_line
+from cart.limits import CartLineLimit, has_room
 from cart.managers.cart import abandoned_cutoff, abandoned_hours
 from cart.models import Cart, CartAttribution, CartItem
 from order.managers.order import awaiting_online_payment_q
@@ -416,13 +417,12 @@ class CartItemForm(forms.ModelForm):
             raise forms.ValidationError(
                 _("Cart not found"), code="cart_not_found"
             )
-        if self.instance.cart_id != cart.pk:
-            try:
-                require_new_line(cart)
-            except CartLineLimit as exc:
-                raise forms.ValidationError(
-                    exc.message, code=exc.default_code
-                ) from exc
+        if self.instance.cart_id != cart.pk and not has_room(cart):
+            raise forms.ValidationError(
+                _("A cart can hold up to %(limit)s different products."),
+                code=CartLineLimit.default_code,
+                params={"limit": settings.CART_MAX_LINES},
+            )
         return cart
 
 

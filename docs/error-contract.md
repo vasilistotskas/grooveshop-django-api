@@ -53,8 +53,8 @@ where the serializer nests:
   `ApiValidationError` or `ApiError`) or its own body.
 - `ErrorResponse` is `{detail, code}` only. `PaymentProviderError` also
   carries `error` (the provider call's result) on the four order actions
-  that call the payment provider. A cart line refusal also carries `limit`
-  (see below).
+  that call the payment provider, and `CartLineLimitError` `limit` on the two
+  that add products to a cart ([below](#cart-capacity)).
 - `tests/unit/core/api/test_error_schema.py` checks real 400, 401, 403, 404,
   409 and 429 bodies against what their operation documents (the `documented`
   fixture in `tests/conftest.py`), and `tests/response_contract.py` judges
@@ -128,9 +128,14 @@ Adding units of a product already there still follows the stock rules.
 Reading a cart and placing an order never check its size.
 
 Sign-in and `POST /cart/claim` keep the destination cart's lines and
-[merge what fits](order/creation-repeats.md). The cart in the response
-carries a translated `mergeWarning` if this request left products out,
-otherwise null. The claim's `merged` still says whether units were added
+[merge what fits](order/creation-repeats.md). `mergeWarning` of the cart is
+the translated message that some were left out. It is said once, by the first
+answer that shows the shopper the cart, whichever request joined the two:
+after a sign-in that is often the checkout's quote or the delivery's price,
+which answer with no cart. Until then `Cart.products_left_out` keeps it
+(`CartService.take_merge_warning`), also through another merge. Every other
+answer has null, and so has one to an `X-Cart-Token`, whose reader is the
+assistant. The claim's `merged` still says whether units were added
 to a cart that already held products.
 
 ## Responses a view builds itself

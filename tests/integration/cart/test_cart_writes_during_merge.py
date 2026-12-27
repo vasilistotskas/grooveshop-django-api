@@ -41,7 +41,7 @@ from order.models.item import OrderItem
 from order.payments.service import PaymentSettlementService
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
-from tests.utils.concurrency import in_thread
+from tests.utils.concurrency import in_thread, race
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -264,6 +264,35 @@ def test_an_add_waiting_for_a_merge_sees_the_last_place_taken(
     assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "cart_line_limit"
     assert _units() == {(own_cart.pk, product.pk): 2}
+
+
+def test_two_adds_at_once_do_not_both_take_the_last_place(settings, own_cart):
+    settings.CART_MAX_LINES = 1
+    products = iter(
+        ProductFactory.create_batch(
+            2, num_images=0, num_reviews=0, stock=10, active=True
+        )
+    )
+
+    def add() -> int:
+        return (
+            _as_owner(own_cart)
+            .post(
+                reverse("cart-item-list"),
+                {"product": next(products).pk, "quantity": 1},
+                format="json",
+            )
+            .status_code
+        )
+
+    answers, failures = race(add)
+
+    assert failures == []
+    assert sorted(answers) == [
+        status.HTTP_201_CREATED,
+        status.HTTP_400_BAD_REQUEST,
+    ]
+    assert own_cart.items.count() == 1
 
 
 def test_an_add_waits_for_the_merge_that_brings_the_product(

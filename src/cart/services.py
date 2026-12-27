@@ -167,7 +167,6 @@ class CartService:
         self.cart_items: list[CartItem] = []
         #: What :meth:`merge_carts` said of the guest cart X-Cart-Id named.
         self.header_cart_added = False
-        self.merge_warning: str | None = None
 
         self._extract_cart_info()
 
@@ -470,11 +469,11 @@ class CartService:
         # and ``StockReservations.reserve_cart_stock`` take the cart row first
         # too, so the rehoming of the holds below runs one at a time with
         # them, and cart rows are always taken lowest pk first.
-        list(
+        untold = dict(
             Cart.objects.select_for_update()
             .filter(pk__in=[source_cart.pk, target_cart.pk])
             .order_by("pk")
-            .values_list("pk", flat=True)
+            .values_list("pk", "products_left_out")
         )
         # Decide what each cart brings before repointing unpaid orders.
         # A later settlement must never take a product that did not fit.
@@ -491,13 +490,15 @@ class CartService:
         room = remaining_lines(len(target))
         new_products = [pk for pk in source if pk not in target]
         omitted = set(new_products[room:])
-        if omitted:
-            self.merge_warning = _(
-                "Some products were left out because your cart can hold "
-                "up to %(limit)s different products."
-            ) % {"limit": settings.CART_MAX_LINES}
-            for product_id in omitted:
-                del source[product_id]
+        for product_id in omitted:
+            del source[product_id]
+        if omitted or untold.get(source_cart.pk):
+            # Kept on the cart, not said by this request: the first one after
+            # a sign-in is often the checkout's quote or the delivery's price,
+            # which answer with no cart (``take_merge_warning``).
+            Cart.objects.filter(pk=target_cart.pk).update(
+                products_left_out=True
+            )
 
         # Before any line moves: whether the target already holds lines
         # is what decides which source the merged cart keeps. A guest
@@ -622,6 +623,32 @@ class CartService:
             repointed,
         )
         return bool(target) and bool(lines_moved or lines_raised)
+
+    def take_merge_warning(self, cart: Cart) -> str | None:
+        """What to tell the shopper whose *cart* did not take all of another
+        one (``merge_carts``), said once: by the first answer that shows them
+        the cart, whichever request joined the two.
+
+        *cart* is the row as this answer read it. A staff member's list of
+        carts tells nobody, and neither does the shopping assistant's read
+        with a cart token: the shopper would not see it.
+        """
+        if (
+            not cart.products_left_out
+            or self.token_cart is not None
+            or self.cart is None
+            or self.cart.pk != cart.pk
+        ):
+            return None
+        # Of two answers at once, one says it.
+        if not Cart.objects.filter(pk=cart.pk, products_left_out=True).update(
+            products_left_out=False
+        ):
+            return None
+        return _(
+            "Some products were left out because your cart can hold "
+            "up to %(limit)s different products."
+        ) % {"limit": settings.CART_MAX_LINES}
 
     @staticmethod
     def load_for_detail(cart: Cart) -> Cart:

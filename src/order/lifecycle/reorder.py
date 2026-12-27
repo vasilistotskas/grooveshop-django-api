@@ -30,6 +30,8 @@ class OrderReorder:
         `skipped_items` rather than rejecting the whole reorder. The cart
         line (existing quantity plus the reordered one) is capped at
         current stock; a shortfall is reported with reason ``partial``.
+        A cart with no room for one of the order's new products refuses the
+        whole reorder (``CartLineLimit``) and stays as it was.
 
         A reorder that fills an empty cart is the cart's first touch,
         recorded from ``attribution`` (the request's own signals: a

@@ -11,12 +11,12 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
 from cart.factories import CartFactory
-from cart.serializers.cart import MAX_RELEASE_RESERVATION_IDS
 from order.models import StockReservation
 from product.factories.product import ProductFactory
 from tests.utils import TestURLFixerMixin
@@ -63,7 +63,7 @@ class ReleaseReservationsValidationTest(TestURLFixerMixin, APITestCase):
         """
         response = self.client.post(
             self.url,
-            {"reservationIds": list(range(1, MAX_RELEASE_RESERVATION_IDS + 2))},
+            {"reservationIds": list(range(1, settings.CART_MAX_LINES + 2))},
             format="json",
         )
         assert response.status_code == 400, response.status_code
@@ -78,7 +78,7 @@ class ReleaseReservationsValidationTest(TestURLFixerMixin, APITestCase):
         """
         response = self.client.post(
             self.url,
-            {"reservationIds": list(range(1, MAX_RELEASE_RESERVATION_IDS + 1))},
+            {"reservationIds": list(range(1, settings.CART_MAX_LINES + 1))},
             format="json",
         )
         assert response.status_code == 200, response.status_code
@@ -87,7 +87,7 @@ class ReleaseReservationsValidationTest(TestURLFixerMixin, APITestCase):
         """A list of 101 valid integers is not "not a list of integers"."""
         response = self.client.post(
             self.url,
-            {"reservationIds": list(range(1, MAX_RELEASE_RESERVATION_IDS + 2))},
+            {"reservationIds": list(range(1, settings.CART_MAX_LINES + 2))},
             format="json",
         )
 

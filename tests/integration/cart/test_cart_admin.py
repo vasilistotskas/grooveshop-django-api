@@ -529,6 +529,48 @@ class TestCartItemAdmin:
         )
         assert not form.is_valid()
         assert form.errors.as_data()["cart"][0].code == "cart_line_limit"
+        # Staff read it, about a customer's cart.
+        assert form.errors["cart"] == [
+            "A cart can hold up to 2 different products."
+        ]
+
+    @pytest.mark.parametrize("room", [0, 1])
+    def test_a_line_moves_only_to_a_cart_with_room(
+        self, settings, cart_item_admin, admin_request, room
+    ):
+        settings.CART_MAX_LINES = 1 + room
+        full, line = (
+            CartItemFactory(
+                cart=Cart.objects.create(), product=ProductFactory()
+            )
+            for _ in range(2)
+        )
+        form = cart_item_admin.get_form(admin_request, line)(
+            data={
+                "cart": full.cart.pk,
+                "product": line.product.pk,
+                "quantity": line.quantity,
+            },
+            instance=line,
+        )
+
+        assert form.is_valid() is bool(room)
+
+    def test_a_line_of_a_full_cart_is_saved_in_it(
+        self, settings, cart_item_admin, admin_request
+    ):
+        settings.CART_MAX_LINES = 1
+        line = CartItemFactory(cart=Cart.objects.create())
+        form = cart_item_admin.get_form(admin_request, line)(
+            data={
+                "cart": line.cart.pk,
+                "product": line.product.pk,
+                "quantity": 1,
+            },
+            instance=line,
+        )
+
+        assert form.is_valid(), form.errors
 
     def test_cart_info_display(self, cart_item_admin):
         user = UserAccountFactory()

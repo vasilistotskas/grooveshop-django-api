@@ -8,6 +8,7 @@ from drf_spectacular.utils import (
 )
 
 from cart.agent_token import CART_TOKEN_PARAMETER
+from cart.serializers.cart import CartLineLimitErrorSerializer
 from cart.views.cart_schema import GUEST_CART_HEADERS
 from core.api.action_config import (
     ActionConfig,
@@ -212,13 +213,15 @@ serializers_config: SerializersConfig = {
     ),
     "reorder": ActionConfig(
         response=ReorderResponseSerializer,
+        responses={400: CartLineLimitErrorSerializer},
         operation_id="reorderOrder",
         summary=_("Reorder the items from a past order"),
         description=_(
             "Copy each item from a past order back into the authenticated "
             "user's active cart. Items whose products are inactive or out "
             "of stock are returned in skipped_items; quantities are capped "
-            "at current stock."
+            "at current stock. When the cart has no room for one of the "
+            "order's new products (``cart_line_limit``), nothing is added."
         ),
         tags=["Orders"],
     ),

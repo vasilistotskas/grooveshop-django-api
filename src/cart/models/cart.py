@@ -34,6 +34,16 @@ class Cart(TimeStampMixinModel, UUIDModel):
         verbose_name=_("User"),
     )
     last_activity = models.DateTimeField(_("Last Activity"), auto_now=True)
+    products_left_out = models.BooleanField(
+        _("Products left out"),
+        default=False,
+        db_default=False,
+        editable=False,
+        help_text=_(
+            "Another cart was added to this one and not all of its products "
+            "fit. The customer is told once, with the cart they see next."
+        ),
+    )
 
     objects: CartManager = CartManager()
     items: RelatedManager[CartItem]

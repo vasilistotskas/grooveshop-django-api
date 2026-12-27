@@ -16,7 +16,10 @@ from rest_framework.response import Response
 from cart.agent_token import CART_TOKEN_PARAMETER
 from cart.filters.item import CartItemFilter
 from cart.models import CartItem
-from cart.serializers.cart import CartItemMutationResponseSerializer
+from cart.serializers.cart import (
+    CartItemMutationResponseSerializer,
+    CartLineLimitErrorSerializer,
+)
 from cart.serializers.item import (
     CartItemCreateSerializer,
     CartItemSerializer,
@@ -64,10 +67,16 @@ serializers_config: SerializersConfig = {
     "create": ActionConfig(
         request=CartItemCreateSerializer,
         response=CartItemMutationResponseSerializer,
+        # The cart is full (``cart_line_limit``), beside what any 400 is.
+        responses={400: CartLineLimitErrorSerializer},
         operation_id="createCartItem",
         summary=_("Create a cart item"),
         description=_(
-            "Create a new cart item. Requires authentication. For guest users, include X-Cart-Id header to maintain cart session."
+            "Add a product to the cart, or more units of one it holds. For "
+            "guest users, include X-Cart-Id header to maintain cart session. "
+            "A cart takes a limited number of different products: a new one "
+            "beyond it is refused with 400 (``cart_line_limit``, ``limit`` "
+            "says how many). More units of a product already there are not."
         ),
         tags=["Cart Items"],
         parameters=CART_TOKEN_HEADERS,
@@ -254,7 +263,7 @@ class CartItemViewSet(BaseModelViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["cart"] = self.cart_service.cart
-        context["merge_warning"] = self.cart_service.merge_warning
+        context["cart_service"] = self.cart_service
         return context
 
     def list(self, request, *args, **kwargs):

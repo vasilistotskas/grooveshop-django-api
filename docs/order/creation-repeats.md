@@ -161,7 +161,7 @@ and says which file holds each § number used here.
     cart keeps all its products. New products join in source line ID order up to
     `CART_MAX_LINES`. Products left out contribute no units to
     `cart_snapshot.units_brought` and their stock holds are released.
-    The [cart response](../error-contract.md#cart-capacity) reports the omission.
+    The [next cart the shopper is shown](../error-contract.md#cart-capacity) says so, once.
     The merged cart
     keeps its own coupon unless that one would block its order, and only then,
     or with none, takes the other cart's if that one would not

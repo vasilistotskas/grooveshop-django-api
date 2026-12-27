@@ -241,6 +241,7 @@ RETURNING_PARCEL_OVERDUE_DAYS = int(
 # daily: an order delivered up to this many days earlier than its due day
 # is still reminded, so a run that did not happen costs nothing.
 REVIEW_REQUEST_CATCH_UP_DAYS = int(getenv("REVIEW_REQUEST_CATCH_UP_DAYS", "3"))
+
 # Distinct products, across all stores. Quantities are checked separately.
 CART_MAX_LINES = 100
 

@@ -1260,6 +1260,10 @@ msgstr "A campaign takes at most %(most)d blocks."
 msgid "A campaign your team wrote, sent to the subscribers of its topic."
 msgstr "A campaign your team wrote, sent to the subscribers of its topic."
 
+#, python-format
+msgid "A cart can hold up to %(limit)s different products."
+msgstr "A cart can hold up to %(limit)s different products."
+
 msgid "A category that was deleted"
 msgstr "A category that was deleted"
 
@@ -2274,6 +2278,9 @@ msgstr "Ad click ID type"
 msgid "Add a block"
 msgstr "Add a block"
 
+msgid "Add a product to the cart, or more units of one it holds. For guest users, include X-Cart-Id header to maintain cart session. A cart takes a limited number of different products: a new one beyond it is refused with 400 (``cart_line_limit``, ``limit`` says how many). More units of a product already there are not."
+msgstr "Add a product to the cart, or more units of one it holds. For guest users, include X-Cart-Id header to maintain cart session. A cart takes a limited number of different products: a new one beyond it is refused with 400 (``cart_line_limit``, ``limit`` says how many). More units of a product already there are not."
+
 msgid "Add an order's tracking number"
 msgstr "Add an order's tracking number"
 
@@ -2776,6 +2783,9 @@ msgstr "Another campaign is being sent. Wait until it ends, or pause it."
 
 msgid "Another campaign was still being sent"
 msgstr "Another campaign was still being sent"
+
+msgid "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
+msgstr "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
 
 msgid "Another courier"
 msgstr "Another courier"
@@ -5344,8 +5354,8 @@ msgstr "Copy"
 msgid "Copy all"
 msgstr "Copy all"
 
-msgid "Copy each item from a past order back into the authenticated user's active cart. Items whose products are inactive or out of stock are returned in skipped_items; quantities are capped at current stock."
-msgstr "Copy each item from a past order back into the authenticated user's active cart. Items whose products are inactive or out of stock are returned in skipped_items; quantities are capped at current stock."
+msgid "Copy each item from a past order back into the authenticated user's active cart. Items whose products are inactive or out of stock are returned in skipped_items; quantities are capped at current stock. When the cart has no room for one of the order's new products (``cart_line_limit``), nothing is added."
+msgstr "Copy each item from a past order back into the authenticated user's active cart. Items whose products are inactive or out of stock are returned in skipped_items; quantities are capped at current stock. When the cart has no room for one of the order's new products (``cart_line_limit``), nothing is added."
 
 msgid "Copying failed: the text is selected, copy it with Ctrl+C."
 msgstr "Copying failed: the text is selected, copy it with Ctrl+C."
@@ -5510,9 +5520,6 @@ msgstr "Create a hosted checkout session for an order"
 #, python-format
 msgid "Create a new %(name)s. Requires authentication."
 msgstr "Create a new %(name)s. Requires authentication."
-
-msgid "Create a new cart item. Requires authentication. For guest users, include X-Cart-Id header to maintain cart session."
-msgstr "Create a new cart item. Requires authentication. For guest users, include X-Cart-Id header to maintain cart session."
 
 msgid "Create a product tag"
 msgstr "Create a product tag"
@@ -8621,8 +8628,8 @@ msgstr "For %(count)d or more of its products"
 msgid "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
 msgstr "For 7 days you can undo the import from this page: what nobody changed since goes back, and sales stay counted. An earlier price that was shown crossed out beside a discount may not come back with it: it follows from the price history."
 
-msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
-msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is. The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
+msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
+msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -9864,6 +9871,9 @@ msgstr "How many days after delivery a customer gets one email asking them to re
 
 msgid "How many days before a gift card expires its holder gets one email about it. 0 sends none."
 msgstr "How many days before a gift card expires its holder gets one email about it. 0 sends none."
+
+msgid "How many different products a cart can hold."
+msgstr "How many different products a cart can hold."
 
 msgid "How many files one contact message can carry, from 1 to 20. More than that are refused."
 msgstr "How many files one contact message can carry, from 1 to 20. More than that are refused."
@@ -15666,6 +15676,9 @@ msgstr "Products assigned to this group. Add or remove members from each Product
 msgid "Products in these categories (subcategories included) are never counted or discounted by this promotion"
 msgstr "Products in these categories (subcategories included) are never counted or discounted by this promotion"
 
+msgid "Products left out"
+msgstr "Products left out"
+
 #, python-format
 msgid "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
 msgstr "Products marked without identifiers: %(updated)d. Skipped with a GTIN or MPN: %(skipped)d."
@@ -17499,6 +17512,9 @@ msgstr "SVG files containing script elements are not allowed for security reason
 msgid "SVG files with javascript: or data: URLs are not allowed for security reasons."
 msgstr "SVG files with javascript: or data: URLs are not allowed for security reasons."
 
+msgid "Said once, by the first answer with the cart after another cart was added to it (at sign-in, or by a claim) and not all of its products fit: the message to show the shopper, in the request's language. Null in every other answer, the next one included."
+msgstr "Said once, by the first answer with the cart after another cart was added to it (at sign-in, or by a claim) and not all of its products fit: the message to show the shopper, in the request's language. Null in every other answer, the next one included."
+
 msgctxt "purpose of movement"
 msgid "Sale"
 msgstr "Sale"
@@ -18901,6 +18917,9 @@ msgstr "Stable code for why the order was refused. Branch on this, never on ``de
 
 msgid "Stable error code. Branch on this, never on ``detail``, which is in the request's language."
 msgstr "Stable error code. Branch on this, never on ``detail``, which is in the request's language."
+
+msgid "Stable error code: ``cart_line_limit``."
+msgstr "Stable error code: ``cart_line_limit``."
 
 msgid "Stable error code: ``checkout_session_failed``."
 msgstr "Stable error code: ``checkout_session_failed``."
@@ -21225,6 +21244,9 @@ msgstr "The message in %(language)s is over 102 KB: Gmail cuts it there. Shorten
 
 msgid "The message that came with that code."
 msgstr "The message that came with that code."
+
+msgid "The message to show, in the request's language."
+msgstr "The message to show, in the request's language."
 
 msgid "The middle"
 msgstr "The middle"
@@ -25292,8 +25314,8 @@ msgstr "Whether this comment is a reply to another comment"
 msgid "Whether this country has any Region rows. Most of the full ISO 3166-1 seed doesn't — the storefront uses this to decide whether the address form's region field is shown at all for the selected country, rather than unconditionally requiring one."
 msgstr "Whether this country has any Region rows. Most of the full ISO 3166-1 seed doesn't — the storefront uses this to decide whether the address form's region field is shown at all for the selected country, rather than unconditionally requiring one."
 
-msgid "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when the stock left no room for more."
-msgstr "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when the stock left no room for more."
+msgid "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when neither the stock nor the number of different products a cart can hold left room for more; ``mergeWarning`` of the cart says when products were left out."
+msgstr "Whether this request added products of the link to a cart of the shopper's that held some already: a product of its own, or more of one. False when neither the stock nor the number of different products a cart can hold left room for more; ``mergeWarning`` of the cart says when products were left out."
 
 msgid "Whether this tenant's Viva credentials are live (demo otherwise). There is NO settings fallback: unset is read as demo, so a live merchant MUST set this explicitly or real payments are sent to the Viva demo environment."
 msgstr "Whether this tenant's Viva credentials are live (demo otherwise). There is NO settings fallback: unset is read as demo, so a live merchant MUST set this explicitly or real payments are sent to the Viva demo environment."
@@ -27340,6 +27362,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Create a hosted checkout session (Stripe or Viva Wallet). The customer will be redirected to the provider's checkout page to complete payment."
 #~ msgstr "Create a hosted checkout session (Stripe or Viva Wallet). The customer will be redirected to the provider's checkout page to complete payment."
+
+#~ msgid "Create a new cart item. Requires authentication. For guest users, include X-Cart-Id header to maintain cart session."
+#~ msgstr "Create a new cart item. Requires authentication. For guest users, include X-Cart-Id header to maintain cart session."
 
 #~ msgid "Create a payment intent for Stripe payments on an existing order"
 #~ msgstr "Create a payment intent for Stripe payments on an existing order"

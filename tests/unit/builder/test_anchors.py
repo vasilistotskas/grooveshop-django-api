@@ -704,6 +704,8 @@ class TestTheCatalogue:
             "account",
             "account-page",
             "cart",
+            "checkout",
+            "checkout-success",
             "blog-post",
             "content-page",
             "message",

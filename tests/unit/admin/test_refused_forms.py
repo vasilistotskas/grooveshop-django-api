@@ -24,8 +24,8 @@ from region.factories import RegionFactory
 from region.models import Region
 from shipping.models import ShippingProvider, ShippingZone
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-from tests.unit.admin.test_changelist_query_growth import _registered
 from tests.utils.admin_forms import browser_posts, submit_change_page
+from tests.utils.admin_rows import registered_models
 from tests.utils.store_settings import switch_every_feature_on
 from user.factories.account import UserAccountFactory
 
@@ -53,7 +53,7 @@ def _add_url(namespace, model) -> str:
 
 
 @pytest.mark.parametrize(
-    "model", _registered(), ids=lambda model: model._meta.label
+    "model", registered_models(), ids=lambda model: model._meta.label
 )
 def test_an_empty_new_record_of_the_store_is_answered(client, model):
     switch_every_feature_on()

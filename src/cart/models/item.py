@@ -73,9 +73,7 @@ class CartItem(TimeStampMixinModel, UUIDModel):
         ) % {
             "id": self.id,
             "cart": self.cart_id,
-            "product": self.product.safe_translation_getter(
-                "name", any_language=True
-            ),
+            "product": self.product,
             "quantity": self.quantity,
         }
 

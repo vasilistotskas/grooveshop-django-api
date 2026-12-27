@@ -503,7 +503,7 @@ class TestStockRestoreReachesSearchAndCaches:
 
         def run(restore):
             settings.DISABLE_CACHE = False
-            cache.delete(data_purge.KEY)
+            cache.delete(data_purge.QUEUE.key)
             back_in_stock = mock.Mock()
             product_back_in_stock.connect(
                 back_in_stock, weak=False, dispatch_uid="test-restore"
@@ -531,7 +531,7 @@ class TestStockRestoreReachesSearchAndCaches:
                     for pk in call.kwargs["kwargs"]["pks"]
                 ],
                 stale={call.args[0] for call in stale.call_args_list},
-                pages=sorted(cache.set_members(data_purge.KEY)),
+                pages=sorted(cache.set_members(data_purge.QUEUE.key)),
                 back_in_stock=back_in_stock,
             )
 

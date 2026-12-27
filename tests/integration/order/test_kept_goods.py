@@ -49,6 +49,7 @@ from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
 )
+from order.payments.overcharge import Overcharge
 from order.tasks.receipts import (
     INVOICE_EMAIL_SENT_FLAG,
     send_invoice_email,
@@ -491,16 +492,26 @@ class TestTheOrder:
             if now.invoice.invoice_number in mail.subject or mail.attachments
         ]
 
-    def test_paid_again_by_another_parcel_it_is_overcharged(self, closed):
-        customer_kept_the_goods(closed)
+    @pytest.mark.parametrize("loaded", ["since", "before the step"])
+    def test_paid_again_by_another_parcel_it_is_overcharged(
+        self, closed, loaded
+    ):
+        """As stored, whenever the caller read its order: a second payment of a
+        sale, and no more the money of an order that is for nothing."""
         order = _now(closed)
+        customer_kept_the_goods(closed)
+        if loaded == "since":
+            order = _now(closed)
 
-        assert (
-            OfflineSettlementService.settle_cod_payment(
-                order, amount=eur("124.00"), provider="x_cod", reference="B"
+        with patch.object(Overcharge, "_alert_overcharge") as alert:
+            assert (
+                OfflineSettlementService.settle_cod_payment(
+                    order, amount=eur("124.00"), provider="x_cod", reference="B"
+                )
+                is CashSettlement.SECOND
             )
-            is CashSettlement.SECOND
-        )
+
+        assert alert.call_count == 1
         assert _now(closed) in Order.objects.overcharged()
         assert _now(closed) not in Order.objects.refund_owed()
 

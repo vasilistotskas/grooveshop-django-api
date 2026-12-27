@@ -22,7 +22,8 @@ courier collected paid for the order, whichever parcel it came with.
 
 **A is followed to its end**, whatever becomes of the order. ACS's poll leaves
 finished orders alone, except those that follow another parcel: it asks about A
-until A ends, or until ACS has said nothing new of it for
+until A ends, or until ACS has said nothing new of it, neither an event nor a change
+of its summary (`AcsShipment.summary_changed_at`), for
 `RETURNED_PARCEL_WATCH_DAYS` (`watched_replaced_q`,
 `src/shipping_acs/tasks/tracking.py`). BOX NOW's poll never looked at the order.
 
@@ -51,7 +52,8 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - **Row 9, myDATA.** The return receipt (10.2) is about the movement the receipt
   declared, which was A's, so A's courier alone says whether it is owed. That
   the order was delivered or returned is said of B
-  ([§7.4](fiscal-return-receipts.md)).
+  ([§7.4](fiscal-return-receipts.md)), also when B has a shipment of its own
+  (rows 22 to 26).
 - **Stock.** The order took its goods off the stock once. With A lost, or kept by
   its customer, and B sent, two units left the store and one was counted: staff
   take the second off by hand, on the product.
@@ -101,6 +103,22 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - BOX NOW's proof is the delivery, so it counts also when staff pressed
   "Delivered" before BOX NOW reported it.
 
+### A and B both have a shipment
+
+A is the order's own parcel: of the courier its provider names, whose shipment the
+receipt was built from. The provider cannot change while a courier has a live voucher
+(`order.edit_rules`), so B beside it changes nothing. One function answers for the
+issuer and for the dashboard's list (`ShippingService.parcel_outcome`,
+`parcel_outcome_q`).
+
+| # | A | B, which the order follows | Return receipt (10.2) |
+|---|---|---|---|
+| 22 | delivered | back in the store | none |
+| 23 | back in the store | delivered | issued |
+| 24 | on its way | back in the store | none until A is back |
+| 25 | on its way back | delivered | none until A is back |
+| 26 | canceled | back in the store | issued: the goods left with B, under the same receipt |
+
 ### The order follows A, or no number
 
 | # | The order's number | A | Order | Payment |
@@ -128,7 +146,8 @@ Not of a canceled voucher: it says nothing of where the goods are.
 | 19 | any other number, written by hand | staff: no courier reports on it |
 
 Every row is a test in `tests/integration/shipping/test_replaced_parcel.py`,
-which names it; row 21 is `test_cash_of_another_order.py` beside it.
+which names it; row 21 is `test_cash_of_another_order.py` beside it, and rows 22 to 26
+`tests/integration/order/test_return_receipt_tracking.py`.
 
 `manage.py book_collected_cash` books the cash that releases before #1481
 dropped: what came after the close (row 12), and BOX NOW's for an order staff
@@ -138,8 +157,12 @@ booking it does: it pays the order, is owed back (row 12) or is a second payment
 `--apply` books them. It goes order by order: the parcels of one, their numbers and
 their proof are read under its locks, and the dry run judges all of them together by
 the rule that books them, so it lists what `--apply` does. A parcel of the demo store
-is not listed. An order that fails is left as it was, reported at the end, and keeps no
-other order or store from its turn. The customer gets no email or notification about
+is not listed. An error leaves its order as it was, is reported at the end, and keeps no
+other order or store from its turn. A refusal (row 21) is no error but the answer about
+one parcel: the cash of the order's other parcel is booked all the same. The customer
+paid it for this order whatever the number of the first turns out to be, its courier's
+own report would book it, and holding it back would hide from the store money that it
+has; once the number is settled, the next run books the rest. The customer gets no email or notification about
 the order; one that it completes gives its points like any completed order, and a new
 loyalty tier is told to the customer.
 

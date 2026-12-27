@@ -222,6 +222,7 @@ class AcsTracking:
                 if shipment.stale_alert_sent:
                     shipment.stale_alert_sent = False
                     update_fields.append("stale_alert_sent")
+            said_before = len(update_fields)
             if delivery_date and shipment.delivery_date != delivery_date:
                 shipment.delivery_date = delivery_date
                 update_fields.append("delivery_date")
@@ -242,6 +243,9 @@ class AcsTracking:
             if new_state != old_state:
                 shipment.shipment_state = new_state
                 update_fields.append("shipment_state")
+            if len(update_fields) > said_before:
+                shipment.summary_changed_at = now
+                update_fields.append("summary_changed_at")
 
             shipment.save(update_fields=update_fields)
 

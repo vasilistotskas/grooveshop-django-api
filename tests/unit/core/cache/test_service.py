@@ -6,7 +6,6 @@ import pytest
 
 from core.cache.registry import (
     CacheSurface,
-    DocumentQueue,
     _reset_for_tests,
     register_surface,
 )
@@ -298,9 +297,7 @@ class TestThePagesGoLast:
                     label=code,
                     description="",
                     builder_documents=(
-                        DocumentQueue(claim=list, settle=lambda batch: None)
-                        if documents
-                        else None
+                        MagicMock(claim=list) if documents else None
                     ),
                 )
             )

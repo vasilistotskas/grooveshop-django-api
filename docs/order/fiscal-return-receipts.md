@@ -61,7 +61,9 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
   ([§5.6](replaced-parcel.md)): that it was delivered or returned is of the parcel
   staff sent in its place. The receipt declared the movement of the first, whose
   carrier alone decides, and the ACS poll follows it for that
-  (`watched_replaced_q`).
+  (`watched_replaced_q`). When the other one is of the store's second carrier, the
+  first is still the parcel of the carrier the order's provider names
+  (`ShippingService.parcel_outcome`; [§5.6](replaced-parcel.md), rows 22 to 26).
 - **RETURNED does not mean the parcel is back.** BOX NOW's `expired` makes the
   order RETURNED when nobody collected it in time. The receipt waits for
   `returned`, by webhook or by the poll, which asks about an expired parcel

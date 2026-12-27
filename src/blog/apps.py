@@ -13,4 +13,9 @@ class BlogConfig(AppConfig):
     verbose_name = _("Blog")
 
     def ready(self):
-        from . import signals  # noqa: F401  — register receivers
+        from . import (
+            page_purge,
+            signals,  # noqa: F401  — register receivers
+        )
+
+        page_purge.connect()

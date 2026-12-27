@@ -14,6 +14,7 @@ from unittest.mock import MagicMock
 
 import pytest
 from django.core.management import call_command
+from django.db.models import F
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
@@ -31,9 +32,9 @@ from order.refunds.service import RefundService
 from order.signals import order_paid, order_parcel_returned
 from shipping.enum import ParcelOutcome
 from shipping.followed_parcel import (
-    follows_another_parcel,
     follows_another_parcel_q,
     order_follows,
+    own_parcel_replaced_q,
 )
 from shipping.parcel_reports import (
     CASH_AFTER_CLOSE,
@@ -256,9 +257,41 @@ class TestItsCourierIsAskedUntilItEnds:
         for said, asked in ((days - 1, True), (days + 1, False)):
             when = timezone.now() - timedelta(days=said)
             AcsShipment.objects.update(
-                last_event_at=when if what else None, created_at=when
+                last_event_at=when if what else None,
+                summary_changed_at=when if what else None,
+                created_at=when,
             )
             assert parcel.is_asked_about() is asked
+
+    def test_what_its_summary_says_is_news_without_an_event(
+        self, parcel_of, settings
+    ):
+        """It turned around on day 59, and ACS listed no new event for it."""
+        parcel = parcel_of("acs", DELIVERED, cash=False)
+        parcel.reports("on_its_way")
+        event = timezone.now() - timedelta(
+            days=settings.RETURNED_PARCEL_WATCH_DAYS - 1
+        )
+
+        def a_day_later():
+            AcsShipment.objects.update(
+                created_at=F("created_at") - timedelta(days=2),
+                summary_changed_at=F("summary_changed_at") - timedelta(days=2),
+            )
+
+        AcsShipment.objects.update(
+            created_at=event, last_event_at=event, summary_changed_at=event
+        )
+        parcel.reports("coming_back")
+        assert parcel.row.last_event_at == event
+        a_day_later()
+        AcsShipment.objects.update(last_event_at=event - timedelta(days=2))
+        assert parcel.is_asked_about()
+
+        said = parcel.row.summary_changed_at
+        parcel.reports("coming_back")
+
+        assert parcel.row.summary_changed_at == said
 
     @pytest.mark.parametrize("status", OVER)
     def test_not_one_its_finished_order_follows(self, parcel_of, status):
@@ -523,21 +556,18 @@ class TestWhileTheOrderFollowsIt:
         parcel = parcel_of(carrier, SHIPPED)
         if number != "another":
             self._follow(parcel, number)
-        order = Order.objects.get(pk=parcel.order.pk)
         another = number == "another"
 
         assert order_follows(parcel.row) is not another
-        assert follows_another_parcel(order) is another
-        assert (
-            Order.objects.filter(follows_another_parcel_q()).exists() is another
-        )
+        for rule in (follows_another_parcel_q(), own_parcel_replaced_q()):
+            assert Order.objects.filter(rule).exists() is another
 
     def test_a_canceled_voucher_is_no_parcel_of_the_order(self, parcel_of):
-        parcel = parcel_of("acs", SHIPPED)
+        parcel_of("acs", SHIPPED)
         AcsShipment.objects.update(shipment_state=AcsShipmentState.CANCELED)
 
-        assert not follows_another_parcel(Order.objects.get(pk=parcel.order.pk))
-        assert not Order.objects.filter(follows_another_parcel_q()).exists()
+        for rule in (follows_another_parcel_q(), own_parcel_replaced_q()):
+            assert not Order.objects.filter(rule).exists()
 
 
 class TestItsNumberIsWrittenAgain:

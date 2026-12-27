@@ -134,7 +134,7 @@ staff_email(
     title=_("Payment received for a closed order"),
     description=_(
         "Tells the store's staff that a payment arrived for an order that "
-        "had already closed: refund it, or put the sale back when a courier "
+        "had already closed: it goes back to the customer, unless a courier "
         "collected it and the customer kept the goods."
     ),
     templates=f"{OPS_TEMPLATE_DIR}/payment_after_cancel",

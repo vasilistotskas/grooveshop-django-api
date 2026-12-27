@@ -198,6 +198,71 @@ class TestTheRefund:
         ).exists()
 
 
+class TestTheFlagIsReadUnderTheLock:
+    """Whoever books may have loaded the order before another payment or
+    refund moved its flag."""
+
+    def test_a_refund_loaded_before_the_cash_clears_it(self):
+        with mydata_enabled(), FakeAade():
+            order = _order()
+            registered_receipt_of(order)
+            OrderLifecycleService.update_order_status(
+                order, OrderStatus.RETURNED
+            )
+            early = Order.objects.get(pk=order.pk)
+            _collected(order)
+
+            RefundService.refund_order(early, repayment_reference="TRX-1")
+
+            assert _stands(order) == (PaymentStatus.REFUNDED, False, False)
+
+    def test_cash_loaded_before_a_refund_sets_it(self, closed):
+        early = Order.objects.get(pk=closed.pk)
+        assert early.overcharged_at is not None
+        _refund(closed, "TRX-1")
+        assert _stands(closed) == (PaymentStatus.REFUNDED, False, False)
+
+        OfflineSettlementService.settle_cod_payment(
+            early,
+            amount=eur("5.00"),
+            provider="boxnow_cod",
+            reference="9900000002",
+        )
+
+        assert _stands(closed)[1:] == (True, False)
+
+
+class TestTheLastCent:
+    def test_of_a_closed_order_is_owed_and_goes_back(self, closed):
+        _refund(closed, "TRX-1", "123.99")
+        assert _stands(closed) == (
+            PaymentStatus.PARTIALLY_REFUNDED,
+            True,
+            False,
+        )
+
+        _refund(closed, "TRX-2")
+
+        assert _stands(closed) == (PaymentStatus.REFUNDED, False, False)
+        create_pending_credits(closed.pk)
+        assert [c.total.amount for c in credits_of(closed)] == [TOTAL]
+
+    @pytest.mark.parametrize(
+        ("more", "over"), [("0.01", False), ("0.02", True)]
+    )
+    def test_of_a_sale_is_rounding(self, more, over):
+        order = _order()
+
+        OfflineSettlementService.settle_cod_payment(
+            order,
+            amount=order.amount_due + eur(more),
+            provider="acs_cod",
+            reference="9900000001",
+        )
+
+        assert _stands(order) == (PaymentStatus.COMPLETED, False, over)
+
+
 class TestWhatAnOrderIsFor:
     def test_a_refund_before_the_close_was_of_a_sale(self):
         """Only money the order holds from the close on is owed for nothing:

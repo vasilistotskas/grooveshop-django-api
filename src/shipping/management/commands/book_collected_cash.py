@@ -9,7 +9,8 @@ Each is booked as it would be now (``shipping.parcel_reports.
 record_collected_cash``), and its line says what that means for its order: the
 cash pays it, is owed back, or is a second payment. Staff get the note and the
 alert of the last two. Cash the ledger holds for another order is not booked,
-and the run ends as failed. An order that was paid with no collection on its
+and the run ends as failed; the order's other parcel is booked all the same, as
+its courier's own report would. An order that was paid with no collection on its
 ledger is left alone.
 
 The run goes order by order. The parcels of one, their numbers and their proof
@@ -126,8 +127,9 @@ class Command(TenantCommandMixin, BaseCommand):
     def _settle(
         order_id: int, *, apply_changes: bool
     ) -> list[tuple[str, CashSettlement]]:
-        """Each unbooked collection of the order and what booking it does, all
-        of them booked, or none when one fails."""
+        """Each unbooked collection of the order and what booking it does. An
+        error undoes them all; one that is refused (``ANOTHER_ORDERS``) is an
+        answer about that parcel, and the others stand."""
         # ``FOR UPDATE`` first, as every settlement takes it: the lock an admin
         # save takes is weaker, and raising it later can deadlock.
         order = Order.objects.select_for_update().get(pk=order_id)

@@ -177,9 +177,6 @@ class OfflineSettlementService:
             .only("payment_status", "closed_unpaid_at", "sale_restored_at")
             .get(pk=order.pk)
         )
-        # What the ledger judges the money by (``had_closed_unpaid``).
-        order.closed_unpaid_at = locked.closed_unpaid_at
-        order.sale_restored_at = locked.sale_restored_at
         [settlement] = cls.cash_settlements(
             locked, [CollectedCash(amount, provider, reference)]
         )

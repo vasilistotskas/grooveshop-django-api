@@ -1338,8 +1338,8 @@ msgstr "A coupon it shows can no longer be used"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "A coupon promotion needs an active code before it is switched on."
 
-msgid "A courier collected this money, so the customer may have kept the goods. If they did, press “The customer kept the goods” on the order's page: the sale is put back, with its receipt. If the goods came back to you, refund the money from there. The order's history says more."
-msgstr "A courier collected this money, so the customer may have kept the goods. If they did, press “The customer kept the goods” on the order's page: the sale is put back, with its receipt. If the goods came back to you, refund the money from there. The order's history says more."
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 
 #, python-format
 msgid "A credit document of this order's receipt is not registered in myDATA yet, so the receipt still stands there, and a new one would stand beside it. Press “%(action)s”, correct what myDATA refuses, and try again."
@@ -3675,6 +3675,9 @@ msgstr "Blog post list"
 
 msgid "Blog post list/detail, related posts, comments, categories, tags, and authors."
 msgstr "Blog post list/detail, related posts, comments, categories, tags, and authors."
+
+msgid "Blog posts that changed"
+msgstr "Blog posts that changed"
 
 msgid "Body"
 msgstr "Body"
@@ -19604,6 +19607,9 @@ msgstr "Suggestions in the cart panel"
 msgid "Summary"
 msgstr "Summary"
 
+msgid "Summary changed at"
+msgstr "Summary changed at"
+
 msgid "Super Users"
 msgstr "Super Users"
 
@@ -19900,8 +19906,8 @@ msgstr "Tells the store's staff that a dispute closed against it."
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 
-msgid "Tells the store's staff that a payment arrived for an order that had already closed: refund it, or put the sale back when a courier collected it and the customer kept the goods."
-msgstr "Tells the store's staff that a payment arrived for an order that had already closed: refund it, or put the sale back when a courier collected it and the customer kept the goods."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Tells the store's staff that a payment was disputed."
@@ -21348,6 +21354,9 @@ msgstr "The list of the store's redirects that the storefront keeps. Purges itse
 
 msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
+
+msgid "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
+msgstr "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
 
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
@@ -25281,6 +25290,9 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
+
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "When ACS's tracking summary last said something new of the parcel, with or without a new event."
 
 msgid "When YouTube last answered about the video."
 msgstr "When YouTube last answered about the video."

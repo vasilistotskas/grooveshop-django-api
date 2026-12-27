@@ -304,6 +304,10 @@ def _make_receiver(
             and not _is_significant(sender, kwargs.get("instance"))
         ):
             return
+        if "created" in kwargs and _names_its_pages(
+            code, sender, kwargs["instance"]
+        ):
+            return
         if shared:
             _mark_stale_everywhere(code)
         else:
@@ -342,6 +346,30 @@ def _is_significant(sender, instance) -> bool:
     return instance is not None and any(
         predicate(instance) for predicate in _significant_saves.get(label, ())
     )
+
+
+# Saves whose reach an app knows: ``(surface, label) -> queue(instance)``.
+_exact_saves: dict[tuple[str, str], Callable[[Any], bool]] = {}
+
+
+def register_exact_save(
+    code: str, label: str, queue_pages: Callable[[Any], bool]
+) -> None:
+    """Let the app of ``label`` (``"app.Model"``) answer a save of it by
+    queueing exactly the pages it shows on, where surface ``code`` would purge
+    every page it covers.
+
+    ``queue_pages(instance)`` says whether it did; ``False`` leaves the save to
+    the whole surface. So does every write no save reports, a delete and
+    anything :func:`mark_model_stale` stands for: what nobody named is purged
+    whole."""
+    _exact_saves[code, label] = queue_pages
+
+
+def _names_its_pages(code: str, sender, instance) -> bool:
+    label = getattr(getattr(sender, "_meta", None), "label", None)
+    queue_pages = _exact_saves.get((code, label))
+    return queue_pages is not None and queue_pages(instance)
 
 
 def _in_public_schema() -> bool:

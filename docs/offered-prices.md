@@ -310,11 +310,8 @@ it: a promotion's save, window or limit (`promotions`), the product's save (`pro
 and the category tree, which says what an offer on a category covers (`categories`).
 
 **A reader that locks no product reads the periods first, then both records in one
-statement** (`lowest_offer_now`, `preview_plans`; `_stored_spells`). A run writes both in one
-transaction, so what one that ends in between recorded is in what is read, whole.
-The preview of a catalogue file has read the products' own reductions before that: with a
-run in between its earlier price can be too low until it is opened again. Staff alone see
-it, and it stores nothing.
+statement** (`lowest_offer_now`, `preview_plans`; `_stored_spells`): a run writes both in one
+transaction. (A file's preview, for staff alone, can miss one for a moment.)
 
 **Which products a promotion touches is read by index**
 (`promotion.offers.scope_product_ids`): the ones it names through its own table

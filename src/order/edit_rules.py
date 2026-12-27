@@ -34,6 +34,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 lazy from django_stubs_ext import StrOrPromise
 
@@ -152,13 +153,22 @@ def tracking_refusal(
     Not the number of a voucher that was canceled: no parcel travels under it.
     And, while a voucher keeps others off (:func:`voucher_keeping_its_number`),
     none but that voucher's own. A request has no number yet, so nothing may be
-    written, only cleared.
+    written, only cleared. A voucher past canceling lets another number take
+    its place, never none: the courier has a parcel of the order.
 
     Judged for an order the caller holds locked: a request is claimed under
     the same lock, so one of the two always sees the other."""
     if ShippingService.is_canceled_number(order, number, courier):
         return TrackingRefusal(CANCELED_VOUCHER_NUMBER, CANCELED_NUMBER)
     keeping = voucher_keeping_its_number(order)
+    if keeping is None and not number:
+        live = next(iter(ShippingService.live_vouchers(order)), None)
+        if live is None:
+            return None
+        return TrackingRefusal(
+            ORDER_HAS_VOUCHER,
+            format_lazy(NUMBER_MISSING, number=live.voucher.number),
+        )
     if keeping is None or (
         number == keeping.voucher.number
         and (
@@ -322,6 +332,10 @@ HAS_VOUCHER: dict[VoucherState, StrOrPromise] = {
         "courier shipment."
     ),
 }
+NUMBER_MISSING = _(
+    "The courier has voucher {number} for this order. Write its number, or the "
+    "number of the parcel you send in its place."
+)
 PICKUP_POINT_ADDRESS_LOCKED = _(
     "A pickup-point order is delivered to its point's address, which can't "
     "be changed."

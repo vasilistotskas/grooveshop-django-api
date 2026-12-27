@@ -157,6 +157,9 @@ class ShipOrderForm(NextStepForm):
             *couriers,
             (ANOTHER_COURIER, _("Another courier")),
         ]
+        if self.live is not None:
+            # Its courier has a parcel of the order, so one number is due.
+            self.fields["tracking_number"].help_text = ""
         number, recorded = (
             self.order.tracking_number,
             self.order.shipping_carrier,
@@ -245,7 +248,12 @@ class ShipOrderForm(NextStepForm):
 
     def clean(self):
         cleaned = super().clean()
-        if "courier" not in self.fields:
+        # An answer about the order as it was (a voucher put on a pickup list
+        # since) is not judged by what is asked now: it changes nothing, and
+        # says so (``OrderNextStepMixin._move_on``).
+        if "courier" not in self.fields or self.cleaned_data.get(
+            "shown"
+        ) != self.state_of(self.order):
             return cleaned
         courier = self.cleaned_data.get("courier", "")
         if courier == ANOTHER_COURIER:

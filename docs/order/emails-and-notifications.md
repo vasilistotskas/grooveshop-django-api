@@ -301,7 +301,7 @@ Three call paths chain `update_order_status` calls back-to-back.
 Without suppression the customer would see two near-identical
 emails / toasts within ms:
 
-1. Carrier `_apply_order_status_transition` → DELIVERED →
+1. `shipping.parcel_reports.move_order` → DELIVERED →
    `maybe_advance_to_completed(silent_for_customer=True)` → COMPLETED.
 2. `handle_payment_succeeded` → PENDING → PROCESSING (then the
    confirmation, `OrderLifecycleService.confirm`, covers the same ground).

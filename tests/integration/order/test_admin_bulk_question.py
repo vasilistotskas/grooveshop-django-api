@@ -14,7 +14,7 @@ from django.utils import timezone, translation
 from djmoney.money import Money
 
 from order.admin import bulk_question
-from order.admin.bulk_question import CONFIRMED, as_shown
+from order.admin.bulk_question import CONFIRMED, NAMED, as_shown
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
@@ -22,8 +22,10 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.signals import order_canceled
 from pay_way.factories import PayWayFactory
+from shipping.models import ShippingProvider
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.viva import FakeVivaApi
+from tests.utils.voucher_states import order_with_voucher
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -86,10 +88,11 @@ def _paid_by_card():
     return order
 
 
-def _run(client, action, *orders, confirmed=False, query=""):
+def _run(client, action, *orders, confirmed=False, query="", told=()):
     data = {"action": action, "_selected_action": [o.pk for o in orders]}
     if confirmed:
         data[CONFIRMED] = [as_shown(o) for o in orders]
+        data[NAMED] = list(told)
     else:
         data["index"] = "0"
     return client.post(reverse(LIST) + query, data)
@@ -318,6 +321,68 @@ def test_a_return_says_that_the_money_stays(client):
     assert [gets for _order, _shown, gets in page.context["changes"]] == [
         ["€21.10 of theirs stays with you until you refund it."]
     ]
+
+
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_return_names_the_parcel_its_courier_delivered(client, carrier):
+    """The order follows another one, which its customer refused: they have
+    the goods all the same."""
+    order = order_with_voucher(carrier, "live", status=OrderStatus.DELIVERED)
+    shipment = getattr(order, f"{carrier}_shipment")
+    field = {"acs": "shipment_state", "boxnow": "parcel_state"}[carrier]
+    number = {"acs": "voucher_no", "boxnow": "parcel_id"}[carrier]
+    Order.objects.filter(pk=order.pk).update(
+        tracking_number="EL-B", shipping_carrier="ELTA"
+    )
+
+    page = _run(client, "mark_as_returned", order)
+    assert [gets for _order, _shown, gets in page.context["changes"]] == [[]]
+
+    type(shipment).objects.filter(pk=shipment.pk).update(**{field: "delivered"})
+    page = _run(client, "mark_as_returned", order)
+
+    name = ShippingProvider.objects.get(code=carrier).name
+    assert [gets for _order, _shown, gets in page.context["changes"]] == [
+        [
+            (
+                f"{name} delivered parcel {getattr(shipment, number)}. If the "
+                "customer kept it, do not mark the order as returned: that takes "
+                "the sale back."
+            )
+        ]
+    ]
+
+
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_parcel_delivered_after_the_page_stops_the_return(client, carrier):
+    """Its delivery moves neither the order nor its payment, and it would have
+    changed the answer. Asked again, with the parcel named, the answer
+    counts."""
+    order = order_with_voucher(carrier, "live", status=OrderStatus.DELIVERED)
+    shipment = getattr(order, f"{carrier}_shipment")
+    Order.objects.filter(pk=order.pk).update(
+        tracking_number="EL-B", shipping_carrier="ELTA"
+    )
+    order.refresh_from_db()
+    assert _run(client, "mark_as_returned", order).context["told"] == []
+    field = {"acs": "shipment_state", "boxnow": "parcel_state"}[carrier]
+    type(shipment).objects.filter(pk=shipment.pk).update(**{field: "delivered"})
+
+    answer = _run(client, "mark_as_returned", order, confirmed=True)
+
+    [said] = [str(m) for m in get_messages(answer.wsgi_request)]
+    assert said.startswith(f"Order {order.pk} skipped: ")
+    assert "If the customer kept it, do not mark the order as returned" in said
+    assert _statuses(order) == [OrderStatus.DELIVERED]
+
+    page = _run(client, "mark_as_returned", order)
+    html = unescape(page.content.decode())
+    [told] = page.context["told"]
+    assert f'name="{NAMED}" value="{told}"' in html
+
+    _run(client, "mark_as_returned", order, confirmed=True, told=[told])
+
+    assert _statuses(order) == [OrderStatus.RETURNED]
 
 
 def test_an_order_whose_money_is_still_held_is_not_closed_as_refunded(client):

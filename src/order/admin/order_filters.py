@@ -107,20 +107,22 @@ class PaymentReviewFilter(DropdownFilter):
 
 
 class RefundOwedFilter(DropdownFilter):
-    """Cancelled orders whose payment was not (fully) returned.
+    """Closed orders that still hold the customer's money
+    (``OrderQuerySet.refund_owed``).
 
     A cancel refunds a paid order through its provider, and a refund the
     provider refuses leaves the order cancelled with its payment still
     COMPLETED (``RefundService.refund_order`` records why in the order's
     history); a cancelled order refunded only in part still owes the
-    rest. This is the worklist for refunding those by hand.
+    rest, and one that closed unpaid owes what came later. This is the
+    worklist for refunding those by hand.
     """
 
     title = _("Refund")
     parameter_name = "refund_owed"
 
     def lookups(self, request, model_admin):
-        return [("yes", _("Cancelled but still paid"))]
+        return [("yes", _("Closed but still paid"))]
 
     def queryset(self, request, queryset):
         if self.value() == "yes":

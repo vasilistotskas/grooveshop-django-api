@@ -15,14 +15,15 @@ asked about (``only_as_given``).
 An answer is about what the page said. It carries each order as the page
 showed it, and one whose status or payment has moved since is named and left
 as it is, also when the change could still apply to it: a customer who was to
-get nothing back may have paid meanwhile. An order that waits for its voucher
-is shipped only if the page named its request (:func:`unnamed_request`), which
-is judged under the order's lock.
+get nothing back may have paid meanwhile. What moves neither of the two and
+would still change the answer (``Question.tells``: a voucher's request, a parcel
+its courier delivered) is judged again under the order's lock: the change goes on
+only if the page told of it (:func:`untold`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from django.contrib import admin
@@ -42,11 +43,13 @@ from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger, is_cash_collection
 from order.payments.stored_value import StoredValues
+from shipping.services import ShippingService
 
 #: Posted once per order the page said would change, as :func:`as_shown`.
 CONFIRMED = "_confirmed"
 
-#: Posted once per order the page said something of, by its number.
+#: Posted once for each thing the page told of an order (``Question.tells``),
+#: by the order's number and the thing's name.
 NAMED = "_named"
 
 #: How many orders one question is about: a page nobody reads asks nothing,
@@ -72,8 +75,11 @@ class Question:
     stays: Callable[[Order], StrOrPromise | None]
     #: What this order's customer gets besides, or what staff should know.
     gets: Callable[[Order], Sequence[StrOrPromise]]
-    #: Whether *gets* is the whole reason to ask: with nothing to say of any
-    #: order, the change runs without the question.
+    #: What the change must not go on without telling, by a name of its own:
+    #: it can come up after the page was read (:func:`untold`).
+    tells: Callable[[Order], Mapping[str, StrOrPromise]] = lambda order: {}
+    #: Whether what the page has to say of an order is the whole reason to
+    #: ask: with nothing to say of any, the change runs without the question.
     only_if_it_gets: bool = False
 
 
@@ -178,6 +184,25 @@ def _money_still_held(order: Order) -> list[str]:
     ]
 
 
+def _delivered_parcels(order: Order) -> dict[str, str]:
+    """The parcels their courier delivered, whatever number the order follows
+    now."""
+    return {
+        f"{carrier} {number}": _(
+            "%(carrier)s delivered parcel %(number)s. If the customer kept "
+            "it, do not mark the order as returned: that takes the sale back."
+        )
+        % {"carrier": carrier, "number": number}
+        for carrier, number in ShippingService.delivered_parcels(order)
+    }
+
+
+def _request_it_ends(order: Order) -> dict[str, StrOrPromise]:
+    """The voucher still to be requested, which shipping the order ends."""
+    dropped = dropped_request(order)
+    return {"request": dropped[0]} if dropped else {}
+
+
 CANCEL = Question(
     action="mark_as_canceled",
     title=gettext_lazy("Cancel these orders?"),
@@ -207,6 +232,7 @@ RETURN = Question(
     ),
     stays=_stays_unreturned,
     gets=_money_still_held,
+    tells=_delivered_parcels,
 )
 REFUND = Question(
     action="mark_as_refunded",
@@ -239,7 +265,8 @@ SHIP = Question(
         "count",
     ),
     stays=_stays_unshipped,
-    gets=dropped_request,
+    gets=lambda order: [],
+    tells=_request_it_ends,
     only_if_it_gets=True,
 )
 
@@ -257,7 +284,7 @@ def ask_first(
     if CONFIRMED in request.POST:
         return _still_as_shown(model_admin, request, queryset)
     if question.only_if_it_gets and not any(
-        question.gets(order) for order in queryset
+        question.tells(order) or question.gets(order) for order in queryset
     ):
         return list(queryset)
     if queryset.count() > MOST_ORDERS:
@@ -268,12 +295,20 @@ def ask_first(
             level="warning",
         )
         return []
-    changes, stays = [], []
+    changes, stays, told = [], [], []
     for order in queryset:
         if why := question.stays(order):
             stays.append((order, why))
         else:
-            changes.append((order, as_shown(order), question.gets(order)))
+            tells = question.tells(order)
+            told += [_named(order, name) for name in tells]
+            changes.append(
+                (
+                    order,
+                    as_shown(order),
+                    [*tells.values(), *question.gets(order)],
+                )
+            )
     if not changes:
         for order, why in stays:
             model_admin.message_user(
@@ -298,18 +333,31 @@ def ask_first(
             "back": request.get_full_path(),
             "confirmed": CONFIRMED,
             "named": NAMED,
+            "told": told,
             "checkbox": ACTION_CHECKBOX_NAME,
         },
     )
 
 
-def unnamed_request(request: HttpRequest, order: Order) -> StrOrPromise | None:
-    """The voucher request that shipping *order*, which the caller holds
-    locked, would end and staff were not told of, or ``None``: one made since
-    the page they answered, or since the list was found to have none to name."""
-    if str(order.pk) in request.POST.getlist(NAMED):
-        return None
-    return next(iter(dropped_request(order)), None)
+def _named(order: Order, name: str) -> str:
+    return f"{order.pk}:{name}"
+
+
+def untold(
+    request: HttpRequest, order: Order, question: Question
+) -> StrOrPromise | None:
+    """What *question* has to tell of *order*, which the caller holds locked,
+    and staff did not read, or ``None``: it came up since the page they
+    answered, or since the list was found to have nothing to tell."""
+    told = request.POST.getlist(NAMED)
+    return next(
+        (
+            sentence
+            for name, sentence in question.tells(order).items()
+            if _named(order, name) not in told
+        ),
+        None,
+    )
 
 
 def _still_as_shown(

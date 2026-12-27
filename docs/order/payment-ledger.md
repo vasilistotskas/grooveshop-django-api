@@ -36,9 +36,9 @@ writer: a delivery repeated by the provider records nothing the second time
 (`record_*` return `created=False`). Writers (all under the order row lock):
 `PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
 `viva_settlement.handle_payment_created` (CHARGE); `OfflineSettlementService.settle_cod_payment`, reached
-from `AcsCod._mark_cod_order_paid_if_pending` and
-`BoxNowTracking._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
-the same atomic step as the payment status, [§4.4](payments.md));
+from both carriers through `shipping.parcel_reports.record_collected_cash`
+(COD_COLLECTION, written in the same atomic step as the payment status,
+[§4.4](payments.md));
 `RefundService.refund_order`, `handle_stripe_refund_made`,
 `_handle_reversal_created` (REFUND, booked by `RefundBooking.book_refund`,
 which writes the row through `record_refund` and then settles the attempt it
@@ -99,8 +99,11 @@ rows stay (the money moved), the order keeps its FIRST `payment_id` (Viva
 booking a second payment on an order another one already paid, so there is no
 second confirmation email either), and nothing is refunded automatically: which
 payment to give back is a person's call. A partial refund of a normal order
-never flags; a charge on a canceled order is `ops.payment_after_cancel`'s case
-(it equals the amount due). Staff see it as the "Orders paid twice" dashboard
+never flags. An order that closed unpaid is for nothing from then on
+(`order.closed_unpaid.had_closed_unpaid`), so any money it holds, its last cent
+included (there is no capture to round against), sets the flag:
+that is `ops.payment_after_cancel`'s case and the "Closed orders to refund"
+list's, never this alert's or this list's. Staff see it as the "Orders paid twice" dashboard
 row, the order list filter `?overcharged=yes` and the read-only
 `Overcharged at` field. `payment_intent.succeeded` finds the order by
 `payment_id`; an intent the order does not name (a second payment, made
@@ -150,9 +153,13 @@ checkout verified against the provider), COD_COLLECTION for `acs_cod` /
 `boxnow_cod` orders, and REFUND for a recorded refund that names a provider
 refund id and an amount. So such an order may lack what was never recorded: the
 amount the provider actually captured, any payment but the last of an order
-paid twice under two Viva codes, a COD collection's courier reference (the row
-is keyed `order-<id>`), who refunded, and a refund no provider id was kept for
-(an in-app Viva refund the provider never made has its CHARGE and no REFUND, so
-the ledger shows the payment refundable, which is true). A payment the ledger
+paid twice under two Viva codes, who refunded, and a refund no provider id was
+kept for (an in-app Viva refund the provider never made has its CHARGE and no
+REFUND, so the ledger shows the payment refundable, which is true). A payment the ledger
 lacks is read from the provider when a refund first needs it
-(`LedgerEntries.ensure_charge`). `payment_status` was left alone.
+(`LedgerEntries.ensure_charge`). `payment_status` was left alone. The collections
+were written as `order-<id>`; `0145_collections_named_by_their_parcel` gave each the
+voucher or parcel number of its courier's shipment, the key every later collection
+has, so that the courier's proof of that cash is known and not taken for a second
+payment ([§5.6](replaced-parcel.md), row 14). One whose order has no shipment of
+that courier, or no number on it, keeps `order-<id>`: no proof can come for it.

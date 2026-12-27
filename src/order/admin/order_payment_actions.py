@@ -144,7 +144,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         """Money moves from here, so only where money can still be refunded
         (``PaymentLedger.refund_open``), whatever the order's status: a return, a
         goodwill refund, or a canceled order whose automatic refund was
-        declined (the "Canceled orders to refund" worklist)."""
+        declined (the "Closed orders to refund" worklist)."""
         order = (
             Order.objects.filter(pk=object_id).first()
             if object_id is not None

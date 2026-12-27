@@ -86,6 +86,10 @@ msgid "%(balance)d points"
 msgstr "%(balance)d points"
 
 #, python-format
+msgid "%(carrier)s delivered parcel %(number)s. If the customer kept it, do not mark the order as returned: that takes the sale back."
+msgstr "%(carrier)s delivered parcel %(number)s. If the customer kept it, do not mark the order as returned: that takes the sale back."
+
+#, python-format
 msgid "%(carrier)s: shipment creation failed"
 msgstr "%(carrier)s: shipment creation failed"
 
@@ -1293,8 +1297,8 @@ msgid "A confirmed %(provider)s payment arrived and no order of the store carrie
 msgstr "A confirmed %(provider)s payment arrived and no order of the store carries it. The customer has been charged and nothing will ship."
 
 #, python-format
-msgid "A confirmed %(provider)s payment arrived for order #%(order_id)s, which was already canceled. Nothing will ship."
-msgstr "A confirmed %(provider)s payment arrived for order #%(order_id)s, which was already canceled. Nothing will ship."
+msgid "A confirmed %(provider)s payment arrived for order #%(order_id)s, which had already closed. The order stays closed and nothing more ships for it."
+msgstr "A confirmed %(provider)s payment arrived for order #%(order_id)s, which had already closed. The order stays closed and nothing more ships for it."
 
 msgid "A content page with this slug already exists."
 msgstr "A content page with this slug already exists."
@@ -1313,6 +1317,9 @@ msgstr "A coupon it shows can no longer be used"
 
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "A coupon promotion needs an active code before it is switched on."
+
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
 
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
@@ -4180,14 +4187,11 @@ msgstr "Canceled"
 msgid "Canceled in myDATA"
 msgstr "Canceled in myDATA"
 
-msgid "Canceled orders to refund"
-msgstr "Canceled orders to refund"
+msgid "Canceled or returned, and still holding the customer's money"
+msgstr "Canceled or returned, and still holding the customer's money"
 
 msgid "Cancelled"
 msgstr "Cancelled"
-
-msgid "Cancelled but still paid"
-msgstr "Cancelled but still paid"
 
 msgid "Cancelled parcel reset — creating a new one."
 msgstr "Cancelled parcel reset — creating a new one."
@@ -4963,8 +4967,14 @@ msgstr "Close to \"%(near)s\". Is it the same?"
 msgid "Closed"
 msgstr "Closed"
 
+msgid "Closed but still paid"
+msgstr "Closed but still paid"
+
 msgid "Closed by"
 msgstr "Closed by"
+
+msgid "Closed orders to refund"
+msgstr "Closed orders to refund"
 
 msgid "Closed unpaid at"
 msgstr "Closed unpaid at"
@@ -14428,9 +14438,6 @@ msgstr "Paid too much"
 msgid "Paid until"
 msgstr "Paid until"
 
-msgid "Paid, then canceled: the customer is owed money"
-msgstr "Paid, then canceled: the customer is owed money"
-
 msgid "Parcel"
 msgstr "Parcel"
 
@@ -14761,12 +14768,12 @@ msgstr "Payment provider"
 msgid "Payment rails"
 msgstr "Payment rails"
 
-msgid "Payment received for a canceled order"
-msgstr "Payment received for a canceled order"
+msgid "Payment received for a closed order"
+msgstr "Payment received for a closed order"
 
 #, python-format
-msgid "Payment received for canceled order #%(order_id)s"
-msgstr "Payment received for canceled order #%(order_id)s"
+msgid "Payment received for closed order #%(order_id)s"
+msgstr "Payment received for closed order #%(order_id)s"
 
 msgid "Payment reference"
 msgstr "Payment reference"
@@ -16622,10 +16629,6 @@ msgstr "Refund reference"
 msgid "Refund reversal"
 msgstr "Refund reversal"
 
-#, python-format
-msgid "Refund the customer in the %(provider)s dashboard; the provider's refund webhook records it on the order."
-msgstr "Refund the customer in the %(provider)s dashboard; the provider's refund webhook records it on the order."
-
 msgid "Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for."
 msgstr "Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for."
 
@@ -17767,8 +17770,8 @@ msgstr "Search by email, username or name."
 msgid "Search by email, username, name, phone, city, address, or bio."
 msgstr "Search by email, username, name, phone, city, address, or bio."
 
-msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, or BoxNow voucher / locker ID."
-msgstr "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, or BoxNow voucher / locker ID."
+msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
+msgstr "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
 
 msgid "Search by text, key or page, in any language"
 msgstr "Search by text, key or page, in any language"
@@ -19518,6 +19521,9 @@ msgstr "Suggestions in the cart panel"
 msgid "Summary"
 msgstr "Summary"
 
+msgid "Summary changed at"
+msgstr "Summary changed at"
+
 msgid "Super Users"
 msgstr "Super Users"
 
@@ -19814,8 +19820,8 @@ msgstr "Tells the store's staff that a dispute closed against it."
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 
-msgid "Tells the store's staff that a payment arrived for an order that was already canceled, so the customer must be refunded."
-msgstr "Tells the store's staff that a payment arrived for an order that was already canceled, so the customer must be refunded."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Tells the store's staff that a payment was disputed."
@@ -20445,6 +20451,9 @@ msgstr "The cart's lines at the prices the shopper pays."
 msgid "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 msgstr "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 
+msgid "The cash of this voucher is already recorded on another order."
+msgstr "The cash of this voucher is already recorded on another order."
+
 msgid "The category a listing page is about, which scopes the effective_price stats of sidebarFacets to its subtree. Unlike categories, it is not a filter of the results."
 msgstr "The category a listing page is about, which scopes the effective_price stats of sidebarFacets to its subtree. Unlike categories, it is not a filter of the results."
 
@@ -20555,6 +20564,10 @@ msgstr "The coupon that earned the entry; null for an automatic promotion."
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "The courier cannot be reached right now. Try again in a moment."
 
+#, python-brace-format
+msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
+msgstr "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
+
 msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 msgstr "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 
@@ -20599,6 +20612,9 @@ msgstr "The customer is not emailed that it shipped until a tracking number is a
 
 msgid "The customer is not told of this step."
 msgstr "The customer is not told of this step."
+
+msgid "The customer is owed this money: refund it from the order's page. The order's history says more."
+msgstr "The customer is owed this money: refund it from the order's page. The order's history says more."
 
 msgid "The customer kept the product"
 msgstr "The customer kept the product"
@@ -25150,6 +25166,9 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
 
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+
 msgid "When YouTube last answered about the video."
 msgstr "When YouTube last answered about the video."
 
@@ -26638,8 +26657,8 @@ msgid "[{site}] Payment does not match order {order_id}"
 msgstr "[{site}] Payment does not match order {order_id}"
 
 #, python-brace-format
-msgid "[{site}] Payment received for canceled order {order_id}"
-msgstr "[{site}] Payment received for canceled order {order_id}"
+msgid "[{site}] Payment received for closed order {order_id}"
+msgstr "[{site}] Payment received for closed order {order_id}"
 
 #, python-brace-format
 msgid "[{site}] Payment {payment_id} has no order"
@@ -27107,6 +27126,30 @@ msgstr "withdrawal-form-gift-card-%(purchase_id)s.pdf"
 
 msgid "without voucher"
 msgstr "without voucher"
+
+#, python-brace-format
+msgid "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+msgstr "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded and the order stays closed, so the amount is owed back: refund it from the order's page, as a goodwill amount. If the customer kept the goods, do not refund it: the sale was taken back when the order closed, and the new receipt it needs cannot be issued from here yet."
+msgstr "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded and the order stays closed, so the amount is owed back: refund it from the order's page, as a goodwill amount. If the customer kept the goods, do not refund it: the sale was taken back when the order closed, and the new receipt it needs cannot be issued from here yet."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, but the cash of that parcel is already recorded on order {other}. Nothing was recorded here and this order was not marked as paid: find out which of the two orders the parcel belongs to."
+msgstr "{carrier} collected {amount} with parcel {number}, but the cash of that parcel is already recorded on order {other}. Nothing was recorded here and this order was not marked as paid: find out which of the two orders the parcel belongs to."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."
+msgstr "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."
+
+#, python-brace-format
+msgid "{carrier} delivered parcel {number}. The order follows {followed} now, so its status did not change. If {followed} is still on its way, its courier may have to bring it back."
+msgstr "{carrier} delivered parcel {number}. The order follows {followed} now, so its status did not change. If {followed} is still on its way, its courier may have to bring it back."
+
+#, python-brace-format
+msgid "{carrier} did not deliver parcel {number}, and the store does not have it back. The order follows {followed} now, so its status did not change."
+msgstr "{carrier} did not deliver parcel {number}, and the store does not have it back. The order follows {followed} now, so its status did not change."
 
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"
@@ -28038,6 +28081,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Paid back before the statement"
 #~ msgstr "Paid back before the statement"
 
+#~ msgid "Paid, then canceled: the customer is owed money"
+#~ msgstr "Paid, then canceled: the customer is owed money"
+
 #, python-format
 #~ msgid "Partial (%(refunded)s/%(qty)s)"
 #~ msgstr "Partial (%(refunded)s/%(qty)s)"
@@ -28181,6 +28227,10 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Refund amount must be greater than 0"
 #~ msgstr "Refund amount must be greater than 0"
+
+#, python-format
+#~ msgid "Refund the customer in the %(provider)s dashboard; the provider's refund webhook records it on the order."
+#~ msgstr "Refund the customer in the %(provider)s dashboard; the provider's refund webhook records it on the order."
 
 #~ msgid "Refunded before"
 #~ msgstr "Refunded before"

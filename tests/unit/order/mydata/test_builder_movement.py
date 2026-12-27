@@ -15,7 +15,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
-from xml.etree.ElementTree import fromstring
+from xml.etree.ElementTree import Element, fromstring
 
 import pytest
 from django.utils import timezone
@@ -40,6 +40,19 @@ from tests.utils.mydata import AADE_NS, issuable, mydata_enabled
 from vat.factories import VatFactory
 
 pytestmark = pytest.mark.django_db
+
+
+def _find(parent: Element, path: str) -> Element:
+    found = parent.find(path)
+    assert found is not None, f"missing XML element {path}"
+    return found
+
+
+def _text(parent: Element, path: str) -> str:
+    found = _find(parent, path)
+    assert found.text is not None, f"empty XML element {path}"
+    return found.text
+
 
 #: The dispatch point, which is also the issuer's address
 #: (``movement._issuer``).
@@ -121,7 +134,7 @@ def _local(element) -> str:
 
 def test_the_header_carries_the_movement_in_the_schema_order():
     root = fromstring(_build(*_with_movement(_receipt())).xml_bytes)
-    header = root.find(f"{AADE_NS}invoice/{AADE_NS}invoiceHeader")
+    header = _find(root, f"{AADE_NS}invoice/{AADE_NS}invoiceHeader")
     tags = [_local(child) for child in header]
 
     assert tags[tags.index("currency") :] == [
@@ -132,19 +145,20 @@ def test_the_header_carries_the_movement_in_the_schema_order():
         "isDeliveryNote",
         "nonObligatedRecipient",
     ]
-    assert header.find(f"{AADE_NS}dispatchDate").text == "2026-11-19"
+    assert _text(header, f"{AADE_NS}dispatchDate") == "2026-11-19"
     # Optional in phase A, and when the courier collects is not known.
     assert header.find(f"{AADE_NS}dispatchTime") is None
     # Annex 8.14: 1 = «Πώληση».
-    assert header.find(f"{AADE_NS}movePurpose").text == "1"
-    assert header.find(f"{AADE_NS}isDeliveryNote").text == "true"
+    assert _text(header, f"{AADE_NS}movePurpose") == "1"
+    assert _text(header, f"{AADE_NS}isDeliveryNote") == "true"
 
 
 def test_the_loading_and_delivery_addresses_are_aade_address_types():
     root = fromstring(_build(*_with_movement(_receipt())).xml_bytes)
-    other = root.find(
+    other = _find(
+        root,
         f"{AADE_NS}invoice/{AADE_NS}invoiceHeader/"
-        f"{AADE_NS}otherDeliveryNoteHeader"
+        f"{AADE_NS}otherDeliveryNoteHeader",
     )
     loading, delivery = list(other)
 
@@ -157,7 +171,7 @@ def test_the_loading_and_delivery_addresses_are_aade_address_types():
         ("city", "Κηφισιά"),
     ]
     assert _local(delivery) == "deliveryAddress"
-    assert delivery.find(f"{AADE_NS}city").text == "Αθήνα"
+    assert _text(delivery, f"{AADE_NS}city") == "Αθήνα"
 
 
 def test_goods_lines_carry_their_quantity_in_pieces_and_shipping_none():
@@ -171,9 +185,9 @@ def test_goods_lines_carry_their_quantity_in_pieces_and_shipping_none():
         "measurementUnit",
         "netValue",
     ]
-    assert goods.find(f"{AADE_NS}quantity").text == "3"
+    assert _text(goods, f"{AADE_NS}quantity") == "3"
     # Annex 8.13: 1 = «Τεμάχια».
-    assert goods.find(f"{AADE_NS}measurementUnit").text == "1"
+    assert _text(goods, f"{AADE_NS}measurementUnit") == "1"
     assert shipping.find(f"{AADE_NS}quantity") is None
 
 
@@ -188,10 +202,10 @@ def test_it_names_what_aade_requires_of_a_movement_document():
     cannot cancel such a document (error 801)."""
     invoice, movement = _with_movement(_receipt())
     root = fromstring(_build(invoice, movement).xml_bytes)
-    document = root.find(f"{AADE_NS}invoice")
-    issuer = document.find(f"{AADE_NS}issuer")
-    counterpart = document.find(f"{AADE_NS}counterpart")
-    header = document.find(f"{AADE_NS}invoiceHeader")
+    document = _find(root, f"{AADE_NS}invoice")
+    issuer = _find(document, f"{AADE_NS}issuer")
+    counterpart = _find(document, f"{AADE_NS}counterpart")
+    header = _find(document, f"{AADE_NS}invoiceHeader")
 
     def shape(element):
         return [
@@ -253,7 +267,7 @@ def test_it_names_what_aade_requires_of_a_movement_document():
 
 def test_a_receipt_without_movement_is_unchanged():
     root = fromstring(_build(_receipt()).xml_bytes)
-    invoice = root.find(f"{AADE_NS}invoice")
+    invoice = _find(root, f"{AADE_NS}invoice")
 
     for tag in (
         "dispatchDate",
@@ -286,12 +300,10 @@ def test_a_receipt_whose_parcel_left_without_connection_says_so_first():
     invoice = _receipt()
     invoice.transmission_failed_at = timezone.now()
     root = fromstring(_build(invoice, _moving(invoice)).xml_bytes)
-    tags = [_local(child) for child in root.find(f"{AADE_NS}invoice")]
+    tags = [_local(child) for child in _find(root, f"{AADE_NS}invoice")]
 
     assert tags[:2] == ["transmissionFailure", "issuer"]
-    assert (
-        root.find(f"{AADE_NS}invoice/{AADE_NS}transmissionFailure").text == "3"
-    )
+    assert _text(root, f"{AADE_NS}invoice/{AADE_NS}transmissionFailure") == "3"
 
 
 def _details(root):
@@ -305,9 +317,7 @@ def _text(element, tag):
 
 def _summary(root, tag) -> Decimal:
     return Decimal(
-        root.find(
-            f"{AADE_NS}invoice/{AADE_NS}invoiceSummary/{AADE_NS}{tag}"
-        ).text
+        _text(root, f"{AADE_NS}invoice/{AADE_NS}invoiceSummary/{AADE_NS}{tag}")
     )
 
 

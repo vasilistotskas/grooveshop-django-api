@@ -153,16 +153,17 @@ def _issue(order):
         branch=0,
         series_prefix="GRVP",
     )
-    details = [
-        (
-            row.find(f"{NS}vatCategory").text,
-            row.find(f"{NS}netValue").text,
-            row.find(f"{NS}vatAmount").text,
+    details = []
+    for row in fromstring(built.xml_bytes).findall(
+        f"{NS}invoice/{NS}invoiceDetails"
+    ):
+        vat_cat = row.find(f"{NS}vatCategory")
+        net_val = row.find(f"{NS}netValue")
+        vat_amt = row.find(f"{NS}vatAmount")
+        assert (
+            vat_cat is not None and net_val is not None and vat_amt is not None
         )
-        for row in fromstring(built.xml_bytes).findall(
-            f"{NS}invoice/{NS}invoiceDetails"
-        )
-    ]
+        details.append((vat_cat.text, net_val.text, vat_amt.text))
     return invoice, details
 
 

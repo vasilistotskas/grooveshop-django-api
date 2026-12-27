@@ -186,7 +186,13 @@ class B2BInvoiceFieldsTestCase(TestCase):
         )
         with override_language("en"):
             self.assertEqual(
-                str(Order._meta.get_field("billing_country").help_text),
+                str(
+                    getattr(
+                        Order._meta.get_field("billing_country"),
+                        "help_text",
+                        "",
+                    )
+                ),
                 expected_help,
             )
             self.assertEqual(

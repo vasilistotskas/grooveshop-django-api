@@ -41,7 +41,9 @@ CAPABILITIES = (
 class TestTheRegistryIsTheOnlyList:
     def test_every_registered_class_declares_its_own_code(self):
         for code in registered_provider_codes():
-            assert get_payment_provider_class(code).code == code
+            provider_class = get_payment_provider_class(code)
+            assert provider_class is not None
+            assert provider_class.code == code
 
     def test_lookup_does_not_construct(self):
         """Capability gates run for tenants holding no credentials, and
@@ -114,6 +116,7 @@ class TestWhatEachProviderCanDo:
         other."""
         for code in registered_provider_codes():
             provider_class = get_payment_provider_class(code)
+            assert provider_class is not None
             assert provider_class.supports_payment_intent == hasattr(
                 provider_class, "process_payment"
             ), f"{code}: supports_payment_intent and process_payment disagree"
@@ -124,6 +127,7 @@ class TestWhatEachProviderCanDo:
         capability gate, with no explanation."""
         for code in registered_provider_codes():
             provider_class = get_payment_provider_class(code)
+            assert provider_class is not None
             assert (
                 provider_class.supports_payment_intent
                 or provider_class.supports_hosted_checkout

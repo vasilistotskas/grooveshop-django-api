@@ -25,7 +25,8 @@ pytestmark = pytest.mark.django_db
 
 def _invoice_for(order, total: str):
     class _Invoice:
-        pass
+        order: object
+        total: Money
 
     invoice = _Invoice()
     invoice.order = order

@@ -17,7 +17,7 @@ here, next to `schema.yml` and `allauth-schema.yml`.
 | `watched.txt` | The files whose change makes a pull request check run. |
 | `pr-scope.sh` | Reads a pull request's files (renamed-from paths included) and says whether a watched one changed. It refuses, instead of answering "not relevant", when a read fails or GitHub listed fewer files than the pull request changed (the endpoint stops at 3,000). |
 | `oasdiff-image.txt` | The oasdiff image, by tag and digest. The single pin; the deploy gate's literal image in `grooveshop-infrastructure` must equal it. Every run takes the image from the directory of the rules it runs: a Django pull request its own, a storefront or gateway pull request the one in each live release, as the deploy gate does. |
-| `tests/` | Unit tests; `compare.sh`, which pairs the documents in `tests/fixtures/` (no network); and `replay.sh`, which replays a recorded deadlock (a required field and an enum value in one change) against the real released documents. |
+| `tests/` | Unit tests; `compare.sh`, which pairs the documents in `tests/fixtures/` (no network); `fetching.sh`, which reads a release's files from a server that refuses some (no network); and `replay.sh`, which replays a recorded deadlock (a required field and an enum value in one change) against the real released documents. |
 
 ## What is live
 
@@ -68,6 +68,12 @@ now has `allOf`.
 
 A levels file that cannot be read fails the check instead of falling back to
 oasdiff's defaults.
+
+The files of a release come from GitHub's file server, each once a run. One it
+fails to serve is asked for again after 5, 15, 30 and 60 seconds (one list for
+the whole run, inside the deploy gate's deadline of five minutes); after that
+the check fails as unanswered. A file the release does not have (404) is never
+asked for again in the hope that it comes.
 
 ## Moving the oasdiff pin
 
@@ -167,6 +173,7 @@ document can.
 ```bash
 python3 -I -m unittest discover -s api-contract/tests   # unit tests
 bash api-contract/tests/compare.sh                      # fixture pairings (docker, no network)
+bash api-contract/tests/fetching.sh                     # a file server that is down (docker, no network)
 bash api-contract/tests/replay.sh                       # recorded deadlock replay (docker, network)
 ```
 

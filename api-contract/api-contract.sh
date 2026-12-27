@@ -77,10 +77,11 @@ RULES_DIR=$(cd "$(dirname "$0")" && pwd)
 IGNORE_FILE="$RULES_DIR/ignore.txt"
 STOREFRONT_LEVELS_FILE="$RULES_DIR/storefront-levels.txt"
 
-# Every repository is public; each tag's document is fetched as committed.
-# services.txt names the repositories once.
+# Every repository is public; each tag's document is fetched as committed,
+# from RAW_URL (the tests name a server of their own). services.txt names
+# the repositories once.
 repo_of() { sed -n "s/^$1 //p" "$RULES_DIR/services.txt"; }
-RAW=https://raw.githubusercontent.com
+RAW=${RAW_URL:-https://raw.githubusercontent.com}
 at() { printf %s "${1%%@TAG@*}$2${1#*@TAG@}"; } # TEMPLATE TAG
 DJANGO_SCHEMA_URL="$RAW/$(repo_of django)/@TAG@/schema.yml"
 DJANGO_ALLAUTH_URL="$RAW/$(repo_of django)/@TAG@/allauth-schema.yml"
@@ -94,9 +95,12 @@ GATEWAY_LEVELS_URL="$RAW/$(repo_of gateway)/@TAG@/contract/oasdiff-levels.txt"
 ALLAUTH_REQUIRED=$(tr -d ' \r\n' < "$RULES_DIR/allauth-required.txt")
 LIVE_FILE=${LIVE_FILE:-}
 WORK_DIR=${TMPDIR:-/tmp}
-# oasdiff exits 102 when it cannot load a document (a network failure
-# among them). That one is retried once; a verdict never is.
-LOAD_FAILED=102
+# The pauses, in seconds, before a failed fetch is tried again. One list for
+# the whole run, so that it ends within the deploy gate's deadline however
+# many files it reads: GitHub's file server answered 503 for more than ten
+# seconds at a time on 2026-12-27.
+FETCH_PAUSES=${FETCH_PAUSES:-5 15 30 60}
+MISSING=4
 NOT_CHECKED=3
 
 [ -s "$STOREFRONT_LEVELS_FILE" ] || {
@@ -104,23 +108,29 @@ NOT_CHECKED=3
     exit 2
 }
 
-run_oasdiff() {
-    base=$1 revision=$2
-    shift 2
-    attempt=1
-    while :; do
-        oasdiff breaking --allow-external-refs=false --fail-on ERR --format singleline \
-            "$@" -- "$base" "$revision"
-        code=$?
-        [ "$code" -eq "$LOAD_FAILED" ] && [ "$attempt" -eq 1 ] || return "$code"
-        echo "api-contract: could not load a document, retrying once in 10s" >&2
-        attempt=2
-        sleep 10
+# fetch URL DESTINATION LABEL: every file that is not beside this script comes
+# through here, once a run. 0: it is at DESTINATION; MISSING: the server has
+# none (HTTP 404); 2: no answer after the last pause.
+fetch() {
+    url=$1 dest=$2 label=$3
+    [ -s "$dest" ] && return 0
+    until err=$(wget -q -T 30 -O "$dest.part" "$url" 2>&1) && [ -s "$dest.part" ]; do
+        case $err in *" 404 "*) return "$MISSING" ;; esac
+        pause=${FETCH_PAUSES%% *}
+        [ -n "$pause" ] || {
+            echo "   could not fetch $label: ${err:-an empty answer} ($url)" >&2
+            return 2
+        }
+        FETCH_PAUSES=${FETCH_PAUSES#"$pause"}
+        FETCH_PAUSES=${FETCH_PAUSES# }
+        echo "   could not fetch $label: ${err:-an empty answer}; again in ${pause}s" >&2
+        sleep "$pause"
     done
+    mv "$dest.part" "$dest"
 }
 
 # Document locations. A document is a URL (a tag's file) or a path (a PR's
-# checkout); oasdiff loads both.
+# checkout); oasdiff is given a file either way (resolve_document).
 django_document() { # CONSUMER DJANGO_TAG
     case $1 in
         allauth) at "$DJANGO_ALLAUTH_URL" "$2" ;;
@@ -144,42 +154,30 @@ consumer_service() {
     esac
 }
 
-# fetch_document URL DESTINATION LABEL: 0 fetched; NOT_CHECKED when the
-# document does not exist (404) and ALLAUTH_REQUIRED is not true; 2
-# otherwise (a document that should exist, or any other failure).
-fetch_document() {
-    url=$1 dest=$2 label=$3
-    [ -s "$dest" ] && return 0
-    if ! err=$(wget -q -O "$dest" "$url" 2>&1); then
-        rm -f "$dest"
-        case "$err" in
-            *404*) document_missing "$label" "$url"; return $? ;;
-            *) echo "   could not fetch $label: $err" >&2
-               return 2 ;;
-        esac
-    fi
-}
-
-document_missing() { # LABEL WHERE
-    if [ "$ALLAUTH_REQUIRED" != "true" ]; then
-        echo "   $1 does not exist: not checked"
+# document_missing CONSUMER LABEL WHERE: NOT_CHECKED for allauth's documents
+# while ALLAUTH_REQUIRED is not true; 2 for any that should exist.
+document_missing() {
+    if [ "$1" = allauth ] && [ "$ALLAUTH_REQUIRED" != "true" ]; then
+        echo "   $2 does not exist: not checked"
         return "$NOT_CHECKED"
     fi
-    echo "   $1 does not exist, and it is required: $2" >&2
+    echo "   $2 does not exist, and it is required: $3" >&2
     return 2
 }
 
-# resolve_document LOCATION LABEL: sets DOC to something oasdiff can load,
-# or returns NOT_CHECKED / 2 when the document is missing.
+# resolve_document CONSUMER LOCATION LABEL: sets DOC to the file that holds
+# it, or returns NOT_CHECKED / 2.
 resolve_document() {
-    loc=$1 label=$2
-    case $loc in
+    case $2 in
         http*)
-            DOC="$WORK_DIR/doc-$(printf %s "$loc" | cksum | cut -d' ' -f1).yml"
-            fetch_document "$loc" "$DOC" "$label" ;;
+            DOC="$WORK_DIR/doc-$(printf %s "$2" | cksum | cut -d' ' -f1).yml"
+            fetch "$2" "$DOC" "$3"
+            code=$?
+            [ "$code" -ne "$MISSING" ] || { document_missing "$1" "$3" "$2"; return $?; }
+            return "$code" ;;
         *)
-            DOC=$loc
-            [ -s "$loc" ] || { document_missing "$label" "$loc"; return $?; } ;;
+            DOC=$2
+            [ -s "$2" ] || document_missing "$1" "$3" "$2" ;;
     esac
 }
 
@@ -187,16 +185,11 @@ resolve_document() {
 # at that tag.
 gateway_levels() {
     LEVELS="$WORK_DIR/gateway-levels-$1.txt"
-    [ -s "$LEVELS" ] && return 0
-    if ! err=$(wget -q -O "$LEVELS" "$(at "$GATEWAY_LEVELS_URL" "$1")" 2>&1); then
-        rm -f "$LEVELS"
-        case "$err" in
-            *404*) echo "   gateway $1 publishes no consumer contract: not checked"
-                   return "$NOT_CHECKED" ;;
-            *) echo "   could not fetch gateway $1's levels file: $err" >&2
-               return 2 ;;
-        esac
-    fi
+    fetch "$(at "$GATEWAY_LEVELS_URL" "$1")" "$LEVELS" "gateway $1's levels file"
+    code=$?
+    [ "$code" -eq "$MISSING" ] || return "$code"
+    echo "   gateway $1 publishes no consumer contract: not checked"
+    return "$NOT_CHECKED"
 }
 
 # breaks CONSUMER DJANGO_DOCUMENT CONSUMER_DOCUMENT LEVELS_FILE
@@ -218,19 +211,20 @@ gateway_levels() {
 # alert, 2026-10-30, would have passed).
 breaks() {
     consumer=$1 django=$2 document=$3 levels=$4
-    if [ "$consumer" = allauth ]; then
-        resolve_document "$document" "the storefront's allauth document" || return $?
-        document=$DOC
-        resolve_document "$django" "Django's allauth document" || return $?
-        django=$DOC
-    fi
+    what=document
+    [ "$consumer" != allauth ] || what="allauth document"
+    resolve_document "$consumer" "$document" "the $(consumer_service "$consumer")'s $what" || return $?
+    document=$DOC
+    resolve_document "$consumer" "$django" "Django's $what" || return $?
+    django=$DOC
     [ -f "$levels" ] && [ -r "$levels" ] || {
         echo "   cannot read the severity levels $levels" >&2
         return 2
     }
     set -- --flatten-allof --severity-levels "$levels"
     [ -s "$IGNORE_FILE" ] && set -- "$@" --err-ignore "$IGNORE_FILE"
-    run_oasdiff "$document" "$django" "$@"
+    oasdiff breaking --allow-external-refs=false --fail-on ERR --format singleline \
+        "$@" -- "$document" "$django"
 }
 
 status=0

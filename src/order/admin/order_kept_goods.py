@@ -17,22 +17,31 @@ from django_stubs_ext import StrOrPromise
 from unfold.dataclasses import ActionDialog
 from unfold.decorators import action
 from unfold.forms import BaseDialogForm
+from unfold.widgets import UnfoldAdminIntegerFieldWidget
 
 from admin.displays import money
 from admin.responses import hx_redirect
+from core.forms.numbers import TypedIntegerField
+from order.admin.forms import LINE_FIELD_PREFIX
 from order.admin.order_helpers import OrderAdminHelpers
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import (
     Document,
     KeptGoodsRefused,
     KeptSale,
+    RestockedLine,
 )
 from order.models.order import Order
 
 _DOCUMENT: dict[Document, StrOrPromise] = {
     Document.NEW: gettext_lazy(
-        "The receipt that was credited or canceled stays as it is in myDATA, "
-        "and the sale gets a new one, which the customer is emailed."
+        "A receipt that was credited or canceled stays as it is in myDATA. "
+        "The sale gets a new one, which the customer is emailed."
+    ),
+    Document.NEW_BY_HAND: gettext_lazy(
+        "A receipt that was credited or canceled stays as it is in myDATA. "
+        "The sale needs a new one, and your store issues its receipts by "
+        "hand: press “Issue receipt (myDATA)” after this."
     ),
     Document.FIRST: gettext_lazy(
         "The receipt of the order was never credited, so it stands."
@@ -57,6 +66,31 @@ class KeptGoodsForm(BaseDialogForm):
         self.order = get_object_or_404(Order, pk=object_id)
         self.sale = kept_goods.describe(self.order)
         self.fields["shown"].initial = self.state_of(self.order, self.sale)
+        for line in self.sale.unclear:
+            self.fields[self.field_name(line)] = TypedIntegerField(
+                label=_("How many of “%(product)s” came back to you?")
+                % {"product": line.name},
+                min_value=line.came_back,
+                max_value=line.restocked,
+                widget=UnfoldAdminIntegerFieldWidget,
+                help_text=_(
+                    "%(restocked)d were put back into stock, and money went "
+                    "back for the order that names no product. The ones that "
+                    "did not come back are taken off the stock again."
+                )
+                % {"restocked": line.restocked},
+            )
+
+    @staticmethod
+    def field_name(line: RestockedLine) -> str:
+        return f"{LINE_FIELD_PREFIX}{line.pk}"
+
+    def came_back(self) -> dict[int, int]:
+        """What staff answered, by order line."""
+        return {
+            line.pk: self.cleaned_data[self.field_name(line)]
+            for line in self.sale.unclear
+        }
 
     @staticmethod
     def state_of(order: Order, sale: KeptSale) -> str:
@@ -67,6 +101,7 @@ class KeptGoodsForm(BaseDialogForm):
                 str(sale.gift_card_returned.amount),
                 sale.points_returned,
                 sale.units_back,
+                [[line.pk, line.restocked] for line in sale.unclear],
                 sale.document.value,
             ]
         )
@@ -157,7 +192,9 @@ class OrderKeptGoodsMixin(OrderAdminHelpers):
                             "when you opened the window. Open it again."
                         )
                     )
-                kept_goods.customer_kept_the_goods(order, user=request.user)
+                order = kept_goods.customer_kept_the_goods(
+                    order, user=request.user, came_back=form.came_back()
+                )
                 self.log_change(
                     request,
                     order,
@@ -172,6 +209,8 @@ class OrderKeptGoodsMixin(OrderAdminHelpers):
                 % {"order_id": order.pk},
                 messages.SUCCESS,
             )
+            if (left := kept_goods.left_to_do(order)) is not None:
+                self.message_user(request, left, messages.WARNING)
         return hx_redirect(self._order_change_url(object_id))
 
     def has_put_sale_back_permission(self, request, object_id=None):

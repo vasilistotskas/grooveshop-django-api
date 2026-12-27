@@ -205,6 +205,15 @@ class AcsCarrier(ShippingCarrierInterface):
         """ACS minted (or staff adopted) the voucher."""
         return bool(shipment.voucher_no)
 
+    def holds_the_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                AcsShipment.objects.filter(
+                    order=OuterRef("pk"), voucher_no__gt=""
+                )
+            )
+        )
+
     def voucher(self, shipment: Any) -> Voucher | None:
         """The voucher ACS minted (or staff adopted), else the request for
         one that may have reached ACS: a mint claim is out, or its outcome is
@@ -266,6 +275,9 @@ class AcsCarrier(ShippingCarrierInterface):
 
     def collected_cash(self, shipment: Any) -> CollectedCash:
         return AcsCod.collected_cash(shipment, voucher_no=shipment.voucher_no)
+
+    def disown_cash(self, cash: CollectedCash) -> None:
+        AcsCod.release_payout(cash.reference)
 
     def awaits_voucher(self, shipment: Any) -> bool:
         return (

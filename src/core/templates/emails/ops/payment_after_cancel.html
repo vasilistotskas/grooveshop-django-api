@@ -13,5 +13,5 @@
     <p><strong>{% trans "Payment reference" %}:</strong> <code>{{ payment_id }}</code></p>
 </div>
 
-<p class="mt-3">{% blocktrans %}The customer is owed this money: refund it from the order's page. The order's history says more.{% endblocktrans %}</p>
+<p class="mt-3">{% if by_courier %}{% blocktrans %}A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then.{% endblocktrans %}{% else %}{% blocktrans %}The customer is owed this money: refund it from the order's page. The order's history says more.{% endblocktrans %}{% endif %}</p>
 {% endblock %}

@@ -5,8 +5,6 @@ emailing its retail credit documents.
 
 import logging
 
-from django.conf import settings
-from django.core import cache as django_cache
 from django.db import transaction
 from django.utils import timezone
 from redis.exceptions import LockError
@@ -14,7 +12,12 @@ from redis.exceptions import LockError
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
-from order.accounting import credit_documents, mydata, return_documents
+from order.accounting import (
+    cancel_claim,
+    credit_documents,
+    mydata,
+    return_documents,
+)
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
     MyDataAuthError,
@@ -34,10 +37,6 @@ from order.tasks import receipts as receipt_tasks
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
-
-
-def receipt_claim_key(order_id: int) -> str:
-    return f"mydata:settle_canceled_receipt:{order_id}"
 
 
 @celery_app.task(
@@ -78,7 +77,7 @@ def settle_canceled_receipt(order_id: int) -> str:
 
     One settle per receipt at a time: the cancel's receiver, the courier's
     answer and the sweep may each queue it, and a claim
-    (``cache.lock``, ``MYDATA_SETTLE_CLAIM_SECONDS``) is held from the read
+    (``cancel_claim.receipt_claim``) is held from the read
     of the state, under the order's and the receipt's row locks, across
     the AADE calls, so a second run returns at once instead of sending
     ``CancelInvoice`` again and leaving AADE's "already canceled" error
@@ -87,11 +86,8 @@ def settle_canceled_receipt(order_id: int) -> str:
     (``find_cancellation_mark``). Shipping never waits on any of it.
     Returns what became of the receipt.
     """
-    claim = django_cache.cache.lock(
-        receipt_claim_key(order_id),
-        timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
-    )
-    if not claim.acquire():
+    claim = cancel_claim.receipt_claim(order_id)
+    if not cancel_claim.take(claim, order_id):
         return "settling_elsewhere"
     try:
         return _settle_canceled_receipt(order_id)

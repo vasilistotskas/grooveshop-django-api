@@ -54,6 +54,22 @@ The comparison is lexical. Semantic similarity is not built
 (`docs/recommendations-engine.md` §6); when it is, it joins this strategy in the
 chain.
 
+## When a post changes
+
+The storefront keeps every rendered page of the blog, and a save of a post drops only
+those that show it (`src/blog/page_purge.py`, the `blog_posts` surface): the lists of
+posts, the post's own page, the pages of the posts of its category or with one of its tags,
+which the chain above can put it on, and those of its series.
+
+A new strategy that relates posts by anything else adds it to `pages_showing` there.
+`tests/integration/blog/post/test_page_purge.py` asks the configured chain about each of
+its posts and fails for a page the rule misses.
+
+What cannot be named that way purges the whole blog (the `blog` surface): a post moved to
+another category or series, a comment moved to another post, a tag taken off, a delete, a
+bulk write, and any change to a category, an author, a tag or a series. So does a save
+whose pages could not be worked out.
+
 ## Failure
 
 Every strategy reads the same database the endpoint already needs, with no other

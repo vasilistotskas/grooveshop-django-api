@@ -985,6 +985,10 @@ msgid "%(region)s is already in the zone %(zone)s."
 msgstr "%(region)s is already in the zone %(zone)s."
 
 #, python-format
+msgid "%(restocked)d were put back into stock, and money went back for the order that names no product. The ones that did not come back are taken off the stock again."
+msgstr "%(restocked)d were put back into stock, and money went back for the order that names no product. The ones that did not come back are taken off the stock again."
+
+#, python-format
 msgid "%(schema)s (destroyed %(date)s)"
 msgstr "%(schema)s (destroyed %(date)s)"
 
@@ -1334,6 +1338,13 @@ msgstr "A coupon it shows can no longer be used"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "A coupon promotion needs an active code before it is switched on."
 
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+
+#, python-format
+msgid "A credit document of this order's receipt is not registered in myDATA yet, so the receipt still stands there, and a new one would stand beside it. Press “%(action)s”, correct what myDATA refuses, and try again."
+msgstr "A credit document of this order's receipt is not registered in myDATA yet, so the receipt still stands there, and a new one would stand beside it. Press “%(action)s”, correct what myDATA refuses, and try again."
+
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 
@@ -1359,6 +1370,9 @@ msgstr "A dispute is open on its payment: the customer's bank may take the money
 
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
+
+msgid "A document of this order is being canceled in myDATA, or its return receipt is being sent, at this moment. Try again in a few minutes."
+msgstr "A document of this order is being canceled in myDATA, or its return receipt is being sent, at this moment. Try again in a few minutes."
 
 #, python-format
 msgid "A domain is at most %(max)d characters long."
@@ -1576,6 +1590,12 @@ msgstr "A receipt carries no buyer tax identity. Clear it, or make the document 
 
 msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in its street, number, postcode and city."
 msgstr "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in its street, number, postcode and city."
+
+msgid "A receipt that was credited or canceled stays as it is in myDATA. The sale gets a new one, which the customer is emailed."
+msgstr "A receipt that was credited or canceled stays as it is in myDATA. The sale gets a new one, which the customer is emailed."
+
+msgid "A receipt that was credited or canceled stays as it is in myDATA. The sale needs a new one, and your store issues its receipts by hand: press “Issue receipt (myDATA)” after this."
+msgstr "A receipt that was credited or canceled stays as it is in myDATA. The sale needs a new one, and your store issues its receipts by hand: press “Issue receipt (myDATA)” after this."
 
 msgid "A refund by lines is worth what its lines are worth: do not give an amount with them."
 msgstr "A refund by lines is worth what its lines are worth: do not give an amount with them."
@@ -3656,6 +3676,9 @@ msgstr "Blog post list"
 msgid "Blog post list/detail, related posts, comments, categories, tags, and authors."
 msgstr "Blog post list/detail, related posts, comments, categories, tags, and authors."
 
+msgid "Blog posts that changed"
+msgstr "Blog posts that changed"
+
 msgid "Body"
 msgstr "Body"
 
@@ -5670,6 +5693,10 @@ msgstr "Credit allocations"
 
 msgid "Credit document"
 msgstr "Credit document"
+
+#, python-format
+msgid "Credit document %(number)s cannot be canceled: the sale of receipt %(receipt)s was put back with a new receipt, and the two would then be in force together."
+msgstr "Credit document %(number)s cannot be canceled: the sale of receipt %(receipt)s was put back with a new receipt, and the two would then be in force together."
 
 #, python-format
 msgid "Credit document %(number)s has no myDATA MARK - nothing to cancel."
@@ -9940,6 +9967,10 @@ msgstr "How many files one contact message can carry, from 1 to 20. More than th
 msgid "How many hours after leaving the checkout a shopper gets an email about their cart (abandoned carts): [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before. Only past customers and guests who asked for it get them, never somebody who opted out of marketing email. A guest is first sent an email that says so, and the first reminder waits about 12 hours after it; a reminder you add later does not reach a guest already told."
 msgstr "How many hours after leaving the checkout a shopper gets an email about their cart (abandoned carts): [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before. Only past customers and guests who asked for it get them, never somebody who opted out of marketing email. A guest is first sent an email that says so, and the first reminder waits about 12 hours after it; a reminder you add later does not reach a guest already told."
 
+#, python-format
+msgid "How many of “%(product)s” came back to you?"
+msgstr "How many of “%(product)s” came back to you?"
+
 msgid "How many online orders one customer can have waiting for payment at the same time, since each one keeps stock. Past it they must pay or cancel one, or choose another way to pay; 0 means no limit."
 msgstr "How many online orders one customer can have waiting for payment at the same time, since each one keeps stock. Past it they must pay or cancel one, or choose another way to pay; 0 means no limit."
 
@@ -10651,6 +10682,9 @@ msgstr "Issue credit documents (myDATA)"
 
 msgid "Issue date"
 msgstr "Issue date"
+
+msgid "Issue each one from its order"
+msgstr "Issue each one from its order"
 
 msgid "Issue receipt (myDATA)"
 msgstr "Issue receipt (myDATA)"
@@ -16291,12 +16325,12 @@ msgid "Receipt %(document_number)s for order #%(order_id)s is attached."
 msgstr "Receipt %(document_number)s for order #%(order_id)s is attached."
 
 #, python-format
-msgid "Receipt %(receipt)s was canceled in myDATA, so the sale gets a new receipt."
-msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale gets a new receipt."
+msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
+msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
 
 #, python-format
-msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale gets a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
-msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale gets a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
+msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
+msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
 
 msgid "Receipt Counter"
 msgstr "Receipt Counter"
@@ -17634,8 +17668,14 @@ msgstr "Sale"
 msgid "Sale put back at"
 msgstr "Sale put back at"
 
+msgid "Sale put back, no receipt yet"
+msgstr "Sale put back, no receipt yet"
+
 msgid "Sales"
 msgstr "Sales"
+
+msgid "Sales put back without a receipt"
+msgstr "Sales put back without a receipt"
 
 msgid "Sales since the import stay counted: the stock goes back by what the import added or took away."
 msgstr "Sales since the import stay counted: the stock goes back by what the import added or took away."
@@ -17681,6 +17721,10 @@ msgstr "Saved."
 
 msgid "Savings"
 msgstr "Savings"
+
+#, python-format
+msgid "Say how many of the %(restocked)d restocked units of “%(product)s” came back to you: nothing recorded says it."
+msgstr "Say how many of the %(restocked)d restocked units of “%(product)s” came back to you: nothing recorded says it."
 
 msgid "Say how the cash was paid back (a bank transfer id, for example): part of this refund returns money collected on delivery."
 msgstr "Say how the cash was paid back (a bank transfer id, for example): part of this refund returns money collected on delivery."
@@ -19573,6 +19617,9 @@ msgstr "Suggestions in the cart panel"
 msgid "Summary"
 msgstr "Summary"
 
+msgid "Summary changed at"
+msgstr "Summary changed at"
+
 msgid "Super Users"
 msgstr "Super Users"
 
@@ -19869,8 +19916,8 @@ msgstr "Tells the store's staff that a dispute closed against it."
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 
-msgid "Tells the store's staff that a payment arrived for an order that had already closed, so the customer must be refunded."
-msgstr "Tells the store's staff that a payment arrived for an order that had already closed, so the customer must be refunded."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Tells the store's staff that a payment was disputed."
@@ -21318,6 +21365,9 @@ msgstr "The list of the store's redirects that the storefront keeps. Purges itse
 msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 
+msgid "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
+msgstr "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
+
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 
@@ -22080,9 +22130,6 @@ msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, le
 msgid "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 msgstr "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 
-msgid "The receipt that was credited or canceled stays as it is in myDATA, and the sale gets a new one, which the customer is emailed."
-msgstr "The receipt that was credited or canceled stays as it is in myDATA, and the sale gets a new one, which the customer is emailed."
-
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 
@@ -22196,6 +22243,10 @@ msgstr "The run is recorded as a failure. Fix the component, then check the next
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
 msgstr "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
+
+#, python-format
+msgid "The sale has no receipt yet: press “%(action)s”."
+msgstr "The sale has no receipt yet: press “%(action)s”."
 
 #, python-format
 msgid "The sale of order %(order_id)s is put back."
@@ -25253,6 +25304,9 @@ msgstr "When ACS is asked about this shipment again: every run once ACS knows th
 
 msgid "When ACS was last asked about this shipment."
 msgstr "When ACS was last asked about this shipment."
+
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "When ACS's tracking summary last said something new of the parcel, with or without a new event."
 
 msgid "When YouTube last answered about the video."
 msgstr "When YouTube last answered about the video."

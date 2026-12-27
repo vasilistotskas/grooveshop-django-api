@@ -276,8 +276,8 @@ def receipt_movement(
 ) -> ReceiptMovement | None:
     """The movement block of *invoice*'s receipt, or ``None`` for a plain
     receipt: the order does not move through a carrier (the merchant's own
-    delivery), the store has not set its dispatch point, or the goods had
-    arrived before the receipt's sale was put back.
+    delivery), the store has not set its dispatch point, or the receipt was
+    issued because the sale was put back, when the goods had arrived.
 
     A block already sent is the document as issued and is sent again as it
     is, its dispatch date included, unless AADE refused it for its content
@@ -332,9 +332,13 @@ def receipt_movement(
             )
         return issued
     order = invoice.order
-    if order.sale_restored_at is not None:
+    if (
+        order.sale_restored_at is not None
+        and invoice.created_at >= order.sale_restored_at
+    ):
         # The customer had the goods before the sale was put back
-        # (``order.lifecycle.kept_goods``): nothing moves now.
+        # (``order.lifecycle.kept_goods``): nothing moves now. The goods did
+        # leave under the first receipt, which still has to say so.
         return None
     loading = loading_address()
     if loading is None:

@@ -238,7 +238,8 @@ def record_collected_cash(
     that closed unpaid stays closed and owes the money back, as after a late
     online payment: the same alert, and the same worklist
     (``OrderQuerySet.refund_owed``). Cash the ledger holds for another order
-    is refused, and a note says so.
+    is refused, a note says so, and its carrier takes its proof off the
+    shipment (``disown_cash``).
 
     One transaction: a collection is booked once, so what follows it would
     never be made up for.
@@ -266,6 +267,7 @@ def record_collected_cash(
             amount=cash.amount,
             other=OfflineSettlementService.collection_owner(cash),
         )
+        ShippingService.carrier_of(shipment).disown_cash(cash)
     if settled is not CashSettlement.PAID:
         return settled
     logger.info(

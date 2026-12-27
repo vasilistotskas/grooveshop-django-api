@@ -991,6 +991,10 @@ msgid "%(region)s is already in the zone %(zone)s."
 msgstr "Η περιφέρεια %(region)s ανήκει ήδη στη ζώνη %(zone)s."
 
 #, python-format
+msgid "%(restocked)d were put back into stock, and money went back for the order that names no product. The ones that did not come back are taken off the stock again."
+msgstr "Μπήκαν ξανά στο απόθεμα %(restocked)d, και επιστράφηκαν χρήματα για την παραγγελία που δεν αφορούν συγκεκριμένο προϊόν. Όσα δεν γύρισαν αφαιρούνται ξανά από το απόθεμα."
+
+#, python-format
 msgid "%(schema)s (destroyed %(date)s)"
 msgstr "%(schema)s (διαγράφηκε οριστικά %(date)s)"
 
@@ -1340,6 +1344,13 @@ msgstr "Ένα κουπόνι που δείχνει δεν ισχύει πια"
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "Μια προσφορά με κουπόνι χρειάζεται ενεργό κωδικό πριν ενεργοποιηθεί."
 
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "Αυτά τα χρήματα τα εισέπραξε courier, οπότε ο πελάτης μπορεί να κράτησε τα προϊόντα. Αν τα προϊόντα γύρισαν σε εσάς, επιστρέψτε τα χρήματα από τη σελίδα της παραγγελίας. Αν τα κράτησε ο πελάτης, μην τα επιστρέψετε: πλήρωσε για όσα έχει. Το ιστορικό της παραγγελίας λέει τι κάνετε τότε."
+
+#, python-format
+msgid "A credit document of this order's receipt is not registered in myDATA yet, so the receipt still stands there, and a new one would stand beside it. Press “%(action)s”, correct what myDATA refuses, and try again."
+msgstr "Ένα πιστωτικό της απόδειξης αυτής της παραγγελίας δεν έχει καταχωριστεί ακόμα στο myDATA, οπότε η απόδειξη ισχύει ακόμα εκεί και μια νέα θα ίσχυε μαζί της. Πατήστε «%(action)s», διορθώστε ό,τι απορρίπτει το myDATA και δοκιμάστε ξανά."
+
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "Ένα πιστωτικό παραστατικό χωρίς ημερομηνία επιστροφής αναιρεί κάτι που αυτή η αναφορά δεν μέτρησε ποτέ, όπως μια παραγγελία που δεν έφυγε ποτέ από το κατάστημα. Οι παραγγελίες με τιμολόγιο δεν εμφανίζονται: το κατάστημά σας τα εκδίδει εκτός της πλατφόρμας."
 
@@ -1365,6 +1376,9 @@ msgstr "Υπάρχει ανοιχτή αμφισβήτηση για την πλ�
 
 msgid "A dispute is open on this payment and the payment provider does not accept a refund until it is decided. Refund once it has closed."
 msgstr "Υπάρχει ανοιχτή αμφισβήτηση για αυτή την πληρωμή και ο πάροχος πληρωμών δεν δέχεται επιστροφή μέχρι να κριθεί. Κάντε την επιστροφή αφού κλείσει."
+
+msgid "A document of this order is being canceled in myDATA, or its return receipt is being sent, at this moment. Try again in a few minutes."
+msgstr "Αυτή τη στιγμή ακυρώνεται στο myDATA ένα παραστατικό της παραγγελίας ή στέλνεται το δελτίο επιστροφής της. Δοκιμάστε ξανά σε λίγα λεπτά."
 
 #, python-format
 msgid "A domain is at most %(max)d characters long."
@@ -1582,6 +1596,12 @@ msgstr "Η απόδειξη δεν φέρει φορολογικά στοιχε�
 
 msgid "A receipt for a courier or locker order must carry the movement of goods and be issued before the courier collects the parcel. Until the dispatch point is set, receipts are issued when the order ships, without it. Fill in its street, number, postcode and city."
 msgstr "Η απόδειξη μιας παραγγελίας με courier ή θυρίδα πρέπει να δηλώνει τη διακίνηση των αγαθών και να εκδίδεται πριν παραλάβει ο courier το δέμα. Μέχρι να οριστεί ο τόπος φόρτωσης, οι αποδείξεις εκδίδονται όταν φεύγει η παραγγελία, χωρίς αυτήν. Συμπληρώστε την οδό, τον αριθμό, τον ταχυδρομικό κώδικα και την πόλη του."
+
+msgid "A receipt that was credited or canceled stays as it is in myDATA. The sale gets a new one, which the customer is emailed."
+msgstr "Απόδειξη που πιστώθηκε ή ακυρώθηκε μένει όπως είναι στο myDATA. Η πώληση παίρνει νέα, που στέλνεται με email στον πελάτη."
+
+msgid "A receipt that was credited or canceled stays as it is in myDATA. The sale needs a new one, and your store issues its receipts by hand: press “Issue receipt (myDATA)” after this."
+msgstr "Απόδειξη που πιστώθηκε ή ακυρώθηκε μένει όπως είναι στο myDATA. Η πώληση χρειάζεται νέα, και το κατάστημά σας εκδίδει τις αποδείξεις του με το χέρι: πατήστε «Έκδοση απόδειξης (myDATA)» μετά από αυτό."
 
 msgid "A refund by lines is worth what its lines are worth: do not give an amount with them."
 msgstr "Η επιστροφή ανά γραμμή αξίζει όσο οι γραμμές της: μην δίνετε ποσό μαζί τους."
@@ -3662,6 +3682,9 @@ msgstr "Λίστα άρθρων Blog"
 msgid "Blog post list/detail, related posts, comments, categories, tags, and authors."
 msgstr "Λίστα/λεπτομέρειες άρθρων, σχετικά άρθρα, σχόλια, κατηγορίες, ετικέτες και συντάκτες."
 
+msgid "Blog posts that changed"
+msgstr "Άρθρα που άλλαξαν"
+
 msgid "Body"
 msgstr "Κείμενο"
 
@@ -5675,6 +5698,10 @@ msgstr "Κατανομές πίστωσης"
 
 msgid "Credit document"
 msgstr "Πιστωτικό παραστατικό"
+
+#, python-format
+msgid "Credit document %(number)s cannot be canceled: the sale of receipt %(receipt)s was put back with a new receipt, and the two would then be in force together."
+msgstr "Το πιστωτικό %(number)s δεν ακυρώνεται: η πώληση της απόδειξης %(receipt)s επανήλθε με νέα απόδειξη, και οι δύο θα ίσχυαν τότε μαζί."
 
 #, python-format
 msgid "Credit document %(number)s has no myDATA MARK - nothing to cancel."
@@ -9950,6 +9977,10 @@ msgstr "Πόσα αρχεία χωράει ένα μήνυμα επικοινω�
 msgid "How many hours after leaving the checkout a shopper gets an email about their cart (abandoned carts): [1, 24] sends one after an hour and one after a day, and [] sends none. Up to five numbers from 1 to 168, each larger than the one before. Only past customers and guests who asked for it get them, never somebody who opted out of marketing email. A guest is first sent an email that says so, and the first reminder waits about 12 hours after it; a reminder you add later does not reach a guest already told."
 msgstr "Πόσες ώρες αφού φύγει κάποιος από την ολοκλήρωση αγοράς παίρνει email για το καλάθι του (εγκαταλελειμμένα καλάθια): το [1, 24] στέλνει ένα μετά από μία ώρα και ένα μετά από μία ημέρα, και το [] κανένα. Έως πέντε αριθμοί από 1 έως 168, ο καθένας μεγαλύτερος από τον προηγούμενο. Τα παίρνουν μόνο παλιοί πελάτες και επισκέπτες που το ζήτησαν, ποτέ όποιος αρνήθηκε τα διαφημιστικά email. Ο επισκέπτης παίρνει πρώτα ένα email που τον ενημερώνει, και η πρώτη υπενθύμιση περιμένει περίπου 12 ώρες μετά από αυτό· μια υπενθύμιση που προσθέτετε αργότερα δεν πηγαίνει σε επισκέπτη που έχει ήδη ενημερωθεί."
 
+#, python-format
+msgid "How many of “%(product)s” came back to you?"
+msgstr "Πόσα τεμάχια «%(product)s» γύρισαν σε εσάς;"
+
 msgid "How many online orders one customer can have waiting for payment at the same time, since each one keeps stock. Past it they must pay or cancel one, or choose another way to pay; 0 means no limit."
 msgstr "Πόσες online παραγγελίες που περιμένουν πληρωμή μπορεί να έχει ταυτόχρονα ένας πελάτης, αφού η καθεμία κρατά απόθεμα. Πάνω από αυτό πρέπει να πληρώσει ή να ακυρώσει μία, ή να διαλέξει άλλον τρόπο πληρωμής· 0 σημαίνει χωρίς όριο."
 
@@ -10661,6 +10692,9 @@ msgstr "Έκδοση πιστωτικών παραστατικών (myDATA)"
 
 msgid "Issue date"
 msgstr "Ημερομηνία έκδοσης"
+
+msgid "Issue each one from its order"
+msgstr "Εκδώστε την καθεμία από την παραγγελία της"
 
 msgid "Issue receipt (myDATA)"
 msgstr "Έκδοση απόδειξης (myDATA)"
@@ -16302,12 +16336,12 @@ msgid "Receipt %(document_number)s for order #%(order_id)s is attached."
 msgstr "Επισυνάπτεται η απόδειξη %(document_number)s για την παραγγελία #%(order_id)s."
 
 #, python-format
-msgid "Receipt %(receipt)s was canceled in myDATA, so the sale gets a new receipt."
-msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA, οπότε η πώληση παίρνει νέα απόδειξη."
+msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
+msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA, οπότε η πώληση χρειάζεται νέα απόδειξη."
 
 #, python-format
-msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale gets a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
-msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν έκλεισε η παραγγελία (%(credit)s, %(date)s), οπότε η πώληση παίρνει νέα απόδειξη. Αν το πιστωτικό είναι σε άλλη περίοδο ΦΠΑ από τη νέα απόδειξη, υποβάλετε τροποποιητική δήλωση ΦΠΑ για την περίοδο του πιστωτικού."
+msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
+msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν έκλεισε η παραγγελία (%(credit)s, %(date)s), οπότε η πώληση χρειάζεται νέα απόδειξη. Αν το πιστωτικό είναι σε άλλη περίοδο ΦΠΑ από τη νέα απόδειξη, υποβάλετε τροποποιητική δήλωση ΦΠΑ για την περίοδο του πιστωτικού."
 
 msgid "Receipt Counter"
 msgstr "Μετρητής αποδείξεων"
@@ -17644,8 +17678,14 @@ msgstr "Πώληση"
 msgid "Sale put back at"
 msgstr "Η πώληση επανήλθε στις"
 
+msgid "Sale put back, no receipt yet"
+msgstr "Πώληση που επανήλθε, χωρίς απόδειξη ακόμα"
+
 msgid "Sales"
 msgstr "Πωλήσεις"
+
+msgid "Sales put back without a receipt"
+msgstr "Πωλήσεις που επανήλθαν χωρίς απόδειξη"
 
 msgid "Sales since the import stay counted: the stock goes back by what the import added or took away."
 msgstr "Οι πωλήσεις μετά την εισαγωγή μένουν υπολογισμένες: το απόθεμα επιστρέφει κατά όσο πρόσθεσε ή αφαίρεσε η εισαγωγή."
@@ -17691,6 +17731,10 @@ msgstr "Αποθηκεύτηκε."
 
 msgid "Savings"
 msgstr "Εξοικονόμηση"
+
+#, python-format
+msgid "Say how many of the %(restocked)d restocked units of “%(product)s” came back to you: nothing recorded says it."
+msgstr "Πείτε πόσα από τα %(restocked)d τεμάχια «%(product)s» που μπήκαν ξανά στο απόθεμα γύρισαν σε εσάς: τίποτα καταχωρισμένο δεν το λέει."
 
 msgid "Say how the cash was paid back (a bank transfer id, for example): part of this refund returns money collected on delivery."
 msgstr "Δηλώστε πώς επιστράφηκαν τα μετρητά (π.χ. κωδικός τραπεζικής μεταφοράς): μέρος αυτής της επιστροφής αφορά χρήματα που εισπράχθηκαν με αντικαταβολή."
@@ -19578,6 +19622,9 @@ msgstr "Προτάσεις στο παράθυρο του καλαθιού"
 msgid "Summary"
 msgstr "Σύνοψη"
 
+msgid "Summary changed at"
+msgstr "Αλλαγή σύνοψης στις"
+
 msgid "Super Users"
 msgstr "Υπερχρήστες"
 
@@ -19874,8 +19921,8 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια δημοσίευση σελίδων που είχε προγραμματιστεί για κάποια ώρα δεν μπόρεσε να γίνει, με τις σελίδες και τους λόγους."
 
-msgid "Tells the store's staff that a payment arrived for an order that had already closed, so the customer must be refunded."
-msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έφτασε πληρωμή για παραγγελία που είχε ήδη κλείσει, οπότε πρέπει να επιστραφούν τα χρήματα στον πελάτη."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έφτασε πληρωμή για παραγγελία που είχε ήδη κλείσει: επιστρέφεται στον πελάτη, εκτός αν την εισέπραξε courier και ο πελάτης κράτησε τα προϊόντα."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια πληρωμή αμφισβητήθηκε."
@@ -21323,6 +21370,9 @@ msgstr "Η λίστα των ανακατευθύνσεων του καταστ�
 msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 msgstr "Η λίστα με το σε ποιους στάλθηκε κάθε newsletter (η διεύθυνσή σας σε κατακερματισμένη (hashed) μορφή, η γλώσσα, πότε στάλθηκε, αν παραδόθηκε και αν διαγραφήκατε από αυτό) τηρείται για το ίδιο διάστημα, από το τέλος της αποστολής του."
 
+msgid "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
+msgstr "Οι λίστες άρθρων και οι σελίδες των άρθρων που εμφανίζουν ένα άρθρο που άλλαξε. Καθαρίζεται από μόνο του όταν αποθηκεύεται ένα άρθρο, το κουίζ του ή ένα σχόλιο. Με το χέρι καθαρίζει μόνο τις λίστες: για να καθαρίσετε και τις σελίδες των άρθρων, καθαρίστε το «Blog»."
+
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "Το μέγεθος θυρίδας locker στο οποίο χωράει το καλάθι (1 μικρό, 2 μεσαίο, 3 μεγάλο) σε μια επιλογή παραλαβής BOX NOW· null αλλού και όταν το καλάθι δεν χωράει σε κανένα. Στείλτε το ως ``compartmentSize`` για να δείτε τα lockers που δέχονται αυτό το καλάθι."
 
@@ -22085,9 +22135,6 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 msgid "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 msgstr "Η απόδειξη της παραγγελίας περιμένει να ακυρωθεί στο myDATA. Το ιστορικό της παραγγελίας λέει τι περιμένει: δοκιμάστε ξανά μετά."
 
-msgid "The receipt that was credited or canceled stays as it is in myDATA, and the sale gets a new one, which the customer is emailed."
-msgstr "Η απόδειξη που πιστώθηκε ή ακυρώθηκε μένει όπως είναι στο myDATA, και η πώληση παίρνει νέα, που στέλνεται με email στον πελάτη."
-
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
 
@@ -22201,6 +22248,10 @@ msgstr "Η εκτέλεση καταγράφεται ως αποτυχία. Δι
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
 msgstr "Στο WooCommerce η προσφορά λήγει στις %(date)s. Εδώ μια έκπτωση δεν έχει ημερομηνίες: αφαιρέστε την εσείς τότε."
+
+#, python-format
+msgid "The sale has no receipt yet: press “%(action)s”."
+msgstr "Η πώληση δεν έχει ακόμα απόδειξη: πατήστε «%(action)s»."
 
 #, python-format
 msgid "The sale of order %(order_id)s is put back."
@@ -25258,6 +25309,9 @@ msgstr "Πότε θα ρωτηθεί ξανά η ACS για αυτή την απ
 
 msgid "When ACS was last asked about this shipment."
 msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυτή την αποστολή."
+
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "Πότε η σύνοψη παρακολούθησης της ACS είπε τελευταία φορά κάτι νέο για το δέμα, με ή χωρίς νέο συμβάν."
 
 msgid "When YouTube last answered about the video."
 msgstr "Πότε απάντησε τελευταία φορά το YouTube για το βίντεο."

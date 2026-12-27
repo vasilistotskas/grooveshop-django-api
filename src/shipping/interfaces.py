@@ -397,6 +397,13 @@ class ShippingCarrierInterface(ABC):
         movement indication waits for (``order.accounting.receipt_rules.
         receipt_issuable``)."""
 
+    def holds_the_parcel_q(self) -> Q | None:
+        """Orders whose parcel this carrier has accepted
+        (:meth:`holds_the_parcel`), as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
     @abstractmethod
     def voucher(self, shipment: Any) -> Voucher | None:
         """What the carrier knows of the voucher or parcel of *shipment*, or
@@ -495,6 +502,13 @@ class ShippingCarrierInterface(ABC):
 
         Default: refused, for a carrier that collects no cash."""
         raise NotImplementedError(f"The {self.code} carrier collects no cash.")
+
+    def disown_cash(self, cash: CollectedCash) -> None:
+        """The ledger holds *cash*, which this carrier says it collected with
+        a parcel, for another order, so it was not booked: take its proof off
+        the shipment, for staff to find.
+
+        Default: nothing, for a carrier whose proof is the delivery."""
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel

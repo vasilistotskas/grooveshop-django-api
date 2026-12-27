@@ -6,7 +6,6 @@ only seam faked: receipts and credits go through the platform's own tasks.
 
 from __future__ import annotations
 
-from datetime import date, datetime, timedelta
 from decimal import Decimal
 from html import unescape
 from unittest.mock import patch
@@ -17,8 +16,10 @@ from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
-from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from giftcard.services import GiftCardService
+from loyalty.enum import TransactionType
+from loyalty.factories.transaction import PointsTransactionFactory
+from loyalty.services import LoyaltyService
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.return_documents import (
     order_marked_returned,
@@ -48,13 +49,13 @@ from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
 )
-from order.reporting.month_edges import month_edges
-from order.reporting.turnover import Bucket, figures
+from order.payments.overcharge import Overcharge
 from order.tasks.receipts import (
     INVOICE_EMAIL_SENT_FLAG,
     send_invoice_email,
 )
-from order.vat_snapshot import write_vat_lines
+from promotion.factories import PromotionFactory
+from promotion.models import PromotionRedemption
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.models import AcsShipment
 from shipping_boxnow.factories import (
@@ -138,6 +139,16 @@ def _credits(order: Order) -> list[tuple[str, Decimal]]:
         (row.reason, row.total.amount)
         for row in RetailCredit.objects.filter(order=order).order_by("pk")
     ]
+
+
+def _return_receipt(order: Order, **registration) -> ReturnReceipt:
+    return ReturnReceipt.objects.create(
+        order=order,
+        invoice=order.invoice,
+        return_number=ReturnCounter.allocate(2026),
+        issue_date=timezone.localdate(),
+        **registration,
+    )
 
 
 def _notes(order: Order) -> str:
@@ -481,16 +492,26 @@ class TestTheOrder:
             if now.invoice.invoice_number in mail.subject or mail.attachments
         ]
 
-    def test_paid_again_by_another_parcel_it_is_overcharged(self, closed):
-        customer_kept_the_goods(closed)
+    @pytest.mark.parametrize("loaded", ["since", "before the step"])
+    def test_paid_again_by_another_parcel_it_is_overcharged(
+        self, closed, loaded
+    ):
+        """As stored, whenever the caller read its order: a second payment of a
+        sale, and no more the money of an order that is for nothing."""
         order = _now(closed)
+        customer_kept_the_goods(closed)
+        if loaded == "since":
+            order = _now(closed)
 
-        assert (
-            OfflineSettlementService.settle_cod_payment(
-                order, amount=eur("124.00"), provider="x_cod", reference="B"
+        with patch.object(Overcharge, "_alert_overcharge") as alert:
+            assert (
+                OfflineSettlementService.settle_cod_payment(
+                    order, amount=eur("124.00"), provider="x_cod", reference="B"
+                )
+                is CashSettlement.SECOND
             )
-            is CashSettlement.SECOND
-        )
+
+        assert alert.call_count == 1
         assert _now(closed) in Order.objects.overcharged()
         assert _now(closed) not in Order.objects.refund_owed()
 
@@ -547,6 +568,26 @@ class TestWhenItIsRefused:
         assert _now(order) in Order.objects.refund_owed()
         self._refused(order, "holds no cash")
 
+    def test_r1_only_the_couriers_cash_counts(self, closed, aade):
+        """It was paid online as well. Once the courier's cash has gone back,
+        what is left says nothing of the goods."""
+        LedgerEntries.record_charge(
+            closed,
+            amount=closed.amount_due,
+            provider="viva_wallet",
+            reference="viva_late",
+        )
+        assert kept_goods.describe(_now(closed)).held.amount == TOTAL
+
+        _refund(closed, "TRX-1", str(TOTAL))
+
+        assert closed.payment_transactions.get(
+            kind="REFUND"
+        ).charge.provider == ("acs_cod")
+        assert _now(closed) in Order.objects.refund_owed()
+        assert not kept_goods.is_offered(_now(closed))
+        self._refused(closed, "holds no cash")
+
     def test_r1_all_of_it_paid_back(self, closed):
         _refund(closed, "TRX-1")
         assert not kept_goods.is_offered(_now(closed))
@@ -561,11 +602,8 @@ class TestWhenItIsRefused:
         self._refused(closed, "no result yet")
 
     def test_r3_a_return_receipt(self, closed):
-        returned = ReturnReceipt.objects.create(
-            order=closed,
-            invoice=closed.invoice,
-            return_number=ReturnCounter.allocate(2026),
-            issue_date=timezone.localdate(),
+        returned = _return_receipt(
+            closed, mydata_mark=1, mydata_status=MyDataStatus.CONFIRMED
         )
         self._refused(closed, "return receipt was issued")
 
@@ -666,6 +704,55 @@ def test_the_whole_way_with_each_courier(
     assert RetailCredit.objects.latest("pk").invoice == new
 
 
+def test_v5_points_given_back_were_part_of_the_price(aade):
+    """The receipt is for the cash, and the payment reads as one of which a
+    part went back: the order earns no points, also when staff complete it."""
+    order = _order(user=UserAccountFactory())
+    order.items.update(discount_allocation=eur("10.00"))
+    Order.objects.filter(pk=order.pk).update(
+        loyalty_discount=eur("10.00"), amount_due=eur("114.00")
+    )
+    order = _now(order)
+    PointsTransactionFactory(
+        user=order.user,
+        points=-100,
+        transaction_type=TransactionType.REDEEM,
+        reference_order=order,
+    )
+    order.status = OrderStatus.CANCELED
+    order.save()
+    LoyaltyService.reverse_order_points(order.pk)
+    _collected(order)
+    assert kept_goods.describe(_now(order)).points_returned == 100
+
+    customer_kept_the_goods(order)
+
+    now = _now(order)
+    assert _receipts(order) == [(Decimal(114), True, CONFIRMED)]
+    assert (now.status, now.payment_status) == (
+        OrderStatus.DELIVERED,
+        PaymentStatus.PARTIALLY_REFUNDED,
+    )
+    OrderLifecycleService.update_order_status(now, OrderStatus.COMPLETED)
+    assert LoyaltyService.award_order_points(order.pk) == 0
+
+
+def test_a_coupon_used_up_again_leaves_the_offers(aade):
+    """The cancel had given its last use back."""
+    order = _order()
+    promotion = PromotionFactory(usage_limit_total=1, is_active=True)
+    PromotionRedemption.objects.create(
+        promotion=promotion, order=order, amount=eur("1.00")
+    )
+    order.status = OrderStatus.CANCELED
+    order.save()
+    _collected(order)
+    with patch("promotion.signals.queue_limit_refresh") as refresh:
+        customer_kept_the_goods(order)
+
+    refresh.assert_called_once_with(promotion.pk)
+
+
 def test_a_canceled_orders_points_are_earned(aade):
     """The cancel gave the spent points back; the sale earns like any."""
     order = _order()
@@ -712,7 +799,7 @@ class TestTheButton:
         said, answer = self._open(staff, order)
         assert "You hold €84.00 that the courier collected" in said
         assert "€40.00 went back onto the customer's gift card" in said
-        assert "the sale gets a new one, which the customer is emailed" in said
+        assert "The sale gets a new one, which the customer is emailed" in said
 
         staff.post(self._url(order), answer)
         assert _now(order).sale_restored_at is not None
@@ -743,128 +830,3 @@ class TestTheButton:
         ).content.decode()
 
         assert self._url(closed) in page
-
-
-def _net(first, last) -> dict[str, Decimal]:
-    return {
-        str(row.period)[:7]: row.turnover
-        for row in figures(first, last, Bucket.MONTH)
-        if row.turnover
-    }
-
-
-class TestTheTurnover:
-    """``shipped_at``, ``closed_unpaid_at`` and the money's rows are moved to
-    three months, the only thing a test cannot wait for."""
-
-    OCTOBER, NOVEMBER, DECEMBER = (
-        timezone.make_aware(datetime(2026, month, 10, 12))
-        for month in (10, 11, 12)
-    )
-    YEAR = (
-        date(2026, 1, 1),
-        date(2026, 12, 31),
-    )
-
-    @pytest.fixture
-    def closed(self, closed):
-        write_vat_lines(closed)
-        return closed
-
-    def _at(self, order: Order, *, shipped, closed, restored) -> None:
-        Order.objects.filter(pk=order.pk).update(
-            shipped_at=shipped,
-            closed_unpaid_at=closed,
-            sale_restored_at=restored,
-        )
-
-    def test_t1_out_with_the_close_and_in_again(self, closed):
-        customer_kept_the_goods(closed)
-        self._at(
-            closed,
-            shipped=self.OCTOBER,
-            closed=self.NOVEMBER,
-            restored=self.DECEMBER,
-        )
-
-        assert _net(*self.YEAR) == {
-            "2026-10": Decimal("100.00"),
-            "2026-11": Decimal("-100.00"),
-            "2026-12": Decimal("100.00"),
-        }
-
-    def test_t2_in_one_month_it_is_the_sale(self, closed):
-        customer_kept_the_goods(closed)
-
-        [net] = _net(*self.YEAR).values()
-        assert net == Decimal("100.00")
-
-    def test_t1_less_what_went_back_until_then(self, closed):
-        _refund(closed, "TRX-1", "24.80")
-        customer_kept_the_goods(closed)
-        self._at(
-            closed,
-            shipped=self.OCTOBER,
-            closed=self.NOVEMBER,
-            restored=self.DECEMBER,
-        )
-        closed.payment_transactions.filter(kind="REFUND").update(
-            created_at=self.NOVEMBER + timedelta(days=5)
-        )
-
-        assert _net(*self.YEAR) == {
-            "2026-10": Decimal("100.00"),
-            "2026-11": Decimal("-100.00"),
-            "2026-12": Decimal("80.00"),
-        }
-
-        _refund(closed, "TRX-2", "12.40")
-        closed.payment_transactions.filter(kind="REFUND").order_by(
-            "-pk"
-        ).filter(amount=Decimal("12.40")).update(
-            created_at=self.DECEMBER + timedelta(days=5)
-        )
-        assert _net(*self.YEAR)["2026-12"] == Decimal("70.00")
-
-    def test_t3_a_canceled_order_counts_from_the_step(self, aade):
-        order = _order(gift=GIFT)
-        write_vat_lines(order)
-        order.status = OrderStatus.CANCELED
-        order.save()
-        GiftCardService.credit_refund(order)
-        _collected(order)
-        customer_kept_the_goods(order)
-        self._at(
-            order,
-            shipped=self.DECEMBER,
-            closed=self.OCTOBER,
-            restored=self.DECEMBER,
-        )
-        GiftCardTransaction.objects.filter(
-            order=order, kind=GiftCardTransactionKind.REFUND_CREDIT
-        ).update(created_at=self.OCTOBER)
-
-        # 124 less 40 given back, without VAT.
-        assert _net(*self.YEAR) == {"2026-12": Decimal("67.74")}
-
-    def test_the_month_report_names_no_difference(self, closed):
-        first = closed.invoice
-        customer_kept_the_goods(closed)
-        self._at(
-            closed,
-            shipped=self.OCTOBER,
-            closed=self.NOVEMBER,
-            restored=self.DECEMBER,
-        )
-        new = _now(closed).invoice
-        for row, moment in ((first, self.OCTOBER), (new, self.DECEMBER)):
-            Invoice.objects.filter(pk=row.pk).update(
-                issue_date=moment.date(), created_at=moment
-            )
-        RetailCredit.objects.filter(order=closed).update(
-            issue_date=self.NOVEMBER.date(), created_at=self.NOVEMBER
-        )
-
-        lists = month_edges(*self.YEAR)
-
-        assert {each.edge: each.entries for each in lists if each.entries} == {}

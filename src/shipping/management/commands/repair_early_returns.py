@@ -9,8 +9,9 @@ Each gets the cash its courier collected on the ledger, unless it is there, and
 then the one way out of an order that closed unpaid: "The customer kept the
 goods" (``order.lifecycle.kept_goods``), which puts the sale, its receipt, the
 payment, the status and the stock back together. The courier's record is the
-word a staff member gives there. An order which that step refuses, or whose cash
-is not its own, is listed with the reason and nothing of it changes.
+word a staff member gives there. An order which that step refuses, whose cash
+is not its own, or of whose restocked units only a person knows whether they came
+back, is listed with the reason and nothing of it changes.
 
 The dry run books the cash too, judges by the same code, says what the step
 does, and takes the booking back: it lists what ``--apply`` does.
@@ -36,7 +37,6 @@ from django_stubs_ext import StrOrPromise
 
 from core.management.tenant_mixin import TenantCommandMixin
 from core.utils.i18n import store_language
-from order.accounting.mydata import config as mydata_config
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import Document
 from order.models.history import OrderHistory
@@ -74,7 +74,18 @@ def _refusal(
     if booked is CashSettlement.ANOTHER_ORDERS:
         owner = OfflineSettlementService.collection_owner(cash)
         return f"the ledger has this cash for order {owner}"
-    return kept_goods.refusal(order)
+    if (why := kept_goods.refusal(order)) is not None:
+        return why
+    if unclear := kept_goods.describe(order).unclear:
+        lines = ", ".join(
+            f"{line.restocked} of “{line.name}”" for line in unclear
+        )
+        return (
+            f"units went back into stock ({lines}) and an amount went back to "
+            "the customer, so nothing says which came back: staff say it on "
+            "the order's page, with “The customer kept the goods”"
+        )
+    return None
 
 
 def _effects(
@@ -83,11 +94,6 @@ def _effects(
     """What the step does to *order*, its *cash* on the ledger, by the order
     as it is."""
     sale = kept_goods.describe(order)
-    issues_it = (
-        "issued and emailed to the customer"
-        if mydata_config.load_config().issues_automatically()
-        else "for the store to issue on the order's page"
-    )
     effects = [
         f"cash: {cash.amount.amount} {cash.amount.currency}, "
         + (
@@ -102,7 +108,9 @@ def _effects(
         "order: DELIVERED, and COMPLETED if nothing of the payment went back",
         "document: "
         + {
-            Document.NEW: f"a new receipt, {issues_it}",
+            Document.NEW: "a new receipt, issued and emailed to the customer",
+            Document.NEW_BY_HAND: "a new receipt, for the store to issue on "
+            "the order's page",
             Document.FIRST: "the first receipt stands",
             Document.BY_THE_STORE: "none from the platform: the store issues "
             "the sale's itself",

@@ -313,7 +313,6 @@ class StockManager:
         reason: str = "admin order item edit",
         performed_by=None,
         order_id: int | None = None,
-        order_item_id: int | None = None,
     ) -> None:
         """
         Adjust a product's stock by a signed delta with a full audit log.
@@ -336,9 +335,6 @@ class StockManager:
                           physical movements logged AGAINST THE ORDER, so an
                           unattributed adjustment is stock the order can never
                           give back.
-            order_item_id: The order line whose units these are, as for
-                          :meth:`increment_stock`: the profit report books
-                          that line's cost again.
         """
         if delta == 0:
             return
@@ -370,7 +366,6 @@ class StockManager:
         StockLog.objects.create(
             product=locked,
             order_id=order_id,
-            order_item_id=order_item_id,
             operation_type=operation_type,
             quantity_delta=applied,
             stock_before=stock_before,

@@ -246,18 +246,19 @@ def test_a_credited_receipt_gets_a_new_one(parcel_of):
 
 
 @pytest.mark.parametrize(
-    ("document", "auto_submit", "said"),
+    ("document", "said"),
     [
+        (Document.NEW, "a new receipt, issued and emailed to the customer"),
         (
-            Document.NEW,
-            False,
+            Document.NEW_BY_HAND,
             "a new receipt, for the store to issue on the order's page",
         ),
-        (Document.FIRST, True, "the first receipt stands"),
+        (Document.FIRST, "the first receipt stands"),
+        (Document.BY_THE_STORE, NO_DOCUMENT),
     ],
 )
 def test_what_the_sale_and_the_customer_have(
-    returned_early, monkeypatch, document, auto_submit, said
+    returned_early, monkeypatch, document, said
 ):
     returned_early()
     monkeypatch.setattr(
@@ -268,12 +269,12 @@ def test_what_the_sale_and_the_customer_have(
             gift_card_returned=Money("5.00", "EUR"),
             points_returned=100,
             units_back=2,
+            unclear=(),
             document=document,
         ),
     )
 
-    with mydata_enabled(auto_submit=auto_submit):
-        lines = _run()
+    lines = _run()
 
     assert f"      document: {said}" in lines
     assert (
@@ -330,6 +331,39 @@ class TestLeftAlone:
             _tail(0, 1, applied=bool(args)),
         ]
         assert standing_of(parcel) == (RETURNED, UNPAID)
+
+    @pytest.mark.parametrize("args", [(), ("--apply",)])
+    def test_one_whose_units_nobody_can_judge(self, returned_early, args):
+        """Restocked, and an amount went back that names no product."""
+        parcel = returned_early()
+        item = OrderItemFactory(
+            order=parcel.order, price=Money(15, "EUR"), quantity=2
+        )
+        item.refund(2, performed_by=None)
+        _booked(parcel.order, parcel)
+        PaymentTransaction.objects.create(
+            order=parcel.order,
+            kind=PaymentTransactionKind.REFUND,
+            provider="manual",
+            provider_reference="r-1",
+            amount=Money(5, "EUR"),
+            charge=PaymentTransaction.objects.get(order=parcel.order),
+        )
+        order = Order.objects.get(pk=parcel.order.pk)
+        assert kept_goods.refusal(order) is None
+
+        [line, tail] = _run(*args)[-2:]
+
+        assert line == (
+            f"{_listed(parcel, order.payment_status)}; left alone: units went "
+            f"back into stock (2 of “{item.product_name}”) and an amount went "
+            "back to the customer, so nothing says which came back: staff say "
+            "it on the order's page, with “The customer kept the goods”"
+        )
+        assert tail == _tail(0, 1, applied=bool(args))
+        item.refresh_from_db()
+        assert item.refunded_quantity == 2
+        assert Order.objects.get(pk=order.pk).sale_restored_at is None
 
     def test_one_paid_online(self, returned_early):
         """It never closed unpaid, so nothing of its sale was taken back."""

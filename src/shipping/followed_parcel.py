@@ -13,7 +13,7 @@ from typing import Any
 from django.db.models import Q
 
 from order.couriers import parcel_number
-from order.models.order import Order
+from shipping.enum import ParcelOutcome
 from shipping.services import ShippingService
 
 
@@ -25,17 +25,33 @@ def order_follows(shipment: Any) -> bool:
     return not number or number in ShippingService.parcel_numbers(shipment)
 
 
-def follows_another_parcel(order: Order) -> bool:
-    """Whether a courier holds a parcel of *order* that the order does not
-    follow (:func:`order_follows`): another one was sent in its place."""
-    number = parcel_number(order)
-    return bool(number) and ShippingService.holds_another_parcel(order, number)
+def followed_parcel_outcome_q(*outcomes: ParcelOutcome) -> Q:
+    """Orders for which a courier reports one of *outcomes* of the parcel they
+    follow (:func:`order_follows`), as a ``Q`` on ``Order``."""
+    return (
+        _has_a_number_q()
+        & ShippingService.any_parcel_outcome_q(*outcomes, under_its_number=True)
+    ) | (
+        ~_has_a_number_q()
+        & ShippingService.any_parcel_outcome_q(
+            *outcomes, under_its_number=False
+        )
+    )
 
 
 def follows_another_parcel_q() -> Q:
-    """:func:`follows_another_parcel` as a ``Q`` on ``Order``."""
-    return (
-        ~Q(tracking_number="")
-        & ~ShippingService.canceled_number_q()
-        & ShippingService.holds_another_parcel_q()
-    )
+    """Orders for which a courier holds a parcel that they do not follow
+    (:func:`order_follows`), as a ``Q`` on ``Order``."""
+    return _has_a_number_q() & ShippingService.holds_another_parcel_q()
+
+
+def own_parcel_replaced_q() -> Q:
+    """Orders that follow another parcel than their own, the one their receipt
+    declares (``ShippingService.parcel_outcome``), as a ``Q`` on ``Order``:
+    their status says nothing of where that one ended."""
+    return _has_a_number_q() & ShippingService.own_parcel_has_another_number_q()
+
+
+def _has_a_number_q() -> Q:
+    """``order.couriers.parcel_number`` as a ``Q`` on ``Order``."""
+    return ~Q(tracking_number="") & ~ShippingService.canceled_number_q()

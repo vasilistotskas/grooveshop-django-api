@@ -70,10 +70,7 @@ from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
 from shipping.enum import NOT_WITH_THE_STORE, ParcelOutcome
-from shipping.followed_parcel import (
-    follows_another_parcel,
-    follows_another_parcel_q,
-)
+from shipping.followed_parcel import own_parcel_replaced_q
 from shipping.services import ShippingService
 from tenant import celery as tenant_celery
 lazy from order.tasks import returns as return_tasks
@@ -100,11 +97,13 @@ class _Parcel(Enum):
 
 
 def _where_is_the_parcel(order: Order) -> _Parcel:
-    """By its carrier, and by the order's own status unless that is about
-    another parcel (``shipping.followed_parcel``): the receipt declared the
-    movement of the one its carrier holds."""
+    """Where the parcel is whose movement the receipt declared, by its own
+    carrier alone (``ShippingService.parcel_outcome``), and by the order's
+    status unless that is about another parcel (``shipping.followed_parcel``)."""
     outcome = ShippingService.parcel_outcome(order)
-    replaced = follows_another_parcel(order)
+    replaced = Order.objects.filter(
+        own_parcel_replaced_q(), pk=order.pk
+    ).exists()
     if outcome is ParcelOutcome.DELIVERED or (
         not replaced
         and OrderHistory.objects.deliveries().filter(order=order).exists()
@@ -218,6 +217,44 @@ def create_return_receipt(
         )
 
 
+@transaction.atomic
+def withdraw_return_receipt(
+    receipt: ReturnReceipt, *, code: str, because: str
+) -> None:
+    """Close *receipt*, which AADE does not hold, as canceled: it is never
+    sent, and its number is used. *code* and *because* say why, on the row and
+    in the order's history. Nothing when it was registered or closed
+    meanwhile."""
+    locked = (
+        ReturnReceipt.objects.live()
+        .select_for_update()
+        .filter(pk=receipt.pk, mydata_mark__isnull=True)
+        .first()
+    )
+    if locked is None:
+        return
+    locked.mydata_status = MyDataStatus.CANCELED
+    locked.mydata_error_code = code
+    locked.mydata_error_message = f"Never sent to myDATA: {because}."
+    locked.mydata_unanswered_since = None
+    locked.save(
+        update_fields=[
+            "mydata_status",
+            "mydata_error_code",
+            "mydata_error_message",
+            "mydata_unanswered_since",
+            "updated_at",
+        ]
+    )
+    OrderHistory.log_note(
+        order=locked.order,
+        note=(
+            f"Return receipt {locked.return_number} was not sent to myDATA: "
+            f"{because}."
+        ),
+    )
+
+
 def request_return_receipt(order_id: int) -> None:
     """Issue the order's return receipt after the commit, when one is owed
     and the platform issues the store's retail documents by itself
@@ -273,7 +310,10 @@ def carrier_returned_parcel(order: Order) -> None:
     """The carrier reported the parcel back at the store: issue its return
     receipt, or leave a note when staff have to: the store issues by hand,
     they canceled one before, or the order says that it was delivered, a
-    contradiction only a person can settle."""
+    contradiction only a person can settle. Nothing of a parcel sent beside the
+    one the receipt declares."""
+    if ShippingService.parcel_outcome(order) is not ParcelOutcome.RETURNED:
+        return
     request_return_receipt(order.pk)
     if not _owes_an_explanation(order):
         return
@@ -358,7 +398,7 @@ def _came_back_under_the_duty_q() -> Q:
             ParcelOutcome.NEVER_LEFT,
             ParcelOutcome.UNCLEAR,
         )
-        & ~follows_another_parcel_q()
+        & ~own_parcel_replaced_q()
     )
 
 
@@ -392,7 +432,7 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
         _came_back_under_the_duty_q() | _overdue_on_the_way_back_q(),
         ~ShippingService.parcel_outcome_q(ParcelOutcome.DELIVERED),
         ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk")))
-        | follows_another_parcel_q(),
+        | own_parcel_replaced_q(),
         ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),
         pk__in=Invoice.objects.declaring_a_movement().values("order"),
     )

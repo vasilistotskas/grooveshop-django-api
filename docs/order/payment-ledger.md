@@ -100,7 +100,8 @@ booking a second payment on an order another one already paid, so there is no
 second confirmation email either), and nothing is refunded automatically: which
 payment to give back is a person's call. A partial refund of a normal order
 never flags. An order that closed unpaid is for nothing from then on
-(`order.closed_unpaid.had_closed_unpaid`), so any money it holds sets the flag:
+(`order.closed_unpaid.had_closed_unpaid`), so any money it holds, its last cent
+included (there is no capture to round against), sets the flag:
 that is `ops.payment_after_cancel`'s case and the "Closed orders to refund"
 list's, never this alert's or this list's, until its sale is put back
 ([kept goods](kept-goods.md)) and it is for its goods again. Staff see it as the "Orders paid twice" dashboard

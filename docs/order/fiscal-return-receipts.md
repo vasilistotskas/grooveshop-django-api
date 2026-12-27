@@ -62,7 +62,9 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
   ([§5.6](replaced-parcel.md)): that it was delivered or returned is of the parcel
   staff sent in its place. The receipt declared the movement of the first, whose
   carrier alone decides, and the ACS poll follows it for that
-  (`watched_replaced_q`).
+  (`watched_replaced_q`). When the other one is of the store's second carrier, the
+  first is still the parcel of the carrier the order's provider names
+  (`ShippingService.parcel_outcome`; [§5.6](replaced-parcel.md), rows 22 to 26).
 - **RETURNED does not mean the parcel is back.** The order is RETURNED once BOX
   NOW has the parcel on its way to the store ([§5.6](replaced-parcel.md)), days
   before it hands it over. The receipt waits for `returned`, by webhook or by
@@ -144,7 +146,7 @@ still issue it.
 - **The retail receipt cannot be canceled under a live return receipt**, one
   AADE registered or may have. The order's action and the cancel task both
   refuse and say to cancel the return receipt first. The two sends share one
-  claim (`credit_receipts.receipt_claim_key`), so neither starts while the other runs.
+  claim (`cancel_claim.receipt_claim`), so neither starts while the other runs.
 - **A return receipt whose retail receipt was canceled first** is never sent: its
   row is closed as canceled with the code `RECEIPT` and an order note. If an
   earlier send of it went unanswered, its MARK is looked up before that; found,

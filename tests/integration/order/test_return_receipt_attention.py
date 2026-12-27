@@ -13,6 +13,7 @@ from celery.exceptions import Retry
 from django.contrib.admin.sites import AdminSite
 from django.utils import timezone
 
+from order.accounting.cancel_claim import document_claim
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
     MyDataTransportError,
@@ -26,8 +27,8 @@ from order.admin.order_filters import ReturnReceiptOwedFilter
 from order.enum.status import OrderStatus
 from order.models import Invoice, Order, ReturnReceipt
 from order.models.invoice import MyDataStatus
+from order.models.retail_credit import RetailCredit
 from order.tasks.mydata import (
-    _cancel_claim_key,
     cancel_mydata_invoice,
     retry_receipts_with_mydata,
 )
@@ -356,10 +357,11 @@ class TestCancelingAReturnReceipt:
 
     def test_its_claim_is_not_a_credit_documents(self, returned):
         """The two have ids of their own, which can be the same number."""
-        order, _invoice, receipt = returned
+        _order, _invoice, receipt = returned
 
-        assert _cancel_claim_key(order, receipt) == (
-            f"mydata:cancel:returnreceipt:{receipt.pk}"
+        assert (
+            document_claim(receipt).name
+            != document_claim(RetailCredit(pk=receipt.pk)).name
         )
 
     def test_only_staff_issue_another(self, aade, commit, returned):

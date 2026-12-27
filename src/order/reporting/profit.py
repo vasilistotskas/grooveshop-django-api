@@ -24,7 +24,9 @@ Net revenue
 Cost of goods sold
     ``OrderItem.unit_cost x quantity`` of the lines that shipped in the
     period, less ``unit_cost x quantity`` of the units a return put back in
-    stock, in the period they went back (``StockLog.order_item``). A return
+    stock, in the period they went back (``StockLog.order_item``). Units the
+    customer turned out to have kept (``Order.sale_restored_at``) cost again
+    in the period the sale was put back. A return
     that was not restocked is a write-off: its cost stays. A line sold with
     no recorded cost is not costed at all: it adds nothing here and is
     reported as ``goods_uncosted``, so the **cost coverage** (the share of
@@ -61,7 +63,9 @@ from django.db.models import (
     DecimalField,
     ExpressionWrapper,
     F,
+    OuterRef,
     Q,
+    Subquery,
     Sum,
     Value,
 )
@@ -249,14 +253,14 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
     """The cost of the units that shipped, less the cost of the units a
     return put back on the shelf, per bucket."""
 
+    costed = OrderItem.objects.filter(
+        order__is_deleted=False, unit_cost__isnull=False
+    )
     shipped = {
         period_of(row): row["cost"]
         for row in by_period(
-            OrderItem.objects.filter(
-                order__is_deleted=False,
-                order__shipped_at__gte=first,
-                order__shipped_at__lt=last,
-                unit_cost__isnull=False,
+            costed.filter(
+                order__shipped_at__gte=first, order__shipped_at__lt=last
             ),
             "order__shipped_at",
             bucket,
@@ -264,13 +268,46 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
         .order_by()
         .annotate(cost=Sum(_line_cost()))
     }
+    # Restocked, and sold after all: the customer had kept them, and the sale
+    # was put back (``order.lifecycle.kept_goods``). Counted by the line, not
+    # by what was left on the shelf to take off it.
+    put_back = StockLog.objects.filter(
+        order_item=OuterRef("pk"),
+        operation_type=StockLog.OPERATION_INCREMENT,
+    )
+    kept = {
+        period_of(row): row["cost"]
+        for row in by_period(
+            costed.filter(
+                order__sale_restored_at__gte=first,
+                order__sale_restored_at__lt=last,
+            ).annotate(
+                units=Subquery(
+                    put_back.order_by()
+                    .values("order_item")
+                    .annotate(units=Sum("quantity_delta"))
+                    .values("units")
+                )
+                - F("refunded_quantity")
+            ),
+            "order__sale_restored_at",
+            bucket,
+        )
+        .order_by()
+        .annotate(
+            cost=Sum(
+                ExpressionWrapper(
+                    F("unit_cost") * F("units"), output_field=_MONEY
+                )
+            )
+        )
+    }
     restocked = {
         period_of(row): row["cost"]
         for row in by_period(
             StockLog.objects.filter(
-                # Units put back, less the ones taken off again because the
-                # customer had kept them (``order.lifecycle.kept_goods``).
                 order_item__order__is_deleted=False,
+                operation_type=StockLog.OPERATION_INCREMENT,
                 order_item__unit_cost__isnull=False,
                 created_at__gte=first,
                 created_at__lt=last,
@@ -290,8 +327,9 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
     }
     return {
         period: (shipped.get(period) or _ZERO)
+        + (kept.get(period) or _ZERO)
         - (restocked.get(period) or _ZERO)
-        for period in shipped.keys() | restocked.keys()
+        for period in shipped.keys() | kept.keys() | restocked.keys()
     }
 
 

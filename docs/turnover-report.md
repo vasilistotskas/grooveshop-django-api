@@ -213,8 +213,8 @@ names the documents the two put in different months, as seven lists:
 | List (`Edge`) | Which | Counted in that month by |
 |---|---|---|
 | `NOT_LEFT` | receipts issued in the month for parcels that had not left by its end | myDATA |
-| `EARLIER_RECEIPT` | parcels that left in the month on a receipt from an earlier one | the report |
-| `NO_RECEIPT` | parcels that left in the month whose receipt is from a later one, or that have none | the report |
+| `EARLIER_RECEIPT` | parcels that left in the month, and sales put back in it, on a receipt from an earlier one | the report |
+| `NO_RECEIPT` | the same, whose receipt is from a later one, or that have none | the report |
 | `LATE_RECEIPT` | receipts issued in the month for parcels that left in an earlier one | myDATA |
 | `CANCELED` | receipts issued in the month and canceled in myDATA, their parcel never sent | neither |
 | `CREDIT` | credit documents issued in the month for a return of another | myDATA |
@@ -233,8 +233,13 @@ document works the other way round: it lowers a total.
   only the days inside it are compared, although a list's name says "month".
 - **A sale put back** (`Order.sale_restored_at`): the receipt issued since is
   compared with that moment, not with the day the parcel left, and so is a
-  credit document for what went back before it. The parcel itself is compared with
-  the receipt it left on, also when another took its place.
+  credit document issued since for what went back before it. The parcel itself is
+  compared with the receipt it left on, also when another took its place. The sale
+  as it came in again is compared with the receipt in force: when that one is of
+  another month or missing, the order is in `EARLIER_RECEIPT` or `NO_RECEIPT` for
+  the month it was put back, worth what the report counted then. Of an order that
+  was canceled before its parcel left, the first receipt and its credit stay in
+  `NOT_LEFT` and `CREDIT`, as before: nothing had left under them.
 - **The dates** are `Invoice.issue_date` and `RetailCredit.issue_date` (already
   dates), the local day of `Order.shipped_at`, and for a credit document the
   moment this report counts its return: the refund's `created_at`, the gift

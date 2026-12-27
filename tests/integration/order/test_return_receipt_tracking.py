@@ -9,18 +9,24 @@ a return.
 from __future__ import annotations
 
 from datetime import timedelta
+from itertools import product
 from unittest.mock import patch
 
 import pytest
 from django.utils import timezone
 
-from order.accounting.return_documents import orders_owing_return_receipt
+from order.accounting.return_documents import (
+    orders_owing_return_receipt,
+    request_return_receipt,
+    return_receipt_refusal,
+)
 from order.enum.status import OrderStatus
-from order.models import Order, ReturnReceipt
+from order.models import Order, OrderHistory, ReturnReceipt
 from order.tasks.returns import issue_return_receipt
 from shipping.exceptions import CarrierError
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
+from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.tasks.tracking import (
     poll_acs_tracking_batch,
     poll_acs_tracking_one,
@@ -35,12 +41,14 @@ from tests.integration.order.test_return_receipt import (
     _shipped_acs,
     _shipped_boxnow,
 )
+from tests.integration.shipping.support import CARRIERS, Parcel
 from tests.utils.mydata import mydata_enabled
 from tests.utils.receipt_movement import (
     order_notes,
     registered_cod_receipt,
     staff_cancel,
 )
+from tests.utils.voucher_states import add_shipment
 
 pytestmark = [
     pytest.mark.django_db,
@@ -415,3 +423,136 @@ class TestAParcelTheOrderDoesNotFollow:
 
         assert aade.returns == []
         assert not orders_owing_return_receipt().exists()
+
+
+class TestAParcelOfEachCourier:
+    """Rows 22 to 26 of ``docs/order/replaced-parcel.md``: A, of the order's
+    own courier, whose movement the receipt declared, and B of the other one,
+    which the order follows. A's courier alone decides."""
+
+    @pytest.fixture(params=["acs", "boxnow"])
+    def both(
+        self, request, aade, monkeypatch, django_capture_on_commit_callbacks
+    ):
+        if request.param == "acs":
+            order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        else:
+            shipment, invoice = _shipped_boxnow(
+                django_capture_on_commit_callbacks
+            )
+            order = shipment.order
+        (other,) = set(CARRIERS) - {request.param}
+        add_shipment(order, other, "live")
+        a, b = (
+            Parcel(code, order, monkeypatch) for code in (request.param, other)
+        )
+        Order.objects.filter(pk=order.pk).update(
+            tracking_number=b.number, shipping_carrier=other
+        )
+        for parcel in (a, b):
+            type(parcel.row).objects.update(last_event_at=timezone.now())
+        return a, b, invoice
+
+    @pytest.mark.parametrize(
+        ("row", "reports", "issued"),
+        [
+            (22, [("a", "delivered"), ("b", "back")], False),
+            (23, [("a", "back"), ("b", "delivered")], True),
+            (24, [("b", "back")], False),
+            (24, [("b", "back"), ("a", "back")], True),
+            (25, [("b", "delivered"), ("a", "coming_back")], False),
+        ],
+    )
+    def test_the_first_one_decides(
+        self, aade, commit, both, row, reports, issued
+    ):
+        a, b, invoice = both
+        with mydata_enabled(auto_submit=False), commit():
+            for which, what in reports:
+                {"a": a, "b": b}[which].reports(what)
+        assert orders_owing_return_receipt().exists() is issued
+        assert not any(
+            "was marked as delivered" in note for note in order_notes(a.order)
+        )
+
+        with mydata_enabled(), commit():
+            request_return_receipt(a.order.pk)
+
+        assert [sent.connected for sent in aade.returns] == (
+            [str(invoice.mydata_mark)] if issued else []
+        )
+
+    def test_row_26_a_canceled_one_gives_way(self, aade, commit, both):
+        a, b, invoice = both
+        field = {"acs": "shipment_state", "boxnow": "parcel_state"}[a.code]
+        type(a.row).objects.filter(pk=a.row.pk).update(**{field: "canceled"})
+
+        with commit():
+            b.reports("back")
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)
+
+    @pytest.mark.parametrize("follows", ["a", "b", "by hand", "none"])
+    def test_the_list_and_the_issuer_agree(self, both, follows):
+        """In every state of the two parcels and of the order."""
+        a, b, invoice = both
+        number, courier = {
+            "a": (a.number, a.code),
+            "b": (b.number, b.code),
+            "by hand": ("EL-C", "ELTA"),
+            "none": ("", ""),
+        }[follows]
+        now = timezone.now()
+        ends = {
+            "acs": [
+                {
+                    "shipment_state": state,
+                    "returned_flag": "",
+                    "delivery_flag": "",
+                }
+                for state in ("in_transit", "delivered", "lost", "canceled")
+            ]
+            + [{"shipment_state": "returned", **BACK_IN_STORE}],
+            "boxnow": [
+                {"parcel_state": state}
+                for state in (
+                    "in_depot",
+                    "delivered",
+                    "lost",
+                    "canceled",
+                    "returned",
+                )
+            ],
+        }
+        seen = set()
+        for of_a, of_b, status in product(
+            ends[a.code],
+            ends[b.code],
+            (OrderStatus.SHIPPED, OrderStatus.DELIVERED, OrderStatus.RETURNED),
+        ):
+            for parcel, end in ((a, of_a), (b, of_b)):
+                type(parcel.row).objects.filter(pk=parcel.row.pk).update(
+                    last_event_at=now, **end
+                )
+            Order.objects.filter(pk=a.order.pk).update(
+                tracking_number=number, shipping_carrier=courier, status=status
+            )
+            OrderHistory.objects.filter(
+                order=a.order, change_type="STATUS"
+            ).delete()
+            order = Order.objects.get(pk=a.order.pk)
+            if status != OrderStatus.SHIPPED:
+                OrderHistory.log_status_change(
+                    order=order,
+                    previous_status=OrderStatus.SHIPPED,
+                    new_status=status,
+                )
+            owed = return_receipt_refusal(order, invoice) is None
+            assert orders_owing_return_receipt().exists() is owed, (
+                of_a,
+                of_b,
+                status,
+            )
+            seen.add(owed)
+        assert seen == {True, False}

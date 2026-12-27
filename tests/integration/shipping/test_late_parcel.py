@@ -18,6 +18,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from notification.models.notification import Notification
+from order.lifecycle.follow_up import late_parcel
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
@@ -37,10 +38,12 @@ from tests.integration.shipping.support import (
     RETURNED,
     SHIPPED,
     UNPAID,
+    Parcel,
     note_texts,
     notes_of,
     standing_of,
 )
+from tests.utils.voucher_states import add_shipment
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -243,6 +246,32 @@ class TestStaffSeeIt:
 
         assert notes_of(parcel) == []
         assert parcel.order not in Order.objects.needing_follow_up()
+
+    @pytest.mark.parametrize("own", ["acs", "boxnow"])
+    @pytest.mark.parametrize("followed", ["acs", "boxnow"])
+    def test_of_two_parcels_the_one_it_follows_counts(
+        self, parcel_of, monkeypatch, own, followed
+    ):
+        """Whichever of them its receipt declares: the customer waits for the
+        one that the order follows."""
+        order = parcel_of(own, SHIPPED, follows=None).order
+        beside = {"acs": "boxnow", "boxnow": "acs"}[own]
+        add_shipment(order, beside, "live")
+        parcels = {
+            code: Parcel(code, Order.objects.get(pk=order.pk), monkeypatch)
+            for code in (own, beside)
+        }
+        Order.objects.filter(pk=order.pk).update(
+            tracking_number=parcels[followed].number, shipping_carrier=followed
+        )
+
+        parcels["boxnow"].reports("expired")
+
+        flagged = followed == "boxnow"
+        order = Order.objects.get(pk=order.pk)
+        assert (order in Order.objects.needing_follow_up()) is flagged
+        assert late_parcel(order) is (UNCOLLECTED if flagged else None)
+        assert bool(notes_of(parcels["boxnow"])) is flagged
 
     @pytest.mark.parametrize("what", ["expired", "missing", "lost"])
     def test_its_courier_is_asked_until_it_is_known(

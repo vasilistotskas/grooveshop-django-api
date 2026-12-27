@@ -7,7 +7,7 @@ from unittest import mock
 import pytest
 import requests
 
-from builder import data_purge
+from builder.data_purge import QUEUE
 from core.cache import nuxt as nuxt_client
 from core.cache.service import CacheService
 
@@ -57,8 +57,10 @@ class TestTheSurface:
     def test_the_queued_documents_go_in_batches_of_64(self, _configured):
         documents = [f"page:p{i:03d}" for i in range(70)]
         with (
-            mock.patch.object(data_purge, "claim", return_value=documents),
-            mock.patch.object(data_purge, "settle") as settle,
+            mock.patch.object(
+                QUEUE, "claim", return_value=[documents[:64], documents[64:]]
+            ),
+            mock.patch.object(QUEUE, "settle") as settle,
             mock.patch("core.cache.nuxt.requests.post") as post,
         ):
             post.return_value.json.return_value = {
@@ -84,8 +86,8 @@ class TestTheSurface:
     def test_a_batch_nuxt_refused_stays_claimed(self, _configured):
         documents = ["page:a", "page:b"]
         with (
-            mock.patch.object(data_purge, "claim", return_value=documents),
-            mock.patch.object(data_purge, "settle") as settle,
+            mock.patch.object(QUEUE, "claim", return_value=[documents]),
+            mock.patch.object(QUEUE, "settle") as settle,
             mock.patch("core.cache.nuxt.requests.post") as post,
         ):
             post.side_effect = requests.ConnectionError("nuxt down")
@@ -95,7 +97,7 @@ class TestTheSurface:
 
     def test_a_dry_run_takes_nothing(self, _configured):
         with (
-            mock.patch.object(data_purge, "claim") as take,
+            mock.patch.object(QUEUE, "claim") as take,
             mock.patch("core.cache.nuxt.requests.post") as post,
         ):
             CacheService.purge(["builder_documents"], dry_run=True)

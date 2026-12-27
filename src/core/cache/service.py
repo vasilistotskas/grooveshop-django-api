@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 
 # The default backend is core.cache_backend.CustomCache (see CACHES) —
@@ -21,8 +21,10 @@ from core.cache.registry import (
     get_surface,
     iter_surfaces,
 )
-from core.cache.surfaces import NUXT_ROUTE_PREFIX
+from core.cache.surfaces import NUXT_ROUTE_PREFIX, nuxt_routes
 lazy from core.cache.models import CachePurgeLog
+lazy from core.cache.nuxt import NuxtPurgeResult
+lazy from core.cache.queue import PurgeQueue
 
 logger = logging.getLogger(__name__)
 
@@ -228,18 +230,21 @@ class CacheService:
             if nuxt_result.error:
                 result.nuxt_error = nuxt_result.error
 
-        if surface.builder_documents is not None and not dry_run:
-            for batch in surface.builder_documents.claim():
-                documents_result = nuxt_client.request_purge(
-                    [], builder_documents=batch
-                )
-                if not documents_result.error:
-                    surface.builder_documents.settle(batch)
-                result.nuxt_matched += documents_result.matched
-                result.nuxt_deleted += documents_result.deleted
-                result.nuxt_blocked += documents_result.blocked
-                if documents_result.error:
-                    result.nuxt_error = documents_result.error
+        if not dry_run:
+            CacheService._purge_queued(
+                surface.pages,
+                lambda paths: nuxt_client.request_purge(
+                    list(nuxt_routes(*paths))
+                ),
+                result,
+            )
+            CacheService._purge_queued(
+                surface.builder_documents,
+                lambda documents: nuxt_client.request_purge(
+                    [], builder_documents=documents
+                ),
+                result,
+            )
 
         if surface.invalidates_gateway_feeds and not dry_run:
             # No dry-run equivalent: the gateway endpoint deletes or it
@@ -251,6 +256,26 @@ class CacheService:
                 result.gateway_error = gateway_result.error
 
         return result
+
+    @staticmethod
+    def _purge_queued(
+        queue: PurgeQueue | None,
+        request: Callable[[list[str]], NuxtPurgeResult],
+        result: SurfaceResult,
+    ) -> None:
+        """Purge what waits in ``queue``, a request a batch. A batch the
+        storefront did not purge stays claimed, for the next purge."""
+        if queue is None:
+            return
+        for batch in queue.claim():
+            answer = request(batch)
+            if answer.error:
+                result.nuxt_error = answer.error
+            else:
+                queue.settle(batch)
+            result.nuxt_matched += answer.matched
+            result.nuxt_deleted += answer.deleted
+            result.nuxt_blocked += answer.blocked
 
     @staticmethod
     def purge_all(

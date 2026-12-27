@@ -110,7 +110,8 @@ class FakeCredentials(google_credentials.Credentials):
     ``requests`` is what production sends."""
 
     service_account_email = SERVICE_ACCOUNT_EMAIL
-    build: object = None
+    #: What stood in for ``from_info`` (the ``credentials`` fixture).
+    build: Mock
 
     def __init__(self) -> None:
         super().__init__()

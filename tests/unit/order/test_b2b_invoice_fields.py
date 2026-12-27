@@ -16,6 +16,7 @@ from order.models.order import Order
 from order.serializers.order_create import OrderCreateFromCartSerializer
 from tests.utils.checkout import UNQUOTED, UNQUOTED_DIGEST
 from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
+from tests.utils.model_fields import model_field
 
 BASE_PAYLOAD = {
     "pay_way_id": 1,
@@ -186,13 +187,7 @@ class B2BInvoiceFieldsTestCase(TestCase):
         )
         with override_language("en"):
             self.assertEqual(
-                str(
-                    getattr(
-                        Order._meta.get_field("billing_country"),
-                        "help_text",
-                        "",
-                    )
-                ),
+                str(model_field(Order, "billing_country").help_text),
                 expected_help,
             )
             self.assertEqual(

@@ -30,6 +30,7 @@ from shipping_acs.models import AcsApiCall
 from shipping_acs.models.api_call import AcsApiCallOutcome
 from shipping_acs.tasks import fanout as acs_fanout
 from shipping_acs.tasks.maintenance import purge_expired_acs_api_calls
+from tests.utils.mocks import mocked
 
 pytestmark = pytest.mark.django_db
 
@@ -49,11 +50,6 @@ def _response(status_code: int, body=None):
     resp.text = json.dumps(body) if body is not None else ""
     resp.json.return_value = body if body is not None else {}
     return resp
-
-
-def _mock_session(client: AcsClient) -> MagicMock:
-    assert isinstance(client._session, MagicMock)
-    return client._session
 
 
 def _client() -> AcsClient:
@@ -83,7 +79,7 @@ def _log_records(caplog):
 class TestLogLine:
     def test_one_line_with_the_queryable_fields(self, caplog):
         client = _client()
-        _mock_session(client).post.return_value = _response(200, _ok())
+        mocked(client._session).post.return_value = _response(200, _ok())
 
         with caplog.at_level(logging.INFO, logger="shipping_acs.client"):
             client._call(
@@ -101,7 +97,7 @@ class TestLogLine:
 
     def test_json_formatter_carries_the_fields_and_the_schema(self, caplog):
         client = _client()
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             200, _ok({"Error_Message": "no"})
         )
         with caplog.at_level(logging.INFO, logger="shipping_acs.client"):
@@ -205,7 +201,7 @@ class TestLogLine:
         self, caplog
     ):
         client = _client()
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             200, _ok({"PickupList_No": None, "Error_Message": "Unprinted"})
         )
 
@@ -219,7 +215,7 @@ class TestLogLine:
 
     def test_identifiers_come_from_the_params(self, caplog):
         client = _client()
-        _mock_session(client).post.return_value = _response(200, _ok())
+        mocked(client._session).post.return_value = _response(200, _ok())
         with caplog.at_level(logging.INFO, logger="shipping_acs.client"):
             client._call(
                 "ACS_Create_Voucher",
@@ -254,7 +250,7 @@ class TestRedaction:
         client = _client()
         # A hostile or careless caller passing credentials as params, and
         # ACS echoing one back.
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             200,
             {
                 **_ok({"echo": "x"}),
@@ -284,14 +280,14 @@ class TestRedaction:
 
     def test_the_wire_body_still_carries_the_credentials(self):
         client = _client()
-        _mock_session(client).post.return_value = _response(200, _ok())
+        mocked(client._session).post.return_value = _response(200, _ok())
         client._call("ACS_Test", {"Voucher_No": "1"})
-        sent = _mock_session(client).post.call_args.kwargs["json"]
+        sent = mocked(client._session).post.call_args.kwargs["json"]
         assert sent["ACSInputParameters"]["Company_ID"] == "SECRET_COMPANY_ID"
 
     def test_pdf_bodies_become_a_length_marker(self):
         client = _client()
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             200, _ok({"Voucher_Print": "A" * 50_000})
         )
         client._call("ACS_Print_Voucher", {"Voucher_No": "1"})
@@ -303,7 +299,7 @@ class TestRedaction:
     def test_oversized_payloads_are_capped(self):
         client = _client()
         rows = [{"k": f"value-{i}" * 5} for i in range(2000)]
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -318,7 +314,7 @@ class TestRedaction:
 class TestCallHistory:
     def test_writes_one_row_with_the_identifiers(self):
         client = _client()
-        _mock_session(client).post.return_value = _response(200, _ok())
+        mocked(client._session).post.return_value = _response(200, _ok())
 
         client._call("ACS_Get_Pickup_Lists", {"Pickup_Date": "2026-10-28"})
 
@@ -331,7 +327,7 @@ class TestCallHistory:
 
     def test_a_failing_write_never_breaks_the_call(self, caplog):
         client = _client()
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             200, _ok({"hello": "world"})
         )
 
@@ -351,7 +347,7 @@ class TestCallHistory:
 
     def test_a_failing_write_keeps_the_original_exception(self):
         client = _client()
-        _mock_session(client).post.return_value = _response(406)
+        mocked(client._session).post.return_value = _response(406)
 
         with (
             patch.object(
@@ -363,7 +359,7 @@ class TestCallHistory:
 
     def test_a_failing_write_does_not_poison_an_open_transaction(self):
         client = _client()
-        _mock_session(client).post.return_value = _response(200, _ok())
+        mocked(client._session).post.return_value = _response(200, _ok())
 
         with transaction.atomic():
             with patch.object(
@@ -375,7 +371,9 @@ class TestCallHistory:
 
     def test_observation_errors_are_swallowed(self, caplog):
         client = _client()
-        _mock_session(client).post.return_value = _response(200, _ok({"a": 1}))
+        mocked(client._session).post.return_value = _response(
+            200, _ok({"a": 1})
+        )
 
         with (
             patch(

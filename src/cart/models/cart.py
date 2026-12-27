@@ -19,6 +19,7 @@ from cart.models.item import CartItem
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
+lazy from b2b.services import B2BPricingContext
 lazy from product.models.product import Product
 lazy from promotion.models import CartPromotionCode
 
@@ -49,6 +50,9 @@ class Cart(TimeStampMixinModel, UUIDModel):
     objects: CartManager = CartManager()
     items: RelatedManager[CartItem]
     applied_codes: RelatedManager[CartPromotionCode]
+    #: The buyer's group prices (``B2BPricingService.bind_cart``). A cart at
+    #: retail prices does not have the attribute.
+    _b2b_pricing: B2BPricingContext
 
     class Meta(TypedModelMeta):
         verbose_name = _("Cart")

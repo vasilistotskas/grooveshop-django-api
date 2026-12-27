@@ -20,6 +20,7 @@ from tenant.credentials import tenant_ga4_api_secret
 from tenant.models import Tenant
 from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
 from tenant.serializers import TenantAdminSerializer, TenantConfigSerializer
+from tests.utils.model_fields import model_field
 from tests.utils.staff import store_tenant
 
 SECRET = "ga4-secret-not-a-real-one"
@@ -102,9 +103,7 @@ class TestWhoEditsIt:
 
     @pytest.mark.assert_english
     def test_the_admin_help_says_where_the_owner_creates_it(self) -> None:
-        field = Tenant._meta.get_field("ga4_api_secret")
-        assert hasattr(field, "help_text")
-        help_text = str(getattr(field, "help_text", ""))
+        help_text = str(model_field(Tenant, "ga4_api_secret").help_text)
 
         assert "Measurement Protocol API secrets" in help_text
 

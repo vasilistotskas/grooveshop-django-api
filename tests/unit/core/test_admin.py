@@ -15,18 +15,7 @@ from parler.models import TranslatableModel
 
 from admin.base import BaseModelAdmin
 from admin.export import ExportActionMixin
-
-
-def _find(parent: ET.Element, path: str) -> ET.Element:
-    found = parent.find(path)
-    assert found is not None, f"missing XML element {path}"
-    return found
-
-
-def _text(parent: ET.Element, path: str) -> str:
-    found = _find(parent, path)
-    assert found.text is not None, f"empty XML element {path}"
-    return found.text
+from tests.utils.xml_elements import element_text, find_element
 
 
 class MockAdminModel(models.Model):
@@ -286,9 +275,11 @@ class ExportActionMixinTest(TestCase):
             [name_field, price_field, json_field],
         )
 
-        self.assertEqual(_text(obj_element, "name"), "Test Model")
-        self.assertEqual(_text(obj_element, "price"), "10.5")
-        self.assertEqual(_text(obj_element, "json_data"), '{"key": "value"}')
+        self.assertEqual(element_text(obj_element, "name"), "Test Model")
+        self.assertEqual(element_text(obj_element, "price"), "10.5")
+        self.assertEqual(
+            element_text(obj_element, "json_data"), '{"key": "value"}'
+        )
 
     @override_settings(LANGUAGES=[("en", "English"), ("fr", "French")])
     def test_add_translated_fields_to_xml(self):
@@ -301,18 +292,19 @@ class ExportActionMixinTest(TestCase):
             ["title", "description"],
         )
 
-        translations = _find(obj_element, "translations")
-        self.assertIsNotNone(translations)
+        translations = find_element(obj_element, "translations")
 
-        en_trans = _find(translations, "./translation[@lang='en']")
-        self.assertIsNotNone(en_trans)
-        self.assertEqual(_text(en_trans, "title"), "English Title")
-        self.assertEqual(_text(en_trans, "description"), "English Description")
+        en_trans = find_element(translations, "./translation[@lang='en']")
+        self.assertEqual(element_text(en_trans, "title"), "English Title")
+        self.assertEqual(
+            element_text(en_trans, "description"), "English Description"
+        )
 
-        fr_trans = _find(translations, "./translation[@lang='fr']")
-        self.assertIsNotNone(fr_trans)
-        self.assertEqual(_text(fr_trans, "title"), "French Title")
-        self.assertEqual(_text(fr_trans, "description"), "French Description")
+        fr_trans = find_element(translations, "./translation[@lang='fr']")
+        self.assertEqual(element_text(fr_trans, "title"), "French Title")
+        self.assertEqual(
+            element_text(fr_trans, "description"), "French Description"
+        )
 
     def test_generate_xml_response(self):
         root = ET.Element("test_models")
@@ -423,16 +415,13 @@ class ExportActionMixinTest(TestCase):
         content = response.content.decode("utf-8")
         parsed_root = ET.fromstring(content)
 
-        model_element = _find(parsed_root, "./test_translatable_model")
-        self.assertIsNotNone(model_element)
-        self.assertEqual(_text(model_element, "./code"), "test-code")
+        model_element = find_element(parsed_root, "./test_translatable_model")
+        self.assertEqual(element_text(model_element, "./code"), "test-code")
 
-        translations = _find(model_element, "./translations")
-        self.assertIsNotNone(translations)
+        translations = find_element(model_element, "./translations")
 
-        en_trans = _find(translations, "./translation[@lang='en']")
-        self.assertIsNotNone(en_trans)
-        self.assertEqual(_text(en_trans, "./title"), "English Title")
+        en_trans = find_element(translations, "./translation[@lang='en']")
+        self.assertEqual(element_text(en_trans, "./title"), "English Title")
 
     def test_export_xml_empty_queryset(self):
         self.queryset.__bool__.return_value = False

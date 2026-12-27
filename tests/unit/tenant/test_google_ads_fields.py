@@ -16,6 +16,7 @@ from tenant.admin.tenant import TenantAdmin
 from tenant.models import Tenant
 from tenant.models.tenant_rules import GOOGLE_ADS_LABEL_FIELDS
 from tenant.serializers import TenantAdminSerializer, TenantConfigSerializer
+from tests.utils.model_fields import model_field
 
 
 def _unsaved_tenant(**kwargs) -> Tenant:
@@ -102,8 +103,8 @@ class TestAddPaymentInfoLabel:
     def test_defaults_to_empty_in_the_database_too(self) -> None:
         # ``db_default`` keeps the column writable by the previous
         # release's INSERTs during the PreSync rollout.
-        field = Tenant._meta.get_field("google_ads_add_payment_info_label")
-        assert getattr(field, "db_default", None) == ""
+        field = model_field(Tenant, "google_ads_add_payment_info_label")
+        assert field.db_default == ""
 
     def test_resolve_payload_field_is_optional(self) -> None:
         # Read-only would be REQUIRED in the schema, and a storefront

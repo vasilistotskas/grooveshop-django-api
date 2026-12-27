@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from collections.abc import Callable
 from decimal import Decimal
-from typing import Any, cast
+from typing import Any
 from unittest.mock import patch
 
 import pytest
@@ -394,7 +394,7 @@ def _wholesale(shop: Shop) -> None:
     shop.percent(20, "A")
     shop.percent(50, "B")
     shop.holds(A=1, B=1)
-    cast(Any, shop.cart)._b2b_pricing = B2BPricingContext(
+    shop.cart._b2b_pricing = B2BPricingContext(
         group=CustomerGroupFactory(discount_percent=Decimal(5)), prices={}
     )
 

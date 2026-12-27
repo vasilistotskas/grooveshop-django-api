@@ -138,8 +138,8 @@ class BlogPost(
     title: str
     subtitle: str
     body: str | None
-    seo_title: str | None
-    seo_description: str | None
+    seo_title: str
+    seo_description: str
 
     #: The order read from the row (``place_in_series``); a new post read none.
     _read_position: int | None = None
@@ -353,7 +353,9 @@ class BlogPost(
         self.__dict__["tags_count"] = value
 
 
-class BlogPostTranslation(
+# parler's ``save_base`` takes ``using`` where Django's takes ``force_insert``.
+# Django calls it by keyword.
+class BlogPostTranslation(  # ty: ignore[incompatible-method-override]
     TranslatedFieldsModel, SeoTranslationModel, IndexMixin
 ):
     master = TranslationsForeignKey(

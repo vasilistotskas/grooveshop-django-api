@@ -16,6 +16,9 @@ accept_language_re: Pattern[str]
 language_code_re: Pattern[str]
 language_code_prefix_re: Pattern[str]
 
+_translations: dict[str, DjangoTranslation]
+_default: DjangoTranslation | None
+
 @type_check_only
 class _PluralCallable(Protocol):
     def __call__(self, n: int, /) -> int: ...

@@ -255,8 +255,12 @@ GitHub Actions (`.github/workflows/ci.yml`) runs on every pull request (docs-onl
   A dependency that ships no types gets a partial stub package (PEP 561) in
   `typings/` (`djmoney-stubs` types `MoneyField`, `phonenumber_field-stubs`
   types `PhoneNumberField`, `parler-stubs` types `TranslatedFields`,
-  `simple_history-stubs` types `HistoricalRecords`), found through `extra-paths`; a string foreign-key
-  target needs an explicit annotation. Where a dependency's own stubs miss
+  `simple_history-stubs` types `HistoricalRecords`), found through
+  `extra-paths`; a string foreign-key target needs an explicit annotation, and
+  so does a translated field read on its model (nullable where the column is).
+  Such a stub is read instead of the module it names, so the functions of the
+  last two take the module's own parameters
+  (`tests/unit/test_typing_stubs.py`). Where a dependency's own stubs miss
   what this project adds (the tenant wrapper on `django.db.connection`,
   `UserAccount` as the user model, Celery tasks from `shared_task` and the
   app's `tasks` registry, `CustomCache` as Django's and DRF throttles' cache),

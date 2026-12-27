@@ -3,12 +3,19 @@
 Such a copy is read instead of the installed file, so a stub package that
 moves would be ignored without a word. Each copy may differ from the file it
 replaces only in the statements named here.
+
+A package that ships no types has a stub written here. It is read instead of
+the module, so its functions take the parameters the module's take.
 """
 
 import ast
+import inspect
+from collections.abc import Iterator
 from difflib import SequenceMatcher
+from importlib import import_module
 from importlib.metadata import distribution
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 from django.conf import settings
@@ -27,7 +34,11 @@ COPIES = {
     "django-stubs/utils/translation/trans_real.pyi": (
         "django-stubs",
         [],
-        ["DjangoTranslation: _catalog: TranslationCatalog"],
+        [
+            "_translations: dict[str, DjangoTranslation]",
+            "_default: DjangoTranslation | None",
+            "DjangoTranslation: _catalog: TranslationCatalog",
+        ],
     ),
     "django-stubs/core/cache/backends/redis.pyi": (
         "django-stubs",
@@ -76,8 +87,10 @@ COPIES = {
         "django-stubs",
         [],
         [
-            "HttpRequest: _messages: Any",
-            "HttpRequest: tenant: Any",
+            ("from django.contrib.messages.storage.base import BaseStorage"),
+            "from tenant.models import Tenant",
+            "HttpRequest: _messages: BaseStorage",
+            "HttpRequest: tenant: Tenant",
             "HttpRequest: _dont_enforce_csrf_checks: bool",
         ],
     ),
@@ -210,7 +223,9 @@ COPIES = {
             "Celery: def tasks(self):\n    ...",
         ],
         [
+            "from celery.app.amqp import AMQP",
             "from celery.app.control import Control",
+            "Celery: @property\ndef amqp(self) -> AMQP:\n    ...",
             "Celery: @property\ndef control(self) -> Control:\n    ...",
             "Celery: @property\ndef tasks(self) -> dict[str, Task]:\n    ...",
         ],
@@ -394,3 +409,90 @@ def test_a_copy_differs_from_upstream_only_as_declared(copy):
     ours = (TYPINGS / copy).read_text()
 
     assert _difference(upstream, ours) == (removed, added)
+
+
+#: Modules with no types of their own, read from a stub written here, and what
+#: the stub adds: the field itself has no ``__get__``, it leaves a descriptor in
+#: its place when the model class is made.
+WRITTEN_HERE = {
+    "parler.models": {"TranslatedFields.__get__"},
+    "simple_history.models": {"HistoricalRecords.__get__"},
+}
+
+
+def _functions(stub: ast.Module) -> Iterator[tuple[str, ast.FunctionDef]]:
+    for node in stub.body:
+        if isinstance(node, ast.FunctionDef):
+            yield node.name, node
+        elif isinstance(node, ast.ClassDef):
+            for child in node.body:
+                if isinstance(child, ast.FunctionDef):
+                    yield f"{node.name}.{child.name}", child
+
+
+def _stated(function: ast.FunctionDef) -> list[tuple[str, str, bool]]:
+    """Its parameters in order: name, kind, whether it has a default."""
+    given = function.args
+    ordered = [*given.posonlyargs, *given.args]
+    first_default = len(ordered) - len(given.defaults)
+    kinds = inspect.Parameter
+    found = [
+        (
+            arg.arg,
+            (
+                kinds.POSITIONAL_ONLY
+                if place < len(given.posonlyargs)
+                else kinds.POSITIONAL_OR_KEYWORD
+            ).name,
+            place >= first_default,
+        )
+        for place, arg in enumerate(ordered)
+    ]
+    if given.vararg:
+        found.append((given.vararg.arg, kinds.VAR_POSITIONAL.name, False))
+    found += [
+        (arg.arg, kinds.KEYWORD_ONLY.name, default is not None)
+        for arg, default in zip(
+            given.kwonlyargs, given.kw_defaults, strict=True
+        )
+    ]
+    if given.kwarg:
+        found.append((given.kwarg.arg, kinds.VAR_KEYWORD.name, False))
+    return found
+
+
+def _taken(module: ModuleType, path: str) -> list[tuple[str, str, bool]]:
+    owner, _, name = path.rpartition(".")
+    found = inspect.getattr_static(
+        getattr(module, owner) if owner else module, name
+    )
+    if isinstance(found, property):
+        found = found.fget
+    return [
+        (
+            parameter.name,
+            parameter.kind.name,
+            parameter.default is not parameter.empty,
+        )
+        for parameter in inspect.signature(
+            inspect.unwrap(getattr(found, "__func__", found))
+        ).parameters.values()
+    ]
+
+
+@pytest.mark.parametrize("name", sorted(WRITTEN_HERE))
+def test_a_stub_written_here_takes_what_the_module_takes(name):
+    module = import_module(name)
+    package, _, rest = name.partition(".")
+    stub = ast.parse((TYPINGS / f"{package}-stubs" / f"{rest}.pyi").read_text())
+
+    functions = [
+        (path, function)
+        for path, function in _functions(stub)
+        if path not in WRITTEN_HERE[name]
+    ]
+
+    assert functions
+    assert {path: _stated(function) for path, function in functions} == {
+        path: _taken(module, path) for path, _function in functions
+    }

@@ -6,7 +6,6 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
-from django.db import models
 from extra_settings.models import Setting
 from rest_framework.fields import empty
 
@@ -16,6 +15,7 @@ from shipping.enum import ShippingKind
 from shipping.interfaces import get_provider, is_registered
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.models import AcsShipment
+from tests.utils.model_fields import model_field
 
 
 def test_acs_adapter_registers_under_code_acs():
@@ -277,8 +277,7 @@ def test_acs_shipment_model_default_is_cod():
     voucher mint ACS will accept.
     """
 
-    field = AcsShipment._meta.get_field("charge_type")
-    assert isinstance(field, models.Field)
+    field = model_field(AcsShipment, "charge_type")
     assert field.default == AcsChargeType.COD, (
         f"AcsShipment.charge_type model default must be COD; got "
         f"{field.default} ({AcsChargeType(field.default).label})."

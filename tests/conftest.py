@@ -3,7 +3,6 @@ import logging
 import os
 import sys
 from types import SimpleNamespace
-from typing import Any, cast
 from unittest.mock import MagicMock
 
 import meilisearch
@@ -895,8 +894,8 @@ def _retry_meili_connection_errors(attempts: int = 3) -> None:
     """
 
     original = _httprequests.HttpRequests.send_request
-    if getattr(original, "_retry_wrapped", False):
-        return
+    if original.__module__ == __name__:
+        return  # wrapped already
 
     def send_request(self, *args, **kwargs):
         for remaining in range(attempts - 1, -1, -1):
@@ -907,7 +906,6 @@ def _retry_meili_connection_errors(attempts: int = 3) -> None:
                     raise
         raise AssertionError("unreachable")  # pragma: no cover
 
-    cast(Any, send_request)._retry_wrapped = True
     _httprequests.HttpRequests.send_request = send_request
 
 

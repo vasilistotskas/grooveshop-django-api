@@ -1,9 +1,11 @@
+from django.contrib.contenttypes.models import ContentType
 from django.test import TestCase
 
 from product.factories.product import ProductFactory
 from tag.factories.tag import TagFactory
 from tag.factories.tagged_item import TaggedProductFactory
 from tag.managers import TaggedItemManager
+from tag.models.tag import Tag
 from tag.models.tagged_item import TaggedItem
 
 
@@ -166,13 +168,21 @@ class TestTaggedItemManagerEdgeCases(TestCase):
         )
 
     def test_get_tags_for_with_different_model_types(self):
-        product1 = getattr(self, "product1", None)
-        product_items = TaggedItem.objects.get_tags_for(
-            ProductFactory._meta.model,
-            product1.id if product1 is not None else 1,
+        product = ProductFactory()
+        tagged = TaggedProductFactory(
+            tag=TagFactory(active=True), content_object=product
+        )
+        # The same id, of a model of another type.
+        TaggedItem.objects.create(
+            tag=TagFactory(active=True),
+            content_type=ContentType.objects.get_for_model(Tag),
+            object_id=product.id,
         )
 
-        self.assertGreaterEqual(product_items.count(), 0)
+        self.assertEqual(
+            list(TaggedItem.objects.get_tags_for(type(product), product.id)),
+            [tagged],
+        )
 
     def test_manager_method_consistency(self):
         all_items = TaggedItem.objects.all()

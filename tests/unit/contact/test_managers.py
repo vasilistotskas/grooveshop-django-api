@@ -37,15 +37,23 @@ class TestContactManager(TestCase):
         )
 
     def test_by_email_domain_queryset_method(self):
-        example_contacts = Contact.objects.filter().by_email_domain(
-            "example.com"
+        example_contacts = (
+            Contact.objects.get_queryset()
+            .filter()
+            .by_email_domain("example.com")
         )
         assert example_contacts.count() == 2
 
-        gmail_contacts = Contact.objects.filter().by_email_domain("gmail.com")
+        gmail_contacts = (
+            Contact.objects.get_queryset().filter().by_email_domain("gmail.com")
+        )
         assert gmail_contacts.count() == 1
 
-        org_contacts = Contact.objects.filter().by_email_domain("company.org")
+        org_contacts = (
+            Contact.objects.get_queryset()
+            .filter()
+            .by_email_domain("company.org")
+        )
         assert org_contacts.count() == 1
 
     def test_by_email_domain_manager_method(self):
@@ -119,9 +127,11 @@ class TestContactManager(TestCase):
         assert names == ["Jane Smith", "John Doe"]
 
     def test_by_email_domain_with_exclude(self):
-        non_gmail_contacts = Contact.objects.exclude(
-            email__iendswith="@gmail.com"
-        ).by_email_domain("example.com")
+        non_gmail_contacts = (
+            Contact.objects.get_queryset()
+            .exclude(email__iendswith="@gmail.com")
+            .by_email_domain("example.com")
+        )
 
         assert non_gmail_contacts.count() == 2
 
@@ -133,9 +143,11 @@ class TestContactManager(TestCase):
         assert hasattr(domain_queryset, "by_email_domain")
 
     def test_by_email_domain_with_annotations(self):
-        annotated_contacts = Contact.objects.annotate(
-            name_length=models.Count("name")
-        ).by_email_domain("example.com")
+        annotated_contacts = (
+            Contact.objects.get_queryset()
+            .annotate(name_length=models.Count("name"))
+            .by_email_domain("example.com")
+        )
 
         assert annotated_contacts.count() == 2
 

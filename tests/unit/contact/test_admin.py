@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from django.contrib import admin
 from django.contrib.admin.sites import AdminSite
+from django.contrib.admin.utils import label_for_field
 from django.contrib.auth.models import User
 from django.test import RequestFactory, TestCase, override_settings
 from django.utils import formats, timezone, translation
@@ -480,23 +481,23 @@ class TestContactAdmin(TestCase):
 
     def test_method_short_descriptions(self):
         self.assertEqual(
-            str(getattr(self.admin.contact_info, "short_description", "")),
+            str(label_for_field("contact_info", Contact, self.admin)),
             gettext("Contact"),
         )
         self.assertEqual(
-            str(getattr(self.admin.message_preview, "short_description", "")),
+            str(label_for_field("message_preview", Contact, self.admin)),
             gettext("Message"),
         )
         self.assertEqual(
-            str(getattr(self.admin.message_stats, "short_description", "")),
+            str(label_for_field("message_stats", Contact, self.admin)),
             gettext("Message Stats"),
         )
         self.assertEqual(
-            str(getattr(self.admin.contact_timing, "short_description", "")),
+            str(label_for_field("contact_timing", Contact, self.admin)),
             gettext("Timing"),
         )
         self.assertEqual(
-            str(getattr(self.admin.priority, "short_description", "")),
+            str(label_for_field("priority", Contact, self.admin)),
             gettext("Priority"),
         )
 

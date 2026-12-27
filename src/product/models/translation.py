@@ -29,7 +29,9 @@ from search.transliteration import (
 lazy from promotion.offers import offer_kind_expression
 
 
-class ProductTranslation(
+# parler's ``save_base`` takes ``using`` where Django's takes ``force_insert``.
+# Django calls it by keyword.
+class ProductTranslation(  # ty: ignore[incompatible-method-override]
     TranslatedFieldsModel, SeoTranslationModel, IndexMixin
 ):
     master = TranslationsForeignKey(

@@ -1,9 +1,8 @@
-from typing import Any, cast
-
+from django.test import SimpleTestCase
 from rest_framework import serializers
 
 
-class TestURLFixerMixin:
+class TestURLFixerMixin(SimpleTestCase):
     """
     Test mixin that temporarily modifies serializer field output methods to use relative URLs.
     This fixes the discrepancy between serializer output in tests (with http://testserver/)
@@ -12,7 +11,7 @@ class TestURLFixerMixin:
 
     @classmethod
     def setUpClass(cls):
-        cast(Any, super()).setUpClass()
+        super().setUpClass()
         cls._orig_url_field_to_representation = (
             serializers.HyperlinkedRelatedField.to_representation
         )
@@ -47,4 +46,4 @@ class TestURLFixerMixin:
         serializers.ImageField.to_representation = (
             cls._orig_image_field_to_representation
         )
-        cast(Any, super()).tearDownClass()
+        super().tearDownClass()

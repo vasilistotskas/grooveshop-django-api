@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 from unittest.mock import patch
-from xml.etree.ElementTree import Element, fromstring
+from xml.etree.ElementTree import fromstring
 
 from django.test import TestCase
 from djmoney.money import Money
@@ -30,6 +30,7 @@ from order.factories.order import OrderFactory
 from pay_way.enum.settlement import PaySettlement
 from product.factories.product import ProductFactory
 from tests.utils.mydata import issuable, mydata_enabled
+from tests.utils.xml_elements import element_text, find_element
 from vat.factories import VatFactory
 
 AADE_NS = "{http://www.aade.gr/myDATA/invoice/v1.0}"
@@ -39,18 +40,6 @@ def _localise(path: str) -> str:
     """Prepend the AADE namespace to every segment of a ``/``-joined
     XPath. Keeps the readable short form in tests."""
     return "/".join(f"{AADE_NS}{part}" for part in path.split("/"))
-
-
-def _find(parent: Element, path: str) -> Element:
-    found = parent.find(path)
-    assert found is not None, f"missing XML element {path}"
-    return found
-
-
-def _text(parent: Element, path: str) -> str:
-    found = _find(parent, path)
-    assert found.text is not None, f"empty XML element {path}"
-    return found.text
 
 
 class BuildInvoiceXmlTestCase(TestCase):
@@ -92,21 +81,23 @@ class BuildInvoiceXmlTestCase(TestCase):
     def test_issuer_fields_are_populated(self):
         built = self._build(self._issued_invoice())
         root = fromstring(built.xml_bytes)
-        issuer = _find(root, _localise("invoice/issuer"))
-        self.assertIsNotNone(issuer)
-        self.assertEqual(_text(issuer, f"{AADE_NS}vatNumber"), "123456789")
-        self.assertEqual(_text(issuer, f"{AADE_NS}country"), "GR")
-        self.assertEqual(_text(issuer, f"{AADE_NS}branch"), "0")
+        issuer = find_element(root, _localise("invoice/issuer"))
+        self.assertEqual(
+            element_text(issuer, f"{AADE_NS}vatNumber"), "123456789"
+        )
+        self.assertEqual(element_text(issuer, f"{AADE_NS}country"), "GR")
+        self.assertEqual(element_text(issuer, f"{AADE_NS}branch"), "0")
 
     def test_invoice_header_carries_the_receipt_identity(self):
         built = self._build(self._issued_invoice())
         root = fromstring(built.xml_bytes)
-        header = _find(root, _localise("invoice/invoiceHeader"))
-        self.assertIsNotNone(header)
-        self.assertEqual(_text(header, f"{AADE_NS}invoiceType"), "11.1")
-        self.assertEqual(_text(header, f"{AADE_NS}currency"), "EUR")
-        self.assertTrue(_text(header, f"{AADE_NS}series").startswith("GRVP-"))
-        aa_text = _text(header, f"{AADE_NS}aa")
+        header = find_element(root, _localise("invoice/invoiceHeader"))
+        self.assertEqual(element_text(header, f"{AADE_NS}invoiceType"), "11.1")
+        self.assertEqual(element_text(header, f"{AADE_NS}currency"), "EUR")
+        self.assertTrue(
+            element_text(header, f"{AADE_NS}series").startswith("GRVP-")
+        )
+        aa_text = element_text(header, f"{AADE_NS}aa")
         self.assertEqual(aa_text, str(int(aa_text)))
 
     def test_uid_is_attached_and_deterministic(self):
@@ -128,27 +119,27 @@ class BuildInvoiceXmlTestCase(TestCase):
         total_net = Decimal(0)
         total_vat = Decimal(0)
         for row in lines:
-            total_net += Decimal(_text(row, f"{AADE_NS}netValue"))
-            total_vat += Decimal(_text(row, f"{AADE_NS}vatAmount"))
+            total_net += Decimal(element_text(row, f"{AADE_NS}netValue"))
+            total_vat += Decimal(element_text(row, f"{AADE_NS}vatAmount"))
 
-        summary = _find(root, _localise("invoice/invoiceSummary"))
+        summary = find_element(root, _localise("invoice/invoiceSummary"))
         self.assertEqual(
             total_net,
-            Decimal(_text(summary, f"{AADE_NS}totalNetValue")),
+            Decimal(element_text(summary, f"{AADE_NS}totalNetValue")),
         )
         self.assertEqual(
             total_vat,
-            Decimal(_text(summary, f"{AADE_NS}totalVatAmount")),
+            Decimal(element_text(summary, f"{AADE_NS}totalVatAmount")),
         )
 
     def test_payment_method_row_amount_matches_total(self):
         built = self._build(self._issued_invoice())
         root = fromstring(built.xml_bytes)
-        pay_amount = _text(
+        pay_amount = element_text(
             root,
             _localise("invoice/paymentMethods/paymentMethodDetails/amount"),
         )
-        summary_total = _text(
+        summary_total = element_text(
             root, _localise("invoice/invoiceSummary/totalGrossValue")
         )
         self.assertEqual(pay_amount, summary_total)
@@ -166,8 +157,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         refactor that trusts the docs over the wire breaks loudly."""
         built = self._build(self._issued_invoice())
         root = fromstring(built.xml_bytes)
-        invoice_el = _find(root, f"{AADE_NS}invoice")
-        self.assertIsNotNone(invoice_el)
+        invoice_el = find_element(root, f"{AADE_NS}invoice")
         # Strip namespace for an easy-to-read index-based assertion.
         children = [c.tag.split("}", 1)[-1] for c in invoice_el]
         self.assertLess(
@@ -191,21 +181,20 @@ class BuildInvoiceXmlTestCase(TestCase):
         built = self._build(self._issued_invoice())
         root = fromstring(built.xml_bytes)
         for row in root.findall(_localise("invoice/invoiceDetails")):
-            cls = _find(row, f"{AADE_NS}incomeClassification")
-            self.assertIsNotNone(cls, "invoiceDetails missing classification")
+            cls = find_element(row, f"{AADE_NS}incomeClassification")
             # Goods are category1_1 ("Έσοδα από Πώληση Εμπορευμάτων");
             # category1_3 is services. AADE's combinations sheet for 11.1
             # allows category1_1 with E3_561_003 (Ιδιωτική Πελατεία).
             cls_ns = "{https://www.aade.gr/myDATA/incomeClassificaton/v1.0}"
             self.assertEqual(
-                _text(cls, f"{cls_ns}classificationType"),
+                element_text(cls, f"{cls_ns}classificationType"),
                 "E3_561_003",
             )
             self.assertEqual(
-                _text(cls, f"{cls_ns}classificationCategory"),
+                element_text(cls, f"{cls_ns}classificationCategory"),
                 "category1_1",
             )
-            self.assertIsNotNone(_text(cls, f"{cls_ns}amount"))
+            element_text(cls, f"{cls_ns}amount")
 
     def test_income_classification_aggregated_in_summary(self):
         """Summary incomeClassification must mirror per-line sums by
@@ -216,13 +205,17 @@ class BuildInvoiceXmlTestCase(TestCase):
         root = fromstring(built.xml_bytes)
         line_total = Decimal(0)
         for row in root.findall(_localise("invoice/invoiceDetails")):
-            amt = _text(row, f"{AADE_NS}incomeClassification/{cls_ns}amount")
+            amt = element_text(
+                row, f"{AADE_NS}incomeClassification/{cls_ns}amount"
+            )
             line_total += Decimal(amt)
         summary_entries = root.findall(
             _localise("invoice/invoiceSummary/incomeClassification")
         )
         self.assertEqual(len(summary_entries), 1)
-        summary_amount = Decimal(_text(summary_entries[0], f"{cls_ns}amount"))
+        summary_amount = Decimal(
+            element_text(summary_entries[0], f"{cls_ns}amount")
+        )
         self.assertEqual(line_total, summary_amount)
 
     def test_payment_type_card_online_is_pos_code(self):
@@ -234,7 +227,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         invoice.order.save(update_fields=["payment_id"])
         built = self._build(invoice)
         root = fromstring(built.xml_bytes)
-        pay_type = _text(
+        pay_type = element_text(
             root, _localise("invoice/paymentMethods/paymentMethodDetails/type")
         )
         self.assertEqual(pay_type, "7")
@@ -253,7 +246,7 @@ class BuildInvoiceXmlTestCase(TestCase):
             invoice.order.pay_way.save(update_fields=["settlement"])
         built = self._build(invoice)
         root = fromstring(built.xml_bytes)
-        pay_type = _text(
+        pay_type = element_text(
             root, _localise("invoice/paymentMethods/paymentMethodDetails/type")
         )
         self.assertEqual(pay_type, "3")
@@ -279,7 +272,7 @@ class BuildInvoiceXmlTestCase(TestCase):
 
         built = self._build(invoice)
         root = fromstring(built.xml_bytes)
-        pay_type = _text(
+        pay_type = element_text(
             root, _localise("invoice/paymentMethods/paymentMethodDetails/type")
         )
         self.assertEqual(pay_type, "6")
@@ -320,8 +313,10 @@ class BuildInvoiceXmlTestCase(TestCase):
         # is zero-rated, and every one of them carries the exemption.
         self.assertGreaterEqual(len(rows), 2)
         for row in rows:
-            self.assertEqual(_text(row, f"{AADE_NS}vatCategory"), "7")
-            self.assertEqual(_text(row, f"{AADE_NS}vatExemptionCategory"), "27")
+            self.assertEqual(element_text(row, f"{AADE_NS}vatCategory"), "7")
+            self.assertEqual(
+                element_text(row, f"{AADE_NS}vatExemptionCategory"), "27"
+            )
 
     # ── Retail only: no invoice type 1.1, no counterpart ─────────
 
@@ -330,7 +325,7 @@ class BuildInvoiceXmlTestCase(TestCase):
         self.assertEqual(built.invoice_type, "11.1")
         root = fromstring(built.xml_bytes)
         self.assertEqual(
-            _text(root, _localise("invoice/invoiceHeader/invoiceType")),
+            element_text(root, _localise("invoice/invoiceHeader/invoiceType")),
             "11.1",
         )
 
@@ -383,13 +378,15 @@ class BuildInvoiceXmlTestCase(TestCase):
         rows = root.findall(_localise("invoice/invoiceDetails"))
         self.assertGreaterEqual(len(rows), 2)
         pay_amount = Decimal(
-            _text(
+            element_text(
                 root,
                 _localise("invoice/paymentMethods/paymentMethodDetails/amount"),
             )
         )
         summary_gross = Decimal(
-            _text(root, _localise("invoice/invoiceSummary/totalGrossValue"))
+            element_text(
+                root, _localise("invoice/invoiceSummary/totalGrossValue")
+            )
         )
         self.assertEqual(pay_amount, summary_gross)
 
@@ -424,9 +421,9 @@ class BuildInvoiceXmlTestCase(TestCase):
         self.assertEqual(
             [
                 (
-                    _text(row, f"{AADE_NS}vatCategory"),
-                    _text(row, f"{AADE_NS}netValue"),
-                    _text(row, f"{AADE_NS}vatAmount"),
+                    element_text(row, f"{AADE_NS}vatCategory"),
+                    element_text(row, f"{AADE_NS}netValue"),
+                    element_text(row, f"{AADE_NS}vatAmount"),
                 )
                 for row in rows
             ],

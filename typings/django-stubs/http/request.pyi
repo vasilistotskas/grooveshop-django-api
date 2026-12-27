@@ -5,6 +5,7 @@ from re import Pattern
 from typing import Any, BinaryIO, Literal, Never, Protocol, Self, TypeAlias, overload, type_check_only
 
 from django.contrib.auth.models import _AnyUser
+from django.contrib.messages.storage.base import BaseStorage
 from django.contrib.sessions.backends.base import SessionBase
 from django.contrib.sites.models import Site
 from django.core.files import uploadedfile, uploadhandler
@@ -12,6 +13,7 @@ from django.http.multipartparser import MultiPartParser
 from django.urls import ResolverMatch
 from django.utils.datastructures import CaseInsensitiveMapping, ImmutableList, MultiValueDict
 from django.utils.functional import cached_property
+from tenant.models import Tenant
 from django.views.debug import ExceptionReporter, SafeExceptionReporterFilter
 from typing_extensions import TypeVar, override
 
@@ -63,11 +65,11 @@ class HttpRequest:
     _stream: BinaryIO
     # Attributes set by middleware:
     # https://docs.djangoproject.com/en/stable/ref/request-response/#attributes-set-by-middleware
-    # django.contrib.messages.middleware.MessageMiddleware:
-    _messages: Any
-    # django_tenants.middleware:
-    tenant: Any
-    # django.middleware.csrf.CsrfViewMiddleware:
+    # Set by django.contrib.messages.middleware.MessageMiddleware:
+    _messages: BaseStorage
+    # Set by django_tenants.middleware.TenantMainMiddleware:
+    tenant: Tenant
+    # Set by the test client's handler, read by CsrfViewMiddleware:
     _dont_enforce_csrf_checks: bool
     # django.contrib.sessions.middleware.SessionMiddleware:
     session: SessionBase

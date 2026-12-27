@@ -35,6 +35,7 @@ from shipping_boxnow.exceptions import (
     BoxNowAuthError,
     BoxNowRetryableError,
 )
+from tests.utils.mocks import mocked
 
 _API = "https://api-stage.boxnow.gr"
 _LOCATIONS = "https://locationapi-stage.boxnow.gr"
@@ -64,11 +65,6 @@ def _token(value: str = "tok", expires_in: int | None = 3600):
     if expires_in is not None:
         body["expires_in"] = expires_in
     return _response(200, body)
-
-
-def _mock_session(client: BoxNowClient) -> MagicMock:
-    assert isinstance(client._session, MagicMock)
-    return client._session
 
 
 def _client(**kwargs) -> BoxNowClient:
@@ -175,7 +171,7 @@ class TestRetryPolicy:
 class TestTokenLifecycle:
     def test_auth_endpoint_rejection_raises_auth_error(self):
         client = _client()
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             400, {"error": "invalid_client"}
         )
 
@@ -188,7 +184,9 @@ class TestTokenLifecycle:
 
     def test_auth_connection_error_is_retryable(self):
         client = _client()
-        _mock_session(client).post.side_effect = requests.ConnectionError("dns")
+        mocked(client._session).post.side_effect = requests.ConnectionError(
+            "dns"
+        )
 
         with pytest.raises(BoxNowRetryableError) as exc_info:
             client._get_access_token()
@@ -197,11 +195,11 @@ class TestTokenLifecycle:
 
     def test_token_request_carries_client_credentials_and_timeout(self):
         client = _client()
-        _mock_session(client).post.return_value = _token()
+        mocked(client._session).post.return_value = _token()
 
         client._get_access_token()
 
-        _mock_session(client).post.assert_called_once_with(
+        mocked(client._session).post.assert_called_once_with(
             f"{_API}/api/v1/auth-sessions",
             json={
                 "grant_type": "client_credentials",
@@ -220,7 +218,7 @@ class TestTokenLifecycle:
         self, cache, expires_in, ttl
     ):
         client = _client()
-        _mock_session(client).post.return_value = _token("fresh", expires_in)
+        mocked(client._session).post.return_value = _token("fresh", expires_in)
 
         with patch.object(cache, "set", wraps=cache.set) as cache_set:
             assert client._get_access_token() == "fresh"
@@ -233,8 +231,8 @@ class TestTokenLifecycle:
 class TestResponseMapping:
     def _authed(self, *responses) -> BoxNowClient:
         client = _client()
-        _mock_session(client).post.return_value = _token()
-        _mock_session(client).request.side_effect = list(responses)
+        mocked(client._session).post.return_value = _token()
+        mocked(client._session).request.side_effect = list(responses)
         return client
 
     def test_second_401_after_refresh_raises_auth_error(self):
@@ -248,9 +246,9 @@ class TestResponseMapping:
 
         assert exc_info.value.status_code == 401
         assert exc_info.value.message == "still expired"
-        assert _mock_session(client).request.call_count == 2
+        assert mocked(client._session).request.call_count == 2
         # Initial fetch + exactly one forced refresh.
-        assert _mock_session(client).post.call_count == 2
+        assert mocked(client._session).post.call_count == 2
 
     def test_403_raises_auth_error_without_refreshing(self):
         client = self._authed(
@@ -261,8 +259,8 @@ class TestResponseMapping:
             client._request("GET", "/api/v1/parcels")
 
         assert exc_info.value.code == "P401"
-        assert _mock_session(client).post.call_count == 1
-        assert _mock_session(client).request.call_count == 1
+        assert mocked(client._session).post.call_count == 1
+        assert mocked(client._session).request.call_count == 1
 
     def test_alternate_envelope_keys_and_details_are_parsed(self):
         client = self._authed(
@@ -312,8 +310,8 @@ class TestResponseMapping:
 
     def test_request_connection_error_is_retryable(self):
         client = _client()
-        _mock_session(client).post.return_value = _token()
-        _mock_session(client).request.side_effect = requests.ConnectionError(
+        mocked(client._session).post.return_value = _token()
+        mocked(client._session).request.side_effect = requests.ConnectionError(
             "rst"
         )
 
@@ -325,8 +323,10 @@ class TestResponseMapping:
 
     def test_timeout_message_names_the_configured_timeout(self):
         client = _client()
-        _mock_session(client).post.return_value = _token()
-        _mock_session(client).request.side_effect = requests.ReadTimeout("slow")
+        mocked(client._session).post.return_value = _token()
+        mocked(client._session).request.side_effect = requests.ReadTimeout(
+            "slow"
+        )
 
         with pytest.raises(BoxNowRetryableError) as exc_info:
             client._request("GET", "/api/v1/parcels")
@@ -344,7 +344,7 @@ class TestResponseMapping:
             headers={"Accept-Language": "el"},
         )
 
-        _mock_session(client).request.assert_called_once_with(
+        mocked(client._session).request.assert_called_once_with(
             method="GET",
             url=f"{_API}/api/v1/parcels",
             json=None,
@@ -368,12 +368,14 @@ class TestJsonFallbacks:
 class TestEndpointShaping:
     def _ok(self, body=None) -> BoxNowClient:
         client = _client()
-        _mock_session(client).post.return_value = _token()
-        _mock_session(client).request.return_value = _response(200, body or {})
+        mocked(client._session).post.return_value = _token()
+        mocked(client._session).request.return_value = _response(
+            200, body or {}
+        )
         return client
 
     def _sent(self, client):
-        return _mock_session(client).request.call_args.kwargs
+        return mocked(client._session).request.call_args.kwargs
 
     def test_list_destinations_uses_location_api_and_camel_params(self):
         client = self._ok({"data": [{"id": "apm-1"}]})
@@ -465,9 +467,9 @@ class TestEndpointShaping:
 
     def test_fetch_order_label_requests_zpl_at_the_given_dpi(self):
         client = _client()
-        _mock_session(client).post.return_value = _token()
+        mocked(client._session).post.return_value = _token()
         label = _response(200, text="^XA^XZ")
-        _mock_session(client).request.return_value = label
+        mocked(client._session).request.return_value = label
 
         result = client.fetch_order_label("ORD-1", label_type="zpl", dpi=300)
 
@@ -494,7 +496,9 @@ class TestNoAnswerIsAnOutage:
     @pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
     def test_a_token_endpoint_without_an_answer_is_retryable(self, status):
         client = _client()
-        _mock_session(client).post.return_value = _response(status, text="busy")
+        mocked(client._session).post.return_value = _response(
+            status, text="busy"
+        )
 
         with pytest.raises(BoxNowRetryableError) as exc_info:
             client._get_access_token()
@@ -504,7 +508,7 @@ class TestNoAnswerIsAnOutage:
     @pytest.mark.parametrize("status", [401, 403])
     def test_a_token_refusal_stays_an_auth_error(self, status):
         client = _client()
-        _mock_session(client).post.return_value = _response(
+        mocked(client._session).post.return_value = _response(
             status, {"error": "invalid_client"}
         )
 
@@ -515,8 +519,8 @@ class TestNoAnswerIsAnOutage:
 
     def test_an_api_rate_limit_is_retryable(self):
         client = _client()
-        _mock_session(client).post.return_value = _token()
-        _mock_session(client).request.return_value = _response(
+        mocked(client._session).post.return_value = _token()
+        mocked(client._session).request.return_value = _response(
             429, {"message": "Too many requests"}
         )
 

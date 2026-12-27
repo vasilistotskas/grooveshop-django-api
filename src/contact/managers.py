@@ -53,18 +53,6 @@ class ContactManager(OptimizedManager):
     def get_queryset(self) -> ContactQuerySet:
         return ContactQuerySet(self.model, using=self._db)
 
-    def filter(self, *args, **kwargs) -> ContactQuerySet:
-        return self.get_queryset().filter(*args, **kwargs)
-
-    def exclude(self, *args, **kwargs) -> ContactQuerySet:
-        return self.get_queryset().exclude(*args, **kwargs)
-
-    def annotate(self, *args, **kwargs) -> ContactQuerySet:
-        return self.get_queryset().annotate(*args, **kwargs)
-
-    def by_email_domain(self, domain: str) -> ContactQuerySet:
-        return self.get_queryset().by_email_domain(domain)
-
     def for_list(self) -> ContactQuerySet:
         """Return optimized queryset for list views."""
         return self.get_queryset().for_list()

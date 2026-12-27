@@ -48,6 +48,7 @@ from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.mydata import issuable, mydata_enabled
 from tests.utils.shipping import enable_rate
+from tests.utils.xml_elements import element_text
 from user.factories import UserAccountFactory
 from vat.factories import VatFactory
 
@@ -153,17 +154,16 @@ def _issue(order):
         branch=0,
         series_prefix="GRVP",
     )
-    details = []
-    for row in fromstring(built.xml_bytes).findall(
-        f"{NS}invoice/{NS}invoiceDetails"
-    ):
-        vat_cat = row.find(f"{NS}vatCategory")
-        net_val = row.find(f"{NS}netValue")
-        vat_amt = row.find(f"{NS}vatAmount")
-        assert (
-            vat_cat is not None and net_val is not None and vat_amt is not None
+    details = [
+        (
+            element_text(row, f"{NS}vatCategory"),
+            element_text(row, f"{NS}netValue"),
+            element_text(row, f"{NS}vatAmount"),
         )
-        details.append((vat_cat.text, net_val.text, vat_amt.text))
+        for row in fromstring(built.xml_bytes).findall(
+            f"{NS}invoice/{NS}invoiceDetails"
+        )
+    ]
     return invoice, details
 
 

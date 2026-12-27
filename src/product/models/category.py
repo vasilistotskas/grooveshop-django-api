@@ -53,9 +53,10 @@ class ProductCategory(
     )
 
     objects: CategoryManager = CategoryManager()
-    #: Translated fields and MPTT tree level.
+    #: Translated fields.
     name: str | None
-    footer_text: str
+    footer_text: str | None
+    #: The depth in the tree (django-mptt).
     level: int
 
     class Meta(TypedModelMeta):

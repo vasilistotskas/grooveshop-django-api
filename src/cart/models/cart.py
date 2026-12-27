@@ -1,4 +1,4 @@
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from decimal import Decimal
 from typing import Any, cast
 
@@ -103,6 +103,18 @@ class Cart(TimeStampMixinModel, UUIDModel):
         return list(
             Cart.objects.select_for_update()
             .filter(pk__in=pks)
+            .order_by("pk")
+            .values_list("pk", flat=True)
+        )
+
+    @staticmethod
+    def lock_rows_of_accounts(account_pks: Iterable[int]) -> None:
+        """Lock the rows of these accounts' carts, before the accounts are
+        deleted: the cascade takes a cart's lines before the cart
+        (``lock_row``)."""
+        list(
+            Cart.objects.select_for_update()
+            .filter(user_id__in=account_pks)
             .order_by("pk")
             .values_list("pk", flat=True)
         )

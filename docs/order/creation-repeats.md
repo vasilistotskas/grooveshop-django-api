@@ -173,9 +173,11 @@ and says which file holds each § number used here.
     so it comes before the whole merge or after it: adding a line, changing
     its quantity, setting the whole list and emptying the cart through
     `CartService.lock_cart`, removing a line through `CartLines.remove`, staff's
-    writes of lines through `Cart.lock_carts_of`, and a delete of carts (the
-    sweeps' too) through `Cart.delete` and `CartQuerySet.delete`, which judges
-    its filters again once it holds the rows. When a merge deleted the cart
+    writes of lines through `Cart.lock_carts_of`, an account's deletion (the
+    erasure and the store admin's) through `Cart.lock_rows_of_accounts`, and a
+    delete of carts (the sweeps' too) through `Cart.delete` and
+    `CartQuerySet.delete`, which judges its filters again once it holds the
+    rows. When a merge deleted the cart
     meanwhile, an add, a change, a whole list or an emptying goes on with the account's cart
     if the request names the account, and otherwise writes nothing and is
     refused, 404 `cart_not_found`. A removed line the merge added to the other

@@ -67,6 +67,13 @@ uv run python manage.py makemessages -l el -l en
 uv run python manage.py meilisearch_sync_all_indexes
 uv run python manage.py meilisearch_sync_index product.ProductTranslation
 
+# The admin's stylesheet (src/static/css/, built from tailwind/input.css and
+# the classes in src/). In no checkout: git ignores it, the image and the
+# Docker stack build it. The command itself is in package.json only. Without
+# the file a page that links it fails and says so (core.static_files).
+npm ci
+npm run build   # `npm run dev` rebuilds on every change
+
 # Docker (full stack)
 docker compose up -d --build
 ```
@@ -172,7 +179,7 @@ Tests in `tests/` (`unit/`, `integration/`, `utils/`) and the multi-tenant lane 
 ### Infrastructure (Docker)
 
 - `infra.compose.yml` — PostgreSQL 18 (`db` on 5432 for development, `test_db` on 5433 for the test suites only), Redis, RabbitMQ, Meilisearch, pgAdmin, RedisInsight
-- `app.compose.yml` — backend-init (migrations), backend, celery_worker, celery_beat, celery_flower
+- `app.compose.yml` — styles (builds the admin's stylesheet), backend-init (migrations), backend, celery_worker, celery_beat, celery_flower
 - `docker-compose.yml` — Combines both on `grooveshop-backbone` bridge network
 - `Dockerfile` — Multi-stage Alpine build (uv → tailwind CSS → Python deps → production)
 - `dev.Dockerfile` — Debian slim with full dev environment

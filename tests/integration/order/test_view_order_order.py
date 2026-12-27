@@ -322,26 +322,34 @@ class OrderViewSetTestCase(TestURLFixerMixin, APITestCase):
 
     # -- delete -----------------------------------------------------------
 
-    def test_admin_can_delete_order(self):
-        self.client.force_authenticate(user=self.admin_user)
+    def test_nobody_deletes_an_order(self):
+        """An order is a fiscal record (#1484): the method is refused, not
+        the caller."""
+        guest_order = OrderFactory(user=None, num_order_items=0)
+        opened_by_uuid = (
+            f"{self.detail_url(guest_order.id)}?uuid={guest_order.uuid}"
+        )
+        for who, user, order, url in (
+            ("owner", self.user, self.order, self.detail_url(self.order.id)),
+            ("guest", None, guest_order, opened_by_uuid),
+            (
+                "staff",
+                self.admin_user,
+                self.order,
+                self.detail_url(self.order.id),
+            ),
+        ):
+            with self.subTest(who=who):
+                stored = Order.objects.filter(pk=order.pk).values()
+                before = stored.get()
+                self.client.force_authenticate(user=user)
 
-        response = self.client.delete(self.detail_url(self.order.id))
+                response = self.client.delete(url)
 
-        self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
-        self.assertFalse(Order.objects.filter(id=self.order.id).exists())
-
-    def test_owner_cannot_delete_own_order(self):
-        # ``destroy`` is admin-only: DRF's default destroy soft-deletes
-        # the row without releasing stock, refunding, or cancelling the
-        # courier voucher — bypassing OrderCancellation.cancel_order. A
-        # non-staff owner must not reach it (customers cancel, not
-        # delete). Regression for the owner-reachable destroy hole.
-        self.client.force_authenticate(user=self.user)
-
-        response = self.client.delete(self.detail_url(self.order.id))
-
-        self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
-        self.assertTrue(Order.objects.filter(id=self.order.id).exists())
+                self.assertEqual(
+                    response.status_code, status.HTTP_405_METHOD_NOT_ALLOWED
+                )
+                self.assertEqual(stored.all().get(), before)
 
     # -- access -----------------------------------------------------------
 

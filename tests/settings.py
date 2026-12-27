@@ -134,6 +134,16 @@ LOGGING = {
     "root": {**LOGGING["root"], "handlers": ["console"]},  # noqa: F405
 }
 
+# A page is rendered without the stylesheet having been built: Django's own
+# storage links a static file without looking for it. The tests that read the
+# stylesheet build it (``tests/utils/stylesheet.py``).
+STORAGES = {
+    **STORAGES,  # noqa: F405
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"
+    },
+}
+
 # Uploads go to a per-worker tree under the OS temp directory, emptied
 # whenever a worker starts. ``src/settings/storage.py`` points MEDIA_ROOT at the
 # repository's ``mediafiles/``, the tree the development server serves,

@@ -2,8 +2,10 @@ from decimal import Decimal
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.db.models import signals
 from django.test import TestCase
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from measurement.measures import Mass
 
@@ -13,6 +15,7 @@ from cart.models import Cart, CartItem
 from order.accounting.taxation import split_gross
 from product.factories.product import ProductFactory
 from product.models.product import Product
+from tests.utils.sql_locks import locked_tables
 from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
 
@@ -282,3 +285,19 @@ class TestTakeLines:
 
         assert cart.take_lines({}) is True
         assert not Cart.objects.filter(pk=cart.pk).exists()
+
+    def test_locks_no_cart_item_row(self):
+        """The caller holds the cart's row lock, so taking lines locks no
+        line row."""
+        cart, (kept, taken) = self._cart_with(5, 2)
+
+        with CaptureQueriesContext(connection) as capture:
+            deleted = cart.take_lines({kept.pk: 3, taken.pk: 2})
+
+        assert deleted is False
+        line_locks = [
+            query["sql"]
+            for query in capture.captured_queries
+            if "cart_cartitem" in locked_tables(query["sql"])
+        ]
+        assert line_locks == []

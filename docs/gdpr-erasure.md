@@ -44,8 +44,9 @@ orders placed with one of its verified addresses, as every other guest record
 is. The guest orders of an address are attached to the account when it verifies the
 address (`order.guest_claim`, [`docs/order/overview.md`](order/overview.md)); the
 export and the erasure still read the unattached ones, so neither depends on the
-claim having run. Soft-deleted ones are included (`all_with_deleted`), because an admin
-delete only hides an order. What hangs off those orders goes with them: a
+claim having run. They read every row of the table (`all_with_deleted`); nothing deletes
+an order ([`docs/order/creation-records.md`](order/creation-records.md), §3.7). What
+hangs off those orders goes with them: a
 guest order's promotion redemption and Conversions API logs carry no user,
 so they are found by the order.
 

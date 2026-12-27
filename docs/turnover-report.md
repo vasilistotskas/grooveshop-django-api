@@ -255,9 +255,7 @@ document works the other way round: it lowers a total.
   registered receipt, and, once it no longer issues through the platform
   (`MyDataConfig.is_ready`), up to its last.
 
-What the lists do not name, and the sums above therefore miss: an order removed
-from the store (soft-deleted) whose receipt or credit document myDATA still
-holds, since the report leaves such an order out in every month; the return
+What the lists do not name, and the sums above therefore miss: the return
 itself of a refund made before the receipt was issued (the receipt is issued for
 the rest, or not at all, and there is no credit document), when it is not in the
 same month as the sale; a return whose credit document is not issued

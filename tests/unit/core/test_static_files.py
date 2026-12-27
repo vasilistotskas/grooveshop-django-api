@@ -32,12 +32,14 @@ def test_a_file_that_is_there_is_linked(name, address):
 
 
 @ON_THE_DEVELOPMENT_SERVER
-def test_a_stylesheet_nobody_built_says_how_to_build_it(tmp_path, settings):
+def test_a_stylesheet_nobody_built_says_how_to_build_it(tmp_path):
     """An empty folder in place of the project's: a developer's own build
-    does not decide this."""
-    settings.STATICFILES_DIRS = [tmp_path]
-
-    with pytest.raises(FileNotFoundError) as refusal:
+    does not decide this. Not through the ``settings`` fixture, which would
+    put this module's storage back after the test, for every later one."""
+    with (
+        override_settings(STATICFILES_DIRS=[tmp_path]),
+        pytest.raises(FileNotFoundError) as refusal,
+    ):
         static("css/styles.css")
 
     assert str(refusal.value) == (

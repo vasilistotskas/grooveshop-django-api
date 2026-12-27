@@ -3,6 +3,41 @@
 
 
 
+## v3.381.4 (2026-12-27)
+
+### Bug fixes
+
+* fix(cart): order again judges a product by the cart's own rule (#1503)
+
+"Order again" judges each product as the cart does.
+
+It had a rule of its own (`product.active`, `product.stock`), so:
+- a product the store deleted went into the cart with a success message, and the cart then said it is no longer sold;
+- the last units held by the customer's own unpaid order were "out of stock", although the cart could have them;
+- units another shopper's checkout holds were added as if they were free.
+
+`OrderReorder.reorder_to_cart` now asks `Product.is_purchasable` and `StockReservations.units_for_cart`, once for the whole order, for the merged total of each line. The answer keeps its shape and its reasons (`inactive`, `out_of_stock`, `partial`). Add to cart and the merge of a guest's cart already ask the same functions.
+
+**Tests.** The 16 rows of #1483's table that apply to "order again", a line already in the cart, one read of the units for a whole order, and no read of the unpaid orders while free stock is enough. With the old rule they fail.
+
+Closes #1491
+
+What's new: none ([`a190342`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a19034256dc0cb7af163b58ba918c1bba155c10d))
+
+### Documentation
+
+* docs(ops): run manage.py on the cluster in a pod of its own (#1504)
+
+Refs vasilistotskas/grooveshop-infrastructure#499
+
+The runbooks ran `manage.py` with `kubectl exec` inside a serving backend pod, where it shares the memory limit and can get the backend OOM-killed. They now use `scripts/manage-pod.py` of the infrastructure repository.
+
+**Merge after vasilistotskas/grooveshop-infrastructure#500**, which adds that script.
+
+What's new: none
+
+Checks: `tests/unit/test_doc_references.py` passes (13). ([`a6971ce`](https://github.com/vasilistotskas/grooveshop-django-api/commit/a6971ce6da3fe2363bdf53730b7f5ba45359c547))
+
 ## v3.381.3 (2026-12-27)
 
 ### Bug fixes

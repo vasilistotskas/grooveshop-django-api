@@ -400,30 +400,34 @@ def test_the_sweep_leaves_a_cart_its_guest_came_back_to(guest_line, product):
 
 
 def test_a_write_that_names_a_line_follows_it_to_the_joined_cart(
-    monkeypatch, guest_line, own_cart
+    guest_line, own_cart
 ):
     """Staff's writes, and a removal: the line's cart is read before it can
     be locked, and the merge moves the line while the lock is waited for."""
     line = CartItem.objects.filter(pk=guest_line.pk)
-    guest_cart, guest_cart_pk = guest_line.cart, guest_line.cart_id
-    locked: list[tuple[int, ...]] = []
+    guest_cart = guest_line.cart
     failures: list[BaseException] = []
-    lock_rows = Cart.lock_rows
 
     def lock() -> None:
         with transaction.atomic():
             Cart.lock_carts_of(line)
+            locked.set()
+            assert done.wait(WAIT_SECONDS), "the test did not look"
 
-    def recorded(*pks: int) -> list[int]:
-        locked.append(pks)
-        return lock_rows(*pks)
-
+    locked, done = threading.Event(), threading.Event()
     with transaction.atomic():
         _merge(guest_cart, own_cart)
-        monkeypatch.setattr(Cart, "lock_rows", staticmethod(recorded))
         write = in_thread(lock, failures)
         assert write.blocked_within(WAIT_SECONDS), "it did not wait"
-    write.finish(timeout=WAIT_SECONDS)
+    try:
+        assert locked.wait(WAIT_SECONDS), "it never had its locks"
+        with transaction.atomic():
+            free = Cart.objects.select_for_update(skip_locked=True).filter(
+                pk=own_cart.pk
+            )
+            assert not free.exists()
+    finally:
+        done.set()
+        write.finish(timeout=WAIT_SECONDS)
 
     assert not failures, failures
-    assert locked == [(guest_cart_pk,), (own_cart.pk,)]

@@ -20,6 +20,7 @@ from agent.actions.inputs import LabelledChoiceField, locked
 from agent.actions.registry import Action
 from agent.enum import Tier
 from agent.staff import SCOPE_STAFF_ORDERS_WRITE
+from order.edit_rules import TrackingRefusal, tracking_refusal
 from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
     FORWARD_STATUSES,
@@ -30,15 +31,12 @@ from order.lifecycle.next_steps import (
     step_effects,
 )
 from order.lifecycle.service import OrderLifecycleService
-from order.lifecycle.tracking import (
-    CANCELED_VOUCHER_NUMBER,
-    add_tracking_info,
-)
+from order.lifecycle.tracking import add_tracking_info
 from order.models.order import Order
 from order.tasks.shipping_email import (
     has_tracking_to_send,
 )
-from shipping.services import ShippingService
+from shipping.voucher_requests import drops_a_request
 
 #: The statuses tracking may land on: an order still waiting for its payment
 #: must not be shipped by it.
@@ -46,8 +44,6 @@ TRACKING_STATUSES = (OrderStatus.PROCESSING, OrderStatus.SHIPPED)
 
 INVALID_TRANSITION = "invalid_status_transition"
 ORDER_NOT_READY = "order_not_ready_for_tracking"
-ORDER_HAS_VOUCHER = "order_has_voucher"
-CANCELED_NUMBER = "canceled_voucher_number"
 
 
 class StatusNotAllowed(APIException):
@@ -74,19 +70,11 @@ class OrderNotReady(APIException):
     )
 
 
-class OrderHasVoucher(APIException):
+class TrackingNotAllowed(APIException):
     status_code = status.HTTP_409_CONFLICT
-    default_code = ORDER_HAS_VOUCHER
-    default_detail = _(
-        "This order has a courier voucher from this store, so its tracking "
-        "number is already there."
-    )
 
-
-class CanceledVoucherNumber(APIException):
-    status_code = status.HTTP_409_CONFLICT
-    default_code = CANCELED_NUMBER
-    default_detail = CANCELED_VOUCHER_NUMBER
+    def __init__(self, refusal: TrackingRefusal) -> None:
+        super().__init__(refusal.message, refusal.code)
 
 
 def _order_field() -> serializers.Field:
@@ -135,12 +123,24 @@ def _locked_order(order: Order) -> Order:
     return locked(Order.objects.all(), order, "order")
 
 
+def _dropped_by(order: Order, target: str) -> dict[str, bool]:
+    """Whether moving *order* to *target* ends the request for its voucher: a
+    part of what the person approves, so one made since refuses the move."""
+    if target != OrderStatus.SHIPPED:
+        return {}
+    return {"drops_voucher_request": drops_a_request(order)}
+
+
 def status_now(data: dict[str, Any]) -> dict[str, Any]:
     order = _locked_order(data["order"])
     allowed = next_statuses(order)
     if data["status"] not in allowed:
         raise StatusNotAllowed(order.status, allowed)
-    return {"status": order.status, "payment_status": order.payment_status}
+    return {
+        "status": order.status,
+        "payment_status": order.payment_status,
+        **_dropped_by(order, data["status"]),
+    }
 
 
 def set_order_status(user: Any, data: dict[str, Any]) -> Order:
@@ -157,15 +157,14 @@ def tracking_now(data: dict[str, Any]) -> dict[str, Any]:
     if order.status == OrderStatus.PROCESSING and not allowed:
         # It is not to be sent, and tracking would ship it.
         raise StatusNotAllowed(order.status, allowed)
-    if ShippingService.has_live_voucher(order):
-        raise OrderHasVoucher()
-    if ShippingService.is_canceled_number(
+    if refusal := tracking_refusal(
         order, data["tracking_number"], data["shipping_carrier"]
     ):
-        raise CanceledVoucherNumber()
+        raise TrackingNotAllowed(refusal)
     return {
         "status": order.status,
         "payment_status": order.payment_status,
+        **_dropped_by(order, OrderStatus.SHIPPED),
         "tracking_number": order.tracking_number,
         "shipping_carrier": order.shipping_carrier,
     }

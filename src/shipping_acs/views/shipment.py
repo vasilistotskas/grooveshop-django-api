@@ -85,6 +85,11 @@ class AcsLabelView(APIView):
             ) from exc
 
         self.check_object_permissions(request, shipment.order)
+        if shipment.standing_number is None:
+            raise NotFound(
+                f"Voucher {voucher_no!r} was canceled and has no label.",
+                code="shipment_missing",
+            )
 
         pdf_bytes = AcsDocuments.fetch_label_bytes(
             shipment, by_store_staff=is_store_staff(request.user)

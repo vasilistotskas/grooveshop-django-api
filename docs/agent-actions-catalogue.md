@@ -166,12 +166,14 @@ Both are tier C: they reach the customer.
 | Action | What it does |
 |---|---|
 | `set_order_status` | Forward only: processing, shipped, delivered, completed, through `OrderLifecycleService.update_order_status`. A move the order's status does not allow is 409 `invalid_status_transition` and names the allowed ones, as is preparing or shipping an order that is not to be sent (`Order.ships_nothing`: its online payment went back in full, or was canceled with nothing collected). Canceling, returning and refunding stay in the admin (money, stock, return documents, loyalty points). |
-| `add_tracking` | `trackingNumber` and `shippingCarrier`, through `add_tracking_info`, which also moves a processing order to shipped. Only an order in processing or shipped (409 `order_not_ready_for_tracking`: a pending one may still be waiting for its card payment), not a processing one that is not to be sent (409 `invalid_status_transition`, as above), never the number of a canceled voucher of the order (409 `canceled_voucher_number`), and never one with a live courier voucher from this platform (409 `order_has_voucher`). |
+| `add_tracking` | `trackingNumber` and `shippingCarrier`, through `add_tracking_info`, which also moves a processing order to shipped. Only an order in processing or shipped (409 `order_not_ready_for_tracking`: a pending one may still be waiting for its card payment), not a processing one that is not to be sent (409 `invalid_status_transition`, as above), never the number of a canceled voucher of the order (409 `canceled_voucher_number`), and no other number than its own on one whose courier voucher from this platform can still be canceled, or was asked for (409 `order_has_voucher`). |
 
 The proposal's page says what is known of the payment, for every move: an
 unpaid or refunded order moves as a paid one does. The payment status is part
 of what a proposal compares, so one that changes before the approval (a
-refund) answers 409 `proposal_stale`. The page also says what follows: the
+refund) answers 409 `proposal_stale`. So does a request for the order's courier
+voucher made since, which shipping the order would end
+([Shipping](order/shipping.md)). The page also says what follows: the
 customer's emails (the shipping email goes out once, when the order is shipped
 and has its tracking; one the store turned off does not), the message in the
 account of a customer who has one, which needs no tracking, the receipt that

@@ -87,6 +87,11 @@ class BoxNowLabelView(APIView):
 
         # Enforce IsOwnerOrAdminOrGuest against the Order.
         self.check_object_permissions(request, shipment.order)
+        if shipment.standing_number is None:
+            raise NotFound(
+                f"Parcel {parcel_id!r} was canceled and has no label.",
+                code="shipment_missing",
+            )
 
         label_bytes: bytes = BoxNowLabels.fetch_label_bytes(shipment)
         return FileResponse(

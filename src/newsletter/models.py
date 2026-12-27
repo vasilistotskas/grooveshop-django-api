@@ -11,10 +11,10 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 from simple_history.models import HistoricalRecords
 
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 from emails.types import SUBJECT_MAX_LENGTH
 from newsletter.blocks import (
     clean_content,

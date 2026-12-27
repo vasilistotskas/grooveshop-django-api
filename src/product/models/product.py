@@ -18,7 +18,6 @@ from djmoney.models.fields import MoneyField
 from djmoney.money import Money
 from measurement.measures import Distance, Weight
 from mptt.fields import TreeForeignKey
-from parler.models import TranslatableModel
 from simple_history.models import HistoricalRecords
 
 from core.fields.measurement import MeasurementField
@@ -27,6 +26,7 @@ from core.models import (
     MetaDataModel,
     SoftDeleteModel,
     TimeStampMixinModel,
+    TranslatableModel,
     UUIDModel,
 )
 from core.utils.generators import SlugifyConfig, unique_slugify

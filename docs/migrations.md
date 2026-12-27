@@ -152,7 +152,7 @@ the one command the hook's job runs.
 | 3 | `collectstatic --noinput` | the deploy stops |
 | 4 | `meilisearch_apply_settings --all-tenants` | said, and the deploy goes on |
 | 5 | `backfill_recommendation_slots` | said, and the deploy goes on |
-| 6 | `backfill_offered_prices --all-tenants` | the deploy stops |
+| 6 | `start_offer_periods --all-tenants` | the deploy stops |
 | 7 | `mark_migrations_may_serve` | the deploy stops |
 
 Each step prints `[prepare] step N/7: <command>`, and a failed one names

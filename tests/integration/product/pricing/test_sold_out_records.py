@@ -184,6 +184,7 @@ def test_selling_out_is_a_save_of_stock_unless_the_page_changes(cup):
         "effective_price",
         "prior_price",
         "reduction_started_at",
+        "priced_at",
     }
     cup.refresh_from_db()
     assert cup.prior_price == Decimal("12.40")

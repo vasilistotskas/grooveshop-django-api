@@ -15445,6 +15445,9 @@ msgstr "Price-drop alerts"
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Price-drop alerts are not enabled for this product."
 
+msgid "Priced At"
+msgstr "Priced At"
+
 msgid "Prices beside the changes"
 msgstr "Prices beside the changes"
 
@@ -19876,6 +19879,9 @@ msgstr "Tenants"
 msgid "Term ended"
 msgstr "Term ended"
 
+msgid "Terms"
+msgstr "Terms"
+
 msgid "Terms (brand names, product lines) kept verbatim across languages."
 msgstr "Terms (brand names, product lines) kept verbatim across languages."
 
@@ -23987,6 +23993,9 @@ msgstr "Until %(date)s"
 msgid "Until then it cannot be edited. Back to draft takes it off the schedule."
 msgstr "Until then it cannot be edited. Back to draft takes it off the schedule."
 
+msgid "Until when the price records are complete for the price, the discount, the VAT and the category the product has now."
+msgstr "Until when the price records are complete for the price, the discount, the VAT and the category the product has now."
+
 msgid "Untitled"
 msgstr "Untitled"
 
@@ -24859,6 +24868,9 @@ msgstr "What a gift card purchase can be withdrawn from"
 msgid "What a person decided for this store in this run, as the decisions file stated it."
 msgstr "What a person decided for this store in this run, as the decisions file stated it."
 
+msgid "What a promotion offered"
+msgstr "What a promotion offered"
+
 msgid "What became of the goods?"
 msgstr "What became of the goods?"
 
@@ -24936,6 +24948,9 @@ msgstr "What one unit costs the store, net of VAT. Copied onto each order line w
 
 msgid "What one unit costs you, without VAT."
 msgstr "What one unit costs you, without VAT."
+
+msgid "What promotions offered"
+msgstr "What promotions offered"
 
 msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 msgstr "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."

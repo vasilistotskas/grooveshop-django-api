@@ -697,8 +697,8 @@ class TestTheButton:
         _collected(order)
 
         said, answer = self._open(staff, order)
-        assert "You hold €84,00 that the courier collected" in said
-        assert "€40,00 went back onto the customer's gift card" in said
+        assert "You hold €84.00 that the courier collected" in said
+        assert "€40.00 went back onto the customer's gift card" in said
         assert "the sale gets a new one, which the customer is emailed" in said
 
         staff.post(self._url(order), answer)

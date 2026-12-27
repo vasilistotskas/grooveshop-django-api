@@ -62,6 +62,12 @@ from product.models.product import Product
 from product.pricing.service import BATCH_SIZE, sync_product_prices
 from promotion.enum import PromotionTrigger
 from promotion.models import Promotion, PromotionCode
+from promotion.offer_periods import (
+    note_run_ended,
+    note_run_started,
+    record_offer_periods,
+    run_started_at,
+)
 from promotion.offers import (
     OFFERS_PRICE,
     any_order_wide,
@@ -136,6 +142,14 @@ def queue_refresh(
     if not any(marks.values()):
         return
     schema_name = getattr(connection, "schema_name", "public")
+
+    def note_the_moment() -> None:
+        with schema_context(schema_name):
+            record_offer_periods()
+
+    # Before the marks: the run they start reads the periods. What fails here
+    # is logged, and the run does it again.
+    transaction.on_commit(note_the_moment, robust=True)
     transaction.on_commit(lambda: _enqueue(schema_name, marks))
 
 
@@ -284,6 +298,7 @@ def settle_marks(claimed: ClaimedMarks) -> None:
 def drain_pending() -> tuple[int, int]:
     """Do what every mark queued in this schema asks for. Returns the number
     of products named by one and of index documents dispatched."""
+    record_offer_periods()
     claimed = claim_pending()
     product_ids = claimed.product_ids()
     documents = refresh_products(product_ids)
@@ -334,6 +349,7 @@ def record_prices(product_ids: Sequence[int]) -> int:
 def request_catalogue_run() -> None:
     """Have every product's price recorded again: now, or once the run under
     way ends, which may have passed products already."""
+    record_offer_periods()
     _add_marks({_PENDING_CATALOGUE_KEY: [_catalogue_mark()]})
     start_catalogue_run()
 
@@ -349,6 +365,7 @@ def start_catalogue_run() -> bool:
         # Only the holder claims, so what is in flight is a killed run's.
         marks = _claim(_PENDING_CATALOGUE_KEY)
         if marks:
+            note_run_started()
             _queue_slice(token, sorted(marks), after=0)
             return True
         lease.release()
@@ -377,6 +394,7 @@ def record_catalogue_slice(token: str, marks: list[str], after: int) -> int:
     )
     moved = record_prices(ids)
     more = len(ids) == CATALOGUE_SLICE
+    started_at = run_started_at()
     if not more:
         cache.settle_claim(_PENDING_CATALOGUE_KEY, marks)
     try:
@@ -385,6 +403,7 @@ def record_catalogue_slice(token: str, marks: list[str], after: int) -> int:
         logger.warning("Catalogue prices: another run took over at %s", after)
         return moved
     if not more:
+        note_run_ended(started_at)
         start_catalogue_run()
     elif _catalogue_lease().acquire(token=(following := uuid4().hex)):
         _queue_slice(following, marks, after=ids[-1])

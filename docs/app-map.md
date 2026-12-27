@@ -365,8 +365,9 @@ is indexed in Meilisearch.
 ### `promotion/`, `giftcard/`, `b2b/`
 
 - `promotion/`: read [`docs/promotions.md`](promotions.md) before changing what
-  a cart gets. `Promotion`, `PromotionCode`, `PromotionRedemption` and
-  `CartPromotionCode`; the rules are evaluated in the `src/promotion/engine/`
+  a cart gets. `Promotion`, `PromotionCode`, `PromotionRedemption`,
+  `CartPromotionCode` and `OfferPeriod` (what each promotion offered, from one
+  moment to another: [`docs/offered-prices.md`](offered-prices.md)); the rules are evaluated in the `src/promotion/engine/`
   package (`PromotionEngine` in `engine/evaluation.py`, one module per
   seam), and the services that call it are `src/promotion/coupons.py`,
   `src/promotion/coupon_picker.py` and `src/promotion/product_offers.py`.

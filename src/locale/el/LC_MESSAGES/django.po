@@ -15439,6 +15439,9 @@ msgstr "Ειδοποιήσεις πτώσης τιμής"
 msgid "Price-drop alerts are not enabled for this product."
 msgstr "Οι ειδοποιήσεις πτώσης τιμής δεν είναι ενεργοποιημένες για αυτό το προϊόν."
 
+msgid "Priced At"
+msgstr "Τιμολογήθηκε στις"
+
 msgid "Prices beside the changes"
 msgstr "Τιμές δίπλα στις αλλαγές"
 
@@ -19860,6 +19863,9 @@ msgstr "Καταστήματα"
 msgid "Term ended"
 msgstr "Λήξη περιόδου"
 
+msgid "Terms"
+msgstr "Όροι"
+
 msgid "Terms (brand names, product lines) kept verbatim across languages."
 msgstr "Όροι (επωνυμίες, σειρές προϊόντων) που διατηρούνται αυτούσιοι σε όλες τις γλώσσες."
 
@@ -23965,6 +23971,9 @@ msgstr "Έως %(date)s"
 msgid "Until then it cannot be edited. Back to draft takes it off the schedule."
 msgstr "Μέχρι τότε δεν αλλάζει. Η Επιστροφή σε πρόχειρο ακυρώνει τον προγραμματισμό."
 
+msgid "Until when the price records are complete for the price, the discount, the VAT and the category the product has now."
+msgstr "Μέχρι πότε είναι πλήρες το αρχείο τιμών για την τιμή, την έκπτωση, τον ΦΠΑ και την κατηγορία που έχει τώρα το προϊόν."
+
 msgid "Untitled"
 msgstr "Χωρίς τίτλο"
 
@@ -24837,6 +24846,9 @@ msgstr "Τι μπορεί να υπαναχωρηθεί από μια αγορά
 msgid "What a person decided for this store in this run, as the decisions file stated it."
 msgstr "Τι αποφάσισε ένας άνθρωπος για αυτό το κατάστημα σε αυτή την εκτέλεση, όπως το έγραφε το αρχείο αποφάσεων."
 
+msgid "What a promotion offered"
+msgstr "Τι έδινε μια προσφορά"
+
 msgid "What became of the goods?"
 msgstr "Τι απέγιναν τα προϊόντα;"
 
@@ -24914,6 +24926,9 @@ msgstr "Όσο κοστίζει ένα τεμάχιο στο κατάστημα,
 
 msgid "What one unit costs you, without VAT."
 msgstr "Πόσο σας κοστίζει ένα τεμάχιο, χωρίς ΦΠΑ."
+
+msgid "What promotions offered"
+msgstr "Τι έδιναν οι προσφορές"
 
 msgid "What refused the order: the same value as ``error.type``, except ``total_changed``, ``cart_changed``, ``legal_document_changed`` and ``payment_in_progress``, whose ``error.type`` is ``invalid_order_data``."
 msgstr "Τι απέρριψε την παραγγελία: η ίδια τιμή με το ``error.type``, εκτός από τα ``total_changed``, ``cart_changed``, ``legal_document_changed`` και ``payment_in_progress``, των οποίων το ``error.type`` είναι ``invalid_order_data``."

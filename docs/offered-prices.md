@@ -210,12 +210,45 @@ code appears and when its last one goes. Two transactions that change one code e
 do not see each other's change, so the question is asked in the transaction and again
 after its commit (`promotion.offer_sync.queue_code_refresh`).
 
-**What the record misses.** A run reads what is offered as it goes. An offer whose
-whole life fell between two of them, with no save of the product in it, leaves no row:
-a code published and withdrawn within the 15 seconds marks are gathered for (minutes
-for one on the whole order), or a window shorter than the five minutes of the sweep.
-Nothing false is written, but a later reduction may name the page's higher price
-(#1460).
+**What was offered, and when** (`promotion.models.OfferPeriod`). `Promotion` and its
+codes hold what is offered now, and a run comes seconds to minutes after the change it
+records, or hours after it when the workers were down. By then the code may be
+withdrawn, the terms edited or the promotion deleted. So each change leaves a row with
+the terms as they were, the products and categories they covered and the window, right
+after it commits (`promotion.offer_periods.record_offer_periods`, before the marks of
+`queue_refresh`):
+
+- it compares all that is offered with the rows that are open, so it does not matter
+  which change called it. A run does the same first, and so makes up for one that was
+  missed, from the moment it finds it;
+- it runs after the commit: a promotion saved with its lists in one transaction is one
+  row, and the steps between, which nobody could see, are none;
+- a name, a description or a limit that is not reached begins no row, so the start of
+  the open one says since when these terms run;
+- a deleted promotion's rows stay, with its number.
+
+**A run and a save replay it** (`service.py: _replay`). Each works out what the product
+cost at every moment an offer on it began or ended since its records were complete, in
+order, with what was offered then, and only then at the present. So a code that was
+published for five seconds has its row, a window has its own times and not the sweep's,
+and both records say when a price really began.
+
+Nothing is worked out for a time the product was something else, since a row is legal
+evidence. The replay starts at the latest of:
+
+- the last change of one of its two records;
+- the last save that touched its price, whether or not that changed it
+  (`Product.priced_at`: such a save replays first);
+- the last change of its VAT rate;
+- the start of the last run over every product that ended (`core.models.SweepCursor`).
+
+What it misses is a change that commits nothing for it: rows changed by hand in the
+database, until the next run, and an offer that ended before the VAT rate changed and
+had no run or save in between.
+
+A row ends when a change or a run says so. After a release that served and was then rolled
+back nothing does, so an offer that ended meanwhile counts until the next deploy: its
+price was offered, only for a shorter time.
 
 ## The backfill
 

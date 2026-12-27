@@ -49,6 +49,7 @@ from product.pricing.evaluation import (
 )
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
+from promotion.offer_periods import OfferTimeline, load_offer_timeline
 from promotion.offers import (
     PricePromotions,
     load_price_promotions,
@@ -124,7 +125,15 @@ class _History:
         server by a clock a little ahead, or a run while this one waited for
         the row. So no spell ends as it begins, and each price that was
         offered comes before what replaced it."""
-        changed = max(
+        changed = self.changed_at
+        if changed is None or changed < now:
+            return now
+        return changed + timedelta.resolution
+
+    @property
+    def changed_at(self) -> datetime | None:
+        """The last change of either record."""
+        return max(
             (
                 record.spells[-1].valid_to or record.spells[-1].valid_from
                 for record in (self.prices, self.offers)
@@ -132,9 +141,6 @@ class _History:
             ),
             default=None,
         )
-        if changed is None or changed < now:
-            return now
-        return changed + timedelta.resolution
 
 
 @dataclass(slots=True)
@@ -167,6 +173,7 @@ class PricePlan:
         self.product.effective_price = self.effective_price
         self.product.prior_price = self.prior_price
         self.product.reduction_started_at = self.reduction_started_at
+        self.product.priced_at = self.now
 
 
 def touches_price(update_fields: Collection[str] | None) -> bool:
@@ -347,6 +354,29 @@ def _plan(
     )
 
 
+def _replay(
+    product: Product, history: _History, timeline: OfferTimeline, now: datetime
+) -> None:
+    """Bring *history* up to *now* through every moment an offer on *product*
+    began or ended since its records were complete, each with what was
+    offered then. A run comes later than the change it records, and may find
+    the offer gone.
+
+    The product has to be what it is now all that time. So it starts at the
+    last save that touched its price (``priced_at``, which is after its own
+    replay), at the last change of a record, or at the last change of the
+    rate, whichever is later.
+    """
+    known = (
+        history.changed_at,
+        product.priced_at,
+        product.vat.updated_at if product.vat else None,
+    )
+    since = max((moment for moment in known if moment), default=None)
+    for moment in timeline.moments(product, since=since, until=now):
+        _plan(product, history, timeline.at(moment), moment)
+
+
 def stored_product(product: Product) -> Product | None:
     """*product* as the database has it, or ``None`` for a new one, for a
     save in this transaction to be planned from.
@@ -379,7 +409,9 @@ def _at_the_price_of(product: Product, stored: Product) -> Product:
 def _plan_change(
     product: Product,
     stored: Product,
+    *,
     history: _History,
+    timeline: OfferTimeline,
     promotions: PricePromotions,
     now: datetime,
 ) -> PricePlan:
@@ -392,6 +424,7 @@ def _plan_change(
     begun or ended, counts for the reduction the save starts or deepens.
     """
     if stored.is_offered:
+        _replay(stored, history, timeline, now)
         _plan(stored, history, promotions, now)
     return _plan(product, history, promotions, now)
 
@@ -423,7 +456,14 @@ def plan_for_save(
     else:
         subject = _as_saved(product, stored, update_fields)
         history = _load_histories([stored])[stored.pk]
-        plan = _plan_change(subject, stored, history, promotions, now)
+        plan = _plan_change(
+            subject,
+            stored,
+            history=history,
+            timeline=load_offer_timeline(),
+            promotions=promotions,
+            now=now,
+        )
         before = _at_the_price_of(subject, stored)
         plan.price_before = before.final_price.amount - promotion_discount_of(
             before, promotions.shown
@@ -444,14 +484,16 @@ def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
         .in_bulk()
     )
     histories = _load_histories(stored.values())
+    timeline = load_offer_timeline()
     promotions = load_price_promotions()
     return [
         _plan_change(
             product,
             stored[product.pk],
-            histories[product.pk],
-            promotions,
-            now,
+            history=histories[product.pk],
+            timeline=timeline,
+            promotions=promotions,
+            now=now,
         )
         for product in products
     ]
@@ -567,8 +609,11 @@ def sync_product_prices(
             # Read once the rows are held: a save, or a promotion that ended,
             # while this waited for them is behind it.
             histories = _load_histories(products)
+            timeline = load_offer_timeline()
             promotions = load_price_promotions()
             moment = now or timezone.now()
+            for product in products:
+                _replay(product, histories[product.pk], timeline, moment)
             plans = [
                 _plan(product, histories[product.pk], promotions, moment)
                 for product in products

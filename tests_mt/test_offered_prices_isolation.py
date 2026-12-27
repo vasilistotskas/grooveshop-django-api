@@ -27,7 +27,7 @@ from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion
+from promotion.models import OfferPeriod, Promotion
 from promotion.tasks import (
     record_catalogue_prices_task,
     reindex_offer_products_task,
@@ -68,6 +68,7 @@ def two_stores(mt_tenant, mt_tenant_b):
     for tenant in stores:
         with tenant_context(tenant):
             Promotion.objects.all().delete()
+            OfferPeriod.objects.all().delete()
             Product.objects.filter(pk=PK).delete()
             LogEntry.objects.all().delete()
             setting = Setting.objects.get(name="PROMOTIONS_ENABLED")
@@ -134,6 +135,31 @@ def test_a_run_of_one_store_waits_for_no_other_and_touches_none(
             kwargs=kwargs, headers={"_schema_name": schema}
         )
     assert (_recorded(first), _recorded(second)) == (0, 1)
+
+
+def test_what_a_promotion_offers_is_noted_in_its_store(
+    two_stores, django_capture_on_commit_callbacks
+):
+    """By the store's own plan, whatever store the connection is in once the
+    change commits."""
+    _first, second = two_stores
+    Tenant.objects.filter(pk=second.pk).update(promotions_enabled=False)
+    second.refresh_from_db()
+    with django_capture_on_commit_callbacks(execute=True):
+        for tenant in two_stores:
+            with tenant_context(tenant):
+                _code()
+
+    noted = []
+    for tenant in two_stores:
+        with tenant_context(tenant):
+            noted.append(
+                list(OfferPeriod.objects.values_list("promotion_id", flat=True))
+                == list(Promotion.objects.values_list("pk", flat=True))
+            )
+    assert noted == [True, False]
+    with tenant_context(second):
+        assert not OfferPeriod.objects.exists()
 
 
 def _as_offered_for_days(tenant, days: int) -> datetime:

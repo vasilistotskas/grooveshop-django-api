@@ -32,7 +32,11 @@ from product.factories.category import ProductCategoryFactory
 from product.factories.variant_group import ProductVariantGroupFactory
 from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
-from product.pricing.service import preview_plans
+from product.pricing.service import (
+    lower_offer,
+    preview_plans,
+    promotion_discount_of,
+)
 from product.tasks import reevaluate_price_episodes, sync_price_records
 from promotion import offer_sync
 from promotion.engine.evaluation import PromotionEngine
@@ -47,7 +51,11 @@ from promotion.models import (
     PromotionCode,
     PromotionRedemption,
 )
-from promotion.offers import scope_product_ids
+from promotion.offer_periods import (
+    load_offer_timeline,
+    record_offer_periods,
+)
+from promotion.offers import load_price_promotions, scope_product_ids
 from promotion.tasks import reindex_offer_products_task
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
@@ -903,3 +911,20 @@ def test_the_products_of_a_promotion_are_found_without_the_others(shop):
 
     assert found == {shop.pk}
     assert [query["sql"] for query in queries if " OR " in query["sql"]] == []
+
+
+@pytest.mark.parametrize("name", CASES)
+def test_what_is_kept_of_the_offers_gives_the_same_prices(shop, name):
+    """``OfferPeriod`` holds all the engine reads of a promotion: the prices
+    worked out from it are the ones the live promotions give."""
+    CASES[name](shop)
+    record_offer_periods()
+
+    product = shop.product
+    kept = load_offer_timeline().at(shop.now)
+    live = load_price_promotions()
+
+    shown = promotion_discount_of(product, live.shown)
+    page = product.final_price.amount - shown
+    assert promotion_discount_of(product, kept.shown) == shown
+    assert lower_offer(product, kept, page) == lower_offer(product, live, page)

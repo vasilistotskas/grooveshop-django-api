@@ -3,6 +3,20 @@
 
 
 
+## v3.377.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): every admin page reads in the light and the dark theme (#1459)
+
+Every list, form, report and dialog of the admin was measured in both themes. Colours are corrected where they are defined, a chart follows the theme it is shown in, and a test reads one page of each kind in a browser. Product.colored_stock and a page left from a test are gone. ([`508e95c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/508e95c366ff6e7e50db9639a7a4dc60ea1a3b4e))
+
+### Features
+
+* feat(product): the earlier price counts what everybody was offered with an amount off or a published code (#1457)
+
+A second append-only price record holds what everybody could pay for one piece while an amount off or a published code was on, and the earlier price of a reduction that starts reads it. The deploy fills in the 30 days before from what the store's rows prove. Closes #1384. Refs #1366. ([`79197de`](https://github.com/vasilistotskas/grooveshop-django-api/commit/79197de04b152070f2578073aec669399ccbaaf4))
+
 ## v3.376.0 (2026-12-27)
 
 ### Features

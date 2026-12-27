@@ -67,6 +67,12 @@ CASH_OF_REPLACED_PARCEL = _(
     "Parcel {followed}, which it follows now, must collect nothing: tell its "
     "courier if it was sent with cash on delivery."
 )
+CASH_OF_ANOTHER_ORDER = _(
+    "{carrier} collected {amount} with parcel {number}, but the cash of that "
+    "parcel is already recorded on order {other}. Nothing was recorded here "
+    "and this order was not marked as paid: find out which of the two orders "
+    "the parcel belongs to."
+)
 CASH_AFTER_CLOSE = _(
     "{carrier} collected {amount} with parcel {number}, and the proof came "
     "after the order closed unpaid. The money is recorded and the order stays "
@@ -197,7 +203,8 @@ def record_collected_cash(
     step to COMPLETED only for an order that was waiting for the money. One
     that closed unpaid stays closed and owes the money back, as after a late
     online payment: the same alert, and the same worklist
-    (``OrderQuerySet.refund_owed``).
+    (``OrderQuerySet.refund_owed``). Cash the ledger holds for another order
+    is refused, and a note says so.
 
     One transaction: a collection is booked once, so what follows it would
     never be made up for.
@@ -216,6 +223,14 @@ def record_collected_cash(
             order_id=order.pk,
             payment_id=cash.reference,
             payment_method=cash.provider,
+        )
+    if settled is CashSettlement.ANOTHER_ORDERS:
+        _note_once(
+            shipment,
+            "cash_of_another_order",
+            CASH_OF_ANOTHER_ORDER,
+            amount=cash.amount,
+            other=OfflineSettlementService.collection_owner(cash),
         )
     if settled is not CashSettlement.PAID:
         return settled

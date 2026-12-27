@@ -19,7 +19,10 @@ from djmoney.money import Money
 
 from core.utils.ids import parse_id
 from emails import send
-from order.payments.offline_settlement import OfflineSettlementService
+from order.payments.offline_settlement import (
+    CashSettlement,
+    OfflineSettlementService,
+)
 from shipping.interfaces import CollectedCash
 from shipping.locks import lock_with_order
 from shipping.parcel_reports import record_collected_cash
@@ -221,9 +224,6 @@ class AcsCod:
                 payment_date.date() if payment_date else cod_payment_date
             )
 
-            if shipment is not None:
-                linked += 1
-
             defaults = {
                 "shipment": shipment,
                 "customer_code": str(row.get("Customer_Code", "") or "")[:32],
@@ -288,7 +288,7 @@ class AcsCod:
                 )
                 continue
 
-            AcsCodPayout.objects.update_or_create(
+            payout, _created = AcsCodPayout.objects.update_or_create(
                 voucher_no=voucher_no,
                 cod_payment_date=payment_date_only,
                 defaults=defaults,
@@ -300,11 +300,19 @@ class AcsCod:
             # this branch means the customer DID pay on delivery.
             # Idempotent: a payout reconciled before is booked already.
             if shipment is not None:
-                cls._record_collection(
+                settled = cls._record_collection(
                     shipment,
                     voucher_no=voucher_no,
                     silent_for_customer=silent_for_customer,
                 )
+                if settled is CashSettlement.ANOTHER_ORDERS:
+                    # Money no order was given: it lands in staff review with
+                    # the other payouts no shipment explains.
+                    unmatched += 1
+                    payout.shipment = None
+                    payout.save(update_fields=["shipment", "updated_at"])
+                else:
+                    linked += 1
             else:
                 # ACS remitted money for a voucher that is not ours to
                 # recognise. The row IS persisted (it is real money, and
@@ -494,9 +502,16 @@ class AcsCod:
                     "cod_received_outside_acs_note",
                 ]
             )
-            cls._record_collection(
+            settled = cls._record_collection(
                 locked, voucher_no=voucher_no, silent_for_customer=True
             )
+            if settled is CashSettlement.ANOTHER_ORDERS:
+                raise AcsCodSettlementError(
+                    gettext(
+                        "The cash of this voucher is already recorded on "
+                        "another order."
+                    )
+                )
 
         logger.info(
             "ACS COD received outside ACS: order=%s voucher=%s amount=%s "
@@ -568,7 +583,7 @@ class AcsCod:
         *,
         voucher_no: str,
         silent_for_customer: bool = False,
-    ) -> None:
+    ) -> CashSettlement:
         """Book the cash ACS collected with *shipment* on its order
         (``shipping.parcel_reports.record_collected_cash``).
 
@@ -576,7 +591,7 @@ class AcsCod:
         names (the payout row, or the delivered shipment's own); the
         collection is recorded under it.
         """
-        record_collected_cash(
+        return record_collected_cash(
             shipment,
             cls.collected_cash(shipment, voucher_no=voucher_no),
             silent_for_customer=silent_for_customer,

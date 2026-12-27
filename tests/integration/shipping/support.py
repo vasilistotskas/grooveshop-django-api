@@ -165,7 +165,7 @@ def notes_of(parcel: Parcel) -> list[str]:
     )
 
 
-def note_texts(parcel: Parcel, *notes) -> list[str]:
+def note_texts(parcel: Parcel, *notes, **details) -> list[str]:
     with translation.override(store_language()):
         return [
             gettext(str(note)).format(
@@ -173,6 +173,7 @@ def note_texts(parcel: Parcel, *notes) -> list[str]:
                 number=parcel.number,
                 followed=B[0],
                 amount=AMOUNT,
+                **details,
             )
             for note in notes
         ]

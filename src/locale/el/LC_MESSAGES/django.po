@@ -20453,6 +20453,9 @@ msgstr "Οι γραμμές του καλαθιού στις τιμές που �
 msgid "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 msgstr "Οι γραμμές του καλαθιού που τιμολόγησε η προσφορά τιμής, από την ίδια ανάγνωση με το itemsSubtotal και το cartDigest: ό,τι καλύπτει το digest από την καθεμία (προϊόν, ποσότητα, τιμή μονάδας, χρήματα προωθήσεων), με το όνομα και την εικόνα του προϊόντος."
 
+msgid "The cash of this voucher is already recorded on another order."
+msgstr "Η αντικαταβολή αυτού του voucher είναι ήδη καταγεγραμμένη σε άλλη παραγγελία."
+
 msgid "The category a listing page is about, which scopes the effective_price stats of sidebarFacets to its subtree. Unlike categories, it is not a filter of the results."
 msgstr "Η κατηγορία στην οποία αναφέρεται μια σελίδα καταλόγου· περιορίζει τα στατιστικά effective_price του sidebarFacets στις υποκατηγορίες της. Σε αντίθεση με το categories, δεν φιλτράρει τα αποτελέσματα."
 
@@ -27124,6 +27127,10 @@ msgstr "Η {carrier} έφερε το δέμα {number} πίσω στο κατά�
 #, python-brace-format
 msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded and the order stays closed, so the amount is owed back: refund it from the order's page, as a goodwill amount. If the customer kept the goods, do not refund it: the sale was taken back when the order closed, and the new receipt it needs cannot be issued from here yet."
 msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, και η απόδειξη ήρθε αφού η παραγγελία είχε κλείσει απλήρωτη. Τα χρήματα καταγράφηκαν και η παραγγελία μένει κλειστή, οπότε το ποσό οφείλεται πίσω: επιστρέψτε το από τη σελίδα της παραγγελίας, στο «Ποσό καλής θελήσεως». Αν ο πελάτης κράτησε τα προϊόντα, μην το επιστρέψετε: η πώληση αναιρέθηκε όταν έκλεισε η παραγγελία, και η νέα απόδειξη που χρειάζεται δεν εκδίδεται ακόμη από εδώ."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, but the cash of that parcel is already recorded on order {other}. Nothing was recorded here and this order was not marked as paid: find out which of the two orders the parcel belongs to."
+msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, όμως η αντικαταβολή αυτού του δέματος είναι ήδη καταγεγραμμένη στην παραγγελία {other}. Εδώ δεν καταγράφηκε τίποτα και η παραγγελία δεν σημειώθηκε ως πληρωμένη: βρείτε σε ποια από τις δύο παραγγελίες ανήκει το δέμα."
 
 #, python-brace-format
 msgid "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."

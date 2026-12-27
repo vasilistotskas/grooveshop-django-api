@@ -4,21 +4,23 @@ what they had on the ledger already."""
 from __future__ import annotations
 
 import importlib
-from contextlib import nullcontext
 from io import StringIO
 
 import pytest
 from django.core.management import CommandError, call_command
+from django.db import connection
 from django.utils import timezone
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
 from order.factories.payment_transaction import PaymentTransactionFactory
+from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.offline_settlement import OfflineSettlementService
-from shipping.locks import lock_with_order
+from shipping.interfaces import registered_providers
+from shipping.locks import lock_order_and_shipments
 from shipping.management.commands import book_collected_cash
-from shipping.parcel_reports import record_collected_cash
 from shipping.querysets import DEMO_SEED_KEY
 from shipping_acs.models import AcsCodPayout, AcsShipment
 from shipping_boxnow.models import BoxNowShipment
@@ -42,6 +44,8 @@ from tests.utils.ledger_backfill import (
     paid_before_the_ledger,
     run_backfill,
 )
+from tests.utils.staff import store_tenant
+from tests.utils.voucher_states import add_shipment
 
 pytestmark = pytest.mark.django_db
 
@@ -49,15 +53,38 @@ NAMING = "0145_collections_named_by_their_parcel"
 naming = importlib.import_module(f"order.migrations.{NAMING}")
 OWED_BACK = "owed back, the order had closed unpaid"
 PAYS = "pays the order"
+ANOTHERS = "NOT booked, the ledger has it for another order"
 SECOND = "a second payment, another collection paid it"
 
 
-def _run(*args: str) -> str:
+def _run(*args: str) -> tuple[list[str], str]:
+    """The orders it names, and what it says of the store."""
     said = StringIO()
-    call_command(
-        "book_collected_cash", "--all-tenants", *args, stdout=said, stderr=said
+    try:
+        call_command(
+            "book_collected_cash",
+            "--all-tenants",
+            *args,
+            stdout=said,
+            stderr=said,
+        )
+    except CommandError as failed:
+        said.write(str(failed))
+    lines = said.getvalue().splitlines()
+    return (
+        [line for line in lines if line.startswith("  order ")],
+        next(line for line in lines if " collection(s) " in line).split(": ")[
+            1
+        ],
     )
-    return said.getvalue()
+
+
+def _to_book(found: int) -> str:
+    return f"{found} collection(s) to book (dry run)."
+
+
+def _booked(found: int) -> str:
+    return f"{found} collection(s) booked."
 
 
 def _proven(parcel: Parcel) -> Parcel:
@@ -79,7 +106,7 @@ def _proven(parcel: Parcel) -> Parcel:
 def _line(parcel: Parcel, status: str, payment: str, outcome: str) -> str:
     return (
         f"  order {parcel.order.pk}: {status}, payment {payment}, parcel "
-        f"{parcel.number} ({parcel.code}), 20.00 EUR: {outcome}\n"
+        f"{parcel.number} ({parcel.code}), 20.00 EUR: {outcome}"
     )
 
 
@@ -95,23 +122,17 @@ def test_it_is_listed_then_booked_once(
     parcel_of, staff_alerts, carrier, status, payment, outcome, stands
 ):
     parcel = _proven(parcel_of(carrier, status, payment=payment, follows=None))
-    line = _line(parcel, status, payment, outcome)
+    lines = [_line(parcel, status, payment, outcome)]
 
-    listed = _run()
-
-    assert line in listed
-    assert "1 collection(s) to book (dry run)." in listed
+    assert _run() == (lines, _to_book(1))
     assert cash_collections(parcel) == []
 
-    booked = _run("--apply")
-
-    assert line in booked
-    assert "1 collection(s) booked." in booked
+    assert _run("--apply") == (lines, _booked(1))
     assert standing_of(parcel) == stands
     assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
     assert len(staff_alerts()) == int(payment == UNPAID)
     assert customer_heard_nothing()
-    assert "0 collection(s) booked." in _run("--apply")
+    assert _run("--apply") == ([], _booked(0))
 
 
 @pytest.mark.parametrize("carrier", CARRIERS)
@@ -124,10 +145,10 @@ def test_a_second_payment_is_called_one(parcel_of, carrier):
         provider_reference="9900000009",
         amount=AMOUNT,
     )
-    line = _line(parcel, COMPLETED, PAID, SECOND)
+    lines = [_line(parcel, COMPLETED, PAID, SECOND)]
 
-    assert line in _run()
-    assert line in _run("--apply")
+    assert _run() == (lines, _to_book(1))
+    assert _run("--apply") == (lines, _booked(1))
     assert cash_collections(parcel) == [
         ("9900000009", AMOUNT),
         (parcel.number, AMOUNT),
@@ -156,93 +177,210 @@ def test_what_is_right_is_left_alone(parcel_of, carrier):
         metadata={DEMO_SEED_KEY: True}
     )
 
-    assert "0 collection(s) to book (dry run)." in _run()
+    assert _run() == ([], _to_book(0))
+
+
+def _with_both_couriers(parcel_of, monkeypatch, status, payment):
+    """An order each courier delivered a parcel of for cash."""
+    acs = _proven(parcel_of("acs", status, payment=payment))
+    add_shipment(acs.order, "boxnow", "live")
+    boxnow = Parcel("boxnow", acs.order, monkeypatch)
+    BoxNowShipment.objects.filter(pk=boxnow.row.pk).update(
+        payment_mode="cod", amount_to_be_collected=AMOUNT
+    )
+    return {"acs": acs, "boxnow": _proven(boxnow)}
+
+
+#: The couriers in the order the command asks them.
+ASKED = [carrier.code for carrier in registered_providers()]
+FIRST, THEN = sorted(CARRIERS, key=ASKED.index)
+
+
+@pytest.mark.parametrize(
+    ("status", "payment", "outcomes"),
+    [
+        (DELIVERED, PENDING, (PAYS, SECOND)),
+        (RETURNED, UNPAID, (OWED_BACK, OWED_BACK)),
+    ],
+)
+def test_the_dry_run_counts_what_the_line_before_settles(
+    parcel_of, staff_alerts, monkeypatch, status, payment, outcomes
+):
+    parcels = _with_both_couriers(parcel_of, monkeypatch, status, payment)
+    lines = [
+        _line(parcels[carrier], status, payment, outcome)
+        for carrier, outcome in zip((FIRST, THEN), outcomes, strict=True)
+    ]
+
+    assert _run() == (lines, _to_book(2))
+    assert _run("--apply") == (lines, _booked(2))
+    assert cash_collections(parcels[FIRST]) == [
+        (parcels[FIRST].number, AMOUNT),
+        (parcels[THEN].number, AMOUNT),
+    ]
+
+
+def test_an_order_is_booked_whole_or_not_at_all(parcel_of, monkeypatch):
+    parcels = _with_both_couriers(parcel_of, monkeypatch, DELIVERED, PENDING)
+    works = book_collected_cash.record_collected_cash
+
+    def fails_on_the_second(shipment, cash, **kwargs):
+        if cash.reference == parcels[THEN].number:
+            raise RuntimeError("no such luck")
+        return works(shipment, cash, **kwargs)
+
+    monkeypatch.setattr(
+        book_collected_cash, "record_collected_cash", fails_on_the_second
+    )
+
+    assert _run("--apply") == (
+        [f"  order {parcels[FIRST].order.pk}: no such luck"],
+        _booked(0),
+    )
+    assert standing_of(parcels[FIRST]) == (DELIVERED, PENDING)
+    assert cash_collections(parcels[FIRST]) == []
 
 
 @pytest.mark.parametrize("carrier", CARRIERS)
-def test_a_deleted_order_is_named_and_stops_nothing(parcel_of, carrier):
-    deleted = _proven(parcel_of(carrier, DELIVERED, follows=None))
-    deleted.order.delete()
+@pytest.mark.parametrize("apply", [(), ("--apply",)])
+def test_cash_of_another_order_fails(parcel_of, carrier, apply):
+    """The ledger has the number on an order from before; a later order is
+    booked all the same."""
+    parcel = _proven(parcel_of(carrier, DELIVERED, follows=None))
     kept = _proven(parcel_of(carrier, DELIVERED, follows=None))
-    named = _line(
-        deleted, DELIVERED, PENDING, "left alone, the order is deleted"
+    owner = PaymentTransactionFactory(
+        kind=PaymentTransactionKind.COD_COLLECTION,
+        provider=f"{carrier}_cod",
+        provider_reference=parcel.number,
+        amount=AMOUNT,
     )
 
-    listed = _run()
+    lines, total = _run(*apply)
 
-    assert named in listed
-    assert "1 collection(s) to book (dry run)." in listed
+    assert lines == [
+        _line(parcel, DELIVERED, PENDING, ANOTHERS),
+        _line(kept, DELIVERED, PENDING, PAYS),
+    ]
+    assert total == (_booked(1) if apply else _to_book(1))
+    with pytest.raises(CommandError, match=f"NOT booked: .*{parcel.number}"):
+        call_command("book_collected_cash", "--all-tenants", *apply)
+    assert standing_of(parcel) == (DELIVERED, PENDING)
+    assert cash_collections(parcel) == []
+    owner.refresh_from_db()
+    assert owner.order_id != parcel.order.pk
 
-    booked = _run("--apply")
 
-    assert named in booked
-    assert "1 collection(s) booked." in booked
-    assert cash_collections(deleted) == []
-    assert cash_collections(kept) == [(kept.number, AMOUNT)]
-
-
-def test_one_that_fails_keeps_no_other_from_it(parcel_of, monkeypatch):
-    """Neither a later order of its store nor the stores after it, and the run
-    ends as failed. The second store is the same one again, where the booking
-    that failed works."""
+@pytest.mark.parametrize("fails", ["ledger", "after"])
+def test_one_that_fails_is_undone_and_keeps_no_other_from_it(
+    parcel_of, monkeypatch, fails
+):
+    """*fails*: once its collection is on the ledger, or once it is paid too."""
     failing, other = (
         _proven(parcel_of("acs", DELIVERED, follows=None)) for _ in range(2)
     )
-    answers = iter([RuntimeError("no such luck")])
+    owner, name = {
+        "ledger": (LedgerEntries, "mark_paid"),
+        "after": (OrderLifecycleService, "maybe_advance_to_completed"),
+    }[fails]
+    works = getattr(owner, name)
+    booked_then = []
 
-    def booking(*args, **kwargs):
-        if error := next(answers, None):
-            raise error
-        return record_collected_cash(*args, **kwargs)
+    def step(order, **kwargs):
+        if order.pk == failing.order.pk:
+            booked_then.append(cash_collections(failing))
+            raise RuntimeError("no such luck")
+        return works(order, **kwargs)
 
-    monkeypatch.setattr(book_collected_cash, "record_collected_cash", booking)
-    monkeypatch.setattr(
-        book_collected_cash.Command,
-        "iter_tenant_contexts",
-        lambda *_args: [nullcontext(), nullcontext()],
+    with monkeypatch.context() as patched:
+        patched.setattr(owner, name, step)
+        lines, total = _run("--apply")
+
+    assert booked_then == [[(failing.number, AMOUNT)]]
+    assert lines == [
+        f"  order {failing.order.pk}: no such luck",
+        _line(other, DELIVERED, PENDING, PAYS),
+    ]
+    assert total == _booked(1)
+    assert standing_of(failing) == (DELIVERED, PENDING)
+    assert cash_collections(failing) == []
+    assert cash_collections(other) == [(other.number, AMOUNT)]
+
+    assert _run("--apply") == (
+        [_line(failing, DELIVERED, PENDING, PAYS)],
+        _booked(1),
     )
-    said = StringIO()
+    assert cash_collections(failing) == [(failing.number, AMOUNT)]
+
+
+def test_a_failure_in_one_store_keeps_no_other_from_its_turn(monkeypatch):
+    first, second = store_tenant("cash_first"), store_tenant("cash_second")
+    turns = []
+
+    def fails(command, *, apply_changes):
+        turns.append(connection.schema_name)
+        command._fail("order 1: no such luck")
+
+    monkeypatch.setattr(
+        book_collected_cash.Command, "_handle_for_schema", fails
+    )
 
     with pytest.raises(CommandError) as failed:
-        call_command("book_collected_cash", "--apply", stdout=said, stderr=said)
+        call_command("book_collected_cash", "--all-tenants", stderr=StringIO())
 
-    assert str(failed.value).startswith("NOT booked: ")
-    assert str(failed.value).endswith(
-        f"/order {failing.order.pk}: no such luck"
-    )
-    assert (
-        _line(failing, DELIVERED, PENDING, "failed: no such luck")
-        in said.getvalue()
-    )
-    assert said.getvalue().count(": 1 collection(s) booked.") == 2
-    for parcel in (failing, other):
-        assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
+    for store in (first, second):
+        assert store.schema_name in turns
+        assert f"{store.schema_name}/order 1: no such luck" in str(failed.value)
 
 
-def test_one_its_courier_books_meanwhile_is_not_counted(parcel_of, monkeypatch):
-    parcel = _proven(parcel_of("acs", DELIVERED, follows=None))
-
-    def after_the_payout_run(shipments):
-        OfflineSettlementService.settle_cod_payment(
-            parcel.order,
-            amount=AMOUNT,
-            provider="acs_cod",
-            reference=parcel.number,
+def _another_parcel(parcel: Parcel) -> None:
+    """Staff had the courier's voucher replaced: another number, unproven."""
+    if parcel.code == "acs":
+        AcsShipment.objects.filter(pk=parcel.row.pk).update(
+            voucher_no="7000009999"
         )
-        return lock_with_order(shipments)
+    else:
+        BoxNowShipment.objects.filter(pk=parcel.row.pk).update(
+            parcel_id="9219709999", parcel_state="new"
+        )
+
+
+def _no_proof(parcel: Parcel) -> None:
+    if parcel.code == "acs":
+        AcsCodPayout.objects.update(shipment=None)
+    else:
+        BoxNowShipment.objects.update(parcel_state="new")
+
+
+def _booked_by_its_courier(parcel: Parcel) -> None:
+    OfflineSettlementService.settle_cod_payment(
+        parcel.order,
+        amount=AMOUNT,
+        provider=f"{parcel.code}_cod",
+        reference=parcel.number,
+    )
+
+
+@pytest.mark.parametrize("carrier", CARRIERS)
+@pytest.mark.parametrize("apply", [(), ("--apply",)])
+@pytest.mark.parametrize(
+    ("change", "on_the_ledger"),
+    [(_another_parcel, 0), (_no_proof, 0), (_booked_by_its_courier, 1)],
+)
+def test_what_changes_before_the_lock_counts(
+    parcel_of, monkeypatch, carrier, apply, change, on_the_ledger
+):
+    parcel = _proven(parcel_of(carrier, DELIVERED, follows=None))
+
+    def changed_meanwhile(order_id):
+        change(parcel)
+        lock_order_and_shipments(order_id)
 
     monkeypatch.setattr(
-        book_collected_cash, "lock_with_order", after_the_payout_run
+        book_collected_cash, "lock_order_and_shipments", changed_meanwhile
     )
 
-    said = _run("--apply")
-
-    assert (
-        _line(parcel, DELIVERED, PENDING, "booked meanwhile, nothing to do")
-        in said
-    )
-    assert "0 collection(s) booked." in said
-    assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
+    assert _run(*apply) == ([], _booked(0) if apply else _to_book(0))
+    assert cash_collections(parcel) == [(parcel.number, AMOUNT)] * on_the_ledger
 
 
 class TestAnOrderFromBeforeTheLedger:
@@ -281,8 +419,8 @@ class TestAnOrderFromBeforeTheLedger:
     def test_the_command_finds_nothing(self, old, carrier, status, payment):
         parcel = _proven(old(carrier, status, payment))
 
-        assert "0 collection(s) to book (dry run)." in _run()
-        assert "0 collection(s) booked." in _run("--apply")
+        assert _run() == ([], _to_book(0))
+        assert _run("--apply") == ([], _booked(0))
         assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
 
     @pytest.mark.parametrize(("carrier", "status", "payment"), CASES)
@@ -305,6 +443,7 @@ class TestAnOrderFromBeforeTheLedger:
         """No payment, so 0067 gave it no row."""
         parcel = _proven(old(carrier, RETURNED, UNPAID))
 
-        assert _line(parcel, RETURNED, UNPAID, OWED_BACK) in _run("--apply")
+        lines = [_line(parcel, RETURNED, UNPAID, OWED_BACK)]
+        assert _run("--apply") == (lines, _booked(1))
         assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
         assert len(staff_alerts()) == 1

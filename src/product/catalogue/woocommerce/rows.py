@@ -3,24 +3,20 @@ on the way said on each."""
 
 from __future__ import annotations
 
-import re
-from collections.abc import Callable, Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Iterator
 from datetime import datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import Decimal
 from typing import Any
 
-from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils.formats import date_format, number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
-from djmoney.money import Money
 
-from core.utils.rich_text_images import media_name
+from product.catalogue import adapted as shared
 from product.catalogue import cells
+from product.catalogue.adapted import Answers
 from product.catalogue.checked import Problem
-from product.catalogue.columns import price_with_vat
 from product.catalogue.reading import Line, Table
 from product.catalogue.woocommerce import values
 from product.catalogue.woocommerce.gathered import (
@@ -30,39 +26,11 @@ from product.catalogue.woocommerce.gathered import (
     Record,
     record,
 )
-from product.models.product import Product
 from product.validators import validate_gtin
-from vat.models import Vat
-
-_CENT = Decimal("0.01")
-_PICTURE = re.compile(
-    r"""<img\b[^>]*?\ssrc=["']?((?:https?:)?//([^/"'\s>]+)[^"'\s>]*)""",
-    re.IGNORECASE,
-)
-#: How many names a sentence on the page has.
-_NAMED = 10
-
-
-@dataclass(frozen=True)
-class Answers:
-    """What the file does not say, and who uploaded it did."""
-
-    prices_with_vat: bool
-    #: ``Gathered.tax_of`` to the VAT rate.
-    vat: dict[str, str]
-    #: The language of the texts.
-    language: str
-    #: The attribute that is the brand; ``""`` for none.
-    brand_attribute: str
 
 
 def _path(cell: str) -> list[str]:
     return [part for each in cell.split(">") if (part := cells.tidy(each))]
-
-
-def _named(names: Sequence[str]) -> str:
-    shown = ", ".join(f'"{name}"' for name in names[:_NAMED])
-    return f"{shown}, …" if len(names) > _NAMED else shown
 
 
 class _Row:
@@ -118,7 +86,7 @@ class _Row:
         )
 
     def group_name(self) -> str | None:
-        return values.name(self.parent["name"]) if self.parent else None
+        return shared.plain_name(self.parent["name"]) if self.parent else None
 
     def active(self) -> str | None:
         """Hidden when it is not published. One that is follows the choice of
@@ -143,15 +111,15 @@ class _Row:
     # -- texts -----------------------------------------------------------
 
     def name(self) -> str | None:
-        if own := values.name(self.row["name"]):
+        if own := shared.plain_name(self.row["name"]):
             return own
         if self.parent is None:
             return None
         chosen = [
             each for _name, given in self.row.attributes for each in given
         ]
-        shared = values.name(self.parent["name"])
-        return f"{shared} - {', '.join(chosen)}" if chosen else shared
+        parent_name = shared.plain_name(self.parent["name"])
+        return f"{parent_name} - {', '.join(chosen)}" if chosen else parent_name
 
     def description(self) -> str | None:
         parts: list[str] = []
@@ -175,26 +143,10 @@ class _Row:
                 )
                 % {"names": ", ".join(f"[{code}]" for code in codes)},
             )
-        if lost:
-            self.warn(
-                column,
-                _("This cannot be published and is left out: %(markup)s.")
-                % {"markup": ", ".join(lost)},
-            )
-        sites = dict.fromkeys(
-            match[2]
-            for match in _PICTURE.finditer(html)
-            if media_name(match[1]) is None
-        )
-        if sites:
-            self.warn(
-                column,
-                _(
-                    "The pictures in the text stay on %(sites)s, so they are "
-                    "gone when that site closes."
-                )
-                % {"sites": ", ".join(sites)},
-            )
+        if warning := shared.warn_lost_markup(column, lost):
+            self.told.append(warning)
+        if warning := shared.warn_external_images(column, html):
+            self.told.append(warning)
         return html
 
     # -- money and stock -------------------------------------------------
@@ -203,7 +155,7 @@ class _Row:
         return self._answers.vat.get(self._file.tax_of(self.row))
 
     def price(self) -> Decimal | str | None:
-        return values.number(self.row["regular_price"])
+        return shared.number(self.row["regular_price"])
 
     def _sale_is_on(self) -> bool:
         dates = {}
@@ -247,7 +199,7 @@ class _Row:
     def discount(self) -> Decimal | None:
         """The percentage nearest to the sale price, while the sale is on."""
         regular = self.price()
-        sale = values.number(self.row["sale_price"])
+        sale = shared.number(self.row["sale_price"])
         if not isinstance(regular, Decimal) or regular <= 0:
             return None
         if sale is None:
@@ -261,48 +213,21 @@ class _Row:
             return Decimal(0)
         if not 0 <= sale < regular or not self._sale_is_on():
             return Decimal(0)
-        percent = (100 * (regular - sale) / regular).quantize(
-            _CENT, rounding=ROUND_HALF_UP
-        )
+        percent = shared.discount_percent(regular, sale)
         if sale == 0:
             self.warn(
                 "discount_percent",
                 _("The sale price is 0, so shoppers get the product for free."),
             )
-        self._say_what_is_shown(regular, sale, percent)
+        if warning := shared.discount_rounding_warning(
+            regular=regular,
+            sale=sale,
+            percent=percent,
+            vat_rate=self.vat(),
+            prices_with_vat=self._answers.prices_with_vat,
+        ):
+            self.told.append(warning)
         return percent
-
-    def _say_what_is_shown(
-        self, regular: Decimal, sale: Decimal, percent: Decimal
-    ) -> None:
-        if (given := self.vat()) is None:
-            return
-        rate = Decimal(given)
-        if self._answers.prices_with_vat:
-            net, wanted = regular * 100 / (100 + rate), sale
-        else:
-            net, wanted = regular, price_with_vat(sale, rate)
-        shown = Product(
-            price=Money(
-                net.quantize(_CENT, rounding=ROUND_HALF_UP),
-                settings.DEFAULT_CURRENCY,
-            ),
-            discount_percent=percent,
-            vat=Vat(value=rate),
-        ).final_price.amount
-        if shown != wanted.quantize(_CENT, rounding=ROUND_HALF_UP):
-            self.warn(
-                "discount_percent",
-                _(
-                    "The sale price with VAT was %(wanted)s. With a discount "
-                    "of %(percent)s%% shoppers will see %(shown)s."
-                )
-                % {
-                    "wanted": number_format(wanted, 2),
-                    "percent": number_format(percent),
-                    "shown": number_format(shown, 2),
-                },
-            )
 
     def cost(self) -> Decimal | str | None:
         """What it costs. One of its own is added to that of the variable
@@ -318,12 +243,12 @@ class _Row:
                 ),
             )
             return None
-        return values.number(self.shared("cost"))
+        return shared.number(self.shared("cost"))
 
     def stock(self) -> Decimal | str | None:
-        given = values.number(self.row["stock"])
+        given = shared.number(self.row["stock"])
         if self._is_variation and given in (None, "parent"):
-            given = values.number(self.parent["stock"]) if self.parent else None
+            given = shared.number(self.parent["stock"]) if self.parent else None
             if isinstance(given, Decimal) and given > 0:
                 self.warn(
                     "stock",
@@ -372,7 +297,7 @@ class _Row:
         if others:
             self.warn(
                 {"categories": "category", "brands": "brand"}[column],
-                why % {"names": _named(others)},
+                why % {"names": shared.named(others)},
             )
         return chosen
 
@@ -393,7 +318,7 @@ class _Row:
             self._answers.brand_attribute, []
         )
         if len(found) > 1:
-            self.warn("brand", only_one % {"names": _named(found[1:])})
+            self.warn("brand", only_one % {"names": shared.named(found[1:])})
         return (
             cells.NAME_OR_NUMBER.write(cells.tidy(found[0])) if found else None
         )
@@ -425,7 +350,7 @@ class _Row:
                     "In WooCommerce the shopper chooses %(names)s at the order. "
                     "Here each choice is a product of its own."
                 )
-                % {"names": _named(open_ones)},
+                % {"names": shared.named(open_ones)},
             )
         return cells.ATTRIBUTES.write([each for each in given if each[1]])
 
@@ -435,15 +360,10 @@ class _Row:
     # -- the rest --------------------------------------------------------
 
     def images(self) -> Any:
-        found = values.listed(self.shared("images"))
-        most = settings.CATALOGUE_IMPORT_MAX_PICTURES_OF_ROW
-        if len(found) > most:
-            self.warn(
-                "images",
-                _("It has %(count)d pictures. The first %(most)d are taken.")
-                % {"count": len(found), "most": most},
-            )
-        return cells.ITEMS.write(found[:most])
+        found, warning = shared.cap_images(values.listed(self.shared("images")))
+        if warning is not None:
+            self.warn("images", warning)
+        return cells.ITEMS.write(found)
 
     def gtin(self) -> str | None:
         given = self.row["gtin"]
@@ -461,7 +381,7 @@ class _Row:
         return given
 
     def measure(self, side: str) -> Any:
-        given = values.number(self.shared(side))
+        given = shared.number(self.shared(side))
         if not isinstance(given, Decimal):
             return given
         return cells.MEASURE.write(given * self._file.headings.units[side])
@@ -497,7 +417,7 @@ def _columns(
     column("stock", _Row.stock, "stock")
     column(
         "low_stock_threshold",
-        lambda row: values.number(row.shared("low_stock")),
+        lambda row: shared.number(row.shared("low_stock")),
         "low_stock",
     )
     column("active", _Row.active, "published", "visibility")
@@ -528,12 +448,8 @@ def _called(row: Record) -> Iterator[str]:
     """What tells a row that is no product here, the best first."""
     yield row["sku"]
     yield f"woo:{row['id']}" if row["id"] else ""
-    yield values.name(row["name"])
+    yield shared.plain_name(row["name"])
     yield row["type"]
-
-
-def _heading(key: str) -> str:
-    return f'"{key[:1].upper()}{key[1:]}"'
 
 
 def _remarks(gathered: Gathered) -> Iterator[StrOrPromise]:
@@ -554,19 +470,23 @@ def _remarks(gathered: Gathered) -> Iterator[StrOrPromise]:
             "%(columns)s."
         ) % {
             "columns": ", ".join(
-                f"{_heading(gathered.keys[place])} ({counted[place]})"
+                f"{shared.heading(gathered.keys[place])} ({counted[place]})"
                 for place in found
             )
         }
     if found := sorted(counted.keys() & others):
         shown = ", ".join(
-            f"{_heading(gathered.keys[place])} ({counted[place]})"
-            for place in found[:_NAMED]
+            f"{shared.heading(gathered.keys[place])} ({counted[place]})"
+            for place in found[: shared.NAMED_LIMIT]
         )
         yield _(
             "These columns are of other plugins and are not taken over: "
             "%(columns)s."
-        ) % {"columns": f"{shown}, …" if len(found) > _NAMED else shown}
+        ) % {
+            "columns": f"{shown}, …"
+            if len(found) > shared.NAMED_LIMIT
+            else shown
+        }
 
 
 def adapted(

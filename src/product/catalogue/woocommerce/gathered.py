@@ -12,6 +12,7 @@ from urllib.parse import unquote
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
+from product.catalogue.adapted import CLASS, UNKNOWN, UNTAXED, plain_name
 from product.catalogue.reading import Table
 from product.catalogue.woocommerce import values
 from product.catalogue.woocommerce.headings import Headings, read_headings
@@ -33,11 +34,6 @@ _NO_VARIATIONS = _(
 _NONE_IMPORTED = _(
     "None of its variations can be imported. Each has its reason in its row."
 )
-
-#: The tax of a row, as the answers name it: a class by its name
-#: (``class:reduced-rate``; the standard one has none), no tax, or a file that
-#: does not say.
-CLASS, UNTAXED, UNKNOWN = "class:", "untaxed", "unknown"
 
 #: The columns your store has no place for, with what says nothing in each.
 _NOT_TAKEN = {
@@ -104,7 +100,7 @@ def record(headings: Headings, line: Sequence[Any]) -> Record:
 
     attributes: dict[str, list[str]] = {}
     for name, given in headings.attributes:
-        if called := values.name(cell(name)):
+        if called := plain_name(cell(name)):
             attributes.setdefault(called, []).extend(values.listed(cell(given)))
     return Record(
         {

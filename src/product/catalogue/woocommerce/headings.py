@@ -12,6 +12,9 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from product.catalogue.adapted import LENGTH_UNITS as _LENGTHS
+from product.catalogue.adapted import WEIGHT_UNITS as _WEIGHTS
+
 #: Column to its headings, English and Greek (translate.wordpress.org, the
 #: releases from 6.0 to 11.4).
 _HEADINGS: dict[str, tuple[str, ...]] = {
@@ -95,22 +98,6 @@ _ITS_OWN = frozenset(
     }
 )
 
-#: Kilograms and centimetres in one of each unit, by its label.
-_WEIGHTS = {
-    "kg": Decimal(1),
-    "κ.": Decimal(1),
-    "g": Decimal("0.001"),
-    "γρ.": Decimal("0.001"),
-    "lbs": Decimal("0.45359237"),
-    "oz": Decimal("0.028349523125"),
-}
-_LENGTHS = {
-    "cm": Decimal(1),
-    "m": Decimal(100),
-    "mm": Decimal("0.1"),
-    "in": Decimal("2.54"),
-    "yd": Decimal("91.44"),
-}
 #: A measure's heading to its column, with the unit in brackets.
 _MEASURES = {
     "weight": "weight",

@@ -106,6 +106,15 @@ serializers_config: SerializersConfig = {
     "partial_update": ActionConfig(
         request=OrderWriteSerializer, response=OrderDetailSerializer
     ),
+    "destroy": ActionConfig(
+        responses={409: ErrorResponseSerializer},
+        description=_(
+            "Delete an order: it is no longer listed or opened, and nothing "
+            "of it is canceled, refunded or put back in stock. 409 "
+            "order_has_voucher: a courier has a voucher of the order or may "
+            "still issue one, and the detail says what to do first."
+        ),
+    ),
     "retrieve_by_uuid": ActionConfig(
         response=OrderDetailSerializer,
         operation_id="retrieveOrderByUuid",

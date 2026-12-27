@@ -26,6 +26,7 @@ Exception Hierarchy:
     ├── OrderCartChangedError
     ├── OrderNotFoundError
     ├── InvalidStatusTransitionError
+    ├── OrderNotDeletableError
     ├── TrackingRefusedError
     ├── OrderCancellationError
     │   └── OrderNotCancelableError
@@ -46,6 +47,7 @@ from uuid import UUID
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext as _
+lazy from django_stubs_ext import StrOrPromise
 
 from order.enum.payment_start import PaymentRefusal
 lazy from order.edit_rules import TrackingRefusal
@@ -603,6 +605,15 @@ class TrackingRefusedError(OrderServiceError):
     def __init__(self, refusal: TrackingRefusal):
         self.refusal = refusal
         super().__init__(f"{refusal.code}: {refusal.message}")
+
+
+class OrderNotDeletableError(OrderServiceError):
+    """The order is not deleted, for the *reason* staff are told
+    (``order.edit_rules.deletion_refusal``)."""
+
+    def __init__(self, reason: StrOrPromise):
+        self.reason = reason
+        super().__init__(str(reason))
 
 
 class OrderCancellationError(OrderServiceError):

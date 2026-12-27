@@ -71,8 +71,6 @@ OPS_KEYS = {
     "ops.acs_voucher_request_unknown",
     "ops.acs_unrecognised_vouchers",
     "ops.payment_without_order",
-    # With #1484.
-    "ops.voucher_not_canceled",
 }
 
 

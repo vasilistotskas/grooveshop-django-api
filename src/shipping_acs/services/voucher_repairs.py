@@ -706,8 +706,7 @@ class AcsVoucherRepairs:
             raise AcsVoucherResolutionError(
                 gettext(
                     "Order #%(order)s no longer needs a voucher (the order "
-                    "is deleted, canceled or refunded). Cancel the existing "
-                    "voucher "
+                    "is canceled or refunded). Cancel the existing voucher "
                     "instead."
                 )
                 % {"order": shipment.order_id}

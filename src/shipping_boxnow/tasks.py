@@ -119,7 +119,8 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
     phone, etc.).
     """
     try:
-        order = Order.objects.get(id=order_id)
+        # A deleted one too: it is there, and ships nothing.
+        order = Order.objects.all_with_deleted().get(id=order_id)
     except Order.DoesNotExist as exc:
         # Defensive retry against the same race the ACS task hit on
         # prod order 47: ``ShippingService.dispatch_create_shipment_task``

@@ -209,8 +209,7 @@ class ShipmentNotNeededError(ShippingError):
         self.order_id = order_id
         super().__init__(
             f"Order {order_id} ships nothing: it was deleted, canceled or "
-            "refunded, "
-            "or its shipment was retired, so no courier shipment is created."
+            "refunded, or its shipment was retired, so no courier shipment is created."
         )
 
 

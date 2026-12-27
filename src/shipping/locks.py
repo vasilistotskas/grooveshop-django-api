@@ -38,10 +38,10 @@ def lock_with_order[ShipmentT: Model](
     locked order. Raises the shipment model's ``DoesNotExist`` when
     *shipments* is empty.
 
-    The order as stored, soft-deleted or not: what a courier did is written
-    down whatever became of the order (#1484). What must not happen for a
-    deleted one is for the caller to ask: ``Order.ships_nothing`` holds for it,
-    so no new request is sent.
+    The order as stored, soft-deleted or not. An order is deleted only once no
+    courier has a voucher of it (``Order.delete``), but the courier's report
+    on the canceled one, a task queued before and a button of the shipment's
+    page can still come; ``Order.ships_nothing`` refuses the last two.
     """
 
     order_id = shipments.values_list("order_id", flat=True).get()

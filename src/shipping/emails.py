@@ -44,20 +44,6 @@ class WebhookFailed:
     error: str
 
 
-@dataclass(frozen=True, slots=True)
-class VoucherNotCanceled:
-    """A courier kept the voucher of an order that was deleted while the
-    courier was asked for it."""
-
-    order_id: int
-    carrier: str
-    #: Empty when the courier's answer with it was lost.
-    number: str
-    error: str
-    #: Where the voucher is canceled by hand.
-    remedy: StrOrPromise
-
-
 def _shipment_rejected(
     alert: ShipmentRejected, env: RenderEnv
 ) -> dict[str, Any]:
@@ -66,19 +52,6 @@ def _shipment_rejected(
         "order_id": alert.order_id,
         "carrier": alert.carrier,
         "error": str(alert.error),
-        "remedy": str(alert.remedy),
-    }
-
-
-def _voucher_not_canceled(
-    alert: VoucherNotCanceled, env: RenderEnv
-) -> dict[str, Any]:
-    return {
-        "site": tenant_site_name(),
-        "order_id": alert.order_id,
-        "carrier": alert.carrier,
-        "number": alert.number,
-        "error": alert.error,
         "remedy": str(alert.remedy),
     }
 
@@ -112,30 +85,6 @@ staff_email(
         remedy=_(
             "Fix the address on the order, then press “Issue ACS "
             "voucher now” on the order's ACS shipment."
-        ),
-    ),
-)
-staff_email(
-    "ops.voucher_not_canceled",
-    area="ops",
-    title=_("Voucher of a deleted order"),
-    description=_(
-        "Tells the store's staff that a carrier did not cancel the voucher of "
-        "an order that was deleted while the voucher was being issued."
-    ),
-    templates=f"{TEMPLATE_DIR}/voucher_not_canceled",
-    subject=gettext_noop(
-        "[{site}] {carrier}: cancel the voucher of deleted order {order_id}"
-    ),
-    build_context=_voucher_not_canceled,
-    sample=lambda env: VoucherNotCanceled(
-        order_id=1234,
-        carrier="ACS",
-        number="7401573180",
-        error="ACS [ACS_Delete_Voucher]: the voucher is printed",
-        remedy=_(
-            "Delete it from “ACS vouchers matching no order” or in the ACS "
-            "portal. Until then ACS can charge it."
         ),
     ),
 )

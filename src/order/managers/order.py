@@ -66,19 +66,16 @@ def ships_nothing_q(prefix: str = "") -> Q:
     collected when the parcel arrives, so before it leaves it has nothing
     to have gone back. ``prefix`` reaches the order from a related model
     (``"order__"``). The database form of ``Order.ships_nothing``."""
+    paid_back = Q(
+        **{
+            f"{prefix}pay_way__settlement": PaySettlement.ONLINE,
+            f"{prefix}payment_status__in": PAYMENT_STATUSES_KEEPING_NOTHING,
+        }
+    )
     return (
         Q(**{f"{prefix}is_deleted": True})
         | Q(**{f"{prefix}status__in": ORDER_STATUSES_SHIPPING_NOTHING})
-        | (
-            Q(**{f"{prefix}pay_way__settlement": PaySettlement.ONLINE})
-            & Q(
-                **{
-                    f"{prefix}payment_status__in": (
-                        PAYMENT_STATUSES_KEEPING_NOTHING
-                    )
-                }
-            )
-        )
+        | paid_back
     )
 
 

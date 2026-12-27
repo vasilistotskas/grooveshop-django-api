@@ -20,7 +20,10 @@ from shipping.services import ShippingService
 def order_follows(shipment: Any) -> bool:
     """Whether the order of *shipment*, read under its lock, follows the
     parcel of *shipment*: its number is one of the shipment's, or it has none
-    to follow."""
+    to follow. A deleted order follows none: it has no page, for staff or for
+    its customer."""
+    if shipment.order.is_deleted:
+        return False
     number = parcel_number(shipment.order)
     return not number or number in ShippingService.parcel_numbers(shipment)
 

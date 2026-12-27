@@ -302,6 +302,22 @@ address it cannot place (prod order #316: street "1", street number
     receiver judges under the order's and its shipments' row locks, the order
     first (`lock_order_and_shipments`), so a claim cannot commit between its
     check and the DELETE.
+  - **Nor is the order deleted** (#1484) while the same rule locks its
+    delivery. `Order.delete()` is the one door: `DELETE /order/{id}`, the only
+    caller (the admin offers none, and erasure and retention keep the row), and
+    a queryset's `delete()` go through it. It judges under the same locks
+    (`edit_rules.deletion_refusal`) and raises `OrderNotDeletableError`; the API
+    answers 409 `order_has_voucher` and says what to do first: cancel the
+    voucher, wait for the courier's answer, or settle a request whose outcome is
+    unknown (a lost answer, a worker that stopped). An order whose parcel the
+    courier has taken stays: its cash, its return and its receipt are still to
+    come. So no voucher is left behind, and none comes back for a deleted
+    order. A request that was not sent yet ends with the order:
+    `Order.ships_nothing` holds for a deleted one, for the queued task, a
+    request ACS held, the buttons of the shipment's page and the "voucher
+    missing" list. `lock_with_order` still finds the order, for the courier's
+    late report on the canceled parcel, which is recorded and moves nothing
+    (`shipping.followed_parcel.order_follows`).
   - **The lock wins over a required-field error.** Clearing a required
     delivery field (`street`, `city`, `zipcode`) of a locked order answers
     `order_field_locked`, not the field's own `required`/`blank`: the admin

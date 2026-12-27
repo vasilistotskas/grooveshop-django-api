@@ -21,7 +21,7 @@ from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.core.exceptions import NON_FIELD_ERRORS, ValidationError
 from django.core.validators import validate_email
-from django.db import models
+from django.db import models, transaction
 from django.db.models import F, Q, Sum
 from django.utils import timezone
 from django.utils.translation import gettext
@@ -61,12 +61,14 @@ from tenant.customer_accounts import customer_accounts_on
 from user.models.address_owner import AddressOwnerModel
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
+lazy from order.exceptions import OrderNotDeletableError
 lazy from order.models.item import OrderItem
 lazy from order.models.payment_transaction import PaymentTransaction
 lazy from order.models.retail_credit import RetailCredit
 lazy from order.models.vat_line import OrderVatLine
 lazy from order.models.withdrawal import OrderWithdrawal
 lazy from promotion.models import PromotionRedemption
+lazy from shipping.locks import lock_order_and_shipments
 lazy from shipping.services import ShippingService
 
 # Stamped on ``Order.metadata`` when a provider confirms a charge whose
@@ -1104,6 +1106,24 @@ class Order(
 
         super().save(*args, **kwargs)
         self._note_stored(self.tracked_in(kwargs.get("update_fields")))
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        """Soft-delete the order, unless a courier has a voucher of it or may
+        issue one (``edit_rules.deletion_refusal``, raised as
+        ``OrderNotDeletableError``).
+
+        Judged and done under the locks a voucher request is claimed under, so
+        one of the two always sees the other: a claim is found here, and a
+        deleted order is found there (:attr:`ships_nothing`) and none is sent.
+        """
+        with transaction.atomic():
+            lock_order_and_shipments(self.pk)
+            refusal = edit_rules.deletion_refusal(
+                type(self)._base_manager.get(pk=self.pk)
+            )
+            if refusal is not None:
+                raise OrderNotDeletableError(refusal)
+            return super().delete(*args, **kwargs)
 
     def settle_unpaid_payment(self) -> bool:
         """Settle the financial state of an order that closes unpaid.

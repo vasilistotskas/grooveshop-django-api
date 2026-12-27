@@ -504,8 +504,8 @@ class AcsMintClaims:
         if order_needs_a_voucher and needs_no_voucher(shipment):
             raise AcsVoucherResolutionError(
                 gettext(
-                    "Order #%(order)s no longer needs a voucher (the order is "
-                    "deleted, or it or its shipment is canceled). Use “No voucher needed: "
+                    "Order #%(order)s no longer needs a voucher (the order "
+                    "or its shipment is canceled). Use “No voucher needed: "
                     "close”; if ACS holds the lost voucher, delete it there."
                 )
                 % {"order": shipment.order_id}

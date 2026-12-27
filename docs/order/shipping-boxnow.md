@@ -230,8 +230,8 @@ and says which file holds each § number used here.
   refuses with a `BoxNowBusyError` while the creation settles (the task
   retries) and cancels locally once the lookup is authoritative or when no
   creation was sent. In phase 3, `_persist_parcel` treats an order that
-  stopped shipping meanwhile (`Order.ships_nothing`: canceled, deleted, or
-  its payment refunded in full) like a shipment canceled meanwhile: the row is recorded
+  stopped shipping meanwhile (`Order.ships_nothing`: canceled, or its
+  payment refunded in full) like a shipment canceled meanwhile: the row is recorded
   CANCELED, the parcel goes to `metadata["minted_after_cancel"]` and is
   cancelled at BoxNow. It locks the order row first
   (`shipping.locks.lock_with_order`), so an order cancel still in its
@@ -250,7 +250,7 @@ and says which file holds each § number used here.
   `BoxNowUncertainCreation.settle_uncertain_creation` for each shipment with no
   parcel whose `creation_uncertain_at` is older than the settle time and
   whose creation is not in flight:
-  - an order that ships nothing (`Order.ships_nothing`: canceled, deleted, or its
+  - an order that ships nothing (`Order.ships_nothing`: canceled, or its
     payment refunded in full, which leaves it PROCESSING): its shipment is
     cancelled as a canceled order's creation would
     (`_cancel_unsent_shipment`): a parcel BoxNow lists is cancelled there
@@ -259,8 +259,7 @@ and says which file holds each § number used here.
     again, and only "Create BoxNow parcel now" creates its parcel then. An
     order whose refund was reversed before the cancel is left for the next
     run, which settles it as a live order's creation. A refusal is reported
-    (`report_cancel_refused`: an ERROR line and a staff note on the order, for a
-    deleted one the email `ops.voucher_not_canceled`)
+    (`report_cancel_refused`: an ERROR line and a staff note on the order)
     and ends the uncertainty wherever it is met, by the sweep or by the
     creation task (`_cancel_unsent_shipment` ends it), so it is
     reported once;

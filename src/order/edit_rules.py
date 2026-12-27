@@ -20,6 +20,8 @@ message each, none when the write is allowed.
 - :func:`tracking_refusal`: the courier and the tracking number that somebody
   writes are of the parcel that is sent, never of a canceled voucher nor
   another parcel's while a voucher can be canceled or is asked for.
+- :func:`deletion_refusal`: an order whose courier has a voucher of it, or may
+  issue one, is not deleted.
 - :func:`document_errors`: the invoice or the receipt (the buyer's tax
   identity and billing address) stays what checkout accepts.
 
@@ -184,6 +186,27 @@ def tracking_refusal(
     )
 
 
+def deletion_refusal(order: Order) -> StrOrPromise | None:
+    """Why *order* is not deleted, or ``None``: what locks its delivery
+    (``ShippingService.has_live_voucher``), on any carrier's shipment.
+
+    A deleted order has no page: nobody would see the voucher that comes, or
+    is there, and the courier charges for it, delivers its parcel and owes the
+    store the cash it collected. So the voucher is canceled first, a request
+    is waited for or settled, and an order whose parcel the courier has stays.
+
+    Judged for an order the caller holds locked, as :func:`tracking_refusal`.
+    """
+    live = next(iter(ShippingService.live_vouchers(order)), None)
+    if live is None:
+        return None
+    if live.voucher.state is VoucherState.ISSUED and not get_provider(
+        live.carrier
+    ).can_cancel_shipment(live.shipment):
+        return PARCEL_KEEPS_THE_ORDER
+    return VOUCHER_KEEPS_THE_ORDER[live.voucher.state]
+
+
 def _tracking_errors(
     stored: Order, candidate: Order
 ) -> dict[str, list[ValidationError]]:
@@ -335,6 +358,24 @@ HAS_VOUCHER: dict[VoucherState, StrOrPromise] = {
 NUMBER_MISSING = _(
     "The courier has voucher {number} for this order. Write its number, or the "
     "number of the parcel you send in its place."
+)
+VOUCHER_KEEPS_THE_ORDER: dict[VoucherState, StrOrPromise] = {
+    VoucherState.ISSUED: _(
+        "The order has a courier voucher, so it can't be deleted. Cancel the "
+        "voucher first."
+    ),
+    VoucherState.REQUESTED: _(
+        "The courier was asked for the order's voucher and has not answered "
+        "yet, so the order can't be deleted. Try again in a few minutes."
+    ),
+    VoucherState.UNKNOWN: _(
+        "It is not known whether the courier issued a voucher for this order, "
+        "so it can't be deleted. Settle it first on the order's courier "
+        "shipment."
+    ),
+}
+PARCEL_KEEPS_THE_ORDER = _(
+    "The courier has taken the order's parcel, so the order can't be deleted."
 )
 PICKUP_POINT_ADDRESS_LOCKED = _(
     "A pickup-point order is delivered to its point's address, which can't "

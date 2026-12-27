@@ -61,7 +61,8 @@ def stale_shipment_q(
       order is an online one still waiting for its payment: its voucher is
       dispatched by the payment webhook, and the mint refuses it until then
       (``ShipmentAwaitingPaymentError``). Reporting it would invite staff
-      to issue a voucher for unpaid goods. Nor when none is requested
+      to issue a voucher for unpaid goods. Nor when the order ships nothing
+      (``Order.ships_nothing``), nor when none is requested
       (``shipping.voucher_requests.may_request``): the order has another
       parcel's number, or was shipped without one and staff did not ask since.
     """
@@ -93,6 +94,7 @@ def stale_shipment_q(
             created_at__lt=now - STRANDED_MINT_AFTER,
         )
         & ~awaiting_online_payment_q("order__")
+        & ~ships_nothing_q("order__")
         & may_request_q()
         & ~voucher_request_unknown_q()
     )

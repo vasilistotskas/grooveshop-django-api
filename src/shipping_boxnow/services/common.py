@@ -4,12 +4,8 @@ from __future__ import annotations
 
 import logging
 from decimal import Decimal, InvalidOperation
-from enum import StrEnum
 from typing import Any
 
-from django.utils.translation import gettext_lazy as _
-
-from order.models.order import Order
 from shipping_boxnow.enum import (
     BoxNowPaymentMode,
 )
@@ -23,34 +19,6 @@ logger = logging.getLogger(__name__)
 
 #: The status of a canceled order: its shipment gets no parcel.
 CANCELED_ORDER_STATUS = "CANCELED"
-
-
-#: What staff do with a parcel BoxNow kept for a deleted order.
-CANCEL_AT_BOXNOW = _(
-    "Find the order's parcel with BOX NOW and cancel it there. Until then BOX "
-    "NOW can charge it."
-)
-
-
-class NothingShips(StrEnum):
-    """Why no parcel is to leave for an order (``Order.ships_nothing``), as the
-    records of its BoxNow shipment say it."""
-
-    CANCELED = "canceled"
-    DELETED = "deleted"
-    REFUNDED = "refunded in full"
-
-    @classmethod
-    def of(cls, order: Order) -> NothingShips:
-        """Of an order that ships nothing."""
-        if order.status == CANCELED_ORDER_STATUS:
-            return cls.CANCELED
-        return cls.DELETED if order.is_deleted else cls.REFUNDED
-
-    @property
-    def sentence(self) -> str:
-        what = "order's payment" if self is self.REFUNDED else "order"
-        return f"The {what} was {self}"
 
 
 def boxnow_order_number(order_id: int) -> str:

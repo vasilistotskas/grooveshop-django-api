@@ -9,11 +9,9 @@ from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import gettext_lazy as _
 
 from order.models.history import OrderHistory
 from order.models.order import Order
-from shipping import alerts as shipping_alerts
 from shipping.enum import ShippingKind
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
@@ -430,7 +428,6 @@ class AcsVoucherMinting:
                 and metadata_now.get("unknown_request") == our_claim
             )
             stale_answer = not holds_our_claim and not our_unknown_state
-            order_deleted = shipment.order.is_deleted
             if (shipment.voucher_no and shipment.voucher_no != voucher_no) or (
                 not shipment.voucher_no and stale_answer
             ):
@@ -461,44 +458,18 @@ class AcsVoucherMinting:
                         voucher_no,
                         extra={**extra, "phase": "phase3_stale_answer"},
                     )
-                cls._record_unused_voucher(shipment, voucher_no)
+                # The number is recorded on the row before ACS is asked to
+                # delete it, and the delete runs after this transaction
+                # commits (#640): no staff action waits on the row for an
+                # ACS call, and no outcome of the delete (a refusal, a lost
+                # answer, a crash) can lose the number.
+                # ``_delete_unused_voucher`` takes it off once ACS confirms.
+                metadata = shipment.metadata or {}
+                orphans = list(metadata.get("orphan_vouchers") or [])
+                orphans.append(voucher_no)
+                metadata["orphan_vouchers"] = orphans
+                shipment.metadata = metadata
                 shipment.save(update_fields=["metadata"])
-                unused_answer = True
-
-            elif order_deleted:
-                # Nobody needs it, and its page is gone (#1484): the shipment
-                # is retired and the voucher deleted at ACS like any other of
-                # ours that no shipment uses.
-                logger.warning(
-                    "Order %s was deleted while ACS issued voucher %s — "
-                    "deleting it at ACS.",
-                    order.id,
-                    voucher_no,
-                    extra={
-                        "order_id": order.id,
-                        "shipment_pk": shipment.pk,
-                        "carrier": "acs",
-                        "voucher_no": voucher_no,
-                        "phase": "phase3_order_deleted",
-                    },
-                )
-                cls._record_unused_voucher(shipment, voucher_no)
-                shipment.metadata = without_parcel_here(shipment.metadata)
-                shipment.metadata.pop("mint_started_at", None)
-                shipment.metadata.pop("unknown_request", None)
-                shipment.shipment_state = AcsShipmentState.CANCELED
-                shipment.voucher_request_unknown_at = None
-                shipment.voucher_request_held_at = None
-                shipment._change_reason = "Order deleted while ACS answered"
-                shipment.save(
-                    update_fields=[
-                        "shipment_state",
-                        "voucher_request_unknown_at",
-                        "voucher_request_held_at",
-                        "metadata",
-                        "updated_at",
-                    ]
-                )
                 unused_answer = True
 
             else:
@@ -550,12 +521,9 @@ class AcsVoucherMinting:
                 )
 
         if unused_answer:
-            shipment = cls._delete_unused_voucher(
+            return cls._delete_unused_voucher(
                 client, shipment, voucher_no, voucher_pickup_date(params)
             )
-            if order_deleted:
-                raise ShipmentNotNeededError(order.id)
-            return shipment
 
         if late_answer:
             OrderHistory.log_note(
@@ -599,23 +567,6 @@ class AcsVoucherMinting:
         start_processing(order)
         return shipment
 
-    @staticmethod
-    def _record_unused_voucher(shipment: AcsShipment, voucher_no: str) -> None:
-        """Put *voucher_no* on *shipment*, which the caller locks and saves,
-        as one no shipment uses.
-
-        Before ACS is asked to delete it, and the delete runs after the
-        transaction commits (#640): no staff action waits on the row for an
-        ACS call, and no outcome of the delete (a refusal, a lost answer, a
-        crash) can lose the number. :meth:`_delete_unused_voucher` takes it
-        off once ACS confirms.
-        """
-        metadata = shipment.metadata or {}
-        orphans = list(metadata.get("orphan_vouchers") or [])
-        orphans.append(voucher_no)
-        metadata["orphan_vouchers"] = orphans
-        shipment.metadata = metadata
-
     @classmethod
     def _delete_unused_voucher(
         cls,
@@ -637,8 +588,7 @@ class AcsVoucherMinting:
         stays on the list and is recorded at once where staff look
         (``_keep_unrecognised_vouchers``), not only if a later refused
         pickup list happens to name it. A live, maybe billed, voucher is
-        never forgotten either way. Of a deleted order, staff are emailed its
-        number too: the order has no page left to say it.
+        never forgotten either way.
         """
         extra = {
             "order_id": shipment.order_id,
@@ -678,17 +628,6 @@ class AcsVoucherMinting:
                     voucher_no,
                     shipment.order_id,
                     extra={**extra, "phase": "phase4_unused_record_failed"},
-                )
-            if shipment.order.is_deleted:
-                shipping_alerts.alert_admins_voucher_not_canceled(
-                    order_id=shipment.order_id,
-                    carrier="ACS",
-                    number=voucher_no,
-                    error=str(exc),
-                    remedy=_(
-                        "Delete it from “ACS vouchers matching no order” or in "
-                        "the ACS portal. Until then ACS can charge it."
-                    ),
                 )
             return AcsShipment.objects.get(pk=shipment.pk)
 

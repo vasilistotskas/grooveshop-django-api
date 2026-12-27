@@ -54,7 +54,8 @@ logger = logging.getLogger(__name__)
 def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
     """Issue an ACS voucher for ``order_id``."""
     try:
-        order = Order.objects.get(id=order_id)
+        # A deleted one too: it is there, and ships nothing.
+        order = Order.objects.all_with_deleted().get(id=order_id)
     except Order.DoesNotExist as exc:
         # Defensive retry: the dispatcher already wraps with
         # ``transaction.on_commit``, but a stale-replica read or a
@@ -87,10 +88,9 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
         )
         return {"status": "awaiting_payment", "order_id": order_id}
     except ShipmentNotNeededError as exc:
-        # Not a failure: the order was canceled, refunded or deleted while
-        # the request waited (a retry's backoff, a held request), or deleted
-        # while ACS answered it. Nothing is to ship, so no retry and no
-        # "creation failed" alert.
+        # Not a failure: the order was canceled or refunded while the
+        # request waited (a retry's backoff, a held request). Nothing is
+        # to ship, so no retry and no "creation failed" alert.
         logger.warning(
             "ACS voucher not created for order %s: %s",
             order_id,

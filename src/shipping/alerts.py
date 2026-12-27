@@ -31,11 +31,7 @@ from core.utils.i18n import store_language
 from emails.send import send_email, was_sent
 from order.models.history import OrderHistory
 from order.models.order import Order
-from shipping.emails import (
-    ShipmentRejected,
-    VoucherNotCanceled,
-    WebhookFailed,
-)
+from shipping.emails import ShipmentRejected, WebhookFailed
 
 logger = logging.getLogger(__name__)
 
@@ -51,20 +47,6 @@ def _note_on_order(order_id: int, note: str) -> None:
         logger.exception(
             "Could not record the operational alert on order %s", order_id
         )
-
-
-def _email_operators(kind: str, alert: object, *, about: str) -> None:
-    """Send *alert*, best-effort: a send that fails or reaches nobody is
-    logged with what it was *about*, and never fails the calling task."""
-    try:
-        if not was_sent(send_email(kind, alert)):
-            logger.warning(
-                "%s: muted or no recipients configured — %s not emailed",
-                kind,
-                about,
-            )
-    except Exception as exc:
-        logger.error("%s: email send failed for %s: %s", kind, about, exc)
 
 
 def note_voucher_not_requested(
@@ -102,40 +84,34 @@ def alert_admins_shipment_creation_failed(
             "{carrier} shipment creation failed: {error}. {remedy}"
         ).format(carrier=carrier, error=error, remedy=remedy)
     _note_on_order(order_id, note)
-    _email_operators(
-        "ops.shipment_rejected",
-        ShipmentRejected(
-            order_id=order_id, carrier=carrier, error=error, remedy=remedy
-        ),
-        about=f"order={order_id} carrier={carrier}",
-    )
-
-
-def alert_admins_voucher_not_canceled(
-    *,
-    order_id: int,
-    carrier: str,
-    number: str,
-    error: str,
-    remedy: StrOrPromise,
-) -> None:
-    """Tell the tenant's operators that a courier kept the voucher of an order
-    deleted while it was asked for one. The email is the whole record they
-    read: the history of a deleted order has no page.
-
-    Best-effort: the shipment holds the number already.
-    """
-    _email_operators(
-        "ops.voucher_not_canceled",
-        VoucherNotCanceled(
-            order_id=order_id,
-            carrier=carrier,
-            number=number,
-            error=error,
-            remedy=remedy,
-        ),
-        about=f"order={order_id} carrier={carrier} voucher={number or '?'}",
-    )
+    try:
+        sent = was_sent(
+            send_email(
+                "ops.shipment_rejected",
+                ShipmentRejected(
+                    order_id=order_id,
+                    carrier=carrier,
+                    error=error,
+                    remedy=remedy,
+                ),
+            )
+        )
+        if not sent:
+            logger.warning(
+                "alert_admins_shipment_creation_failed: muted or no "
+                "recipients configured — order=%s carrier=%s error not "
+                "emailed",
+                order_id,
+                carrier,
+            )
+    except Exception as exc:
+        logger.error(
+            "alert_admins_shipment_creation_failed: email send failed "
+            "for order=%s carrier=%s: %s",
+            order_id,
+            carrier,
+            exc,
+        )
 
 
 def alert_admins_webhook_processing_failed(
@@ -152,8 +128,28 @@ def alert_admins_webhook_processing_failed(
 
     Best-effort: an SMTP failure must never fail the calling task.
     """
-    _email_operators(
-        "ops.webhook_failed",
-        WebhookFailed(carrier=carrier, message_id=message_id, error=error),
-        about=f"carrier={carrier} message={message_id}",
-    )
+    try:
+        sent = was_sent(
+            send_email(
+                "ops.webhook_failed",
+                WebhookFailed(
+                    carrier=carrier, message_id=message_id, error=error
+                ),
+            )
+        )
+        if not sent:
+            logger.warning(
+                "alert_admins_webhook_processing_failed: muted or no "
+                "recipients configured — carrier=%s message=%s error not "
+                "emailed",
+                carrier,
+                message_id,
+            )
+    except Exception as exc:
+        logger.error(
+            "alert_admins_webhook_processing_failed: email send failed "
+            "for carrier=%s message=%s: %s",
+            carrier,
+            message_id,
+            exc,
+        )

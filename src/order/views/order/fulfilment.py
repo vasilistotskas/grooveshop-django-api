@@ -22,11 +22,13 @@ from core.api.permissions import (
 )
 from core.api.views import BaseModelViewSet
 from order.accounting.invoicing import SpecimenNotAvailable, render_specimen_pdf
+from order.edit_rules import ORDER_HAS_VOUCHER
 from order.enum.status import (
     OrderStatus,
 )
 from order.exceptions import (
     InvalidStatusTransitionError,
+    OrderNotDeletableError,
     RefundOutstandingError,
     TrackingRefusedError,
 )
@@ -69,8 +71,22 @@ class VoucherRequestWaiting(APIException):
     default_code = "voucher_request_waiting"
 
 
+class OrderHasVoucher(APIException):
+    """409: the order is not deleted while a courier has a voucher of it or
+    may issue one (``order.edit_rules.deletion_refusal``)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_code = ORDER_HAS_VOUCHER
+
+
 # See OrderCreateMixin: a comment, not a docstring.
 class OrderFulfilmentMixin(BaseModelViewSet):
+    def perform_destroy(self, instance: Order) -> None:
+        try:
+            super().perform_destroy(instance)
+        except OrderNotDeletableError as exc:
+            raise OrderHasVoucher(exc.reason) from exc
+
     @action(detail=True, methods=["GET"])
     def invoice(self, request, *args, **kwargs):
         """Return receipt metadata + download URL for an order.

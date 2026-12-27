@@ -1,344 +1,515 @@
-"""Integration tests for Stripe ``payment_intent.payment_failed`` and
-``payment_intent.requires_action`` webhooks before and after the order
-knows its PaymentIntent id.
+"""Stripe's ``payment_intent.payment_failed`` and
+``payment_intent.requires_action``: a refused card and a 3D Secure prompt.
 
-During a hosted Checkout Session, Stripe fires ``requires_action`` (3DS)
-and ``payment_failed`` (refused card) before ``checkout.session.completed``
-writes ``Order.payment_id``. The PaymentIntent carries the server-set
-binding metadata (``order.payments.payment_binding``), so both handlers
-must resolve the order by that metadata, record the attempt in
-``OrderHistory``, log at INFO when the order is already in a state where
-nothing follows, and keep logging ERROR when the event names no order of
-this store.
+Inside the hosted page of an open Checkout Session neither ends the payment,
+and the order does not hold the intent yet (``Order.payment_id`` is written
+when it is paid). The order is found by the binding in the intent's metadata
+(``order.payments.payment_binding``), its history gets one line for the event
+that staff read, and nothing else of it changes. Only the intent the order
+holds changes ``payment_status``.
 """
 
 from __future__ import annotations
 
 import logging
-from unittest.mock import Mock
+from collections.abc import Generator
+from contextlib import contextmanager
+from datetime import timedelta
+from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pytest
+from django.core import mail
+from django.utils import timezone
 from djstripe.models import Event
 
+from giftcard.enum import GiftCardPurchaseStatus
+from giftcard.factories import GiftCardPurchaseFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
-from order.models import OrderHistory
+from order.models import Order, OrderHistory
+from order.models.order import PAYMENT_SUBMITTED_KEY
+from order.models.payment_transaction import PaymentTransaction
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
+from order.signals import order_confirmed
+from order.tasks.periodic import auto_cancel_stuck_pending_orders
+from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
 from order.webhooks.stripe.payments import (
     handle_stripe_payment_failed,
     handle_stripe_payment_requires_action,
+    handle_stripe_payment_succeeded,
 )
+from pay_way.factories import PayWayFactory
 
 pytestmark = pytest.mark.django_db
 
+INTENT = "pi_now"
+OLD_INTENT = "pi_old"
+SESSION = "cs_now"
 
-def _pi_event(
-    *,
-    event_id: str,
-    event_type: str,
-    payment_intent_id: str,
-    metadata: dict[str, str] | None = None,
-) -> Mock:
+REFUSED = f"A payment attempt was refused - Payment ID: {INTENT}"
+PROMPTED = (
+    "Payment requires additional action (3D Secure, etc.) - "
+    f"Payment ID: {INTENT}"
+)
+
+BOTH = pytest.mark.parametrize(
+    "handler",
+    [handle_stripe_payment_failed, handle_stripe_payment_requires_action],
+    ids=["refused", "prompted"],
+)
+
+
+def _event(event_id: str, **payload: object) -> Mock:
     event = Mock(spec=Event)
     event.id = event_id
-    event.type = event_type
     event.livemode = False
-    obj: dict[str, object] = {"id": payment_intent_id}
-    if metadata is not None:
-        obj["metadata"] = metadata
-    event.data = {"object": obj}
+    event.data = {"object": payload}
     return event
 
 
-class TestStripePaymentFailedBeforeAndAfterIntentKnown:
-    def test_before_intent_known_finds_order_by_metadata_without_error(
-        self, caplog
-    ):
-        order = OrderFactory(
-            num_order_items=0,
-            payment_id="",
-            status=OrderStatus.PENDING,
-            payment_status=PaymentStatus.PENDING,
-            metadata={},
+def _attempt(
+    event_id: str, order: Order, *, intent: str = INTENT, **payload: object
+) -> Mock:
+    """An event about an intent the server bound to *order*."""
+    return _event(
+        event_id,
+        id=intent,
+        metadata=binding_metadata(PaymentPurpose.ORDER, order.uuid),
+        **payload,
+    )
+
+
+def _order(**kwargs) -> Order:
+    # An order paid on delivery is confirmed, and mailed about, when it is made.
+    kwargs.setdefault("pay_way", PayWayFactory.create_online_payment("stripe"))
+    kwargs.setdefault("num_order_items", 0)
+    kwargs.setdefault("status", OrderStatus.PENDING)
+    kwargs.setdefault("payment_status", PaymentStatus.PENDING)
+    kwargs.setdefault("payment_id", "")
+    kwargs.setdefault("metadata", {})
+    return OrderFactory(**kwargs)
+
+
+def _row(order: Order) -> dict[str, object]:
+    """Every column of the order as stored."""
+    return Order.objects.filter(pk=order.pk).values().get()
+
+
+def _lines(order: Order) -> list[dict[str, str]]:
+    """The notes about payment attempts, by event."""
+    return list(
+        OrderHistory.objects.filter(
+            order=order,
+            change_type="NOTE",
+            new_value__stripe_event_id__isnull=False,
         )
-        event = _pi_event(
-            event_id="evt_fail_before_1",
-            event_type="payment_intent.payment_failed",
-            payment_intent_id="pi_refused_before_1",
-            metadata=binding_metadata(PaymentPurpose.ORDER, order.uuid),
-        )
+        .order_by("new_value__stripe_event_id")
+        .values_list("new_value", flat=True)
+    )
 
-        caplog.clear()
-        with caplog.at_level(logging.INFO):
-            handle_stripe_payment_failed(sender=None, event=event)
 
-        order.refresh_from_db()
-        assert order.payment_status == PaymentStatus.FAILED
-        assert order.status == OrderStatus.PENDING
-        assert order.payment_id == ""
-        assert order.metadata.get("webhook_processed_evt_fail_before_1") is True
+def _payment_rows(order: Order) -> list[tuple[dict, dict]]:
+    return list(
+        OrderHistory.objects.filter(order=order, change_type="PAYMENT")
+        .order_by("id")
+        .values_list("previous_value", "new_value")
+    )
 
-        entry = OrderHistory.objects.get(order=order, change_type="PAYMENT")
-        assert entry.previous_value == {
-            "payment_status": PaymentStatus.PENDING.value
-        }
-        assert entry.new_value == {
-            "payment_status": PaymentStatus.FAILED.value,
-            "payment_id": "pi_refused_before_1",
-        }
-        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
-    def test_after_intent_known_finds_order_by_payment_id(self, caplog):
-        order = OrderFactory(
-            num_order_items=0,
-            payment_id="pi_refused_after_1",
-            status=OrderStatus.PENDING,
-            payment_status=PaymentStatus.PENDING,
-            metadata={},
-        )
-        event = _pi_event(
-            event_id="evt_fail_after_1",
-            event_type="payment_intent.payment_failed",
-            payment_intent_id="pi_refused_after_1",
-            metadata={},
-        )
+@contextmanager
+def _logged(caplog) -> Generator[None]:
+    """What is logged from here on, not what making the order logged."""
+    caplog.clear()
+    with caplog.at_level(logging.INFO):
+        yield
 
-        caplog.clear()
-        with caplog.at_level(logging.INFO):
-            handle_stripe_payment_failed(sender=None, event=event)
 
-        order.refresh_from_db()
-        assert order.payment_status == PaymentStatus.FAILED
-        assert order.metadata.get("webhook_processed_evt_fail_after_1") is True
+def _levels(caplog, text: str) -> list[int]:
+    return [r.levelno for r in caplog.records if text in r.getMessage()]
 
-        entry = OrderHistory.objects.get(order=order, change_type="PAYMENT")
-        assert entry.new_value == {
-            "payment_status": PaymentStatus.FAILED.value,
-            "payment_id": "pi_refused_after_1",
-        }
-        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
 
-    @pytest.mark.parametrize("via_metadata", [True, False])
-    def test_settled_order_logs_info_and_leaves_order_unchanged(
-        self, caplog, via_metadata
-    ):
-        order = OrderFactory(
-            num_order_items=0,
-            payment_id="pi_paid_other" if via_metadata else "pi_fail_settled",
-            status=OrderStatus.PROCESSING,
-            payment_status=PaymentStatus.COMPLETED,
-            metadata={},
-        )
-        event = _pi_event(
-            event_id="evt_fail_settled_1",
-            event_type="payment_intent.payment_failed",
-            payment_intent_id="pi_fail_settled",
-            metadata=(
-                binding_metadata(PaymentPurpose.ORDER, order.uuid)
-                if via_metadata
-                else {}
+class TestAnIntentTheOrderDoesNotHold:
+    @pytest.mark.parametrize(
+        ("error", "note"),
+        [
+            (
+                {
+                    "code": "card_declined",
+                    "decline_code": "insufficient_funds",
+                    "charge": "ch_1",
+                    "message": "Your card has insufficient funds.",
+                    "payment_method": {
+                        "billing_details": {"name": "Nikos Ioannou"},
+                        "card": {"last4": "9995", "exp_year": 2030},
+                    },
+                },
+                f"{REFUSED}, charge: ch_1, reason: insufficient_funds",
             ),
-        )
+            (
+                {"code": "payment_intent_authentication_failure"},
+                f"{REFUSED}, reason: payment_intent_authentication_failure",
+            ),
+            (None, REFUSED),
+        ],
+        ids=["declined", "3ds-failed", "no-reason"],
+    )
+    def test_a_refused_card_leaves_a_line_and_changes_nothing(
+        self, caplog, django_capture_on_commit_callbacks, error, note
+    ):
+        order = _order()
+        before = _row(order)
+        event = _attempt("evt_1", order, last_payment_error=error)
 
-        caplog.clear()
-        with caplog.at_level(logging.INFO, logger="order.payments.service"):
+        with (
+            _logged(caplog),
+            django_capture_on_commit_callbacks() as told,
+        ):
+            handle_stripe_payment_failed(sender=None, event=event)
             handle_stripe_payment_failed(sender=None, event=event)
 
-        order.refresh_from_db()
-        assert order.payment_status == PaymentStatus.COMPLETED
-        assert not OrderHistory.objects.filter(
-            order=order, change_type="PAYMENT"
-        ).exists()
-        stale_records = [
-            r
-            for r in caplog.records
-            if "Ignoring stale payment_failed" in r.message
-        ]
-        assert [r.levelno for r in stale_records] == [logging.INFO]
+        assert _lines(order) == [{"note": note, "stripe_event_id": "evt_1"}]
+        assert _row(order) == before
+        assert _payment_rows(order) == []
+        assert told == []
+        assert mail.outbox == []
         assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
-    @pytest.mark.parametrize(
-        "metadata",
-        [
-            None,
-            {},
-            binding_metadata(PaymentPurpose.ORDER, uuid4()),
-            {
-                **binding_metadata(PaymentPurpose.GIFT_CARD, uuid4()),
-            },
-        ],
-    )
-    def test_unknown_order_logs_error(self, caplog, metadata):
-        event = _pi_event(
-            event_id="evt_fail_unknown_1",
-            event_type="payment_intent.payment_failed",
-            payment_intent_id="pi_unknown_fail_1",
-            metadata=metadata,
+    @pytest.mark.parametrize("payment_status", list(PaymentStatus))
+    def test_a_prompt_leaves_a_line_and_changes_nothing(
+        self, caplog, django_capture_on_commit_callbacks, payment_status
+    ):
+        order = _order(payment_status=payment_status)
+        before = _row(order)
+        event = _attempt("evt_1", order)
+
+        with (
+            _logged(caplog),
+            django_capture_on_commit_callbacks() as told,
+        ):
+            handle_stripe_payment_requires_action(sender=None, event=event)
+            handle_stripe_payment_requires_action(sender=None, event=event)
+
+        assert _lines(order) == [{"note": PROMPTED, "stripe_event_id": "evt_1"}]
+        assert _row(order) == before
+        assert told == []
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+    def test_each_card_tried_and_the_prompt_after_it_has_its_line(self):
+        order = _order()
+
+        for event_id in ("evt_1", "evt_2"):
+            handle_stripe_payment_failed(
+                sender=None, event=_attempt(event_id, order)
+            )
+        handle_stripe_payment_requires_action(
+            sender=None, event=_attempt("evt_3", order)
         )
 
-        caplog.clear()
-        with caplog.at_level(logging.INFO, logger="order.payments.service"):
+        assert _lines(order) == [
+            {"note": REFUSED, "stripe_event_id": "evt_1"},
+            {"note": REFUSED, "stripe_event_id": "evt_2"},
+            {"note": PROMPTED, "stripe_event_id": "evt_3"},
+        ]
+
+    def test_an_old_session_leaves_a_submitted_bank_debit_alone(self):
+        order = _order(metadata={"stripe_checkout_session_id": SESSION})
+        handle_stripe_checkout_completed(
+            sender=None,
+            event=_event(
+                "evt_submitted",
+                id=SESSION,
+                payment_intent=INTENT,
+                payment_status="unpaid",
+                metadata={"order_id": str(order.pk)},
+            ),
+        )
+        before = _row(order)
+        assert before["payment_status"] == PaymentStatus.PENDING
+        assert (
+            before["metadata"][PAYMENT_SUBMITTED_KEY]["session_id"] == SESSION
+        )
+
+        handle_stripe_payment_failed(
+            sender=None, event=_attempt("evt_late", order, intent=OLD_INTENT)
+        )
+
+        assert _row(order) == before
+        assert [line["stripe_event_id"] for line in _lines(order)] == [
+            "evt_late"
+        ]
+
+    def test_a_refusal_keeps_the_stock_no_longer(self):
+        """The hold and its grace are over: the sweep cancels the order, whose
+        last card was refused a moment ago."""
+        order = _order(
+            payment_hold_expires_at=timezone.now() - timedelta(minutes=6)
+        )
+
+        handle_stripe_payment_failed(
+            sender=None, event=_attempt("evt_1", order)
+        )
+        with patch(
+            "order.payments.stripe_provider.tenant_credentials.stripe_credentials",
+            return_value={
+                "secret_key": "sk_test_dummy",
+                "publishable_key": "pk_test_dummy",
+                "live_mode": False,
+            },
+        ):
+            result = auto_cancel_stuck_pending_orders()
+
+        assert result["canceled_pending"] == 1
+        assert _row(order)["status"] == OrderStatus.CANCELED
+
+    @BOTH
+    def test_a_line_that_cannot_be_written_brings_the_event_again(
+        self, handler
+    ):
+        """dj-stripe keeps the event only when the receiver returns: the error
+        leaves it, so Stripe delivers the event again."""
+        order = _order()
+        event = _attempt("evt_1", order)
+
+        with (
+            patch.object(
+                OrderHistory, "log_note", side_effect=RuntimeError("lock")
+            ),
+            pytest.raises(RuntimeError, match="lock"),
+        ):
+            handler(sender=None, event=event)
+        handler(sender=None, event=event)
+
+        assert len(_lines(order)) == 1
+
+
+class TestTheIntentTheOrderHolds:
+    @pytest.mark.parametrize("kept", ["mark", "line"])
+    @BOTH
+    def test_an_event_told_before_does_nothing(self, handler, kept):
+        """Told while the order held the intent (the mark), or before it did
+        (the line)."""
+        order = _order(
+            payment_id=INTENT,
+            payment_status=PaymentStatus.PROCESSING,
+            metadata=(
+                {"webhook_processed_evt_1": True} if kept == "mark" else {}
+            ),
+        )
+        if kept == "line":
+            OrderHistory.log_note(
+                order=order, note=REFUSED, stripe_event_id="evt_1"
+            )
+        before, lines = _row(order), _lines(order)
+
+        handler(sender=None, event=_event("evt_1", id=INTENT))
+
+        assert _row(order) == before
+        assert _lines(order) == lines
+        assert _payment_rows(order) == []
+
+    def test_a_refusal_fails_the_payment(self, caplog):
+        order = _order(payment_id=INTENT)
+        event = _event("evt_1", id=INTENT)
+
+        with _logged(caplog):
+            handle_stripe_payment_failed(sender=None, event=event)
             handle_stripe_payment_failed(sender=None, event=event)
 
-        error_records = [
-            r
-            for r in caplog.records
-            if "Order not found for payment_intent" in r.message
+        stored = _row(order)
+        assert stored["payment_status"] == PaymentStatus.FAILED
+        assert stored["status"] == OrderStatus.PENDING
+        assert _payment_rows(order) == [
+            (
+                {"payment_status": "PENDING"},
+                {"payment_status": "FAILED", "payment_id": INTENT},
+            )
         ]
-        assert [r.levelno for r in error_records] == [logging.ERROR]
-
-
-class TestStripePaymentRequiresActionBeforeAndAfterIntentKnown:
-    def test_before_intent_known_finds_order_by_metadata_without_error(
-        self, caplog
-    ):
-        order = OrderFactory(
-            num_order_items=0,
-            payment_id="",
-            status=OrderStatus.PENDING,
-            payment_status=PaymentStatus.PROCESSING,
-            metadata={},
-        )
-        event = _pi_event(
-            event_id="evt_3ds_before_1",
-            event_type="payment_intent.requires_action",
-            payment_intent_id="pi_3ds_before_1",
-            metadata=binding_metadata(PaymentPurpose.ORDER, order.uuid),
-        )
-
-        note_count_before = OrderHistory.objects.filter(
-            order=order, change_type="NOTE"
-        ).count()
-        caplog.clear()
-        with caplog.at_level(logging.INFO):
-            handle_stripe_payment_requires_action(sender=None, event=event)
-
-        order.refresh_from_db()
-        assert order.payment_status == PaymentStatus.PENDING
-        assert order.payment_id == ""
-        assert order.metadata.get("webhook_processed_evt_3ds_before_1") is True
-
-        notes = OrderHistory.objects.filter(
-            order=order, change_type="NOTE"
-        ).order_by("-id")
-        assert notes.count() == note_count_before + 1
-        assert "pi_3ds_before_1" in notes.first().new_value["note"]
-        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
-
-    def test_after_intent_known_finds_order_by_payment_id(self, caplog):
-        order = OrderFactory(
-            num_order_items=0,
-            payment_id="pi_3ds_after_1",
-            status=OrderStatus.PENDING,
-            payment_status=PaymentStatus.PROCESSING,
-            metadata={},
-        )
-        event = _pi_event(
-            event_id="evt_3ds_after_1",
-            event_type="payment_intent.requires_action",
-            payment_intent_id="pi_3ds_after_1",
-            metadata={},
-        )
-
-        note_count_before = OrderHistory.objects.filter(
-            order=order, change_type="NOTE"
-        ).count()
-        caplog.clear()
-        with caplog.at_level(logging.INFO):
-            handle_stripe_payment_requires_action(sender=None, event=event)
-
-        order.refresh_from_db()
-        assert order.payment_status == PaymentStatus.PENDING
-        assert order.metadata.get("webhook_processed_evt_3ds_after_1") is True
-
-        notes = OrderHistory.objects.filter(
-            order=order, change_type="NOTE"
-        ).order_by("-id")
-        assert notes.count() == note_count_before + 1
-        assert "pi_3ds_after_1" in notes.first().new_value["note"]
-        assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+        assert _lines(order) == []
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
     @pytest.mark.parametrize(
         "payment_status",
         [
-            PaymentStatus.COMPLETED,
             PaymentStatus.FAILED,
+            PaymentStatus.COMPLETED,
             PaymentStatus.REFUNDED,
+            PaymentStatus.PARTIALLY_REFUNDED,
             PaymentStatus.CANCELED,
         ],
     )
-    @pytest.mark.parametrize("via_metadata", [True, False])
-    def test_order_in_non_actionable_state_logs_info_and_leaves_unchanged(
-        self, caplog, payment_status, via_metadata
+    def test_a_refusal_that_changes_no_status_leaves_its_line(
+        self, caplog, payment_status
     ):
-        order = OrderFactory(
-            num_order_items=0,
-            payment_id="pi_other_3ds" if via_metadata else "pi_3ds_ignored",
-            status=OrderStatus.PROCESSING,
-            payment_status=payment_status,
-            metadata={},
-        )
-        event = _pi_event(
-            event_id="evt_3ds_ignored_1",
-            event_type="payment_intent.requires_action",
-            payment_intent_id="pi_3ds_ignored",
-            metadata=(
-                binding_metadata(PaymentPurpose.ORDER, order.uuid)
-                if via_metadata
-                else {}
-            ),
-        )
+        order = _order(payment_id=INTENT, payment_status=payment_status)
 
-        note_count_before = OrderHistory.objects.filter(
-            order=order, change_type="NOTE"
-        ).count()
-        caplog.clear()
-        with caplog.at_level(
-            logging.INFO, logger="order.webhooks.stripe.payments"
-        ):
-            handle_stripe_payment_requires_action(sender=None, event=event)
+        with _logged(caplog):
+            handle_stripe_payment_failed(
+                sender=None, event=_event("evt_1", id=INTENT)
+            )
 
-        order.refresh_from_db()
-        assert order.payment_status == payment_status
-        assert (
-            OrderHistory.objects.filter(order=order, change_type="NOTE").count()
-            == note_count_before
-        )
-        ignored_records = [
-            r for r in caplog.records if "requires_action ignored" in r.message
-        ]
-        assert [r.levelno for r in ignored_records] == [logging.INFO]
+        assert _row(order)["payment_status"] == payment_status
+        assert _payment_rows(order) == []
+        assert _lines(order) == [{"note": REFUSED, "stripe_event_id": "evt_1"}]
         assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
-    @pytest.mark.parametrize(
-        "metadata",
-        [
-            None,
-            {},
-            binding_metadata(PaymentPurpose.ORDER, uuid4()),
-            {
-                **binding_metadata(PaymentPurpose.GIFT_CARD, uuid4()),
-            },
-        ],
-    )
-    def test_unknown_order_logs_error(self, caplog, metadata):
-        event = _pi_event(
-            event_id="evt_3ds_unknown_1",
-            event_type="payment_intent.requires_action",
-            payment_intent_id="pi_unknown_3ds_1",
-            metadata=metadata,
+    @pytest.mark.parametrize("payment_status", list(PaymentStatus))
+    def test_a_prompt_moves_only_a_payment_in_progress(self, payment_status):
+        order = _order(payment_id=INTENT, payment_status=payment_status)
+        before = _row(order)
+
+        handle_stripe_payment_requires_action(
+            sender=None, event=_event("evt_1", id=INTENT)
         )
 
-        caplog.clear()
-        with caplog.at_level(
-            logging.INFO, logger="order.webhooks.stripe.payments"
-        ):
-            handle_stripe_payment_requires_action(sender=None, event=event)
+        stored = _row(order)
+        assert _lines(order) == [{"note": PROMPTED, "stripe_event_id": "evt_1"}]
+        if payment_status == PaymentStatus.PROCESSING:
+            assert stored["payment_status"] == PaymentStatus.PENDING
+        else:
+            assert stored == before
 
-        error_records = [
-            r
-            for r in caplog.records
-            if "Order not found for payment_intent" in r.message
+
+_NATURAL = ("refused_1", "refused_2", "prompt", "old", "succeeded", "completed")
+#: Each event first, last and on either side of every other one.
+ORDERS = [
+    way[start:] + way[:start]
+    for way in (_NATURAL, _NATURAL[::-1])
+    for start in range(len(_NATURAL))
+]
+
+
+@pytest.mark.parametrize("arrival", ORDERS, ids="-".join)
+def test_any_order_of_arrival_ends_paid_once(arrival):
+    """Two refused cards, a prompt and the payment of one session, and the
+    late failure of an older one, each delivered twice."""
+    order = _order(
+        num_order_items=1, metadata={"stripe_checkout_session_id": SESSION}
+    )
+    total = order.calculate_order_total_amount()
+    cents = round(total.amount * 100)
+    deliveries = {
+        "refused_1": (handle_stripe_payment_failed, _attempt("evt_1", order)),
+        "refused_2": (handle_stripe_payment_failed, _attempt("evt_2", order)),
+        "prompt": (
+            handle_stripe_payment_requires_action,
+            _attempt("evt_3", order),
+        ),
+        "old": (
+            handle_stripe_payment_failed,
+            _attempt("evt_4", order, intent=OLD_INTENT),
+        ),
+        "succeeded": (
+            handle_stripe_payment_succeeded,
+            _attempt("evt_5", order, amount_received=cents, currency="eur"),
+        ),
+        "completed": (
+            handle_stripe_checkout_completed,
+            _event(
+                "evt_6",
+                id=SESSION,
+                payment_intent=INTENT,
+                payment_status="paid",
+                amount_total=cents,
+                currency="eur",
+                metadata={"order_id": str(order.pk)},
+            ),
+        ),
+    }
+    confirmed = Mock()
+    order_confirmed.connect(confirmed, weak=False)
+    try:
+        with patch(
+            "shipping.services.ShippingService.dispatch_create_shipment_task"
+        ):
+            for name in arrival * 2:
+                handler, event = deliveries[name]
+                handler(sender=None, event=event)
+    finally:
+        order_confirmed.disconnect(confirmed)
+
+    stored = _row(order)
+    assert stored["payment_status"] == PaymentStatus.COMPLETED
+    assert stored["status"] == OrderStatus.PROCESSING
+    assert stored["payment_id"] == INTENT
+    assert [
+        (row.kind, row.provider_reference, row.amount)
+        for row in PaymentTransaction.objects.filter(order=order)
+    ] == [("CHARGE", INTENT, total)]
+    assert [
+        (previous["payment_status"], new["payment_status"])
+        for previous, new in _payment_rows(order)
+    ] == [("PENDING", "COMPLETED")]
+    assert confirmed.call_count == 1
+    assert _lines(order) == [
+        {"note": REFUSED, "stripe_event_id": "evt_1"},
+        {"note": REFUSED, "stripe_event_id": "evt_2"},
+        {"note": PROMPTED, "stripe_event_id": "evt_3"},
+        {
+            "note": REFUSED.replace(INTENT, OLD_INTENT),
+            "stripe_event_id": "evt_4",
+        },
+    ]
+
+
+class TestAGiftCardPurchase:
+    @pytest.mark.parametrize("status", list(GiftCardPurchaseStatus))
+    @BOTH
+    def test_is_found_in_any_status(self, caplog, handler, status):
+        purchase = GiftCardPurchaseFactory(payment_id=INTENT, status=status)
+        event = _event(
+            "evt_1",
+            id=INTENT,
+            metadata=binding_metadata(PaymentPurpose.GIFT_CARD, purchase.uuid),
+        )
+
+        with _logged(caplog):
+            handler(sender=None, event=event)
+            handler(sender=None, event=event)
+
+        purchase.refresh_from_db()
+        fails = (
+            handler is handle_stripe_payment_failed
+            and status == GiftCardPurchaseStatus.PENDING
+        )
+        assert purchase.status == (
+            GiftCardPurchaseStatus.FAILED if fails else status
+        )
+        assert _levels(caplog, f"Gift card purchase {purchase.uuid}") == [
+            logging.INFO,
+            logging.INFO,
         ]
-        assert [r.levelno for r in error_records] == [logging.ERROR]
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+
+@pytest.mark.parametrize(
+    "metadata",
+    [
+        None,
+        {},
+        binding_metadata(PaymentPurpose.ORDER, uuid4()),
+        binding_metadata(PaymentPurpose.GIFT_CARD, uuid4()),
+    ],
+    ids=["none", "empty", "order", "gift-card"],
+)
+@BOTH
+def test_an_event_that_names_nothing_of_this_store_is_an_error(
+    caplog, handler, metadata
+):
+    with _logged(caplog):
+        handler(
+            sender=None, event=_event("evt_1", id=INTENT, metadata=metadata)
+        )
+
+    assert _levels(caplog, f"Order not found for payment_intent: {INTENT}") == [
+        logging.ERROR
+    ]
+    assert not OrderHistory.objects.exists()
+
+
+@BOTH
+def test_a_malformed_event_is_dropped(caplog, handler):
+    with _logged(caplog):
+        handler(sender=None, event=_event("evt_1"))
+
+    assert len(_levels(caplog, "Malformed payment_intent.")) == 1

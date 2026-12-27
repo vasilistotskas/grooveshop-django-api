@@ -294,16 +294,36 @@ redelivers.
 `applied` is False for a stale event against a settled payment, a
 repeat of one already applied, and a charge on a canceled order
 (`record_payment_after_cancel` books it and has ops alerted after the commit): none of them
-gets a history row or a customer email. `handle_payment_failed` returns
+gets a PAYMENT history row or a customer email. `handle_payment_failed` returns
 the same outcome; an applied failure is recorded (`FAILED`, a history row)
 and tells no one: a card order is announced only when it is confirmed.
-Both `handle_payment_failed` and `handle_stripe_payment_requires_action`
-resolve the order through `order_target_for_stripe_intent` (`payment_id`,
-then server-set binding metadata), so refused cards and 3D Secure prompts
-during a hosted Checkout Session before `checkout.session.completed` are
-recorded on the order's history. An event naming no order of this store
-logs ERROR; one naming an order in a state where nothing follows logs
-INFO.
+
+**A refused card inside Stripe's page does not end the payment**: the session
+stays open and the next card may pay. So `payment_intent.payment_failed` and
+`payment_intent.requires_action` (a 3D Secure prompt) are read in two ways
+(`payments.py` and `payment_tries.py` in `src/order/webhooks/stripe/`):
+
+- **The intent the order holds** (`payment_id`) changes `payment_status`: a
+  refusal writes FAILED on an unsettled payment, a prompt moves PROCESSING back
+  to PENDING.
+- **An intent found by its binding alone** (`order_target_for_stripe_intent`:
+  the open session's, or an older one's) leaves a line on the order's history
+  and changes nothing else: no `payment_status`, no `updated_at`, nothing
+  published, no email. So the page after the payment keeps asking, the hold
+  ends when it would have, and an old session's late failure leaves a submitted
+  bank debit alone.
+
+The line is a NOTE: staff read it on the order, the customer's timeline leaves
+it out. A refusal's names the payment, the charge and Stripe's code for the
+reason (`decline_code`, else `code`), as far as the event carries them, and
+nothing about the card. Each event leaves one trace, however often and in
+whatever order it comes: the PAYMENT row of a refusal that failed the payment,
+else the line, whose `stripe_event_id` tells a redelivery.
+
+A **gift card purchase** is found by its `payment_id` in any status: a refusal
+turns PENDING to FAILED, nothing else changes it, and both events log INFO. It
+keeps no history: staff see its status. An event that names no order and no
+purchase of this store logs ERROR.
 
 The `suppress_customer_status_notifications(PROCESSING)` call is
 load-bearing: without it the customer receives both an

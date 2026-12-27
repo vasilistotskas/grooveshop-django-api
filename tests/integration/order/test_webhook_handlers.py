@@ -403,7 +403,7 @@ class TestHandleStripePaymentFailed:
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
 
         # Verify
-        mock_service.assert_called_once_with(payment_intent_id, metadata=None)
+        mock_service.assert_called_once_with(payment_intent_id)
 
     def test_failed_payment_logs_order_history(self, mock_failed_event):
         """
@@ -454,7 +454,7 @@ class TestHandleStripePaymentFailed:
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
 
         # Verify service was called but no error raised
-        mock_service.assert_called_once_with(payment_intent_id, metadata=None)
+        mock_service.assert_called_once_with(payment_intent_id)
 
     def test_service_exception_propagates(self, mock_failed_event):
         """A processing error must PROPAGATE out of the receiver (G0231).
@@ -478,7 +478,7 @@ class TestHandleStripePaymentFailed:
                     sender=None, event=mock_failed_event
                 )
 
-        mock_service.assert_called_once_with(payment_intent_id, metadata=None)
+        mock_service.assert_called_once_with(payment_intent_id)
 
     def test_extracts_payment_intent_id_correctly(self, mock_failed_event):
         """
@@ -502,7 +502,7 @@ class TestHandleStripePaymentFailed:
             handle_stripe_payment_failed(sender=None, event=mock_failed_event)
 
         # Verify correct payment_intent_id was used
-        mock_service.assert_called_once_with(payment_intent_id, metadata=None)
+        mock_service.assert_called_once_with(payment_intent_id)
 
     def test_a_stale_failure_on_a_settled_payment_tells_no_one(
         self, mock_failed_event

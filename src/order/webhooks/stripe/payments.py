@@ -37,6 +37,8 @@ from order.tasks.email import (
     alert_payment_without_order_task,
 )
 from order.webhooks.idempotency import already_processed, mark_processed
+from order.webhooks.stripe import payment_tries
+from order.webhooks.stripe.lookup import _gift_card_purchase_for_intent
 from order.webhooks.stripe_tenant import with_tenant_schema_from_event
 from tenant import celery as tenant_celery
 
@@ -210,7 +212,14 @@ def handle_payment_without_order_found(
 @djstripe_receiver("payment_intent.payment_failed")
 @with_tenant_schema_from_event
 def handle_stripe_payment_failed(sender, **kwargs):
-    """Handle Stripe payment failure webhook."""
+    """Handle Stripe payment failure webhook.
+
+    Stripe reports each refused card, also one refused inside the hosted page
+    of a session that stays open: there the next card may pay. So only the
+    intent the order itself holds (``payment_id``) fails its payment. The
+    refusal of another intent bound to the order leaves its line on the
+    history (``payment_tries``) and nothing else.
+    """
     logger.debug("Processing payment_intent.payment_failed webhook")
 
     try:
@@ -218,69 +227,66 @@ def handle_stripe_payment_failed(sender, **kwargs):
         payment_intent = event.data["object"]
         payment_intent_id = payment_intent["id"]
         intent_metadata = payment_intent.get("metadata")
+        note = payment_tries.refusal_note(payment_intent)
         event_id = event.id
-
-        logger.info("Stripe payment failed: %s", payment_intent_id)
-
-        # Gift-card purchases are NOT orders — flag them failed and stop.
-
-        purchase = GiftCardPurchase.objects.filter(
-            payment_id=payment_intent_id,
-            status=GiftCardPurchaseStatus.PENDING,
-        ).first()
-        if purchase:
-            purchase.status = GiftCardPurchaseStatus.FAILED
-            purchase.save(update_fields=["status"])
-            logger.info("Gift card purchase %s failed", purchase.uuid)
-            return
-
-        # Event-level idempotency: Stripe may redeliver the same event.
-        # A customer who has moved on to a retry (payment_id already
-        # overwritten with the new intent) must not get a second
-        # failure email from a late redelivery of the old one.
-        with transaction.atomic():
-            target = PaymentSettlementService.order_target_for_stripe_intent(
-                payment_intent_id, intent_metadata
-            )
-            if target is not None:
-                order_lookup = (
-                    Order.objects.select_for_update()
-                    .filter(pk=target["pk"])
-                    .first()
-                )
-                if order_lookup:
-                    if already_processed(order_lookup, event_id):
-                        return
-                    mark_processed(order_lookup, event_id)
-                    order_lookup.save(update_fields=["metadata"])
-
-            outcome = PaymentSettlementService.handle_payment_failed(
-                payment_intent_id,
-                metadata=intent_metadata,
-            )
-
-            # A stale failure against a settled payment, or a repeat, must
-            # not tell a customer who paid that their payment failed.
-            if outcome and outcome.applied:
-                order = outcome.order
-                OrderHistory.log_payment_update(
-                    order=order,
-                    previous_value={
-                        "payment_status": outcome.previous_payment_status
-                    },
-                    new_value={
-                        "payment_status": PaymentStatus.FAILED,
-                        "payment_id": payment_intent_id,
-                    },
-                )
-
     except KeyError, TypeError:
-        # Malformed payload only — see charge.refunded above. A failure in
-        # the processing below must reach dj-stripe so the Event row rolls
-        # back and Stripe redelivers.
+        # Malformed payload only. A failure in the processing below must
+        # reach dj-stripe so the Event row rolls back and Stripe redelivers.
         logger.exception(
             "Malformed payment_intent.payment_failed payload",
         )
+        return
+
+    logger.info("Stripe payment failed: %s", payment_intent_id)
+
+    with transaction.atomic():
+        # Gift-card purchases are NOT orders: one that waits for its payment
+        # is flagged failed, any other keeps its status.
+        purchase = _gift_card_purchase_for_intent(payment_intent_id)
+        if purchase:
+            if purchase.status == GiftCardPurchaseStatus.PENDING:
+                purchase.status = GiftCardPurchaseStatus.FAILED
+                purchase.save(update_fields=["status"])
+            logger.info(
+                "Gift card purchase %s: payment refused, status %s",
+                purchase.uuid,
+                purchase.status,
+            )
+            return
+
+        order = payment_tries.locked_order(payment_intent_id, intent_metadata)
+        if order is not None:
+            # Event-level idempotency: Stripe may redeliver the same event.
+            if payment_tries.already_told(order, event_id):
+                return
+            if order.payment_id != payment_intent_id:
+                payment_tries.tell(order, event_id, note)
+                return
+            mark_processed(order, event_id)
+            order.save(update_fields=["metadata"])
+
+        outcome = PaymentSettlementService.handle_payment_failed(
+            payment_intent_id
+        )
+        if outcome is None:
+            return
+
+        # A stale failure against a settled payment, or a repeat, must
+        # not tell a customer who paid that their payment failed: their
+        # timeline shows PAYMENT rows, never a note.
+        if outcome.applied:
+            OrderHistory.log_payment_update(
+                order=outcome.order,
+                previous_value={
+                    "payment_status": outcome.previous_payment_status
+                },
+                new_value={
+                    "payment_status": PaymentStatus.FAILED,
+                    "payment_id": payment_intent_id,
+                },
+            )
+        else:
+            payment_tries.tell(outcome.order, event_id, note)
 
 
 @djstripe_receiver("payment_intent.requires_action")
@@ -288,11 +294,13 @@ def handle_stripe_payment_failed(sender, **kwargs):
 def handle_stripe_payment_requires_action(sender, **kwargs):
     """Handle Stripe ``payment_intent.requires_action`` webhook.
 
-    Stripe redelivers events on retry; this handler must be idempotent
-    AND must not regress a terminal payment_status. A delayed
-    ``requires_action`` arriving after a ``succeeded`` event would
-    otherwise overwrite ``COMPLETED`` back to ``PENDING`` — leaving the
-    order paid-but-not-paid and the customer with no signal.
+    Every prompt leaves its line on the order's history, once per event. Only
+    the intent the order itself holds touches ``payment_status``, and only
+    PROCESSING goes back to PENDING: a delayed ``requires_action`` arriving
+    after a ``succeeded`` event would otherwise overwrite ``COMPLETED``,
+    leaving the order paid-but-not-paid and the customer with no signal. As
+    in ``handle_stripe_payment_failed``, a processing error propagates, so
+    Stripe redelivers the event.
     """
     logger.debug("Processing payment_intent.requires_action webhook")
 
@@ -302,75 +310,40 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
         payment_intent_id = payment_intent["id"]
         intent_metadata = payment_intent.get("metadata")
         event_id = event.id
-
-        logger.info("Stripe payment requires action: %s", payment_intent_id)
-
-        with transaction.atomic():
-            target = PaymentSettlementService.order_target_for_stripe_intent(
-                payment_intent_id, intent_metadata
-            )
-            order = (
-                Order.objects.select_for_update()
-                .filter(pk=target["pk"])
-                .first()
-                if target is not None
-                else None
-            )
-            if order is None:
-                logger.error(
-                    "Order not found for payment_intent: %s", payment_intent_id
-                )
-                return
-
-            if already_processed(order, event_id):
-                return
-
-            # Only relax PROCESSING/PENDING back to PENDING — never
-            # walk back COMPLETED/FAILED/REFUNDED. Webhook redelivery
-            # ordering is not guaranteed.
-            if order.payment_status not in (
-                PaymentStatus.PROCESSING,
-                PaymentStatus.PENDING,
-            ):
-                logger.info(
-                    "requires_action ignored: order=%s already in "
-                    "payment_status=%s (event=%s)",
-                    order.id,
-                    order.payment_status,
-                    event_id,
-                    extra={
-                        "order_id": order.id,
-                        "payment_status": order.payment_status,
-                        "event_id": event_id,
-                    },
-                )
-                mark_processed(order, event_id)
-                order.save(update_fields=["metadata"])
-                return
-
-            previous_payment_status = order.payment_status
-            order.payment_status = PaymentStatus.PENDING
-            mark_processed(order, event_id)
-            order.save(update_fields=["payment_status", "metadata"])
-
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"Payment requires additional action (3D Secure, etc.) - "
-                f"Payment ID: {payment_intent_id}"
-            ),
-        )
-        logger.info(
-            "Stripe payment_intent.requires_action handled",
-            extra={
-                "order_id": order.id,
-                "payment_intent_id": payment_intent_id,
-                "previous_payment_status": str(previous_payment_status),
-                "event_id": event_id,
-            },
-        )
-
-    except Exception:
+    except KeyError, TypeError:
         logger.exception(
-            "Error handling payment_intent.requires_action",
+            "Malformed payment_intent.requires_action payload",
+        )
+        return
+
+    logger.info("Stripe payment requires action: %s", payment_intent_id)
+
+    with transaction.atomic():
+        purchase = _gift_card_purchase_for_intent(payment_intent_id)
+        if purchase:
+            logger.info(
+                "Gift card purchase %s: payment requires action, status %s",
+                purchase.uuid,
+                purchase.status,
+            )
+            return
+
+        order = payment_tries.locked_order(payment_intent_id, intent_metadata)
+        if order is None:
+            logger.error(
+                "Order not found for payment_intent: %s", payment_intent_id
+            )
+            return
+
+        if payment_tries.already_told(order, event_id):
+            return
+
+        if (
+            order.payment_id == payment_intent_id
+            and order.payment_status == PaymentStatus.PROCESSING
+        ):
+            order.payment_status = PaymentStatus.PENDING
+            order.save(update_fields=["payment_status"])
+        payment_tries.tell(
+            order, event_id, payment_tries.prompt_note(payment_intent_id)
         )

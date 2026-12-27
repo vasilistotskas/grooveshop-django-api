@@ -4,15 +4,13 @@ from __future__ import annotations
 
 import pytest
 from django.contrib.admin.models import LogEntry
-from django.test import Client
-from django.urls import reverse
 from django.utils.translation import override
 
+from product.factories.attribute import AttributeFactory
 from product.factories.product import ProductFactory
+from product.models.attribute_value import AttributeValue
 from product.models.highlight import ProductHighlight
-from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-from tests.utils.admin_forms import browser_posts
-from user.factories import UserAccountFactory
+from tests.utils.admin_pages import open_page, save_page, signed_in
 
 
 @pytest.mark.django_db
@@ -22,15 +20,11 @@ def test_a_highlight_written_in_another_language_is_deleted():
     product = ProductFactory(num_images=0, num_reviews=0)
     with override("en"):
         row = ProductHighlight.objects.create(product=product, text="Light")
-    client = Client(headers={"accept-language": "en"})
-    client.force_login(
-        UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
-    )
-    url = reverse("admin:product_product_change", args=[product.pk])
-    page = browser_posts(client.get(url))
+    client = signed_in()
+    page = open_page(client, product)
     assert page["highlights-0-id"] == [str(row.pk)]
 
-    response = client.post(url, {**page, "highlights-0-DELETE": "on"})
+    response = save_page(client, product, page, highlights__0__DELETE="on")
 
     assert response.status_code == 302
     assert not product.highlights.exists()
@@ -39,3 +33,20 @@ def test_a_highlight_written_in_another_language_is_deleted():
         assert entry.get_change_message() == (
             "Deleted Product Highlight “Light”."
         )
+
+
+@pytest.mark.django_db
+def test_an_attribute_value_without_a_text_is_deleted():
+    """What "add another value" leaves, saved as it is: its text is written on
+    a page of its own."""
+    attribute = AttributeFactory()
+    AttributeValue.objects.create(attribute=attribute)
+    client = signed_in()
+    page = open_page(client, attribute)
+
+    response = save_page(client, attribute, page, values__0__DELETE="on")
+
+    assert response.status_code == 302
+    assert not attribute.values.exists()
+    entry = LogEntry.objects.get(object_id=str(attribute.pk))
+    assert "None" not in entry.get_change_message()

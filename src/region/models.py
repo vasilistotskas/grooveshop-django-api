@@ -54,9 +54,7 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         ]
 
     def __str__(self):
-        country_name = self.country.safe_translation_getter(
-            "name", any_language=True
-        )
+        country_name = str(self.country)
         region_name = self.safe_translation_getter("name", any_language=True)
         return ", ".join(name for name in (region_name, country_name) if name)
 

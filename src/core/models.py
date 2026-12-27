@@ -13,7 +13,6 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from parler import models as parler
-from parler.cache import MISSING, is_missing
 
 from core.cache.models import CachePurgeLog  # noqa: F401
 from core.fields.plain_text import PlainTextField
@@ -54,14 +53,14 @@ class TranslatableModel(parler.TranslatableModel):
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         """Delete the row and keep its texts on this instance, as Django keeps
         its columns: the admin's history names a row after it is deleted, when
-        parler can read no text that was not read before."""
-        read = self._translations_cache
-        assert read is not None  # parler fills it as the row is made
-        for meta in parler_options(self):
-            texts = read[meta.model]
-            for text in getattr(self, meta.rel_name).all():
-                if is_missing(texts.get(text.language_code, MISSING)):
-                    texts[text.language_code] = text
+        parler can read nothing it did not read before, not even that there is
+        no text."""
+        options = parler_options(self)
+        models.prefetch_related_objects(
+            [self], *(meta.rel_name for meta in options)
+        )
+        for meta in options:
+            self._read_prefetched_translations(meta=meta)
         return super().delete(*args, **kwargs)
 
 

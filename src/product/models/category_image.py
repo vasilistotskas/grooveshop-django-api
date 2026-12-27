@@ -71,10 +71,7 @@ class ProductCategoryImage(
         ]
 
     def __str__(self):
-        category_name = self.category.safe_translation_getter(
-            "name", any_language=True
-        )
-        return f"{category_name} - {self.get_image_type_display()}"
+        return f"{self.category} - {self.get_image_type_display()}"
 
     def get_ordering_queryset(self):
         return self.category.images.filter(image_type=self.image_type)

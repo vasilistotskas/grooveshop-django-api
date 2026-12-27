@@ -52,12 +52,8 @@ class AttributeValue(
 
     def __str__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""
-        attribute_name = (
-            self.attribute.safe_translation_getter("name", any_language=True)
-            if self.attribute_id
-            else ""
-        )
-        return f"{attribute_name}: {value}"
+        attribute = self.attribute if self.attribute_id else ""
+        return f"{attribute}: {value}"
 
     def __repr__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""

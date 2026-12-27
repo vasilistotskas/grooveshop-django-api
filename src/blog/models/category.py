@@ -123,14 +123,17 @@ class BlogCategory(
 
     def __str__(self):
         if not hasattr(self, "_full_path"):
-            self._full_path = " / ".join(
-                [
-                    k.safe_translation_getter("name", any_language=True)
+            # Up the parents, which a deleted category still names: its place
+            # in the tree, that ``get_ancestors`` reads, is another's by then.
+            path: list[str] = []
+            category: BlogCategory | None = self
+            while category is not None:
+                path.append(
+                    category.safe_translation_getter("name", any_language=True)
                     or gettext("Unnamed")
-                    # Itself aside: a deleted one is in no query any more.
-                    for k in (*self.get_ancestors(), self)
-                ]
-            )
+                )
+                category = category.parent
+            self._full_path = " / ".join(reversed(path))
         return self._full_path
 
     def save(self, *args, **kwargs):

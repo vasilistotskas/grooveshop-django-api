@@ -100,15 +100,12 @@ class ProductImage(
         ]
 
     def __str__(self):
-        product_name = self.product.safe_translation_getter(
-            "name", any_language=True
-        )
         if self.is_main:
             return gettext("%(product)s image (main)") % {
-                "product": product_name
+                "product": self.product
             }
         return gettext("%(product)s image (secondary)") % {
-            "product": product_name
+            "product": self.product
         }
 
     def get_ordering_queryset(self):

@@ -23,7 +23,7 @@ from djmoney.money import Money
 
 from core.db.locks import held_across_calls
 from core.retention import delete_in_batches
-from core.sweeps import advance_sweep, forget_sweep, sweep_position
+from core.sweeps import advance_sweep, sweep_position
 from product.models.product import Product
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import NEW_LINE_PK, SimulatedLine
@@ -33,10 +33,10 @@ from promotion.models import OfferPeriod, Promotion
 from promotion.offers import PricePromotions, load_offered_promotions
 
 #: In ``core.models.SweepCursor``: when the last run over every product
-#: began, and when the last that ended did. Until the second, every
-#: product's price records are complete.
+#: began, and until when every product's price records are complete, which is
+#: the beginning of the last run that ended.
 _RUN_STARTED = "offer-prices-run-started"
-_RUN_ENDED = "offer-prices-recorded"
+_RECORDED_UNTIL = "offer-prices-recorded"
 
 #: The fields of ``Promotion`` a price depends on, as they are kept in
 #: ``OfferPeriod.terms``. The rows are read back by these names, so a new one
@@ -79,6 +79,18 @@ def record_offer_periods() -> set[int]:
             if PromotionEngine.is_enabled()
             else []
         )
+        saved_at = dict(
+            Promotion.objects.filter(
+                pk__in=[promotion.pk for promotion in offered]
+            ).values_list("pk", "updated_at")
+        )
+        # Saved while it was read, one can have its old terms and its new
+        # lists here. That change is noted next: its note waits for the lock.
+        torn = {
+            promotion.pk
+            for promotion in offered
+            if saved_at.get(promotion.pk) != promotion.updated_at
+        }
         begun = {
             promotion.pk: OfferPeriod(
                 promotion_id=promotion.pk,
@@ -88,10 +100,13 @@ def record_offer_periods() -> set[int]:
                 valid_from=now,
             )
             for promotion in offered
+            if promotion.pk not in torn
         }
         ended = []
         differed: set[int] = set()
-        for row in OfferPeriod.objects.filter(valid_to__isnull=True):
+        for row in OfferPeriod.objects.filter(valid_to__isnull=True).exclude(
+            promotion_id__in=torn
+        ):
             same = begun.get(row.promotion_id)
             if same is not None and _offer(row) == _offer(same):
                 del begun[row.promotion_id]
@@ -166,10 +181,13 @@ class _Offered:
 @dataclass(slots=True)
 class OfferTimeline:
     """What was offered since *recorded*, the moment until which every
-    product's price records are complete."""
+    product's price records are complete, if there is one."""
 
-    recorded: datetime
+    recorded: datetime | None
     offered: list[_Offered]
+    #: The moments a note changed the periods. Each compares them with all
+    #: that is offered, so they were whole then.
+    noted: set[datetime]
     _at: dict[datetime, PricePromotions] = field(default_factory=dict)
 
     def moments(
@@ -194,6 +212,9 @@ class OfferTimeline:
             }
         )
 
+    def noted_after(self, moment: datetime) -> datetime | None:
+        return min((at for at in self.noted if at > moment), default=None)
+
     def at(self, moment: datetime) -> PricePromotions:
         if moment not in self._at:
             self._at[moment] = PricePromotions.of(
@@ -207,18 +228,25 @@ class OfferTimeline:
 
 def recorded_until() -> datetime | None:
     """The moment until which the price records of every product are
-    complete, or ``None`` before the first run over them has ended."""
-    return sweep_position(_RUN_ENDED)
+    complete. ``None`` in a store no run has ended in yet: it kept what it
+    offered from its first day, and all of that is still to be worked out."""
+    return sweep_position(_RECORDED_UNTIL)
 
 
 def load_offer_timeline() -> OfferTimeline:
-    # Before the first run nothing is made up for.
-    recorded = recorded_until() or timezone.now()
+    recorded = recorded_until()
+    periods = OfferPeriod.objects.all()
+    if recorded is not None:
+        periods = periods.filter(
+            Q(valid_to__isnull=True) | Q(valid_to__gt=recorded),
+            Q(ends_at__isnull=True) | Q(ends_at__gt=recorded),
+        )
     offered = []
-    for row in OfferPeriod.objects.filter(
-        Q(valid_to__isnull=True) | Q(valid_to__gt=recorded),
-        Q(ends_at__isnull=True) | Q(ends_at__gt=recorded),
-    ).order_by("promotion_id", "valid_from", "id"):
+    noted: set[datetime] = set()
+    for row in periods.order_by("promotion_id", "valid_from", "id"):
+        noted.add(row.valid_from)
+        if row.valid_to is not None:
+            noted.add(row.valid_to)
         start = max(row.valid_from, row.starts_at or row.valid_from)
         end = min(
             (moment for moment in (row.valid_to, row.ends_at) if moment),
@@ -226,7 +254,7 @@ def load_offer_timeline() -> OfferTimeline:
         )
         if end is None or start < end:
             offered.append(_Offered(_promotion_of(row), start, end))
-    return OfferTimeline(recorded, offered)
+    return OfferTimeline(recorded, offered, noted)
 
 
 def note_run_started() -> None:
@@ -238,16 +266,10 @@ def run_started_at() -> datetime | None:
     return sweep_position(_RUN_STARTED)
 
 
-def note_run_ended(started_at: datetime) -> None:
-    """Every product was recorded after *started_at*."""
-    advance_sweep(_RUN_ENDED, started_at)
-
-
-def forget_runs() -> None:
-    """Have the store be one no run over every product has ended in, so
-    nothing is replayed until the next has."""
-    forget_sweep(_RUN_STARTED)
-    forget_sweep(_RUN_ENDED)
+def note_recorded_until(moment: datetime) -> None:
+    """Nothing from before *moment* is left to work out: every product was
+    recorded after it. It never goes back."""
+    advance_sweep(_RECORDED_UNTIL, moment)
 
 
 def forget_unread_periods() -> int:

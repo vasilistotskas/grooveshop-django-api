@@ -65,10 +65,9 @@ from promotion.enum import PromotionTrigger
 from promotion.models import Promotion, PromotionCode
 from promotion.offer_periods import (
     forget_unread_periods,
-    note_run_ended,
+    note_recorded_until,
     note_run_started,
     record_offer_periods,
-    recorded_until,
     run_started_at,
 )
 from promotion.offers import (
@@ -150,9 +149,7 @@ def note_offers() -> None:
 def _note_missed_offers() -> None:
     """Note what no change did, before a run. The run records it from now on,
     but what everybody was offered before is lost, so it is said."""
-    missed = record_offer_periods()
-    # The first run of a store begins the periods of all it offers.
-    if missed and recorded_until() is not None:
+    if missed := record_offer_periods():
         logger.warning(
             "Offers: a change of promotions %s was not noted when it was "
             "made; their prices are recorded from now on",
@@ -448,7 +445,7 @@ def record_catalogue_slice(token: str, marks: list[str], after: int) -> int:
     if not more:
         # A run that a release before the cursor began says no start.
         if started_at is not None:
-            note_run_ended(started_at)
+            note_recorded_until(started_at)
         start_catalogue_run()
         forget_unread_periods()
     elif _catalogue_lease().acquire(token=(following := uuid4().hex)):

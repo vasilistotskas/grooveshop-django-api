@@ -50,11 +50,3 @@ def advance_sweep(name: str, now: datetime) -> None:
         SweepCursor.objects.get_or_create(
             schema_name=schema_name, name=name, defaults={"position": now}
         )
-
-
-def forget_sweep(name: str) -> None:
-    """Have sweep ``name`` of the current store be one that never ran."""
-
-    SweepCursor.objects.filter(
-        schema_name=connection.schema_name, name=name
-    ).delete()

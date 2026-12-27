@@ -104,6 +104,8 @@ def reprice_catalogue_on_scope_left(sender, instance, raw=False, **kwargs):
     dispatch_uid="promotion.reindex_offer_on_delete",
 )
 def reindex_offer_on_promotion_delete(sender, instance, **kwargs):
+    # Of one that names no product, no mark is left to say it.
+    note_offers()
     queue_refresh(
         product_ids=scope_product_ids([instance.pk]),
         whole_catalogue=instance.target_scope == TargetScope.ORDER,

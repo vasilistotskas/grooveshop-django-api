@@ -40,7 +40,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.enum import PromotionTrigger
 from promotion.models import OfferPeriod, Promotion, PromotionCode
-from promotion.offer_periods import forget_runs, record_offer_periods
+from promotion.offer_periods import note_recorded_until, record_offer_periods
 from tenant.membership import bound_tenant
 from tenant.migration_helpers import AFTER_THE_DEPLOY
 from tenant.models import DeferredDispatch
@@ -68,18 +68,18 @@ class FirstPeriods:
 
 
 def rows_are_kept() -> bool:
-    """Whether the release that serves, as its PostSync hook recorded it
-    (``core.db.serving_migrations``), keeps the rows.
+    """Whether every release that serves, or may have since one was last
+    confirmed to (``core.db.serving_migrations``), keeps the rows.
 
-    One that only may serve does not count: when its pods never came up the
-    release before went on and kept none, and a row left alone would say that
-    an offer ran on through a break. Begun anew, a row is never too early.
+    One that keeps none leaves them saying that an offer ran on through a
+    break: the release before, when the pods of a new one never came up, or
+    one it was rolled back to. Begun anew, a row is never too early.
 
     Asked of ``public``, which has a record of every migration. A store made
     since has none of its own yet, and its rows are right from the first."""
     with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
-        record, _markers = read_serving(db.connection)
-    return record is not None and _KEEPS_THE_ROWS in record
+        record, markers = read_serving(db.connection)
+    return all(_KEEPS_THE_ROWS in keys for keys in (record or (), *markers))
 
 
 @transaction.atomic
@@ -87,11 +87,11 @@ def start_offer_periods() -> FirstPeriods:
     """Begin the rows of the store anew. Those there are from a deploy that
     stopped, or was rolled back, and nobody has kept them since.
 
-    A row can begin later than its offer did, so nothing is replayed with them
-    before a run over every product has ended."""
+    The price records are worked out with them from this moment on. Of the
+    time before, they can be told later than the truth."""
     OfferPeriod.objects.all().delete()
-    forget_runs()
     record_offer_periods()
+    note_recorded_until(timezone.now())
     # The dates are read after the rows: a promotion changed in between has a
     # later one than its row.
     rows = list(OfferPeriod.objects.order_by("promotion_id"))

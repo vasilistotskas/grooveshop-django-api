@@ -65,10 +65,13 @@ class Shop:
 
     def opens(self) -> None:
         self.category = ProductCategoryFactory()
+        vat = Vat.objects.get_or_create(value=Decimal(24))[0]
+        # The seeded one is as old as the test database, by the real clock.
+        Vat.objects.update(updated_at=self.now)
         self.pk = ProductFactory(
             active=True,
             category=self.category,
-            vat=Vat.objects.get_or_create(value=Decimal(24))[0],
+            vat=vat,
             price=Decimal("10.00"),
             discount_percent=Decimal(0),
             stock=5,
@@ -161,7 +164,7 @@ def _the_release_before_serves() -> Generator[None]:
         "promotion.offer_sync",
         record_offer_periods=DEFAULT,
         note_run_started=DEFAULT,
-        note_run_ended=DEFAULT,
+        note_recorded_until=DEFAULT,
     ):
         yield
 
@@ -492,6 +495,48 @@ def test_a_run_from_before_the_rows_began_anew_replays_none_of_them(shop):
     ] == [(Decimal("9.92"), began, None)]
 
 
+def test_a_rollback_that_was_never_confirmed_begins_the_rows_anew(shop):
+    """The record still names the release that keeps them. Its hook marked the
+    one that went on to serve, which keeps none."""
+    promotion = shop.code()
+    shop.passes(days=10)
+    _run()
+    serving_migrations.write_record(connection, KEEPS_THE_ROWS)
+    serving_migrations.write_unconfirmed(
+        connection, frozenset({("promotion", "0011_price_run")})
+    )
+    with _the_release_before_serves():
+        shop.passes(days=1)
+        promotion.is_active = False
+        promotion.save()
+        back = shop.passes(days=5)
+        promotion.is_active = True
+        promotion.save()
+    shop.passes(days=1)
+
+    assert _run() == _dated(promotion, back)
+    assert _rows() == [(promotion.pk, back, None)]
+
+
+def test_what_is_offered_before_the_first_run_is_worked_out(shop):
+    """The rows are kept from the step on, and the run comes later."""
+    _run()
+    # No worker comes before the run the step has queued.
+    with patch("promotion.offer_sync._mark"):
+        began = shop.passes(minutes=2)
+        promotion = shop.code()
+        ended = shop.passes(minutes=2)
+        promotion.is_active = False
+        promotion.save()
+    shop.passes(minutes=11)
+
+    reevaluate_price_episodes()
+
+    assert list(
+        ProductOfferSpell.objects.values_list("valid_from", "valid_to")
+    ) == [(began, ended)]
+
+
 def test_the_release_before_does_not_count_as_one(shop):
     promotion = shop.code()
     began = shop.now
@@ -518,7 +563,7 @@ def test_a_run_under_way_as_the_rows_begin_anew_does_not_count(shop):
     [(token, marks, after)] = slices
     offer_sync.record_catalogue_slice(token, marks, after)
 
-    assert recorded_until() is None
+    assert recorded_until() == shop.now
 
 
 def test_a_date_works_out_no_price_of_the_past(shop):

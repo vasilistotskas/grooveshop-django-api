@@ -38,7 +38,8 @@ class CashSettlement(Enum):
     AFTER_CLOSE = "after_close"
     #: Another collection had paid it: booked beside it, an overcharge.
     SECOND = "second"
-    #: Nothing new: this collection is booked, or the order was paid before.
+    #: Nothing new: this collection is booked, or the order was paid with
+    #: none on its ledger.
     KNOWN = "known"
 
 
@@ -160,23 +161,41 @@ class OfflineSettlementService:
         closing it undid (its sale in the turnover, a coupon's use) is not
         redone by money that comes later. The ledger holds the money, which is
         what a refund acts on. One that another collection paid gets the second
-        row, which raises the overcharge alert. An order paid with no
-        collection on its ledger (from before the ledger) is left as it is:
-        this may be the very money that paid it. :meth:`is_unbooked_q` is this
-        rule for a list.
+        row, which raises the overcharge alert. :meth:`cash_settlement` decides
+        which it is.
         """
         locked = (
             Order.objects.select_for_update()
-            .values("payment_status", "closed_unpaid_at")
+            .only("payment_status", "closed_unpaid_at")
             .get(pk=order.pk)
         )
         # What the ledger judges the money by (``had_closed_unpaid``).
-        order.closed_unpaid_at = locked["closed_unpaid_at"]
-        if locked["payment_status"] == PaymentStatus.PENDING:
-            LedgerEntries.record_cod_collection(
-                order, amount=amount, provider=provider, reference=reference
-            )
+        order.closed_unpaid_at = locked.closed_unpaid_at
+        settlement = cls.cash_settlement(
+            locked, amount=amount, provider=provider, reference=reference
+        )
+        if settlement is CashSettlement.KNOWN:
+            return settlement
+        LedgerEntries.record_cod_collection(
+            order, amount=amount, provider=provider, reference=reference
+        )
+        if settlement is CashSettlement.PAID:
             LedgerEntries.mark_paid(order, payment_method=provider)
+        return settlement
+
+    @staticmethod
+    def cash_settlement(
+        order: Order, *, amount: Money, provider: str, reference: str
+    ) -> CashSettlement:
+        """What :meth:`settle_cod_payment` does with this cash to *order* as
+        it stands; nothing is written.
+
+        An order paid with no collection on its ledger (staff recorded the
+        payment by hand, or it was paid online) is left as it is: this may be
+        the very money that paid it. :meth:`is_unbooked_q` is this rule for a
+        list.
+        """
+        if order.payment_status == PaymentStatus.PENDING:
             return CashSettlement.PAID
         collections = PaymentTransaction.objects.filter(
             order=order, kind=PaymentTransactionKind.COD_COLLECTION
@@ -189,15 +208,10 @@ class OfflineSettlementService:
         ):
             return CashSettlement.KNOWN
         if had_closed_unpaid(order):
-            outcome = CashSettlement.AFTER_CLOSE
-        elif collections.exists():
-            outcome = CashSettlement.SECOND
-        else:
-            return CashSettlement.KNOWN
-        LedgerEntries.record_cod_collection(
-            order, amount=amount, provider=provider, reference=reference
-        )
-        return outcome
+            return CashSettlement.AFTER_CLOSE
+        if collections.exists():
+            return CashSettlement.SECOND
+        return CashSettlement.KNOWN
 
     @staticmethod
     def is_unbooked_q(provider: str, number_field: str) -> Q:

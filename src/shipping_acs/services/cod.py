@@ -20,6 +20,7 @@ from djmoney.money import Money
 from core.utils.ids import parse_id
 from emails import send
 from order.payments.offline_settlement import OfflineSettlementService
+from shipping.interfaces import CollectedCash
 from shipping.locks import lock_with_order
 from shipping.parcel_reports import record_collected_cash
 from shipping_acs import client as acs_client
@@ -560,8 +561,9 @@ class AcsCod:
         )
         return locked
 
-    @staticmethod
+    @classmethod
     def _record_collection(
+        cls,
         shipment: AcsShipment,
         *,
         voucher_no: str,
@@ -576,10 +578,19 @@ class AcsCod:
         """
         record_collected_cash(
             shipment,
+            cls.collected_cash(shipment, voucher_no=voucher_no),
+            silent_for_customer=silent_for_customer,
+        )
+
+    @staticmethod
+    def collected_cash(
+        shipment: AcsShipment, *, voucher_no: str
+    ) -> CollectedCash:
+        """The cash ACS collects with *shipment*, under its *voucher_no*."""
+        return CollectedCash(
             amount=shipment.cod_amount,
             provider=_COD_PAYMENT_METHOD,
             reference=voucher_no,
-            silent_for_customer=silent_for_customer,
         )
 
     @staticmethod
@@ -590,7 +601,7 @@ class AcsCod:
         paid_out = AcsCodPayout.objects.filter(
             shipment=OuterRef("pk"), voucher_no=OuterRef("voucher_no")
         )
-        return AcsShipment.objects.filter(
+        return AcsShipment.objects.real().filter(
             Q(Exists(paid_out)) | Q(cod_received_outside_acs_at__isnull=False),
             OfflineSettlementService.is_unbooked_q(
                 _COD_PAYMENT_METHOD, "voucher_no"

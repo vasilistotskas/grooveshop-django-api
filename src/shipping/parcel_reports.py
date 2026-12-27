@@ -19,7 +19,6 @@ from django.db import transaction
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
-from djmoney.money import Money
 
 from core.utils.i18n import store_language
 from order.enum.status import NOT_SHIPPED_STATUSES, OrderStatus
@@ -34,7 +33,7 @@ from order.payments.offline_settlement import (
 from order.signals import order_paid, payment_after_cancel_recorded
 from shipping.enum import ParcelOutcome, VoucherState
 from shipping.followed_parcel import order_follows
-from shipping.interfaces import get_provider
+from shipping.interfaces import CollectedCash, get_provider
 from shipping.locks import lock_with_order
 from shipping.models import ShippingProvider
 from shipping.services import ShippingService
@@ -188,15 +187,10 @@ def start_processing(order: Order) -> None:
 
 @transaction.atomic
 def record_collected_cash(
-    shipment: Any,
-    *,
-    amount: Money,
-    provider: str,
-    reference: str,
-    silent_for_customer: bool,
-) -> None:
-    """Book the cash the courier collected with the parcel of *shipment*
-    (*reference*: its number) and do what follows a payment.
+    shipment: Any, cash: CollectedCash, *, silent_for_customer: bool
+) -> CashSettlement:
+    """Book the *cash* the courier collected with the parcel of *shipment* and
+    do what follows a payment. Returns what it did to the order.
 
     Whatever the order follows and wherever it stands
     (``OfflineSettlementService.settle_cod_payment``). ``order_paid`` and the
@@ -210,32 +204,38 @@ def record_collected_cash(
     """
     order: Order = shipment.order
     settled = OfflineSettlementService.settle_cod_payment(
-        order, amount=amount, provider=provider, reference=reference
+        order,
+        amount=cash.amount,
+        provider=cash.provider,
+        reference=cash.reference,
     )
     if settled is CashSettlement.AFTER_CLOSE:
-        _note_once(shipment, "cash", CASH_AFTER_CLOSE, amount=amount)
+        _note_once(shipment, "cash", CASH_AFTER_CLOSE, amount=cash.amount)
         payment_after_cancel_recorded.send(
             sender=Order,
             order_id=order.pk,
-            payment_id=reference,
-            payment_method=provider,
+            payment_id=cash.reference,
+            payment_method=cash.provider,
         )
     if settled is not CashSettlement.PAID:
-        return
+        return settled
     logger.info(
         "Cash on delivery: order=%s paid by the collection of %s %s",
         order.pk,
-        provider,
-        reference,
+        cash.provider,
+        cash.reference,
     )
     if not order_follows(shipment):
-        _note_once(shipment, "cash", CASH_OF_REPLACED_PARCEL, amount=amount)
+        _note_once(
+            shipment, "cash", CASH_OF_REPLACED_PARCEL, amount=cash.amount
+        )
     # Every Purchase event reuses the id stored at checkout, so sending this
     # twice sends one event.
     order_paid.send(sender=Order, order=order)
     OrderLifecycleService.maybe_advance_to_completed(
         order, silent_for_customer=silent_for_customer
     )
+    return settled
 
 
 def note_replaced_parcel(shipment: Any) -> None:

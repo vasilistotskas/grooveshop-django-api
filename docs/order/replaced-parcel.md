@@ -63,7 +63,7 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 | 11 | payment PENDING | COMPLETED | a row | the note above, only when it follows B |
 | 12 | closed unpaid (RETURNED or CANCELED, payment CANCELED) | CANCELED | a row | a note, `ops.payment_after_cancel` and the "Closed orders to refund" list until it has gone back |
 | 13 | paid in cash already, by another parcel | as it was | a second row | the overcharge alert ([§7.3](payment-ledger.md)) |
-| 14 | this very collection is recorded already | as it was | nothing new | nothing |
+| 14 | this very collection is recorded already, or the order is paid with no collection on its ledger | as it was | nothing new | nothing |
 
 - **Row 12** is how a replaced parcel usually ends: the customer gets A after
   all and refuses B, the order is RETURNED and its payment closed, and ACS pays
@@ -81,6 +81,12 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - **The booking, the note and the alert are one transaction**
   (`record_collected_cash`): a collection is booked once, so what follows it
   could not be made up for.
+- **Row 14** is told by the number: a collection is recorded under its parcel's.
+  The orders whose cash came before the ledger have theirs under it too, since
+  `order` migration `0145` ([§7.3](payment-ledger.md)), so ACS's payout of those
+  days read again (`reconcile_acs_cod --days N`) books nothing. An order paid with
+  no collection at all (recorded by hand, or paid online) is left as it is: this may
+  be the very money that paid it.
 - An amount of zero is no money: no row, no note.
 - BOX NOW's proof is the delivery, so it counts also when staff pressed
   "Delivered" before BOX NOW reported it.
@@ -116,7 +122,13 @@ which names it.
 
 `manage.py book_collected_cash` books the cash that releases before #1481
 dropped: what came after the close (row 12), and BOX NOW's for an order staff
-had marked as delivered (row 5). It lists them; `--apply` books them.
+had marked as delivered (row 5). It lists them, each with its amount and what
+booking it does: it pays the order, is owed back (row 12) or is a second payment
+(row 13). `--apply` books them. A deleted order is named and left alone, a parcel
+of the demo store is not listed, and one that fails is reported at the end and
+keeps no other order or store from its turn. The customer gets no email or
+notification about the order; one that it completes gives its points like any
+completed order, and a new loyalty tier is told to the customer.
 `manage.py reconcile_acs_order_status` replays ACS's final states through the
 same rule: it lists the parcels an order no longer follows and leaves their
 orders alone.

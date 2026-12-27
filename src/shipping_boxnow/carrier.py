@@ -37,6 +37,7 @@ from shipping.exceptions import ShippingParcelTooLargeError
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
+    CollectedCash,
     OrderShipmentField,
     PickupPointInAnotherCountry,
     PickupPointSizeUnknown,
@@ -310,8 +311,10 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def unbooked_collections(self) -> QuerySet[BoxNowShipment]:
         return BoxNowTracking.unbooked_collections()
 
-    def book_collection(self, shipment: Any) -> None:
-        BoxNowTracking._record_collection(shipment)
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        return BoxNowTracking.collected_cash(
+            shipment, parcel_id=shipment.parcel_id
+        )
 
     def awaits_voucher(self, shipment: Any) -> bool:
         return (

@@ -24,6 +24,7 @@ from shipping.interfaces import (
     AdminPage,
     AdminPages,
     AttentionRow,
+    CollectedCash,
     OrderShipmentField,
     PickupPointInAnotherCountry,
     PickupPointUnknown,
@@ -273,12 +274,8 @@ class AcsCarrier(ShippingCarrierInterface):
     def unbooked_collections(self) -> QuerySet[AcsShipment]:
         return AcsCod.unbooked_collections()
 
-    def book_collection(self, shipment: Any) -> None:
-        AcsCod._record_collection(
-            shipment,
-            voucher_no=shipment.voucher_no,
-            silent_for_customer=True,
-        )
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        return AcsCod.collected_cash(shipment, voucher_no=shipment.voucher_no)
 
     def awaits_voucher(self, shipment: Any) -> bool:
         return (

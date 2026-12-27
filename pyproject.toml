@@ -536,6 +536,17 @@ include = [
     "tests/unit/devtools/**",
     "tests/unit/ga4_mp/**",
     "tests/unit/google_ads_dm/**",
+    "tests/unit/indexnow/**",
+    "tests/unit/meili/**",
+    "tests/unit/notification/**",
+    "tests/unit/page_config/**",
+    "tests/unit/pay_way/**",
+    "tests/unit/product/**",
+    "tests/unit/recommendation/**",
+    "tests/unit/search/**",
+    "tests/unit/tag/**",
+    "tests/unit/user/**",
+    "tests/unit/videos/**",
 ]
 
 [tool.ty.overrides.rules]

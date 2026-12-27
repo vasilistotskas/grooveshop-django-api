@@ -303,9 +303,10 @@ class PayWayAdminTestCase(TestCase):
             "icon.png", b"fake_image_data", content_type="image/png"
         )
         self.payway.save()
+        payway = PayWay.objects.get(pk=self.payway.pk)
 
-        image = self.admin.name_display(self.payway)[3]
-        self.assertEqual(image["path"], self.payway.icon.url)
+        image = self.admin.name_display(payway)[3]
+        self.assertEqual(image["path"], payway.icon.url)
         self.assertTrue(image["as_background"])
 
     def test_sort_order_display_without_a_position(self):

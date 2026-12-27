@@ -84,6 +84,7 @@ def test_renaming_a_category_reindexes_its_products(
     category = ProductCategoryFactory()
     ProductFactory(category=category)
     translation = category.translations.first()
+    assert translation is not None
 
     with (
         online(),
@@ -102,6 +103,7 @@ def test_editing_a_category_description_does_not_reindex(
 ):
     category = ProductCategoryFactory()
     translation = category.translations.first()
+    assert translation is not None
 
     with (
         online(),
@@ -120,6 +122,7 @@ def test_renaming_an_attribute_reindexes_its_products(
 ):
     attribute = AttributeFactory()
     translation = attribute.translations.first()
+    assert translation is not None
 
     with (
         online(),
@@ -138,6 +141,7 @@ def test_renaming_an_attribute_value_reindexes_its_products(
 ):
     value = AttributeValueFactory()
     translation = value.translations.first()
+    assert translation is not None
 
     with (
         online(),

@@ -224,7 +224,9 @@ class TestBlogCategory:
         assert queued() == {old, new}
 
         PendingUrl.objects.all().delete()
-        category.translations.first().save()
+        translation = category.translations.first()
+        assert translation is not None
+        translation.save()
         assert queued() == {new}
 
         PendingUrl.objects.all().delete()

@@ -170,6 +170,7 @@ class TestMeiliSerialize:
         translation = ProductFactory(
             num_images=0, num_reviews=0
         ).translations.first()
+        assert translation is not None
 
         def _attribute_error(obj):
             raise AttributeError("no category")
@@ -219,6 +220,7 @@ class TestMeiliSerialize:
         translation = ProductFactory(
             num_images=0, num_reviews=0
         ).translations.first()
+        assert translation is not None
 
         with patch.object(
             ProductTranslation.MeiliMeta,
@@ -234,6 +236,7 @@ class TestMeiliSerialize:
         translation = ProductFactory(
             num_images=0, num_reviews=0
         ).translations.first()
+        assert translation is not None
 
         with (
             patch.object(

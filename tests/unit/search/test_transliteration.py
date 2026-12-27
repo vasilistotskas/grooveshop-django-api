@@ -161,7 +161,9 @@ class TestGreeklishVariants:
     def test_bag_contains_all_common_conventions(
         self, greek, expected_variants
     ):
-        bag = set(greeklish_variants(greek).split())
+        variants = greeklish_variants(greek)
+        assert variants is not None
+        bag = set(variants.split())
         for variant in expected_variants:
             assert variant in bag
 

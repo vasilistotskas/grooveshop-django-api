@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core import mail
+from django.core.mail import EmailMultiAlternatives
 
 from product.factories.product import ProductFactory
 from product.tasks import check_low_stock_products
@@ -42,7 +43,9 @@ class TestLowStockAlertEmailContext:
         result = check_low_stock_products()
 
         assert result["alerted"] == 1
-        [(html, _mimetype)] = mail.outbox[0].alternatives
+        sent = mail.outbox[0]
+        assert isinstance(sent, EmailMultiAlternatives)
+        [(html, _mimetype)] = sent.alternatives
         assert LOGO in html
 
     def test_falls_back_without_tenant_logo(self):
@@ -52,5 +55,7 @@ class TestLowStockAlertEmailContext:
         # No tenant is bound in this test — that context counts as PLATFORM
         # (see build_email_context._is_platform_tenant), so the platform
         # logo is used. Only an unbranded NON-platform tenant gets "".
-        [(html, _mimetype)] = mail.outbox[0].alternatives
+        sent = mail.outbox[0]
+        assert isinstance(sent, EmailMultiAlternatives)
+        [(html, _mimetype)] = sent.alternatives
         assert "/static/logo-dark.svg" in html

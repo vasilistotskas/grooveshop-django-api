@@ -166,9 +166,10 @@ class TestTaggedItemManagerEdgeCases(TestCase):
         )
 
     def test_get_tags_for_with_different_model_types(self):
+        product1 = getattr(self, "product1", None)
         product_items = TaggedItem.objects.get_tags_for(
             ProductFactory._meta.model,
-            self.product1.id if hasattr(self, "product1") else 1,
+            product1.id if product1 is not None else 1,
         )
 
         self.assertGreaterEqual(product_items.count(), 0)

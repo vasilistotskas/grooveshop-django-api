@@ -3,6 +3,7 @@ saved text has its own looked up."""
 
 from __future__ import annotations
 
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -167,7 +168,7 @@ def test_what_a_video_stands_in_has_cached_pages_to_purge():
         assert surfaces_invalidated_by(model), model._meta.label
 
 
-def _subclasses(cls) -> set[type]:
+def _subclasses[T](cls: type[T]) -> set[type[T]]:
     return {
         found
         for child in cls.__subclasses__()
@@ -175,7 +176,7 @@ def _subclasses(cls) -> set[type]:
     }
 
 
-def _rich_texts_served(serializer: type) -> set[str]:
+def _rich_texts_served(serializer: type[serializers.Serializer]) -> set[str]:
     field = serializer._declared_fields.get("translations")
     shared = getattr(field, "shared_model", None)
     if shared is None:
@@ -210,11 +211,13 @@ def test_every_answer_that_carries_a_rich_text_lists_its_videos():
         if not issubclass(serializer, EmbeddedVideosMixin)
         or (
             issubclass(serializer, serializers.ModelSerializer)
-            and "embedded_videos" not in serializer.Meta.fields
+            and "embedded_videos" not in cast(Any, serializer).Meta.fields
         )
     } == LISTED_BY_THE_ANSWER_AROUND_IT
     assert {
-        serializer._declared_fields["translations"].shared_model._meta.label
+        cast(
+            Any, serializer._declared_fields["translations"]
+        ).shared_model._meta.label
         for serializer in carrying
     } == {
         "blog.BlogAuthor",

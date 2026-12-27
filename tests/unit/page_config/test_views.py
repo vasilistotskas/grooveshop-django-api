@@ -1,5 +1,4 @@
-from django.test import TestCase
-from rest_framework.test import APIClient
+from rest_framework.test import APITestCase
 
 from page_config.models import (
     ContentPage,
@@ -18,9 +17,8 @@ def _make_content_page(slug, title, *, is_published, body="<p>Body</p>"):
     return page
 
 
-class TestContentPageViewSet(TestCase):
+class TestContentPageViewSet(APITestCase):
     def setUp(self):
-        self.client = APIClient()
         self.published = _make_content_page(
             "terms", "Όροι Χρήσης", is_published=True
         )
@@ -62,7 +60,7 @@ class TestContentPageViewSet(TestCase):
     def test_list_returns_only_published_for_anonymous(self):
         response = self.client.get("/api/v1/content-page")
         assert response.status_code == 200
-        slugs = [item["slug"] for item in response.data["results"]]
+        slugs = [item["slug"] for item in response.json()["results"]]
         assert "terms" in slugs
         assert "privacy" not in slugs
 
@@ -170,7 +168,7 @@ class TestContentPageViewSet(TestCase):
         self.client.force_authenticate(user=staff)
         response = self.client.get("/api/v1/content-page")
         assert response.status_code == 200
-        slugs = [item["slug"] for item in response.data["results"]]
+        slugs = [item["slug"] for item in response.json()["results"]]
         assert "privacy" in slugs
 
     def test_staff_can_retrieve_unpublished_by_slug(self):

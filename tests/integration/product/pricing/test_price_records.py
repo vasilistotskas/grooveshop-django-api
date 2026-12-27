@@ -855,11 +855,41 @@ class TestTheMomentOfARun:
         ] == moments
         assert moments[0] < moments[1]
 
-    def test_what_a_later_clock_recorded_ends_no_sooner_than_it_began(
+    def test_a_price_recorded_by_a_clock_ahead_counts(
+        self, clock, vat, category
+    ):
+        """A run on another server recorded the promotion's price, and a save
+        by a clock 20 ms behind it adds a markdown. Everybody could pay less
+        than both leave, so there is no earlier price to name."""
+        product = make_product(vat, category)
+        clock.advance(days=60)
+        running = promotion(benefit_value=Decimal(40))
+        running.products.set([product])
+        clock.now += timedelta(milliseconds=20)
+        service.sync_product_prices([product.pk])
+        clock.now -= timedelta(milliseconds=20)
+        running.is_active = False
+        running.save()
+
+        product = reload(product)
+        product.discount_percent = Decimal(10)
+        product.save(update_fields=["discount_percent"])
+
+        lengths = [
+            (spell.price.amount, spell.valid_from, spell.valid_to)
+            for spell in spells_of(product)
+        ]
+        assert lengths[1][0] == Decimal("74.40")
+        assert all(end is None or begin < end for _p, begin, end in lengths)
+        assert reload(product).effective_price == Decimal("111.60")
+        assert reload(product).prior_price is None
+
+    def test_what_a_later_clock_recorded_ends_after_it_began(
         self, clock, vat, category
     ):
         """Of the page's price and of an offer, each product by its own."""
         ahead, behind = (make_product(vat, category) for _ in range(2))
+        clock.advance(minutes=1)
         began = clock.now + timedelta(minutes=2)
         ProductPriceSpell.objects.filter(product=ahead).update(valid_from=began)
         ProductOfferSpell.objects.create(
@@ -871,6 +901,7 @@ class TestTheMomentOfARun:
         service.sync_product_prices(ids)
 
         [first, second] = spells_of(ahead)
-        assert first.valid_to == second.valid_from == began
-        assert ahead.offer_spells.get().valid_to == began
+        ended = began + timedelta.resolution
+        assert first.valid_to == second.valid_from == ended
+        assert ahead.offer_spells.get().valid_to == ended
         assert spells_of(behind)[-1].valid_from == clock.now

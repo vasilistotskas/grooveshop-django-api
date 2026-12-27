@@ -119,26 +119,22 @@ class _History:
     episode: ReductionEpisode | None = None
 
     def not_before(self, now: datetime) -> datetime:
-        """*now*, or the start of the last spell: another server may have
-        recorded it by a clock a little ahead, or a run while this one waited
-        for the row. No spell ends before it began."""
-        return max(
-            [
-                now,
-                *(
-                    record.spells[-1].valid_from
-                    for record in (self.prices, self.offers)
-                    if record.spells
-                ),
-            ]
+        """*now*, or the moment after the last change of either record when
+        that is not in the past: the plan before this one made it, another
+        server by a clock a little ahead, or a run while this one waited for
+        the row. So no spell ends as it begins, and each price that was
+        offered comes before what replaced it."""
+        changed = max(
+            (
+                record.spells[-1].valid_to or record.spells[-1].valid_from
+                for record in (self.prices, self.offers)
+                if record.spells
+            ),
+            default=None,
         )
-
-    @property
-    def moved(self) -> bool:
-        return any(
-            record.begun or record.ended_at
-            for record in (self.prices, self.offers)
-        )
+        if changed is None or changed < now:
+            return now
+        return changed + timedelta.resolution
 
 
 @dataclass(slots=True)
@@ -396,9 +392,7 @@ def _plan_change(
     begun or ended, counts for the reduction the save starts or deepens.
     """
     if stored.is_offered:
-        now = _plan(stored, history, promotions, now).now
-        if history.moved:
-            now += timedelta.resolution
+        _plan(stored, history, promotions, now)
     return _plan(product, history, promotions, now)
 
 

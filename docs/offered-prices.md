@@ -197,6 +197,9 @@ not.
 minutes after it starts or ends, and a cart does not wait for that. So a save first
 brings both records up to what everybody could pay until that moment, as a run would
 have, and its own change follows a microsecond later (`service.py: plan_for_save`).
+So does whatever comes at the moment of the last change, or before it by a clock a
+little behind (`_History.not_before`): no price anybody could pay is a row that ends
+as it begins, which nothing would count.
 A markdown saved in those minutes counts a promotion that began in them, automatic
 or with a code, and goes deeper as a new reduction when one ended in them. The
 preview of a catalogue file plans the same two steps (`preview_plans`), so it says

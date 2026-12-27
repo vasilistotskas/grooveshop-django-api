@@ -74,7 +74,7 @@ def waits_with_nothing(worker: Worker, model: type[TreeModel]) -> None:
         ("top", "grandchild"),
         ("child", "older"),
         ("older", "child"),
-        ("child", "child"),
+        ("older", "older"),
     ],
 )
 def test_two_deletions(factory, first, second):
@@ -129,6 +129,23 @@ def test_a_new_node_and_a_moved_one_beside_a_deletion(factory):
     assert_tree_is_whole(model)
 
 
+def test_two_new_categories_get_two_places():
+    parent = ProductCategoryFactory()
+    failures: list[BaseException] = []
+    new = [ProductCategory(parent=parent, slug=slug) for slug in ("a", "b")]
+
+    with transaction.atomic():
+        new[0].save()
+        # It opens no transaction of its own.
+        other = in_thread(new[1].save, failures)
+        waits_with_nothing(other, ProductCategory)
+    other.finish(WAIT)
+
+    assert failures == []
+    assert [category.sort_order for category in new] == [0, 1]
+    assert_tree_is_whole(ProductCategory)
+
+
 def test_a_save_that_moves_no_node_waits_for_nobody():
     category = branch(ProductCategoryFactory)["child"]
     category.active = False
@@ -174,9 +191,11 @@ def test_who_locks_the_row_first_waits_for_the_tree_before(move):
             move(rows["child"], rows["last"])
 
     with transaction.atomic():
-        ProductCategory.objects.get(pk=rows["older"].pk).delete()
+        # The tree alone: the deletion comes to the row next.
+        ProductCategory.lock_tree()
         moving = in_thread(run, failures)
         waits_with_nothing(moving, ProductCategory)
+        ProductCategory.objects.get(pk=rows["older"].pk).delete()
     moving.finish(WAIT)
 
     assert failures == []

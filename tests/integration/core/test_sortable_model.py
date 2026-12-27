@@ -197,10 +197,11 @@ class TestANewRow:
             new.save()
 
         assert new.sort_order == 8
-        assert [query["sql"].split()[0] for query in queries] == [
-            "SELECT",
-            "INSERT",
-        ]
+        assert [
+            query["sql"].split()[0]
+            for query in queries
+            if "SAVEPOINT" not in query["sql"]
+        ] == ["SELECT", "INSERT"]
 
     def test_keeps_a_place_it_is_given(self):
         assert CountryFactory(num_regions=0, sort_order=42).sort_order == 42

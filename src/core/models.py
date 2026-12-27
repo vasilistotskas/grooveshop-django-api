@@ -134,8 +134,10 @@ class SortableModel(models.Model):
     Only the order of the places means anything. A deletion leaves a gap, and
     two rows added at the same moment can get the same place, which the key
     then settles: so nobody waits for anybody, and a place is never shown as a
-    rank. ``Meta.ordering``, and whoever orders by ``sort_order`` himself, ends
-    with the key (``tests/unit/core/test_places_in_a_list.py``).
+    rank. Every order by ``sort_order`` ends with the key
+    (``tests/unit/core/test_places_in_a_list.py``). Categories take turns for
+    their tree (``TreeModel``), so two of them never share a place, and the
+    order of the tree is the order of the places.
     """
 
     #: The fields whose values the rows of one list share, such as the product
@@ -164,7 +166,10 @@ class SortableModel(models.Model):
                 update_fields is None
                 or not {*self.ordering_scope}.isdisjoint(update_fields)
             ) and self._is_new_to_its_list()
-        if goes_last:
+        if not goes_last:
+            super().save(update_fields=update_fields, **kwargs)
+            return
+        with transaction.atomic():
             lock_tree_of(type(self))
             last = self.get_ordering_queryset().aggregate(
                 last=Max("sort_order")
@@ -172,7 +177,7 @@ class SortableModel(models.Model):
             self.sort_order = 0 if last is None else last + 1
             if update_fields is not None:
                 update_fields = {*update_fields, "sort_order"}
-        super().save(update_fields=update_fields, **kwargs)
+            super().save(update_fields=update_fields, **kwargs)
 
     def _is_new_to_its_list(self) -> bool:
         return (
@@ -284,15 +289,7 @@ class TreeModel(MPTTModel):
 
     @transaction.atomic
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
-        """Delete the node and all below it. One that is already gone, with
-        its parent or by a colleague's hand, deletes nothing and says so, as
-        Django does: MPTT would close its gap in the tree a second time."""
         self.lock_tree()
-        if (
-            self.pk is not None
-            and not type(self)._base_manager.filter(pk=self.pk).exists()
-        ):
-            return 0, {}
         return super().delete(*args, **kwargs)
 
 

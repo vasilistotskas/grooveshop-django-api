@@ -13,6 +13,7 @@ from django.utils.translation import gettext
 
 from order.accounting.credit_allocation import records, reversals, room
 from order.accounting.credit_allocation.pieces import Piece, pieces_of
+from order.closed_unpaid import had_closed_unpaid
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.models import (
     ChargebackDecision,
@@ -291,6 +292,9 @@ def allocate_order(order: Order) -> int:
                 exclude=owing.exclude,
                 claims_hold=False,
             )
+        elif had_closed_unpaid(order, owing.moment):
+            # The close credits the whole receipt.
+            excess = max_excess = owing.amount
         if not allocate_source(
             order,
             owing.amount,

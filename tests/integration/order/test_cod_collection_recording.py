@@ -59,9 +59,7 @@ class TestAcsCodReconcile:
         shipment = self._shipment()
 
         with patch.object(OrderLifecycleService, "maybe_advance_to_completed"):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         [row] = shipment.order.payment_transactions.all()
         assert row.kind == COLLECTION
@@ -77,14 +75,9 @@ class TestAcsCodReconcile:
         shipment = self._shipment()
 
         with patch.object(OrderLifecycleService, "maybe_advance_to_completed"):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
-            # The order is paid now, so the reconcile stops there; and had
-            # it not, the ledger key would absorb the repeat.
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
+            # The ledger holds this collection now, so nothing more is booked.
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         assert shipment.order.payment_transactions.count() == 1
 
@@ -103,7 +96,7 @@ class TestBoxNowDelivery:
             amount_to_be_collected=_eur("31.90"),
         )
 
-        BoxNowTracking._mark_cod_order_paid_on_delivery(shipment)
+        BoxNowTracking._record_collection(shipment)
 
         [row] = order.payment_transactions.all()
         assert row.kind == COLLECTION
@@ -164,9 +157,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
             patch("order.signals.order_paid.send") as order_paid,
             pytest.raises(DatabaseError),
         ):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         order = self._saved(shipment.order)
         assert order.payment_status == PaymentStatus.PENDING
@@ -189,14 +180,10 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
             ),
             pytest.raises(DatabaseError),
         ):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         with patch.object(OrderLifecycleService, "maybe_advance_to_completed"):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         order = self._saved(shipment.order)
         assert order.payment_status == PaymentStatus.COMPLETED
@@ -215,7 +202,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
             patch("order.signals.order_paid.send") as order_paid,
             pytest.raises(DatabaseError),
         ):
-            BoxNowTracking._mark_cod_order_paid_on_delivery(shipment)
+            BoxNowTracking._record_collection(shipment)
 
         order = self._saved(shipment.order)
         assert order.payment_status == PaymentStatus.PENDING
@@ -239,9 +226,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
                 OrderLifecycleService, "maybe_advance_to_completed"
             ) as advance,
         ):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         assert not shipment.order.payment_transactions.exists()
         order_paid.assert_not_called()
@@ -255,7 +240,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
         assert shipment.order.payment_status == PaymentStatus.PENDING
 
         with patch("order.signals.order_paid.send") as order_paid:
-            BoxNowTracking._mark_cod_order_paid_on_delivery(shipment)
+            BoxNowTracking._record_collection(shipment)
 
         assert not shipment.order.payment_transactions.exists()
         order_paid.assert_not_called()
@@ -269,9 +254,7 @@ class TestTheStatusAndTheLedgerRowAreOneStep:
                 OrderLifecycleService, "maybe_advance_to_completed"
             ) as advance,
         ):
-            AcsCod._mark_cod_order_paid_if_pending(
-                shipment, voucher_no=shipment.voucher_no
-            )
+            AcsCod._record_collection(shipment, voucher_no=shipment.voucher_no)
 
         order_paid.assert_called_once()
         advance.assert_called_once()

@@ -3,6 +3,88 @@
 
 
 
+## v3.381.3 (2026-12-27)
+
+### Bug fixes
+
+* fix(shipping): a replaced parcel no longer moves its order, and its collected cash is booked (#1481)
+
+Closes #1479
+
+What's new: whats-new/order-follows-its-parcel.yaml
+
+Staff can write another parcel's number (B) on an order whose voucher (A) its courier cancels no more. A went on moving the order: it came back, the order became RETURNED and its cash on delivery payment CANCELED, while B was on its way. Nothing takes an order back from RETURNED.
+
+## The rule
+
+`shipping/parcel_reports.py` is now the one path on which both couriers move an order (each had its own copy). A report moves the order only while the order follows that parcel (`shipping/followed_parcel.py`): its number is one of the shipment's, or it has none to follow. Otherwise it stays on the shipment, with a note on the order, once for each outcome, and the customer hears nothing of it.
+
+The table of cases was written first: `docs/order/replaced-parcel.md`. Each of its rows is a test that names it.
+
+- **A is followed to its end.** ACS's poll left finished orders alone, so A's end was never read once staff had pressed "Delivered". It now goes on asking about a parcel its order does not follow, until it ends or ACS has said nothing new for 60 days, neither an event nor a change of its summary. The tests go through the real batch of each courier.
+- **A's number written again** (row 20): its courier has nothing more to say, so its last report is applied then, by the same path. A small task does it after the save's commit.
+- **The myDATA return receipt** is about the movement of A's goods, so A's courier alone decides it. That the order was delivered or returned is said of B, also when B has a shipment of the store's other courier: the dashboard's list and the issuer go by the same rule.
+
+## What the first parcel's cash means
+
+The customer paid, whichever parcel the money came with.
+
+- **The order was waiting for it:** it is paid, with a ledger row under A's number, and the note says that B must collect nothing.
+- **The order had closed unpaid** (the customer gets A after all and refuses B; ACS pays A's cash out days later): until now this money was dropped in silence. It is booked and owed back, like a late online payment: the same staff email, and the same list, now called "Closed orders to refund". The close credited the whole receipt, so the refund owes no credit of its own, and neither does a gift card given back with it. Before, that refund was refused for lack of room on the receipt.
+- **Another parcel's cash had paid it:** a second ledger row, which raises the existing overcharge alert.
+- **BOX NOW's delivery is the proof of its cash**, so it counts also when staff had pressed "Delivered" first. Until now that order stayed unpaid.
+
+The booking, its note and its alert are one transaction: a collection is booked once, so what follows it could not be made up for.
+
+The question before "Returned" names the parcel its courier delivered, so that a sale the customer kept is not taken back. One delivered after staff were asked stops the change, and the email about late cash says not to refund it when the customer kept the goods.
+
+## Orders already in the older states
+
+**The cash from before the ledger.** Migration `0067` gave the orders a courier had collected cash for before the ledger existed their row under `order-<id>`. A collection is now known by its parcel's number, so the courier's proof of that same cash (ACS's payout of those days read again with `reconcile_acs_cod --days N`, or the command below) would have been booked as a second payment. Migration `0145_collections_named_by_their_parcel` gives each of those rows the number of its own courier's shipment, the key every later row has. No code has to know the old name.
+
+- Data only. The release that serves while it runs never looks a collection up for a paid order, and all of these are paid. Run again it finds nothing.
+- An order with a shipment of each courier takes the number of the courier the row names. With no such shipment, or no number on it, the row stays: no proof can come for it.
+- If the same cash is on the ledger twice already, the unique constraint stops the migration and nothing changes.
+- Refunds point at the row by its id and are not touched.
+
+**The cash that was dropped.** `manage.py book_collected_cash` lists the cash that a courier proved and no ledger holds, for both couriers, and books it with `--apply` by the same path. Each line has the amount and what booking it does: it pays the order, is owed back, or is a second payment.
+
+- It goes order by order. The parcels of an order, their numbers and their proof are read under its locks, so a voucher replaced meanwhile is judged as it is now.
+- The dry run judges all the cash of an order together, by the rule that books it, so its lines are the lines of `--apply`: of two couriers' cash on one waiting order, the first pays it and the second is a second payment.
+- An error leaves its order as it was, is reported at the end and keeps no other order or store from its turn. A parcel that is refused (below) keeps the cash of the order's other parcel from nothing: it is this order's all the same.
+- A parcel of the demo store is not listed, and a second run finds nothing.
+- The customer gets no email or notification about the order; one that it completes gives its loyalty points like any completed order, and a new tier is told to the customer.
+
+**A collection of another order.** The ledger holds a parcel's cash once, for one order. If a courier's proof names a number that is on another order's ledger, the order was marked paid without a row. Now it is refused for every path, also when the other row arrives between the look and the insert: nothing is marked paid, a note on the order names the other one, and an error is logged. ACS's payout waits among those that match no shipment, with their email. "Record COD received outside ACS" says so on the screen. The command fails the run and names it, in the dry run too.
+
+## With it, from the same review
+
+- **"Ship" window:** the number of a voucher past canceling cannot be left empty (nor on the order's form). An answer given while the voucher moved on changes nothing and says so.
+- **Orders list:** finds an order by its ACS voucher, also a replaced one.
+- One set of "not shipped yet" and "no report moves it" statuses, and one step from PENDING to PROCESSING, where each courier had its own.
+
+`manage.py reconcile_acs_order_status` lists the parcels an order no longer follows and leaves their orders alone; it now applies each change under the order's lock.
+
+One data migration (above), one nullable column (`AcsShipment.summary_changed_at`), and `schema.yml` is unchanged by this pull request. Each rule was undone in turn and a test failed.
+
+The docs site's guide: vasilistotskas/grooveshop-docs#347.
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Order tracking now follows the parcel currently associated with the order, while outcomes from replaced parcels are recorded without changing the order’s status.
+  * Staff can see delivered parcel details when reviewing returns and search orders by ACS voucher number.
+  * Courier cash collections can be reviewed and booked, including collections received after an order closes unpaid.
+  * Added guidance on parcel replacements and updated payment and refund documentation.
+
+* **Bug Fixes**
+  * Improved handling of duplicate collections and refunds owed after orders close.
+  * Clarified staff alerts and payment notices for closed orders.
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`efe8766`](https://github.com/vasilistotskas/grooveshop-django-api/commit/efe87663179706bc369508a2129d85b321ab1e40))
+
 ## v3.381.2 (2026-12-27)
 
 ### Performance improvements

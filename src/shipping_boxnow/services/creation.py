@@ -16,6 +16,7 @@ from shipping.exceptions import (
     VoucherNotRequestedError,
 )
 from shipping.locks import lock_with_order
+from shipping.parcel_reports import start_processing
 from shipping.services import DELIVERY_NOTES_MAX_LEN, sanitize_delivery_notes
 from shipping.voucher_requests import (
     drop_parcel_here,
@@ -52,7 +53,6 @@ from shipping_boxnow.services.common import (
     last_error_record,
 )
 from shipping_boxnow.services.parcels import BoxNowParcels, ListedParcel
-from shipping_boxnow.services.tracking import BoxNowTracking
 from tenant import credentials as tenant_credentials
 
 logger = logging.getLogger(__name__)
@@ -686,7 +686,7 @@ class BoxNowShipmentCreation:
                     tracking_number=parcel_id,
                     shipping_carrier="boxnow",
                 )
-                BoxNowTracking._advance_pending_order_to_processing(order)
+                start_processing(order)
 
         if canceled_meanwhile:
             return cls._cancel_parcel_minted_after_cancel(

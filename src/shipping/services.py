@@ -19,9 +19,10 @@ from typing import Any
 
 from django import db
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Case, CharField, Exists, OuterRef, Q, Value, When
 
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
+from shipping.exceptions import ShippingProviderNotFoundError
 from shipping.interfaces import (
     PostalAddress,
     ShippingCarrierInterface,
@@ -60,6 +61,9 @@ def sanitize_delivery_notes(value: object) -> str:
     text = " ".join(str(value).split())
     return text[:DELIVERY_NOTES_MAX_LEN]
 
+
+#: What a carrier says of a parcel whose voucher was canceled.
+CANCELED_OUTCOMES = (ParcelOutcome.NEVER_LEFT, ParcelOutcome.UNCLEAR)
 
 # Between the address line 2 and the customer's note in one notes field.
 DELIVERY_NOTES_SEPARATOR = " | "
@@ -296,47 +300,125 @@ class ShippingService:
         return adapter.holds_the_parcel(shipment)
 
     @classmethod
-    def parcel_outcome(cls, order: Order) -> ParcelOutcome | None:
-        """How a carrier says the order's parcel ended, or ``None`` while
-        none has said. Asked of every registered carrier's shipment of the
-        order that the carrier ever held, as stored, not only the one its
-        provider names now, like :meth:`has_live_voucher`. A canceled
-        shipment speaks for the order only when no other one does: staff may
-        have sent the goods with another carrier since."""
-        outcomes = []
+    def _own_parcels(cls) -> list[tuple[ShippingCarrierInterface, Q]]:
+        """Each carrier, and the orders whose own parcel it holds, as a ``Q``
+        on ``Order``: the parcel the order's receipt declares the movement of.
+
+        That is the parcel of the carrier the order's provider names: the
+        receipt is built from its shipment (:meth:`delivery_address`), and
+        the provider stays while any carrier has a live voucher
+        (``order.edit_rules``), so a parcel sent beside it changes nothing. A
+        parcel of another carrier is the order's own when it is the only one,
+        and a canceled one only while no other stands: staff may have sent the
+        goods with another carrier since. An order has one, or none."""
+        none = Q(pk__in=[])
+        standing: dict[str, Q] = {}
+        canceled: dict[str, Q] = {}
         for adapter in registered_providers():
-            shipment = adapter.shipment_for_order(order)
-            if shipment is None:
+            if (held := adapter.holds_the_parcel_q()) is None:
                 continue
-            stored = type(shipment)._default_manager.get(pk=shipment.pk)
-            if adapter.holds_the_parcel(stored):
-                outcomes.append(adapter.parcel_outcome(stored))
-        canceled = {ParcelOutcome.NEVER_LEFT, ParcelOutcome.UNCLEAR}
-        standing = [o for o in outcomes if o not in canceled] or outcomes
-        return next((o for o in standing if o is not None), None)
+            gone = adapter.parcel_outcome_q(CANCELED_OUTCOMES) or none
+            standing[adapter.code] = held & ~gone
+            canceled[adapter.code] = held & gone
+
+        def own(code: str, among: dict[str, Q]) -> Q:
+            others = [q for other, q in among.items() if other != code]
+            its_provider = Exists(
+                ShippingProvider.objects.filter(
+                    pk=OuterRef("shipping_provider"), code=code
+                )
+            )
+            return among[code] & (
+                Q(its_provider) | ~reduce(operator.or_, others, none)
+            )
+
+        any_stands = reduce(operator.or_, standing.values(), none)
+        return [
+            (
+                get_provider(code),
+                own(code, standing) | (own(code, canceled) & ~any_stands),
+            )
+            for code in standing
+        ]
+
+    @classmethod
+    def _own_parcel_q(
+        cls, rule_of: Callable[[ShippingCarrierInterface], Q | None]
+    ) -> Q:
+        """Orders whose own parcel (:meth:`_own_parcels`) is as its carrier's
+        rule says; none of a carrier with no rule."""
+        return reduce(
+            operator.or_,
+            [
+                its_own & rule
+                for adapter, its_own in cls._own_parcels()
+                if (rule := rule_of(adapter)) is not None
+            ],
+            Q(pk__in=[]),
+        )
+
+    @classmethod
+    def parcel_outcome(cls, order: Order) -> ParcelOutcome | None:
+        """How its carrier says the order's own parcel ended, or ``None``
+        while it has not said: :meth:`parcel_outcome_q` for one order, as
+        stored."""
+        outcome = (
+            type(order)
+            .objects.filter(pk=order.pk)
+            .values_list(
+                Case(
+                    *(
+                        When(cls.parcel_outcome_q(each), then=Value(each.value))
+                        for each in ParcelOutcome
+                    ),
+                    default=None,
+                    output_field=CharField(),
+                )
+            )
+            .get()[0]
+        )
+        return None if outcome is None else ParcelOutcome(outcome)
+
+    @classmethod
+    def delivered_parcels(cls, order: Order) -> list[tuple[str, str]]:
+        """The parcels of *order* their carrier reports delivered: the
+        carrier's name, as the store shows it, and the number."""
+        found = [
+            (adapter.code, adapter.shipment_number(shipment))
+            for adapter, shipment in cls._stored_shipments(order)
+            if adapter.parcel_outcome(shipment) is ParcelOutcome.DELIVERED
+        ]
+        names = dict(
+            ShippingProvider.objects.filter(
+                code__in=[code for code, _number in found]
+            ).values_list("code", "name")
+        )
+        return [(names[code], number) for code, number in found]
 
     @classmethod
     def parcel_outcome_q(cls, *outcomes: ParcelOutcome) -> Q:
-        """Orders a carrier reports one of *outcomes* for, as a ``Q`` on
-        ``Order`` (every carrier's
-        :meth:`ShippingCarrierInterface.parcel_outcome_q` OR-ed); matches
-        none when no carrier reports any."""
-        return cls._any_carrier(lambda a: a.parcel_outcome_q(outcomes))
+        """Orders whose own parcel (:meth:`_own_parcels`) ended in one of
+        *outcomes*, as a ``Q`` on ``Order``."""
+        return cls._own_parcel_q(lambda a: a.parcel_outcome_q(outcomes))
 
     @classmethod
     def parcel_returned_q(cls, since: datetime) -> Q:
-        """Orders whose parcel a carrier reports back at the store, its last
-        event at *since* or later, as a ``Q`` on ``Order`` (every carrier's
-        :meth:`ShippingCarrierInterface.parcel_returned_q` OR-ed)."""
-        return cls._any_carrier(lambda a: a.parcel_returned_q(since))
+        """Orders whose own parcel is reported back at the store, its last
+        event at *since* or later, as a ``Q`` on ``Order``."""
+        return cls._own_parcel_q(lambda a: a.parcel_returned_q(since))
 
     @classmethod
     def parcel_coming_back_q(cls, first: datetime, last: datetime) -> Q:
-        """Orders whose parcel a carrier turned around and does not report
-        back yet, its last event between *first* and *last*, as a ``Q`` on
-        ``Order`` (every carrier's
-        :meth:`ShippingCarrierInterface.parcel_coming_back_q` OR-ed)."""
-        return cls._any_carrier(lambda a: a.parcel_coming_back_q(first, last))
+        """Orders whose own parcel turned around and is not reported back
+        yet, its last event between *first* and *last*, as a ``Q`` on
+        ``Order``."""
+        return cls._own_parcel_q(lambda a: a.parcel_coming_back_q(first, last))
+
+    @classmethod
+    def own_parcel_has_another_number_q(cls) -> Q:
+        """Orders whose number is none of their own parcel's, which nobody
+        canceled, as a ``Q`` on ``Order``."""
+        return cls._own_parcel_q(lambda a: a.holds_another_parcel_q())
 
     @staticmethod
     def _any_carrier(
@@ -397,6 +479,14 @@ class ShippingService:
             found,
             key=lambda each: each.voucher.state is not VoucherState.ISSUED,
         )
+
+    @classmethod
+    def holds_another_parcel_q(cls) -> Q:
+        """Orders for which a carrier holds a parcel that nobody canceled and
+        that does not travel under their number, as a ``Q`` on ``Order``
+        (every carrier's
+        :meth:`ShippingCarrierInterface.holds_another_parcel_q` OR-ed)."""
+        return cls._any_carrier(lambda a: a.holds_another_parcel_q())
 
     @classmethod
     def awaits_voucher(cls, order: Order) -> bool:
@@ -486,20 +576,35 @@ class ShippingService:
             )
         )
 
-    @classmethod
-    def shipment_has_live_voucher(cls, shipment: Any) -> bool:
-        """:meth:`has_live_voucher` for one carrier shipment row, as stored:
-        the row's own carrier answers. ``False`` for a row no registered
-        carrier owns."""
+    @staticmethod
+    def carrier_of(shipment: Any) -> ShippingCarrierInterface:
+        """The registered carrier whose shipment row *shipment* is."""
         for adapter in registered_providers():
             if adapter.shipment_relation is None:
                 continue
             owned = Order._meta.get_field(adapter.shipment_relation)
             if owned.related_model is type(shipment):
-                return adapter.has_live_voucher(
-                    type(shipment)._default_manager.get(pk=shipment.pk)
-                )
-        return False
+                return adapter
+        raise ShippingProviderNotFoundError(type(shipment).__name__)
+
+    @classmethod
+    def parcel_numbers(cls, shipment: Any) -> frozenset[str]:
+        """Every number the parcels of one carrier shipment travel under
+        (:meth:`ShippingCarrierInterface.parcel_numbers`)."""
+        return cls.carrier_of(shipment).parcel_numbers(shipment)
+
+    @classmethod
+    def shipment_outcome(cls, shipment: Any) -> ParcelOutcome | None:
+        """:meth:`parcel_outcome` of one carrier shipment row."""
+        return cls.carrier_of(shipment).parcel_outcome(shipment)
+
+    @classmethod
+    def shipment_has_live_voucher(cls, shipment: Any) -> bool:
+        """:meth:`has_live_voucher` for one carrier shipment row, as stored:
+        the row's own carrier answers."""
+        return cls.carrier_of(shipment).has_live_voucher(
+            type(shipment)._default_manager.get(pk=shipment.pk)
+        )
 
     @classmethod
     def _stored_shipment(cls, order: Order):

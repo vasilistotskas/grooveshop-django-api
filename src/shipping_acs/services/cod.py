@@ -11,6 +11,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
@@ -18,10 +19,13 @@ from djmoney.money import Money
 
 from core.utils.ids import parse_id
 from emails import send
-from order.lifecycle.service import OrderLifecycleService
-from order.payments.offline_settlement import OfflineSettlementService
-from order.signals import order_paid
+from order.payments.offline_settlement import (
+    CashSettlement,
+    OfflineSettlementService,
+)
+from shipping.interfaces import CollectedCash
 from shipping.locks import lock_with_order
+from shipping.parcel_reports import record_collected_cash
 from shipping_acs import client as acs_client
 from shipping_acs.emails import UnattributablePayouts
 from shipping_acs.enum.charge_type import AcsChargeType
@@ -220,9 +224,6 @@ class AcsCod:
                 payment_date.date() if payment_date else cod_payment_date
             )
 
-            if shipment is not None:
-                linked += 1
-
             defaults = {
                 "shipment": shipment,
                 "customer_code": str(row.get("Customer_Code", "") or "")[:32],
@@ -287,7 +288,7 @@ class AcsCod:
                 )
                 continue
 
-            AcsCodPayout.objects.update_or_create(
+            payout, _created = AcsCodPayout.objects.update_or_create(
                 voucher_no=voucher_no,
                 cod_payment_date=payment_date_only,
                 defaults=defaults,
@@ -296,16 +297,22 @@ class AcsCod:
 
             # COD payment confirmation. ACS only returns a payout row
             # once the courier has remitted the cash to us, so reaching
-            # this branch means the customer DID pay on delivery —
-            # safe to mark the order as paid. Idempotent: only flips
-            # PENDING; re-runs of a payout that's already been
-            # reconciled are no-ops.
+            # this branch means the customer DID pay on delivery.
+            # Idempotent: a payout reconciled before is booked already.
             if shipment is not None:
-                cls._mark_cod_order_paid_if_pending(
+                settled = cls._record_collection(
                     shipment,
                     voucher_no=voucher_no,
                     silent_for_customer=silent_for_customer,
                 )
+                if settled is CashSettlement.ANOTHER_ORDERS:
+                    # Money no order was given: it lands in staff review with
+                    # the other payouts no shipment explains.
+                    unmatched += 1
+                    payout.shipment = None
+                    payout.save(update_fields=["shipment", "updated_at"])
+                else:
+                    linked += 1
             else:
                 # ACS remitted money for a voucher that is not ours to
                 # recognise. The row IS persisted (it is real money, and
@@ -495,9 +502,16 @@ class AcsCod:
                     "cod_received_outside_acs_note",
                 ]
             )
-            cls._mark_cod_order_paid_if_pending(
+            settled = cls._record_collection(
                 locked, voucher_no=voucher_no, silent_for_customer=True
             )
+            if settled is CashSettlement.ANOTHER_ORDERS:
+                raise AcsCodSettlementError(
+                    gettext(
+                        "The cash of this voucher is already recorded on "
+                        "another order."
+                    )
+                )
 
         logger.info(
             "ACS COD received outside ACS: order=%s voucher=%s amount=%s "
@@ -563,58 +577,50 @@ class AcsCod:
         return locked
 
     @classmethod
-    def _mark_cod_order_paid_if_pending(
+    def _record_collection(
         cls,
         shipment: AcsShipment,
         *,
         voucher_no: str,
         silent_for_customer: bool = False,
-    ) -> None:
-        """Flip the linked order from PENDING payment to COMPLETED.
+    ) -> CashSettlement:
+        """Book the cash ACS collected with *shipment* on its order
+        (``shipping.parcel_reports.record_collected_cash``).
 
         *voucher_no* is the shipment's voucher, which the caller's evidence
         names (the payout row, or the delivered shipment's own); the
         collection is recorded under it.
-
-        Mirrors what ``Order.mark_as_paid`` does for online payments,
-        but adapted for the COD path where the customer pays the
-        courier in cash on delivery and ACS later remits the amount.
-        Fires ``order_paid`` so the standard signal chain (Meta CAPI
-        Purchase dispatch) runs — ``mark_as_paid`` only persists
-        ``payment_status``; the post_save handler in
-        ``src/order/signals/handlers.py`` only emits ``order_paid`` on a
-        PENDING → PROCESSING status transition with ``is_paid=True``,
-        and COD orders are already at PROCESSING by the time we reach
-        here (status was advanced at voucher-mint time). After the
-        flip, attempts the DELIVERED → COMPLETED auto-advance so
-        accounting matches the lifecycle.
         """
-        order = getattr(shipment, "order", None)
-        if order is None:
-            return
-        # The status flip and the ledger row are one atomic step under the
-        # order lock (``settle_cod_payment``); what follows is only run by
-        # the call that settled it.
-        if not OfflineSettlementService.settle_cod_payment(
-            order,
+        return record_collected_cash(
+            shipment,
+            cls.collected_cash(shipment, voucher_no=voucher_no),
+            silent_for_customer=silent_for_customer,
+        )
+
+    @staticmethod
+    def collected_cash(
+        shipment: AcsShipment, *, voucher_no: str
+    ) -> CollectedCash:
+        """The cash ACS collects with *shipment*, under its *voucher_no*."""
+        return CollectedCash(
             amount=shipment.cod_amount,
             provider=_COD_PAYMENT_METHOD,
             reference=voucher_no,
-        ):
-            return
-        logger.info(
-            "ACS COD reconcile: order=%s payment_status PENDING -> "
-            "COMPLETED (voucher=%s)",
-            order.id,
-            shipment.voucher_no,
         )
-        # Idempotent on the dispatch side: every Purchase reuses the
-        # event_id stored on order.metadata at checkout submit, the
-        # MetaCapiEventLog row is unique on event_id, and _dispatch
-        # short-circuits when an existing row is already SENT. So a
-        # double-fire (e.g. a payout being upserted twice) results in
-        # one Meta event, not two.
-        order_paid.send(sender=type(order), order=order)
-        OrderLifecycleService.maybe_advance_to_completed(
-            order, silent_for_customer=silent_for_customer
+
+    @staticmethod
+    def unbooked_collections() -> QuerySet[AcsShipment]:
+        """The shipments whose cash ACS paid out, or staff recorded as
+        received outside ACS, and that :meth:`_record_collection` would still
+        book."""
+        paid_out = AcsCodPayout.objects.filter(
+            shipment=OuterRef("pk"), voucher_no=OuterRef("voucher_no")
+        )
+        return AcsShipment.objects.real().filter(
+            Q(Exists(paid_out)) | Q(cod_received_outside_acs_at__isnull=False),
+            OfflineSettlementService.is_unbooked_q(
+                _COD_PAYMENT_METHOD, "voucher_no"
+            ),
+            voucher_no__isnull=False,
+            cod_amount__gt=0,
         )

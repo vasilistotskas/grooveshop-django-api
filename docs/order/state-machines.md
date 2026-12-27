@@ -86,10 +86,11 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
   REFUNDED.
 - Auto-transitions wired in code:
   - `PENDING → PROCESSING` on COD voucher mint
-    (`AcsOrderStatus._advance_pending_order_to_processing`,
-    `BoxNowTracking._advance_pending_order_to_processing`).
+    (`shipping.parcel_reports.start_processing`, which both carriers call).
   - `PROCESSING → SHIPPED` from carrier events
-    (`_apply_order_status_transition` in both services).
+    (`shipping.parcel_reports.move_order`, which both carriers call). Every
+    carrier event moves the order only while it follows that parcel
+    ([§5.6](replaced-parcel.md)).
   - `SHIPPED → DELIVERED` from carrier events.
   - `DELIVERED → COMPLETED` for paid orders
     (`OrderLifecycleService.maybe_advance_to_completed`), applied inline by the carrier
@@ -117,7 +118,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     informational line (dry run and `--apply`;
     `AcsOrderStatus.voucher_retired_on_shipped_order`), not as drift.
   - A BoxNow `canceled` parcel event (webhook or poll) **never moves the
-    order** (`BoxNowTracking._apply_order_status_transition`). BoxNow defines it
+    order** (`BoxNowTracking._order_status_for`). BoxNow defines it
     as "Parcel has been canceled by the sender" (Webhook-Based Parcel Tracking
     Guide v1.4.6, p. 2; API Manual v7.2, §6.5.3, p. 49), and the sender is the
     store: the event reports a decision the store already made. The shipment is
@@ -132,7 +133,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     reached its lock.
   - Carrier bridge: when a carrier reports DELIVERED or RETURNED while the
     order is still PENDING/PROCESSING (state jump between polls / missed
-    webhook), `_apply_order_status_transition` walks the missing SHIPPED step
+    webhook), `move_order` walks the missing SHIPPED step
     first. The SHIPPED hop is customer-silent on the RETURNED path
     (`update_order_status(..., silent_for_customer=True)`) — prod orders 179 &
     189 (2026-07) were stuck because the direct PROCESSING → RETURNED was
@@ -148,7 +149,7 @@ No explicit table — flips are direct assignments. Common paths:
 | `PENDING → FAILED` | `PaymentSettlementService.handle_payment_failed` (Stripe `payment_intent.payment_failed`), Viva's 1798; a poll that reads the payment failed or canceled (`PaymentPollService._apply_polled_payment_status`, [§4.1](payments.md)). Recorded only: nobody is emailed or notified |
 | `COMPLETED / PARTIALLY_REFUNDED → PARTIALLY_REFUNDED / REFUNDED` | Every refund path writes a `PaymentTransaction` REFUND row and `LedgerEntries.record_refund` derives the status from the ledger's sums in that one place ([§7.3](payment-ledger.md)): `RefundService.refund_order` (the in-app refund, the staff "Refund" action, a cancel), `handle_stripe_refund_made` ([§4.2](payments.md)) and the Viva reversal webhook (`_handle_reversal_created`, event 1797, [§4.3](payments-viva.md)). (continues under the table) |
 | `PENDING / PROCESSING / FAILED → CANCELED` | `Order.save()` on the `status → CANCELED` **or `RETURNED`** transition (`PAYMENT_CLOSING_STATUSES`, `Order.settle_unpaid_payment`, `src/order/models/order.py`) — one save shared by the service, the admin form and any script, never a second save from the cascade (that re-fires the transition). (continues under the table) |
-| `PENDING → COMPLETED` | `AcsCod._mark_cod_order_paid_if_pending` (COD reconcile) |
+| `PENDING → COMPLETED` | `shipping.parcel_reports.record_collected_cash` (ACS's COD reconcile, BoxNow's delivery). After the order closed unpaid the payment stays CANCELED and the money is owed back ([§5.6](replaced-parcel.md), row 12) |
 | `CANCELED → COMPLETED` on a CANCELED order | `PaymentReviewService.record_payment_after_cancel` — a confirmed Stripe (`handle_payment_succeeded`, `checkout.session.completed`) or Viva (`viva_settlement.handle_payment_created`) charge for an order that is already canceled. (continues under the table) |
 
 **Starting a payment.** A FAILED payment stays FAILED until a new attempt

@@ -6,20 +6,46 @@ confirmed and the cash a courier collected on delivery.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from enum import Enum
+
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
+from order.closed_unpaid import had_closed_unpaid
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
 )
 from pay_way.enum.settlement import PaySettlement
+from shipping.interfaces import CollectedCash
+
+
+class CashSettlement(Enum):
+    """What a courier's proof that it collected cash did to the order
+    (:meth:`OfflineSettlementService.settle_cod_payment`)."""
+
+    #: The order was waiting for this money, and is paid.
+    PAID = "paid"
+    #: The order had closed unpaid: the money is on its ledger, owed back.
+    AFTER_CLOSE = "after_close"
+    #: Another collection had paid it: booked beside it, an overcharge.
+    SECOND = "second"
+    #: Nothing new: this collection is booked, or the order was paid with
+    #: none on its ledger.
+    KNOWN = "known"
+    #: The ledger holds this collection for another order: refused, nothing
+    #: is written.
+    ANOTHER_ORDERS = "another_orders"
 
 
 class OfflineSettlementService:
@@ -120,7 +146,7 @@ class OfflineSettlementService:
     @transaction.atomic
     def settle_cod_payment(
         cls, order: Order, *, amount: Money, provider: str, reference: str
-    ) -> bool:
+    ) -> CashSettlement:
         """Mark a cash-on-delivery order paid and record the collection.
 
         What a courier's COD evidence (ACS payout row, ACS "received
@@ -135,19 +161,104 @@ class OfflineSettlementService:
         The status is read under the lock, not taken from the caller's
         possibly stale *order*, so two callers racing for one order (the
         nightly payout reconcile and the staff action) settle it once.
-        Returns ``True`` only for the call that settled it, and the caller
-        then runs what follows a payment (``order_paid``, the auto-advance
-        to COMPLETED); ``False`` when the order was not PENDING.
+
+        An order that closed unpaid stays closed, its payment too: what
+        closing it undid (its sale in the turnover, a coupon's use) is not
+        redone by money that comes later. The ledger holds the money, which is
+        what a refund acts on. One that another collection paid gets the second
+        row, which raises the overcharge alert. :meth:`cash_settlements` decides
+        which it is.
+
+        A collection the ledger holds for another order is refused: one
+        parcel's cash pays one order.
         """
-        payment_status = (
+        locked = (
             Order.objects.select_for_update()
-            .values_list("payment_status", flat=True)
+            .only("payment_status", "closed_unpaid_at")
             .get(pk=order.pk)
         )
-        if payment_status != PaymentStatus.PENDING:
-            return False
-        LedgerEntries.record_cod_collection(
-            order, amount=amount, provider=provider, reference=reference
+        [settlement] = cls.cash_settlements(
+            locked, [CollectedCash(amount, provider, reference)]
         )
-        LedgerEntries.mark_paid(order, payment_method=provider)
-        return True
+        if settlement is CashSettlement.KNOWN:
+            return settlement
+        # The insert has the last word: another order can take the reference
+        # after it was looked up.
+        if not LedgerEntries.record_cod_collection(
+            order, amount=amount, provider=provider, reference=reference
+        ):
+            return CashSettlement.ANOTHER_ORDERS
+        if settlement is CashSettlement.PAID:
+            LedgerEntries.mark_paid(order, payment_method=provider)
+        return settlement
+
+    @staticmethod
+    def cash_settlements(
+        order: Order, collected: Sequence[CollectedCash]
+    ) -> list[CashSettlement]:
+        """What :meth:`settle_cod_payment` does to *order* with each of
+        *collected*, booked one after the other; nothing is written.
+
+        An order paid with no collection on its ledger (staff recorded the
+        payment by hand, or it was paid online) is left as it is: this may be
+        the very money that paid it. :meth:`is_unbooked_q` is this rule for a
+        list.
+        """
+        waiting = order.payment_status == PaymentStatus.PENDING
+        has_collection = PaymentTransaction.objects.filter(
+            order=order, kind=PaymentTransactionKind.COD_COLLECTION
+        ).exists()
+        settlements = []
+        for cash in collected:
+            is_money = cash.amount.amount > 0
+            owner = OfflineSettlementService.collection_owner(cash)
+            if is_money and owner not in (None, order.pk):
+                settlement = CashSettlement.ANOTHER_ORDERS
+            elif waiting:
+                settlement = CashSettlement.PAID
+                waiting = False
+                has_collection = has_collection or is_money
+            elif not is_money or owner is not None:
+                settlement = CashSettlement.KNOWN
+            elif had_closed_unpaid(order):
+                settlement = CashSettlement.AFTER_CLOSE
+            elif has_collection:
+                settlement = CashSettlement.SECOND
+            else:
+                settlement = CashSettlement.KNOWN
+            settlements.append(settlement)
+        return settlements
+
+    @staticmethod
+    def collection_owner(cash: CollectedCash) -> int | None:
+        """The order whose ledger holds the collection *cash* names."""
+        return (
+            PaymentTransaction.objects.filter(
+                kind=PaymentTransactionKind.COD_COLLECTION,
+                provider=cash.provider,
+                provider_reference=cash.reference,
+            )
+            .values_list("order_id", flat=True)
+            .first()
+        )
+
+    @staticmethod
+    def is_unbooked_q(provider: str, number_field: str) -> Q:
+        """Shipments whose cash, which *provider* collected under the number in
+        their *number_field*, :meth:`settle_cod_payment` would book, as a ``Q``
+        on a carrier's shipment."""
+        collections = PaymentTransaction.objects.filter(
+            order=OuterRef("order"), kind=PaymentTransactionKind.COD_COLLECTION
+        )
+        return ~Q(
+            Exists(
+                collections.filter(
+                    provider=provider,
+                    provider_reference=OuterRef(number_field),
+                )
+            )
+        ) & (
+            Q(order__payment_status=PaymentStatus.PENDING)
+            | Q(order__closed_unpaid_at__isnull=False)
+            | Q(Exists(collections))
+        )

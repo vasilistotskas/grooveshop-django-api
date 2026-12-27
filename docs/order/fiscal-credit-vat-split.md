@@ -167,6 +167,13 @@ on time). The excess is also capped by money: at most what the provider still
 holds (captures less refunds less every dispute, `Overcharge.excess_held`),
 so no refund can pay back more than is left.
 
+**An order that closed unpaid** is credited in full by its settlement credit, so
+nothing given back from then on owes a credit of its own: the ledger's money is
+all excess (`Overcharge.excess_held`), and a gift card's part is taken as such
+(`allocate_order`, `RefundClaimAllocation`). A source from before the close
+(`had_closed_unpaid` at its own cut) keeps what it owed, and the settlement
+takes the rest.
+
 **One cut for every input:** a source owes the same whenever it is decided,
 because everything its decision reads is as it stood at its own cut (the ledger
 up to its row, the goods and reversals before it, the claims made before it),

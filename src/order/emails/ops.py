@@ -19,11 +19,14 @@ from tenant.credentials import tenant_site_name
 
 @dataclass(frozen=True, slots=True)
 class PaymentAfterCancel:
-    """A confirmed payment that arrived for an order already canceled."""
+    """A confirmed payment that arrived for an order already closed: canceled,
+    or returned with its payment never collected."""
 
     order_id: int
     payment_id: str
     payment_method: str
+    #: Cash a courier collected: the customer may have kept the goods.
+    by_courier: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -76,6 +79,7 @@ def _payment_after_cancel(
         "order_id": alert.order_id,
         "payment_id": alert.payment_id,
         "provider": alert.payment_method,
+        "by_courier": alert.by_courier,
     }
 
 
@@ -127,18 +131,22 @@ OPS_TEMPLATE_DIR = "emails/ops"
 staff_email(
     "ops.payment_after_cancel",
     area="ops",
-    title=_("Payment received for a canceled order"),
+    title=_("Payment received for a closed order"),
     description=_(
         "Tells the store's staff that a payment arrived for an order that "
-        "was already canceled, so the customer must be refunded."
+        "had already closed: it goes back to the customer, unless a courier "
+        "collected it and the customer kept the goods."
     ),
     templates=f"{OPS_TEMPLATE_DIR}/payment_after_cancel",
     subject=gettext_noop(
-        "[{site}] Payment received for canceled order {order_id}"
+        "[{site}] Payment received for closed order {order_id}"
     ),
     build_context=_payment_after_cancel,
     sample=lambda env: PaymentAfterCancel(
-        order_id=1234, payment_id="pi_3QxExample", payment_method="stripe"
+        order_id=1234,
+        payment_id="pi_3QxExample",
+        payment_method="stripe",
+        by_courier=False,
     ),
 )
 staff_email(

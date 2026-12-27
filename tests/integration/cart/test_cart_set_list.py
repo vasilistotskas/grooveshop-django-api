@@ -766,8 +766,8 @@ def test_two_lists_at_once_never_mix(monkeypatch):
 
 @pytest.mark.django_db(transaction=True)
 def test_the_answer_is_drawn_when_the_locks_are_gone(monkeypatch):
-    """Drawing a long cart takes longer than writing it, and the products of
-    its new lines are locked against every other shopper's checkout."""
+    """Drawing a long cart takes longer than writing it, and the cart's
+    checkout, its payment's settlement and a merge wait for its row."""
     held: list[bool] = []
     load = CartService.load_for_detail
 

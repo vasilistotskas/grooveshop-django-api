@@ -614,8 +614,9 @@ class CartItemAdmin(BaseModelAdmin):
     )
     def increase_quantity(self, request, queryset):
         with transaction.atomic():
-            Cart.lock_carts_of(queryset)
-            count = queryset.update(quantity=F("quantity") + 1)
+            count = Cart.lock_carts_of(queryset).update(
+                quantity=F("quantity") + 1
+            )
         self.message_user(
             request,
             _("Quantity increased for %(count)d items.") % {"count": count},
@@ -632,9 +633,9 @@ class CartItemAdmin(BaseModelAdmin):
         to 0 is removing it, which is "Remove from cart" and asks for
         ``delete``; STAFF hold ``change`` and no ``delete``."""
         with transaction.atomic():
-            Cart.lock_carts_of(queryset)
-            at_one = queryset.filter(quantity__lte=1).count()
-            decreased = queryset.filter(quantity__gt=1).update(
+            lines = Cart.lock_carts_of(queryset)
+            at_one = lines.filter(quantity__lte=1).count()
+            decreased = lines.filter(quantity__gt=1).update(
                 quantity=F("quantity") - 1
             )
         if decreased:

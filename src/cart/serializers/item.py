@@ -29,10 +29,10 @@ def first_touch(
     )
 
 
-# A comment, for a docstring becomes the API description of what mixes it in.
+# A comment, for a docstring becomes the API description of what extends it.
 # The bounds of a line's ``quantity`` (``cart.limits``): an add's are of the
 # units it adds, a change's of the line it changes.
-class LineQuantityMixin(serializers.ModelSerializer[CartItem]):
+class CartItemWriteSerializer(serializers.ModelSerializer[CartItem]):
     def validate_quantity(self, value: int) -> int:
         held = self.instance.quantity if self.instance else 0
         if refused := quantity_refusal(value, held=held):
@@ -138,7 +138,7 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
         )
 
 
-class CartItemCreateSerializer(LineQuantityMixin):
+class CartItemCreateSerializer(CartItemWriteSerializer):
     # The storefront's first-touch capture, the same shape and rules as
     # on order create. Read by ``CartAttributionService.capture`` only
     # when this add takes the cart from no lines to some. Absent means
@@ -172,7 +172,7 @@ class CartItemCreateSerializer(LineQuantityMixin):
         )
 
 
-class CartItemUpdateSerializer(LineQuantityMixin):
+class CartItemUpdateSerializer(CartItemWriteSerializer):
     def update(self, instance: CartItem, validated_data: dict) -> CartItem:
         return CartLines(self.context["cart"]).change(
             instance,

@@ -171,8 +171,7 @@ class CartLines:
         so rather than report a product removed that is still there.
         """
         with transaction.atomic():
-            Cart.lock_carts_of(lines)
-            return CartLines._delete(lines)
+            return CartLines._delete(Cart.lock_carts_of(lines))
 
     def replace(
         self, wanted: Sequence[WantedLine], *, touch: ClassifiedAttribution
@@ -190,13 +189,9 @@ class CartLines:
         held lines, though none of them stay: *touch* is recorded before any
         line goes, and only for a list that fills an empty cart.
         """
-        # Locked as well as the cart: the admin's actions on lines write them
-        # without it. In pk order, as a settlement takes them.
         held = {
             line.product_id: line
-            for line in CartItem.objects.select_for_update(of=("self",))
-            .filter(cart=self.cart)
-            .order_by("pk")
+            for line in CartItem.objects.filter(cart=self.cart)
         }
         asking = [
             line.product_id
@@ -235,8 +230,9 @@ class CartLines:
                 line.updated_at = now
                 changed.append(line)
         CartItem.objects.bulk_update(changed, ["quantity", "updated_at"])
-        # In product order: the foreign keys lock their products' rows in the
-        # order of the lines, and a checkout locks the same rows in that order.
+        # In product order: at the commit the foreign keys lock their products'
+        # rows in the order the lines were inserted, and a checkout locks the
+        # same rows in that order.
         added = [
             products[product_id]
             for product_id in sorted(quantities.keys() - held.keys())

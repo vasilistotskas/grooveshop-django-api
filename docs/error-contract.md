@@ -178,6 +178,11 @@ A refusal undoes what the list did, and not what every request of a shopper
 does first: the cart's last activity is noted, and a signed-in shopper's
 request that names a guest cart has joined it to theirs.
 
+The answer is the cart, read after the list is committed, so that nothing that
+takes the cart's row waits for it to be drawn. A merge or a paid order that
+takes the cart in between makes the answer `404` `cart_not_found`, although the
+list was written.
+
 ## Responses a view builds itself
 
 `return Response({...}, status=4xx)` never reaches the handler (DRF only

@@ -384,8 +384,10 @@ class CartItemViewSet(BaseModelViewSet):
                 ],
                 touch=first_touch(request, data),
             )
-        # The locks are gone: other shoppers' checkouts of these products do
-        # not wait for the answer to be drawn.
+        # Drawn after the commit: the cart's checkout, its payment's
+        # settlement and a merge wait for the cart's row, not for this too.
+        # One of the last two can take the cart first, and the written list is
+        # answered 404 (``CartService.load_for_detail``).
         response_serializer = self.get_response_serializer()(
             CartService.load_for_detail(cart),
             context=self.get_serializer_context(),

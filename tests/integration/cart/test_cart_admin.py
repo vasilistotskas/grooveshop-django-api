@@ -27,6 +27,7 @@ from core.utils.numbers import THOUSANDS_OR_WHOLE
 from product.factories import ProductFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.admin_forms import submit_change_page
+from tests.utils.concurrency import in_thread
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.assert_english
@@ -750,3 +751,64 @@ class TestALineIsSavedInTheOrderOfTheOtherWriters:
         ]
         assert len(taken) == 2, taken
         assert f'"cart_cart"."id" IN ({line.cart_id})' in taken[0], taken
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize(
+    ("action", "units"),
+    [
+        ("increase_quantity", 4),
+        ("decrease_quantity", 2),
+        ("remove_from_cart", None),
+        ("delete_selected", None),
+    ],
+)
+def test_staff_write_only_the_lines_their_selection_named(action, units):
+    """ "Select all" names lines by a query, not by ids. One that joins them
+    once the carts are locked is in a cart that is not: it is left alone."""
+    product = ProductFactory()
+    named, other = (
+        CartFactory(user=UserAccountFactory(), num_cart_items=0),
+        CartFactory(user=UserAccountFactory(), num_cart_items=0),
+    )
+    line = CartItemFactory(cart=named, product=product, quantity=3)
+    locked: list[str] = []
+    added: list[int] = []
+    failures: list[BaseException] = []
+
+    def add() -> None:
+        item = CartItem.objects.create(cart=other, product=product, quantity=3)
+        added.append(item.pk)
+
+    def add_once_the_locks_are_checked(execute, sql, params, many, context):
+        # The savepoint the carts were locked under is kept once no line has
+        # moved (``Cart.lock_carts_of``).
+        if locked and sql.startswith("RELEASE SAVEPOINT") and not added:
+            in_thread(add, failures).finish(timeout=30)
+        if 'FROM "cart_cart"' in sql and " FOR UPDATE" in sql:
+            locked.append(sql)
+        return execute(sql, params, many, context)
+
+    client = Client()
+    client.force_login(
+        UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+    )
+
+    with connection.execute_wrapper(add_once_the_locks_are_checked):
+        response = client.post(
+            reverse("admin:cart_cartitem_changelist"),
+            {
+                "action": action,
+                "_selected_action": [line.pk],
+                "select_across": "1",
+                "post": "yes",
+            },
+        )
+
+    assert response.status_code == 302
+    assert not failures, failures
+    kept = {} if units is None else {line.pk: units}
+    assert dict(CartItem.objects.values_list("pk", "quantity")) == {
+        **kept,
+        added[0]: 3,
+    }

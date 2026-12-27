@@ -659,7 +659,8 @@ class CartService:
         request, same user, same row: the context is reused as-is.
 
         A caller that no longer holds the cart's lock can find it gone, merged
-        or bought meanwhile: refused, as a write to such a cart is.
+        or bought meanwhile: answered 404, as a write to such a cart is, though
+        what the caller wrote before it let the lock go stays written.
         """
         try:
             reloaded = Cart.objects.for_detail().get(pk=cart.pk)

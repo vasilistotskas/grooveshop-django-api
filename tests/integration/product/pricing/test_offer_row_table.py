@@ -36,7 +36,7 @@ from promotion.enum import BenefitType, PromotionTrigger
 from promotion.factories.promotion import PromotionCodeFactory
 from promotion.models import CartPromotionCode, OfferPeriod, Promotion
 from promotion.product_offers import MAX_PRODUCT_OFFERS
-from tests.utils.offer_shop import Shop, a_run_ends_between_the_reads
+from tests.utils.offer_shop import PRICE_TABLES, Shop, a_run_ends_after_reading
 from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
@@ -716,13 +716,32 @@ def test_the_price_is_the_lowest_one_recorded(shop):
     assert price == str(shop.product.offer_spells.get().price.amount)
 
 
-def test_a_run_that_ends_while_a_request_reads_hides_no_price(shop):
+def _beside_a_code_at_half(shop: Shop) -> Promotion:
     promotion = shop.code(20).promotion
     shop.days(5)
-    shop.sells_at_half_for_ten_minutes()
+    shop.half_with_a_code_for_ten_minutes()
+    return promotion
+
+
+def _after_a_page_at_half(shop: Shop) -> Promotion:
+    shop.half_for_ten_minutes()
+    with _no_worker_comes():
+        promotion = shop.code(20).promotion
+    shop.passes(minutes=1)
+    return promotion
+
+
+@pytest.mark.parametrize("table", PRICE_TABLES)
+@pytest.mark.parametrize(
+    "steps", [_beside_a_code_at_half, _after_a_page_at_half]
+)
+def test_a_run_that_ends_while_a_request_reads_hides_no_price(
+    shop, steps, table
+):
+    promotion = steps(shop)
 
     before = _row(shop, promotion)
-    with a_run_ends_between_the_reads():
+    with a_run_ends_after_reading(table):
         meanwhile = _row(shop, promotion)
 
     after = _row(shop, promotion)

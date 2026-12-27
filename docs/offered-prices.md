@@ -170,7 +170,8 @@ be announced: the row says the price alone.
 `validUntil` is until when a copy of the row may be shown: the first end among the
 promotions it rests on, the offer itself and those the cart gets with it or in its place.
 One of them can be in the page's price and have no row ("10% off everything", beside the
-code), so `endsAt`, the offer's own end, does not say it. The purges below tell the rest.
+code), so `endsAt`, the offer's own end, does not say it. It covers an end alone: a better
+offer that starts reaches an open page at its next read.
 
 `/offers`, a newsletter and the checkout's list announce an offer in general and say no
 price: the notice, 2.2, asks for the earlier price of each product "at the point of
@@ -308,9 +309,9 @@ one is worked out with what no run has recorded yet. The row is purged by what c
 it: a promotion's save, window or limit (`promotions`), the product's save (`products`)
 and the category tree, which says what an offer on a category covers (`categories`).
 
-**A reader that locks no product reads the periods before the records**
-(`lowest_offer_now`, `preview_plans`). What a run that ends in between recorded is then in
-the records; the other way round it would be in neither.
+**A reader that locks no product reads the periods first, then both records in one
+statement** (`lowest_offer_now`, `preview_plans`; `_stored_spells`). A run writes both in one
+transaction, so what one that ends in between recorded is in what is read, whole.
 
 **Which products a promotion touches is read by index**
 (`promotion.offers.scope_product_ids`): the ones it names through its own table
@@ -348,9 +349,9 @@ the next under a new token and queues it, so other tasks get their turn between 
 - the sweep only asks for a run, so its cursor moves at once and the next sweep
   asks for nothing more.
 
-**The index is told only of what moved.** A code published, withdrawn, or used up (its
-own limit or its promotion's in total), or whose window opens or closes changes no page: its products have a price to record,
-and only those whose page shows another one are reindexed. An automatic promotion
+**The index is told only of what moved.** A code that begins, ends or is used up
+changes no page: its products have a price to record, and only those whose page shows
+another one are reindexed. An automatic promotion
 also decides whether a product is on offer, so its products are reindexed, moved or
 not.
 

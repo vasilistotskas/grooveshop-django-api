@@ -34,6 +34,7 @@ from decimal import Decimal
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import BooleanField, DateTimeField, QuerySet, Value
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -239,34 +240,60 @@ def _as_saved(
     return saved
 
 
+#: What both records say of a spell, by the names ``_stored_spells`` reads.
+_SPELL = ("id", "product_id", "price", "valid_from", "valid_to")
+
+
+def _stored_spells(product_ids: Collection[int]) -> QuerySet:
+    """Both records of the products, each spell with the name of its record:
+    ``_SPELL``, then what only one of them says (``on_sale``,
+    ``began_after``).
+
+    One statement, so one snapshot: a run writes both in one transaction, and
+    who reads them without the products' locks (``lowest_offer_now``,
+    ``preview_plans``) would find the page's prices from before it beside the
+    offers from after it."""
+    of_them = {"product_id__in": product_ids}
+    # Without the models' own order: the two are sorted together.
+    prices = (
+        ProductPriceSpell.objects.filter(**of_them)
+        .order_by()
+        .values_list(
+            Value("prices"),
+            *_SPELL,
+            "on_sale",
+            Value(None, output_field=DateTimeField()),
+        )
+    )
+    offers = (
+        ProductOfferSpell.objects.filter(**of_them)
+        .order_by()
+        .values_list(
+            Value("offers"),
+            *_SPELL,
+            Value(None, output_field=BooleanField()),
+            "began_after",
+        )
+    )
+    # A spell opened and closed at one moment sorts before the open one.
+    return prices.union(offers, all=True).order_by(
+        "product_id", "valid_from", "id"
+    )
+
+
 def _load_histories(products: Collection[Product]) -> dict[int, _History]:
     """Of each of *products*, with the reduction its columns hold."""
     histories = {product.pk: _History() for product in products}
     if not histories:
         return histories
-    # A spell opened and closed at one moment sorts before the open one.
-    order = ("product_id", "valid_from", "id")
-    for pk, product_id, *spell in (
-        ProductPriceSpell.objects.filter(product_id__in=histories)
-        .order_by(*order)
-        .values_list(
-            "id", "product_id", "price", "valid_from", "valid_to", "on_sale"
-        )
+    for record, pk, product_id, *spell, on_sale, began_after in _stored_spells(
+        histories
     ):
-        _add_stored(histories[product_id].prices, PriceSpell(*spell), pk)
-    for pk, product_id, *spell in (
-        ProductOfferSpell.objects.filter(product_id__in=histories)
-        .order_by(*order)
-        .values_list(
-            "id",
-            "product_id",
-            "price",
-            "valid_from",
-            "valid_to",
-            "began_after",
-        )
-    ):
-        _add_stored(histories[product_id].offers, OfferSpell(*spell), pk)
+        history = histories[product_id]
+        if record == "prices":
+            _add_stored(history.prices, PriceSpell(*spell, on_sale), pk)
+        else:
+            _add_stored(history.offers, OfferSpell(*spell, began_after), pk)
     for product in products:
         # A product with no spells yet is new to the records, so whatever
         # episode its columns carry is not its own (a duplicated product

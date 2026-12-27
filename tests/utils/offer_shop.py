@@ -10,11 +10,17 @@ from decimal import Decimal
 from typing import Any
 from unittest.mock import patch
 
+from django.db import connection
+
+from core.models import SweepCursor
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
-from product.models import ProductCategory
+from product.models import (
+    ProductCategory,
+    ProductOfferSpell,
+    ProductPriceSpell,
+)
 from product.models.product import Product
-from product.pricing import service
 from product.tasks import reevaluate_price_episodes
 from promotion import offer_sync
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
@@ -22,7 +28,7 @@ from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion, PromotionCode
+from promotion.models import OfferPeriod, Promotion, PromotionCode
 from vat.models import Vat
 
 OPENED = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
@@ -141,38 +147,57 @@ class Shop:
         )
         return PromotionCodeFactory(promotion=promotion, **(code or {}))
 
-    def sells_at_half_for_ten_minutes(self) -> None:
-        """With a code whose beginning and end are noted and which no run has
-        recorded."""
+    @contextmanager
+    def _for_ten_minutes(self) -> Generator[None]:
+        """What begins here has ended ten minutes later. Both are noted, and
+        no run has recorded them."""
         with patch.object(offer_sync, "_mark"):
-            promotion = self.code(50).promotion
+            began = set(Promotion.objects.values_list("pk", flat=True))
+            yield
             self.passes(minutes=10)
-            promotion.is_active = False
-            promotion.save()
+            for promotion in Promotion.objects.exclude(pk__in=began):
+                promotion.is_active = False
+                promotion.save()
         self.passes(minutes=1)
+
+    def half_with_a_code_for_ten_minutes(self) -> None:
+        """An offered price that no run has recorded."""
+        with self._for_ten_minutes():
+            self.code(50)
+
+    def half_for_ten_minutes(self) -> None:
+        """A price of the page that no run has recorded."""
+        with self._for_ten_minutes():
+            self.percent(50)
+
+
+#: What a reader works out the prices of a product from, besides the product
+#: and the promotions: a run writes all four.
+PRICE_TABLES = tuple(
+    model._meta.db_table
+    for model in (
+        SweepCursor,
+        OfferPeriod,
+        ProductPriceSpell,
+        ProductOfferSpell,
+    )
+)
 
 
 @contextmanager
-def a_run_ends_between_the_reads() -> Generator[None]:
-    """Whoever reads what was offered and the price records of a product
-    finds that a run over every product ended after the first of the two."""
+def a_run_ends_after_reading(table: str) -> Generator[None]:
+    """A run over every product commits right after the first statement that
+    reads *table*."""
     ended = False
 
-    def then_a_run_ends(read):
-        def reads(*args):
-            nonlocal ended
-            found = read(*args)
-            if not ended:
-                ended = True
-                reevaluate_price_episodes()
-            return found
+    def then_a_run_ends(execute, sql, params, many, context):
+        nonlocal ended
+        found = execute(sql, params, many, context)
+        if not ended and f'FROM "{table}"' in sql:
+            ended = True
+            reevaluate_price_episodes()
+        return found
 
-        return reads
-
-    with patch.multiple(
-        service,
-        load_offer_timeline=then_a_run_ends(service.load_offer_timeline),
-        _load_histories=then_a_run_ends(service._load_histories),
-    ):
+    with connection.execute_wrapper(then_a_run_ends):
         yield
     assert ended

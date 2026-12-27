@@ -10734,8 +10734,8 @@ msgstr "Issued via admin"
 msgid "Issuer name shown in authenticator apps when the user scans the TOTP QR code (e.g. 'MyShop'). Empty uses the store name."
 msgstr "Issuer name shown in authenticator apps when the user scans the TOTP QR code (e.g. 'MyShop'). Empty uses the store name."
 
-msgid "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered."
-msgstr "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered."
+msgid "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered. If the order's history says that it is not known whether a document of it is canceled in myDATA, this says that it stands: check with your accountant first."
+msgstr "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered. If the order's history says that it is not known whether a document of it is canceled in myDATA, this says that it stands: check with your accountant first."
 
 msgid "Issues today's ACS pickup list now, without waiting for the daily run. ACS refuses it while a voucher on it is unprinted."
 msgstr "Issues today's ACS pickup list now, without waiting for the daily run. ACS refuses it while a voucher on it is unprinted."
@@ -10787,6 +10787,10 @@ msgstr "It is in use: %(what)s."
 #, python-format
 msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
 msgstr "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
+
+#, python-format
+msgid "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
+msgstr "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
 
 msgid "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
 msgstr "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
@@ -16319,6 +16323,10 @@ msgstr "Receipt"
 #, python-format
 msgid "Receipt %(document_number)s for order #%(order_id)s is attached."
 msgstr "Receipt %(document_number)s for order #%(order_id)s is attached."
+
+#, python-format
+msgid "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
+msgstr "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 
 #, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
@@ -22141,9 +22149,6 @@ msgstr "The receipt of this order holds only %(left)s more across its VAT rates,
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 
-msgid "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
-msgstr "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
-
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 
@@ -25439,8 +25444,8 @@ msgstr "When the guest ticked the box."
 msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 msgstr "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 
-msgid "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none."
-msgstr "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none."
+msgid "When the latest cancel of this document was sent of which it is not known what became: AADE may hold it canceled. Cleared when AADE answers a cancel, a lookup finds the cancellation or finds none, or staff say that the document stands."
+msgstr "When the latest cancel of this document was sent of which it is not known what became: AADE may hold it canceled. Cleared when AADE answers a cancel, a lookup finds the cancellation or finds none, or staff say that the document stands."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
@@ -27144,10 +27149,6 @@ msgstr "myDATA has no valid environment"
 
 msgid "myDATA has no valid request timeout"
 msgstr "myDATA has no valid request timeout"
-
-#, python-format
-msgid "myDATA has not answered whether it canceled %(documents)s, so it is not known what stands there. %(asks)s"
-msgstr "myDATA has not answered whether it canceled %(documents)s, so it is not known what stands there. %(asks)s"
 
 #, python-format
 msgid "myDATA has not answered whether it holds credit document %(credit)s, so it is not known whether the receipt still stands there. %(asks)s"

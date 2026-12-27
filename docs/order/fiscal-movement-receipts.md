@@ -354,7 +354,8 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     (`MyDataValidationError`) sends the receipt the credit path too, with the
     reason in an order note: 801 once the courier registered the transfer
     (verified against the myDATA sandbox on 2026-12-23). Credentials AADE
-    refuses keep it set aside with a note for staff; no answer is retried (`autoretry_for` the transient
+    refuses keep it set aside, and the sweep asks for
+    `MYDATA_CANCEL_ASK_HOURS` (24); no answer is retried (`autoretry_for` the transient
     network set, which `MyDataTransportError`, a `ConnectionError`, is in),
     then by the sweep. Before any receipt goes the credit path, AADE is
     asked whether it already holds a cancellation of it
@@ -368,21 +369,25 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     answered 251, already canceled, and lists nothing yet) the receipt stays
     set aside and the sweep settles it again ([CancelInvoice](fiscal-mydata.md)). A receipt still unregistered (its sends went
     unanswered) is sent first, and its registration queues the cancel.
-  - **A receipt myDATA cannot see is held for staff.** A 301 refusal of the
-    cancel (past the window above) and a listing without the receipt mean
+  - **A receipt nobody can settle is held for staff.** After those 24 hours one
+    whose credentials AADE still refuses, or that its listing still lacks, is
+    held; at once when the cancel itself gets a 301 (past the window above) and
+    the listing lacks the receipt. Those two together mean
     the store's current credentials do not reach it: it may be registered,
     or canceled already, under others (a VAT or credentials change, sandbox
     against production). A credit could count a tax document twice and
-    asking again changes nothing, so `tasks._hold_for_staff` stamps
-    `Invoice.cancel_held_for_staff_at` and writes one order note naming the
-    cause; the receipt stays set aside, the sweep leaves it, and every
+    asking again changes nothing, so `open_cancel.hold_for_staff` stamps
+    `cancel_held_for_staff_at` and writes one order note naming the
+    cause, and one ERROR line; the receipt stays set aside, the sweep leaves it, and every
     later settle returns at once. A listing that does not answer (a
     timeout, a 5xx) is no such answer and is retried. Staff check
     with the accountant, then resolve it from the order: "Cancel receipt in
     myDATA (issued in error)" cancels it once AADE sees it, and "Issue
     credit documents (myDATA)" releases it to the credit path
-    (`tasks.credit_receipt_held_for_staff`: it stands, reaches the
-    customer, and its credit is issued).
+    (`tasks.credit_receipts.issue_credits_for_staff`: it stands, reaches the
+    customer, and its credit is issued). When staff's own cancel of a receipt had
+    been left to them and the order is canceled later, the hold ends and the
+    receipt is settled anew.
   - **The dashboard** counts receipts still set aside after
     `MYDATA_RETRY_AFTER_MINUTES` ("Receipts of canceled orders not canceled
     in myDATA"), the ones held for staff included; the order's notes say

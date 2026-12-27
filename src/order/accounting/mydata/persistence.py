@@ -27,6 +27,7 @@ from order.accounting.mydata.types import (
     MarkLookup,
 )
 from order.models.invoice import MyDataStatus
+from order.models.order import Order
 
 
 def persist_send_error(invoice: Any, *, code: str, message: str) -> None:
@@ -534,10 +535,16 @@ def persist_cancel_intent(document: Any) -> datetime | None:
     from now on (``mydata_cancel_unanswered_at``), whatever becomes of the
     answer, or of this process; and the platform asks about it again, if it had
     stopped (``cancel_held_for_staff_at``). Returns when the cancel before it
-    was sent, if nothing decided that one."""
+    was sent, if nothing decided that one.
+
+    Written under the order's row: an act on the document that asked first
+    (``order.accounting.open_cancel``) has committed, and a later one finds
+    this."""
     earlier = document.mydata_cancel_unanswered_at
     document.cancel_held_for_staff_at = None
-    _write_cancel_unanswered(document, timezone.now())
+    with transaction.atomic():
+        Order.objects.select_for_update().get(pk=document.order_id)
+        _write_cancel_unanswered(document, timezone.now())
     return earlier
 
 

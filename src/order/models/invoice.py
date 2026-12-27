@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Self, override
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
@@ -60,8 +60,9 @@ class MyDataStatus(models.TextChoices):
     - ``REJECTED``: AADE returned a terminal ``ValidationError`` /
       ``XMLSyntaxError`` — customer PDF is still the pre-transmission
       version and ops must intervene (fix master data, regenerate).
-    - ``CANCELED``: a ``CancelInvoice`` succeeded; ``mydata_cancellation_mark``
-      holds the 9-series MARK from AADE.
+    - ``CANCELED``: AADE holds it canceled, with the 9-series MARK of that in
+      ``mydata_cancellation_mark`` unless AADE only said so and never listed one
+      (error 251); or AADE never had it, and it was withdrawn (no MARK at all).
     """
 
     NOT_SENT = "NOT_SENT", _("Not sent")
@@ -156,6 +157,16 @@ def held_by_aade_q() -> models.Q:
             mydata_error_code__in=["", ERROR_NO_ANSWER],
         )
         | models.Q(mydata_error_code=ERROR_DUPLICATE_UID)
+    )
+
+
+def open_cancel_index(name: str) -> BTreeIndex:
+    """What the sweep reads every few minutes of a kind of document: the few
+    whose cancel has no answer."""
+    return BTreeIndex(
+        fields=["updated_at"],
+        condition=models.Q(mydata_cancel_unanswered_at__isnull=False),
+        name=name,
     )
 
 
@@ -328,10 +339,10 @@ class MyDataRegistration(models.Model):
         null=True,
         blank=True,
         help_text=_(
-            "When the latest cancel of this document was sent that AADE has "
-            "not answered: it may hold it canceled. Cleared when AADE "
-            "answers a cancel, or a lookup finds the cancellation or finds "
-            "none."
+            "When the latest cancel of this document was sent of which it is "
+            "not known what became: AADE may hold it canceled. Cleared when "
+            "AADE answers a cancel, a lookup finds the cancellation or finds "
+            "none, or staff say that the document stands."
         ),
     )
     cancel_held_for_staff_at = models.DateTimeField(
@@ -353,6 +364,11 @@ class MyDataRegistration(models.Model):
 
     class Meta(TypedModelMeta):
         abstract = True
+
+    def has_open_cancel(self) -> bool:
+        """Whether a cancel of it was sent and what became of it is not known.
+        Nothing acts on it meanwhile (``order.accounting.open_cancel``)."""
+        return self.mydata_cancel_unanswered_at is not None
 
     def has_mydata_mark(self) -> bool:
         """True when AADE has assigned a MARK — i.e. the invoice is
@@ -613,6 +629,7 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             BTreeIndex(
                 fields=["mydata_status"], name="invoice_mydata_status_ix"
             ),
+            open_cancel_index("invoice_open_cancel_ix"),
         ]
         constraints = [
             models.UniqueConstraint(
@@ -637,6 +654,15 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         """True when the PDF has been generated and stored."""
         return bool(self.document_file and self.document_file.name)
 
+    @override
+    def has_open_cancel(self) -> bool:
+        """Or it was set aside to be canceled, and was not yet
+        (``receipt_rules.hold_receipt_for_cancel``)."""
+        return super().has_open_cancel() or (
+            self.cancel_requested_at is not None
+            and self.mydata_status != MyDataStatus.CANCELED
+        )
+
     def awaits_the_parcel(self) -> bool:
         """True for a receipt that is not handed to the customer yet
         because its parcel has not left: one with movement indication, so
@@ -659,13 +685,15 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
 
     def is_deliverable(self) -> bool:
         """True when the receipt may reach the customer: AADE registered it
-        (CONFIRMED, with its MARK), its PDF is stored, and the parcel it
-        moves with has left (:meth:`awaits_the_parcel`). A receipt that is
-        pending, rejected or cancelled is not a valid tax document, so it
-        is never offered for download."""
+        (CONFIRMED, with its MARK), no cancel of it is open, its PDF is
+        stored, and the parcel it moves with has left
+        (:meth:`awaits_the_parcel`). A receipt that is pending, rejected or
+        cancelled is not a valid tax document, so it is never offered for
+        download."""
         return (
             self.mydata_status == MyDataStatus.CONFIRMED
             and self.mydata_mark is not None
+            and not self.has_open_cancel()
             and self.has_document()
             and not self.awaits_the_parcel()
         )

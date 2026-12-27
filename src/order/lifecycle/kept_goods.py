@@ -26,7 +26,7 @@ from djmoney.money import Money
 
 from core.utils.i18n import store_language
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
-from order.accounting import cancel_claim, return_documents
+from order.accounting import cancel_claim, open_cancel, return_documents
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.mydata import config as mydata_config
 from order.accounting.mydata.persistence import persist_withdrawn
@@ -176,40 +176,11 @@ def refusal(order: Order) -> StrOrPromise | None:
             "in myDATA first."
         )
     receipt = Invoice.objects.of(order)
-    if (
-        receipt is not None
-        and receipt.cancel_requested_at is not None
-        and receipt.mydata_status != MyDataStatus.CANCELED
-    ):
-        return _(
-            "The receipt of this order waits to be canceled in myDATA. The "
-            "order's history says what it waits for: try again after it."
-        )
     if receipt is None:
         return None
     credits_in_force = _credits_in_force(receipt)
-    ready = mydata_config.load_config().is_ready()
-    undecided = [
-        document
-        for document in (receipt, *credits_in_force)
-        if document.mydata_cancel_unanswered_at is not None
-    ]
-    if undecided:
-        held = any(each.cancel_held_for_staff_at for each in undecided)
-        return _(
-            "myDATA has not answered whether it canceled %(documents)s, so it "
-            "is not known what stands there. %(asks)s"
-        ) % {
-            "documents": ", ".join(
-                document.document_number for document in undecided
-            ),
-            "asks": _(
-                "The platform cannot find out by itself: the order's history "
-                "says what to do."
-            )
-            if held
-            else _who_asks(ready),
-        }
+    if (why := open_cancel.why_wait(receipt, *credits_in_force)) is not None:
+        return why
     settlement = _credit_of_the_close(credits_in_force)
     if settlement is None:
         return None
@@ -219,10 +190,15 @@ def refusal(order: Order) -> StrOrPromise | None:
                 "myDATA has not answered whether it holds credit document "
                 "%(credit)s, so it is not known whether the receipt still "
                 "stands there. %(asks)s"
-            ) % {"credit": settlement.credit_number, "asks": _who_asks(ready)}
+            ) % {
+                "credit": settlement.credit_number,
+                "asks": open_cancel.who_asks(),
+            }
         # Certainly not held: withdrawn by the step, and the receipt stands.
         return None
-    if ready and any(credit.mydata_mark is None for credit in credits_in_force):
+    if mydata_config.load_config().is_ready() and any(
+        credit.mydata_mark is None for credit in credits_in_force
+    ):
         return _(
             "The credit document of a refund of this order is not registered "
             "in myDATA yet, so the first receipt still stands there for that "
@@ -230,16 +206,6 @@ def refusal(order: Order) -> StrOrPromise | None:
             "again."
         ) % {"action": _("Issue credit documents (myDATA)")}
     return None
-
-
-def _who_asks(ready: bool) -> StrOrPromise:
-    """What becomes of a question to AADE that has no answer."""
-    if ready:
-        return _("The platform asks again by itself: try again in a while.")
-    return _(
-        "The platform can ask only while myDATA is on in the store settings: "
-        "switch it on, and try again once this order's history has the answer."
-    )
 
 
 def _may_be_held(credit: RetailCredit) -> bool:
@@ -352,7 +318,7 @@ def customer_kept_the_goods(
 
     # AADE does not hold it, or the step was refused.
     for unsent in ReturnReceipt.objects.live().filter(order=order):
-        return_documents.withdraw_return_receipt(
+        return_documents.withdraw_unsent(
             unsent,
             code=ERROR_GOODS_KEPT,
             because="the customer kept the goods, so no parcel came back",

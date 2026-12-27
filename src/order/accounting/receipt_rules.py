@@ -150,7 +150,12 @@ def hold_receipt_for_cancel(order: Order) -> bool:
                 "invoice_id"
             )
         )
-        .update(cancel_requested_at=now, updated_at=now)
+        # Left to staff because of an earlier cancel: this one is asked anew.
+        .update(
+            cancel_requested_at=now,
+            cancel_held_for_staff_at=None,
+            updated_at=now,
+        )
     )
 
 

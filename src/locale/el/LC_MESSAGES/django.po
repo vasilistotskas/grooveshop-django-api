@@ -10744,8 +10744,8 @@ msgstr "Εκδόθηκε από τη διαχείριση"
 msgid "Issuer name shown in authenticator apps when the user scans the TOTP QR code (e.g. 'MyShop'). Empty uses the store name."
 msgstr "Όνομα εκδότη που εμφανίζεται στις εφαρμογές authenticator όταν ο χρήστης σαρώνει τον κωδικό QR του TOTP (π.χ. 'MyShop'). Αν μείνει κενό, χρησιμοποιείται το όνομα του καταστήματος."
 
-msgid "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered."
-msgstr "Εκδίδει τα πιστωτικά παραστατικά λιανικής που οφείλει η παραγγελία και στέλνει στην ΑΑΔΕ όσα δεν έχει καταχωρίσει. Τίποτα δεν εκδίδεται πριν η απόδειξη καταχωριστεί."
+msgid "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered. If the order's history says that it is not known whether a document of it is canceled in myDATA, this says that it stands: check with your accountant first."
+msgstr "Εκδίδει τα πιστωτικά παραστατικά λιανικής που οφείλει η παραγγελία και στέλνει στην ΑΑΔΕ όσα δεν έχει καταχωρίσει. Τίποτα δεν εκδίδεται πριν η απόδειξη καταχωριστεί. Αν το ιστορικό της παραγγελίας λέει ότι δεν είναι γνωστό αν ένα παραστατικό της ακυρώθηκε στο myDATA, αυτό δηλώνει ότι ισχύει: ρωτήστε πρώτα τον λογιστή σας."
 
 msgid "Issues today's ACS pickup list now, without waiting for the daily run. ACS refuses it while a voucher on it is unprinted."
 msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβής ACS, χωρίς να περιμένει την ημερήσια εκτέλεση. Η ACS την αρνείται όσο ένα voucher της δεν έχει εκτυπωθεί."
@@ -10797,6 +10797,10 @@ msgstr "Χρησιμοποιείται: %(what)s."
 #, python-format
 msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
 msgstr "Δεν είναι γνωστό αν εκδόθηκε voucher από %(voucher_carrier)s για αυτή την παραγγελία, γι' αυτό δεν γράφεται αριθμός εδώ. Τακτοποιήστε το πρώτα στη σελίδα της αποστολής."
+
+#, python-format
+msgid "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
+msgstr "Δεν είναι γνωστό αν το myDATA ακύρωσε: %(documents)s. Γι' αυτό δεν γίνεται τίποτε άλλο μέχρι να γίνει γνωστό. %(asks)s"
 
 msgid "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
 msgstr "Δεν είναι γνωστό αν η μεταφορική εξέδωσε voucher για αυτή την παραγγελία, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Τακτοποιήστε το πρώτα στην αποστολή courier της παραγγελίας."
@@ -16330,6 +16334,10 @@ msgstr "Απόδειξη"
 #, python-format
 msgid "Receipt %(document_number)s for order #%(order_id)s is attached."
 msgstr "Επισυνάπτεται η απόδειξη %(document_number)s για την παραγγελία #%(order_id)s."
+
+#, python-format
+msgid "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
+msgstr "Η απόδειξη %(number)s περιμένει να ακυρωθεί στο myDATA. Το ιστορικό της παραγγελίας λέει τι περιμένει: δοκιμάστε ξανά μετά."
 
 #, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
@@ -22146,9 +22154,6 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "Η απόδειξη αυτής της παραγγελίας κρατά ακόμη μόνο %(left)s με ΦΠΑ %(rate)s%%, λιγότερα από την αξία αυτών των γραμμών (%(amount)s), άρα το πιστωτικό τους παραστατικό δεν θα μπορούσε να εκδοθεί και δεν επιστράφηκε τίποτα. Μπορείτε ακόμη να κάνετε επιστροφή καλής θελήσεως για ένα ποσό."
 
-msgid "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
-msgstr "Η απόδειξη της παραγγελίας περιμένει να ακυρωθεί στο myDATA. Το ιστορικό της παραγγελίας λέει τι περιμένει: δοκιμάστε ξανά μετά."
-
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
 
@@ -25444,8 +25449,8 @@ msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."
 msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 msgstr "Πότε εκτυπώθηκε για πρώτη φορά η ετικέτα αυτού του Voucher. Τη συμπληρώνει η μαζική εκτύπωση ετικετών, καθώς και η λήψη ενός Voucher από το προσωπικό, εκτός αν η ρύθμιση καταστήματος ACS_SINGLE_DOWNLOAD_MARKS_PRINTED είναι κλειστή. Η λήψη από πελάτη δεν τη συμπληρώνει ποτέ. Η ACS αρνείται να εκδώσει την ημερήσια λίστα παραλαβής όσο κάποιο Voucher σε αυτήν δεν έχει εκτυπωθεί, οπότε εδώ φαίνεται ποια απομένουν ΠΡΙΝ από την εκτέλεση της λίστας στις 16:30. Μόνο ενημερωτικό: μια ετικέτα που εκτυπώνεται από την πύλη της ίδιας της ACS δεν φτάνει ποτέ σε αυτόν τον κώδικα, οπότε τίποτα δεν εξαρτάται από αυτό."
 
-msgid "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none."
-msgstr "Πότε στάλθηκε η τελευταία ακύρωση αυτού του παραστατικού που η ΑΑΔΕ δεν έχει απαντήσει: μπορεί να το έχει ακυρωμένο. Καθαρίζεται όταν η ΑΑΔΕ απαντήσει σε μια ακύρωση, ή όταν μια αναζήτηση βρει την ακύρωση ή δεν βρει καμία."
+msgid "When the latest cancel of this document was sent of which it is not known what became: AADE may hold it canceled. Cleared when AADE answers a cancel, a lookup finds the cancellation or finds none, or staff say that the document stands."
+msgstr "Πότε στάλθηκε η τελευταία ακύρωση αυτού του παραστατικού που δεν είναι γνωστό τι απέγινε: η ΑΑΔΕ μπορεί να το έχει ακυρωμένο. Καθαρίζεται όταν η ΑΑΔΕ απαντήσει σε μια ακύρωση, όταν μια αναζήτηση βρει την ακύρωση ή δεν βρει καμία, ή όταν το κατάστημα πει ότι το παραστατικό ισχύει."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "Πότε ξεκίνησε η τελευταία αποστολή στην ΑΑΔΕ. Μια αποστολή χωρίς καταγεγραμμένη απάντηση θεωρείται σε εξέλιξη μέχρι να περάσει η καθυστέρηση επανάληψης από τότε, ό,τι άλλο κι αν άλλαξε στο παραστατικό στο μεταξύ."
@@ -27149,10 +27154,6 @@ msgstr "Το myDATA δεν έχει έγκυρο περιβάλλον"
 
 msgid "myDATA has no valid request timeout"
 msgstr "Το myDATA δεν έχει έγκυρο χρόνο αναμονής απάντησης"
-
-#, python-format
-msgid "myDATA has not answered whether it canceled %(documents)s, so it is not known what stands there. %(asks)s"
-msgstr "Το myDATA δεν έχει απαντήσει αν ακύρωσε: %(documents)s. Δεν είναι γνωστό τι ισχύει εκεί. %(asks)s"
 
 #, python-format
 msgid "myDATA has not answered whether it holds credit document %(credit)s, so it is not known whether the receipt still stands there. %(asks)s"

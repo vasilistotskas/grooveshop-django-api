@@ -16,7 +16,12 @@ from django.utils import timezone
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
-from order.accounting import cancel_claim, mydata, return_documents
+from order.accounting import (
+    cancel_claim,
+    mydata,
+    open_cancel,
+    return_documents,
+)
 from order.accounting.invoicing import generate_invoice
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
@@ -30,20 +35,24 @@ from order.accounting.mydata import (
     submit_document,
 )
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata import lookup as mydata_lookup
 from order.accounting.mydata.types import (
     ERROR_ALREADY_CANCELED,
+    ERROR_DUPLICATE_UID,
     ERROR_ISSUE_DATE_NOT_TODAY,
     ERROR_PICKUP_POINT_UNKNOWN,
+    ERROR_RECEIPT_CANCELED,
     Canceled,
     CancelNotKnown,
+    MarkLookup,
     NotCanceled,
 )
 from order.models import Order, OrderHistory, RetailCredit
-from order.models.invoice import Invoice, MyDataStatus
+from order.models.invoice import Invoice, MyDataStatus, held_by_aade_q
 from order.models.return_receipt import ReturnReceipt
 from order.tasks import credit_receipts as credit_tasks
 from order.tasks import receipts as receipt_tasks
-from order.tasks.returns import queue_unfinished_returns
+from order.tasks import returns as return_tasks
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
@@ -261,7 +270,7 @@ def retry_receipts_with_mydata() -> int:
       MARK.
     - A credit document (``RetailCredit``) AADE may hold without having
       answered, by the same rule, is sent again
-      (``send_credit_to_mydata``).
+      (``send_credit_to_mydata``), and so is one never sent.
     - A receipt set aside because its order was canceled before the parcel
       left (``Invoice.cancel_requested_at``) is settled
       (``settle_canceled_receipt``): its courier may have answered since, or
@@ -319,7 +328,7 @@ def retry_receipts_with_mydata() -> int:
         .exclude(
             mydata_status__in=[MyDataStatus.REJECTED, MyDataStatus.CANCELED]
         )
-        # One myDATA cannot see waits for staff (``_hold_for_staff``).
+        # One left to staff waits for them (``open_cancel.hold_for_staff``).
         .filter(cancel_held_for_staff_at__isnull=True)
         .exclude(order_id__in=to_send)
         .order_by("updated_at", "id")
@@ -343,10 +352,16 @@ def retry_receipts_with_mydata() -> int:
         )
     # Credit documents go through the same send and the same rule: one AADE
     # may hold without having answered is sent again, its MARK looked up
-    # first (``send_credit_to_mydata``).
+    # first (``send_credit_to_mydata``). So is one created and never sent (its
+    # worker stopped, or its receipt had an open cancel, which has ended).
+    sendable = RetailCredit.objects.filter(
+        updated_at__lte=cutoff,
+        invoice__mydata_cancel_unanswered_at__isnull=True,
+    )
     credits_to_send = list(
-        sends_without_an_answer(
-            RetailCredit.objects.filter(updated_at__lte=cutoff)
+        (
+            sends_without_an_answer(sendable)
+            | sendable.filter(mydata_status=MyDataStatus.NOT_SENT)
         )
         .order_by("updated_at", "id")
         .values_list("pk", flat=True)[:batch]
@@ -354,7 +369,9 @@ def retry_receipts_with_mydata() -> int:
     for credit_id in credits_to_send:
         tenant_celery.dispatch_on_commit(send_credit_to_mydata, [credit_id])
     undecided = _queue_undecided_cancels(untouched_since=cutoff, batch=batch)
-    returns = queue_unfinished_returns(untouched_since=cutoff, batch=batch)
+    returns = return_tasks.queue_unfinished_returns(
+        untouched_since=cutoff, batch=batch
+    )
     if to_send or to_cancel or credits_to_send or undecided or returns:
         logger.warning(
             "Queued %s receipt(s) and %s credit document(s) myDATA did not "
@@ -416,7 +433,8 @@ def _queue_undecided_cancels(*, untouched_since: datetime, batch: int) -> int:
 def decide_unanswered_cancel(kind: str, document_id: int) -> str:
     """Ask AADE whether it canceled a document whose cancel it did not answer
     (``mydata.decide_cancel``), and tell staff in the order's history. It only
-    asks: nothing is canceled here. Returns what became of it."""
+    asks: nothing is canceled here. What waited for the answer goes on
+    (``credit_receipts.go_on_with``). Returns what became of it."""
     model = _CANCELABLE[kind]
     document = model.objects.select_related("order").get(pk=document_id)
     claim = cancel_claim.document_claim(document)
@@ -431,13 +449,16 @@ def decide_unanswered_cancel(kind: str, document_id: int) -> str:
         try:
             verdict = mydata.decide_cancel(document)
         except MyDataNotListedError:
-            return _ask_later_or_hold(
+            return open_cancel.ask_later_or_hold(
                 document,
-                "myDATA does not list it for the store's current credentials",
+                open_cancel.NOT_LISTED,
+                since=document.mydata_cancel_unanswered_at,
             )
         except MyDataAuthError:
-            return _ask_later_or_hold(
-                document, "myDATA refuses the store's current credentials"
+            return open_cancel.ask_later_or_hold(
+                document,
+                open_cancel.CREDENTIALS_REFUSED,
+                since=document.mydata_cancel_unanswered_at,
             )
         match verdict:
             case CancelNotKnown():
@@ -447,15 +468,15 @@ def decide_unanswered_cancel(kind: str, document_id: int) -> str:
             case Canceled():
                 note = (
                     f"{document.document_number} cancelled in myDATA "
-                    f"({verdict.proof}). The first answer had been lost."
+                    f"({verdict.proof})."
                 )
                 outcome = "canceled"
             case NotCanceled():
                 note = (
                     f"myDATA did not cancel {document.document_number}: the "
                     "cancellation that got no answer was never made, and the "
-                    "document stands. If it was issued in error, cancel it "
-                    "again."
+                    "document stands, so what waited for it goes on. If it was "
+                    "issued in error, cancel it again."
                 )
                 outcome = "stands"
             case _:
@@ -464,46 +485,7 @@ def decide_unanswered_cancel(kind: str, document_id: int) -> str:
         return outcome
     finally:
         cancel_claim.give_up(claim)
-
-
-def _ask_later_or_hold(document: Any, why: str) -> str:
-    """AADE could not say what became of a cancel of *document*. Asked again by
-    the sweep for ``MYDATA_CANCEL_ASK_HOURS``; then left to staff with one
-    note, for asking again changes nothing. A new cancel, which they press once
-    myDATA shows the document again, takes it up anew
-    (``persist_cancel_intent``)."""
-    now = timezone.now()
-    if now - document.mydata_cancel_unanswered_at <= timedelta(
-        hours=settings.MYDATA_CANCEL_ASK_HOURS
-    ):
-        document.save(update_fields=["updated_at"])
-        return "not_known"
-    document.cancel_held_for_staff_at = now
-    document.save(update_fields=["cancel_held_for_staff_at", "updated_at"])
-    logger.error(
-        "Whether myDATA canceled %s (order #%s) is left to staff: %s",
-        document.document_number,
-        document.order_id,
-        why,
-    )
-    button = (
-        '"Cancel receipt in myDATA (issued in error)" on the order'
-        if isinstance(document, Invoice)
-        else '"Cancel in myDATA (issued in error)" on its page'
-    )
-    OrderHistory.log_note(
-        order=document.order,
-        note=(
-            f"It is not known whether myDATA canceled "
-            f"{document.document_number}: its cancellation got no answer, and "
-            f"{why}. The platform does not ask again by itself. Check with "
-            "your accountant what stands in myDATA. Once myDATA shows the "
-            f"document to the store again, press {button}: one that is "
-            "canceled already is recorded so, and one that stands is canceled "
-            "then."
-        ),
-    )
-    return "held_for_staff"
+        credit_tasks.go_on_with(document)
 
 
 @celery_app.task(
@@ -557,6 +539,14 @@ def _send_credit(task: Any, credit: RetailCredit) -> bool:
         return False
     if credit.mydata_mark:
         return True
+    if open_cancel.why_wait(credit.invoice) is not None:
+        logger.info(
+            "Credit #%s waits: a cancel of its receipt is open", credit.pk
+        )
+        return False
+    if credit.invoice.mydata_status == MyDataStatus.CANCELED:
+        withdraw_of_a_canceled_receipt(credit)
+        return False
     if not credit.invoice.mydata_mark:
         logger.warning(
             "Credit #%s waits for the MARK of receipt %s",
@@ -580,6 +570,49 @@ def _send_credit(task: Any, credit: RetailCredit) -> bool:
         credit_tasks.send_credit_email, [credit.pk]
     )
     return True
+
+
+def withdraw_of_a_canceled_receipt(
+    document: ReturnReceipt | RetailCredit,
+) -> bool:
+    """The retail receipt *document* names was canceled in myDATA before this
+    one was registered: it is never sent, and is closed as canceled, its
+    number used. Returns whether AADE holds it after all.
+
+    A send of it that AADE did not answer may have registered it, so its MARK
+    is looked up first. Found, it stands until staff cancel it; not decided
+    yet, the sweep asks again. One AADE says it holds (228) is never withdrawn
+    on a lookup that finds nothing."""
+    if (
+        type(document)
+        ._default_manager.filter(held_by_aade_q(), pk=document.pk)
+        .exists()
+    ):
+        asked_at = timezone.now()
+        try:
+            verdict = mydata_lookup.look_up_mark(document)
+        except MyDataAuthError:
+            verdict = MarkLookup.UNKNOWN
+        if verdict is MarkLookup.FOUND:
+            return True
+        deadline = document.mydata_send_deadline
+        if (
+            verdict is MarkLookup.UNKNOWN
+            or document.mydata_error_code == ERROR_DUPLICATE_UID
+            or (deadline is not None and asked_at < deadline)
+        ):
+            # To the back of the sweep.
+            document.save(update_fields=["updated_at"])
+            return False
+    return_documents.withdraw_unsent(
+        document,
+        code=ERROR_RECEIPT_CANCELED,
+        because=(
+            f"receipt {document.invoice.invoice_number}, which it names, was "
+            "canceled there first"
+        ),
+    )
+    return False
 
 
 def cancel_registered_document(task, order: Order, document) -> bool:
@@ -610,6 +643,7 @@ def cancel_registered_document(task, order: Order, document) -> bool:
         return _send_cancellation(task, order, document)
     finally:
         cancel_claim.give_up(claim)
+        credit_tasks.go_on_with(document)
 
 
 def _send_cancellation(task, order: Order, document) -> bool:
@@ -681,9 +715,9 @@ def _send_cancellation(task, order: Order, document) -> bool:
         OrderHistory.log_note(
             order=order,
             note=(
-                f"myDATA did not answer the cancellation of "
+                f"It is not known yet whether myDATA canceled "
                 f"{document.document_number}. The platform asks myDATA by "
-                "itself whether it canceled it, and notes the answer here."
+                "itself, and notes the answer here."
             ),
         )
         return False

@@ -30,6 +30,7 @@ from order.models.invoice import (
     MyDataRegistration,
     MyDataStatus,
     held_by_aade_q,
+    open_cancel_index,
 )
 lazy from order.accounting.mydata.types import (
     ERROR_NO_ANSWER,
@@ -249,6 +250,7 @@ class ReturnReceipt(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             BTreeIndex(
                 fields=["mydata_status"], name="returnrcpt_mydata_status_ix"
             ),
+            open_cancel_index("returnrcpt_open_cancel_ix"),
         ]
         constraints = [
             models.UniqueConstraint(

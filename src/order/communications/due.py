@@ -66,7 +66,10 @@ def refund_stands(refund: PaymentTransaction) -> bool:
 
 
 def registered_credits() -> QuerySet[RetailCredit]:
-    """The credit documents a customer may have: AADE holds them."""
+    """The credit documents a customer may have: AADE holds them, and no
+    cancel of them is open (``order.accounting.open_cancel``)."""
     return RetailCredit.objects.filter(
-        mydata_status=MyDataStatus.CONFIRMED, mydata_mark__isnull=False
+        mydata_status=MyDataStatus.CONFIRMED,
+        mydata_mark__isnull=False,
+        mydata_cancel_unanswered_at__isnull=True,
     )

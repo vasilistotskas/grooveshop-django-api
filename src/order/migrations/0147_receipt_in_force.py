@@ -1,13 +1,13 @@
 """An order's sale put back after it closed unpaid
 (``order.lifecycle.kept_goods``): the moment, and which receipt it left. And of
-each myDATA document, that a cancel of it was sent and not answered, and that
+each myDATA document, that it is not known what became of a cancel of it, and that
 it was left to staff (which the receipt had)."""
 
 from django.db import migrations, models
 
 CANCEL_UNANSWERED_AT = {
     "blank": True,
-    "help_text": "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none.",
+    "help_text": "When the latest cancel of this document was sent of which it is not known what became: AADE may hold it canceled. Cleared when AADE answers a cancel, a lookup finds the cancellation or finds none, or staff say that the document stands.",
     "null": True,
     "verbose_name": "myDATA Cancel Unanswered At",
 }

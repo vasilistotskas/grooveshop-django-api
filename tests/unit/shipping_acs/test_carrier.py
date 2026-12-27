@@ -6,6 +6,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import models
 from extra_settings.models import Setting
 from rest_framework.fields import empty
 
@@ -277,6 +278,7 @@ def test_acs_shipment_model_default_is_cod():
     """
 
     field = AcsShipment._meta.get_field("charge_type")
+    assert isinstance(field, models.Field)
     assert field.default == AcsChargeType.COD, (
         f"AcsShipment.charge_type model default must be COD; got "
         f"{field.default} ({AcsChargeType(field.default).label})."

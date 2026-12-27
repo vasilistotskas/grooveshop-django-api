@@ -92,6 +92,7 @@ class QuerySet(AltersData, _SupportsContains[object], Iterable[_Row_co], Sized, 
     query: Query
     _iterable_class: type[BaseIterable[Any]]
     _fields: tuple[str, ...] | None
+    _prefetch_related_lookups: tuple[Any, ...]
     _result_cache: list[_Row_co] | None
     def __init__(
         self,

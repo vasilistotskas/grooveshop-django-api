@@ -522,6 +522,9 @@ include = [
     "tests_mt/**",
     "tests/conftest.py",
     "tests/utils/**",
+    "tests/unit/shipping/**",
+    "tests/unit/shipping_acs/**",
+    "tests/unit/shipping_boxnow/**",
 ]
 
 [tool.ty.overrides.rules]

@@ -67,7 +67,19 @@ COPIES = {
     "django-stubs/db/models/query.pyi": (
         "django-stubs",
         [],
-        ["QuerySet: _fields: tuple[str, ...] | None"],
+        [
+            "QuerySet: _fields: tuple[str, ...] | None",
+            "QuerySet: _prefetch_related_lookups: tuple[Any, ...]",
+        ],
+    ),
+    "django-stubs/http/request.pyi": (
+        "django-stubs",
+        [],
+        [
+            "HttpRequest: _messages: Any",
+            "HttpRequest: tenant: Any",
+            "HttpRequest: _dont_enforce_csrf_checks: bool",
+        ],
     ),
     "django-stubs/forms/forms.pyi": (
         "django-stubs",

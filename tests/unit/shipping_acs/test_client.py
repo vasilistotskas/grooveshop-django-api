@@ -49,6 +49,11 @@ def _make_response(status_code: int, body=None):
     return resp
 
 
+def _mock_session(client: AcsClient) -> MagicMock:
+    assert isinstance(client._session, MagicMock)
+    return client._session
+
+
 def _make_client(**overrides) -> AcsClient:
     defaults = {
         "api_key": "TEST_API_KEY",
@@ -108,7 +113,7 @@ class TestRetryPolicy:
         client = _make_client(session=None)
 
         for prefix in ("https://", "http://"):
-            adapter = client._session.adapters[prefix]
+            adapter = _mock_session(client).adapters[prefix]
             assert isinstance(adapter, HTTPAdapter)
             assert adapter.max_retries is CARRIER_RETRY
 
@@ -148,7 +153,7 @@ class TestRetryPolicy:
 class TestCall:
     def test_strips_misspelled_envelope(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -166,7 +171,7 @@ class TestCall:
     def test_accepts_corrected_envelope_spelling(self):
         # Defensive: tolerate a future ACS fix that removes the typo.
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -180,7 +185,7 @@ class TestCall:
 
     def test_raises_when_has_error_flag_true(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": True,
@@ -198,7 +203,7 @@ class TestCall:
         """Said to a station sync in its own envelope, 27 December 2026. A
         read is repeated; a voucher request becomes one of unknown outcome."""
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": True,
@@ -214,7 +219,7 @@ class TestCall:
 
     def test_a_refusal_is_not_repeated(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": True,
@@ -228,7 +233,7 @@ class TestCall:
 
     def test_403_raises_auth_error(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(403)
+        _mock_session(client).post.return_value = _make_response(403)
         with pytest.raises(AcsAuthError):
             client._call("ACS_Create_Voucher")
 
@@ -238,13 +243,13 @@ class TestCall:
         2026-07-11), so auth errors must autoretry instead of
         permanently failing e.g. a voucher mint."""
         client = _make_client()
-        client._session.post.return_value = _make_response(406)
+        _mock_session(client).post.return_value = _make_response(406)
         with pytest.raises(AcsRetryableError):
             client._call("ACS_Trackingsummary")
 
     def test_other_4xx_raises_api_error(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(404)
+        _mock_session(client).post.return_value = _make_response(404)
         with pytest.raises(AcsAPIError):
             client._call("ACS_Create_Voucher")
 
@@ -264,9 +269,9 @@ class TestOutcomeOfAFailedCall:
     def _raised(side_effect=None, response=None) -> AcsRetryableError:
         client = _make_client()
         if response is not None:
-            client._session.post.return_value = response
+            _mock_session(client).post.return_value = response
         else:
-            client._session.post.side_effect = side_effect
+            _mock_session(client).post.side_effect = side_effect
         with pytest.raises(AcsRetryableError) as exc_info:
             client._call("ACS_Create_Voucher")
         return exc_info.value
@@ -337,7 +342,7 @@ class TestOutcomeOfAFailedCall:
 
     def test_payload_includes_creds_and_acs_alias(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -347,7 +352,7 @@ class TestOutcomeOfAFailedCall:
 
         client._call("ACS_Test", {"Pickup_Date": "2025-01-01"})
 
-        call_kwargs = client._session.post.call_args.kwargs
+        call_kwargs = _mock_session(client).post.call_args.kwargs
         assert call_kwargs["headers"]["AcsApiKey"] == "TEST_API_KEY"
         body = call_kwargs["json"]
         assert body["ACSAlias"] == "ACS_Test"
@@ -365,7 +370,7 @@ class TestOutcomeOfAFailedCall:
 class TestVoucher:
     def test_create_voucher_returns_first_value_output_row(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -386,7 +391,7 @@ class TestVoucher:
 
     def test_get_multipart_returns_child_voucher_numbers(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -410,7 +415,7 @@ class TestVoucher:
         pdf_bytes = b"%PDF-1.7 fake bytes"
         encoded = base64.b64encode(pdf_bytes).decode("ascii")
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -432,7 +437,7 @@ class TestVoucher:
 class TestPickupList:
     def test_issue_pickup_list_returns_first_value_output(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -459,7 +464,7 @@ class TestPickupList:
         # vouchers" response). Returning the value row alone discarded
         # the one field that says what to go and print.
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -496,7 +501,7 @@ class TestPickupList:
 class TestTracking:
     def test_tracking_summary_returns_first_table_row(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,
@@ -520,7 +525,7 @@ class TestTracking:
 
     def test_tracking_details_returns_table_data(self):
         client = _make_client()
-        client._session.post.return_value = _make_response(
+        _mock_session(client).post.return_value = _make_response(
             200,
             {
                 "ACSExecution_HasError": False,

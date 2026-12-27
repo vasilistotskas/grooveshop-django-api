@@ -103,13 +103,6 @@ class CartQuerySet(OptimizedQuerySet):
         """
         return self.prefetch_related("applied_codes__code")
 
-    def with_totals(self) -> Self:
-        """Annotate with total quantity and items count."""
-        return self.annotate(
-            _total_quantity=models.Sum("items__quantity"),
-            _items_count=models.Count("items", distinct=True),
-        )
-
     def with_reminder_request(self) -> Self:
         """Annotate whether a guest asked to be reminded
         (``Cart.checkout_reminder_requested``), in the cart's own query: one
@@ -126,14 +119,13 @@ class CartQuerySet(OptimizedQuerySet):
         """
         Optimized queryset for list views.
 
-        Includes user, items with product data, applied codes, totals, and
-        whether a checkout reminder is asked for.
+        Includes user, items with product data, applied codes, and whether a
+        checkout reminder is asked for.
         """
         return (
             self.with_user()
             .with_items_prefetch()
             .with_applied_codes()
-            .with_totals()
             .with_reminder_request()
         )
 
@@ -147,7 +139,6 @@ class CartQuerySet(OptimizedQuerySet):
             self.with_user()
             .with_items_prefetch()
             .with_applied_codes()
-            .with_totals()
             .with_reminder_request()
         )
 

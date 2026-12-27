@@ -10,9 +10,9 @@ from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
 from djmoney.models.fields import MoneyField
 from parler.fields import TranslationsForeignKey
-from parler.models import TranslatableModel, TranslatedFieldsModel
+from parler.models import TranslatedFieldsModel
 
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 from promotion.enum import (
     BenefitType,
     PromotionState,
@@ -244,7 +244,7 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
         ]
 
     def __str__(self):
-        name = self.safe_translation_getter("name")
+        name = self.safe_translation_getter("name", any_language=True)
         if name:
             return name
         if self.pk is None:

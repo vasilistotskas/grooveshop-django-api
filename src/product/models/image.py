@@ -5,11 +5,16 @@ from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.url import WebURLField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.managers.image import ProductImageManager
@@ -95,15 +100,12 @@ class ProductImage(
         ]
 
     def __str__(self):
-        product_name = self.product.safe_translation_getter(
-            "name", any_language=True
-        )
         if self.is_main:
             return gettext("%(product)s image (main)") % {
-                "product": product_name
+                "product": self.product
             }
         return gettext("%(product)s image (secondary)") % {
-            "product": product_name
+            "product": self.product
         }
 
     def get_ordering_queryset(self):

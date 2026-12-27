@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
 from parler.fields import TranslationsForeignKey
-from parler.models import TranslatableModel, TranslatedFieldsModel
+from parler.models import TranslatedFieldsModel
 
 from core.fields.rich_text import RichTextField
 from core.managers import (
@@ -26,6 +26,7 @@ from core.models import (
     PublishableModel,
     SeoTranslationModel,
     TimeStampMixinModel,
+    TranslatableModel,
     UUIDModel,
 )
 from core.utils.html_text import visible_text

@@ -44,6 +44,12 @@ class StockLogAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
         "actor",
         "created_at",
     )
+
+    def has_add_permission(self, request):
+        # The record is written by what it records, never by hand: every
+        # field of it is read-only.
+        return False
+
     # Shown read-only as ``reason_display`` and ``actor``; a log row is
     # never edited.
     exclude = ("reason", "reason_code", "performed_by", "performed_by_staff_id")

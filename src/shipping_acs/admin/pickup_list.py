@@ -40,6 +40,9 @@ class AcsPickupListAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
     # Shown read-only as ``issued_by``.
     exclude = ("issued_by_id",)
 
+    def has_add_permission(self, request):
+        return False  # ACS issues it (``services.pickup_lists``).
+
 
 @admin.register(AcsPickupListRun)
 class AcsPickupListRunAdmin(BaseModelAdmin):

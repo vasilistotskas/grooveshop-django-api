@@ -53,6 +53,11 @@ from admin.mixins import (
 )
 from admin.older_page import for_older_pages
 from core.fields.measurement import MeasurementField
+from core.forms.json_value import (
+    KeptJSONField,
+    KeptJSONSchemaField,
+    keeps_a_value,
+)
 from core.forms.numbers import (
     DECIMAL_KEYBOARD,
     NumberBox,
@@ -276,14 +281,21 @@ class BaseModelAdmin(
         The schema lives on the model field's validator instead
         (``core.json_schema``); the validator also runs on save.
         """
+        kept = keeps_a_value(db_field)
+        if kept:
+            kwargs = {"when_empty": db_field.get_default, **kwargs}
         validator = schema_validator(db_field)
         if isinstance(db_field, models.JSONField) and validator is not None:
             return db_field.formfield(
-                form_class=UnfoldAdminJSONSchemaField,
+                form_class=(
+                    KeptJSONSchemaField if kept else UnfoldAdminJSONSchemaField
+                ),
                 schema=validator.schema,
                 widget=UnfoldAdminJSONSchemaWidget,
                 **kwargs,
             )
+        if kept:
+            kwargs["form_class"] = KeptJSONField
         field = super().formfield_for_dbfield(db_field, request, **kwargs)
         if field is not None and isinstance(field.widget, MultiWidget):
             # Django names the help and the refusal of a price or a date on
@@ -291,6 +303,15 @@ class BaseModelAdmin(
             # name them, as one box does.
             field.widget.use_fieldset = False
         return field
+
+    def get_readonly_fields(self, request, obj=None):
+        """A key that people type (a country's code) is typed once: a saved
+        row given another is not renamed, Django inserts a second one."""
+        fields = super().get_readonly_fields(request, obj)
+        key = self.opts.pk
+        if obj is None or not key.editable or key.name in fields:
+            return fields
+        return (*fields, key.name)
 
     def get_list_filter(self, request):
         """Every plain field name in ``list_filter`` as its Unfold filter

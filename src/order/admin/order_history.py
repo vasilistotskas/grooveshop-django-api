@@ -62,6 +62,11 @@ class OrderHistoryAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
     ]
     list_select_related = ["order", "user"]
 
+    def has_add_permission(self, request):
+        # The record is written by what it records, never by hand: every
+        # field of it is read-only.
+        return False
+
     change_type_label = choice_label(
         "change_type",
         variants=ORDER_HISTORY_CHANGE_TYPE_VARIANT,

@@ -174,8 +174,9 @@ pay, at a drop of it after more than 60 days or across time off sale, or at a re
 after 30 days off sale. A later start counts the offer's own price before it, so it can
 only lower the earlier price or withhold it.
 
-Nothing is stored for it. The records it reads only grow, so the answer stays what it
-was, and a store with an offer on the whole order needs no row for each product.
+Nothing is stored for it. What it reads is never changed: the two price records only grow,
+and the `OfferPeriod` rows of a promotion that is offered are kept. So the answer stays
+what it was, and a store with an offer on the whole order needs no row for each product.
 
 **A wholesale customer** gets the same answer: the route is public and the storefront
 caches it for everybody, so the three are the consumer's, whom article 6a protects. The

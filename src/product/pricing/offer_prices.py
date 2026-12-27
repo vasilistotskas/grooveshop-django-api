@@ -7,8 +7,9 @@ the reduction from the lowest price everybody could pay before it began.
 
 Worked out on read, for one product: when an offer began
 (``promotion.offer_periods``) and what everybody could pay before
-(``ProductPriceSpell``, ``ProductOfferSpell``) are records that only grow, so
-the answer stays what it was and nothing is stored for each product and offer.
+(``ProductPriceSpell``, ``ProductOfferSpell``) are records that are never
+changed while the offer runs, so the answer stays what it was and nothing is
+stored for each product and offer.
 """
 
 from __future__ import annotations

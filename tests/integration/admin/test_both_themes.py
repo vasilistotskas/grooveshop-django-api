@@ -33,7 +33,6 @@ from tests.utils.contrast import (
     PHONE,
     WIDE,
     AdminPage,
-    built_stylesheet,
     faults,
 )
 from tests.utils.staff import (
@@ -70,11 +69,6 @@ PARTS = """
 VARIANTS = ["default", "primary", "info", "success", "warning", "danger"]
 LEVELS = ["primary", "info", "success", "warning", "error"]
 TEXT = "<h2>a</h2><p>b <a href='#'>c</a> <strong>d</strong> <code>e</code></p>"
-
-
-@pytest.fixture(scope="module")
-def stylesheet(tmp_path_factory):
-    return built_stylesheet(tmp_path_factory.mktemp("css"))
 
 
 @pytest.fixture(autouse=True)
@@ -116,7 +110,7 @@ def _sale():
     return snapshot_sale(order, datetime(2026, 3, 15, 12, tzinfo=UTC))
 
 
-def test_a_store_owners_pages_read_in_both_themes(store, stylesheet):
+def test_a_store_owners_pages_read_in_both_themes(store, built_stylesheet):
     order = _sale()
     for status in OrderStatus:
         OrderFactory(num_order_items=1, status=status)
@@ -186,12 +180,12 @@ def test_a_store_owners_pages_read_in_both_themes(store, stylesheet):
         ),
     ]
 
-    found = faults(pages, stylesheet)
+    found = faults(pages, built_stylesheet)
     assert not found, "\n".join(found)
 
 
 @override_settings(ROOT_URLCONF="tenant.urls_public")
-def test_the_platforms_pages_read_in_both_themes(stylesheet):
+def test_the_platforms_pages_read_in_both_themes(built_stylesheet):
     tenant = store_tenant("both_themes")
     operator = _signed_in(UserAccountFactory(admin=True))
     # More rows than a page has: the list then offers to choose them all.
@@ -207,11 +201,11 @@ def test_the_platforms_pages_read_in_both_themes(stylesheet):
         )
     ]
 
-    found = faults(pages, stylesheet)
+    found = faults(pages, built_stylesheet)
     assert not found, "\n".join(found)
 
 
-def test_the_reading_names_what_does_not_read(stylesheet):
+def test_the_reading_names_what_does_not_read(built_stylesheet):
     """The proof that the lists above are empty for a reason: one text that is
     weak in each theme, one in a closed part, one only under the pointer, the
     hint of a field and an icon, and next to them two that read."""
@@ -234,7 +228,7 @@ def test_the_reading_names_what_does_not_read(stylesheet):
                 size=WIDE,
             )
         ],
-        stylesheet,
+        built_stylesheet,
     )
 
     by_axe = [fault for fault in found if ": axe: " in fault]

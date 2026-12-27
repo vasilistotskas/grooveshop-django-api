@@ -107,7 +107,7 @@ jobs:
               echo "$rules/oasdiff-image.txt does not name an image by digest: the rules cannot be run" >&2
               return 2
             }
-            docker run --rm --user "$(id -u):$(id -g)" -e LIVE_FILE=/live/live.env \
+            docker run --rm -e GH_TOKEN --user "$(id -u):$(id -g)" -e LIVE_FILE=/live/live.env \
               -v "$rules:/contract:ro" -v "$PWD/live-dir:/live:ro" -v "$PWD:/repo:ro" \
               --entrypoint /bin/sh "$image" /contract/api-contract.sh pr "$KIND" /repo "$@"
           }

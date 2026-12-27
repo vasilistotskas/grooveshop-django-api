@@ -49,6 +49,7 @@ from tests.utils.openapi import (
     response_schema,
     validate_against,
 )
+from tests.utils.stylesheet import built_stylesheet  # noqa: F401
 from tests.utils.withdrawals import a_plain_wednesday  # noqa: F401
 
 # The logger Django reports a failed robust ``on_commit`` callback to.

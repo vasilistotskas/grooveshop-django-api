@@ -3,6 +3,162 @@
 
 
 
+## v3.381.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): the built stylesheet is no file of the repository (#1468)
+
+Closes #1467
+
+What's new: none
+
+Nothing changes for store staff: production already builds its own copy.
+
+## After pulling this
+
+Git deletes your `src/static/css/styles.css`. Build it (Node.js needed):
+
+```bash
+npm ci
+npm run build # after later pulls too; `npm run dev` rebuilds it while you edit
+```
+
+With `docker compose up -d --build` there is nothing to do: the stack builds it at each start. A branch that still carries the file gets a modify/delete conflict once: `git rm src/static/css/styles.css`.
+
+## What changes
+
+- **Git ignores the file.** It is what `npm run build` writes, and two pull requests that touched a class conflicted on its one line.
+- **One command, in `package.json`.** The image runs it as before; a new `styles` service of `app.compose.yml` runs it over the checkout before the backend starts, with the packages of the image's own stage; the tests that read the stylesheet run it into a folder of their own.
+- **A missing file says so.** `core.static_files.SourceStaticFilesStorage`, the development server's storage, refuses to link a static file that is not there, as `ManifestStaticFilesStorage` does in production. The page fails with the command to run instead of an admin without styles. An API-only checkout needs no Node.js. The tests render pages with Django's own storage, so they do not need the build either.
+- **Classes come from `src/`'s markup and code alone** (`source(none)`). Tailwind read every file of the project, so an edit of the changelog could change the stylesheet. 149 rules go, none of them a class of ours: 135 are `.m-<number>` out of a favicon's path, the rest words of the changelog, the docs and the storefront's catalogues. No rule is added. The colours `admin.css` reads beside them are in Unfold's own stylesheet.
+- **Gone:** the test that compared the committed copy with its source, and the file's exception in the pre-commit hook.
+- The heading comment of `tests/utils/contrast.js` has its overlong line wrapped.
+
+## Checked
+
+The build of the image's stage, of the `styles` service and of a checkout are the same bytes. Every static file the templates, the code and the forms of the store's admin ask for is found by the new storage. The admin's pages read in both themes in Chrome with the new stylesheet. ([`f5f4ff7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/f5f4ff7453bda32297acc6ba4ea8b1902fc23d15))
+
+## v3.381.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(ci): the contract check reads GitHub's API, not its overloaded file host (#1497)
+
+Closes #1496.
+
+The API contract check and the deploy gate read every document from `raw.githubusercontent.com`, which answered `503 Backend.max_conn reached` for minutes at a time on 27 December and stopped green pull requests.
+
+- **The documents come from GitHub's Contents API**, with the run's token in Actions (1,000 reads an hour for this repository). The deploy gate in the cluster has none and reads anonymously: 60 an hour for one address, and one run reads about six. A 4xx is an answer and is not asked again; 5xx and silence are, after the pauses there were. The raw host is gone from the script.
+- **A gateway release from before its contract** is told by the contract itself, asked first; its levels file is no longer asked for four times when the host is down.
+- **The replay test needs no network**: the four released schemas it compares are in `api-contract/tests/releases/` (150 kB each, compressed), served by the same small server the fetching test uses.
+
+A 404 stays "the release has none", and no answer stays "no verdict".
+
+Checked here with Docker: `fetching.sh` (11 cases, 5 of them new), `replay.sh` (5), `compare.sh` (14).
+
+What's new: none ([`c10fb6e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c10fb6ede061715cee5074e8f36a381e4a6a81d7))
+
+### Features
+
+* feat(builder): the checkout and the order confirmation can be saved as templates (#1498)
+
+Part of vasilistotskas/grooveshop-storefront-ui-node-nuxt#813.
+
+The checkout and the order confirmation can be saved as templates of the page builder: `template:checkout` (anchor `checkout_main`) and `template:checkout-success` (anchor `order_confirmation`).
+
+Django refuses a page it does not find in its copy of the storefront's block lists, so the copies follow storefront #978 (bc68d81605), by `.github/scripts/sync_upstream_sources.py`: the two anchors, the two pages, and the blocks each of them takes. The two addresses are reserved with them; no store has a page of its own there (asked in production and on staging with `builder_page_keys_taken`).
+
+Order of release: this one first, then the storefront of #978. Until then nothing draws the two templates, and the pages are the ones of today.
+
+The tests that name every page with an anchor, and every template no link can name, name the two.
+
+What's new: in grooveshop-storefront-ui-node-nuxt#978 ([`ce4ed27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ce4ed274a588524023e065b517b23704ffaedf11))
+
+## v3.380.2 (2026-12-27)
+
+### Bug fixes
+
+* fix(order): nothing deletes an order (#1493)
+
+Closes #1484.
+
+What's new: none
+
+`DELETE /order/{id}` goes. Nothing deletes an order any more.
+
+## Why
+
+The route hid the order and did nothing else. The stock it took stayed taken and the sweep that would release it no longer saw the order, its payment was not refunded, and its courier voucher stayed open and billed. A voucher that came back just after the deletion was lost, which is how #1484 was found.
+
+Nothing calls it: no storefront route, no gateway request, no page of the admin, which never offered a delete. No order in production was ever deleted. And an order is a fiscal record. One that is not to go on is canceled, which does all of the above. So the door goes, instead of a rule that guards it (#1487).
+
+## The change
+
+- The route has no `DELETE`, and `schema.yml` no `destroyOrder`. The method answers 405 to everyone. DRF asks the permissions first, which answered 401 to a guest and 403 to the order's owner, as if somebody else could; `OrderViewSet.get_permissions` lets a method that the route does not have through to its 405.
+- The rule for `destroy` in the permissions goes with it.
+- Docs: "Nothing deletes an order" in `docs/order/creation-records.md` §3.7 and the invariants, and the sentences that spoke of a deleted order. The docs site: vasilistotskas/grooveshop-docs#359.
+
+The columns `is_deleted` and `deleted_at` stay for now: removing them takes two releases and is its own issue.
+
+## API contract
+
+The storefront's generated document still names the operation, so the check reports "API removed without deprecation". It is the README's case "A route nothing calls": one dated line in `api-contract/ignore.txt`, until storefront v3.450.0, which has to be generated from this schema by then. With the line the check passes against production and staging (storefront v3.446.0, gateway v1.75.2).
+
+## Checks
+
+- One test: a `DELETE` by the owner, by a guest with the order's uuid and by staff answers 405, and the row is unchanged. Without the new branch in the permissions the owner gets 403 and the guest 401.
+- 302 tests in the closest files and the guards of `tests/unit/test_*.py` passed here on the pushed head.
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check` and the API contract check are clean.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Documentation**
+  * Clarified that orders are retained during data erasure and cannot be deleted through the API or admin; cancellation is the alternative for orders that should not proceed.
+  * Updated guidance on which orders are included in erasure, export, and repeat-order checks.
+* **Bug Fixes**
+  * Order deletion requests are no longer available and return HTTP 405; the order remains unchanged.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`cb8856c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cb8856c04250ee861f0d3ecb6a7ab9af70ba16bc))
+
+## v3.380.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(cart): a list for a cart that is gone answers 404, and the lines are not locked twice (#1490)
+
+Closes #1475.
+Closes #1470.
+
+Two small changes to the cart's API, both follow-ups of #1466.
+
+**A list for a cart that is not there (#1475).** `PUT /api/v1/cart/item` from a guest whose `X-Cart-Id` names a cart they cannot reach (deleted, or a customer's) made a new cart, filled it and answered 200. It now answers 404 `cart_not_found` and makes no cart. A request that names no cart still starts one, and a signed-in customer whose header names an old guest cart still writes to their own. The code was already documented for this endpoint, so the schema does not change.
+
+**Locks that guard nothing (#1470).** Every writer and deleter of a cart's lines takes the cart's row first. The merge, the checkout and `Cart.take_lines` no longer lock the lines after it. The two-connection tests of the merge and the checkout stay as they were; three new tests hold that no line is locked.
+
+Along the way: the contract tooling's replay test asks GitHub again after a 5xx, as the check itself does (a 503 failed an unrelated pull request).
+
+What's new: none ([`8bcedca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8bcedca1f92f926236507ac82301d2cd4ef48c7c))
+
+## v3.380.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): a row written only in another language can be deleted (#1480)
+
+Every translated model has one base that keeps a row's texts while it is deleted, so a row whose text is in another language than the page's tab, or that has no text at all, can be deleted, and its history line names it. A row names its parent by the parent's own name, never "None". ([`82f3af5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/82f3af58806f19bf9b103d9616af1bc3624cde95))
+
+### Features
+
+* feat(cart): a line of the cart says what the checkout judges it by (#1483)
+
+Every line of the cart says whether its product can be bought (isPurchasable) and how many units the checkout would take (availableQuantity), by the one rule the reservation, the cart's own check and the answer share: a deleted product, another cart's hold and one's own unpaid order are told apart. The counts come from the lines shown. The storefront's half closes #1472. ([`62ebf4b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/62ebf4b6e5c6770665d296a26dd12e9d08742fca))
+
 ## v3.379.2 (2026-12-27)
 
 ### Bug fixes

@@ -368,6 +368,8 @@ class CartItemViewSet(BaseModelViewSet):
     @action(detail=False, methods=["put"])
     def replace(self, request, *args, **kwargs):
         """Set the whole list of the cart, or change nothing."""
+        if self.cart_service.named_cart_is_gone:
+            raise NotFound(_("Cart not found"), code="cart_not_found")
         request_serializer = self.get_request_serializer()(data=request.data)
         request_serializer.is_valid(raise_exception=True)
         data = request_serializer.validated_data

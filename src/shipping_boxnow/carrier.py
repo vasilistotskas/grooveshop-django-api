@@ -12,7 +12,17 @@ from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import Any, ClassVar
 
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import (
+    BooleanField,
+    Exists,
+    F,
+    Func,
+    OuterRef,
+    Q,
+    QuerySet,
+    Value,
+)
+from django.db.models.functions import JSONObject
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -84,6 +94,16 @@ NOT_BACK_STATES = [
     for state, outcome in PARCEL_OUTCOME.items()
     if outcome is ParcelOutcome.NOT_BACK
 ]
+
+# The jsonpath of whether a shipment's metadata names parcel ``$number`` as
+# canceled, by the rule of ``BoxNowCarrier.canceled_numbers``.
+CANCELED_PARCEL_IN_METADATA = """$ ? (
+    exists(@.previous_parcels[*] ? (@.parcel_id == $number))
+    || exists(
+        @.minted_after_cancel[*]
+        ? (@.parcel_id == $number && exists(@.canceled_at_boxnow))
+    )
+)"""
 
 # The admin's colour of each parcel state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {
@@ -318,6 +338,24 @@ class BoxNowCarrier(ShippingCarrierInterface):
         ):
             numbers.add(shipment.parcel_id)
         return frozenset(numbers)
+
+    def canceled_number_q(self) -> Q:
+        number = OuterRef("tracking_number")
+        canceled = Q(parcel_state=BoxNowParcelState.CANCELED)
+        shipments = BoxNowShipment.objects.filter(
+            (Q(parcel_id=number) & canceled)
+            | Q(
+                Func(
+                    F("metadata"),
+                    Value(CANCELED_PARCEL_IN_METADATA),
+                    JSONObject(number=number),
+                    function="jsonb_path_exists",
+                    output_field=BooleanField(),
+                )
+            ),
+            order=OuterRef("pk"),
+        )
+        return Q(Exists(shipments.exclude(Q(parcel_id=number) & ~canceled)))
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress:
         """The address of the shipment's locker

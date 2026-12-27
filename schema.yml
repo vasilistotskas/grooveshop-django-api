@@ -38598,8 +38598,9 @@ components:
         labelUrl:
           type: string
           nullable: true
-          description: Σχετικό URL για λήψη του PDF voucher μέσω του proxy Django.
           readOnly: true
+          description: Σχετικό URL για λήψη του PDF voucher μέσω του proxy Django·
+            null πριν εκδοθεί voucher και αφού ακυρωθεί.
         cancelRequestedAt:
           type: string
           format: date-time
@@ -42128,7 +42129,8 @@ components:
         - ``events`` — last 20 ``BoxNowParcelEvent`` records ordered by
           ``event_time`` descending
         - ``label_url`` — relative URL for downloading the parcel label PDF
-          via the Django proxy route; ``None`` when ``parcel_id`` is
+          via the Django proxy route; ``None`` before there is a parcel and
+          once it is canceled
 
         Imports of ``BoxNowLockerSerializer`` and
         ``BoxNowParcelEventSerializer`` are deferred to method bodies to
@@ -42212,9 +42214,9 @@ components:
         labelUrl:
           type: string
           nullable: true
-          description: Σχετικό URL για λήψη του PDF ετικέτας δέματος μέσω του endpoint
-            proxy Django
           readOnly: true
+          description: Σχετικό URL για λήψη του PDF ετικέτας δέματος μέσω του endpoint
+            proxy Django· null πριν υπάρξει δέμα και αφού ακυρωθεί.
         weightGrams:
           type: integer
           readOnly: true

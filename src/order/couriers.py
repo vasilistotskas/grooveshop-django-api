@@ -35,6 +35,15 @@ def parcel_number(order: Order) -> str:
     return number
 
 
+def loaded_parcel_number(order: Order) -> str:
+    """:func:`parcel_number` by the shipments *order* was loaded with, for an
+    answer that shows them beside it: both are of one moment."""
+    number = order.tracking_number
+    if number and ShippingService.was_loaded_with_a_canceled_number(order):
+        return ""
+    return number
+
+
 def tracking_url(courier: str, number: str) -> str | None:
     """The page where *courier* shows parcel *number*, or ``None`` when we
     know of none."""

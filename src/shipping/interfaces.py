@@ -439,6 +439,14 @@ class ShippingCarrierInterface(ABC):
         Default: none, for a carrier that issues no vouchers."""
         return frozenset()
 
+    def canceled_number_q(self) -> Q | None:
+        """Orders whose number (``Order.tracking_number``) is one of the
+        :meth:`canceled_numbers` of their shipment with this carrier and not
+        of its voucher that is live now, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
     def holds_another_parcel_q(self) -> Q | None:
         """Orders whose shipment with this carrier has a voucher or parcel
         nobody canceled, and whose number (``Order.tracking_number``) is none

@@ -17,35 +17,38 @@ import pytest
 from django.contrib import admin
 from django.contrib.messages import get_messages
 from django.core import mail
-from django.test import Client
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.translation import gettext, gettext_lazy
+from rest_framework import status as http
 from rest_framework.test import APIClient
 
 from agent.outbox import _order_state
 from core.utils.i18n import store_language
-from order.admin.bulk_question import as_shown
-from order.couriers import parcel_number
 from order.enum.status import OrderStatus
 from order.lifecycle.tracking import add_tracking_info
 from order.models.history import OrderHistory
 from order.models.order import Order
-from order.serializers.order_detail import OrderTrackingSerializer
+from order.serializers.order_detail import (
+    OrderDetailSerializer,
+    OrderTrackingSerializer,
+)
+from shipping.models import ShippingProvider
 from shipping.services import ShippingService
 from shipping.voucher_requests import (
     ALREADY_ARRIVED,
     HAS_ANOTHER_NUMBER,
     PARCEL_HERE_KEY,
-    REQUEST_WILL_BE_DROPPED,
     SHIPPED_WITHOUT_A_NUMBER,
     may_request,
     remedy_with_a_button,
 )
 from shipping_acs.attention import stale_shipments
 from shipping_acs.exceptions import (
+    AcsAPIError,
     AcsConfigError,
     AcsRetryableError,
+    AcsUndocumentedHttpError,
     AcsVoucherResolutionError,
 )
 from shipping_acs.models import AcsShipment
@@ -55,14 +58,16 @@ from shipping_acs.tasks.vouchers import (
     issue_held_acs_vouchers,
 )
 from shipping_boxnow.exceptions import (
+    BoxNowAPIError,
     BoxNowAuthError,
     BoxNowConfigError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
+from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
-from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-from tests.utils.orders import admin_change_form
+from tests.utils.orders import admin_change_form, staff_client, tracking_of
 from tests.utils.voucher_states import order_with_voucher
 from user.factories.account import UserAccountFactory
 
@@ -125,10 +130,10 @@ class Courier:
     def window(self, order: Order) -> str:
         """What the button opens."""
         url = reverse(self.button, args=[self.shipment(order).pk])
-        return _staff().get(url).content.decode()
+        return staff_client().get(url).content.decode()
 
     def press(self, order: Order, **answer: str) -> list[str]:
-        response = _staff().post(
+        response = staff_client().post(
             reverse(self.button, args=[self.shipment(order).pk]),
             {"_form_submitted": "on", **answer},
         )
@@ -143,20 +148,6 @@ def courier(request, monkeypatch, acs_and_boxnow_configured_tenant) -> Courier:
 @pytest.fixture
 def courier_of(monkeypatch, acs_and_boxnow_configured_tenant):
     return lambda code: Courier(code, monkeypatch)
-
-
-def _staff() -> Client:
-    client = Client(headers={"Accept-Language": "en"})
-    client.force_login(
-        UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
-    )
-    return client
-
-
-def _tracking(order: Order) -> tuple[str, str, str]:
-    return Order.objects.values_list(
-        "status", "tracking_number", "shipping_carrier"
-    ).get(pk=order.pk)
 
 
 def _under_its_canceled_number(courier: Courier, status: str) -> Order:
@@ -216,7 +207,7 @@ class TestARequestThatStillWaited:
 
         courier.create.assert_not_called()
         assert result == {"status": "not_requested", "order_id": order.pk}
-        assert _tracking(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+        assert tracking_of(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
 
     def test_a_retry(self, courier_of):
         acs = courier_of("acs")
@@ -230,7 +221,7 @@ class TestARequestThatStillWaited:
         acs.task.run(order.pk)
 
         acs.create.assert_not_called()
-        assert _tracking(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+        assert tracking_of(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
 
     def test_shipped_without_a_number(self, courier):
         order = courier.order(status=OrderStatus.SHIPPED)
@@ -238,7 +229,7 @@ class TestARequestThatStillWaited:
         courier.task.run(order.pk)
 
         courier.create.assert_not_called()
-        assert _tracking(order) == (OrderStatus.SHIPPED, "", "")
+        assert tracking_of(order) == (OrderStatus.SHIPPED, "", "")
 
     def test_a_number_written_before_the_order_is_shipped(self, courier):
         order = courier.order(tracking_number="EL1", shipping_carrier="ELTA")
@@ -246,7 +237,7 @@ class TestARequestThatStillWaited:
         courier.task.run(order.pk)
 
         courier.create.assert_not_called()
-        assert _tracking(order) == (OrderStatus.PROCESSING, "EL1", "ELTA")
+        assert tracking_of(order) == (OrderStatus.PROCESSING, "EL1", "ELTA")
 
     @pytest.mark.parametrize(
         "status",
@@ -283,7 +274,7 @@ class TestARequestThatStillWaited:
 
         acs.create.assert_not_called()
         assert acs.shipment(order).voucher_request_held_at is None
-        assert _tracking(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+        assert tracking_of(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
         assert issue_held_acs_vouchers.run()["dispatched"] == 0
 
 
@@ -318,7 +309,7 @@ class TestStaffAreTold:
         shipment = getattr(order, f"{carrier}_shipment")
         meta = shipment._meta
 
-        page = _staff().get(
+        page = staff_client().get(
             reverse(
                 f"admin:{meta.app_label}_{meta.model_name}_change",
                 args=[shipment.pk],
@@ -379,11 +370,11 @@ class TestStaffAreTold:
             "acs", None, **{"tracking_number": "", **fields}
         )
 
-        assert str(remedy_with_a_button(order, "Press it.")) == (
+        assert str(remedy_with_a_button(order.pk, "Press it.")) == (
             str(why) if why else "Press it."
         )
         assert str(
-            remedy_with_a_button(order, "Press it.", anyway="Add the keys.")
+            remedy_with_a_button(order.pk, "Press it.", anyway="Add the keys.")
         ) == (f"Add the keys. {why}" if why else "Press it.")
 
     @pytest.mark.parametrize(
@@ -424,6 +415,74 @@ class TestStaffAreTold:
         [note] = _shipment_notes(order)
         with translation.override(store_language()):
             assert note.endswith(f". {first} {HAS_ANOTHER_NUMBER}")
+
+    @pytest.mark.parametrize(
+        ("carrier", "service", "error", "result"),
+        [
+            (
+                "acs",
+                "AcsVoucherMinting.create_voucher_for_order",
+                AcsConfigError("no keys"),
+                "acs_not_configured",
+            ),
+            (
+                "acs",
+                "AcsVoucherMinting.create_voucher_for_order",
+                AcsUndocumentedHttpError(
+                    alias="ACS_Create_Voucher",
+                    error_message="proxy",
+                    http_status=404,
+                ),
+                "acs_api_error",
+            ),
+            (
+                "acs",
+                "AcsVoucherMinting.create_voucher_for_order",
+                AcsAPIError(
+                    alias="ACS_Create_Voucher", error_message="bad address"
+                ),
+                "acs_api_error",
+            ),
+            (
+                "boxnow",
+                "BoxNowShipmentCreation.create_shipment_for_order",
+                BoxNowConfigError("no keys"),
+                "boxnow_not_configured",
+            ),
+            (
+                "boxnow",
+                "BoxNowShipmentCreation.create_shipment_for_order",
+                BoxNowUnresolvedParcelError("a parcel may be there"),
+                "unresolved_parcel",
+            ),
+            (
+                "boxnow",
+                "BoxNowShipmentCreation.create_shipment_for_order",
+                BoxNowAPIError(400, code="P402", message="bad locker"),
+                "boxnow_api_error",
+            ),
+        ],
+    )
+    def test_an_order_deleted_during_the_call_keeps_its_result_and_alert(
+        self, courier_of, monkeypatch, carrier, service, error, result
+    ):
+        courier = courier_of(carrier)
+        order = courier.order()
+
+        def deleted_meanwhile(asked):
+            Order.objects.get(pk=asked.pk).delete()
+            raise error
+
+        monkeypatch.setattr(
+            f"{courier.task.__module__}.{service}", deleted_meanwhile
+        )
+        alert = MagicMock()
+        monkeypatch.setattr("shipping.alerts.send_email", alert)
+
+        assert courier.task.run(order.pk)["status"] == result
+
+        [(kind, said)] = [call.args for call in alert.call_args_list]
+        assert (kind, said.order_id) == ("ops.shipment_rejected", order.pk)
 
     def test_the_sweeps_credentials_alert_is_not_about_one_order(self):
         order = order_with_voucher("boxnow", None, status=OrderStatus.DELIVERED)
@@ -472,7 +531,7 @@ class TestStaffSayTheParcelIsStillHere:
         assert courier.queued == [order.pk]
         assert courier.task.run(order.pk)["status"] == "ok"
 
-        assert _tracking(order) == (OrderStatus.SHIPPED, NUMBER, courier.code)
+        assert tracking_of(order) == (OrderStatus.SHIPPED, NUMBER, courier.code)
         assert PARCEL_HERE_KEY not in courier.shipment(order).metadata
 
     @pytest.mark.parametrize(
@@ -510,7 +569,7 @@ class TestStaffSayTheParcelIsStillHere:
         assert courier.task.run(order.pk)["status"] == "not_requested"
 
         courier.create.assert_not_called()
-        assert _tracking(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+        assert tracking_of(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
         assert PARCEL_HERE_KEY not in courier.shipment(order).metadata
 
     @pytest.mark.parametrize("by_the_form", [False, True])
@@ -590,6 +649,8 @@ class TestStaffSayTheParcelIsStillHere:
             ({"tracking_number": "EL1", "shipping_carrier": "ELTA"}, False),
             # Of the voucher canceled before the reset: no parcel's.
             ({"tracking_number": "OLD-1", "shipping_carrier": "acs"}, True),
+            # The same number, of a parcel staff sent with another courier.
+            ({"tracking_number": "OLD-1", "shipping_carrier": "ELTA"}, False),
             ({"status": OrderStatus.DELIVERED}, False),
         ],
     )
@@ -609,6 +670,63 @@ class TestStaffSayTheParcelIsStillHere:
         assert _is_stranded(order) is counted
         assert may_request(acs.shipment(order)) is counted
 
+    @pytest.mark.parametrize("courier_named", ["boxnow", "Box Now Lockers"])
+    @pytest.mark.parametrize(
+        ("boxnow", "counted"),
+        [
+            ({"parcel_id": "BN-1", "parcel_state": "canceled"}, True),
+            ({"parcel_id": "BN-1", "parcel_state": "new"}, False),
+            ({"metadata": {"previous_parcels": [{"parcel_id": "BN-1"}]}}, True),
+            # Reset, then taken over again: a parcel travels under it.
+            (
+                {
+                    "parcel_id": "BN-1",
+                    "parcel_state": "new",
+                    "metadata": {"previous_parcels": [{"parcel_id": "BN-1"}]},
+                },
+                False,
+            ),
+            (
+                {
+                    "metadata": {
+                        "minted_after_cancel": [
+                            {"parcel_id": "BN-0", "canceled_at_boxnow": "now"},
+                            {"parcel_id": "BN-1"},
+                        ]
+                    }
+                },
+                False,
+            ),
+            (
+                {
+                    "metadata": {
+                        "minted_after_cancel": [
+                            {"parcel_id": "BN-1", "canceled_at_boxnow": "now"}
+                        ]
+                    }
+                },
+                True,
+            ),
+            ({"parcel_id": "BN-2", "parcel_state": "canceled"}, False),
+        ],
+    )
+    def test_they_agree_on_a_number_of_the_courier_it_had_before(
+        self, courier_of, boxnow, counted, courier_named
+    ):
+        """The cancel at BOX NOW let staff give the order to ACS, and left the
+        number and its courier on it."""
+        ShippingProvider.objects.filter(code="boxnow").update(
+            name="BOX NOW Lockers"
+        )
+        acs = courier_of("acs")
+        order = acs.order(
+            tracking_number="BN-1", shipping_carrier=courier_named
+        )
+        BoxNowShipmentFactory(order=order, **boxnow)
+
+        assert may_request(acs.shipment(order)) is counted
+        assert _is_stranded(order) is counted
+
     def test_a_canceled_vouchers_successor_that_never_came_is_too(
         self, courier_of
     ):
@@ -618,73 +736,6 @@ class TestStaffSayTheParcelIsStillHere:
         acs.press(order, parcel_here="on")
 
         assert _is_stranded(order)
-
-
-class TestBeforeItIsShipped:
-    """Whoever ships it is told that the voucher still to come is given up."""
-
-    def _ship_from_the_list(self, *orders: Order, **answer):
-        return _staff().post(
-            reverse("admin:order_order_changelist"),
-            {
-                "action": "mark_as_shipped",
-                "_selected_action": [order.pk for order in orders],
-                **answer,
-            },
-        )
-
-    @pytest.mark.parametrize("carrier", CARRIERS)
-    def test_the_list_asks_first(self, carrier):
-        order = order_with_voucher(carrier, None, shipping_carrier="")
-
-        page = self._ship_from_the_list(order)
-
-        assert str(REQUEST_WILL_BE_DROPPED) in html.unescape(
-            page.content.decode()
-        )
-        assert _tracking(order)[0] == OrderStatus.PROCESSING
-
-        self._ship_from_the_list(order, _confirmed=as_shown(order))
-        assert _tracking(order) == (OrderStatus.SHIPPED, "", "")
-
-    @pytest.mark.parametrize(
-        ("carrier", "state"),
-        [("acs", "live"), ("boxnow", "live"), ("acs", "claim"), (None, None)],
-    )
-    def test_the_list_asks_nothing_where_nothing_is_given_up(
-        self, carrier, state
-    ):
-        order = order_with_voucher(carrier, state, tracking_number="")
-
-        self._ship_from_the_list(order)
-
-        assert _tracking(order)[0] == OrderStatus.SHIPPED
-
-    def test_one_that_does_not_ship_stays(self):
-        order, delivered = (
-            order_with_voucher("acs", None),
-            order_with_voucher("acs", None, status=OrderStatus.DELIVERED),
-        )
-
-        page = self._ship_from_the_list(order, delivered)
-
-        assert [each for each, *_ in page.context["changes"]] == [order]
-        assert [each for each, _why in page.context["stays"]] == [delivered]
-
-    @pytest.mark.parametrize(
-        ("state", "said"), [(None, True), ("live", False), ("claim", False)]
-    )
-    @pytest.mark.parametrize("carrier", CARRIERS)
-    def test_the_ship_window_says_so(self, carrier, state, said):
-        order = order_with_voucher(carrier, state, tracking_number="")
-
-        page = _staff().get(
-            reverse("admin:order_order_ship_order", args=[order.pk])
-        )
-
-        assert (REQUEST_WILL_BE_DROPPED in page.context["form"].effects()) is (
-            said
-        )
 
 
 class TestAVoucherThatWasCanceled:
@@ -697,56 +748,12 @@ class TestAVoucherThatWasCanceled:
         courier.press(order, parcel_here="on")
         assert courier.task.run(order.pk)["status"] == "ok"
 
-        assert _tracking(order) == (OrderStatus.SHIPPED, NUMBER, courier.code)
+        assert tracking_of(order) == (OrderStatus.SHIPPED, NUMBER, courier.code)
 
     def test_gets_none_once_the_order_is_delivered(self, courier):
         order = _under_its_canceled_number(courier, OrderStatus.DELIVERED)
 
         assert courier.press(order) == [str(ALREADY_ARRIVED)]
-
-
-class TestTheStaffApi:
-    """``update_status`` asks as the window does: a refusal with the way out."""
-
-    @staticmethod
-    def _ship(order: Order, **answer):
-        client = APIClient(headers={"Accept-Language": "en"})
-        client.force_authenticate(UserAccountFactory(admin=True))
-        return client.post(
-            reverse("order-update-status", args=[order.pk]),
-            {"status": "SHIPPED", **answer},
-            format="json",
-        )
-
-    @pytest.mark.parametrize("carrier", CARRIERS)
-    def test_a_waiting_request_is_named_first(self, carrier):
-        order = order_with_voucher(carrier, None)
-
-        refused = self._ship(order)
-
-        assert refused.status_code == 409
-        assert refused.json() == {
-            "detail": str(REQUEST_WILL_BE_DROPPED),
-            "code": "voucher_request_waiting",
-        }
-        assert _tracking(order)[0] == OrderStatus.PROCESSING
-
-        assert self._ship(order, dropVoucherRequest=True).status_code == 200
-        assert _tracking(order)[0] == OrderStatus.SHIPPED
-
-    @pytest.mark.parametrize(
-        ("carrier", "state"),
-        [("acs", "live"), ("boxnow", "claim"), (None, None)],
-    )
-    def test_nothing_is_asked_where_nothing_is_given_up(self, carrier, state):
-        order = order_with_voucher(carrier, state)
-
-        assert self._ship(order).status_code == 200
-
-    def test_a_status_the_order_does_not_take_says_only_that(self):
-        order = order_with_voucher("acs", None, status=OrderStatus.PENDING)
-
-        assert self._ship(order).json()["code"] == "invalid_status_transition"
 
 
 class TestARequestTheCourierMayHaveTaken:
@@ -804,13 +811,13 @@ class TestARequestTheCourierMayHaveTaken:
         )
         answer = {"_form_submitted": "on", "note": "none there"}
 
-        _staff().post(url, answer)
+        staff_client().post(url, answer)
         assert acs.shipment(order).voucher_request_unknown_at is not None
 
-        _staff().post(url, {**answer, "parcel_here": "on"})
+        staff_client().post(url, {**answer, "parcel_here": "on"})
         assert acs.shipment(order).voucher_request_unknown_at is None
         assert acs.task.run(order.pk)["status"] == "ok"
-        assert _tracking(order) == (OrderStatus.SHIPPED, NUMBER, "acs")
+        assert tracking_of(order) == (OrderStatus.SHIPPED, NUMBER, "acs")
 
     @pytest.mark.parametrize("state", ["uncertain", "expired_claim"])
     def test_boxnow_is_left_to_the_sweep(self, courier_of, state):
@@ -838,7 +845,7 @@ class TestTheNumberACustomerFollows:
         tracking = OrderTrackingSerializer(looked_up).data["tracking_details"]
         assert tracking["has_tracking"] is False
         # Staff still find the order by it.
-        assert _tracking(order)[1] == order.tracking_number != ""
+        assert tracking_of(order)[1] == order.tracking_number != ""
 
     def test_a_live_vouchers_is_with_its_label(self, courier):
         order = courier.order("live")
@@ -855,7 +862,8 @@ class TestTheNumberACustomerFollows:
         assert f"/{number}/label.pdf" in answer["labelUrl"]
 
     @pytest.mark.parametrize(
-        ("state", "has"), [("live", 200), ("canceled", 404)]
+        ("state", "has"),
+        [("live", http.HTTP_200_OK), ("canceled", http.HTTP_404_NOT_FOUND)],
     )
     def test_a_canceled_vouchers_label_is_not_given(
         self, courier, monkeypatch, state, has
@@ -873,7 +881,8 @@ class TestTheNumberACustomerFollows:
         assert response.status_code == has
 
     @pytest.mark.parametrize(
-        ("state", "has"), [("live", 200), ("canceled", 404)]
+        ("state", "has"),
+        [("live", http.HTTP_200_OK), ("canceled", http.HTTP_404_NOT_FOUND)],
     )
     def test_nor_by_the_number_a_customer_had_before(
         self, courier, monkeypatch, state, has
@@ -900,18 +909,33 @@ class TestTheNumberACustomerFollows:
         response = client.get(reverse(route, args=[number]))
 
         assert response.status_code == has
-        assert fetched.called is (has == 200)
+        assert fetched.called is (has == http.HTTP_200_OK)
 
-    def test_it_is_read_once_for_an_answer(self, courier, monkeypatch):
+    @pytest.mark.parametrize("cancel_first", [False, True])
+    def test_an_answer_is_of_one_moment(self, courier, cancel_first):
+        """The voucher is canceled while the answer is written: the number and
+        the shipment beside it are both from before, or both from after."""
         order = _under_its_canceled_number(courier, OrderStatus.SHIPPED)
-        read = MagicMock(wraps=parcel_number)
-        monkeypatch.setattr(
-            "order.serializers.order_detail.parcel_number", read
-        )
+        shipment = courier.shipment(order)
+        state = {"acs": "shipment_state", "boxnow": "parcel_state"}[
+            courier.code
+        ]
+        row = type(shipment).objects.filter(pk=shipment.pk)
+        if not cancel_first:
+            row.update(**{state: "new"})
 
-        assert _seen_by_the_customer(order) == ("", "", False, None)
+        read = Order.objects.for_detail().get(pk=order.pk)
+        row.update(**{state: "canceled"})
+        answer = OrderDetailSerializer(read).data
 
-        assert read.call_count == 1
+        number = "" if cancel_first else order.tracking_number
+        own = {"acs": "voucher_no", "boxnow": "parcel_id"}[courier.code]
+        assert (
+            answer["tracking_number"],
+            answer["tracking_details"]["has_tracking"],
+            answer["shipment"][own],
+            answer["shipment"]["label_url"] is not None,
+        ) == (number, bool(number), number or None, bool(number))
 
     def test_the_parcels_own_is(self, courier):
         order = courier.order(

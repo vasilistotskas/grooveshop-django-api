@@ -180,9 +180,10 @@ class OrderStatusActionsMixin(OrderAdminHelpers):
             try:
                 with transaction.atomic():
                     # The order as it is now, not as the list read it.
-                    refusal = why_not_sent(
-                        Order.objects.select_for_update().get(pk=order.pk)
-                    )
+                    locked = Order.objects.select_for_update().get(pk=order.pk)
+                    refusal = why_not_sent(locked)
+                    if refusal is None and target_status == OrderStatus.SHIPPED:
+                        refusal = bulk_question.unnamed_request(request, locked)
                     if refusal is None:
                         OrderLifecycleService.update_order_status(
                             order, target_status

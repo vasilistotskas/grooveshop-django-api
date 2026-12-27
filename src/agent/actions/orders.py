@@ -36,6 +36,7 @@ from order.models.order import Order
 from order.tasks.shipping_email import (
     has_tracking_to_send,
 )
+from shipping.voucher_requests import drops_a_request
 
 #: The statuses tracking may land on: an order still waiting for its payment
 #: must not be shipped by it.
@@ -122,12 +123,24 @@ def _locked_order(order: Order) -> Order:
     return locked(Order.objects.all(), order, "order")
 
 
+def _dropped_by(order: Order, target: str) -> dict[str, bool]:
+    """Whether moving *order* to *target* ends the request for its voucher: a
+    part of what the person approves, so one made since refuses the move."""
+    if target != OrderStatus.SHIPPED:
+        return {}
+    return {"drops_voucher_request": drops_a_request(order)}
+
+
 def status_now(data: dict[str, Any]) -> dict[str, Any]:
     order = _locked_order(data["order"])
     allowed = next_statuses(order)
     if data["status"] not in allowed:
         raise StatusNotAllowed(order.status, allowed)
-    return {"status": order.status, "payment_status": order.payment_status}
+    return {
+        "status": order.status,
+        "payment_status": order.payment_status,
+        **_dropped_by(order, data["status"]),
+    }
 
 
 def set_order_status(user: Any, data: dict[str, Any]) -> Order:
@@ -151,6 +164,7 @@ def tracking_now(data: dict[str, Any]) -> dict[str, Any]:
     return {
         "status": order.status,
         "payment_status": order.payment_status,
+        **_dropped_by(order, OrderStatus.SHIPPED),
         "tracking_number": order.tracking_number,
         "shipping_carrier": order.shipping_carrier,
     }

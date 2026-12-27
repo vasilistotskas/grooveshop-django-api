@@ -12,6 +12,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils.text import format_lazy
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from order.edit_rules import (
@@ -199,7 +200,7 @@ def test_the_api_answers_why(carrier, voucher, state):
         headers={"Accept-Language": "en"},
     )
 
-    assert response.status_code == 400
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
     body = response.json()
     assert body["code"] == ORDER_HAS_VOUCHER
     assert body["trackingNumber"] == [str(HAS_VOUCHER[state])]

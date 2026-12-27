@@ -96,7 +96,6 @@ class PayWayAdmin(BaseTranslatableAdmin):
         "payment_type_display",
         "cost_display",
         "free_threshold_display",
-        "sort_order_display",
     )
 
     list_filter = [
@@ -124,7 +123,7 @@ class PayWayAdmin(BaseTranslatableAdmin):
         "effective_cost_display",
     ]
 
-    ordering = ["sort_order", "id"]
+    ordering = ["sort_order", "pk"]
 
     actions = [
         "activate_payment_methods",
@@ -217,12 +216,6 @@ class PayWayAdmin(BaseTranslatableAdmin):
         if obj.cost:
             return f"{obj.effective_cost} {obj.cost.currency}"
         return "0"
-
-    @admin.display(description=_("Sort Order"))
-    def sort_order_display(self, obj):
-        if obj.sort_order is not None:
-            return f"#{obj.sort_order}"
-        return "-"
 
     @action(
         description=_("Activate selected payment methods"),

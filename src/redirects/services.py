@@ -425,7 +425,8 @@ def check_removal(pks: Collection[int]) -> list[str]:
 
 
 @transaction.atomic
-def delete_redirects(pks: Collection[int]) -> None:
+def delete_redirects(pks: Collection[int]) -> int:
+    """Delete the redirects of *pks* and return how many there were."""
     lock()
     planned = _removal(pks)
     if planned.errors:
@@ -434,8 +435,9 @@ def delete_redirects(pks: Collection[int]) -> None:
     paths = set(rows.values_list("from_path", flat=True))
     # Nothing references a redirect, so nothing has to cascade; a
     # ``delete()`` would announce every row by itself.
-    rows._raw_delete(rows.db)
+    deleted = rows._raw_delete(rows.db)
     _announce(paths)
+    return deleted
 
 
 @dataclass(frozen=True)

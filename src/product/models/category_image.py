@@ -22,6 +22,8 @@ from product.managers.category_image import CategoryImageManager
 class ProductCategoryImage(
     TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel
 ):
+    ordering_scope = ("category", "image_type")
+
     id = models.BigAutoField(primary_key=True)
     category = models.ForeignKey(
         "product.ProductCategory",
@@ -50,7 +52,7 @@ class ProductCategoryImage(
     class Meta(TypedModelMeta):
         verbose_name = _("Product Category Image")
         verbose_name_plural = _("Product Category Images")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         unique_together = [["category", "image_type"]]
         indexes = [
             BTreeIndex(fields=["created_at"], name="cat_img_created_ix"),
@@ -72,9 +74,6 @@ class ProductCategoryImage(
 
     def __str__(self):
         return f"{self.category} - {self.get_image_type_display()}"
-
-    def get_ordering_queryset(self):
-        return self.category.images.filter(image_type=self.image_type)
 
     def clean(self):
         super().clean()

@@ -250,7 +250,9 @@ class BlogCategoryWriteSerializer(
 
 class BlogCategoryReorderItemSerializer(serializers.Serializer):
     id = serializers.IntegerField(help_text=_("Category ID"))
-    sort_order = serializers.IntegerField(help_text=_("New sort order value"))
+    sort_order = serializers.IntegerField(
+        help_text=_("Where it goes among the others: the lowest comes first")
+    )
 
 
 class BlogCategoryReorderRequestSerializer(serializers.Serializer):

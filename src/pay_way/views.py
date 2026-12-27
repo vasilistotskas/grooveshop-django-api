@@ -55,7 +55,7 @@ class PayWayViewSet(BaseModelViewSet):
         "provider_code",
         "sort_order",
     ]
-    ordering = ["sort_order", "-created_at"]
+    ordering = ["sort_order"]
     search_fields = [
         "provider_code",
         "key",

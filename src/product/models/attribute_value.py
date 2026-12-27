@@ -21,6 +21,8 @@ class AttributeValue(
     Translatable value allows multi-language support.
     """
 
+    ordering_scope = ("attribute",)
+
     id = models.BigAutoField(primary_key=True)
     attribute = models.ForeignKey(
         "product.Attribute",
@@ -40,7 +42,7 @@ class AttributeValue(
     class Meta(TypedModelMeta):
         verbose_name = _("Attribute Value")
         verbose_name_plural = _("Attribute Values")
-        ordering = ["attribute", "sort_order"]
+        ordering = ["attribute", "sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -58,7 +60,3 @@ class AttributeValue(
     def __repr__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""
         return f"<AttributeValue: {value}>"
-
-    def get_ordering_queryset(self):
-        """Override to scope ordering within the same attribute."""
-        return AttributeValue.objects.filter(attribute=self.attribute)

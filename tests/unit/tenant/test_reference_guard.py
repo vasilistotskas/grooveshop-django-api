@@ -9,6 +9,7 @@ public schema only.
 from __future__ import annotations
 
 import pytest
+from django.db import transaction
 from django.db.models import ProtectedError
 from simple_history.models import HistoricalChanges
 
@@ -88,7 +89,10 @@ def test_the_guard_runs_before_any_delete_of_reference_data(monkeypatch):
         lambda instances: [StoreReferences("Alpha Shop", {"orders": 1})],
     )
 
-    with pytest.raises(ProtectedError, match="Alpha Shop"):
+    with (
+        pytest.raises(ProtectedError, match="Alpha Shop"),
+        transaction.atomic(),
+    ):
         country.delete()
 
     assert Country.objects.filter(pk=country.pk).exists()
@@ -103,7 +107,7 @@ def test_a_region_delete_is_guarded_too(monkeypatch):
         lambda instances: [StoreReferences("Alpha Shop", {"orders": 1})],
     )
 
-    with pytest.raises(ProtectedError):
+    with pytest.raises(ProtectedError), transaction.atomic():
         region.delete()
 
     assert Region.objects.filter(pk=region.pk).exists()

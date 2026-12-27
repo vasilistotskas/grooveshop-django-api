@@ -53,19 +53,18 @@ class CuratedStrategy(RecommendationStrategy):
                 "from_product_id",
                 "to_product_id",
                 "relation_type",
-                "sort_order",
             )
         )
 
         out: dict[int, list[Candidate]] = defaultdict(list)
-        for from_id, to_id, relation_type, sort_order in rows:
+        for from_id, to_id, relation_type in rows:
             bucket = out[from_id]
             if len(bucket) >= limit:
                 continue
             bucket.append(
                 Candidate(
                     product_id=to_id,
-                    score=max(_FLOOR, 1.0 - _DECAY * (sort_order or 0)),
+                    score=max(_FLOOR, 1.0 - _DECAY * len(bucket)),
                     relation_type=relation_type,
                 )
             )

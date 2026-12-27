@@ -3403,9 +3403,6 @@ msgstr "Basic information about the blog post"
 msgid "Batch"
 msgstr "Batch"
 
-msgid "Batch reorder categories by updating their sort_order values."
-msgstr "Batch reorder categories by updating their sort_order values."
-
 msgid "Bearer token the agent platform uses on this tenant's /acp/* checkout surface (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Per-tenant — a token minted for one store must never drive another store's checkout. Empty disables ACP for this tenant."
 msgstr "Bearer token the agent platform uses on this tenant's /acp/* checkout surface (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Per-tenant — a token minted for one store must never drive another store's checkout. Empty disables ACP for this tenant."
 
@@ -12377,8 +12374,8 @@ msgid "Name in a catalogue import"
 msgstr "Name in a catalogue import"
 
 #, python-format
-msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
-msgstr "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
+msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s"
+msgstr "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s"
 
 msgid "Name must be at least 2 characters long"
 msgstr "Name must be at least 2 characters long"
@@ -12600,9 +12597,6 @@ msgstr "New recovery codes generated"
 msgid "New recovery codes were generated"
 msgstr "New recovery codes were generated"
 
-msgid "New sort order value"
-msgstr "New sort order value"
-
 msgid "New store"
 msgstr "New store"
 
@@ -12814,9 +12808,6 @@ msgstr "No notifications found for the provided ids."
 
 msgid "No operable store for this account."
 msgstr "No operable store for this account."
-
-msgid "No order"
-msgstr "No order"
 
 #, python-brace-format
 msgid "No order found for transaction id {t}"
@@ -15986,6 +15977,9 @@ msgstr "Pushed at"
 
 msgid "Put a product on sale or take it off"
 msgstr "Put a product on sale or take it off"
+
+msgid "Put categories in order: of those that share a parent, the one with the lowest sort_order comes first. The categories left out keep their spots."
+msgstr "Put categories in order: of those that share a parent, the one with the lowest sort_order comes first. The categories left out keep their spots."
 
 msgid "Put the returned units back in stock"
 msgstr "Put the returned units back in stock"
@@ -25355,6 +25349,9 @@ msgstr "Where an order stands, opened by its number and the email it was placed 
 msgid "Where contact form messages and replies to your emails go when the Store Profile has no contact email. If the profile has one, that is used and this changes nothing."
 msgstr "Where contact form messages and replies to your emails go when the Store Profile has no contact email. If the profile has one, that is used and this changes nothing."
 
+msgid "Where it goes among the others: the lowest comes first"
+msgstr "Where it goes among the others: the lowest comes first"
+
 msgid "Where orders come from"
 msgstr "Where orders come from"
 
@@ -27413,6 +27410,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "B2B"
 #~ msgstr "B2B"
 
+#~ msgid "Batch reorder categories by updating their sort_order values."
+#~ msgstr "Batch reorder categories by updating their sort_order values."
+
 #~ msgid "Blog Categories Rail"
 #~ msgstr "Blog Categories Rail"
 
@@ -27951,6 +27951,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Neutral Color"
 #~ msgstr "Neutral Color"
 
+#~ msgid "New sort order value"
+#~ msgstr "New sort order value"
+
 #~ msgid "Next action required for payment completion"
 #~ msgstr "Next action required for payment completion"
 
@@ -27959,6 +27962,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "No BoxNow shipment or parcel ID found for this order."
 #~ msgstr "No BoxNow shipment or parcel ID found for this order."
+
+#~ msgid "No order"
+#~ msgstr "No order"
 
 #~ msgid "No payment ID found for order"
 #~ msgstr "No payment ID found for order"

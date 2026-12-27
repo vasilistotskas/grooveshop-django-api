@@ -44,7 +44,7 @@ class ProductImageAdmin(BaseTranslatableAdmin):
         "source_url",
         "source_sha256",
     )
-    ordering = ["product", "-is_main", "sort_order"]
+    ordering = ["product", "-is_main", "sort_order", "pk"]
 
     fieldsets = (
         (

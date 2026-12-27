@@ -35,7 +35,7 @@ class BlogTag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Tag")
         verbose_name_plural = _("Blog Tags")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -49,9 +49,6 @@ class BlogTag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         if self.active:
             return gettext("%(name)s (active)") % {"name": tag_name}
         return gettext("%(name)s (inactive)") % {"name": tag_name}
-
-    def get_ordering_queryset(self):
-        return BlogTag.objects.all()
 
     @property
     def get_posts_count(self) -> int:

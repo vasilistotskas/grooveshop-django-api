@@ -496,11 +496,7 @@ def _highlights(product: Product) -> list[ProductHighlight]:
 
 
 def drop_empty_highlights(product: Product) -> None:
-    """Delete the highlights left without a text in any language, the last
-    one first: a delete numbers those after it again."""
-    for row in (
-        ProductHighlight.objects.filter(product=product)
-        .exclude(translations__text__gt="")
-        .order_by("-sort_order", "-pk")
-    ):
-        row.delete()
+    """Delete the highlights left without a text in any language."""
+    ProductHighlight.objects.filter(product=product).exclude(
+        translations__text__gt=""
+    ).delete()

@@ -32,7 +32,7 @@ class ProductImageViewSetTestCase(APITestCase):
         self.product = ProductFactory()
         self.product_image = ProductImageFactory(product=self.product)
         self.secondary_image = ProductImageFactory(
-            product=self.product, is_main=False, sort_order=2
+            product=self.product, is_main=False
         )
 
     def get_product_image_detail_url(self, pk):
@@ -97,7 +97,7 @@ class ProductImageViewSetTestCase(APITestCase):
             "product": self.product.id,
             "image": self._create_mock_image(),
             "is_main": False,
-            "sort_order": 3,
+            "sort_order": 9,
             "translations": json.dumps(
                 {
                     default_language: {

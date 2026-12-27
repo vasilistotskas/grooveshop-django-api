@@ -61,7 +61,7 @@ class Attribute(
     class Meta(TypedModelMeta):
         verbose_name = _("Attribute")
         verbose_name_plural = _("Attributes")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,

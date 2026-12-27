@@ -345,7 +345,7 @@ class CountryAdminIntegrationTestCase(TestCase):
 
     def test_admin_configuration(self):
         self.assertEqual(self.admin.list_per_page, 50)
-        self.assertEqual(self.admin.ordering, ["sort_order", "alpha_2"])
+        self.assertEqual(self.admin.ordering, ["sort_order", "pk"])
         self.assertTrue(self.admin.list_fullwidth)
         self.assertTrue(self.admin.list_filter_submit)
         self.assertIsInstance(self.admin, BaseTranslatableAdmin)

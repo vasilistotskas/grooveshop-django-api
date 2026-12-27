@@ -42,10 +42,6 @@ class BlogTagQuerySet(TranslatableOptimizedQuerySet):
         it back without database access. Verified: after flipping
         ``active`` to False, ``BlogTag.objects.filter(pk=...).exists()``
         was False.
-
-        It also silently narrowed ``get_ordering_queryset()``, so
-        ``SortableModel.move_up``/``move_down`` skipped inactive
-        neighbours and produced gaps.
         """
         return self.active_only().with_translations().with_engagement()
 

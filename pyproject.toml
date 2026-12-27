@@ -551,6 +551,7 @@ include = [
     "tests/unit/contact/**",
     "tests/unit/giftcard/**",
     "tests/unit/tenant/**",
+    "tests/unit/promotion/**",
     "tests/unit/test_*.py",
 ]
 

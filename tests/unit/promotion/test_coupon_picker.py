@@ -62,7 +62,7 @@ def _automatic(*, name="Auto", **kwargs):
     return promotion
 
 
-def _by_code(options) -> dict[str, object]:
+def _by_code(options):
     return {option.code.code: option for option in options}
 
 

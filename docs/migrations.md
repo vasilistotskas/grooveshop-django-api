@@ -173,7 +173,7 @@ start with `[after]`:
 | Step | Command | When it fails |
 |---|---|---|
 | 0 | `record_serving_migrations` | the deploy stops: the next one is judged from this record |
-| 1 | `rebuild_page_text --all-tenants --stale` | said, and the deploy goes on ([`builder/brain.md`](builder/brain.md)) |
+| 1 | `rebuild_page_text --all-tenants --stale` | said, and the deploy goes on ([`docs/builder/brain.md`](builder/brain.md)) |
 
 A new step belongs here only when it needs the new release to serve, and is a
 gate only when the next deploy depends on it.
@@ -277,8 +277,8 @@ records, in tables of its own kept out of the migration state like
 `django_migrations` (`src/core/db/serving_migrations.py`):
 
 - **the record** (`serving_migrations`): `manage.py record_serving_migrations`
-  is the first step of the Argo CD PostSync hook (`after_release`, above), which runs only once every resource of
-  the sync is healthy, and writes what its own migration files name of what
+  is the first step of the Argo CD PostSync hook (`after_release`, above),
+  which runs only once every resource of the sync is healthy, and writes what its own migration files name of what
   the schema has applied (the rows of `django_migrations`, a squash's
   originals included). It also clears the markers below: the release that
   serves is confirmed, and no older pod is left.

@@ -61,6 +61,13 @@ class BlogQuizQuestion(TranslatableModel, TimeStampMixinModel, SortableModel):
             help_text=_("Shown with the right answer: why it is right."),
         ),
     )
+    #: Translated fields.
+    question: str
+    option_1: str
+    option_2: str
+    option_3: str
+    option_4: str
+    explanation: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("Quiz question")

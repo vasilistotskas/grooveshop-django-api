@@ -29,13 +29,9 @@ from search.transliteration import (
 lazy from promotion.offers import offer_kind_expression
 
 
-# Suppression is a stubs artefact, not a real override conflict: the two
-# bases declare the method with signatures that django-stubs types
-# differently, and ty reports the pair rather than a mismatch in the code
-# written here.
 class ProductTranslation(
     TranslatedFieldsModel, SeoTranslationModel, IndexMixin
-):  # ty: ignore[incompatible-method-override]
+):
     master = TranslationsForeignKey(
         "product.Product",
         on_delete=models.CASCADE,

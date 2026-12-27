@@ -53,6 +53,10 @@ class ProductCategory(
     )
 
     objects: CategoryManager = CategoryManager()
+    #: Translated fields and MPTT tree level.
+    name: str | None
+    footer_text: str
+    level: int
 
     class Meta(TypedModelMeta):
         verbose_name = _("Product Category")

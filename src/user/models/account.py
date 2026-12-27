@@ -36,6 +36,7 @@ from user.managers.account import UserAccountManager
 from user.models.address_owner import AddressOwnerModel
 from user.models.subscription import UserSubscription
 from user.validators import ExtendedUnicodeUsernameValidator
+lazy from user.models.address import UserAddress
 lazy from user.services import photo_removal
 lazy from user.services.subscription import ask_again_at_new_address
 
@@ -238,6 +239,8 @@ class UserAccount(
     objects: UserAccountManager = UserAccountManager()
     #: The tier the row held before this save (``loyalty.signals``).
     _original_loyalty_tier_id: int | None
+    emailaddress_set: RelatedManager[EmailAddress]
+    addresses: RelatedManager[UserAddress]
 
     USERNAME_FIELD: str = "email"
     REQUIRED_FIELDS: ClassVar[list[str]] = []

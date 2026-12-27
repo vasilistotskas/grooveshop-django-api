@@ -134,6 +134,12 @@ class BlogPost(
     comments: BlogCommentManager
     quiz_questions: RelatedManager[BlogQuizQuestion]
     translations: RelatedManager[BlogPostTranslation]
+    #: Translated fields on ``BlogPostTranslation``.
+    title: str
+    subtitle: str
+    body: str | None
+    seo_title: str | None
+    seo_description: str | None
 
     #: The order read from the row (``place_in_series``); a new post read none.
     _read_position: int | None = None
@@ -347,13 +353,9 @@ class BlogPost(
         self.__dict__["tags_count"] = value
 
 
-# Suppression is a stubs artefact, not a real override conflict: the two
-# bases declare the method with signatures that django-stubs types
-# differently, and ty reports the pair rather than a mismatch in the code
-# written here.
 class BlogPostTranslation(
     TranslatedFieldsModel, SeoTranslationModel, IndexMixin
-):  # ty: ignore[incompatible-method-override]
+):
     master = TranslationsForeignKey(
         "blog.BlogPost",
         on_delete=models.CASCADE,

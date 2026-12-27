@@ -44,8 +44,8 @@ class Command(ReleaseStepsCommand):
             advice="Run manage.py backfill_recommendation_slots again",
         ),
         Step(
-            "backfill_offered_prices",
-            "offers from before their record",
+            "start_offer_periods",
+            "since when each promotion runs",
             {"all_tenants": True},
         ),
         Step(

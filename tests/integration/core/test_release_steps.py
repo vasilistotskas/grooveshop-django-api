@@ -27,11 +27,11 @@ STEPS = [
     ("collectstatic", {"interactive": False}),
     ("meilisearch_apply_settings", {"all_tenants": True}),
     ("backfill_recommendation_slots", {}),
-    ("backfill_offered_prices", {"all_tenants": True}),
+    ("start_offer_periods", {"all_tenants": True}),
     ("mark_migrations_may_serve", {}),
 ]
 NAMES = [name for name, _ in STEPS]
-OFFERS = "backfill_offered_prices"
+OFFERS = "start_offer_periods"
 GATES = [
     "migration_preflight",
     "migrate_schemas",
@@ -104,8 +104,8 @@ def test_every_step_runs_in_order_and_names_itself(steps):
             "recommendation slots)"
         ),
         (
-            "[prepare] step 6/7: backfill_offered_prices (offers from before "
-            "their record)"
+            "[prepare] step 6/7: start_offer_periods (since when each "
+            "promotion runs)"
         ),
         (
             "[prepare] step 7/7: mark_migrations_may_serve (this release may "

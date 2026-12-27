@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Όταν αλλάζει ο μεταφορέας όσο έχετε ανοιχτή την παραγγελία
+  body: Αν δεν πειράξατε τα στοιχεία της αποστολής, μπορείτε να αποθηκεύσετε κανονικά την παραγγελία. Αν αλλάξατε κάτι στην ενότητα του προηγούμενου μεταφορέα, η σελίδα δείχνει τι γράψατε και κρατά τις άλλες αλλαγές σας για να τις ελέγξετε πριν αποθηκεύσετε ξανά.
+en:
+  title: When the courier changes while you have an order open
+  body: If you left the shipment details alone, you can save the order as usual. If you edited the previous courier’s section, the page shows what you entered and keeps your other edits for you to review before saving again.

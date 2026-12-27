@@ -99,7 +99,6 @@ INCLUDE_SUSPENDED_STORES = {
     "backfill_extra_settings_defaults": True,
     "backfill_image_dimensions": True,
     "backfill_line_snapshots": True,
-    "backfill_offered_prices": True,
     "backfill_recommendation_slots": True,
     "backfill_turnover_snapshots": True,
     # Reads which pages a store made, before a new page type takes their key.
@@ -117,6 +116,7 @@ INCLUDE_SUSPENDED_STORES = {
     "remove_orphaned_profile_photos": True,
     # Reads the store's own files and rows, like the weekly sweep.
     "report_unreferenced_files": True,
+    "start_offer_periods": True,
     # Meilisearch is a service called per store.
     "meilisearch_apply_settings": False,
     "meilisearch_drop": False,

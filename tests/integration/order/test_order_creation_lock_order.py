@@ -229,6 +229,21 @@ class TestCheckoutLocksProductsInPkOrder:
         )
 
     @pytest.mark.parametrize("flow", ["_card", "_cash_on_delivery"])
+    def test_checkout_locks_no_cart_item_row(self, flow):
+        """The cart row lock already guards its lines."""
+        cart = self._cart("ascending")
+
+        with CaptureQueriesContext(connection) as capture:
+            getattr(self, flow)(cart)
+
+        line_locks = [
+            query["sql"]
+            for query in capture.captured_queries
+            if "cart_cartitem" in locked_tables(query["sql"])
+        ]
+        assert line_locks == []
+
+    @pytest.mark.parametrize("flow", ["_card", "_cash_on_delivery"])
     def test_a_held_reservation_for_a_product_not_in_the_cart_is_locked_too(
         self, flow
     ):
@@ -332,6 +347,37 @@ class TestOtherMultiProductTransactionsLockInPkOrder:
             service.merge_carts(guest)
 
         assert product_locks(capture.captured_queries) == []
+
+    def test_merging_a_guest_cart_locks_no_cart_item_row(self):
+        """Both carts are locked up front, so neither source nor target
+        lines need row locks."""
+        user = UserAccountFactory.create(num_addresses=0)
+        target = Cart.objects.create(user=user)
+        guest = Cart.objects.create(user=None)
+        CartItem.objects.create(
+            cart=target, product=self.products[0], quantity=1
+        )
+        CartItem.objects.create(
+            cart=guest, product=self.products[0], quantity=1
+        )
+        CartItem.objects.create(
+            cart=guest, product=self.products[1], quantity=1
+        )
+        request = RequestFactory().get("/")
+        request.user = user or AnonymousUser()
+        request.META["HTTP_X_CART_ID"] = str(target.uuid)
+        request.session = {}
+        service = CartService(request=request)
+
+        with CaptureQueriesContext(connection) as capture:
+            service.merge_carts(guest)
+
+        line_locks = [
+            query["sql"]
+            for query in capture.captured_queries
+            if "cart_cartitem" in locked_tables(query["sql"])
+        ]
+        assert line_locks == []
 
     def test_the_bulk_discount_actions_lock_in_pk_order_on_the_product_table(
         self,

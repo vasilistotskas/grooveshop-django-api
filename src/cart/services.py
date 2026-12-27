@@ -520,8 +520,8 @@ class CartService:
         # (#839) while a repeat checkout looks them up by it (#806). That
         # cart is deleted below, so they move to the merged cart: otherwise
         # a payment settling after the sign-in leaves its paid lines in the
-        # shopper's cart for a second order. Locked after both carts and
-        # before any cart line, the order settlement and checkout lock in.
+        # shopper's cart for a second order. Locked after both carts, the
+        # order settlement and checkout lock in.
         repointed = self._join_awaiting_orders(
             source_cart=source_cart, target_cart=target_cart, held=held
         )
@@ -541,20 +541,12 @@ class CartService:
         lines_raised = 0
         lines_capped = 0
 
-        # ``of=("self",)``: the merge reads each product (stock cap) but
-        # never writes one. Without it the join locked every product row
-        # of the guest cart in its line order, which a checkout locking
-        # the same products in pk order deadlocks with.
-        for item in (
-            source_cart.items.select_for_update(of=("self",))
-            .exclude(product_id__in=omitted)
-            .select_related("product")
-        ):
-            existing_item = (
-                CartItem.objects.select_for_update()
-                .filter(cart=target_cart, product=item.product)
-                .first()
-            )
+        for item in source_cart.items.exclude(
+            product_id__in=omitted
+        ).select_related("product"):
+            existing_item = CartItem.objects.filter(
+                cart=target_cart, product=item.product
+            ).first()
 
             if existing_item:
                 # Cap the merged quantity at available stock so a
@@ -597,7 +589,8 @@ class CartService:
         # even be released, since `release_reservations` matches on
         # `reserved_by` (null for a guest) or the CURRENT cart's uuid.
         # So they move with the cart, and gain the owner they now have. Last:
-        # this locks their products, which checkout locks after the lines.
+        # this locks their products, which checkout locks after the carts and
+        # orders too.
         rehomed = StockReservations.rehome_cart_holds(
             source_cart, target_cart, omitted=omitted
         )

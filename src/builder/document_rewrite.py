@@ -56,6 +56,7 @@ from builder.models import (
 )
 from builder.services.publishing import lock_release_sequence
 from builder.services.releases import published_versions
+from builder.services.review import retired_blocks
 from builder.stored import Kept, held_icons
 from tenant.features import STORE_FEATURES
 
@@ -212,6 +213,9 @@ def _rewritten(
     * *bound* says a release holds the version, or a publish is waiting to
       release it. Visitors read it, so it has to be moved, and it stops the
       store.
+    * One that holds a block the storefront has no more, bound to nothing, can
+      be neither opened, released nor put back (``review.stored_issues``): it
+      is left as it is and said, and stops nothing. It stays in the history.
     * *unreleased_version* marks a version in no release and no pending
       scheduled publish, read again only if someone rolls back to it. It
       still stops the store; where it did not validate before the run either,
@@ -244,6 +248,11 @@ def _rewritten(
         refuse([str(reason) for reason in exc.args])
         return None
     if not moved:
+        return None
+    if unreleased_version and (gone := retired_blocks(data, catalogue)):
+        result.left.append(
+            f"{label}: left as it is (the storefront has no {', '.join(gone)})"
+        )
         return None
     issues, validated = validation.validate_document(
         key=key,

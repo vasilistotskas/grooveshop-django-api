@@ -197,7 +197,6 @@ class PayWayAdminTestCase(TestCase):
             "payment_type_display",
             "cost_display",
             "free_threshold_display",
-            "sort_order_display",
         )
         self.assertEqual(self.admin.list_display, expected_fields)
 
@@ -227,7 +226,7 @@ class PayWayAdminTestCase(TestCase):
         self.assertEqual(self.admin.readonly_fields, expected_fields)
 
     def test_ordering(self):
-        self.assertEqual(self.admin.ordering, ["sort_order", "id"])
+        self.assertEqual(self.admin.ordering, ["sort_order", "pk"])
 
     def test_actions(self):
         expected_actions = [
@@ -290,11 +289,6 @@ class PayWayAdminTestCase(TestCase):
 
         self.assertEqual(result, "No threshold")
 
-    def test_sort_order_display(self):
-        result = self.admin.sort_order_display(self.payway)
-
-        self.assertIn("#0", result)
-
     def test_name_display_without_icon_has_no_image(self):
         self.assertEqual(len(self.admin.name_display(self.payway)), 3)
 
@@ -307,11 +301,6 @@ class PayWayAdminTestCase(TestCase):
         image = self.admin.name_display(self.payway)[3]
         self.assertEqual(image["path"], self.payway.icon.url)
         self.assertTrue(image["as_background"])
-
-    def test_sort_order_display_without_a_position(self):
-        self.payway.sort_order = None
-
-        self.assertEqual(self.admin.sort_order_display(self.payway), "-")
 
     def test_effective_cost_display(self):
         result = self.admin.effective_cost_display(self.payway)
@@ -428,7 +417,6 @@ class PayWayAdminIntegrationTestCase(TestCase):
             "payment_type_display",
             "cost_display",
             "free_threshold_display",
-            "sort_order_display",
             "effective_cost_display",
         ]
 

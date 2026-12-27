@@ -653,7 +653,7 @@ class ShippingPolicy:
         the rates and one adapter answer per (carrier, kind).
 
         The ordering matches the countries API's own default (``Country``
-        is itself ``ordering = ["sort_order"]``), so a caller that lists
+        is itself ``ordering = ["sort_order", "pk"]``), so a caller that lists
         shippable countries and one that lists all countries agree on
         which one is "first" — the rule ``free_shipping_info`` and the
         storefront's initial-country pick both rely on.
@@ -664,6 +664,6 @@ class ShippingPolicy:
         }
         return list(
             Country.objects.filter(alpha_2__in=rated_codes)
-            .order_by("sort_order")
+            .order_by("sort_order", "pk")
             .values_list("alpha_2", flat=True)
         )

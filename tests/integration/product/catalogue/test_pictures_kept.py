@@ -6,7 +6,7 @@ from __future__ import annotations
 import pytest
 from django.core.files.base import ContentFile
 
-from product.catalogue import arranging, imports
+from product.catalogue import imports
 from product.models import CatalogueImport, Product, ProductImage
 from tests.integration.product.catalogue.sites import (
     A,
@@ -294,19 +294,12 @@ class TestTheOrder:
     def names(self, cup) -> list[str]:
         return [url for url, _main in of(cup)]
 
-    def test_an_order_alone_can_be_undone(
-        self, owner, cup, sites, three, monkeypatch
-    ):
-        stale = []
-        monkeypatch.setattr(arranging, "mark_model_stale", stale.append)
-
+    def test_an_order_alone_can_be_undone(self, owner, cup, sites, three):
         this = apply_all(
             uploaded(owner, file_of(f"{A} | {C} | {B}"), replace_pictures=True),
             owner,
         )
         assert self.names(cup) == [A, C, B]
-        # No picture was saved, and shoppers see the new order all the same.
-        assert stale == [ProductImage]
         assert this.can_be_undone
 
         undo = undo_of(this, owner)

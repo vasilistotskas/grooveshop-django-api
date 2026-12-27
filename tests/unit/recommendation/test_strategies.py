@@ -100,6 +100,8 @@ class TestCurated:
                 from_product=seed, to_product=_product()
             )
         strategy = get_strategy(StrategyCode.CURATED)
+        # The tasks above left the connection to choose its schema again.
+        strategy.candidates_for([seeds[0].id], 4)
 
         with CaptureQueriesContext(connection) as one:
             strategy.candidates_for([seeds[0].id], 4)
@@ -108,6 +110,23 @@ class TestCurated:
 
         assert len(one) == len(three) == 1
         assert set(out) == {s.id for s in seeds}
+
+    def test_a_gap_among_the_places_costs_no_score(self):
+        seed = _product()
+        relations = [
+            ProductRelation.objects.create(
+                from_product=seed, to_product=_product()
+            )
+            for _ in range(5)
+        ]
+        strategy = get_strategy(StrategyCode.CURATED)
+        before = [each.score for each in strategy.candidates(seed.id, 2)]
+
+        for relation in relations[:3]:
+            relation.delete()
+
+        after = [each.score for each in strategy.candidates(seed.id, 2)]
+        assert after == before
 
     def test_limit_applies_per_seed(self):
         seed = _product()

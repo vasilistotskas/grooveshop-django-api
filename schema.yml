@@ -3462,7 +3462,8 @@ paths:
   /api/v1/blog/category/reorder:
     post:
       operationId: reorderBlogCategories
-      description: Μαζική αναδιάταξη κατηγοριών με ενημέρωση των τιμών sort_order.
+      description: 'Βάζει κατηγορίες σε σειρά: από όσες έχουν την ίδια γονική, πρώτη
+        είναι αυτή με το μικρότερο sort_order. Όσες λείπουν μένουν στη θέση τους.'
       summary: Αναδιάταξη κατηγοριών
       tags:
       - Blog Categories
@@ -40072,7 +40073,8 @@ components:
           description: ID κατηγορίας
         sortOrder:
           type: integer
-          description: Νέα τιμή σειράς ταξινόμησης
+          description: 'Η σειρά της ανάμεσα στις άλλες: πρώτη είναι αυτή με τον μικρότερο
+            αριθμό'
       required:
       - id
       - sortOrder

@@ -122,7 +122,7 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Pay Way")
         verbose_name_plural = _("Pay Ways")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -169,9 +169,6 @@ class PayWay(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     def __str__(self):
         return self.display_name
-
-    def get_ordering_queryset(self):
-        return PayWay.objects.all()
 
     @property
     def main_image_path(self) -> str:

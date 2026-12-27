@@ -3415,9 +3415,6 @@ msgstr "Βασικές πληροφορίες για το άρθρο"
 msgid "Batch"
 msgstr "Παρτίδα"
 
-msgid "Batch reorder categories by updating their sort_order values."
-msgstr "Μαζική αναδιάταξη κατηγοριών με ενημέρωση των τιμών sort_order."
-
 msgid "Bearer token the agent platform uses on this tenant's /acp/* checkout surface (served to the agent gateway only via the internal-token-gated tenant resolve endpoint). Per-tenant — a token minted for one store must never drive another store's checkout. Empty disables ACP for this tenant."
 msgstr "Bearer token που χρησιμοποιεί η πλατφόρμα agent στην επιφάνεια ολοκλήρωσης αγοράς /acp/* αυτού του καταστήματος (παρέχεται στο agent gateway μόνο μέσω του endpoint tenant resolve που προστατεύεται με internal token). Ανά κατάστημα — ένα token που έχει εκδοθεί για ένα κατάστημα δεν πρέπει ποτέ να χρησιμοποιείται στην ολοκλήρωση αγοράς άλλου καταστήματος. Κενό → απενεργοποιεί το ACP για αυτό το κατάστημα."
 
@@ -12400,8 +12397,8 @@ msgid "Name in a catalogue import"
 msgstr "Όνομα σε εισαγωγή καταλόγου"
 
 #, python-format
-msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s — Sort position: %(sort)s"
-msgstr "Μήκος ονόματος: %(name_len)d χαρακτήρες — Μήκος κωδικού: %(code_len)d χαρακτήρες — Έχει όνομα: %(has_name)s — Θέση ταξινόμησης: %(sort)s"
+msgid "Name length: %(name_len)d chars — Code length: %(code_len)d chars — Has name: %(has_name)s"
+msgstr "Μήκος ονόματος: %(name_len)d χαρακτήρες — Μήκος κωδικού: %(code_len)d χαρακτήρες — Έχει όνομα: %(has_name)s"
 
 msgid "Name must be at least 2 characters long"
 msgstr "Το όνομα πρέπει να έχει τουλάχιστον 2 χαρακτήρες"
@@ -12623,9 +12620,6 @@ msgstr "Δημιουργήθηκαν νέοι κωδικοί ανάκτησης"
 msgid "New recovery codes were generated"
 msgstr "Δημιουργήθηκαν νέοι κωδικοί ανάκτησης"
 
-msgid "New sort order value"
-msgstr "Νέα τιμή σειράς ταξινόμησης"
-
 msgid "New store"
 msgstr "Νέο κατάστημα"
 
@@ -12836,9 +12830,6 @@ msgstr "Δεν βρέθηκαν ειδοποιήσεις για τα δεδομ�
 
 msgid "No operable store for this account."
 msgstr "Δεν υπάρχει κατάστημα που μπορεί να διαχειριστεί αυτός ο λογαριασμός."
-
-msgid "No order"
-msgstr "Χωρίς παραγγελία"
 
 #, python-brace-format
 msgid "No order found for transaction id {t}"
@@ -16009,6 +16000,9 @@ msgstr "Ώρα ειδοποίησης"
 
 msgid "Put a product on sale or take it off"
 msgstr "Διάθεση ή απόσυρση προϊόντος από την πώληση"
+
+msgid "Put categories in order: of those that share a parent, the one with the lowest sort_order comes first. The categories left out keep their spots."
+msgstr "Βάζει κατηγορίες σε σειρά: από όσες έχουν την ίδια γονική, πρώτη είναι αυτή με το μικρότερο sort_order. Όσες λείπουν μένουν στη θέση τους."
 
 msgid "Put the returned units back in stock"
 msgstr "Επαναφορά των επιστρεφόμενων τεμαχίων στο απόθεμα"
@@ -25390,6 +25384,9 @@ msgstr "Η κατάσταση μιας παραγγελίας, που ανοίγ
 msgid "Where contact form messages and replies to your emails go when the Store Profile has no contact email. If the profile has one, that is used and this changes nothing."
 msgstr "Πού πηγαίνουν τα μηνύματα της φόρμας επικοινωνίας και οι απαντήσεις στα email σας, όταν το Προφίλ καταστήματος δεν έχει email επικοινωνίας. Αν το προφίλ έχει, χρησιμοποιείται εκείνο και αυτό εδώ δεν αλλάζει τίποτα."
 
+msgid "Where it goes among the others: the lowest comes first"
+msgstr "Η σειρά της ανάμεσα στις άλλες: πρώτη είναι αυτή με τον μικρότερο αριθμό"
+
 msgid "Where orders come from"
 msgstr "Από πού έρχονται οι παραγγελίες"
 
@@ -27581,6 +27578,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Banner for category pages"
 #~ msgstr "Banner για σελίδες κατηγορίας"
 
+#~ msgid "Batch reorder categories by updating their sort_order values."
+#~ msgstr "Μαζική αναδιάταξη κατηγοριών με ενημέρωση των τιμών sort_order."
+
 #~ msgid "Bio & Description"
 #~ msgstr "Βιογραφικό & Περιγραφή"
 
@@ -28376,6 +28376,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Neutral Color"
 #~ msgstr "Ουδέτερο Χρώμα"
 
+#~ msgid "New sort order value"
+#~ msgstr "Νέα τιμή σειράς ταξινόμησης"
+
 #~ msgid "Next action required for payment completion"
 #~ msgstr "Επόμενη ενέργεια που απαιτείται για την ολοκλήρωση της πληρωμής"
 
@@ -28393,6 +28396,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "No configuration"
 #~ msgstr "Χωρίς διαμόρφωση"
+
+#~ msgid "No order"
+#~ msgstr "Χωρίς παραγγελία"
 
 #~ msgid "No payment ID found for order"
 #~ msgstr "Δεν βρέθηκε ID πληρωμής για την παραγγελία"

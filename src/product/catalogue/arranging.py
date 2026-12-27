@@ -9,12 +9,11 @@ picture is tried again days later.
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
 
-from core.cache.invalidation import mark_model_stale
 from product.catalogue.pictures import IMAGES, alts_of
 from product.enum.catalogue import CataloguePictureState
 from product.models.catalogue_import import (
@@ -59,13 +58,6 @@ def snapshot(image: ProductImage) -> dict[str, Any]:
         "sort_order": image.sort_order,
         "alts": alts_of(image),
     }
-
-
-def put_in_order(ids: Sequence[int]) -> None:
-    """Show the pictures *ids* of a product in this order."""
-    for place, pk in enumerate(ids):
-        ProductImage.objects.filter(pk=pk).update(sort_order=place)
-    mark_model_stale(ProductImage)
 
 
 class Arrangement:
@@ -304,16 +296,12 @@ class Arrangement:
             self._hand_over(self._images[pk], entry)
         self._before["removed"] += [snapshot(self._images[pk]) for pk in going]
         self._choose_main(again, going)
-        for pk in sorted(
-            going,
-            key=lambda pk: self._images[pk].sort_order or 0,
-            reverse=True,
-        ):
+        for pk in going:
             self._images[pk].delete()
         # An undo gives the order back only from the one the import made.
         self._before["set_order"] = order if nobody_moved_them else None
         if order != [pk for pk in self._images if pk not in going]:
-            put_in_order(order)
+            ProductImage.put_in_order(order)
             self._wrote.add(IMAGES)
         if going or any(
             entry.state == CataloguePictureState.ADDED

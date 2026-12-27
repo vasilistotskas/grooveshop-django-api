@@ -13,9 +13,12 @@ from order.checkout.attribution import (
     AttributionInput,
 )
 from order.checkout.attribution_service import OrderAttributionService
+from order.inventory.reservations import StockReservations
 from order.models.order import (
     Order,
 )
+from order.payments.unpaid_orders import ReplaceableOrders
+from product.models import Product
 
 
 class OrderReorder:
@@ -26,12 +29,16 @@ class OrderReorder:
     ) -> dict[str, Any]:
         """Add each item from a past order back into the user's active cart.
 
-        Items with insufficient stock or inactive products are recorded in
-        `skipped_items` rather than rejecting the whole reorder. The cart
-        line (existing quantity plus the reordered one) is capped at
-        current stock; a shortfall is reported with reason ``partial``.
-        A cart with no room for one of the order's new products refuses the
-        whole reorder (``CartLineLimit``) and stays as it was.
+        Each product is judged by the cart's own rule
+        (``Product.is_purchasable`` and ``StockReservations.units_for_cart``),
+        read once for the whole order. Items that cannot be bought or have no
+        units available are recorded in ``skipped_items`` (reasons
+        ``inactive`` and ``out_of_stock``) rather than rejecting the whole
+        reorder. The cart line (existing quantity plus the reordered one) is
+        capped at the units this cart can have; a shortfall is reported with
+        reason ``partial``. A cart with no room for one of the order's new
+        products refuses the whole reorder (``CartLineLimit``) and stays as
+        it was.
 
         A reorder that fills an empty cart is the cart's first touch,
         recorded from ``attribution`` (the request's own signals: a
@@ -44,16 +51,59 @@ class OrderReorder:
         # one-line-per-product constraint.
         cart = Cart.objects.select_for_update().get(pk=cart.pk)
 
+        items = list(order.items.select_related("product").all())
+        existing_by_product = (
+            {
+                line.product_id: line
+                for line in CartItem.objects.filter(
+                    cart=cart,
+                    product_id__in=[item.product_id for item in items],
+                )
+            }
+            if items
+            else {}
+        )
+        requested_by_product: dict[int, int] = {}
+        for item in items:
+            requested_by_product[item.product_id] = (
+                requested_by_product.get(item.product_id, 0) + item.quantity
+            )
+        asked: list[tuple[Product, int]] = []
+        seen_products: set[int] = set()
+        for item in items:
+            product = item.product
+            if product.pk in seen_products:
+                continue
+            seen_products.add(product.pk)
+            if product.is_purchasable:
+                in_cart = (
+                    existing_by_product[product.pk].quantity
+                    if product.pk in existing_by_product
+                    else 0
+                )
+                asked.append(
+                    (product, in_cart + requested_by_product[product.pk])
+                )
+        units = (
+            StockReservations.units_for_cart(
+                cart,
+                asked,
+                replaceable=ReplaceableOrders(cart),
+            )
+            if asked
+            else {}
+        )
+
         added: list[dict[str, Any]] = []
         skipped: list[dict[str, Any]] = []
         touch = OrderAttributionService.classify_for_store(attribution)
         captured = False
 
-        for item in order.items.select_related("product").all():
+        for item in items:
             product = item.product
             requested = item.quantity
 
-            if not getattr(product, "active", True):
+            if not product.is_purchasable:
                 skipped.append(
                     {
                         "product_id": product.id,
@@ -64,7 +114,7 @@ class OrderReorder:
                 )
                 continue
 
-            available = getattr(product, "stock", 0) or 0
+            available = units[product.pk]
             if available <= 0:
                 skipped.append(
                     {
@@ -76,12 +126,10 @@ class OrderReorder:
                 )
                 continue
 
-            existing = CartItem.objects.filter(
-                cart=cart, product=product
-            ).first()
-            # Cap the MERGED line at stock, as add-to-cart and the
-            # guest→user cart merge do; a line already holding it all
-            # takes nothing more and is never reduced.
+            existing = existing_by_product.get(product.pk)
+            # Cap the MERGED line at the units this cart can have, as
+            # add-to-cart and the guest→user cart merge do; a line already
+            # holding it all takes nothing more and is never reduced.
             in_cart = existing.quantity if existing else 0
             to_add = max(0, min(requested, available - in_cart))
 
@@ -108,7 +156,7 @@ class OrderReorder:
                 existing.quantity += to_add
                 existing.save(update_fields=["quantity"])
             else:
-                CartItem.objects.create(
+                existing_by_product[product.pk] = CartItem.objects.create(
                     cart=cart, product=product, quantity=to_add
                 )
             added.append(entry)

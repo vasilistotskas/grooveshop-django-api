@@ -1,15 +1,18 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from unittest import mock
 
 import pytest
+from django.db import connection
 from rest_framework.test import APIClient
 
+from builder import storefront
 from builder.storefront import clear_catalogue_cache
 from core import uploads
 from tenant import features
 from tenant.enum import TenantMembershipRole
-from tests.utils.builder import FakeCatalogue
+from tests.utils.builder import FakeCatalogue, default_blocks
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -18,13 +21,24 @@ from tests.utils.staff import (
 )
 
 
+def _pinned_with_fakes():
+    """The pinned catalogue as a release of Django has it: with every block
+    the storefront that serves has, the faked ones here."""
+    pinned = storefront.pinned_catalogue(connection.schema_name)
+    fakes = {block["type"]: mock.sentinel.block for block in default_blocks()}
+    return replace(pinned, _index={**pinned._index, **fakes})
+
+
 @pytest.fixture
 def catalogue(settings):
     """The storefront's catalogue endpoint, faked where ``requests`` leaves."""
     settings.NUXT_INTERNAL_BASE_URL = "http://storefront.test"
     fake = FakeCatalogue()
     clear_catalogue_cache()
-    with mock.patch("builder.storefront.requests.get", side_effect=fake.get):
+    with (
+        mock.patch("builder.storefront.requests.get", side_effect=fake.get),
+        mock.patch("builder.services.review._pinned", _pinned_with_fakes),
+    ):
         yield fake
     clear_catalogue_cache()
 

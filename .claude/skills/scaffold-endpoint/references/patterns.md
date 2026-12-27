@@ -26,7 +26,7 @@ This file contains every pattern you need to scaffold a complete endpoint. Read 
 | `TimeStampMixinModel` | `created_at`, `updated_at` | Almost always |
 | `UUIDModel` | `uuid` (UUID4, unique) | When external/guest access needed |
 | `SeoTranslationModel` | `seo_title`, `seo_description`, `seo_keywords` — on the TRANSLATIONS model, never the shared row: inherit it on an explicit `TranslatedFieldsModel` subclass, or spread `**SeoTranslationModel.translated_fields()` into `TranslatedFields(...)` | Public-facing content (per-language `<title>` / meta description) |
-| `SortableModel` | `sort_order` (atomic move_up/move_down) | Ordered items |
+| `SortableModel` | `sort_order`, `ordering_scope` (the fields whose values a list shares), `put_in_order()` | Ordered items |
 | `PublishableModel` | `is_published`, `published_at` + `.published()` queryset | Time-sensitive content |
 | `MetaDataModel` | `metadata`, `private_metadata` (JSONField + GIN index) | Extensible entities |
 | `SoftDeleteModel` | `is_deleted`, `deleted_at` + `.all_with_deleted()` | Important entities (orders, products) |
@@ -1009,6 +1009,7 @@ from core.models import (
     UUIDModel,
     SeoTranslationModel,
     SortableModel,
+    TreeModel,
     PublishableModel,
     MetaDataModel,
     SoftDeleteModel,
@@ -1086,7 +1087,7 @@ from drf_spectacular.utils import extend_schema_view, extend_schema_field
 from django_filters import rest_framework as filters
 
 # MPTT (tree models)
-from mptt.models import MPTTModel, TreeForeignKey
+from mptt.models import TreeForeignKey
 
 # Money
 from djmoney.models.fields import MoneyField

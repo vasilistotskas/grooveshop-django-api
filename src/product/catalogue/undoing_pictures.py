@@ -13,7 +13,6 @@ from typing import Any
 from django.core.files.storage import default_storage
 
 from product.catalogue import cells
-from product.catalogue.arranging import put_in_order
 from product.catalogue.cells import Stored, stored
 from product.catalogue.pictures import alts_of
 from product.managers.image import ORDERED_IMAGES
@@ -203,9 +202,7 @@ def _order_from_before(back: PicturesBack, before: Mapping[str, Any]) -> None:
 
 def put_pictures_back(product: Product, back: PicturesBack) -> None:
     """Do it, in the transaction of the caller, who has *product* locked."""
-    for image in sorted(
-        back.goes, key=lambda each: each.sort_order or 0, reverse=True
-    ):
+    for image in back.goes:
         image.delete()
     for image, texts in back.texts:
         for language, text in texts.items():
@@ -234,7 +231,7 @@ def put_pictures_back(product: Product, back: PicturesBack) -> None:
                 "pk", flat=True
             )
         }
-        put_in_order([now[pk] for pk in back.in_order(list(now))])
+        ProductImage.put_in_order([now[pk] for pk in back.in_order(list(now))])
     left = product.images.order_by(*ORDERED_IMAGES)
     main = (
         left.filter(pk=back.main).first()

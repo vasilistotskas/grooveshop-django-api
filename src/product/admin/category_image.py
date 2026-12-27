@@ -43,7 +43,7 @@ class ProductCategoryImageAdmin(BaseTranslatableAdmin):
     ]
     list_select_related = ["category"]
     readonly_fields = ("created_at", "updated_at", "uuid")
-    ordering = ["category", "image_type", "sort_order"]
+    ordering = ["category", "image_type", "sort_order", "pk"]
 
     fieldsets = (
         (

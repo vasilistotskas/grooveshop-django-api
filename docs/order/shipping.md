@@ -94,9 +94,10 @@ Rules both carriers share:
 - **A canceled voucher is not shown to the customer.** The number stays on the
   order and on the shipment, for staff. The carriers' serializers give
   `standing_number` of the shipment (null once canceled) and no label, the
-  order's `trackingNumber` and `trackingDetails` give `parcel_number`, and a
-  canceled voucher has no label to download, by the order (`has_label`) or by
-  its number.
+  order's `trackingNumber` and `trackingDetails` give `loaded_parcel_number`,
+  judged by the shipment the same answer shows (`parcel_number` reads the
+  shipment as stored now), and a canceled voucher has no label to download, by
+  the order (`has_label`) or by its number.
 - **The receipt follows the voucher, never the other way round.** Every
   path that makes a voucher or parcel live records it with
   `Order.add_tracking_info`, and recording it issues the receipt with

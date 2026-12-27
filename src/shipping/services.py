@@ -349,17 +349,27 @@ class ShippingService:
         ]
         return reduce(operator.or_, rules, Q(pk__in=[]))
 
+    @staticmethod
+    def _loaded_shipments(
+        order: Order,
+    ) -> list[tuple[ShippingCarrierInterface, Any]]:
+        """Every registered carrier's shipment of the order, as the order holds
+        it, not only the one its provider names now: a voucher binds the order
+        whoever the provider is."""
+        return [
+            (adapter, shipment)
+            for adapter in registered_providers()
+            if (shipment := adapter.shipment_for_order(order)) is not None
+        ]
+
     @classmethod
     def _stored_shipments(
         cls, order: Order
     ) -> list[tuple[ShippingCarrierInterface, Any]]:
-        """Every registered carrier's shipment of the order, as stored, not
-        only the one its provider names now: a voucher binds the order whoever
-        the provider is."""
+        """:meth:`_loaded_shipments`, each read again as stored now."""
         return [
             (adapter, type(shipment)._default_manager.get(pk=shipment.pk))
-            for adapter in registered_providers()
-            if (shipment := adapter.shipment_for_order(order)) is not None
+            for adapter, shipment in cls._loaded_shipments(order)
         ]
 
     @classmethod
@@ -406,6 +416,27 @@ class ShippingService:
         it) is of a voucher of the order that was canceled: no parcel travels
         under it. Not one that is live now, which a carrier may issue again or
         staff adopt after a cancel, nor the same number of another courier."""
+        return cls._is_canceled_among(
+            cls._stored_shipments(order), number, courier
+        )
+
+    @classmethod
+    def was_loaded_with_a_canceled_number(cls, order: Order) -> bool:
+        """:meth:`is_canceled_number` of the number *order* holds, by the
+        shipments it was loaded with: for an answer that shows them too."""
+        return cls._is_canceled_among(
+            cls._loaded_shipments(order),
+            order.tracking_number,
+            order.shipping_carrier,
+        )
+
+    @classmethod
+    def _is_canceled_among(
+        cls,
+        shipments: list[tuple[ShippingCarrierInterface, Any]],
+        number: str,
+        courier: str,
+    ) -> bool:
         return any(
             number in adapter.canceled_numbers(shipment)
             and cls.names_carrier(courier, adapter)
@@ -414,7 +445,7 @@ class ShippingService:
                 and (voucher := adapter.voucher(shipment)) is not None
                 and voucher.number == number
             )
-            for adapter, shipment in cls._stored_shipments(order)
+            for adapter, shipment in shipments
         )
 
     @staticmethod

@@ -24,12 +24,12 @@ from rest_framework.test import APIClient
 
 from agent.outbox import _order_state
 from core.utils.i18n import store_language
-from order.couriers import parcel_number
 from order.enum.status import OrderStatus
 from order.lifecycle.tracking import add_tracking_info
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.serializers.order_detail import (
+    OrderDetailSerializer,
     OrderTrackingSerializer,
 )
 from shipping.services import ShippingService
@@ -775,16 +775,31 @@ class TestTheNumberACustomerFollows:
         assert response.status_code == has
         assert fetched.called is (has == 200)
 
-    def test_it_is_read_once_for_an_answer(self, courier, monkeypatch):
+    @pytest.mark.parametrize("cancel_first", [False, True])
+    def test_an_answer_is_of_one_moment(self, courier, cancel_first):
+        """The voucher is canceled while the answer is written: the number and
+        the shipment beside it are both from before, or both from after."""
         order = _under_its_canceled_number(courier, OrderStatus.SHIPPED)
-        read = MagicMock(wraps=parcel_number)
-        monkeypatch.setattr(
-            "order.serializers.order_detail.parcel_number", read
-        )
+        shipment = courier.shipment(order)
+        state = {"acs": "shipment_state", "boxnow": "parcel_state"}[
+            courier.code
+        ]
+        row = type(shipment).objects.filter(pk=shipment.pk)
+        if not cancel_first:
+            row.update(**{state: "new"})
 
-        assert _seen_by_the_customer(order) == ("", "", False, None)
+        read = Order.objects.for_detail().get(pk=order.pk)
+        row.update(**{state: "canceled"})
+        answer = OrderDetailSerializer(read).data
 
-        assert read.call_count == 1
+        number = "" if cancel_first else order.tracking_number
+        own = {"acs": "voucher_no", "boxnow": "parcel_id"}[courier.code]
+        assert (
+            answer["tracking_number"],
+            answer["tracking_details"]["has_tracking"],
+            answer["shipment"][own],
+            answer["shipment"]["label_url"] is not None,
+        ) == (number, bool(number), number or None, bool(number))
 
     def test_the_parcels_own_is(self, courier):
         order = courier.order(

@@ -10,7 +10,7 @@ from ga4_mp.figures import PurchaseFigures, purchase_figures
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
 from order.checkout.discounts import DiscountSnapshotMismatch
-from order.couriers import parcel_number, tracking_url
+from order.couriers import loaded_parcel_number, tracking_url
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment_hold import (
@@ -336,11 +336,12 @@ class OrderDetailSerializer(OrderSerializer):
         return self._shipments[obj.pk]
 
     def parcel_number(self, obj: Order) -> str:
-        """The number the customer follows (``order.couriers.parcel_number``),
-        read once per order this serializer renders: ``tracking_number`` and
+        """The number the customer follows, of the same moment as the shipment
+        beside it (``order.couriers.loaded_parcel_number``), worked out once per
+        order this serializer renders: ``tracking_number`` and
         ``tracking_details`` both give it."""
         if obj.pk not in self._parcel_numbers:
-            self._parcel_numbers[obj.pk] = parcel_number(obj)
+            self._parcel_numbers[obj.pk] = loaded_parcel_number(obj)
         return self._parcel_numbers[obj.pk]
 
     def get_fields(self):

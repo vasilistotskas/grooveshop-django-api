@@ -12,6 +12,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -58,6 +59,55 @@ class CellError(ValueError):
     def __init__(self, why: StrOrPromise) -> None:
         super().__init__(why)
         self.why = why
+
+
+class FormulaWithoutResult:
+    """A cell with a formula whose result the file does not hold: read as it
+    is, it would pass for an empty cell."""
+
+
+FORMULA_WITHOUT_RESULT = FormulaWithoutResult()
+
+#: How Excel shows a cell it could not work out, in English and in Greek.
+FAILURES = frozenset(
+    {
+        "#NULL!",
+        "#DIV/0!",
+        "#VALUE!",
+        "#REF!",
+        "#NAME?",
+        "#NUM!",
+        "#N/A",
+        "#SPILL!",
+        "#CALC!",
+        "#ERROR!",
+        "#ΚΕΝΟ!",
+        "#ΔΙΑΙΡ/0!",
+        "#ΤΙΜΗ!",
+        "#ΑΝΑΦ!",
+        "#ΟΝΟΜΑ?",
+        "#ΑΡΙΘ!",
+        "#Δ/Υ",
+    }
+)
+
+
+def why_lost(cell: Any) -> StrOrPromise | None:
+    """Why *cell* no longer holds what was written in it, if so: a formula
+    without its result, a date the spreadsheet made of it, an error."""
+    if cell is FORMULA_WITHOUT_RESULT:
+        return _(
+            "The cell has a formula without a saved result. Open the "
+            "file in your spreadsheet and save it again."
+        )
+    if isinstance(cell, date | time | timedelta):
+        return _(
+            "The spreadsheet turned this into a date. Format the cell as "
+            "text and write it again."
+        )
+    if isinstance(cell, str) and cell.strip().upper() in FAILURES:
+        return _("The cell shows a spreadsheet error, not a value.")
+    return None
 
 
 TWO_MARKS = _("Write the number with one mark for its decimals, as 12,50.")

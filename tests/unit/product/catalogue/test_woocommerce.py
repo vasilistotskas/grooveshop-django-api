@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from product.catalogue import adapted
 from product.catalogue.reading import KEYS
 from product.catalogue.woocommerce import values
 from product.catalogue.woocommerce.headings import is_export, read_headings
@@ -143,7 +142,7 @@ def test_a_list(cell, read):
     ],
 )
 def test_a_number(cell, read):
-    assert adapted.number(cell) == read
+    assert values.number(cell) == read
 
 
 @pytest.mark.parametrize(
@@ -165,7 +164,7 @@ def test_a_date_is_in_the_time_of_the_shop(settings, cell, read):
 
 
 def test_a_name_without_its_markup():
-    assert adapted.plain_name("Κούπα &amp; <b>πιάτο</b>  ") == "Κούπα & πιάτο"
+    assert values.name("Κούπα &amp; <b>πιάτο</b>  ") == "Κούπα & πιάτο"
 
 
 @pytest.mark.parametrize(
@@ -219,6 +218,6 @@ def test_a_text_that_never_ends_what_it_begins_takes_no_time(piece):
     started = time.monotonic()
 
     values.description([piece * 200_000])
-    adapted.plain_name(piece * 200_000)
+    values.name(piece * 200_000)
 
     assert time.monotonic() - started < 10

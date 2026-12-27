@@ -35,6 +35,7 @@ from openpyxl.styles.numbers import (
 from openpyxl.worksheet._reader import FORMULA_TAG, ROW_TAG, WorkSheetParser
 from openpyxl.xml.constants import ARC_STYLE, SHARED_STRINGS, SHEET_MAIN_NS
 
+from product.catalogue.cells import FORMULA_WITHOUT_RESULT
 from product.catalogue.columns import COLUMNS, CONTRACT_VERSION
 from product.catalogue.files import (
     META_SHEET,
@@ -89,13 +90,6 @@ class FileRefused(Exception):
         self.why = why
 
 
-class FormulaWithoutResult:
-    """A cell with a formula whose result the file does not hold: read as it
-    is, it would pass for an empty cell."""
-
-
-FORMULA_WITHOUT_RESULT = FormulaWithoutResult()
-
 _UNREADABLE = _(
     "The file cannot be read. Open it in your spreadsheet, save it again as "
     "XLSX and upload that."
@@ -146,6 +140,8 @@ class Table:
     remarks: Sequence[StrOrPromise] = field(default_factory=list)
     #: The columns that only fill an empty value.
     only_fills: frozenset[str] = frozenset()
+    #: The headings as the file has them, in the order of *keys*.
+    headings: Sequence[str] = ()
 
 
 def file_format(start: bytes) -> CatalogueFileFormat:
@@ -182,7 +178,7 @@ def _is_blank(cell: Any) -> bool:
 
 
 def _heading(cell: Any) -> str:
-    return "" if _is_blank(cell) else str(cell).strip().lower()
+    return "" if _is_blank(cell) else str(cell).strip()
 
 
 def _table(
@@ -196,9 +192,10 @@ def _table(
     first = next(numbered, None)
     if first is None:
         raise FileRefused(_("The file is empty."))
-    keys = [_heading(cell) for cell in first[1]]
-    while keys and not keys[-1]:
-        keys.pop()
+    headings = [_heading(cell) for cell in first[1]]
+    while headings and not headings[-1]:
+        headings.pop()
+    keys = [heading.lower() for heading in headings]
     if (
         len([key for key in keys if key != PROBLEM])
         > settings.CATALOGUE_IMPORT_MAX_COLUMNS
@@ -213,7 +210,13 @@ def _table(
             _("Two columns have the same name in the first row: %(names)s.")
             % {"names": ", ".join(twice)}
         )
-    return Table(keys=keys, rows=_limited(numbered), meta=meta, remarks=remarks)
+    return Table(
+        keys=keys,
+        rows=_limited(numbered),
+        meta=meta,
+        remarks=remarks,
+        headings=headings,
+    )
 
 
 def _limited(
@@ -274,7 +277,7 @@ def _csv(path: Path, encoding: str) -> Iterator[list[str]]:
         """The first row that is not blank."""
         for line in lines(separator, strict=False):
             if not all(map(_is_blank, line)):
-                return [_heading(cell) for cell in line]
+                return [_heading(cell).lower() for cell in line]
         return []
 
     def known(separator: str) -> int:

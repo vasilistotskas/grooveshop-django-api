@@ -106,6 +106,7 @@ def _table(keys: list[str], *rows: list[str]) -> Table:
     lowered = [key.lower() for key in keys]
     return Table(
         keys=lowered,
+        headings=keys,
         rows=iter(
             Line(number, cells) for number, cells in enumerate(rows, start=2)
         ),

@@ -9,7 +9,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-from product.catalogue.adapted import TAXED, UNKNOWN, UNTAXED
+from product.catalogue.adapted import TAXED, UNKNOWN, UNTAXED, text
 from product.catalogue.reading import Table
 from product.catalogue.shopify.headings import Headings, read_headings
 
@@ -48,10 +48,6 @@ _TRUE_VALUES = frozenset({"true", "1", "yes"})
 _FALSE_VALUES = frozenset({"false", "0", "no"})
 
 
-def cell_text(cell: Any) -> str:
-    return "" if cell is None else str(cell).strip()
-
-
 def is_true(value: str) -> bool:
     return value.lower() in _TRUE_VALUES
 
@@ -84,7 +80,7 @@ class Record:
 
 def record(headings: Headings, line: Sequence[Any]) -> Record:
     def cell(place: int) -> str:
-        return cell_text(line[place]) if place < len(line) else ""
+        return text(line[place]) if place < len(line) else ""
 
     options = [
         (cell(name_place), cell(value_place))
@@ -186,7 +182,8 @@ def _resolve_options(
 @dataclass
 class Gathered:
     headings: Headings
-    keys: Sequence[str]
+    #: The headings as the file has them.
+    written: Sequence[str]
     groups: list[HandleGroup] = field(default_factory=list)
     #: Tax key to number of imported product/variant rows.
     taxes: Counter[str] = field(default_factory=Counter)
@@ -216,14 +213,14 @@ class Gathered:
         self.not_taken.update(
             place
             for place in extra_places
-            if place < len(line) and cell_text(line[place])
+            if place < len(line) and text(line[place])
         )
 
 
 def gather(table: Table) -> Gathered:
     """Read *table* once to group rows by handle and count taxes and ignored
     columns."""
-    found = Gathered(read_headings(table.keys), table.keys)
+    found = Gathered(read_headings(table.keys), table.headings)
     by_handle: dict[str, HandleGroup] = {}
     image_order = 0
 

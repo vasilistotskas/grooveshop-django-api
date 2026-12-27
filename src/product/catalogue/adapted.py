@@ -4,12 +4,11 @@ into rows of our columns."""
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
-from html import unescape
+from typing import Any
 
-import nh3
 from django.conf import settings
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
@@ -18,7 +17,6 @@ from djmoney.money import Money
 
 from core.utils.rich_text_images import media_name
 from product.catalogue import cells
-from product.catalogue.cells import CellError
 from product.catalogue.checked import Problem
 from product.catalogue.columns import price_with_vat
 from product.models.product import Product
@@ -36,16 +34,13 @@ UNTAXED = "untaxed"
 UNKNOWN = "unknown"
 
 #: Kilograms and centimetres in one of each unit, by its label.
-WEIGHT_UNITS: dict[str, Decimal] = {
+KILOGRAMS: dict[str, Decimal] = {
     "kg": Decimal(1),
-    "κ.": Decimal(1),
     "g": Decimal("0.001"),
-    "γρ.": Decimal("0.001"),
-    "lb": Decimal("0.45359237"),
     "lbs": Decimal("0.45359237"),
     "oz": Decimal("0.028349523125"),
 }
-LENGTH_UNITS: dict[str, Decimal] = {
+CENTIMETRES: dict[str, Decimal] = {
     "cm": Decimal(1),
     "m": Decimal(100),
     "mm": Decimal("0.1"),
@@ -72,22 +67,24 @@ class Answers:
     brand_attribute: str = ""
 
 
-def number(cell: str) -> Decimal | str | None:
-    """A price or a measure. What is no number stays as it is, for the check
-    to say."""
-    try:
-        return cells.NUMBER.read(cell)
-    except CellError:
-        return cell
+def text(cell: Any) -> str:
+    """*cell* as the file has it. A formula without a result is empty, and
+    ``lost_in`` says so."""
+    return (
+        ""
+        if cell is None or cell is cells.FORMULA_WITHOUT_RESULT
+        else str(cell).strip()
+    )
 
 
-def plain_name(cell: str) -> str:
-    """A name, which can hold markup and entities."""
-    return cells.tidy(unescape(nh3.clean(cell, tags=set())))
-
-
-def heading(key: str) -> str:
-    return f'"{key[:1].upper()}{key[1:]}"'
+def lost_in(given: Mapping[str, Any]) -> list[Problem]:
+    """An error for each of the cells *given*, by their heading, whose value
+    a spreadsheet lost: the row cannot be read without it."""
+    return [
+        Problem(heading, str(why), blocks=True)
+        for heading, cell in given.items()
+        if (why := cells.why_lost(cell)) is not None
+    ]
 
 
 def named(names: Sequence[str]) -> str:

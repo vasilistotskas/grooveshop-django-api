@@ -11,7 +11,6 @@ import copy
 import re
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
-from datetime import date, time, timedelta
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Context, Decimal
 from typing import Any, NamedTuple
 
@@ -19,7 +18,6 @@ from django.core.exceptions import ValidationError
 from django.db.models import F, Func, Prefetch, Q, Value
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
-from django_stubs_ext import StrOrPromise
 
 from core.utils.i18n import store_language
 from core.utils.numbers import two_readings
@@ -37,7 +35,7 @@ from product.catalogue.checked import CLEAR, Checked
 from product.catalogue.columns import COLUMNS, price_with_vat
 from product.catalogue.files import XLSX_CELL_LENGTH, csv_text, utf16_length
 from product.catalogue.pictures import IMAGES, Pictures
-from product.catalogue.reading import FORMULA_WITHOUT_RESULT, Line
+from product.catalogue.reading import Line
 from product.catalogue.related import (
     TITLES,
     Related,
@@ -87,30 +85,6 @@ _DATE = re.compile(
     r"|\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2}(?: 00:00:00)?",
     re.IGNORECASE,
 )
-#: How Excel shows a cell it could not work out, in English and in Greek.
-_CELL_FAILURES = frozenset(
-    {
-        "#NULL!",
-        "#DIV/0!",
-        "#VALUE!",
-        "#REF!",
-        "#NAME?",
-        "#NUM!",
-        "#N/A",
-        "#SPILL!",
-        "#CALC!",
-        "#ERROR!",
-        "#ΚΕΝΟ!",
-        "#ΔΙΑΙΡ/0!",
-        "#ΤΙΜΗ!",
-        "#ΑΝΑΦ!",
-        "#ΟΝΟΜΑ?",
-        "#ΑΡΙΘ!",
-        "#Δ/Υ",
-    }
-)
-
-
 SHORTENED_CODE = _(
     "The spreadsheet shortened this code. Format the cell as text and write "
     "the whole code again."
@@ -168,21 +142,10 @@ class Checker:
     def _cell(self, row: Checked, key: str, cell: Any) -> Any:
         """The value of *cell* in column *key*; ``None`` when it is empty.
         Raises ``_Refused`` once the problem is on *row*."""
-        why: StrOrPromise | None = None
-        if cell is FORMULA_WITHOUT_RESULT:
-            why = _(
-                "The cell has a formula without a saved result. Open the "
-                "file in your spreadsheet and save it again."
-            )
-        elif isinstance(cell, date | time | timedelta):
-            why = _(
-                "The spreadsheet turned this into a date. Format the cell as "
-                "text and write it again."
-            )
-        elif isinstance(cell, str) and cell.strip().upper() in _CELL_FAILURES:
-            why = _("The cell shows a spreadsheet error, not a value.")
-        elif (
-            isinstance(cell, str)
+        why = cells.why_lost(cell)
+        if (
+            why is None
+            and isinstance(cell, str)
             and KINDS[key] is cells.TEXT
             and utf16_length(cell) == XLSX_CELL_LENGTH
         ):
@@ -888,7 +851,7 @@ def can_be_set(key: str, cell: str, now: str) -> bool:
     """Whether an import takes the text *cell* for what it says, in a column
     that holds *now*, and not for something a spreadsheet did."""
     return not (
-        cell.strip().upper() in {*_CELL_FAILURES, CLEAR}
+        cell.strip().upper() in {*cells.FAILURES, CLEAR}
         or cell == csv_text(now)
         or (
             KINDS[key] is cells.CODE

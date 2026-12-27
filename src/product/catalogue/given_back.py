@@ -28,7 +28,7 @@ from typing import IO, Any
 from django.utils.translation import gettext
 from openpyxl import Workbook
 
-from product.catalogue import cells, checking, making, reading
+from product.catalogue import cells, checking, making
 from product.catalogue.cells import Cell, Ref, Stored
 from product.catalogue.changes import FIELDS, STOCK
 from product.catalogue.checked import CLEAR
@@ -76,7 +76,7 @@ def _products(workbook: Workbook, headings: Sequence[str]) -> Any:
 def _as_uploaded(cell: Any) -> Cell:
     """*cell* to be written again. One whose value is lost is empty: a date
     written as a text would be read as a code or a name."""
-    if cell is reading.FORMULA_WITHOUT_RESULT or isinstance(
+    if cell is cells.FORMULA_WITHOUT_RESULT or isinstance(
         cell, date | time | timedelta
     ):
         return None

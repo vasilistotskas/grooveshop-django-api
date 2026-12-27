@@ -6,13 +6,16 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import date
+from functools import cached_property
 from typing import Any
 from urllib.parse import unquote
 
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
-from product.catalogue.adapted import CLASS, UNKNOWN, UNTAXED, plain_name
+from product.catalogue.adapted import UNKNOWN, UNTAXED, lost_in
+from product.catalogue.checked import Problem
 from product.catalogue.reading import Table
 from product.catalogue.woocommerce import values
 from product.catalogue.woocommerce.headings import Headings, read_headings
@@ -34,6 +37,10 @@ _NO_VARIATIONS = _(
 _NONE_IMPORTED = _(
     "None of its variations can be imported. Each has its reason in its row."
 )
+
+#: The tax of a row by its class (``class:reduced-rate``); the standard one has
+#: no name.
+CLASS = "class:"
 
 #: The columns your store has no place for, with what says nothing in each.
 _NOT_TAKEN = {
@@ -59,6 +66,8 @@ class Record:
     cells: dict[str, str]
     #: Each attribute's name and values; none for a variation of any value.
     attributes: list[tuple[str, list[str]]]
+    #: The cells whose value a spreadsheet lost.
+    lost: Sequence[Problem] = ()
 
     def __getitem__(self, column: str) -> str:
         return self.cells.get(column, "")
@@ -94,28 +103,11 @@ class Record:
         ]
 
 
-def record(headings: Headings, line: Sequence[Any]) -> Record:
-    def cell(place: int) -> str:
-        return values.text(line[place]) if place < len(line) else ""
-
-    attributes: dict[str, list[str]] = {}
-    for name, given in headings.attributes:
-        if called := plain_name(cell(name)):
-            attributes.setdefault(called, []).extend(values.listed(cell(given)))
-    return Record(
-        {
-            column: found
-            for column, place in headings.places.items()
-            if (found := cell(place))
-        },
-        list(attributes.items()),
-    )
-
-
 @dataclass
 class Gathered:
     headings: Headings
-    keys: Sequence[str]
+    #: The headings as the file has them.
+    written: Sequence[str]
     #: The variable products, by each of their names.
     parents: dict[str, Record] = field(default_factory=dict)
     #: What ``Parent`` says to the attributes its variations differ by.
@@ -130,6 +122,53 @@ class Gathered:
     has_brands: bool = False
     #: What ``Parent`` says on the variations that are no products here.
     _left_out_of: set[str] = field(default_factory=set)
+
+    def record(self, line: Sequence[Any]) -> Record:
+        def cell(place: int) -> str:
+            return values.text(line[place]) if place < len(line) else ""
+
+        attributes: dict[str, list[str]] = {}
+        for name, given in self.headings.attributes:
+            if called := values.name(cell(name)):
+                attributes.setdefault(called, []).extend(
+                    values.listed(cell(given))
+                )
+        return Record(
+            {
+                column: found
+                for column, place in self.headings.places.items()
+                if (found := cell(place))
+            },
+            list(attributes.items()),
+            lost_in(
+                {
+                    self.written[place]: line[place]
+                    for place in self._read
+                    if place < len(line)
+                    # A date here is what the cell says.
+                    and not (
+                        place in self._dates and isinstance(line[place], date)
+                    )
+                }
+            ),
+        )
+
+    @cached_property
+    def _read(self) -> list[int]:
+        """The places of the columns that are taken over."""
+        return [
+            *(
+                place
+                for column, place in self.headings.places.items()
+                if column not in _NOT_TAKEN
+            ),
+            *(place for pair in self.headings.attributes for place in pair),
+        ]
+
+    @cached_property
+    def _dates(self) -> set[int]:
+        places = self.headings.places
+        return {places[each] for each in values.DATES if each in places}
 
     def parent_of(self, row: Record) -> Record | None:
         return self.parents.get(row["parent"])
@@ -186,10 +225,10 @@ class Gathered:
 
 
 def gather(table: Table) -> Gathered:
-    found = Gathered(read_headings(table.keys), table.keys)
+    found = Gathered(read_headings(table.keys), table.headings)
     sold: list[Record] = []
     for line in table.rows:
-        row = record(found.headings, line.cells)
+        row = found.record(line.cells)
         if not row.kind:
             if VARIATION in row.types:
                 found._left_out_of.add(row["parent"])

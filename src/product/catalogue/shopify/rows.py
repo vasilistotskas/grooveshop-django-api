@@ -77,7 +77,7 @@ class _Row:
     def group_name(self) -> str | None:
         if not self.group.is_variant_group:
             return None
-        return shared.plain_name(self.product["title"]) or None
+        return cells.tidy(self.product["title"]) or None
 
     def active(self) -> str | None:
         status = self.product["status"].lower()
@@ -91,7 +91,7 @@ class _Row:
     # -- texts -----------------------------------------------------------
 
     def name(self) -> str | None:
-        title = shared.plain_name(self.product["title"])
+        title = cells.tidy(self.product["title"])
         if not title:
             return None
         if not self.group.is_variant_group:
@@ -112,10 +112,10 @@ class _Row:
         return html
 
     def seo_title(self) -> str | None:
-        return shared.plain_name(self.product["seo_title"]) or None
+        return cells.tidy(self.product["seo_title"]) or None
 
     def seo_description(self) -> str | None:
-        return shared.plain_name(self.product["seo_description"]) or None
+        return cells.tidy(self.product["seo_description"]) or None
 
     # -- money and stock -------------------------------------------------
 
@@ -135,8 +135,8 @@ class _Row:
         self,
     ) -> tuple[Decimal | str | None, Decimal | str | None]:
         return (
-            shared.number(self.row["price"]),
-            shared.number(self.row["compare_at_price"]),
+            values.number(self.row["price"]),
+            values.number(self.row["compare_at_price"]),
         )
 
     def price(self) -> Decimal | str | None:
@@ -181,10 +181,10 @@ class _Row:
         return percent
 
     def cost(self) -> Decimal | str | None:
-        return shared.number(self.row["cost"])
+        return values.number(self.row["cost"])
 
     def stock(self) -> Decimal | str | None:
-        given = shared.number(self.row["inventory_qty"])
+        given = values.number(self.row["inventory_qty"])
         if isinstance(given, Decimal) and given < 0:
             self.warn(
                 "stock",
@@ -273,13 +273,13 @@ class _Row:
         return self._barcodes()[1]
 
     def weight(self) -> Any:
-        given = shared.number(self.row["weight"])
+        given = values.number(self.row["weight"])
         if not isinstance(given, Decimal):
             return given
         return cells.MEASURE.write(given * _GRAMS_TO_KG)
 
     def dimension(self, side: str) -> Any:
-        given = shared.number(self.row[side])
+        given = values.number(self.row[side])
         if not isinstance(given, Decimal):
             return given
         raw_unit = self.row["dimension_unit"].lower()
@@ -360,7 +360,7 @@ def _called(group: HandleGroup) -> str:
     for candidate in (
         first["sku"],
         f"shopify:{group.handle}" if group.handle else "",
-        shared.plain_name(group.product["title"]),
+        cells.tidy(group.product["title"]),
     ):
         if candidate:
             return candidate
@@ -369,7 +369,7 @@ def _called(group: HandleGroup) -> str:
 
 def _column_list(gathered: Gathered, places: list[int]) -> str:
     shown = ", ".join(
-        f"{shared.heading(gathered.keys[place])} ({gathered.not_taken[place]})"
+        f'"{gathered.written[place]}" ({gathered.not_taken[place]})'
         for place in places[: shared.NAMED_LIMIT]
     )
     return f"{shown}, …" if len(places) > shared.NAMED_LIMIT else shown

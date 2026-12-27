@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import re
+from decimal import Decimal
 
 from django.core.exceptions import ValidationError
 
 from core.utils.sanitize import lost_content, sanitize_html
+from product.catalogue import cells
+from product.catalogue.cells import CellError
 from product.validators import validate_gtin
 
 #: Maximum number of barcodes Shopify puts in the ``Barcodes`` column.
@@ -14,6 +17,13 @@ _MAX_BARCODES = 20
 
 #: Unescaped prefix such as ``gtin:``, ``ean:``, ``upc:``, ``isbn:``, ``mpn:``.
 _PREFIX = re.compile(r"^([a-zA-Z][a-zA-Z0-9_-]*):(.+)$")
+
+
+def number(cell: str) -> Decimal | str | None:
+    try:
+        return cells.NUMBER.read(cell)
+    except CellError:
+        return cell
 
 
 def tags(cell: str) -> list[str]:

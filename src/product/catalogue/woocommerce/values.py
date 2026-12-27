@@ -5,13 +5,17 @@ from __future__ import annotations
 import re
 from collections.abc import Sequence
 from datetime import datetime
+from decimal import Decimal
 from html import unescape
 from typing import Any
 
+import nh3
 from django.utils import timezone
 from django.utils.html import linebreaks
 
 from core.utils.sanitize import lost_content, sanitize_html
+from product.catalogue import adapted, cells
+from product.catalogue.cells import CellError
 
 #: What WooCommerce puts an apostrophe before, so that no spreadsheet runs it
 #: (``WC_CSV_Exporter::escape_data``).
@@ -35,13 +39,15 @@ _BARE = frozenset(
     {"gallery", "audio", "video", "playlist", "embed", "products", "cart"}
 )
 
+#: The columns with a date.
+DATES = ("sale_from", "sale_to")
 #: What the export writes; a date alone is what its import also takes.
 _DATES = ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d")
 
 
 def text(cell: Any) -> str:
     """*cell* as WooCommerce has it."""
-    found = "" if cell is None else str(cell).strip()
+    found = adapted.text(cell)
     return found[1:] if _ESCAPED.match(found) else found
 
 
@@ -54,6 +60,16 @@ def listed(cell: str) -> list[str]:
     return list(dict.fromkeys(filter(None, values)))
 
 
+def number(cell: str) -> Decimal | str | None:
+    """A price or a measure. WooCommerce writes one mark, for the decimals,
+    and never one for thousands: 1,250 is 1.25. What is no number stays as it
+    is, for the check to say."""
+    try:
+        return cells.NUMBER.read(cell)
+    except CellError:
+        return cell
+
+
 def moment(cell: str) -> datetime | None:
     """A date of the export, which is in the shop's own time; ``None`` for
     what is none."""
@@ -63,6 +79,11 @@ def moment(cell: str) -> datetime | None:
         except ValueError:
             continue
     return None
+
+
+def name(cell: str) -> str:
+    """A name, which can hold markup and entities."""
+    return cells.tidy(unescape(nh3.clean(cell, tags=set())))
 
 
 def _as_typed(cell: str) -> str:

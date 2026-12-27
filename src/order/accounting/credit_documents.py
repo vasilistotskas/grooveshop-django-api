@@ -282,7 +282,7 @@ def create_pending_credits(order_id: int) -> list[int]:
     created: list[int] = []
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         if (
             invoice is None
             or not invoice.mydata_mark
@@ -419,7 +419,7 @@ def create_pending_credits(order_id: int) -> list[int]:
             ).exists()
             and not (
                 RetailCredit.objects.filter(
-                    order=order, reason=CreditReason.SETTLEMENT
+                    invoice=invoice, reason=CreditReason.SETTLEMENT
                 ).exists()
             )
         ):

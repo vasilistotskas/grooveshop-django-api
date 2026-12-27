@@ -230,7 +230,7 @@ def allocate_credit_sources() -> int:
     for order in Order.objects.filter(
         **{f"metadata__{RECEIPT_DEFERRED_FLAG}": True}
     ):
-        if hasattr(order, "invoice"):
+        if order.invoice is not None:
             set_receipt_deferred(order.pk, False)
         elif not credit_allocation.undecided(order):
             # The flag means "waiting for undecided sources", nothing more:

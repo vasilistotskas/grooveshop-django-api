@@ -53,7 +53,7 @@ def backfill_credit_allocations() -> int:
         with transaction.atomic():
             order = Order.objects.select_for_update().get(pk=order_id)
             decided = credit_allocation.allocate_order(order)
-            if decided and Invoice.objects.filter(order=order).exists():
+            if decided and Invoice.objects.of(order) is not None:
                 request_credit_documents(order.pk)
             done += decided
     return done

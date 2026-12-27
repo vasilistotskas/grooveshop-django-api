@@ -367,7 +367,7 @@ def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
     ``force=True`` only re-renders an existing receipt and never creates
     one. Every refusal raises :class:`ReceiptNotIssuable`, whoever asked.
     """
-    existing = Invoice.objects.filter(order_id=order.id).first()
+    existing = Invoice.objects.of(order)
     if force:
         # Re-rendering is for the receipt of a receipt order, whatever
         # status the order has moved on to; a row an invoice order kept

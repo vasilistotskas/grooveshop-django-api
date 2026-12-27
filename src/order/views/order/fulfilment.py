@@ -81,7 +81,7 @@ class OrderFulfilmentMixin(BaseModelViewSet):
         owner/admin and guest-via-uuid access.
         """
         order = self.get_object()
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         if invoice is None or not invoice.is_deliverable():
             raise NotFound(
                 _("This order has no registered receipt."),
@@ -113,7 +113,7 @@ class OrderFulfilmentMixin(BaseModelViewSet):
         (django-storages' S3 file object streams chunks).
         """
         order = self.get_object()
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         if invoice is None or not invoice.is_deliverable():
             raise NotFound(
                 _("This order has no registered receipt."),

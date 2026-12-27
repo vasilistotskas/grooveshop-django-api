@@ -192,9 +192,9 @@ class RetailCredit(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["order"],
+                fields=["invoice"],
                 condition=models.Q(reason=CreditReason.SETTLEMENT),
-                name="credit_one_settlement_per_order",
+                name="credit_one_settlement_per_receipt",
             ),
             models.CheckConstraint(
                 condition=(

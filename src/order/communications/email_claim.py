@@ -201,6 +201,12 @@ class OrderMark(EmailMark):
     def taken_at(self, order: Order) -> datetime:
         return datetime.fromisoformat((order.metadata or {})[self.time_key])
 
+    def start_over(self, order: Order) -> None:
+        """The email is about another document from now on, which nobody was
+        sent. *order* is locked by the caller."""
+        (order.metadata or {}).pop(self.sent_before_key, None)
+        self.write(order, None)
+
 
 class ConfirmationMark(OrderMark):
     """The confirmation's: once it is sent, the time it was

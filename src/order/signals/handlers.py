@@ -22,6 +22,7 @@ from order.accounting.return_documents import (
     carrier_returned_parcel,
     order_marked_returned,
 )
+from order.communications.email_claim import OrderMark
 from order.communications.notifications import (
     notify_order_created_live,
     notify_order_refunded_live,
@@ -50,6 +51,7 @@ from order.signals import (
     order_paid,
     order_parcel_returned,
     order_refunded,
+    order_sale_restored,
     order_shipment_cancel_answered,
     order_shipment_dispatched,
     order_shipped,
@@ -71,6 +73,7 @@ from order.tasks.email import (
 )
 from order.tasks.mydata import send_invoice_to_mydata
 from order.tasks.receipts import (
+    INVOICE_EMAIL_SENT_FLAG,
     generate_order_invoice,
     issue_receipt_for_pickup,
     send_invoice_email,
@@ -503,7 +506,8 @@ def handle_order_shipped(
     # it once, and only while it ``is_deliverable`` (one staff canceled as
     # issued in error is not).
     if (
-        Invoice.objects.filter(
+        Invoice.objects.in_force()
+        .filter(
             order_id=order.id,
             mydata_mark__isnull=False,
             mydata_status=MyDataStatus.CONFIRMED,
@@ -567,6 +571,25 @@ def settle_receipt_of_canceled_order(
         .exists()
     ):
         dispatch_on_commit(settle_canceled_receipt, [order.id])
+
+
+@receiver(order_sale_restored, dispatch_uid="order.document_a_sale_put_back")
+def document_a_sale_put_back(
+    sender: type[Order], order: Order, **kwargs: Any
+) -> None:
+    """The customer of an order that had closed unpaid kept the goods
+    (``order.lifecycle.kept_goods``): the sale gets its receipt, and what went
+    back meanwhile its credits, where the first receipt still stands."""
+    if order.invoice is None:
+        # The mark was the first receipt's: the new one is emailed as well.
+        OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order.pk).start_over(order)
+        if (
+            receipt_issuable(order)
+            and load_mydata_config().issues_automatically()
+        ):
+            dispatch_on_commit(generate_order_invoice, [order.pk])
+        return
+    request_credit_documents(order.pk)
 
 
 @receiver(

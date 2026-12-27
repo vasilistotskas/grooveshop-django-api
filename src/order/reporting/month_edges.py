@@ -187,16 +187,26 @@ def _registered(prefix: str = "") -> Q:
     )
 
 
+def _after_the_sale_was_put_back(prefix: str) -> Q:
+    """The documents issued since the order's sale was put back
+    (``order.lifecycle.kept_goods``): the report counts what they are for from
+    then on. *prefix* leads from the document to its order."""
+    return Q(
+        **{f"{prefix}sale_restored_at__isnull": False},
+        created_at__gte=F(f"{prefix}sale_restored_at"),
+    )
+
+
 def _receipts_dated_in(days: _Range) -> _Found:
     """What myDATA counts in these days and the report does not (and the
     receipts canceled before their parcel left, which neither does)."""
     not_left = (
-        Q(order__shipped_at__isnull=True)
-        | Q(order__shipped_at__gte=days.last)
-        | Q(left_month__gt=F("issue_month"))
+        Q(counted_at__isnull=True)
+        | Q(counted_at__gte=days.last)
+        | Q(counted_month__gt=F("issue_month"))
     )
-    left_before = Q(order__shipped_at__lt=days.first) | Q(
-        left_month__lt=F("issue_month")
+    left_before = Q(counted_at__lt=days.first) | Q(
+        counted_month__lt=F("issue_month")
     )
     rows = (
         Invoice.objects.filter(
@@ -206,8 +216,16 @@ def _receipts_dated_in(days: _Range) -> _Found:
         )
         .annotate(
             issue_month=_month("issue_date"),
-            left_month=_month("order__shipped_at"),
+            # When the report counts the sale it is for.
+            counted_at=Case(
+                When(
+                    _after_the_sale_was_put_back("order__"),
+                    then=F("order__sale_restored_at"),
+                ),
+                default=F("order__shipped_at"),
+            ),
         )
+        .annotate(counted_month=_month("counted_at"))
         .annotate(
             edge=Case(
                 When(_registered() & not_left, then=Value(Edge.NOT_LEFT)),
@@ -289,18 +307,42 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
         shipped_at__gte=issuing.first,
         shipped_at__lt=issuing.last,
     )
+    # The receipt the parcel left on: the first that was not canceled in
+    # myDATA. One issued when the sale was put back is of that moment.
+    receipts = Invoice.objects.filter(order=OuterRef("pk")).order_by(
+        Case(
+            When(mydata_status=MyDataStatus.CANCELED, then=Value(1)),
+            default=Value(0),
+        ),
+        "created_at",
+    )
+
+    def of_receipt(field: str) -> Subquery:
+        return Subquery(receipts.values(field)[:1])
+
     rows = (
         Order.objects.filter(
             shipped_at__gte=days.first, shipped_at__lt=days.last
         )
         .annotate(
+            receipt_number=of_receipt("invoice_number"),
+            receipt_mark=of_receipt("mydata_mark"),
+            receipt_status=of_receipt("mydata_status"),
+            receipt_issued=of_receipt("issue_date"),
+            receipt_created=of_receipt("created_at"),
+        )
+        .annotate(
             receipt_date=Case(
-                When(_registered("invoice__"), then=F("invoice__issue_date"))
+                When(
+                    receipt_mark__isnull=False,
+                    receipt_status=MyDataStatus.CONFIRMED,
+                    then=F("receipt_issued"),
+                )
             ),
             receipt_waits_since=Case(
                 When(
-                    invoice__mydata_mark__isnull=True,
-                    then=F("invoice__created_at"),
+                    receipt_mark__isnull=True,
+                    then=F("receipt_created"),
                 )
             ),
             left_month=_month("shipped_at"),
@@ -327,10 +369,10 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
         .values_list(
             "edge",
             "pk",
-            "invoice__invoice_number",
-            "invoice__mydata_mark",
-            "invoice__mydata_status",
-            "invoice__issue_date",
+            "receipt_number",
+            "receipt_mark",
+            "receipt_status",
+            "receipt_issued",
             "shipped_at",
             "net",
             "vat",
@@ -394,6 +436,12 @@ def _return_moment() -> Case:
     closed = F("order__closed_unpaid_at")
     return Case(
         When(order__shipped_at__isnull=True, then=Value(None)),
+        # What went back until the sale was put back was left out of it then;
+        # what goes back later counts by itself.
+        When(
+            _after_the_sale_was_put_back("order__"),
+            then=Greatest(source, F("order__sale_restored_at")),
+        ),
         # The settlement of a parcel the customer refused.
         When(
             reason=CreditReason.SETTLEMENT,

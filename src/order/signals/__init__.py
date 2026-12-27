@@ -65,6 +65,11 @@ payment_without_order_found = Signal()
 # and ``payment_method``. The receiver queues the staff alert after the
 # commit. A signal and not a call, because the order services import no task.
 payment_after_cancel_recorded = Signal()
+# Dispatched when the sale of an order that had closed unpaid was put back,
+# because its customer kept the goods and paid
+# (``order.lifecycle.kept_goods``), inside that transaction. Keyword argument:
+# ``order``. The receiver asks for the receipt and the credits it owes.
+order_sale_restored = Signal()
 # Dispatched when a confirmed charge was flagged as not matching its order
 # (``PaymentReviewService.flag_payment_mismatch``), inside the settlement's
 # transaction. Keyword arguments: ``order_id``, ``payment_id``, ``provider``,

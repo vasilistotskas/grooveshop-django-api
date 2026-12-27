@@ -373,7 +373,7 @@ class PaymentSettlementService:
                     ).order_by("created_at"),
                 ),
                 *order_detail_prefetches(),
-                "invoice",
+                "receipts",
             )
         )
         target = cls.order_target_for_stripe_intent(payment_intent_id, metadata)

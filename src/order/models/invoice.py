@@ -40,6 +40,7 @@ from order.enum.status import OrderStatus
 from tenant.storage import (
     TenantPrivateFileSystemStorage,
 )
+lazy from order.models.order import Order
 
 INVOICE_NUMBER_FORMAT = "INV-{year}-{number:06d}"
 
@@ -319,6 +320,15 @@ class MyDataRegistration(models.Model):
 
 
 class InvoiceQuerySet(models.QuerySet["Invoice"]):
+    def in_force(self) -> Self:
+        """The one receipt of each order that its documents go by
+        (``Order.invoice``): no other took its place."""
+        return self.filter(superseded_at__isnull=True)
+
+    def of(self, order: Order) -> Invoice | None:
+        """The receipt of *order* in force, read now, or ``None``."""
+        return self.in_force().filter(order=order).first()
+
     def declaring_a_movement(self) -> Self:
         """The receipts AADE holds as movement documents in force: registered
         with movement indication, and neither canceled nor set aside to be
@@ -357,6 +367,12 @@ class InvoiceQuerySet(models.QuerySet["Invoice"]):
 class InvoiceManager(models.Manager["Invoice", InvoiceQuerySet]):
     _queryset_class = InvoiceQuerySet
 
+    def in_force(self) -> InvoiceQuerySet:
+        return self.get_queryset().in_force()
+
+    def of(self, order: Order) -> Invoice | None:
+        return self.get_queryset().of(order)
+
     def declaring_a_movement(self) -> InvoiceQuerySet:
         return self.get_queryset().declaring_a_movement()
 
@@ -368,7 +384,12 @@ class InvoiceManager(models.Manager["Invoice", InvoiceQuerySet]):
 
 
 class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
-    """The order's retail receipt (myDATA 11.1), linked 1:1 to an Order.
+    """A retail receipt (myDATA 11.1) of an order.
+
+    An order has one in force (:meth:`InvoiceQuerySet.in_force`,
+    ``Order.invoice``), and the one before it when its sale was put back
+    after the receipt had been credited or canceled
+    (``order.lifecycle.kept_goods``). That one stays as AADE holds it.
 
     The class keeps its name from when it also carried B2B invoices; the
     platform no longer issues those (``order.accounting.mydata.types``).
@@ -378,9 +399,9 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
     which breaks sequential numbering and must be done deliberately.
     """
 
-    order = models.OneToOneField(
+    order = models.ForeignKey(
         "order.Order",
-        related_name="invoice",
+        related_name="receipts",
         on_delete=models.PROTECT,
         verbose_name=_("Order"),
     )
@@ -530,6 +551,17 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             "cancel it in myDATA or issue its credit documents."
         ),
     )
+    superseded_at = models.DateTimeField(
+        _("Superseded At"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "When this receipt, credited or canceled as the order closed, "
+            "stopped being the order's: the customer had kept the goods, and "
+            "the sale got a new one. Empty for the receipt in force."
+        ),
+    )
     currency = models.CharField(
         _("Currency"),
         max_length=10,
@@ -550,6 +582,13 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             ),
             BTreeIndex(
                 fields=["mydata_status"], name="invoice_mydata_status_ix"
+            ),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(superseded_at__isnull=True),
+                name="invoice_one_in_force_per_order",
             ),
         ]
 

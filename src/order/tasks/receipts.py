@@ -196,7 +196,7 @@ def send_invoice_email(self, order_id: int, asked_for: str = "") -> bool:
         # the email again, and that task must not find this one still has it.
         with transaction.atomic():
             order = Order.objects.select_for_update().get(id=order_id)
-            invoice = getattr(order, "invoice", None)
+            invoice = order.invoice
             if invoice is not None:
                 claim.which = invoice.invoice_number
             # A row with no PDF is recoverable, so retry rather than give

@@ -167,11 +167,12 @@ class OfflineSettlementService:
         """
         locked = (
             Order.objects.select_for_update()
-            .values("payment_status", "closed_unpaid_at")
+            .values("payment_status", "closed_unpaid_at", "sale_restored_at")
             .get(pk=order.pk)
         )
         # What the ledger judges the money by (``had_closed_unpaid``).
         order.closed_unpaid_at = locked["closed_unpaid_at"]
+        order.sale_restored_at = locked["sale_restored_at"]
         if locked["payment_status"] == PaymentStatus.PENDING:
             LedgerEntries.record_cod_collection(
                 order, amount=amount, provider=provider, reference=reference

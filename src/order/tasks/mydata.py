@@ -173,7 +173,7 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         )
         return False
 
-    invoice = getattr(order, "invoice", None)
+    invoice = order.invoice
     if invoice is not None and not invoice.has_document():
         # Its render never finished (a worker stopped after the row was
         # committed): rendered now, number and figures as issued, since
@@ -593,7 +593,7 @@ def cancel_mydata_invoice(self, order_id: int) -> bool:
             "Could not cancel myDATA receipt - Order #%s not found", order_id
         )
         return False
-    invoice = getattr(order, "invoice", None)
+    invoice = order.invoice
     if invoice is None:
         return False
     return cancel_registered_document(self, order, invoice)

@@ -49,6 +49,7 @@ from order.admin.order_inlines import (
     RetailCreditInline,
     ReturnReceiptInline,
 )
+from order.admin.order_kept_goods import OrderKeptGoodsMixin
 from order.admin.order_next_step import OrderNextStepMixin
 from order.admin.order_payment_actions import OrderPaymentActionsMixin
 from order.admin.order_status_actions import OrderStatusActionsMixin
@@ -93,6 +94,7 @@ TIMOLOGIO_FIELDS = (
 class OrderAdmin(
     OrderDisplaysMixin,
     OrderNextStepMixin,
+    OrderKeptGoodsMixin,
     OrderEmailAgainMixin,
     OrderStatusActionsMixin,
     OrderPaymentActionsMixin,
@@ -246,6 +248,8 @@ class OrderAdmin(
         "payment_method",
         # Kept by the payment ledger (``Overcharge.sync_overcharge``).
         "overcharged_at",
+        # Kept by ``order.lifecycle.kept_goods``.
+        "sale_restored_at",
         # What the customer owes is a record once the order is placed:
         # every payment path charges and compares a capture with the total
         # these amounts make (``calculate_order_total_amount``), and
@@ -355,6 +359,7 @@ class OrderAdmin(
                     "payment_method",
                     "payment_id",
                     "overcharged_at",
+                    "sale_restored_at",
                     "payment_hold_expires_at",
                     "amount_due",
                     "discount_amount",
@@ -431,6 +436,7 @@ class OrderAdmin(
         "record_delivered",
         "complete_order",
         "confirm_offline_payment",
+        "put_sale_back",
         "refund_payment",
         "record_refund_outcome",
         "acknowledge_uncovered",

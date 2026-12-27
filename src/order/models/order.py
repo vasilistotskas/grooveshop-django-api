@@ -61,6 +61,7 @@ from tenant.customer_accounts import customer_accounts_on
 from user.models.address_owner import AddressOwnerModel
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
+lazy from order.models.invoice import Invoice
 lazy from order.models.item import OrderItem
 lazy from order.models.payment_transaction import PaymentTransaction
 lazy from order.models.retail_credit import RetailCredit
@@ -449,6 +450,17 @@ class Order(
             "whatever is given back later."
         ),
     )
+    sale_restored_at = models.DateTimeField(
+        _("Sale restored at"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "When staff said that the customer of an order that had closed "
+            "unpaid kept the goods and paid. The turnover report takes the "
+            "sale back in at this moment."
+        ),
+    )
     overcharged_at = models.DateTimeField(
         _("Overcharged at"),
         null=True,
@@ -758,6 +770,7 @@ class Order(
     vat_lines: RelatedManager[OrderVatLine]
     payment_transactions: RelatedManager[PaymentTransaction]
     credit_documents: RelatedManager[RetailCredit]
+    receipts: RelatedManager[Invoice]
     withdrawals: RelatedManager[OrderWithdrawal]
     promotion_redemptions: RelatedManager[PromotionRedemption]
 
@@ -1623,6 +1636,19 @@ class Order(
                 grand_total.currency,
             )
         return grand_total
+
+    @property
+    def invoice(self) -> Invoice | None:
+        """The order's receipt in force (``InvoiceQuerySet.in_force``), or
+        ``None``: from ``receipts`` when they are prefetched, else a query."""
+        return next(
+            (
+                receipt
+                for receipt in self.receipts.all()
+                if receipt.superseded_at is None
+            ),
+            None,
+        )
 
     def mark_as_paid(
         self,

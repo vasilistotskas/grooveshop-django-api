@@ -18,8 +18,10 @@ from order.admin.document_urls import (
     _invoice_download_url,
 )
 from order.admin.order_email_again import history_line
+from order.admin.payment_attempts import attempt_line
 from order.admin.variants import ORDER_HISTORY_CHANGE_TYPE_VARIANT
 from order.communications.email_claim import NOTE_OF_EMAIL
+from order.enum.payment_attempt import NOTE_OF_ATTEMPT
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice
@@ -130,6 +132,8 @@ class OrderHistoryInline(TabularInline):
         if obj.change_type == OrderHistory.OrderHistoryChangeType.NOTE:
             if NOTE_OF_EMAIL in obj.new_value:
                 return history_line(obj.new_value, obj.created_at)
+            if NOTE_OF_ATTEMPT in obj.new_value:
+                return attempt_line(obj.new_value)
             return obj.new_value["note"]
         description = obj.safe_translation_getter(
             "description", any_language=True

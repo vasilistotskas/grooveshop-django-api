@@ -313,12 +313,13 @@ stays open and the next card may pay. So `payment_intent.payment_failed` and
   ends when it would have, and an old session's late failure leaves a submitted
   bank debit alone.
 
-The line is a NOTE: staff read it on the order, the customer's timeline leaves
-it out. A refusal's names the payment, the charge and Stripe's code for the
-reason (`decline_code`, else `code`), as far as the event carries them, and
-nothing about the card. Each event leaves one trace, however often and in
-whatever order it comes: the PAYMENT row of a refusal that failed the payment,
-else the line, whose `stripe_event_id` tells a redelivery.
+The line is a NOTE of facts (payment, charge, Stripe's code for the reason;
+nothing about the card), worded for staff on the order's page
+(`payment_attempts.py`); the customer's timeline leaves it out. Each event
+leaves one trace, in whatever order it comes: the PAYMENT row of a refusal that
+failed the payment, else the line, whose `stripe_event_id` tells a redelivery.
+The lines are not limited: each is a card somebody tried, and a run of them is
+what shows staff that stolen cards are being tested.
 
 A **gift card purchase** is found by its `payment_id` in any status: a refusal
 turns PENDING to FAILED, nothing else changes it, and both events log INFO. It

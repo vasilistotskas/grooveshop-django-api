@@ -227,7 +227,7 @@ def handle_stripe_payment_failed(sender, **kwargs):
         payment_intent = event.data["object"]
         payment_intent_id = payment_intent["id"]
         intent_metadata = payment_intent.get("metadata")
-        note = payment_tries.refusal_note(payment_intent)
+        line = payment_tries.refusal(payment_intent)
         event_id = event.id
     except KeyError, TypeError:
         # Malformed payload only. A failure in the processing below must
@@ -260,7 +260,7 @@ def handle_stripe_payment_failed(sender, **kwargs):
             if payment_tries.already_told(order, event_id):
                 return
             if order.payment_id != payment_intent_id:
-                payment_tries.tell(order, event_id, note)
+                payment_tries.tell(order, event_id, line)
                 return
             mark_processed(order, event_id)
             order.save(update_fields=["metadata"])
@@ -286,7 +286,7 @@ def handle_stripe_payment_failed(sender, **kwargs):
                 },
             )
         else:
-            payment_tries.tell(outcome.order, event_id, note)
+            payment_tries.tell(outcome.order, event_id, line)
 
 
 @djstripe_receiver("payment_intent.requires_action")
@@ -345,5 +345,5 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
             order.payment_status = PaymentStatus.PENDING
             order.save(update_fields=["payment_status"])
         payment_tries.tell(
-            order, event_id, payment_tries.prompt_note(payment_intent_id)
+            order, event_id, payment_tries.prompt(payment_intent_id)
         )

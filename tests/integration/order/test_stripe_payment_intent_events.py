@@ -19,18 +19,22 @@ from unittest.mock import Mock, patch
 from uuid import uuid4
 
 import pytest
+from django.contrib.admin import site
 from django.core import mail
-from django.utils import timezone
+from django.db import transaction
+from django.utils import timezone, translation
 from djstripe.models import Event
 
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
+from order.admin.order_inlines import OrderHistoryInline
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
 from order.models import Order, OrderHistory
 from order.models.order import PAYMENT_SUBMITTED_KEY
 from order.models.payment_transaction import PaymentTransaction
 from order.payments.payment_binding import PaymentPurpose, binding_metadata
+from order.privacy import _redacted_copy
 from order.signals import order_confirmed
 from order.tasks.periodic import auto_cancel_stuck_pending_orders
 from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
@@ -40,6 +44,7 @@ from order.webhooks.stripe.payments import (
     handle_stripe_payment_succeeded,
 )
 from pay_way.factories import PayWayFactory
+from tests.utils.concurrency import in_thread
 
 pytestmark = pytest.mark.django_db
 
@@ -98,15 +103,24 @@ def _row(order: Order) -> dict[str, object]:
 
 def _lines(order: Order) -> list[dict[str, str]]:
     """The notes about payment attempts, by event."""
-    return list(
-        OrderHistory.objects.filter(
+    return [
+        {key: value[key] for key in ("note", "stripe_event_id")}
+        for value in OrderHistory.objects.filter(
             order=order,
             change_type="NOTE",
             new_value__stripe_event_id__isnull=False,
         )
         .order_by("new_value__stripe_event_id")
         .values_list("new_value", flat=True)
+    ]
+
+
+def _on_the_page(order: Order) -> str:
+    """The order's one line as its page shows it, in the active language."""
+    [line] = OrderHistory.objects.filter(
+        order=order, new_value__stripe_event_id__isnull=False
     )
+    return str(OrderHistoryInline(Order, site).description_display(line))
 
 
 def _payment_rows(order: Order) -> list[tuple[dict, dict]]:
@@ -281,6 +295,110 @@ class TestAnIntentTheOrderDoesNotHold:
         handler(sender=None, event=event)
 
         assert len(_lines(order)) == 1
+
+
+class TestTheLineOnTheOrdersPage:
+    @pytest.mark.parametrize(
+        ("error", "el", "en"),
+        [
+            (
+                {"decline_code": "stolen_card", "charge": "ch_1"},
+                (
+                    "Η Stripe απέρριψε μια προσπάθεια πληρωμής: η κάρτα έχει "
+                    "δηλωθεί κλεμμένη. Πληρωμή: pi_now. Χρέωση: ch_1."
+                ),
+                (
+                    "Stripe refused a payment attempt: the card is reported "
+                    "stolen. Payment: pi_now. Charge: ch_1."
+                ),
+            ),
+            (
+                {"code": "card_velocity_exceeded"},
+                (
+                    "Η Stripe απέρριψε μια προσπάθεια πληρωμής: "
+                    "card_velocity_exceeded. Πληρωμή: pi_now."
+                ),
+                (
+                    "Stripe refused a payment attempt: card_velocity_exceeded. "
+                    "Payment: pi_now."
+                ),
+            ),
+            (
+                None,
+                "Η Stripe απέρριψε μια προσπάθεια πληρωμής. Πληρωμή: pi_now.",
+                "Stripe refused a payment attempt. Payment: pi_now.",
+            ),
+        ],
+        ids=["words", "stripes-code", "no-reason"],
+    )
+    def test_a_refusal_in_the_readers_language(self, error, el, en):
+        order = _order()
+        handle_stripe_payment_failed(
+            sender=None,
+            event=_attempt("evt_1", order, last_payment_error=error),
+        )
+
+        with translation.override("el"):
+            assert _on_the_page(order) == el
+        with translation.override("en"):
+            assert _on_the_page(order) == en
+
+    def test_a_prompt_in_the_readers_language(self):
+        order = _order()
+        handle_stripe_payment_requires_action(
+            sender=None, event=_attempt("evt_1", order)
+        )
+
+        with translation.override("el"):
+            assert _on_the_page(order) == (
+                "Η Stripe ζήτησε από τον πελάτη ένα ακόμη βήμα, όπως 3D "
+                "Secure. Πληρωμή: pi_now."
+            )
+        with translation.override("en"):
+            assert _on_the_page(order) == (
+                "Stripe asked the customer for one more step, such as 3D "
+                "Secure. Payment: pi_now."
+            )
+
+    def test_a_line_from_before_stays_as_it_is(self):
+        order = _order()
+        OrderHistory.log_note(order=order, note=PROMPTED, stripe_event_id="e")
+
+        assert _on_the_page(order) == PROMPTED
+
+    def test_an_erasure_leaves_its_codes(self):
+        """A reason the customer typed can equal one of them."""
+        order = _order()
+        handle_stripe_payment_failed(
+            sender=None, event=_attempt("evt_1", order)
+        )
+        value = OrderHistory.objects.get(
+            order=order, new_value__stripe_event_id="evt_1"
+        ).new_value
+
+        assert _redacted_copy(value, ["refused"], emails=True) == value
+
+
+@pytest.mark.django_db(transaction=True)
+def test_one_event_delivered_twice_at_once_leaves_one_line():
+    """The second delivery waits for the order's row, and then finds the line
+    of the first."""
+    order = _order()
+    event = _attempt("evt_1", order)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        handle_stripe_payment_failed(sender=None, event=event)
+        second = in_thread(
+            lambda: handle_stripe_payment_failed(sender=None, event=event),
+            failures,
+        )
+        waited = second.blocked_within(10)
+    second.finish(30)
+
+    assert failures == []
+    assert _lines(order) == [{"note": REFUSED, "stripe_event_id": "evt_1"}]
+    assert waited
 
 
 class TestTheIntentTheOrderHolds:

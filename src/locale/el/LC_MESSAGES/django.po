@@ -16361,8 +16361,8 @@ msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new recei
 msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA, οπότε η πώληση χρειάζεται νέα απόδειξη."
 
 #, python-format
-msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
-msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν έκλεισε η παραγγελία (%(credit)s, %(date)s), οπότε η πώληση χρειάζεται νέα απόδειξη. Αν το πιστωτικό είναι σε άλλη περίοδο ΦΠΑ από τη νέα απόδειξη, υποβάλετε τροποποιητική δήλωση ΦΠΑ για την περίοδο του πιστωτικού."
+msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
+msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν έκλεισε η παραγγελία (%(credit)s, %(date)s), οπότε η πώληση χρειάζεται νέα απόδειξη. Αν το πιστωτικό είναι σε άλλη περίοδο ΦΠΑ από τη νέα απόδειξη, ο ΦΠΑ οφείλεται και πάλι μία φορά: υποβάλετε τροποποιητική δήλωση για την περίοδο του πιστωτικού, ώστε να μην αφαιρεί το πιστωτικό. Αφήστε τον ΦΠΑ της νέας απόδειξης έξω από τη δήλωση της δικής της περιόδου."
 
 msgid "Receipt Counter"
 msgstr "Μετρητής αποδείξεων"

@@ -16350,8 +16350,8 @@ msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new recei
 msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
 
 #, python-format
-msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
-msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, amend the VAT return of the credit's period."
+msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
+msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
 
 msgid "Receipt Counter"
 msgstr "Receipt Counter"

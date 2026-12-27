@@ -50,6 +50,7 @@ from order.payments.offline_settlement import (
     OfflineSettlementService,
 )
 from order.payments.overcharge import Overcharge
+from order.tasks.mydata import send_invoice_to_mydata
 from order.tasks.receipts import (
     INVOICE_EMAIL_SENT_FLAG,
     send_invoice_email,
@@ -211,10 +212,19 @@ class TestTheDocuments:
     ):
         credit = RetailCredit.objects.get(order=closed)
 
-        customer_kept_the_goods(closed)
+        with patch(
+            "order.lifecycle.kept_goods.store_language", return_value="en"
+        ):
+            customer_kept_the_goods(closed)
 
         assert credit.credit_number in _notes(closed)
         assert credit.invoice.invoice_number in _notes(closed)
+        # Both halves: one alone declares the sale twice, or not at all.
+        assert (
+            "the VAT is still due once: amend the return of the credit's "
+            "period so that it does not take the credit off. Leave the VAT of "
+            "the new receipt out of the return of its own period."
+        ) in _notes(closed)
 
     def test_d2_v6_what_was_credited_before_the_close_stays_so(self, aade):
         order = _order(gift=GIFT)
@@ -294,14 +304,16 @@ class TestTheDocuments:
         )
         _closes(order)
         _collected(order)
-
         customer_kept_the_goods(order)
-        type(invoice).objects.filter(pk=invoice.pk).update(
-            mydata_mark=invoice.mydata_mark, mydata_status=CONFIRMED
-        )
-        create_pending_credits(order.pk)
+        assert _receipts(order) == [(TOTAL, True, MyDataStatus.REJECTED)]
+        sent = len(aade.receipts)
 
+        assert send_invoice_to_mydata(order.pk) is True
+
+        assert len(aade.receipts) == sent + 1
         assert _receipts(order) == [(TOTAL, True, CONFIRMED)]
+        assert _now(order).invoice == invoice
+        create_pending_credits(order.pk)
         assert _credits(order) == []
 
     def test_d5_a_receipt_canceled_with_its_order_gets_a_new_one(self, aade):

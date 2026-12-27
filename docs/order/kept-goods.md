@@ -74,6 +74,11 @@ do (`receipt_rules.put_back_without_receipt`). An order whose receipt should hav
 gone out by itself and has no row is found the same way. One whose receipt AADE
 refused is counted with the other refused receipts.
 
+**A new receipt that is canceled in myDATA in its turn** (issued in error) leaves the
+sale owing one: the order is on that list again, and "Issue receipt (myDATA)" sets the
+canceled one aside, issues another and emails it (`receipt_rules.canceled_since_put_back`).
+Not when the whole sale was paid back meanwhile: there is nothing left to document.
+
 **The credit of a receipt that another took the place of is never canceled in
 myDATA**: the first receipt would stand again beside the new one. The button and
 the task both refuse and say why (`order.accounting.cancel_claim`). The two acts
@@ -212,6 +217,14 @@ Read on 27 December 2026.
 - **VAT.** The tax belongs to the day the parcel left (ν.5144/2024 art. 21 par. 1),
   and the first receipt declared it there. The credit took it off in its own month
   and the new receipt puts it back in its own. In one VAT period the two cancel out.
-  In two, the period of the credit was declared too low: **our reading** is that its
-  VAT return is amended, which the store does, so the order's note gives the number
-  and the day of the credit and says so.
+  In two, the tax is still due once, in the period the parcel left. **Our reading** is
+  that the store does two things, which the order's note says with the number and the
+  day of the credit:
+  1. it amends the VAT return of the credit's period, so that it does not take the
+     credit off;
+  2. it leaves the VAT of the new receipt out of the return of that receipt's own
+     period.
+
+  For a sale of 124 whose parcel left in January, credited in February and with its new
+  receipt in March, the documents say 24, -24 and 24. The returns say 24 in January and
+  nothing of this sale in February or March. The first step alone would declare 48.

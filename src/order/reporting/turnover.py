@@ -688,6 +688,7 @@ def _returns(
         # charge settles the payment, and the order then never closes unpaid.
         _returned(
             onto_gift_cards.filter(
+                _LEFT_BEFORE_IT_CLOSED,
                 created_at__lt=F("order__closed_unpaid_at"),
                 order__closed_unpaid_at__gte=start,
                 order__closed_unpaid_at__lt=end,
@@ -699,6 +700,7 @@ def _returns(
         ),
         _returned(
             PaymentTransaction.objects.filter(
+                _LEFT_BEFORE_IT_CLOSED,
                 kind=PaymentTransactionKind.CHARGEBACK,
                 decision__goods_returned=True,
                 decision__decided_at__lt=F("order__closed_unpaid_at"),

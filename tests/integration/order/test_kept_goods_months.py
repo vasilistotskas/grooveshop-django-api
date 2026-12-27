@@ -16,9 +16,12 @@ from django.utils import timezone
 
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from giftcard.services import GiftCardService
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus
+from order.factories.payment_transaction import PaymentTransactionFactory
 from order.lifecycle.kept_goods import customer_kept_the_goods
 from order.models import Invoice, Order, OrderItem, RetailCredit
+from order.models.chargeback_decision import ChargebackDecision
 from order.models.credit_allocation import CreditAllocation
 from order.models.invoice import MyDataStatus
 from order.models.stock_log import StockLog
@@ -37,6 +40,7 @@ from tests.integration.order.test_cash_after_close import (
 from tests.integration.order.test_kept_goods import _closes, _now, _shipped
 from tests.integration.order.test_month_edges import explained
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import eur
 
 pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("no_weasyprint")]
 
@@ -102,9 +106,14 @@ class TestTheTurnover:
 
     def test_t2_in_one_month_it_is_the_sale(self, closed):
         customer_kept_the_goods(closed)
+        _at(
+            closed,
+            shipped=OCTOBER,
+            closed=OCTOBER + timedelta(days=2),
+            restored=OCTOBER + timedelta(days=4),
+        )
 
-        [net] = _net(*YEAR).values()
-        assert net == Decimal("100.00")
+        assert _net(*YEAR) == {"2026-10": Decimal("100.00")}
 
     def test_t1_less_what_went_back_until_then(self, closed):
         _refund(closed, "TRX-1", "24.80")
@@ -133,7 +142,12 @@ class TestTheTurnover:
         )
         assert _net(*YEAR)["2026-12"] == Decimal("70.00")
 
-    def test_t3_a_canceled_order_counts_from_the_step(self, aade):
+    @pytest.mark.parametrize(
+        "given_back",
+        [OCTOBER, OCTOBER - timedelta(days=5)],
+        ids=["by the cancel", "before it"],
+    )
+    def test_t3_a_canceled_order_counts_from_the_step(self, aade, given_back):
         order = _order(gift=GIFT)
         write_vat_lines(order)
         order.status = OrderStatus.CANCELED
@@ -149,10 +163,33 @@ class TestTheTurnover:
         )
         GiftCardTransaction.objects.filter(
             order=order, kind=GiftCardTransactionKind.REFUND_CREDIT
-        ).update(created_at=OCTOBER)
+        ).update(created_at=given_back)
 
         # 124 less 40 given back, without VAT.
         assert _net(*YEAR) == {"2026-12": Decimal("67.74")}
+
+    def test_t3_a_dispute_lost_before_the_cancel_moves_no_past_month(
+        self, aade
+    ):
+        order = _order()
+        write_vat_lines(order)
+        order.status = OrderStatus.CANCELED
+        order.save()
+        _collected(order)
+        customer_kept_the_goods(order)
+        _at(order, shipped=DECEMBER, closed=OCTOBER, restored=DECEMBER)
+        ChargebackDecision.objects.create(
+            chargeback=PaymentTransactionFactory(
+                order=order,
+                kind=PaymentTransactionKind.CHARGEBACK,
+                charge=order.payment_transactions.get(),
+                amount=eur("24.80"),
+            ),
+            goods_returned=True,
+            decided_at=OCTOBER - timedelta(days=5),
+        )
+
+        assert _net(*YEAR) == {"2026-12": Decimal("80.00")}
 
 
 def _month(moment: datetime) -> tuple[date, date]:
@@ -342,6 +379,33 @@ class TestTheCostOfTheGoods:
             str(row.period)[:7]: row.cogs
             for row in profit.figures(*YEAR, Bucket.MONTH)
             if row.cogs
+        }
+
+    def test_a_restock_that_names_no_line_changes_no_past_month(self, aade):
+        """One unit came back before ``StockLog.order_item`` was kept, and the
+        other after the sale was put back."""
+        order = _order()
+        order.items.update(quantity=2, price=Decimal("62.00"))
+        write_vat_lines(order)
+        item = order.items.get()
+        OrderItem.objects.filter(pk=item.pk).update(unit_cost=Decimal("30.00"))
+        _shipped(order)
+        _closes(order)
+        _collected(order)
+        item.refund(1, performed_by=None)
+        StockLog.objects.filter(order=order).update(
+            order_item=None, created_at=OCTOBER
+        )
+        customer_kept_the_goods(order, came_back={item.pk: 1})
+        _at(order, shipped=OCTOBER, closed=OCTOBER, restored=NOVEMBER)
+        assert self._costs() == {"2026-10": Decimal("60.00")}
+
+        item.refund(1, performed_by=None)
+        StockLog.objects.filter(order_item=item).update(created_at=DECEMBER)
+
+        assert self._costs() == {
+            "2026-10": Decimal("60.00"),
+            "2026-12": Decimal("-30.00"),
         }
 
     @pytest.mark.parametrize("on_the_shelf", [0, 1])

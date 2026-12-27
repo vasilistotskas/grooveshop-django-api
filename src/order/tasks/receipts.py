@@ -4,6 +4,7 @@ import logging
 
 from celery.exceptions import Retry
 from django.db import transaction
+from django.utils import timezone
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -14,6 +15,8 @@ from order.accounting.mydata import config as mydata_config
 from order.accounting.receipt_rules import (
     ReceiptDeferred,
     ReceiptNotIssuable,
+    canceled_since_put_back,
+    receipt_refusal,
 )
 from order.communications.email_claim import EmailClaim, OrderMark
 from order.models import Order
@@ -70,8 +73,11 @@ def generate_order_invoice(self, order_id: int) -> bool:
     placed on the receipt yet (a claim still PENDING holds the room,
     ``ReceiptDeferred``) is flagged ``receipt_deferred``; the periodic
     ``allocate_credit_sources`` asks for the receipt again once they are.
+    The receipt of a sale that was put back gives its place to a new one when
+    it was canceled in myDATA since (:func:`_make_room`).
     """
 
+    _make_room(order_id)
     try:
         order = Order.objects.select_related(
             "country", "region", "pay_way"
@@ -134,6 +140,22 @@ def generate_order_invoice(self, order_id: int) -> bool:
 
 
 INVOICE_EMAIL_SENT_FLAG = "invoice_email_sent"
+
+
+@transaction.atomic
+def _make_room(order_id: int) -> None:
+    """Set the receipt aside that was canceled in myDATA after the sale of the
+    order was put back, where the platform issues it another: the row stays,
+    and the new receipt is emailed as well."""
+    order = Order.objects.select_for_update().filter(pk=order_id).first()
+    if order is None:
+        return
+    canceled = canceled_since_put_back(order)
+    if canceled is None or receipt_refusal(order) is not None:
+        return
+    canceled.superseded_at = timezone.now()
+    canceled.save(update_fields=["superseded_at", "updated_at"])
+    OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order_id).start_over(order)
 
 
 def send_document_email(

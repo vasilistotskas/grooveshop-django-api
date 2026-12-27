@@ -561,7 +561,10 @@ def _note(
                     "Receipt %(receipt)s was credited when the order closed "
                     "(%(credit)s, %(date)s), so the sale needs a new receipt. "
                     "If the credit is in another VAT period than the new "
-                    "receipt, amend the VAT return of the credit's period."
+                    "receipt, the VAT is still due once: amend the return of "
+                    "the credit's period so that it does not take the credit "
+                    "off. Leave the VAT of the new receipt out of the return "
+                    "of its own period."
                 )
                 % {
                     "receipt": undone.invoice_number,

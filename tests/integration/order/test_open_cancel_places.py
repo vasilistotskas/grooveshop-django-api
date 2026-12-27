@@ -561,6 +561,11 @@ class TestStaffSayThatItStands:
         assert f"whether myDATA canceled {invoice.invoice_number}" in said
         credit.refresh_from_db()
         assert credit.has_open_cancel() is False
+        # Whoever asks for it meanwhile.
+        assert send_credit_email(credit.pk) is False
+        assert "order.credit_issued" not in {
+            email.type_key for email in emails_due(order)
+        }
         assert mailoutbox == []
 
         then = timezone.now() - timedelta(hours=1)

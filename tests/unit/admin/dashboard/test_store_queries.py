@@ -37,6 +37,16 @@ from user.models.account import UserAccount
 pytestmark = pytest.mark.django_db
 
 
+def test_the_attention_counts_change_their_name_with_their_keys():
+    """The entry the release before left in the cache is read by this one:
+    under the same name, a count it lacks is a ``KeyError`` on the dashboard.
+    A key added or removed here moves the version."""
+    assert (
+        queries.attention_counts.name,
+        "sales_without_receipt" in queries.attention_counts.compute(),
+    ) == ("store:attention:v8", True)
+
+
 #: What an unpaid order owes. Nonzero on purpose: an unpaid order owes its
 #: full amount, so a query that counted it would show.
 UNPAID_AMOUNT_DUE = 999

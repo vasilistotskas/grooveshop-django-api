@@ -296,8 +296,7 @@ def go_on_with(document: Any) -> None:
             tenant_celery.dispatch_on_commit(
                 receipt_tasks.send_invoice_email, [document.order_id]
             )
-            # One that staff said stands while this was still open
-            # (:func:`issue_credits_for_staff`).
+            # They waited for it as well (``due.registered_credits``).
             for credit_id in (
                 registered_credits()
                 .filter(invoice=document)
@@ -412,7 +411,8 @@ def send_credit_email(self, credit_id: int, asked_for: str = "") -> bool:
             Order.objects.select_for_update().get(pk=credit.order_id)
             if not registered_credits().filter(pk=credit_id).exists():
                 # Canceled in myDATA since this was queued, or a cancel of it
-                # is open: queued again if it stands (:func:`go_on_with`).
+                # or of its receipt is open: queued again if that one stands
+                # (:func:`go_on_with`).
                 claim.not_due()
                 return False
             order = claim.take()

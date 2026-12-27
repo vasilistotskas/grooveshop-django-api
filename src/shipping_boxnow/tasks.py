@@ -201,7 +201,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
                 error=exc,
             ),
             remedy=remedy_with_a_button(
-                Order.objects.get(pk=order_id),
+                order_id,
                 _(
                     "Add the store's BoxNow credentials, then press “Create "
                     "BoxNow parcel now” on the order's BoxNow shipment."
@@ -229,7 +229,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             carrier="BoxNow",
             error=str(exc),
             remedy=remedy_with_a_button(
-                Order.objects.get(pk=order_id),
+                order_id,
                 _(
                     "Check with BOX NOW for the parcel, cancel it there, then "
                     "press “Release the order's delivery lock” on the BoxNow "
@@ -301,7 +301,7 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             carrier="BoxNow",
             error=str(exc),
             remedy=remedy_with_a_button(
-                Order.objects.get(pk=order_id),
+                order_id,
                 _(
                     "Fix the locker on the BoxNow shipment or the contact "
                     "details on the order, then press “Create BoxNow parcel "

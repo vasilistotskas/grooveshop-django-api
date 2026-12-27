@@ -184,11 +184,18 @@ def drops_a_request(order: Order) -> bool:
 
 
 def remedy_with_a_button(
-    order: Order, by_button: StrOrPromise, *, anyway: StrOrPromise | None = None
+    order_id: int,
+    by_button: StrOrPromise,
+    *,
+    anyway: StrOrPromise | None = None,
 ) -> StrOrPromise:
     """What staff do next where *by_button* names the button that requests a
-    voucher: that, unless the button would request nothing for *order*. Then
-    *anyway*, what is theirs to do all the same, and why none is requested."""
+    voucher: that, unless the button would request nothing for the order. Then
+    *anyway*, what is theirs to do all the same, and why none is requested.
+
+    The order as stored now, after the courier was asked: it may have been
+    shipped meanwhile, or deleted, and the failure is reported all the same."""
+    order = Order._base_manager.get(pk=order_id)
     if requested_by_staff(order):
         return by_button
     why = why_not_requested(order)

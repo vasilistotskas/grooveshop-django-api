@@ -43,8 +43,10 @@ from shipping.voucher_requests import (
 )
 from shipping_acs.attention import stale_shipments
 from shipping_acs.exceptions import (
+    AcsAPIError,
     AcsConfigError,
     AcsRetryableError,
+    AcsUndocumentedHttpError,
     AcsVoucherResolutionError,
 )
 from shipping_acs.models import AcsShipment
@@ -54,9 +56,11 @@ from shipping_acs.tasks.vouchers import (
     issue_held_acs_vouchers,
 )
 from shipping_boxnow.exceptions import (
+    BoxNowAPIError,
     BoxNowAuthError,
     BoxNowConfigError,
     BoxNowRetryableError,
+    BoxNowUnresolvedParcelError,
 )
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
@@ -363,11 +367,11 @@ class TestStaffAreTold:
             "acs", None, **{"tracking_number": "", **fields}
         )
 
-        assert str(remedy_with_a_button(order, "Press it.")) == (
+        assert str(remedy_with_a_button(order.pk, "Press it.")) == (
             str(why) if why else "Press it."
         )
         assert str(
-            remedy_with_a_button(order, "Press it.", anyway="Add the keys.")
+            remedy_with_a_button(order.pk, "Press it.", anyway="Add the keys.")
         ) == (f"Add the keys. {why}" if why else "Press it.")
 
     @pytest.mark.parametrize(
@@ -408,6 +412,74 @@ class TestStaffAreTold:
         [note] = _shipment_notes(order)
         with translation.override(store_language()):
             assert note.endswith(f". {first} {HAS_ANOTHER_NUMBER}")
+
+    @pytest.mark.parametrize(
+        ("carrier", "service", "error", "result"),
+        [
+            (
+                "acs",
+                "AcsVoucherMinting.create_voucher_for_order",
+                AcsConfigError("no keys"),
+                "acs_not_configured",
+            ),
+            (
+                "acs",
+                "AcsVoucherMinting.create_voucher_for_order",
+                AcsUndocumentedHttpError(
+                    alias="ACS_Create_Voucher",
+                    error_message="proxy",
+                    http_status=404,
+                ),
+                "acs_api_error",
+            ),
+            (
+                "acs",
+                "AcsVoucherMinting.create_voucher_for_order",
+                AcsAPIError(
+                    alias="ACS_Create_Voucher", error_message="bad address"
+                ),
+                "acs_api_error",
+            ),
+            (
+                "boxnow",
+                "BoxNowShipmentCreation.create_shipment_for_order",
+                BoxNowConfigError("no keys"),
+                "boxnow_not_configured",
+            ),
+            (
+                "boxnow",
+                "BoxNowShipmentCreation.create_shipment_for_order",
+                BoxNowUnresolvedParcelError("a parcel may be there"),
+                "unresolved_parcel",
+            ),
+            (
+                "boxnow",
+                "BoxNowShipmentCreation.create_shipment_for_order",
+                BoxNowAPIError(400, code="P402", message="bad locker"),
+                "boxnow_api_error",
+            ),
+        ],
+    )
+    def test_an_order_deleted_during_the_call_keeps_its_result_and_alert(
+        self, courier_of, monkeypatch, carrier, service, error, result
+    ):
+        courier = courier_of(carrier)
+        order = courier.order()
+
+        def deleted_meanwhile(asked):
+            Order.objects.get(pk=asked.pk).delete()
+            raise error
+
+        monkeypatch.setattr(
+            f"{courier.task.__module__}.{service}", deleted_meanwhile
+        )
+        alert = MagicMock()
+        monkeypatch.setattr("shipping.alerts.send_email", alert)
+
+        assert courier.task.run(order.pk)["status"] == result
+
+        [(kind, said)] = [call.args for call in alert.call_args_list]
+        assert (kind, said.order_id) == ("ops.shipment_rejected", order.pk)
 
     def test_the_sweeps_credentials_alert_is_not_about_one_order(self):
         order = order_with_voucher("boxnow", None, status=OrderStatus.DELIVERED)

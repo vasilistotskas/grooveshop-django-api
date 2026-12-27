@@ -139,7 +139,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
                 error=exc,
             ),
             remedy=remedy_with_a_button(
-                Order.objects.get(pk=order_id),
+                order_id,
                 _(
                     "Add the store's ACS credentials, then press “Issue ACS "
                     "voucher now” on the order's ACS shipment."
@@ -225,7 +225,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             carrier="ACS",
             error=str(exc),
             remedy=remedy_with_a_button(
-                Order.objects.get(pk=order_id),
+                order_id,
                 _(
                     "The answer did not come from ACS itself, so ACS refused "
                     "nothing about the order. Press “Issue ACS voucher now” "
@@ -259,7 +259,7 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             carrier="ACS",
             error=str(exc),
             remedy=remedy_with_a_button(
-                Order.objects.get(pk=order_id),
+                order_id,
                 _(
                     "Fix the address on the order, then press “Issue ACS "
                     "voucher now” on the order's ACS shipment."

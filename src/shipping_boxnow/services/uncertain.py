@@ -349,7 +349,7 @@ class BoxNowUncertainCreation:
                             "the settle time, so none was created"
                         ),
                         remedy=remedy_with_a_button(
-                            Order.objects.get(pk=order.pk),
+                            order.pk,
                             _(
                                 "Press “Create BoxNow parcel now” on the "
                                 "order's BoxNow shipment."
@@ -381,7 +381,7 @@ class BoxNowUncertainCreation:
     def _remedy_of_a_check(order: Order) -> StrOrPromise:
         """What staff do with parcels only they can tell apart."""
         return remedy_with_a_button(
-            Order.objects.get(pk=order.pk),
+            order.pk,
             _(
                 "Check the order's parcels with BoxNow, and press "
                 "“Create BoxNow parcel now” on the order's BoxNow "

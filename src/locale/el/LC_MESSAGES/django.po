@@ -21583,6 +21583,10 @@ msgstr "Το σύνολο της παραγγελίας άλλαξε. Ελέγξ
 msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "Το σύνολο της παραγγελίας είναι κάτω από το ελάχιστο {minimum} αυτής της βαθμίδας χονδρικής."
 
+#, python-format
+msgid "The order was marked as returned while parcel %(number)s could still be delivered. The carrier delivered it on %(date)s."
+msgstr "Η παραγγελία σημειώθηκε ως επιστραμμένη ενώ το δέμα %(number)s μπορούσε ακόμη να παραδοθεί. Ο μεταφορέας το παρέδωσε στις %(date)s."
+
 msgid "The order was refunded or charged back"
 msgstr "Τα χρήματα της παραγγελίας επιστράφηκαν ή αντιλογίστηκαν από την τράπεζα"
 

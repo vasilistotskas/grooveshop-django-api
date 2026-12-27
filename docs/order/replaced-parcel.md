@@ -54,24 +54,23 @@ A report that comes late counts for what it explains: `expired` that arrives
 after the depot scan that followed it returns the order.
 
 **Orders returned too early.** The releases before #1482 returned an order at
-`expired`, `missing` and `lost`. `manage.py repair_early_returns` lists those
-whose parcel was then delivered; `--apply` sets them right
-(`order.lifecycle.early_return`):
+`expired`, `missing` and `lost`. `manage.py repair_early_returns` finds those
+whose parcel was then delivered. It books the cash the courier collected, unless
+the ledger has it, and takes the one way out of an order that closed unpaid,
+["The customer kept the goods"](kept-goods.md), with the courier's record for a
+person's word: the receipt, the turnover, the payment, the status and the stock
+are what that step makes them. The dry run says each of these for each order;
+`--apply` does them.
 
-| What | Set right |
-|---|---|
-| Status | DELIVERED, and COMPLETED once paid, with a note |
-| Payment and ledger | open again, `closed_unpaid_at` cleared, then BOX NOW's collection booked as at any delivery; one booked meanwhile as owed back is the order's own |
-| Turnover | the sale counts in the month it shipped |
-| Points | given by `order_completed`, as for any order |
-| Stock, coupon use | nothing to do: a return puts no unit back by itself, and only a canceled order gives its coupon's use back |
-| Emails and messages | none: no "delivered", no "completed", no reminder to review |
-
-It leaves an order alone, and says why, when its return led to more: a receipt
-that was credited (the sale needs a new one, #1488), a return receipt, money or
-units given back, or another parcel that the order follows by now. **Run it
-before `book_collected_cash`**, which books the same cash as owed back and asks
-staff to refund it.
+- It leaves an order alone, and says why, when the step refuses it (an order
+  paid online never closed unpaid; cash that was paid back; a return receipt in
+  force), when the order follows another parcel by now, or when the ledger has the
+  cash for another order. Nothing of it is booked then: that is for
+  `book_collected_cash`, with its note and its alert.
+- **Run it before `book_collected_cash`**, which would book the same cash as owed
+  back and ask staff to refund it. Run after it, it does the same.
+- An order that fails is left as it was, reported at the end, and keeps no other
+  order or store from its turn.
 
 ### When the order follows another parcel
 
@@ -198,7 +197,8 @@ Not of a canceled voucher: it says nothing of where the goods are.
 Every numbered row is a test in
 `tests/integration/shipping/test_replaced_parcel.py`, which names it. Beside it,
 row 21 is `test_cash_of_another_order.py`; rows 8a and 16a, and the table of
-the reports above, are `test_late_parcel.py`.
+the reports above, are `test_late_parcel.py`; the orders returned too early are
+`test_repair_early_returns.py`.
 
 `manage.py book_collected_cash` books the cash that releases before #1481
 dropped: what came after the close (row 12), and BOX NOW's for an order staff

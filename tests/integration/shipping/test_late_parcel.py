@@ -9,36 +9,26 @@ rows are those of "Which reports end a parcel's way" in
 from __future__ import annotations
 
 from datetime import timedelta
-from io import StringIO
 from itertools import count
 
 import pytest
 from django.core import mail
-from django.core.management import call_command
 from django.test import Client
 from django.urls import reverse
 from django.utils import timezone
 
 from notification.models.notification import Notification
-from order.communications.review_request import awaiting_review_request
-from order.enum.payment_transaction import PaymentTransactionKind
-from order.factories.item import OrderItemFactory
 from order.lifecycle.service import OrderLifecycleService
-from order.models.history import OrderHistory
 from order.models.order import Order
-from order.models.payment_transaction import PaymentTransaction
-from order.signals import order_completed
 from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
 from shipping.parcel_reports import (
     MAY_STILL_ARRIVE_NOTES,
     ORDER_STATUS_OF_OUTCOME,
 )
 from shipping.services import ShippingService
-from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
+from shipping_boxnow.models import BoxNowShipment
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-from tests.integration.order.email_again.support import a_credit, a_receipt
 from tests.integration.shipping.support import (
-    AMOUNT,
     COMPLETED,
     DELIVERED,
     PAID,
@@ -47,12 +37,9 @@ from tests.integration.shipping.support import (
     RETURNED,
     SHIPPED,
     UNPAID,
-    Parcel,
-    cash_collections,
     note_texts,
     notes_of,
     standing_of,
-    to_refund,
 )
 from user.factories.account import UserAccountFactory
 
@@ -320,174 +307,3 @@ class TestWhatTheCustomerReads:
             parcel.reports("final-destination")
 
         assert _heard() == []
-
-
-class TestTheRepair:
-    """``repair_early_returns``: an order in the state the releases before
-    #1482 left it in."""
-
-    @staticmethod
-    def _run(*args: str) -> str:
-        said = StringIO()
-        call_command(
-            "repair_early_returns", "--all-tenants", *args, stdout=said
-        )
-        return said.getvalue()
-
-    @pytest.fixture
-    def returned_early(self, parcel_of):
-        """Returned at ``expired``, then delivered."""
-
-        def make(
-            *, cash: bool = True, late: str = "expired", **kwargs
-        ) -> Parcel:
-            parcel = parcel_of(
-                "boxnow",
-                RETURNED,
-                cash=cash,
-                payment=UNPAID if cash else PAID,
-                **{"follows": None, **kwargs},
-            )
-            now = timezone.now()
-            for index, event in enumerate((late, "delivered")):
-                BoxNowParcelEvent.objects.create(
-                    shipment=parcel.row,
-                    webhook_message_id=f"{parcel.number}-{event}",
-                    event_type=event,
-                    event_time=now + timedelta(minutes=index),
-                    raw_payload={},
-                )
-            BoxNowShipment.objects.filter(pk=parcel.row.pk).update(
-                parcel_state="delivered", last_event_at=now
-            )
-            return parcel
-
-        return make
-
-    def test_it_is_listed_and_nothing_changes(self, returned_early):
-        parcel = returned_early()
-        before = Order.objects.filter(pk=parcel.order.pk).values().get()
-
-        said = self._run()
-
-        assert (
-            f"order {parcel.order.pk}: RETURNED, payment CANCELED, parcel "
-            f"{parcel.number} (boxnow) delivered\n"
-        ) in said
-        assert "1 order(s) to set right (dry run), 0 left alone." in said
-        assert Order.objects.filter(pk=parcel.order.pk).values().get() == before
-        assert cash_collections(parcel) == []
-
-    @pytest.mark.parametrize("late", ["expired", "missing", "lost"])
-    @pytest.mark.parametrize("booked", [False, True])
-    def test_it_goes_on_as_after_a_delivery(
-        self, returned_early, commit, late, booked
-    ):
-        """Also when ``book_collected_cash`` ran first and booked the cash as
-        owed back."""
-        parcel = returned_early(late=late)
-        if booked:
-            call_command(
-                "book_collected_cash",
-                "--all-tenants",
-                "--apply",
-                stdout=StringIO(),
-            )
-            assert to_refund() == [parcel.order]
-        mail.outbox.clear()
-        completed: list[int] = []
-
-        def listener(sender, order, **kwargs):
-            completed.append(order.pk)
-
-        order_completed.connect(listener)
-        try:
-            with commit():
-                said = self._run("--apply")
-        finally:
-            order_completed.disconnect(listener)
-
-        assert "1 order(s) set right, 0 left alone." in said
-        assert standing_of(parcel) == (COMPLETED, PAID)
-        assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
-        order = Order.objects.get(pk=parcel.order.pk)
-        assert (order.closed_unpaid_at, order.overcharged_at) == (None, None)
-        assert to_refund() == []
-        # What gives the points of a delivered and paid order.
-        assert completed == [order.pk]
-        assert _heard() == []
-        now = timezone.now()
-        assert not awaiting_review_request(
-            (now - timedelta(days=1), now + timedelta(days=1))
-        ).exists()
-        assert OrderHistory.objects.filter(
-            order=order, new_value__note__startswith="Set right: "
-        ).exists()
-        assert "0 order(s) set right, 0 left alone." in self._run("--apply")
-
-    def test_one_paid_online(self, returned_early):
-        parcel = returned_early(cash=False, late="missing")
-
-        self._run("--apply")
-
-        assert standing_of(parcel) == (COMPLETED, PAID)
-        assert cash_collections(parcel) == []
-
-    @pytest.mark.parametrize(
-        ("done", "why"),
-        [
-            ("credited", "its receipt was credited"),
-            ("refunded", "something that was paid for it was given back"),
-            ("restocked", "units of it were put back in stock"),
-            ("replaced", "it follows another parcel, EL-B"),
-        ],
-    )
-    def test_one_whose_return_led_to_more_is_left_alone(
-        self, returned_early, done, why
-    ):
-        parcel = returned_early(
-            **({"follows": ("EL-B", "ELTA")} if done == "replaced" else {})
-        )
-        if done == "credited":
-            a_receipt(parcel.order)
-            a_credit(parcel.order)
-        elif done == "refunded":
-            charge = PaymentTransaction.objects.create(
-                order=parcel.order,
-                kind=PaymentTransactionKind.COD_COLLECTION,
-                provider="boxnow",
-                provider_reference=parcel.number,
-                amount=AMOUNT,
-            )
-            PaymentTransaction.objects.create(
-                order=parcel.order,
-                kind=PaymentTransactionKind.REFUND,
-                provider="manual",
-                provider_reference="r-1",
-                amount=AMOUNT,
-                charge=charge,
-            )
-        elif done == "restocked":
-            OrderItemFactory(
-                order=parcel.order, quantity=2, refunded_quantity=1
-            )
-
-        said = self._run("--apply")
-
-        assert f"left alone: {why}" in said
-        assert "0 order(s) set right, 1 left alone." in said
-        assert standing_of(parcel) == (RETURNED, UNPAID)
-
-    def test_a_return_after_a_delivery_is_no_early_one(self, returned_early):
-        parcel = returned_early()
-        OrderHistory.log_status_change(
-            order=parcel.order, previous_status=SHIPPED, new_status=DELIVERED
-        )
-
-        assert "0 order(s) to set right (dry run), 0 left alone." in self._run()
-
-    def test_nor_is_one_still_on_its_way(self, parcel_of):
-        parcel = parcel_of("boxnow", RETURNED, payment=UNPAID, follows=None)
-        parcel.reports("missing")
-
-        assert "0 order(s) to set right (dry run), 0 left alone." in self._run()

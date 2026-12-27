@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.fields import TreeForeignKey
 from mptt.models import MPTTModel
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from blog.managers.category import BlogCategoryManager
 from blog.models.post import BlogPost
@@ -15,6 +15,7 @@ from core.models import (
     SeoTranslationModel,
     SortableModel,
     TimeStampMixinModel,
+    TranslatableModel,
     UUIDModel,
 )
 from core.utils.files import UniqueUploadTo
@@ -126,7 +127,8 @@ class BlogCategory(
                 [
                     k.safe_translation_getter("name", any_language=True)
                     or gettext("Unnamed")
-                    for k in self.get_ancestors(include_self=True)
+                    # Itself aside: a deleted one is in no query any more.
+                    for k in (*self.get_ancestors(), self)
                 ]
             )
         return self._full_path

@@ -8,10 +8,15 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from parler.fields import TranslationsForeignKey
-from parler.models import TranslatableModel, TranslatedFieldsModel
+from parler.models import TranslatedFieldsModel
 
 from core.fields.image import ImageAndSvgField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from loyalty.managers.tier import LoyaltyTierManager
@@ -59,7 +64,7 @@ class LoyaltyTier(
         ]
 
     def __str__(self):
-        name = self.safe_translation_getter("name")
+        name = self.safe_translation_getter("name", any_language=True)
         if name:
             return name
         return gettext("Tier (level %(level)s)") % {

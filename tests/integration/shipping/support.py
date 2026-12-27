@@ -1,5 +1,5 @@
 """An order's parcel and what its courier says of it, for the tests of what a
-report does to the order."""
+report, or the cash it brought, does to the order."""
 
 from __future__ import annotations
 
@@ -8,11 +8,13 @@ from datetime import timedelta
 from itertools import count
 from unittest.mock import MagicMock, patch
 
+from django.core import mail
 from django.utils import timezone, translation
 from django.utils.translation import gettext
 from djmoney.money import Money
 
 from core.utils.i18n import store_language
+from notification.models.notification import Notification
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.history import OrderHistory
@@ -163,7 +165,7 @@ def notes_of(parcel: Parcel) -> list[str]:
     )
 
 
-def note_texts(parcel: Parcel, *notes) -> list[str]:
+def note_texts(parcel: Parcel, *notes, **details) -> list[str]:
     with translation.override(store_language()):
         return [
             gettext(str(note)).format(
@@ -171,6 +173,7 @@ def note_texts(parcel: Parcel, *notes) -> list[str]:
                 number=parcel.number,
                 followed=B[0],
                 amount=AMOUNT,
+                **details,
             )
             for note in notes
         ]
@@ -181,6 +184,10 @@ def cash_collections(parcel: Parcel) -> list[tuple[str, Money]]:
         order=parcel.order, kind=PaymentTransactionKind.COD_COLLECTION
     ).order_by("pk")
     return [(row.provider_reference, row.amount) for row in rows]
+
+
+def customer_heard_nothing() -> bool:
+    return not mail.outbox and not Notification.objects.exists()
 
 
 def to_refund() -> list[Order]:

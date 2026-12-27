@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from unittest.mock import MagicMock
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
@@ -85,3 +87,17 @@ def parcel_of(monkeypatch):
         return parcel
 
     return make
+
+
+@pytest.fixture
+def staff_alerts(monkeypatch):
+    """The alerts staff got of money that came after an order closed."""
+    asked = MagicMock()
+    monkeypatch.setattr(
+        "order.tasks.email.PaymentReviewService.alert_payment_after_cancel",
+        asked,
+    )
+    return lambda: [
+        {"order_id": call.args[0], **call.kwargs}
+        for call in asked.call_args_list
+    ]

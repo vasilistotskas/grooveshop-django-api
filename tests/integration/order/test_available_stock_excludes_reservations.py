@@ -13,7 +13,7 @@ class TestAvailableStockExcludesReservations:
     """
     Available Stock Excludes Reservations.
 
-    This test suite validates that the get_available_stock method correctly
+    This test suite validates that the get_available_stocks method correctly
     calculates available stock by excluding active reservations (not consumed
     and not expired) from the total stock.
     """
@@ -36,7 +36,7 @@ class TestAvailableStockExcludesReservations:
         description,
     ):
         """
-        Test that get_available_stock correctly excludes only active reservations.
+        Test that get_available_stocks correctly excludes only active reservations.
 
         This test verifies that available stock is calculated as:
             available = total_stock - sum(active_reservation_quantities)
@@ -98,7 +98,9 @@ class TestAvailableStockExcludesReservations:
         expected_available = total_stock - total_active_reserved
 
         # Execute: Get available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         # Verify: Available stock equals total minus active reservations only
         assert available == expected_available, (
@@ -110,7 +112,7 @@ class TestAvailableStockExcludesReservations:
             f"Consumed reservations: {consumed_reservations}"
         )
 
-        # Verify: Physical stock unchanged (get_available_stock is read-only)
+        # Verify: Physical stock unchanged (get_available_stocks is read-only)
         product.refresh_from_db()
         assert product.stock == total_stock, (
             f"Physical stock should remain unchanged at {total_stock} for '{description}'"
@@ -127,7 +129,7 @@ class TestAvailableStockExcludesReservations:
         self, stock, reservation_quantity, minutes_until_expiry, description
     ):
         """
-        Test that get_available_stock correctly handles reservation expiration.
+        Test that get_available_stocks correctly handles reservation expiration.
 
         This test verifies that reservations are only considered active if
         their expires_at timestamp is in the future. Expired reservations
@@ -161,7 +163,9 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Get available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         # Verify: Available stock correct based on expiration
         assert available == expected_available, (
@@ -181,7 +185,7 @@ class TestAvailableStockExcludesReservations:
         self, stock, reservation_quantity, is_consumed, description
     ):
         """
-        Test that get_available_stock correctly handles consumed reservations.
+        Test that get_available_stocks correctly handles consumed reservations.
 
         This test verifies that consumed reservations (those that have been
         converted to actual stock decrements) do not reduce available stock.
@@ -213,7 +217,9 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Get available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         # Verify: Available stock correct based on consumed flag
         assert available == expected_available, (
@@ -224,7 +230,7 @@ class TestAvailableStockExcludesReservations:
 
     def test_available_stock_with_multiple_products(self):
         """
-        Test that get_available_stock correctly isolates reservations by product.
+        Test that get_available_stocks correctly isolates reservations by product.
 
         This test verifies that reservations for one product do not affect
         the available stock calculation for another product.
@@ -254,12 +260,12 @@ class TestAvailableStockExcludesReservations:
         )
 
         # Execute: Get available stock for both products
-        available1 = StockReservations.get_available_stock(
-            product_id=product1.id
-        )
-        available2 = StockReservations.get_available_stock(
-            product_id=product2.id
-        )
+        available1 = StockReservations.get_available_stocks([product1.id])[
+            product1.id
+        ]
+        available2 = StockReservations.get_available_stocks([product2.id])[
+            product2.id
+        ]
 
         # Verify: Each product's availability is calculated independently
         assert available1 == 70, (
@@ -269,12 +275,9 @@ class TestAvailableStockExcludesReservations:
             f"Product2 should have 150 available (200 - 50), got {available2}"
         )
 
-    def test_several_products_at_once_match_one_by_one(
-        self, django_assert_num_queries
-    ):
+    def test_several_products_at_once(self, django_assert_num_queries):
         """
-        Test that get_available_stocks answers for each product what
-        get_available_stock does, in one query.
+        Test that get_available_stocks answers for every product in one query.
 
         A cart's own hold is left out only where the caller names it, and an
         id that names no product is left out of the answer.
@@ -309,22 +312,12 @@ class TestAvailableStockExcludesReservations:
 
         assert available == {held.id: 5, free.id: 7, oversold.id: 0}
         assert for_the_cart == {held.id: 8, free.id: 7, oversold.id: 0}
-        for session_id, expected in (
-            (None, available),
-            ("own-cart", for_the_cart),
-        ):
-            assert {
-                product_id: StockReservations.get_available_stock(
-                    product_id, exclude_session_id=session_id
-                )
-                for product_id in expected
-            } == expected
 
     def test_available_stock_is_read_only_operation(self):
         """
-        Test that get_available_stock does not modify any data.
+        Test that get_available_stocks does not modify any data.
 
-        This test verifies that calling get_available_stock multiple times
+        This test verifies that calling get_available_stocks multiple times
         does not change the product stock or reservation states.
         """
         # Setup: Create product with reservation
@@ -339,20 +332,20 @@ class TestAvailableStockExcludesReservations:
             consumed=False,
         )
 
-        # Execute: Call get_available_stock multiple times
-        available1 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
-        available2 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
-        available3 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
+        # Execute: Call get_available_stocks multiple times
+        available1 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
+        available2 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
+        available3 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         # Verify: All calls return the same value
         assert available1 == available2 == available3 == 70, (
-            "Multiple calls to get_available_stock should return the same value"
+            "Multiple calls to get_available_stocks should return the same value"
         )
 
         # Verify: Product stock unchanged
@@ -376,7 +369,7 @@ class TestAvailableStockExcludesReservations:
         self, num_active, num_expired, num_consumed, quantities
     ):
         """
-        Test that get_available_stock handles many reservations efficiently.
+        Test that get_available_stocks handles many reservations efficiently.
 
         This test verifies that the calculation works correctly even with
         a large number of reservations of different types.
@@ -434,7 +427,9 @@ class TestAvailableStockExcludesReservations:
         expected_available = total_stock - total_active_quantity
 
         # Execute: Get available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         # Verify: Available stock correct
         assert available == expected_available, (

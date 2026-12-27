@@ -31,6 +31,7 @@ from order.signals import order_parcel_returned
 from order.storefront_links import account_order_path
 from shipping.enum import ParcelOutcome
 from shipping.followed_parcel import order_follows
+from shipping.interfaces import CollectedCash
 from shipping.locks import lock_with_order
 from shipping.parcel_reports import (
     ORDER_STATUS_OF_OUTCOME,
@@ -661,7 +662,7 @@ class BoxNowTracking:
     def unbooked_collections() -> QuerySet[BoxNowShipment]:
         """The shipments delivered for cash whose collection
         :meth:`_record_collection` would still book."""
-        return BoxNowShipment.objects.filter(
+        return BoxNowShipment.objects.real().filter(
             OfflineSettlementService.is_unbooked_q(
                 _COD_PAYMENT_METHOD, "parcel_id"
             ),
@@ -712,8 +713,8 @@ class BoxNowTracking:
             return OrderStatus.SHIPPED
         return None
 
-    @staticmethod
-    def _record_collection(shipment: BoxNowShipment) -> None:
+    @classmethod
+    def _record_collection(cls, shipment: BoxNowShipment) -> None:
         """Book the cash the locker took for *shipment* on its order
         (``shipping.parcel_reports.record_collected_cash``). BoxNow reports a
         delivery by the parcel id, so a delivered parcel has one; the
@@ -729,8 +730,17 @@ class BoxNowTracking:
             return
         record_collected_cash(
             shipment,
+            cls.collected_cash(shipment, parcel_id=parcel_id),
+            silent_for_customer=True,
+        )
+
+    @staticmethod
+    def collected_cash(
+        shipment: BoxNowShipment, *, parcel_id: str
+    ) -> CollectedCash:
+        """The cash the locker takes for *shipment*, under its *parcel_id*."""
+        return CollectedCash(
             amount=shipment.amount_to_be_collected,
             provider=_COD_PAYMENT_METHOD,
             reference=parcel_id,
-            silent_for_customer=True,
         )

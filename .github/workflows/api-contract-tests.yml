@@ -41,6 +41,7 @@ jobs:
           sh -n api-contract/api-contract.sh
           bash -n api-contract/pr-scope.sh
           bash -n api-contract/tests/compare.sh
+          bash -n api-contract/tests/contents-server.sh
           bash -n api-contract/tests/fetching.sh
           bash -n api-contract/tests/replay.sh
 

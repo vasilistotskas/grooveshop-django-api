@@ -195,8 +195,8 @@ class CheckoutService:
         ``Order.calculate_order_total_amount`` is what the order stores
         and is charged for. They are one figure because the order is
         built from the quote's rows. A charge added to one and not the
-        other, or a cart line changed between the quote and the line
-        lock, must fail here and roll the creation back, not surface as
+        other, or a cart line changed between the quote and order
+        creation, must fail here and roll the creation back, not surface as
         a payment that does not match its order.
         """
         if ExpectedTotal.of(order.amount_due) != ExpectedTotal.of(quoted):
@@ -533,17 +533,9 @@ class CheckoutService:
                 ).select_related("product")
             )
 
-            # Lock the CartItem rows within the same transaction to
-            # prevent concurrent mutations while we process them.
-            # ``of=("self",)``: without it the join also locked every
-            # product row, in this cart's line order, and two carts that
-            # share products in different line orders deadlocked. The
-            # products are locked next, in pk order.
-            cart_items = list(
-                cart.items.select_for_update(of=("self",)).select_related(
-                    "product"
-                )
-            )
+            # The cart's row lock above guards its lines. The products are
+            # locked next, in pk order.
+            cart_items = list(cart.items.select_related("product"))
             CheckoutStockConsumption._lock_order_products(
                 cart_items=cart_items,
                 reservations=reservations,

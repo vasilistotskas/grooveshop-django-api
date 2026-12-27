@@ -422,6 +422,13 @@ those when a line is edited, so no admin surface edits one:
   recomputes any of that when one number is edited. The one change made to a
   line after checkout is a restock (`OrderItem.refund`, the order's "Restock
   returned items" action, or `POST order-items/<id>/restock`).
+- **Nothing deletes an order** (#1484). It is a fiscal record, and deleting it
+  would leave its stock taken, its payment unrefunded and its voucher open at
+  the courier. The API has no `DELETE /order/{id}` (405 for everyone:
+  `OrderViewSet.get_permissions`), the admin no delete
+  (`OrderAdmin.has_delete_permission`), and erasure clears the personal data
+  and keeps the row. An order that is not to go on is canceled
+  ([§7](cancel.md)). Only the demo tools (`src/devtools/`) remove rows, for good.
 - **The API.** `order-items` is read-only: `GET` list and detail and the
   staff restock are served; there is no `POST`, `PUT`, `PATCH` or `DELETE`,
   which could swap a line's product or change its quantity and leave the

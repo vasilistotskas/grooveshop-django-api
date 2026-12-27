@@ -11,14 +11,17 @@ what the store's own rows prove, and names what they do not:
   or whose recorded page price the engine does not reach with the promotions
   known to have run, is counted as unproven and left out.
 
-Only periods from before a product's first record are written, and one that
-still runs is left open for the live record to go on from, so a second run
-finds nothing to add. No reference is worked out again: a reduction in force
-keeps the one it was given.
-
 ``manage.py prepare_release`` runs it, before the pods of the release that
 reads the record: a reduction would else begin beside an earlier price that
 the record had yet to lower, and keep it.
+
+The release may not serve after it: a later step can stop the deploy. Nobody
+goes on with the record then, until the next deploy runs this again. So every
+row it writes is closed, at the latest at the moment it runs, and it goes on
+from the end of a product's last one. A product whose row is open has the live
+record, and is left alone. What is offered from then on is recorded by the
+price run it queues (``queue_price_run``). No reference is worked out again: a
+reduction in force keeps the one it was given.
 """
 
 from __future__ import annotations
@@ -30,10 +33,11 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 from itertools import batched, pairwise
 
+from django import db
 from django.apps import apps
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Min
+from django.db.models import Count, Max
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -59,7 +63,10 @@ from promotion.offers import (
     scope_category_ids,
     scope_product_ids,
 )
+from tenant.migration_helpers import AFTER_THE_DEPLOY
+from tenant.models import DeferredDispatch
 from vat.models import Vat
+lazy from product.tasks import reevaluate_price_episodes
 
 #: One save dates its spell a moment before its history row.
 SAME_SAVE = timedelta(seconds=5)
@@ -90,6 +97,29 @@ def backfill_offers(*, dry_run: bool) -> OfferBackfill:
         with transaction.atomic():
             _backfill_batch(batch, found, trees, dry_run=dry_run)
     return found
+
+
+def queue_price_run() -> None:
+    """Have every price of the store recorded once the new release serves.
+
+    One run waits, however many times the deploy is tried. A migration would
+    queue it once: after a deploy that stopped, the release before does that
+    run, which records no offer, and the deploy that goes live has none.
+    """
+    if not Product._base_manager.exists():
+        return
+    schema_name = db.connection.schema_name
+    due = timezone.now() + AFTER_THE_DEPLOY
+    waiting = DeferredDispatch.objects.filter(
+        task_name=reevaluate_price_episodes.name, schema_name=schema_name
+    )
+    if not waiting.update(next_attempt_at=due):
+        DeferredDispatch.objects.create(
+            task_name=reevaluate_price_episodes.name,
+            headers={"_schema_name": schema_name},
+            schema_name=schema_name,
+            next_attempt_at=due,
+        )
 
 
 def _product_ids(promotion_ids: Collection[int]) -> Sequence[int]:
@@ -123,13 +153,20 @@ def _backfill_batch(
         .filter(pk__in=ids)
         .order_by("pk")
     }
-    recorded_from = dict(
+    recorded_until: dict[int, datetime] = {}
+    for pk, rows_ended, until, recorded in (
         ProductOfferSpell.objects.filter(product_id__in=ids)
         .order_by()
         .values("product_id")
-        .annotate(since=Min("valid_from"))
-        .values_list("product_id", "since")
-    )
+        .annotate(
+            ended=Count("valid_to"), until=Max("valid_to"), rows=Count("pk")
+        )
+        .values_list("product_id", "ended", "until", "rows")
+    ):
+        if rows_ended < recorded:
+            del products[pk]
+        else:
+            recorded_until[pk] = until
     states: dict[int, _States] = defaultdict(list)
     for pk, at, *state in (
         apps.get_model("product", "HistoricalProduct")
@@ -142,13 +179,13 @@ def _backfill_batch(
 
     offered: dict[int, list[OfferSpell]] = defaultdict(list)
     for spell in ProductPriceSpell.objects.filter(
-        product_id__in=ids, on_sale=True
+        product_id__in=products, on_sale=True
     ).order_by("product_id", "valid_from", "id"):
         product = products[spell.product_id]
         for start, end in _pieces(
             spell,
             offers,
-            recorded_from.get(product.pk),
+            recorded_until.get(product.pk),
             _edges_of(product, states[product.pk], trees),
         ):
             running = [
@@ -179,11 +216,7 @@ def _backfill_batch(
                 continue
             price = prices.pop()
             if price is not None:
-                runs = spell.valid_to is None and end == found.evidence.now
-                _extend(
-                    offered[product.pk],
-                    OfferSpell(price, start, None if runs else end),
-                )
+                _extend(offered[product.pk], OfferSpell(price, start, end))
 
     rows = [
         ProductOfferSpell(
@@ -204,18 +237,18 @@ def _backfill_batch(
 def _pieces(
     spell: ProductPriceSpell,
     offers: Sequence[KnownOffer],
-    recorded_from: datetime | None,
+    recorded_until: datetime | None,
     product_edges: Collection[datetime],
 ) -> Iterator[tuple[datetime, datetime]]:
-    """*spell* up to the product's first record, cut wherever the promotions
-    known to run, the product or the categories above it change."""
+    """*spell* from the end of the product's record on, cut wherever the
+    promotions known to run, the product or the categories above it change."""
     last = max(offer.until for offer in offers)
-    end = min(
+    end = min(moment for moment in (spell.valid_to, last) if moment is not None)
+    start = max(
         moment
-        for moment in (spell.valid_to, recorded_from, last)
+        for moment in (spell.valid_from, recorded_until)
         if moment is not None
     )
-    start = spell.valid_from
     if start >= end:
         return
     edges = {

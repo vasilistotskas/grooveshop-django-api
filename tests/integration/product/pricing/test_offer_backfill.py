@@ -26,7 +26,7 @@ from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import Product
-from product.pricing import offer_backfill
+from product.pricing import offer_backfill, service
 from product.pricing.offer_evidence import OfferEvidence
 from product.tasks import reevaluate_price_episodes
 from promotion.engine.evaluation import PromotionEngine
@@ -36,6 +36,7 @@ from promotion.factories.promotion import (
     PromotionFactory,
 )
 from promotion.models import Promotion, PromotionCode, PromotionRedemption
+from tenant.models import DeferredDispatch
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
@@ -188,57 +189,99 @@ def test_records_a_code_that_runs(shop):
 
     out = _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), began, None)]
+    assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
     assert "1 periods recorded for 1 products; 0 left out" in out
     shop.save(discount_percent=Decimal(50))
     assert shop.product.prior_price == Decimal("9.92")
 
 
-def test_the_live_record_goes_on_from_one_that_runs(shop):
-    """No gap, which a reduction that goes deeper would take for a rise."""
+def test_a_run_after_a_deploy_that_stopped_goes_on_from_the_last_row(shop):
+    """Nobody goes on with the record meanwhile: the release before serves."""
     began = shop.now
     promotion = shop.code()
-    shop.days(10)
+    stopped = shop.days(10)
     shop.forgets()
     _run()
-    shop.days(1)
-    reevaluate_price_episodes()
-    assert shop.recorded() == [(Decimal("9.92"), began, None)]
-    ended = shop.days(1)
+    _run()
+    assert shop.recorded() == [(Decimal("9.92"), began, stopped)]
+    with patch.object(service, "record_spells"):
+        shop.days(1)
+        promotion.is_active = False
+        promotion.save()
+        lower = shop.days(2)
+        ended = lower + timedelta(days=3)
+        shop.code(benefit_value=Decimal(60), ends_at=ended)
+    shop.days(8)
 
-    promotion.is_active = False
-    promotion.save()
-    reevaluate_price_episodes()
+    _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), began, ended)]
+    # The day the first code went on after the deploy stopped is not proven.
+    assert shop.recorded() == [
+        (Decimal("9.92"), began, stopped),
+        (Decimal("4.96"), lower, ended),
+    ]
+    shop.save(discount_percent=Decimal(50))
+    assert shop.product.prior_price is None
 
 
-def test_ends_where_the_record_begins(shop):
+def test_the_live_record_goes_on_from_the_price_run(shop):
     began = shop.now
+    shop.code()
+    hook = shop.days(10)
+    shop.forgets()
+    _run()
+    shop.now += timedelta(minutes=15)
+
+    reevaluate_price_episodes()
+
+    assert shop.recorded() == [
+        (Decimal("9.92"), began, hook),
+        (Decimal("9.92"), shop.now, None),
+    ]
+
+
+def test_a_product_whose_record_is_live_is_left_alone(shop):
     shop.code()
     release = shop.days(10)
     shop.forgets()
     reevaluate_price_episodes()
     shop.days(1)
 
-    _run()
-
-    assert shop.recorded() == [
-        (Decimal("9.92"), began, release),
-        (Decimal("9.92"), release, None),
-    ]
-
-
-def test_a_second_run_adds_nothing(shop):
-    shop.code()
-    shop.days(10)
-    shop.forgets()
-    _run()
-    recorded = shop.recorded()
-    shop.days(1)
-
     assert "0 periods recorded for 0 products" in _run()
-    assert shop.recorded() == recorded
+    assert shop.recorded() == [(Decimal("9.92"), release, None)]
+
+
+class TestThePriceRun:
+    """Each deploy queues it, so the one that goes live has it."""
+
+    @pytest.fixture(autouse=True)
+    def none_waits(self, shop):
+        DeferredDispatch.objects.all().delete()
+
+    def test_one_waits_for_the_last_try_of_the_deploy(self, shop):
+        _run()
+        shop.now += timedelta(minutes=5)
+
+        _run()
+
+        [row] = DeferredDispatch.objects.all()
+        assert row.task_name == reevaluate_price_episodes.name
+        assert (row.args, row.kwargs, row.options) == ([], {}, {})
+        assert row.headers == {"_schema_name": connection.schema_name}
+        assert row.schema_name == connection.schema_name
+        assert row.next_attempt_at == shop.now + timedelta(minutes=15)
+
+    def test_a_dry_run_queues_none(self, shop):
+        _run("--dry-run")
+
+        assert not DeferredDispatch.objects.exists()
+
+    def test_a_store_with_no_products_gets_none(self, shop):
+        Product._base_manager.filter(pk=shop.pk).delete()
+
+        _run()
+
+        assert not DeferredDispatch.objects.exists()
 
 
 def test_a_dry_run_says_the_same_and_writes_nothing(shop):
@@ -283,7 +326,7 @@ def test_begins_when_the_promotion_was_last_saved(shop):
 
     out = _run()
 
-    assert shop.recorded() == [(Decimal("11.16"), saved, None)]
+    assert shop.recorded() == [(Decimal("11.16"), saved, shop.now)]
     assert (
         f"promotion {promotion.pk}: {saved:%Y-%m-%d %H:%M} to "
         f"{shop.now:%Y-%m-%d %H:%M} UTC; what it offered before is not "
@@ -300,7 +343,7 @@ def test_begins_when_its_code_was_last_saved(shop):
 
     _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), saved, None)]
+    assert shop.recorded() == [(Decimal("9.92"), saved, shop.now)]
 
 
 def test_names_one_that_is_switched_off(shop):
@@ -390,7 +433,7 @@ def test_follows_the_price_and_the_time_on_sale(shop):
     assert shop.recorded() == [
         (Decimal("9.92"), began, cut),
         (Decimal("8.93"), cut, left),
-        (Decimal("8.93"), back, None),
+        (Decimal("8.93"), back, shop.now),
     ]
 
 
@@ -409,7 +452,7 @@ def test_counts_the_automatic_promotion_beside_the_code(shop):
 
     _run()
 
-    assert shop.recorded() == [(Decimal("8.68"), began, None)]
+    assert shop.recorded() == [(Decimal("8.68"), began, shop.now)]
 
 
 def test_leaves_out_a_page_price_the_known_promotions_do_not_give(shop):
@@ -430,7 +473,7 @@ def test_leaves_out_a_page_price_the_known_promotions_do_not_give(shop):
 
     out = _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), off, None)]
+    assert shop.recorded() == [(Decimal("9.92"), off, shop.now)]
     assert "1 left out, not proven" in out
 
 
@@ -445,7 +488,7 @@ def test_a_product_moved_into_the_category_counts_from_then(shop):
 
     out = _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), moved, None)]
+    assert shop.recorded() == [(Decimal("9.92"), moved, shop.now)]
     assert "0 left out" in out
 
 
@@ -515,7 +558,7 @@ def test_leaves_out_the_time_before_the_oldest_history_row(shop):
 
     out = _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), saved, None)]
+    assert shop.recorded() == [(Decimal("9.92"), saved, shop.now)]
     assert "1 left out, not proven" in out
 
 
@@ -528,7 +571,7 @@ def test_a_product_no_history_is_left_of_is_as_it_is_now(shop):
 
     _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), began, None)]
+    assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
 
 
 def test_reads_the_products_a_promotion_names(shop):
@@ -540,7 +583,7 @@ def test_reads_the_products_a_promotion_names(shop):
 
     _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), began, None)]
+    assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
 
 
 def test_a_product_added_to_a_promotion_later_counts_from_then(shop):
@@ -552,7 +595,7 @@ def test_a_product_added_to_a_promotion_later_counts_from_then(shop):
 
     out = _run()
 
-    assert shop.recorded() == [(Decimal("9.92"), added, None)]
+    assert shop.recorded() == [(Decimal("9.92"), added, shop.now)]
     assert "what it offered before is not recorded" in out
 
 
@@ -617,7 +660,7 @@ class TestTheSwitch:
 
         out = _run()
 
-        assert shop.recorded() == [(Decimal("9.92"), on, None)]
+        assert shop.recorded() == [(Decimal("9.92"), on, shop.now)]
         assert f"promotions: on since {on:%Y-%m-%d %H:%M} UTC" in out
         assert "what it offered before is not recorded" in out
 
@@ -694,7 +737,7 @@ class TestCodesAndUses:
 
         _run()
 
-        assert shop.recorded() == [(Decimal("9.92"), began, None)]
+        assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
 
     def test_one_switched_off_for_longer_than_30_days_is_not_named(self, shop):
         promotion = shop.code()
@@ -735,7 +778,7 @@ class TestTheCategoryTree:
 
         out = _run()
 
-        assert shop.recorded() == [(Decimal("9.92"), moved, None)]
+        assert shop.recorded() == [(Decimal("9.92"), moved, shop.now)]
         assert "1 left out, not proven" in out
 
     def test_one_above_it_counts_too(self, shop, parent):
@@ -751,7 +794,7 @@ class TestTheCategoryTree:
 
         _run()
 
-        assert shop.recorded() == [(Decimal("9.92"), moved, None)]
+        assert shop.recorded() == [(Decimal("9.92"), moved, shop.now)]
 
     def test_it_does_not_matter_to_one_that_lists_no_category(
         self, shop, parent
@@ -765,7 +808,7 @@ class TestTheCategoryTree:
 
         _run()
 
-        assert shop.recorded() == [(Decimal("9.92"), began, None)]
+        assert shop.recorded() == [(Decimal("9.92"), began, shop.now)]
 
     def test_a_deleted_one_proves_nothing(self, shop):
         """It may have been one the promotion left out."""
@@ -804,7 +847,7 @@ def test_one_store_that_fails_does_not_stop_the_others():
         seen.append(connection.schema_name)
         if connection.schema_name == first.schema_name:
             raise ValueError("no such rate")
-        return offer_backfill.OfferBackfill(OfferEvidence(OPENED, None))
+        return offer_backfill.OfferBackfill(OfferEvidence(None))
 
     with (
         patch(

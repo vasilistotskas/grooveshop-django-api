@@ -3,7 +3,7 @@
 A step of ``manage.py prepare_release``, so the record is there before the
 release that reads it serves. What it proves and what it leaves out:
 ``product.pricing.offer_evidence``. ``--dry-run`` writes nothing and prints
-the same report. Idempotent.
+the same report. It can run again: ``product.pricing.offer_backfill``.
 """
 
 from __future__ import annotations
@@ -14,7 +14,11 @@ from django import db
 from django.core.management.base import BaseCommand, CommandError
 
 from core.management.tenant_mixin import TenantCommandMixin
-from product.pricing.offer_backfill import OfferBackfill, backfill_offers
+from product.pricing.offer_backfill import (
+    OfferBackfill,
+    backfill_offers,
+    queue_price_run,
+)
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -42,6 +46,8 @@ class Command(TenantCommandMixin, BaseCommand):
             with ctx:
                 try:
                     self._report(backfill_offers(dry_run=dry_run), dry_run)
+                    if not dry_run:
+                        queue_price_run()
                 except Exception as error:
                     # The stores after it still get theirs.
                     failed.append(f"{db.connection.schema_name}: {error!r}")

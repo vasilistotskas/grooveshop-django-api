@@ -225,8 +225,31 @@ ran it. A store it fails for stops the deploy, and the release before goes on
 serving. `--dry-run` writes nothing and prints the same report, which the log of
 the deploy has too.
 
-An offer that still runs is left open. The price run of `promotion` 0012, due 15
-minutes after the deploy, goes on from it, or ends it when it ended meanwhile.
+**The release may not serve after it.** A later step can stop the deploy, and the
+release before then writes nothing here until the next deploy. So:
+
+- every row it writes is closed, at the latest at the moment it runs: an offer that
+  still runs is never said to run on;
+- a later run goes on from the end of a product's last row, and proves what came
+  after it like the rest. One at the same moment adds nothing;
+- a product whose row is open has the live record, and is left alone;
+- each run queues the price run that records what is offered from then on, due 15
+  minutes later (`offer_backfill.queue_price_run`). One waits for each store, for the
+  last try. A migration would queue it once, and a deploy that stopped would use it up.
+
+The minutes between the step and that run are in no row, unless a save of the product
+records them. A gap can only make a deeper reduction a new one, whose earlier price is
+the same or lower.
+
+**What it cannot tell:** a release that did serve and was then rolled back leaves its
+rows open, as if the offers went on. The price run of the next deploy closes them; what
+was offered in between, when it was lower, is missing.
+
+**How long it takes:** 95 seconds for 100,000 products with an offer on the whole
+order (3 prices and 11 history rows each, one core of a development PC, 27 December
+2026), 25 seconds when there is nothing to add. The hook has 30 minutes for its three
+tries together. An offer on products or categories reads only those.
+
 The step and the command go once production has run them (#1461).
 
 It writes only what the store's rows prove for the last 30 days, since a row is legal
@@ -241,8 +264,7 @@ evidence (`src/product/pricing/offer_evidence.py`, `offer_backfill.py`):
 | the categories above a product | the last save of one of them | the period is cut there. A category that is gone proves nothing |
 | the product's own price, VAT, markdown and category | its history row at that moment, and the page price recorded then, which the engine has to reach with the promotions known. The row of the save that began a price comes a moment after it: where it and the row before both explain the price, they must give the same offer | the period is counted as not proven |
 
-A product that has left a promotion's category counts for the time it was in it. The
-periods end where the product's own record begins, so a second run adds nothing, and a
+A product that has left a promotion's category counts for the time it was in it. A
 reduction in force keeps its reference.
 
 **What leaves no row cannot be named:** a promotion that was deleted, a use staff

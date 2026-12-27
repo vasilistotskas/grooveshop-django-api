@@ -68,8 +68,6 @@ class KnownOffer:
 
 @dataclass
 class OfferEvidence:
-    #: The moment it is read for: a promotion that runs is known until then.
-    now: datetime
     #: Since when promotions are on, or ``None`` when nothing proves it.
     switched_on: datetime | None
     known: list[KnownOffer] = field(default_factory=list)
@@ -79,7 +77,7 @@ class OfferEvidence:
 
 def offers_of_the_last_30_days(now: datetime) -> OfferEvidence:
     cutoff = now - REFERENCE_WINDOW
-    evidence = OfferEvidence(now, _switched_on())
+    evidence = OfferEvidence(_switched_on())
     # One saved in those days may have had other terms or dates before.
     may_have_run = Promotion.objects.filter(
         Q(

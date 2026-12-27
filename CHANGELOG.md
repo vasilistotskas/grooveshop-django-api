@@ -3,6 +3,25 @@
 
 
 
+## v3.380.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(cart): a list for a cart that is gone answers 404, and the lines are not locked twice (#1490)
+
+Closes #1475.
+Closes #1470.
+
+Two small changes to the cart's API, both follow-ups of #1466.
+
+**A list for a cart that is not there (#1475).** `PUT /api/v1/cart/item` from a guest whose `X-Cart-Id` names a cart they cannot reach (deleted, or a customer's) made a new cart, filled it and answered 200. It now answers 404 `cart_not_found` and makes no cart. A request that names no cart still starts one, and a signed-in customer whose header names an old guest cart still writes to their own. The code was already documented for this endpoint, so the schema does not change.
+
+**Locks that guard nothing (#1470).** Every writer and deleter of a cart's lines takes the cart's row first. The merge, the checkout and `Cart.take_lines` no longer lock the lines after it. The two-connection tests of the merge and the checkout stay as they were; three new tests hold that no line is locked.
+
+Along the way: the contract tooling's replay test asks GitHub again after a 5xx, as the check itself does (a 503 failed an unrelated pull request).
+
+What's new: none ([`8bcedca`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8bcedca1f92f926236507ac82301d2cd4ef48c7c))
+
 ## v3.380.0 (2026-12-27)
 
 ### Bug fixes

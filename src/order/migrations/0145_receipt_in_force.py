@@ -18,7 +18,7 @@ class Migration(migrations.Migration):
                 editable=False,
                 help_text="When this receipt, credited or canceled as the order closed, stopped being the order's: the customer had kept the goods, and the sale got a new one. Empty for the receipt in force.",
                 null=True,
-                verbose_name="Superseded At",
+                verbose_name="Replaced by another receipt at",
             ),
         ),
         migrations.AddField(
@@ -29,7 +29,7 @@ class Migration(migrations.Migration):
                 editable=False,
                 help_text="When staff said that the customer of an order that had closed unpaid kept the goods and paid. The turnover report takes the sale back in at this moment.",
                 null=True,
-                verbose_name="Sale restored at",
+                verbose_name="Sale put back at",
             ),
         ),
     ]

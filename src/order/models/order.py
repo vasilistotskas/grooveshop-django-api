@@ -451,7 +451,7 @@ class Order(
         ),
     )
     sale_restored_at = models.DateTimeField(
-        _("Sale restored at"),
+        _("Sale put back at"),
         null=True,
         blank=True,
         editable=False,

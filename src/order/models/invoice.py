@@ -552,7 +552,7 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         ),
     )
     superseded_at = models.DateTimeField(
-        _("Superseded At"),
+        _("Replaced by another receipt at"),
         null=True,
         blank=True,
         editable=False,

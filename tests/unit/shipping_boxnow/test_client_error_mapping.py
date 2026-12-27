@@ -107,7 +107,7 @@ class TestConstruction:
         client = _client(session=None)
 
         for prefix in ("https://", "http://"):
-            adapter = _mock_session(client).adapters[prefix]
+            adapter = client._session.adapters[prefix]
             assert isinstance(adapter, HTTPAdapter)
             assert adapter.max_retries is CARRIER_RETRY
 

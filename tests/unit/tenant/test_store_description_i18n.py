@@ -16,6 +16,7 @@ from django.contrib.admin import site as admin_site
 from django.core.exceptions import ValidationError
 from django.forms import modelform_factory
 from django.test import RequestFactory
+from unfold.fields import UnfoldAdminJSONSchemaField
 
 from tenant.models import Tenant
 from tenant.role_scopes import TENANT_SELF_EDITABLE_FIELDS
@@ -128,9 +129,10 @@ class TestAdmin:
                 model_admin.formfield_for_dbfield(field, request, **kwargs)
             ),
         )
-        assert type(
-            form_class.base_fields["store_description_i18n"]
-        ).__name__ == ("UnfoldAdminJSONSchemaField")
+        assert isinstance(
+            form_class.base_fields["store_description_i18n"],
+            UnfoldAdminJSONSchemaField,
+        )
         tenant = store_tenant("i18n_line_form")
         form = form_class(
             {

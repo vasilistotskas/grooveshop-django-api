@@ -270,7 +270,13 @@ address it cannot place (prod order #316: street "1", street number
     `FOR NO KEY UPDATE` lock and then the order's carrier shipment rows
     (`shipping.locks.lock_order_and_shipments`, the order first), and only
     then let Django open its nested transaction and read the object; the
-    locks last to the outer commit. A shipment form (its page and its inline)
+    locks last to the outer commit. If the courier changed while the page
+    was open, an untouched shipment section follows the current courier
+    without a word. Edits to the section of the courier that went refuse
+    the save once and are quoted; saving again keeps the current shipment
+    and applies the order's own edits, subject to the same voucher locks
+    (`docs/core-patterns.md`, "A change page saved over a row that moves").
+    A shipment form (its page and its inline)
     saves only the columns it changed, so what a carrier path wrote on the
     row meanwhile (a staff check, an orphan parcel, a claim) is never written
     back stale (a money field is saved with its currency column). A

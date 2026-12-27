@@ -8,6 +8,8 @@ another way) would refuse a save for a change nobody made.
 
 from __future__ import annotations
 
+from unittest.mock import patch
+
 import pytest
 from django.contrib import admin as django_admin
 from django.http import QueryDict
@@ -83,3 +85,33 @@ def test_an_untouched_page_posts_what_it_says_it_showed(model):
             for bound in posted._boxes()
             if posted._is_edited(bound, posted._typed(posted._now(bound)))
         ] == []
+
+
+@pytest.mark.parametrize(
+    "model",
+    [
+        pytest.param(model, id=model._meta.label)
+        for model in _registered()
+        if model._meta.label not in EXEMPT
+        and django_admin.site._registry[model].inlines
+    ],
+)
+def test_every_page_with_sections_asks_for_those_that_went(model, rf):
+    """An admin that keeps ``change`` from the base ``get_form`` would drop
+    what was entered in such a section without a word."""
+    build = _builder(model)
+    assert build is not None
+    build()
+    request = rf.post("/", {})
+    request.user = UserAccountFactory(admin=True)
+    row = model._default_manager.latest("pk")
+    page = django_admin.site._registry[model]
+    possible = set(page.possible_inlines())
+
+    with patch.object(
+        BaseModelAdmin, "_gone_sections", return_value=("asked",)
+    ):
+        form = page.get_form(request, row, change=True)
+
+    assert form.gone_sections == ("asked",)
+    assert set(page.get_inlines(request, row)) <= possible

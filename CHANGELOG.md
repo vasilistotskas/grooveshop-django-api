@@ -3,6 +3,76 @@
 
 
 
+## v3.384.0 (2026-12-27)
+
+### Features
+
+* feat(order): the customer kept the goods of an order that closed unpaid (#1492)
+
+Closes #1488
+
+What's new: whats-new/customer-kept-the-goods.yaml
+
+An order paid on delivery can close unpaid although its customer has the goods and paid for them. The courier's cash comes days later. Since #1481 it is booked and staff are told; if the customer kept the goods, the store had no receipt for the sale and nothing put it back.
+
+Builds on #1481, which is in `main`.
+
+## The step
+
+"The customer kept the goods" on the order's page (`order.lifecycle.kept_goods`), offered while the order holds cash that a courier collected. One transaction under the order's lock: the receipt, the turnover, the payment, the status and the stock agree, or nothing changed. The window says how much the store holds, which receipt the sale gets and what the customer already has back, and it acts only on what it showed.
+
+Restocked units that a refund by lines paid for stay on the shelf: they came back. Of any other restocked unit only a person knows, whether an amount went back or nothing yet, so the window asks per product, and a caller that gives no answer is refused. What a cancel had put back is taken off again, of a canceled order only.
+
+The table of cases was written first, with the law's words: `docs/order/kept-goods.md`. Each row is a test that names it, and both couriers are run from the voucher to a refund on the new receipt.
+
+## The documents
+
+- The first receipt was credited by the close, or canceled in myDATA: it stays as AADE holds it, and the sale gets a new receipt (11.1), for what the store keeps.
+- Its credit was never issued, or was canceled in myDATA as never used: the first receipt stands, and nothing new is issued.
+- Never two in force. The step is refused while a document of the order is being sent or canceled in myDATA, and while AADE has not answered whether it holds the close's credit or whether it made a cancel. Afterwards that credit cannot be canceled any more. The acts exclude each other through one claim (`order.accounting.cancel_claim`).
+- A cancel without an answer is kept on the document (`mydata_cancel_unanswered_at`), written before the call. An answer or a lookup decides it, and the five-minute sweep asks by itself (`order.tasks.decide_unanswered_cancel`). AADE does not repeat a cancel: it refuses the second with error 251 (REST API v2.0.2, §4.2.5 and §7, quoted in `docs/order/fiscal-mydata.md`).
+- **Nothing acts on a document while a cancel of it is open**: it is to be canceled, or it is not known what became of one that was sent. One question (`open_cancel.why_wait`) goes before every place that credits, sends, closes, emails, hands over or replaces one: a refund's credit, the credit's and the return receipt's send, the close of the movement, both emails, the customer's download, the step. `docs/order/fiscal-mydata.md` lists the places, those that do not ask with the reason, and `test_open_cancel_places.py` walks the list: a new place that is not on it fails. When the document stands, what waited goes on by itself.
+- What became of a cancel is one of three values, `Canceled`, `NotCanceled` and `CancelNotKnown`, and each caller matches all three. "Not known yet" never counts as "it stands": the settlement by itself leaves the receipt as it is, credits nothing, emails nothing and asks again.
+- After `MYDATA_CANCEL_ASK_HOURS` (24) the asking ends. Error 251 is AADE's word that the document is canceled, so it is recorded so, without a mark when AADE does not list one. A document that AADE does not show at all, or refuses the store's credentials for, is left to staff, the receipt of a canceled order as well: one note that says what to press, one ERROR line, and no more sweeps (`cancel_held_for_staff_at`). Staff press the cancel again, or say that it stands with "Issue credit documents (myDATA)".
+- A close's credit that AADE never had (refused, or never sent) is withdrawn, and the first receipt stands. This needs no myDATA, so a store that switched it off has a way out.
+- A store that issues by hand is told to press "Issue receipt (myDATA)". Until it does, the order is in the "Refund books" filter and counted on the dashboard.
+- The new receipt declares no movement. The goods moved once, under the first one, and Α.1123/2024 names a document of value issued at another time «ήτοι χωρίς ένδειξη διακίνησης αποθεμάτων».
+- It is dated the day of the step. Where the credit is in another VAT period, the order's note names it and says that the return of that period is amended (our reading, said as such in the document).
+
+## More than one receipt for an order
+
+`Invoice.order` is a foreign key now, with one receipt in force per order (`superseded_at`, a unique constraint). `Order.invoice` answers with that one, so every reader keeps its meaning; the ones that query the table ask for it by name. A settlement credit is one per receipt instead of one per order.
+
+Five migrations (0147 to 0151): nullable columns, the two new constraints (built concurrently), only then the old ones go, and a partial index on each kind of document for the sweep. `classify`, the judge of `migration_preflight`, finds nothing against them. No data moves.
+
+## The turnover
+
+A past month never moves: the close stays where it was, and `Order.sale_restored_at` brings the sale in again, less what had gone back until then. An order canceled before it was marked as shipped counts from the step. "Receipts and months" compares the new receipt with that moment, keeps every list of a past month as it was, and names a sale put back whose receipt is of another month or missing.
+
+`schema.yml` is unchanged. Each rule was undone in turn and a test failed: 30 of the step itself, 41 of the first review's corrections, 19 of the second's, 13 of the third's and 22 of the fourth's.
+
+Also here, from the look at #1481: an ACS payout whose cash the ledger holds for another order reaches "matches no shipment" from `book_collected_cash` too, and row 21 says who sees BOX NOW's case.
+
+The docs site's guide: vasilistotskas/grooveshop-docs#358.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Staff can restore a sale when an order was closed unpaid but the customer kept the goods and payment arrived later. The action updates the order and payment status, and records the sale with a receipt.
+  * Added dashboard visibility for restored sales that still need a receipt.
+  * Improved handling of unanswered receipt cancellations, including retrying checks and holding cases for staff review.
+
+* **Improvements**
+  * Turnover, profit, and reconciliation reports now account for restored sales and related returns.
+  * Updated order, receipt, and cancellation guidance.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`25c9f45`](https://github.com/vasilistotskas/grooveshop-django-api/commit/25c9f457f44c2511180a3b9e64095c9edeb91727))
+
 ## v3.383.1 (2026-12-27)
 
 ### Bug fixes

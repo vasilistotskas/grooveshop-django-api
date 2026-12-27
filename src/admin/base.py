@@ -309,7 +309,12 @@ class BaseModelAdmin(
         row given another is not renamed, Django inserts a second one."""
         fields = super().get_readonly_fields(request, obj)
         key = self.opts.pk
-        if obj is None or not key.editable or key.name in fields:
+        if (
+            obj is None
+            or not key.editable
+            or isinstance(key, models.AutoField)
+            or key.name in fields
+        ):
             return fields
         return (*fields, key.name)
 

@@ -403,10 +403,12 @@ def publish_version(
     return release
 
 
-def _repointed(versions: Mapping[str, int]) -> dict[str, int]:
-    """Those of *versions* the current release does not hold already."""
-    previous = published_versions()
-    return {k: pk for k, pk in versions.items() if previous.get(k) != pk}
+def _repointed(
+    versions: Mapping[str, int], served: Mapping[str, int]
+) -> dict[str, int]:
+    """Those of *versions* that *served*, the current release's, does not hold
+    already."""
+    return {k: pk for k, pk in versions.items() if served.get(k) != pk}
 
 
 def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
@@ -421,13 +423,16 @@ def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
         .values_list("versions", flat=True)
         .first()
     )
-    catalogue = anchor_catalogue(anchored_versions(_repointed(older or {})))
+    catalogue = anchor_catalogue(
+        anchored_versions(_repointed(older or {}, published_versions()))
+    )
     with transaction.atomic():
         lock_release_sequence()
         target = BuilderRelease.objects.filter(pk=release_id).first()
         if target is None:
             raise NotFoundError(_("There is no such release."))
-        if dict(target.versions) == published_versions():
+        served = published_versions()
+        if dict(target.versions) == served:
             raise DocumentInvalid(
                 [
                     Issue(
@@ -438,10 +443,9 @@ def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
                 ]
             )
         if refused := anchor_refusals(
-            anchored_versions(_repointed(target.versions)), catalogue
+            anchored_versions(_repointed(target.versions, served)), catalogue
         ):
             raise DocumentInvalid(refused)
-        served = published_versions()
         release = create_release(
             staff_id(user),
             dict(target.versions),

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import pytest
 from django.contrib import admin
+from django.contrib.admin.utils import flatten_fieldsets
 from django.core.exceptions import ValidationError
 from django.test import Client
 from django.urls import reverse
@@ -16,6 +17,7 @@ from admin.platform_site import platform_admin_site
 from blog.models.series import BlogSeries
 from country.factories import CountryFactory
 from country.models import Country
+from loyalty.factories import LoyaltyTierFactory
 from order.factories.order import OrderFactory
 from order.models.item import OrderItem
 from region.factories import RegionFactory
@@ -143,6 +145,15 @@ def test_the_key_of_a_saved_row_is_not_a_box(client, factory, model, key):
     # A new one is given its key.
     new = client.get(reverse(f"{page}_add")).context["adminform"].form
     assert key in new.fields
+
+
+def test_a_number_the_database_gives_is_no_row_of_the_page(client):
+    tier = LoyaltyTierFactory()
+    url = reverse("admin:loyalty_loyaltytier_change", args=[tier.pk])
+
+    page = client.get(url).context["adminform"]
+
+    assert "id" not in flatten_fieldsets(page.fieldsets)
 
 
 @pytest.mark.parametrize(

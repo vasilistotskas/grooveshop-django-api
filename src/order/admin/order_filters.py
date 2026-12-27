@@ -11,6 +11,7 @@ from admin.filters import (
     ACQUISITION_SOURCE_MAX_CHOICES,
     AcquisitionSourceFilter,
 )
+from order.accounting import receipt_rules
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.return_documents import orders_owing_return_receipt
 from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
@@ -169,10 +170,11 @@ class OverchargedFilter(DropdownFilter):
 
 class BooksFilter(DropdownFilter):
     """Orders whose refund books need a person: a receipt waiting for a
-    refund to be settled (``metadata["receipt_deferred"]``), or refunded
+    refund to be settled (``metadata["receipt_deferred"]``), refunded
     money past what the receipt could credit
-    (``CreditAllocation.uncovered``). The store dashboard alerts link
-    here."""
+    (``CreditAllocation.uncovered``), or a sale put back whose new receipt
+    nobody issued (``receipt_rules.put_back_without_receipt``). The store
+    dashboard links here."""
 
     title = _("Refund books")
     parameter_name = "books"
@@ -181,6 +183,7 @@ class BooksFilter(DropdownFilter):
         return [
             ("receipt_waiting", _("Receipt waiting for a refund")),
             ("beyond_receipt", _("Beyond or short of the receipt")),
+            ("put_back", _("Sale put back, no receipt yet")),
         ]
 
     def queryset(self, request, queryset):
@@ -189,6 +192,10 @@ class BooksFilter(DropdownFilter):
         if self.value() == "beyond_receipt":
             return queryset.filter(
                 pk__in=credit_blockers.uncovered_orders().values("order_id")
+            )
+        if self.value() == "put_back":
+            return queryset.filter(
+                pk__in=receipt_rules.put_back_without_receipt().values("pk")
             )
         return queryset
 

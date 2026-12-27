@@ -10,13 +10,12 @@ import logging
 from datetime import timedelta
 
 from django.conf import settings
-from django.core import cache as django_cache
 from django.utils import timezone
 from redis.exceptions import LockError
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
-from order.accounting import mydata, return_documents
+from order.accounting import cancel_claim, mydata, return_documents
 from order.accounting.invoicing import generate_invoice
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
@@ -415,21 +414,11 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
     return True
 
 
-def _cancel_claim_key(order: Order, document) -> str:
-    """One claim per document. A receipt shares the settle path's key, so
-    a staff cancel and ``settle_canceled_receipt`` exclude each other; every
-    other document has a key of its own, by its kind and id."""
-
-    if isinstance(document, Invoice):
-        return credit_tasks.receipt_claim_key(order.id)
-    return f"mydata:cancel:{document._meta.model_name}:{document.pk}"
-
-
 def cancel_registered_document(task, order: Order, document) -> bool:
     """Send ``CancelInvoice`` for a registered document issued in error.
 
-    One cancel per document at a time: a claim (``cache.lock``,
-    ``MYDATA_SETTLE_CLAIM_SECONDS``) is taken before the document is read
+    One cancel per document at a time: a claim
+    (``cancel_claim.document_claim``) is taken before the document is read
     again and held across the AADE call, so two confirmed clicks, or a
     staff cancel racing the automatic settle of a canceled order's
     receipt, never send ``CancelInvoice`` twice. A cancel that finds the
@@ -437,11 +426,8 @@ def cancel_registered_document(task, order: Order, document) -> bool:
     later); one that finds the document already canceled sends nothing
     and returns True. No row lock is held across the AADE call.
     """
-    claim = django_cache.cache.lock(
-        _cancel_claim_key(order, document),
-        timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
-    )
-    if not claim.acquire():
+    claim = cancel_claim.document_claim(document)
+    if not cancel_claim.take(claim, order.id):
         logger.warning(
             "myDATA cancellation of %s (order #%s) skipped - a cancel, or "
             "the send of its return receipt, is running",
@@ -480,6 +466,24 @@ def _send_cancellation(task, order: Order, document) -> bool:
             "myDATA cancellation skipped for order #%s — %s has no MARK",
             order.id,
             document.document_number,
+        )
+        return False
+
+    if (replaced := cancel_claim.replaced_receipt(document)) is not None:
+        logger.warning(
+            "myDATA cancellation of %s (order #%s) refused - another receipt "
+            "took the place of %s",
+            document.document_number,
+            order.id,
+            replaced.invoice_number,
+        )
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"{document.document_number} was not canceled in myDATA: the "
+                f"sale of receipt {replaced.invoice_number} was put back with "
+                "a new receipt, and the two would then be in force together."
+            ),
         )
         return False
 

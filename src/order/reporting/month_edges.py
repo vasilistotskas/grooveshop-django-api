@@ -23,6 +23,11 @@ What counts as a receipt
     the parcel left, the report counts nothing for it either, so it is in no
     list.
 
+An order whose sale was put back (``Order.sale_restored_at``) is compared twice:
+the parcel with the receipt it left on, and the sale as it came in again with
+the receipt in force. A receipt and its credit under which nothing had left (the
+order was canceled) stay what they were, two documents that only myDATA counts.
+
 A store that issues its receipts outside the platform has none to compare
 and gets no lists, whatever receipt rows it holds that were never registered.
 Parcels with no receipt are listed only for the time the platform issues the
@@ -31,7 +36,7 @@ no longer does (``MyDataConfig.is_ready``). An invoice order
 never has a receipt here (the platform issues no invoices), so it is not one
 that waits for it.
 
-Three queries, and one that finds whether there is anything to compare,
+Four queries, and one that finds whether there is anything to compare,
 however many orders there are.
 """
 
@@ -41,6 +46,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import Decimal
+from typing import Any
 
 from django.db.models import (
     Case,
@@ -53,6 +59,7 @@ from django.db.models import (
     Min,
     OuterRef,
     Q,
+    QuerySet,
     Subquery,
     Sum,
     TextChoices,
@@ -79,6 +86,7 @@ from order.models.retail_credit import CreditReason
 from order.reporting.turnover import local_date, window
 
 _ZERO = Decimal(0)
+_CENT = Decimal("0.01")
 _MONEY = DecimalField(max_digits=14, decimal_places=2)
 
 
@@ -187,14 +195,20 @@ def _registered(prefix: str = "") -> Q:
     )
 
 
-def _after_the_sale_was_put_back(prefix: str) -> Q:
-    """The documents issued since the order's sale was put back
-    (``order.lifecycle.kept_goods``): the report counts what they are for from
-    then on. *prefix* leads from the document to its order."""
-    return Q(
-        **{f"{prefix}sale_restored_at__isnull": False},
-        created_at__gte=F(f"{prefix}sale_restored_at"),
-    )
+#: The documents issued since their order's sale was put back
+#: (``order.lifecycle.kept_goods``): the report counts what they are for from
+#: then on.
+_SINCE_IT_WAS_PUT_BACK = Q(
+    order__sale_restored_at__isnull=False,
+    created_at__gte=F("order__sale_restored_at"),
+)
+
+#: Orders canceled before their parcel left, whose sale was put back: they
+#: count as shipped since then, so nothing had left under their documents from
+#: before it.
+_SHIPPED_AS_IT_WAS_PUT_BACK = Q(
+    order__shipped_at__gte=F("order__sale_restored_at")
+)
 
 
 def _receipts_dated_in(days: _Range) -> _Found:
@@ -216,16 +230,28 @@ def _receipts_dated_in(days: _Range) -> _Found:
         )
         .annotate(
             issue_month=_month("issue_date"),
-            # When the report counts the sale it is for.
+            # When the report counts the sale it is for: never, for the
+            # receipt of a canceled order that another took the place of.
             counted_at=Case(
                 When(
-                    _after_the_sale_was_put_back("order__"),
+                    _SINCE_IT_WAS_PUT_BACK,
                     then=F("order__sale_restored_at"),
                 ),
+                When(
+                    _SHIPPED_AS_IT_WAS_PUT_BACK,
+                    superseded_at__isnull=False,
+                    then=Value(None),
+                ),
                 default=F("order__shipped_at"),
+                output_field=DateTimeField(),
             ),
         )
-        .annotate(counted_month=_month("counted_at"))
+        .annotate(
+            counted_month=_month("counted_at"),
+            left_at=Case(
+                When(counted_at__isnull=False, then=F("order__shipped_at"))
+            ),
+        )
         .annotate(
             edge=Case(
                 When(_registered() & not_left, then=Value(Edge.NOT_LEFT)),
@@ -235,7 +261,7 @@ def _receipts_dated_in(days: _Range) -> _Found:
                 ),
                 When(
                     mydata_status=MyDataStatus.CANCELED,
-                    order__shipped_at__isnull=True,
+                    counted_at__isnull=True,
                     then=Value(Edge.CANCELED),
                 ),
             )
@@ -248,12 +274,12 @@ def _receipts_dated_in(days: _Range) -> _Found:
             "invoice_number",
             "mydata_mark",
             "issue_date",
-            "order__shipped_at",
+            "left_at",
             "total",
             "total_vat",
         )
     )
-    for edge, order_id, number, mark, issued, shipped_at, gross, vat in rows:
+    for edge, order_id, number, mark, issued, left_at, gross, vat in rows:
         yield (
             Edge(edge),
             Entry(
@@ -261,7 +287,7 @@ def _receipts_dated_in(days: _Range) -> _Found:
                 document=number,
                 mark=mark,
                 issued=issued,
-                left=_day(shipped_at),
+                left=_day(left_at),
                 returned=None,
                 gross=gross,
                 vat=vat,
@@ -269,60 +295,62 @@ def _receipts_dated_in(days: _Range) -> _Found:
         )
 
 
-def _returned_as_it_left(days: _Range) -> Coalesce:
-    """What of a parcel's sale went back in the month it left (cut to these
-    days) and before any receipt that still waits for myDATA, by the
-    allocations a receipt would be netted by: such a receipt documents the
-    rest, and money returned after it is credited."""
-    returned = (
+def _allocated(**moved: Any) -> Coalesce:
+    """What of an order's sale went back, by the allocations a receipt is
+    netted by, in the time that *moved* says (lookups on ``moved_at``, and
+    ``moved_month``)."""
+    amounts = (
         CreditAllocation.objects.counting()
         .annotate(moved_month=_month("moved_at"))
-        .filter(
-            order=OuterRef("pk"),
-            moved_at__gte=days.first,
-            moved_at__lt=Coalesce(OuterRef("receipt_waits_since"), days.last),
-            moved_month=OuterRef("left_month"),
-        )
+        .filter(order=OuterRef("pk"), **moved)
         .order_by()
         .values("order")
         .annotate(total=Sum("amount"))
         .values("total")
     )
     return Coalesce(
-        Subquery(returned, output_field=_MONEY), _ZERO, output_field=_MONEY
+        Subquery(amounts, output_field=_MONEY), _ZERO, output_field=_MONEY
     )
 
 
-def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
-    """What the report counts in these days and myDATA does not, worth what
-    the report counts it for. ``issuing`` is the time the platform issues the
-    store's receipts: outside it a parcel's receipt is elsewhere."""
+def _with_their_receipts(
+    sales: QuerySet[Order],
+    days: _Range,
+    issuing: _Range,
+    *,
+    counted_at: str,
+    receipts: QuerySet[Invoice],
+) -> QuerySet[Order, Any]:
+    """Of *sales*, which the report counts in these days at *counted_at*, the
+    ones whose receipt (the first of *receipts*) is of another month or not
+    registered, with why (``edge``). ``issuing`` is the time the platform
+    issues the store's receipts: outside it a parcel's receipt is elsewhere.
+
+    A sale without a registered receipt is left out when all of it went back
+    in the month it is counted in and before any receipt that still waits for
+    myDATA: the report counts nothing for it either."""
     earlier = Q(receipt_date__lt=days.start) | Q(
-        receipt_month__lt=F("left_month")
+        receipt_month__lt=F("counted_month")
     )
-    later = Q(receipt_date__gt=days.end) | Q(receipt_month__gt=F("left_month"))
+    later = Q(receipt_date__gt=days.end) | Q(
+        receipt_month__gt=F("counted_month")
+    )
     none_yet = Q(
         receipt_date__isnull=True,
         document_type=OrderDocumentTypeEnum.RECEIPT,
-        shipped_at__gte=issuing.first,
-        shipped_at__lt=issuing.last,
+        **{
+            f"{counted_at}__gte": issuing.first,
+            f"{counted_at}__lt": issuing.last,
+        },
     )
-    # The receipt the parcel left on: the first that was not canceled in
-    # myDATA. One issued when the sale was put back is of that moment.
-    receipts = Invoice.objects.filter(order=OuterRef("pk")).order_by(
-        Case(
-            When(mydata_status=MyDataStatus.CANCELED, then=Value(1)),
-            default=Value(0),
-        ),
-        "created_at",
-    )
+    of_order = receipts.filter(order=OuterRef("pk"))
 
     def of_receipt(field: str) -> Subquery:
-        return Subquery(receipts.values(field)[:1])
+        return Subquery(of_order.values(field)[:1])
 
-    rows = (
-        Order.objects.filter(
-            shipped_at__gte=days.first, shipped_at__lt=days.last
+    return (
+        sales.filter(
+            **{f"{counted_at}__gte": days.first, f"{counted_at}__lt": days.last}
         )
         .annotate(
             receipt_number=of_receipt("invoice_number"),
@@ -345,7 +373,7 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
                     then=F("receipt_created"),
                 )
             ),
-            left_month=_month("shipped_at"),
+            counted_month=_month(counted_at),
         )
         .annotate(receipt_month=_month("receipt_date"))
         .annotate(
@@ -356,44 +384,148 @@ def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
         )
         .filter(edge__isnull=False)
         .annotate(
-            net=Sum("vat_lines__net"),
+            gross=Sum(
+                F("vat_lines__net") + F("vat_lines__vat"), output_field=_MONEY
+            ),
             vat=Sum("vat_lines__vat"),
-            returned=_returned_as_it_left(days),
+        )
+        .order_by(counted_at, "pk")
+    )
+
+
+def _entry(order: Any, *, gross: Decimal, vat: Decimal) -> tuple[Edge, Entry]:
+    # A canceled receipt is no receipt of this sale.
+    void = order.receipt_status == MyDataStatus.CANCELED
+    return (
+        Edge(order.edge),
+        Entry(
+            order_id=order.pk,
+            document="" if void else order.receipt_number or "",
+            mark=None if void else order.receipt_mark,
+            issued=None if void else order.receipt_issued,
+            left=_day(order.shipped_at),
+            returned=None,
+            gross=gross,
+            vat=vat,
+        ),
+    )
+
+
+def _parcels_that_left_in(days: _Range, issuing: _Range) -> _Found:
+    """What the report counts in these days and myDATA does not, worth what
+    the report counts it for. A canceled order that counts as shipped since
+    its sale was put back is one of :func:`_sales_put_back_in`."""
+    orders = (
+        _with_their_receipts(
+            Order.objects.filter(
+                Q(sale_restored_at__isnull=True)
+                | Q(shipped_at__lt=F("sale_restored_at"))
+            ),
+            days,
+            issuing,
+            counted_at="shipped_at",
+            # The receipt the parcel left on: the first that was not canceled
+            # in myDATA, also when another took its place since.
+            receipts=Invoice.objects.order_by(
+                Case(
+                    When(mydata_status=MyDataStatus.CANCELED, then=Value(1)),
+                    default=Value(0),
+                ),
+                "created_at",
+            ),
+        )
+        .annotate(
+            returned=_allocated(
+                moved_at__gte=days.first,
+                moved_at__lt=Coalesce(
+                    OuterRef("receipt_waits_since"), days.last
+                ),
+                moved_month=OuterRef("counted_month"),
+            )
+        )
+        .exclude(
+            receipt_date__isnull=True, returned__gt=0, returned__gte=F("gross")
+        )
+    )
+    for order in orders:
+        yield _entry(order, gross=order.gross or _ZERO, vat=order.vat or _ZERO)
+
+
+def _sales_put_back_in(days: _Range, issuing: _Range) -> _Found:
+    """The sales put back in these days (``Order.sale_restored_at``) whose
+    receipt in force is of another month, or missing.
+
+    Worth what the report counts then: the sale less all that had gone back.
+    Where the first receipt stands, what the receipt is still for: a return
+    since the close that is credited on it later counts by its credit."""
+    credited = (
+        RetailCredit.objects.filter(
+            order=OuterRef("pk"), created_at__lt=OuterRef("sale_restored_at")
+        )
+        .exclude(mydata_status=MyDataStatus.CANCELED)
+        .order_by()
+        .values("order")
+    )
+
+    def on_the_first(field: str) -> Coalesce:
+        return Coalesce(
+            Subquery(
+                credited.annotate(sum=Sum(field)).values("sum"),
+                output_field=_MONEY,
+            ),
+            _ZERO,
+            output_field=_MONEY,
+        )
+
+    receipts = Invoice.objects.in_force()
+    orders = (
+        _with_their_receipts(
+            Order.objects.all(),
+            days,
+            issuing,
+            counted_at="sale_restored_at",
+            receipts=receipts,
+        )
+        .annotate(
+            gone=_allocated(moved_at__lt=OuterRef("sale_restored_at")),
+            returned=_allocated(
+                moved_at__gte=OuterRef("sale_restored_at"),
+                moved_at__lt=Coalesce(
+                    OuterRef("receipt_waits_since"), days.last
+                ),
+                moved_month=OuterRef("counted_month"),
+            ),
+            receipt_gross=Subquery(
+                receipts.filter(order=OuterRef("pk")).values("total")[:1]
+            ),
+            receipt_vat=Subquery(
+                receipts.filter(order=OuterRef("pk")).values("total_vat")[:1]
+            ),
+            credited_gross=on_the_first("total"),
+            credited_vat=on_the_first("total_vat"),
         )
         .exclude(
             receipt_date__isnull=True,
             returned__gt=0,
-            returned__gte=F("net") + F("vat"),
-        )
-        .order_by("shipped_at", "pk")
-        .values_list(
-            "edge",
-            "pk",
-            "receipt_number",
-            "receipt_mark",
-            "receipt_status",
-            "receipt_issued",
-            "shipped_at",
-            "net",
-            "vat",
+            returned__gte=F("gross") - F("gone"),
         )
     )
-    for edge, pk, number, mark, status, issued, shipped_at, net, vat in rows:
-        # A canceled receipt is no receipt of this parcel.
-        void = status == MyDataStatus.CANCELED
-        yield (
-            Edge(edge),
-            Entry(
-                order_id=pk,
-                document="" if void else number or "",
-                mark=None if void else mark,
-                issued=None if void else issued,
-                left=_day(shipped_at),
-                returned=None,
-                gross=(net or _ZERO) + (vat or _ZERO),
-                vat=vat or _ZERO,
-            ),
-        )
+    for order in orders:
+        if (
+            order.receipt_created is not None
+            and order.receipt_created < order.sale_restored_at
+        ):
+            gross = order.receipt_gross - order.credited_gross
+            vat = order.receipt_vat - order.credited_vat
+        else:
+            whole = order.gross or _ZERO
+            gross = whole - order.gone
+            vat = (
+                ((order.vat or _ZERO) * gross / whole).quantize(_CENT)
+                if whole
+                else _ZERO
+            )
+        yield _entry(order, gross=gross, vat=vat)
 
 
 def _return_moment() -> Case:
@@ -439,9 +571,10 @@ def _return_moment() -> Case:
         # What went back until the sale was put back was left out of it then;
         # what goes back later counts by itself.
         When(
-            _after_the_sale_was_put_back("order__"),
+            _SINCE_IT_WAS_PUT_BACK,
             then=Greatest(source, F("order__sale_restored_at")),
         ),
+        When(_SHIPPED_AS_IT_WAS_PUT_BACK, then=Value(None)),
         # The settlement of a parcel the customer refused.
         When(
             reason=CreditReason.SETTLEMENT,
@@ -529,6 +662,7 @@ def month_edges(start: date, end: date) -> list[EdgeList] | None:
     for rows in (
         _receipts_dated_in(days),
         _parcels_that_left_in(days, issuing),
+        _sales_put_back_in(days, issuing),
         _credits_and_returns_in(days),
     ):
         for edge, entry in rows:

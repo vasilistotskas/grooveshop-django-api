@@ -51,8 +51,10 @@ TOTAL = Decimal("124.00")
 GIFT = Decimal("40.00")
 
 
-def _order(*, gift: Decimal = Decimal(0)) -> Order:
-    order = paid_receipt_order(lines=(("24", str(TOTAL)),), paid_online=False)
+def _order(*, gift: Decimal = Decimal(0), **fields) -> Order:
+    order = paid_receipt_order(
+        lines=(("24", str(TOTAL)),), paid_online=False, **fields
+    )
     if gift:
         Order.objects.filter(pk=order.pk).update(
             gift_card_amount=eur(str(gift)), amount_due=eur(str(TOTAL - gift))

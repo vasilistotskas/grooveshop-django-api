@@ -12,6 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef, QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -21,7 +22,7 @@ from order.accounting.movement import movement_receipts_on
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.enum.status import OrderStatus
+from order.enum.status import OrderStatus, PaymentStatus
 from order.models import CreditAllocation
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
@@ -73,6 +74,25 @@ def receipt_issuable(order: Order) -> bool:
         and movement_receipts_on(order)
         and ShippingService.carrier_holds_the_parcel(order)
     )
+
+
+def put_back_without_receipt() -> QuerySet[Order]:
+    """Orders whose sale was put back (``order.lifecycle.kept_goods``) and that
+    have no receipt in force, though the platform issues the store's. A store
+    that issues by hand finds them by this; in any other, one means that
+    something was missed. A receipt that was created and not registered is
+    followed by its own rules, and a sale refunded in full since owes none."""
+    if not mydata_config.load_config().is_ready():
+        return Order.objects.none()
+    return Order.objects.filter(
+        ~Exists(
+            Invoice.objects.in_force()
+            .filter(order=OuterRef("pk"))
+            .exclude(mydata_status=MyDataStatus.CANCELED)
+        ),
+        sale_restored_at__isnull=False,
+        document_type=OrderDocumentTypeEnum.RECEIPT,
+    ).exclude(payment_status=PaymentStatus.REFUNDED)
 
 
 def hold_receipt_for_cancel(order: Order) -> bool:

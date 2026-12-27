@@ -22,15 +22,22 @@ takes this step by itself.
 
 An order that closed unpaid (`Order.closed_unpaid_at`) and holds cash a courier
 collected for it: the courier takes the money only as it hands the goods over.
-Refused, with the reason said, while:
+Only that cash counts. An online payment of the same order neither offers the
+step nor is named as the courier's. Refused, with the reason said, while:
 
 | # | The order | Why |
 |---|---|---|
-| R1 | holds none of that cash: never collected, or all of it paid back | nothing says that the goods were sold |
+| R1 | holds none of that cash: never collected, or all of it paid back, whatever else it holds | nothing says that the goods were sold |
 | R2 | has a refund whose result is not known, or a dispute | what the sale was worth is not known yet |
-| R3 | has a return receipt (10.2) in force | the store declared to AADE that the goods came back. If that was wrong, cancel it in myDATA first |
+| R3 | has a return receipt (10.2) that AADE holds, or may hold | the store declared to AADE that the goods came back. If that was wrong, cancel it in myDATA first |
 | R4 | has a receipt set aside to be canceled in myDATA (`Invoice.cancel_requested_at`) | AADE has not answered whether the receipt stands |
 | R5 | was put back already | done once: a second press changes nothing |
+| R6 | has a first receipt credited by a document that AADE has not registered: refused, or not answered | the first receipt still stands whole at AADE, and a new one would stand beside it. "Issue credit documents (myDATA)" sends the credit again |
+| R7 | has a document that is being canceled in myDATA, or a return receipt that is being sent, at this moment | what stands at AADE is not known until it answers |
+| R8 | has restocked units of which nothing says whether they came back, and nobody said (U4) | the shelf would be wrong either way |
+
+A return receipt that AADE refused, and so never held, does not refuse the step
+(R3). The step closes it as canceled, never sent: its goods did not come back.
 
 ### The documents
 
@@ -41,13 +48,26 @@ Refused, with the reason said, while:
 | D1 | registered, and credited by the close | a new receipt (11.1) without movement, for what the first one's settlement credited; the first receipt and its credit stay | the new receipt by email | the new one |
 | D2 | registered, and partly credited before the close too | the same: a new receipt for what is left of the sale | the new receipt | the new one |
 | D3 | registered, with no credit in force: the store issues by hand and had not issued it yet, or canceled it in myDATA as never used | nothing | nothing: they have the receipt | the first |
-| D4 | not registered yet: myDATA did not answer, or refused it | the first receipt, when it is sent again; no credit follows | that receipt, once registered | the first |
+| D4 | not registered yet: myDATA did not answer, or refused it | the first receipt, when it is sent again, with the movement it had to declare: the goods left under it. One that can no longer declare it stops for staff, as without the step. No credit follows | that receipt, once registered | the first |
 | D5 | canceled in myDATA: the order was canceled before the pickup, and the parcel left all the same | a new receipt without movement, for the whole sale | the new receipt | the new one |
 | D6 | none, in a store whose receipts the platform issues | a receipt without movement | the receipt | the new one |
 | D7 | none, because the store issues outside the platform, or the customer asked for an invoice | nothing: the note tells staff to issue the document themselves | what the store issues | none |
 
-A store that issues by hand (`MYDATA_AUTO_SUBMIT` off) issues the new receipt
-with "Issue receipt (myDATA)", as any.
+**A store that issues by hand** (`MYDATA_AUTO_SUBMIT` off) issues the new receipt
+of D1, D2, D5 and D6 itself (`Document.NEW_BY_HAND`). The window, the message
+after it and the order's note tell staff to press "Issue receipt (myDATA)".
+Until a receipt is there the order is in the order list's "Refund books" filter,
+"Sale put back, no receipt yet", and the dashboard counts it among the things to
+do (`receipt_rules.put_back_without_receipt`). An order whose receipt should have
+gone out by itself and has no row is found the same way. One whose receipt AADE
+refused is counted with the other refused receipts.
+
+**The credit of a receipt that another took the place of is never canceled in
+myDATA**: the first receipt would stand again beside the new one. The button and
+the task both refuse and say why (`order.accounting.cancel_claim`). The two acts
+exclude each other through the document's claim: a cancel holds it across its
+call to AADE, and the step refuses while it is held (R7). A cancel that starts
+during the step waits for the order's row, and then finds the receipt replaced.
 
 ### What the new receipt is for
 
@@ -63,6 +83,29 @@ It is for the consideration the store keeps, as every receipt is
 | V5 | 114 in cash after 10 off for points, the points given back | 114: points are a discount, on no receipt | that the customer has the goods and the points |
 | V6 | 20 of the lines refunded and credited before the close, 104 credited by it | 104 | the amount |
 
+**V5 ends as V4 does**: PARTIALLY_REFUNDED and DELIVERED, and no new points are
+earned. The points were part of the price, and they went back. An order whose
+stored value had gone back before its cash came is recorded the same way
+(`LedgerEntries.mark_paid`), so one state has one meaning: the store does not hold
+all that the order was worth. Such an order earns nothing either when staff
+complete it by hand (`loyalty.services.reversal_due`).
+
+### The units on the shelf
+
+Only what the customer kept leaves the shelf. Per order line:
+
+| # | The units were put back | What the step does |
+|---|---|---|
+| U1 | by the cancel, which puts back all of them before any parcel returns | takes them all off |
+| U2 | by staff, and a refund by lines paid for as many of that line | leaves them: the customer sent those back, and got their price |
+| U3 | by staff, beyond what a refund by lines paid for, and no other money went back | takes them off: the store holds their price |
+| U4 | by staff, beyond that, and a bare amount went back (cash, gift card or points, naming no line) | asks: the window has one number per line, "how many of these came back to you?", empty until staff answer. The rest is taken off. A caller that gives no answer is refused (R8) |
+
+What came back stays the line's restocked count (`OrderItem.refunded_quantity`),
+and the line cannot be restocked for it a second time. A withdrawal statement that
+counted more units as restocked than came back is lowered with it
+(`OrderWithdrawalItem.restocked`).
+
 ### The turnover
 
 The report keeps its rule that a past month never moves
@@ -77,23 +120,38 @@ moment of the step; `closed_unpaid_at` stays as it was.
 | T4 | any, with a refund after the step | | | - that refund, in its own month, credited on the receipt in force |
 
 The new receipt is dated the day of the step, so myDATA and the report have it
-in one month, and "Receipts and months" names no difference.
+in one month. What "Receipts and months" names
+([turnover-report.md](../turnover-report.md)):
+
+| # | The first receipt and its credit | The sale put back |
+|---|---|---|
+| M1 (T1) | as before the step: the receipt with the day the parcel left, the credit with the day the order closed | nothing, when the new receipt is of the same month |
+| M2 (T3) | as before the step: both only in myDATA, since no parcel had left under them, and they cancel out. The step changes no list of a past month | the same |
+| M3 (D3, D4) | the first receipt stands, from an earlier month or not registered yet | "a receipt from an earlier month", or "none", in the month of the step, worth the receipt less what was credited on it until then |
+| M4 (by hand) | as M1 or M2 | the new receipt is of a later month than the step, or is not issued yet: "from a later month, or none", worth what the store kept |
+
+In M3 the month the order closed keeps a difference that no list names: the
+report took the sale off and no document did, as for every return without a
+credit document.
 
 ### The order and the customer
 
 | | From RETURNED | From CANCELED |
 |---|---|---|
 | Status | DELIVERED, then COMPLETED once nothing of the payment went back | the same, and it counts as shipped now |
-| Payment | COMPLETED, or PARTIALLY_REFUNDED (V2, V4) | the same |
-| Stock | units staff had put back are taken off again | the units the cancel put back are taken off again |
-| Points | earned, as for any completed order | the same |
-| Coupon | its use counted all along | its use counts again |
+| Payment | COMPLETED, or PARTIALLY_REFUNDED (V2, V4, V5) | the same |
+| Stock | units staff had put back and the customer kept are taken off again (U2 to U4) | the units the cancel put back are taken off again (U1) |
+| Points | earned once it is COMPLETED, as for any order | the same |
+| Coupon | its use counted all along | its use counts again, and the shop's offer lists drop a coupon that reaches its limit with it |
 | Emails | the new receipt only: no "delivered", weeks late | the same |
 | Review request | as for any delivery, from the day of the step | the same |
 | Worklist | leaves "Closed orders to refund" | the same |
 
 Stock never goes below zero: when the shelf has fewer units than are to be taken
-off, it goes to zero and the stock log says how many were asked for.
+off, it goes to zero and the stock log says how many were asked for. The cost of
+the units is charged for all of them all the same
+([profit-report.md](../profit-report.md)): they were sold, whatever the shelf
+still held.
 
 ### Why, from the texts
 

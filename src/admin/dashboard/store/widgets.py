@@ -440,6 +440,16 @@ class StoreAttention(DashboardWidget):
                 urlencode({"return_receipt": "owed"}),
             ),
             (
+                features.live(RETAIL_DOCUMENTS),
+                "sales_without_receipt",
+                "receipt_long",
+                "danger",
+                _("Sales put back without a receipt"),
+                _("Issue each one from its order"),
+                "order.Order",
+                urlencode({"books": "put_back"}),
+            ),
+            (
                 features.live("product_reviews"),
                 "pending_reviews",
                 "star_rate",

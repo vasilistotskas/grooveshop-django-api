@@ -146,6 +146,10 @@ ERROR_NO_QR = "NO_QR"
 # there is no movement left to return.
 ERROR_RECEIPT_CANCELED = "RECEIPT"
 
+# Our own code: the customer kept the goods of a parcel that a return receipt
+# was to declare back (``order.lifecycle.kept_goods``).
+ERROR_GOODS_KEPT = "KEPT"
+
 # Our own code: the receipt names a pickup point whose address the
 # carrier's catalogue does not hold yet (``shipping.interfaces.
 # PickupPointUnknown``), so nothing was sent. Its daily sync may add it,

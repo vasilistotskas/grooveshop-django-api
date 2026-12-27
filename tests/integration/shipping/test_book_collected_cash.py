@@ -22,6 +22,7 @@ from shipping.interfaces import registered_providers
 from shipping.locks import lock_order_and_shipments
 from shipping.management.commands import book_collected_cash
 from shipping.querysets import DEMO_SEED_KEY
+from shipping_acs.attention import unattributed_payouts
 from shipping_acs.models import AcsCodPayout, AcsShipment
 from shipping_boxnow.models import BoxNowShipment
 from tests.integration.shipping.support import (
@@ -262,8 +263,18 @@ def test_cash_of_another_order_fails(parcel_of, carrier, apply):
         _line(kept, DELIVERED, PENDING, PAYS),
     ]
     assert total == (_booked(1) if apply else _to_book(1))
-    with pytest.raises(CommandError, match=f"NOT booked: .*{parcel.number}"):
-        call_command("book_collected_cash", "--all-tenants", *apply)
+    waits_for_staff = carrier == "acs" and bool(apply)
+    assert [payout.voucher_no for payout in unattributed_payouts()] == (
+        [parcel.number] if waits_for_staff else []
+    )
+    if waits_for_staff:
+        # With the payouts no shipment explains, so the next run is clean.
+        assert _run(*apply) == ([], _booked(0))
+    else:
+        with pytest.raises(
+            CommandError, match=f"NOT booked: .*{parcel.number}"
+        ):
+            call_command("book_collected_cash", "--all-tenants", *apply)
     assert standing_of(parcel) == (DELIVERED, PENDING)
     assert cash_collections(parcel) == []
     owner.refresh_from_db()

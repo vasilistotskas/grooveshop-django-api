@@ -15,6 +15,7 @@ from redis.exceptions import LockError
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
+from order.accounting import cancel_claim
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
     MyDataAuthError,
@@ -33,12 +34,14 @@ from order.accounting.mydata.types import (
     ERRORS_COURIER_HAS_NOT_DECLARED,
     MarkLookup,
 )
-from order.accounting.return_documents import create_return_receipt
+from order.accounting.return_documents import (
+    create_return_receipt,
+    withdraw_return_receipt,
+)
 from order.models.history import OrderHistory
 from order.models.invoice import MyDataStatus
 from order.models.return_receipt import ReturnReceipt
 from tenant import celery as tenant_celery
-lazy from order.tasks import credit_receipts as credit_tasks
 lazy from order.tasks import mydata as mydata_tasks
 
 logger = logging.getLogger(__name__)
@@ -106,11 +109,8 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
             receipt_id,
         )
         return False
-    claim = django_cache.cache.lock(
-        credit_tasks.receipt_claim_key(order_id),
-        timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
-    )
-    if not claim.acquire():
+    claim = cancel_claim.receipt_claim(order_id)
+    if not cancel_claim.take(claim, order_id):
         if self.request.retries < self.max_retries:
             raise self.retry()
         return False
@@ -129,6 +129,9 @@ def _send_return_receipt(task: Any, receipt_id: int) -> bool:
     receipt = ReturnReceipt.objects.select_related("order", "invoice").get(
         pk=receipt_id
     )
+    if receipt.mydata_status == MyDataStatus.CANCELED:
+        # Withdrawn or canceled since this was queued.
+        return False
     if receipt.mydata_mark is None and not _receipt_stands(receipt):
         if not _withdraw(receipt):
             return False
@@ -277,38 +280,14 @@ def _withdraw(receipt: ReturnReceipt) -> bool:
             receipt.save(update_fields=["updated_at"])
             return False
     number = receipt.invoice.invoice_number
-    with transaction.atomic():
-        locked = (
-            ReturnReceipt.objects.live()
-            .select_for_update()
-            .filter(pk=receipt.pk, mydata_mark__isnull=True)
-            .first()
-        )
-        if locked is None:
-            return False
-        locked.mydata_status = MyDataStatus.CANCELED
-        locked.mydata_error_code = ERROR_RECEIPT_CANCELED
-        locked.mydata_error_message = (
-            f"Never sent: receipt {number} was canceled in myDATA first."
-        )
-        locked.mydata_unanswered_since = None
-        locked.save(
-            update_fields=[
-                "mydata_status",
-                "mydata_error_code",
-                "mydata_error_message",
-                "mydata_unanswered_since",
-                "updated_at",
-            ]
-        )
-        OrderHistory.log_note(
-            order=receipt.order,
-            note=(
-                f"Return receipt {receipt.return_number} was not sent to "
-                f"myDATA: receipt {number}, whose parcel it returns, was "
-                "canceled there first."
-            ),
-        )
+    withdraw_return_receipt(
+        receipt,
+        code=ERROR_RECEIPT_CANCELED,
+        because=(
+            f"receipt {number}, whose parcel it returns, was canceled there "
+            "first"
+        ),
+    )
     return False
 
 

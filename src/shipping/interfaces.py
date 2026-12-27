@@ -488,6 +488,13 @@ class ShippingCarrierInterface(ABC):
         Default: refused, for a carrier that collects no cash."""
         raise NotImplementedError(f"The {self.code} carrier collects no cash.")
 
+    def disown_cash(self, cash: CollectedCash) -> None:
+        """The ledger holds *cash*, which this carrier says it collected with
+        a parcel, for another order, so it was not booked: take its proof off
+        the shipment, for staff to find.
+
+        Default: nothing, for a carrier whose proof is the delivery."""
+
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel
         goes to, or ``None`` when it goes to the buyer's own address.

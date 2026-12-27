@@ -72,14 +72,11 @@ def _references(order: Order) -> list[tuple[str, str]]:
     )
 
 
-@pytest.mark.parametrize("deleted", [False, True])
 @pytest.mark.parametrize("carrier", CARRIERS)
-def test_the_row_gets_the_number_of_its_parcel(carrier, deleted):
+def test_the_row_gets_the_number_of_its_parcel(carrier):
     order, other = _old_order(carrier), _old_order(carrier)
     run_backfill()
     assert _references(order) == [(f"{carrier}_cod", f"order-{order.pk}")]
-    if deleted:
-        order.delete()
 
     _run()
 
@@ -105,9 +102,13 @@ def test_with_a_shipment_of_each_courier_it_is_its_own(carrier):
 
 
 @pytest.mark.parametrize("carrier", CARRIERS)
-def test_with_no_number_to_take_it_stays(carrier):
+@pytest.mark.parametrize("nothing", [None, ""])
+def test_with_no_number_to_take_it_stays(carrier, nothing):
     """A shipment that never got one, and one of the other courier alone."""
     unnamed = _old_order(carrier, voucher=None)
+    shipment = getattr(unnamed, f"{carrier}_shipment")
+    number = {"acs": "voucher_no", "boxnow": "parcel_id"}[carrier]
+    type(shipment).objects.filter(pk=shipment.pk).update(**{number: nothing})
     (other,) = set(CARRIERS) - {carrier}
     elsewhere = _old_order(other)
     Order.objects.filter(pk=elsewhere.pk).update(

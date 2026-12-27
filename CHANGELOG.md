@@ -3,6 +3,45 @@
 
 
 
+## v3.383.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(core): new rows keep the place they are given, test-mode payments raise no alarm, and a refused card is told on its order (#1506)
+
+Four small finds. None depends on another.
+
+- **A place typed for a new row counts** (#1505). Staff who gave a new tag, photo, payment method or attribute a place found it last in the list; the same for a new row put between two old ones in a section. A new row without a place goes last, as before.
+- **A refused card is no error of ours, and ends no payment** (#1501). Stripe reports a refused card and a 3D Secure prompt inside its page before the order knows its payment, so each wrote "Order not found" as an ERROR, and an alert fired for it. The order is now found by the binding the event carries. Its history gets one line per event that staff read: which attempt was refused, with Stripe's code for the reason and nothing about the card, or that a prompt was shown. Nothing else of the order changes, since the next card may still pay: no payment status, no time the sweep counts from, no message. So the page after the payment keeps asking, the stock is not held longer, and the late failure of an old session leaves a submitted bank debit alone. Only the payment the order itself holds changes its payment status, in the same cases as before. New for it: a refusal that changes no status, and a prompt in any status, now leave a line too. Staff read each line in their own language. An event about a gift card purchase finds it in any status. An event that names nothing of the store stays an ERROR. In test mode, the refusal of another store's event is written as INFO: stores that share a sandbox receive each other's events. In live mode it stays an ERROR.
+- **ACS away for half an hour costs nothing** (#1499). The nightly list of its shops is asked again after 6, 12 and 24 minutes, where the three retries came within seconds and the store waited for the next night. ACS's connection failed at 03:07 on each of the last four Sundays.
+- **The step that dated the first offers leaves the deploy** (#1474). Production has served the rows it wrote since v3.379.2, and the deploy of v3.382.0 logged "nothing to start".
+
+Closes #1505
+Closes #1501
+Closes #1499
+Closes #1474
+
+What's new: whats-new/new-row-keeps-its-place.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * New rows now retain an explicitly assigned position; rows with a blank position are added to the end.
+* **Bug Fixes**
+  * Stripe payment events can match orders using payment-intent details or valid order-binding metadata, improving handling when the payment ID hasn’t yet been saved.
+  * ACS station sync retries temporary failures at fixed intervals.
+  * Test-mode Stripe metadata mismatches are logged at a lower severity; live-mode and unknown-mode mismatches continue to be rejected.
+* **Documentation**
+  * Updated guidance for row ordering, payment-event handling, and ACS retries.
+  * Revised release-step documentation to reflect the current process.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`6b4428d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/6b4428dab0e5e557f10c4906ce48786b608dba9f))
+
 ## v3.383.0 (2026-12-27)
 
 ### Features

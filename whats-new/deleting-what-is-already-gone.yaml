@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: staff
+feature: null
+el:
+  title: Διαγραφές και σειρά στις λίστες
+  body: Αν κάποιος άλλος έχει ήδη διαγράψει αυτό που διαγράφετε, η διαχείριση σας το λέει, αντί να δείξει σφάλμα. Όταν σύρετε γραμμές σε λίστα με πολλές σελίδες ή με φίλτρο, οι υπόλοιπες μένουν στη θέση τους.
+en:
+  title: Deletions and order in lists
+  body: If someone else has already deleted what you are deleting, the admin tells you so instead of showing an error. When you drag rows in a list with several pages or a filter, the other rows stay where they are.

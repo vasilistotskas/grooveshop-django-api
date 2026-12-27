@@ -357,7 +357,9 @@ of a cancel that was sent (`has_open_cancel`). One question goes before every ac
 asks under the order's row, and a cancel is written there before it is sent, so an act
 either committed first or finds it. When the cancel ends, what waited goes on by itself
 (`credit_receipts.go_on_with`): at once where the store issues automatically, by the
-sweep for a document that was created and not sent.
+sweep for a document that was created and not sent. When it is a receipt that stands, the
+emails of its credits go out as well: staff may have said that a credit stands while the
+receipt's cancel was still open.
 
 `tests/integration/order/test_open_cancel_places.py` reads these two tables and finds the
 functions of the code that act on a document or judge by its state: one that is in
@@ -371,7 +373,7 @@ neither table fails it, and so does one of the first that acts while a cancel is
 | `returns._send_return_receipt` | the above, the sweep | not sent. Withdrawn when its receipt turns out canceled |
 | `returns._close_returned_movement` | the above, the sweep | the movement stays open at AADE |
 | `receipts.send_invoice_email` | the registration, SHIPPED, "send again" | the receipt is not emailed |
-| `credit_receipts.send_credit_email` | the registration, "send again" | the credit is not emailed |
+| `credit_receipts.send_credit_email` | the registration, the end of a cancel of the credit or of its receipt, "send again" | the credit is not emailed |
 | `send_again._due` | the order's page | neither email is offered |
 | `order_detail.get_has_invoice`, `fulfilment.invoice`, `fulfilment.invoice_download` | the customer | the receipt is not offered for download |
 | `kept_goods.refusal` | staff's button, a command that repairs orders | the sale is not put back, so no receipt is replaced or issued again and no credit is withdrawn; a credit's open cancel counts as well |

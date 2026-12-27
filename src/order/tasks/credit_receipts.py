@@ -302,13 +302,23 @@ def go_on_with(document: Any) -> None:
             tenant_celery.dispatch_on_commit(
                 receipt_tasks.send_invoice_email, [document.order_id]
             )
+            # One that staff said stands while this was still open
+            # (:func:`issue_credits_for_staff`).
+            for credit_id in (
+                registered_credits()
+                .filter(invoice=document)
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            ):
+                tenant_celery.dispatch_on_commit(send_credit_email, [credit_id])
 
 
 def issue_credits_for_staff(order: Order) -> str | None:
     """Staff press "Issue credit documents" on *order*. Of a receipt or a credit
     that was left to them (``open_cancel.hold_for_staff``) that says it stands,
     and a receipt set aside for its cancel is released. Returns why nothing is
-    issued now, or ``None``."""
+    issued now, or ``None``: while a cancel of the receipt is open, a credit
+    that stands is emailed once the receipt does (:func:`go_on_with`)."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
         receipt = Invoice.objects.of(order)

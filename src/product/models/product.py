@@ -68,6 +68,7 @@ PRICING_DERIVED_FIELDS = (
     "effective_price",
     "prior_price",
     "reduction_started_at",
+    "priced_at",
 )
 
 #: What shoppers saw last of a product that is off sale: ``product.news``
@@ -296,6 +297,16 @@ class Product(
         help_text=_(
             "When the reduction in force began; empty when the product "
             "is not reduced."
+        ),
+    )
+    priced_at = models.DateTimeField(
+        _("Priced At"),
+        null=True,
+        blank=True,
+        editable=False,
+        help_text=_(
+            "Until when the price records are complete for the price, the "
+            "discount, the VAT and the category the product has now."
         ),
     )
     off_sale_price = models.DecimalField(

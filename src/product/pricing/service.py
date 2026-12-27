@@ -38,6 +38,7 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from core.cache.invalidation import mark_surface_stale
+from product.models.category import ProductCategory
 from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
@@ -49,6 +50,7 @@ from product.pricing.evaluation import (
 )
 from promotion.engine.evaluation import PromotionEngine
 from promotion.models import Promotion
+from promotion.offer_periods import OfferTimeline, load_offer_timeline
 from promotion.offers import (
     PricePromotions,
     load_price_promotions,
@@ -124,7 +126,24 @@ class _History:
         server by a clock a little ahead, or a run while this one waited for
         the row. So no spell ends as it begins, and each price that was
         offered comes before what replaced it."""
-        changed = max(
+        changed = self.changed_at
+        if changed is None or changed < now:
+            return now
+        return changed + timedelta.resolution
+
+    @property
+    def current(self) -> tuple[Decimal | None, Decimal | None]:
+        """The price of the page, and the lower one offered beside it."""
+        shown, offered = self.prices.current, self.offers.current
+        return (
+            shown.price if shown else None,
+            offered.price if offered else None,
+        )
+
+    @property
+    def changed_at(self) -> datetime | None:
+        """The last change of either record."""
+        return max(
             (
                 record.spells[-1].valid_to or record.spells[-1].valid_from
                 for record in (self.prices, self.offers)
@@ -132,9 +151,6 @@ class _History:
             ),
             default=None,
         )
-        if changed is None or changed < now:
-            return now
-        return changed + timedelta.resolution
 
 
 @dataclass(slots=True)
@@ -167,6 +183,7 @@ class PricePlan:
         self.product.effective_price = self.effective_price
         self.product.prior_price = self.prior_price
         self.product.reduction_started_at = self.reduction_started_at
+        self.product.priced_at = self.now
 
 
 def touches_price(update_fields: Collection[str] | None) -> bool:
@@ -302,6 +319,21 @@ def lower_offer(
     return price if price < effective else None
 
 
+def _prices_with(
+    product: Product, promotions: PricePromotions
+) -> tuple[Decimal, Decimal | None]:
+    """The price of the page of *product*, and the lower one every shopper is
+    offered beside it: none while nobody can buy it."""
+    effective = product.final_price.amount - promotion_discount_of(
+        product, promotions.shown
+    )
+    return effective, (
+        lower_offer(product, promotions, effective)
+        if product.is_offered
+        else None
+    )
+
+
 def _plan(
     product: Product,
     history: _History,
@@ -310,31 +342,8 @@ def _plan(
 ) -> PricePlan:
     """What the records of *product* must become. *history* is brought up to
     it: a second plan over it goes on from this one."""
-    now = history.not_before(now)
-    promotion_discount = promotion_discount_of(product, promotions.shown)
-    effective = product.final_price.amount - promotion_discount
-    is_reduction = product.discount_percent > 0 or promotion_discount > 0
-    on_sale = product.is_offered
-
-    shown = history.prices.current
-    if shown is None or shown.price != effective or shown.on_sale != on_sale:
-        history.prices.end(now)
-        history.prices.spells.append(PriceSpell(effective, now, None, on_sale))
-
-    offered = lower_offer(product, promotions, effective) if on_sale else None
-    running = history.offers.current
-    if offered != (running.price if running else None):
-        history.offers.end(now)
-        if offered is not None:
-            history.offers.spells.append(OfferSpell(offered, now, None))
-
-    history.episode = evaluate_reduction(
-        spells=history.prices.spells,
-        offers=history.offers.spells,
-        is_reduction=is_reduction,
-        episode=history.episode,
-        now=now,
-    )
+    effective, offered = _prices_with(product, promotions)
+    now = _record(product, history, effective, offered, now)
     verdict = history.episode
     return PricePlan(
         product=product,
@@ -345,6 +354,98 @@ def _plan(
         history=history,
         own_price=product.final_price.amount,
     )
+
+
+def _record(
+    product: Product,
+    history: _History,
+    effective: Decimal,
+    offered: Decimal | None,
+    now: datetime,
+) -> datetime:
+    """Bring *history* up to these prices of *product*, and return the moment
+    it says they are from."""
+    now = history.not_before(now)
+    on_sale = product.is_offered
+
+    shown = history.prices.current
+    if shown is None or shown.price != effective or shown.on_sale != on_sale:
+        history.prices.end(now)
+        history.prices.spells.append(PriceSpell(effective, now, None, on_sale))
+
+    running = history.offers.current
+    if offered != (running.price if running else None):
+        history.offers.end(now)
+        if offered is not None:
+            history.offers.spells.append(OfferSpell(offered, now, None))
+
+    history.episode = evaluate_reduction(
+        spells=history.prices.spells,
+        offers=history.offers.spells,
+        is_reduction=(
+            product.discount_percent > 0
+            or effective < product.final_price.amount
+        ),
+        episode=history.episode,
+        now=now,
+    )
+    return now
+
+
+def _replay(
+    product: Product, history: _History, timeline: OfferTimeline, now: datetime
+) -> None:
+    """Bring *history* up to *now* through every moment an offer on *product*
+    began or ended since its records were complete, each with what was
+    offered then. A run comes later than the change it records, and may find
+    the offer gone.
+
+    **What is kept of the offers is believed when it explains the price that
+    was seen, or from the next note on.** A period proves its offer and its
+    end. That there is none proves nothing: the note of a change can be lost.
+    A save or a run saw the live promotions, so when the periods give another
+    price than it recorded, one of them is missing. Until a note has compared
+    them with all that is offered they only add a lower price, never a higher
+    one in the place of what was seen.
+
+    The product has to be what it is now all that time. So it starts at the
+    last change of a record, the last save that touched its price
+    (``priced_at``) or the last change of its VAT rate, whichever is latest.
+    """
+    seen, beside = history.current
+    if seen is None:
+        return
+    since = max(
+        moment
+        for moment in (
+            timeline.recorded,
+            history.changed_at,
+            product.priced_at,
+            product.vat.updated_at if product.vat else None,
+        )
+        if moment is not None
+    )
+    moments = timeline.moments(product, since=since, until=now)
+    if not moments:
+        return
+    whole_from = (
+        since
+        if _prices_with(product, timeline.at(since)) == history.current
+        else timeline.noted_after(since)
+    )
+    for moment in moments:
+        effective, offered = _prices_with(product, timeline.at(moment))
+        if whole_from is None or moment < whole_from:
+            effective = min(effective, seen)
+            offered = min(
+                (
+                    price
+                    for price in (offered, beside)
+                    if price is not None and price < effective
+                ),
+                default=None,
+            )
+        _record(product, history, effective, offered, moment)
 
 
 def stored_product(product: Product) -> Product | None:
@@ -379,7 +480,9 @@ def _at_the_price_of(product: Product, stored: Product) -> Product:
 def _plan_change(
     product: Product,
     stored: Product,
+    *,
     history: _History,
+    timeline: OfferTimeline,
     promotions: PricePromotions,
     now: datetime,
 ) -> PricePlan:
@@ -392,6 +495,7 @@ def _plan_change(
     begun or ended, counts for the reduction the save starts or deepens.
     """
     if stored.is_offered:
+        _replay(stored, history, timeline, now)
         _plan(stored, history, promotions, now)
     return _plan(product, history, promotions, now)
 
@@ -423,7 +527,14 @@ def plan_for_save(
     else:
         subject = _as_saved(product, stored, update_fields)
         history = _load_histories([stored])[stored.pk]
-        plan = _plan_change(subject, stored, history, promotions, now)
+        plan = _plan_change(
+            subject,
+            stored,
+            history=history,
+            timeline=load_offer_timeline(),
+            promotions=promotions,
+            now=now,
+        )
         before = _at_the_price_of(subject, stored)
         plan.price_before = before.final_price.amount - promotion_discount_of(
             before, promotions.shown
@@ -444,14 +555,16 @@ def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
         .in_bulk()
     )
     histories = _load_histories(stored.values())
+    timeline = load_offer_timeline()
     promotions = load_price_promotions()
     return [
         _plan_change(
             product,
             stored[product.pk],
-            histories[product.pk],
-            promotions,
-            now,
+            history=histories[product.pk],
+            timeline=timeline,
+            promotions=promotions,
+            now=now,
         )
         for product in products
     ]
@@ -540,6 +653,26 @@ def tell_shoppers(
         )
 
 
+def end_prices_with_category(category: ProductCategory) -> None:
+    """Say that the products of *category*, and of those below it, are
+    priced until now, as it is deleted.
+
+    The delete empties their category with one UPDATE and saves none of them.
+    What an offer gave them while they had it is not worked out later, when
+    they would seem to have had none all along. In the delete's transaction.
+    """
+    branch = Product._base_manager.filter(
+        category__in=category.get_descendants(include_self=True)
+    )
+    # In the order every writer of several products locks them.
+    list(
+        branch.select_for_update(of=("self",), no_key=True)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    branch.update(priced_at=timezone.now())
+
+
 def sync_product_prices(
     product_ids: Iterable[int], *, now: datetime | None = None
 ) -> set[int]:
@@ -567,8 +700,13 @@ def sync_product_prices(
             # Read once the rows are held: a save, or a promotion that ended,
             # while this waited for them is behind it.
             histories = _load_histories(products)
-            promotions = load_price_promotions()
+            # Before the promotions are read: one that commits in between is
+            # noted after this moment, and the next run replays it.
             moment = now or timezone.now()
+            timeline = load_offer_timeline()
+            promotions = load_price_promotions()
+            for product in products:
+                _replay(product, histories[product.pk], timeline, moment)
             plans = [
                 _plan(product, histories[product.pk], promotions, moment)
                 for product in products

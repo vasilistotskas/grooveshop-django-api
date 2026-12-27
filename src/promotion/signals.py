@@ -24,7 +24,7 @@ limit or below it again. A personal or single-use code never is.
 A list of a promotion is part of what it offers, so changing one, from
 either side of the relation, moves the promotion's ``updated_at`` like a save
 does: that is the one date the store has for the terms of a promotion
-(``product.pricing.offer_backfill``).
+(``promotion.first_offer_periods``).
 
 What a promotion on categories covers also changes with the tree: a
 category moved under another parent, or deleted, refreshes the products
@@ -54,6 +54,7 @@ from promotion.managers.redemption import counted_redemption_q
 from promotion.models import Promotion, PromotionCode, PromotionRedemption
 from promotion.offer_sync import (
     announce_listing_change,
+    note_offers,
     queue_code_refresh,
     queue_limit_refresh,
     queue_refresh,
@@ -103,6 +104,8 @@ def reprice_catalogue_on_scope_left(sender, instance, raw=False, **kwargs):
     dispatch_uid="promotion.reindex_offer_on_delete",
 )
 def reindex_offer_on_promotion_delete(sender, instance, **kwargs):
+    # Of one that names no product, no mark is left to say it.
+    note_offers()
     queue_refresh(
         product_ids=scope_product_ids([instance.pk]),
         whole_catalogue=instance.target_scope == TargetScope.ORDER,
@@ -158,6 +161,8 @@ def _refresh_branch(category: ProductCategory) -> None:
         )
     ):
         return
+    # Without products too: the next one put there is covered or left out.
+    note_offers()
     queue_refresh(
         product_ids=Product._base_manager.filter(
             category__in=category.get_descendants(include_self=True)
@@ -186,8 +191,10 @@ def remember_category_parent(sender, instance, raw=False, **kwargs):
     sender=ProductCategory,
     dispatch_uid="promotion.refresh_moved_category",
 )
-def refresh_moved_category(sender, instance, **kwargs):
-    if instance._promotion_moved:
+def refresh_moved_category(
+    sender, instance, created=False, raw=False, **kwargs
+):
+    if instance._promotion_moved or (created and not raw):
         _refresh_branch(instance)
 
 
@@ -422,4 +429,5 @@ on_switch_change(
     setting_keys=(IsPromotionsRuntimeEnabled.setting_key,),
     plan_flags=("promotions_enabled",),
     task="product.tasks.reevaluate_price_episodes",
+    noted_by=note_offers,
 )

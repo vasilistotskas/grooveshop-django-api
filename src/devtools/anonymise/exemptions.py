@@ -137,6 +137,7 @@ NOT_PERSONAL: dict[str, str] = {
         "promotion.Promotion",
         "promotion.PromotionTranslation",
         "promotion.CartPromotionCode",
+        "promotion.OfferPeriod",
         "loyalty.LoyaltyPause",
         "giftcard.GiftCardPause",
         "extra_settings.Setting",

@@ -278,7 +278,10 @@ What it misses:
 - the end of an offer on a category that is deleted. It ends with the category, but the
   product is no longer in it when the run comes, so its price is recorded until that run,
   seconds later unless the workers are down. The record is then too low for that time,
-  never too high, so it can only lower a later earlier price.
+  never too high, so it can only lower a later earlier price;
+- what began or ended while a release from before `OfferPeriod` served, after a rollback
+  that far: that one keeps no row, so an offer that stopped and came back reads as one that
+  ran on.
 
 **How long the rows are kept.** The replay reads what ended after the records of every
 product were last complete, and the rows of a promotion that is offered now say since when

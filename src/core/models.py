@@ -135,10 +135,13 @@ class SortableModel(models.Model):
     two rows added at the same moment can get the same place, which the key
     then settles: so nobody waits for anybody, and a place is never shown as a
     rank. Every order by ``sort_order`` ends with the key
-    (``tests/unit/core/test_places_in_a_list.py``). Categories take turns for
-    their tree (``TreeModel``), so two of them never share a place. MPTT puts
-    them in the tree by the same two fields (``order_insertion_by``), so who
-    reads the tree and who reads the places see one order.
+    (``tests/unit/core/test_places_in_a_list.py``). MPTT puts categories in
+    their tree by the same two fields (``order_insertion_by``), so who reads
+    the tree and who reads the places see one order. Except for a new category
+    that brings a place another one has: it has no key yet when MPTT looks for
+    its spot, so the tree has it before the older one and the list after it,
+    until ``put_in_order`` parts them. Without a place it goes last, and since
+    categories take turns (``TreeModel``) it then shares none.
     """
 
     #: The fields whose values the rows of one list share, such as the product

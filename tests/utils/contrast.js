@@ -1,5 +1,5 @@
-/* What a person cannot read on the page as it is now, one line of text for
-   each fault (tests/utils/contrast.py runs it). axe leaves a text undecided
+/* What a person cannot read on the page as it is now, and what of a chart has
+   the colours of the other theme, one line of text for each fault (tests/utils/contrast.py runs it). axe leaves a text undecided
    where something lies over it, where it is one letter long, and where it is
    hidden; this reads every one of them, the menus and dialogs that are closed
    included, against the backgrounds it lies on.
@@ -144,8 +144,24 @@
     }
   }
 
-  // A chart's script draws its texts, so no element has them.
+  // A chart's script draws its texts and its bars, so no element has them.
   for (const chart of Object.values(window.Chart?.instances ?? {})) {
+    const theme = getComputedStyle(document.documentElement)
+    const named = JSON.parse(chart.canvas.dataset.value).datasets
+    for (const [index, dataset] of chart.data.datasets.entries()) {
+      for (const property of ['backgroundColor', 'borderColor']) {
+        const token = /^var\((.+)\)$/.exec(named[index][property])?.[1]
+        if (!token) continue
+        const wanted = hex(numbers(theme.getPropertyValue(token)))
+        const drawn = hex(numbers(dataset[property]))
+        if (drawn !== wanted) {
+          faults.add(
+            `${drawn} is not this theme's ${token}, ${wanted}:` +
+              ` the ${property} of "${dataset.label}" in a chart`,
+          )
+        }
+      }
+    }
     for (const [name, scale] of Object.entries(chart.scales)) {
       if (!scale.options.display || !scale.options.ticks.display) continue
       const { ticks } = scale.options.setContext(scale.getContext(0))

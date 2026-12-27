@@ -10,10 +10,11 @@ Charts follow the contract of Unfold's bundled ``renderCharts`` (its
 ``app.js``): a ``<canvas class="chart">`` whose ``data-value`` and
 ``data-options`` hold JSON. That script resolves ``var(--color-*)`` in
 each dataset's ``backgroundColor``/``borderColor`` - and nowhere else -
-so series colours are CSS variables that follow the theme, using only
-the scales Unfold defines (base, primary, blue, green, orange, red).
-No option names a colour for text: ``admin/js/chart_text.js`` gives every
-text of a chart the page's own, in either theme. When ``data-options`` is
+so series colours are CSS variables: the scales Unfold defines (base,
+primary, blue, green, orange, red) and ``chart-earlier`` of ``admin.css``.
+It resolves them once; ``admin/js/chart_colors.js`` does it at every draw,
+so they follow the theme, and gives every text of a chart the page's own
+colour, so no option names one. When ``data-options`` is
 present Unfold uses it INSTEAD of its defaults, so every option a chart
 needs is spelled out here, JSON only (no JS callbacks survive
 ``json.dumps``). One measure per chart: two scales on one canvas read
@@ -179,7 +180,7 @@ def bar_chart(
 ) -> dict[str, str]:
     """``data``/``options`` JSON for one measure as bars; ``prior`` is the
     same measure of an earlier span (its label and values), drawn beside
-    each bar in a quiet tone with a legend to tell them apart."""
+    each bar in a tone that stays behind it, with a legend."""
     datasets = [
         {
             "label": label,
@@ -196,7 +197,9 @@ def bar_chart(
             {
                 "label": prior_label,
                 "data": prior_values,
-                "backgroundColor": color("base-400"),
+                "backgroundColor": color("chart-earlier"),
+                "borderColor": color("chart-earlier-edge"),
+                "borderWidth": 1,
                 "borderRadius": 4,
                 "borderSkipped": "start",
                 "maxBarThickness": 32,

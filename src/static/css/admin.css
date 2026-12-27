@@ -12,7 +12,7 @@
     color: var(--color-base-50);
 }
 .dark table tbody tr:hover {
-    background-color: color-mix(in oklch, var(--color-base-50) 4%, transparent);
+    background-color: color-mix(in oklch, var(--color-base-700) 50%, transparent);
 }
 
 /* Dashboard card links/buttons — preserve token colors on hover so nested
@@ -766,18 +766,26 @@ div.parler-language-tabs a.deletelink::before {
 
 /* The greys and the indigo that Unfold writes and draws icons with, where they
    cannot be read: on a light page ``base-400`` (2.6 to 1: icons, the
-   placeholder of a field) and ``base-500`` once the row or the menu under it is
-   pointed at (4.4: small text), on a dark one ``base-500`` and ``primary-500``
-   (3.7 to 3.9: icons, links, the open menu entry). Each moves away from the
-   page at the token, so that every class, picker and script that takes it is
-   right, those of Unfold's next release included. */
+   placeholder of a field), on a dark one ``base-500`` and ``primary-500`` (3.7
+   to 3.9: icons, links, the open menu entry). Each moves away from the page at
+   the token, so that whatever writes with it is right: a class, a picker, a
+   script. It is wrong for one part of Unfold: white words on a solid badge of
+   these two (``badge_style = "solid"``, used nowhere here) lose contrast in
+   the dark theme.
+
+   ``chart-earlier`` is the bar of an earlier span beside this one's
+   ``primary-500`` (admin/dashboard/base.py): a fill that stays behind it, with
+   an edge that shows on the page. */
 html:not(.dark) {
   --color-base-400: var(--color-base-500);
-  --color-base-500: oklch(53% 0.027 264.364);
+  --color-chart-earlier: var(--color-base-300);
+  --color-chart-earlier-edge: var(--color-base-500);
 }
 
 html.dark {
   --color-base-500: var(--color-base-400);
+  --color-chart-earlier: var(--color-base-700);
+  --color-chart-earlier-edge: var(--color-base-400);
   --color-primary-500: var(--color-primary-400);
   --menu-pointed: color-mix(
     in oklab,
@@ -800,8 +808,9 @@ html.dark {
 }
 
 /* A colour's words on its own tint (labels, badges, messages, menu entries
-   under the pointer) take its next step: indigo and grey had 4.1 to 1, and red
-   and blue no more on a row under the pointer. */
+   under the pointer) take its next step: indigo and grey had 4.1 to 1, and red,
+   blue and orange no more on a row under the pointer. Green had enough, and
+   goes along so that the labels stay one set. */
 .dark [class*="-500/20"] {
   --color-base-400: var(--color-base-300);
   --color-blue-400: var(--color-blue-300);
@@ -866,22 +875,15 @@ html:not(.dark) .text-red-600 {
 }
 
 /* The search dialog's own field (``placeholder-text-subtle`` is a class no
-   stylesheet has). */
+   stylesheet has). In the dark theme this grey is the dark one's, by the token
+   above; so it is for the chart below. */
 #search-input-command::placeholder {
   color: var(--color-font-subtle-light);
 }
 
-.dark #search-input-command::placeholder {
-  color: var(--color-font-subtle-dark);
-}
-
-/* The texts of a chart, which its script draws (admin/js/chart_text.js). */
+/* The texts of a chart, which its script draws (admin/js/chart_colors.js). */
 canvas.chart {
   color: var(--color-font-subtle-light);
-}
-
-.dark canvas.chart {
-  color: var(--color-font-subtle-dark);
 }
 
 /* A message box. What it says can hold an address or a number longer than a

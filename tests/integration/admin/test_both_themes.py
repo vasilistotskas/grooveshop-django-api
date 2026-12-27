@@ -19,11 +19,14 @@ from django.test import Client, override_settings
 from django.urls import reverse
 from django.utils import translation
 
+from admin.reports import COMPARE_YEAR
 from country.models import Country
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from product.enum.review import ReviewStatus
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
+from product.factories.review import ProductReviewFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tests.utils.contrast import (
@@ -52,7 +55,7 @@ PARTS = """
 {% for variant in variants %}
     {% include "unfold/helpers/label.html" with text=variant %}
     {% include "unfold/helpers/badge.html" with value=variant %}
-    {% component "unfold/components/button.html" %}{{ variant }}{% endcomponent %}
+    {% component "unfold/components/button.html" with variant=variant %}{{ variant }}{% endcomponent %}
 {% endfor %}
 {% for level in levels %}
     {% with "unfold/helpers/messages/"|add:level|add:".html" as template %}
@@ -118,6 +121,7 @@ def test_a_store_owners_pages_read_in_both_themes(store, stylesheet):
     for status in OrderStatus:
         OrderFactory(num_order_items=1, status=status)
     product = ProductFactory()
+    ProductReviewFactory(product=product, status=ReviewStatus.NEW)
     category = ProductCategoryFactory()
     owner = _signed_in(
         store_staff(store, role=TenantMembershipRole.OWNER, is_active=True)
@@ -141,12 +145,20 @@ def test_a_store_owners_pages_read_in_both_themes(store, stylesheet):
                 get("order_order_history", order.pk),
                 get("product_product_change", product.pk),
                 get("product_product_stock_history", product.pk),
+                # Its number of new reviews stands on the open menu entry.
+                get("product_productreview_changelist"),
                 get("product_productcategory_change", category.pk),
                 get("product_productcategory_delete", category.pk),
                 owner.post(reverse("admin:product_productcategory_add")),
                 get("product_product_import_file"),
                 get("extra_settings_setting_changelist"),
-                get("turnover", start="2026-01-01", end="2026-12-31"),
+                get(
+                    "turnover",
+                    start="2026-01-01",
+                    end="2026-12-31",
+                    bucket="month",
+                    compare=COMPARE_YEAR,
+                ),
                 get("clear-cache"),
                 get("whats-new"),
             )

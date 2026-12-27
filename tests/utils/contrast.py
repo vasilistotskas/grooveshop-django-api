@@ -35,11 +35,11 @@ WIDE = {"width": 1440, "height": 900}
 PHONE = {"width": 390, "height": 844}
 THEMES = ("light", "dark")
 
-# A colour on its way to another one is neither. The pointer is on an element
-# when this attribute is (the served stylesheets take both).
+# A colour on its way to another one is neither.
 STILL = "*, ::before, ::after { transition: none !important }"
-# when this attribute is (the served stylesheets take both); ``\\:hover``
-# in the name of a class and ``@media (hover:hover)`` are no state.
+# The pointer is on an element that has the attribute: the stylesheets are
+# served with both. ``\\:hover`` in the name of a class and
+# ``@media (hover:hover)`` are no such state.
 HOVER = re.compile(rb"(?<!\\)(?<!\(hover):hover")
 POINTED = b":is(:hover, [data-pointed])"
 SWITCH_THEME = """theme => {

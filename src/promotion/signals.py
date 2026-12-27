@@ -33,6 +33,9 @@ of its branch.
 
 from __future__ import annotations
 
+from functools import partial
+
+from django.db import transaction
 from django.db.models import Count
 from django.db.models.signals import (
     m2m_changed,
@@ -377,11 +380,17 @@ def _refresh_if_reached(promotion_id: int, code_id: int | None) -> None:
 )
 def reindex_offer_on_order_sale_restored(sender, order, **kwargs):
     """The uses a canceled order had given back count again, now that its
-    customer turned out to have kept the goods."""
+    customer turned out to have kept the goods. Counted after the commit: of
+    two sales put back at once neither sees the other's use before it, and the
+    one that commits last sees both. The promotion's row lock, which the
+    checkout counts under, would be taken here after the products', the other
+    way round."""
     for promotion_id, code_id in PromotionRedemption.objects.filter(
         order=order
     ).values_list("promotion_id", "code_id"):
-        _refresh_if_reached(promotion_id, code_id)
+        transaction.on_commit(
+            partial(_refresh_if_reached, promotion_id, code_id), robust=True
+        )
 
 
 @receiver(

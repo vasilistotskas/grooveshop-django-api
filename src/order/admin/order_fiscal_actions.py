@@ -15,13 +15,13 @@ from order.accounting.receipt_rules import (
     ReceiptNotIssuable,
     receipt_blockers,
     receipt_refusal,
+    receipt_to_issue,
 )
 from order.accounting.return_documents import (
     return_receipt_refusal,
     return_receipt_to_cancel_first,
 )
 from order.admin.order_helpers import OrderAdminHelpers
-from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.return_receipt import ReturnReceipt
 from order.tasks.credit_receipts import (
@@ -81,7 +81,7 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        existing = Invoice.objects.of(order)
+        existing = receipt_to_issue(order)
         blockers = ""
         why = receipt_refusal(order, existing)
         if why is None and existing is None:
@@ -209,7 +209,10 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             if refusal is not None:
                 messages.warning(request, refusal)
                 return hx_redirect(self._order_change_url(object_id))
-        elif existing.movement_closed_at is not None:
+        elif (
+            existing.movement_closed_at is not None
+            and existing.cancel_held_for_staff_at is None
+        ):
             messages.info(
                 request,
                 _(

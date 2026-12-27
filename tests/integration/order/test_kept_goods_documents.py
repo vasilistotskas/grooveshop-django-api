@@ -13,6 +13,7 @@ from html import unescape
 from unittest.mock import call, patch
 
 import pytest
+from django.contrib.admin.sites import AdminSite
 from django.contrib.messages import get_messages
 from django.db import OperationalError, connection
 from django.test import Client
@@ -33,12 +34,14 @@ from order.accounting.mydata import (
     MyDataAuthError,
     MyDataNotListedError,
     MyDataTransportError,
+    service,
 )
 from order.accounting.mydata.types import ERROR_GOODS_KEPT
 from order.accounting.receipt_rules import (
     put_back_without_receipt,
     receipt_refusal,
 )
+from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import (
@@ -49,8 +52,10 @@ from order.lifecycle.kept_goods import (
 from order.models import Invoice, Order, RetailCredit
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason
+from order.payments.offline_settlement import OfflineSettlementService
 from order.tasks.mydata import (
     cancel_mydata_credit,
+    cancel_mydata_invoice,
     cancel_registered_document,
     decide_unanswered_cancel,
     retry_receipts_with_mydata,
@@ -76,6 +81,9 @@ from tests.integration.order.test_kept_goods import (
     _receipts,
     _return_receipt,
     _shipped,
+)
+from tests.integration.order.test_receipt_with_movement_cancel import (
+    _admin_request,
 )
 from tests.integration.shipping.test_replaced_parcel import Parcel
 from tests.utils.mydata import FakeAade, mydata_enabled
@@ -496,6 +504,38 @@ class TestR9ACancelWithoutAnAnswer:
         customer_kept_the_goods(lost)
         assert _receipts(lost) == [(TOTAL, True, CONFIRMED)]
 
+    def test_one_that_stalled_before_it_was_sent_is_not_sent(self, aade):
+        """Its worker slept past the window, the sweep found no cancel, and
+        the sale was put back with a new receipt."""
+        order = _closed()
+        stamp = service.persist_cancel_intent
+
+        def and_stalls(credit: RetailCredit):
+            earlier = stamp(credit)
+            credit.mydata_cancel_unanswered_at -= timedelta(hours=1)
+            self._asked(order, hours_ago=1)
+            return earlier
+
+        with (
+            patch.object(service, "persist_cancel_intent", and_stalls),
+            patch.object(cancel_mydata_credit, "max_retries", 0),
+        ):
+            assert cancel_mydata_credit(_credit(order).pk) is False
+        assert aade.cancelled == []
+
+        assert (
+            decide_unanswered_cancel("order.retailcredit", _credit(order).pk)
+            == "stands"
+        )
+        customer_kept_the_goods(order)
+        # The retry reads what stands now.
+        assert cancel_mydata_credit(_credit(order).pk) is False
+        assert aade.cancelled == []
+        assert _receipts(order) == [
+            (TOTAL, False, CONFIRMED),
+            (TOTAL, True, CONFIRMED),
+        ]
+
     def test_a_new_cancel_is_asked_about_again(self, aade, lost):
         """One that gets no answer either: the hold was the last one's."""
         RetailCredit.objects.filter(order=lost).update(
@@ -763,13 +803,86 @@ class TestAStoreThatIssuesByHand:
 
         generate_order_invoice(order.pk)
 
-        assert _receipts(order)[1][:2] == (TOTAL, True)
+        assert _receipts(order)[1:] == [(TOTAL, True, CONFIRMED)]
         assert found() == (0, False)
         # Issued in error and canceled in myDATA: it owes one again.
+        assert cancel_mydata_invoice(order.pk) is True
+        assert found() == (1, True)
+
+    def test_one_canceled_since_gives_its_place_to_the_next(
+        self, order, by_hand, mailoutbox
+    ):
+        def pressed() -> list[tuple[Decimal, bool, str]]:
+            OrderAdmin(Order, AdminSite()).issue_receipt_now(
+                _admin_request(), object_id=order.pk
+            )
+            return _receipts(order)
+
+        customer_kept_the_goods(order)
+        first = (TOTAL, False, CONFIRMED)
+        assert pressed() == [first, (TOTAL, True, CONFIRMED)]
+        assert cancel_mydata_invoice(order.pk) is True
+        canceled = _now(order).invoice
+        mailoutbox.clear()
+
+        there = [
+            first,
+            (TOTAL, False, MyDataStatus.CANCELED),
+            (TOTAL, True, CONFIRMED),
+        ]
+        assert pressed() == there
+        assert not put_back_without_receipt().exists()
+        new = _now(order).invoice
+        assert (new.movement, new.mydata_mark != canceled.mydata_mark) == (
+            {},
+            True,
+        )
+        assert [
+            name for mail in mailoutbox for name, *_rest in mail.attachments
+        ] == [f"{new.invoice_number}.pdf"]
+        # That one stands: pressed again, nothing follows.
+        assert pressed() == there
+
+    def test_one_canceled_after_all_went_back_keeps_its_place(
+        self, order, by_hand
+    ):
+        """There is no sale left to document."""
+        customer_kept_the_goods(order)
+        generate_order_invoice(order.pk)
+        _refund(order, "TRX-1")
         Invoice.objects.in_force().filter(order=order).update(
             mydata_status=MyDataStatus.CANCELED
         )
-        assert found() == (1, True)
+        before = _receipts(order)
+
+        generate_order_invoice(order.pk)
+        request = _admin_request()
+        OrderAdmin(Order, AdminSite()).issue_receipt_now(
+            request, object_id=order.pk
+        )
+
+        assert _receipts(order) == before
+        [said] = [str(message) for message in request._messages]
+        assert "refunded in full" in said
+
+    def test_the_list_asks_once_however_many_were_paid_back(self, by_hand):
+        def reads() -> int:
+            order = _order()
+            _shipped(order, receipt=False)
+            _closes(order)
+            OfflineSettlementService.settle_cod_payment(
+                _now(order),
+                amount=order.amount_due,
+                provider="acs_cod",
+                reference=f"99{order.pk}",
+            )
+            customer_kept_the_goods(order)
+            _refund(order, f"TRX-{order.pk}")
+            with CaptureQueriesContext(connection) as queries:
+                assert not put_back_without_receipt().exists()
+            return len(queries)
+
+        assert reads() == reads() == reads()
 
     def test_one_whose_cash_all_went_back_is_not_listed(self, by_hand):
         """Its receipt is refused as refunded in full, though the points the

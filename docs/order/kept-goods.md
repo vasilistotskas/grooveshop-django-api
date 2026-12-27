@@ -72,6 +72,11 @@ do (`receipt_rules.put_back_without_receipt`). An order whose receipt should hav
 gone out by itself and has no row is found the same way. One whose receipt AADE
 refused is counted with the other refused receipts.
 
+**A new receipt that is canceled in myDATA in its turn** (issued in error) leaves the
+sale owing one: the order is on that list again, and "Issue receipt (myDATA)" sets the
+canceled one aside, issues another and emails it (`receipt_rules.canceled_since_put_back`).
+Not when the whole sale was paid back meanwhile: there is nothing left to document.
+
 **The credit of a receipt that another took the place of is never canceled in
 myDATA**: the first receipt would stand again beside the new one. The button and
 the task both refuse and say why (`order.accounting.cancel_claim`). The two acts

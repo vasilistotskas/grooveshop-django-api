@@ -35,6 +35,7 @@ from order.models.invoice import Invoice, InvoiceCounter, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import CreditReason, RetailCredit
 from order.models.return_receipt import ReturnReceipt
+from order.tasks.returns import issue_return_receipt
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tests.utils.mydata import issuable, mydata_enabled, registered
@@ -204,6 +205,36 @@ class TestRecordReturnedParcel:
         delay, _shown = self._press(order_admin, staff_user, order)
 
         delay.assert_called_once_with(order.pk, by_staff=True)
+
+    @pytest.mark.parametrize("held", [True, False])
+    def test_one_left_to_staff_is_scheduled_though_its_movement_is_closed(
+        self, order_admin, staff_user, held
+    ):
+        """The order's note tells staff to press this when it stands
+        (``open_cancel.hold_for_staff``)."""
+        order, invoice = self._order()
+        now = timezone.now()
+        returned = ReturnReceipt.objects.create(
+            order=order,
+            invoice=invoice,
+            return_number="RET-2027-000001",
+            issue_date=now.date(),
+            mydata_mark=9,
+            mydata_status=MyDataStatus.CONFIRMED,
+            movement_closed_at=now,
+            mydata_cancel_unanswered_at=now if held else None,
+            cancel_held_for_staff_at=now if held else None,
+        )
+
+        delay, messages = self._press(order_admin, staff_user, order)
+
+        assert delay.called is held
+        assert ("There is nothing left to do." in messages[0]) is not held
+
+        with mydata_enabled(auto_submit=False):
+            assert issue_return_receipt(order.pk, by_staff=True) == returned.pk
+        returned.refresh_from_db()
+        assert returned.has_open_cancel() is False
 
     def test_an_order_not_marked_as_returned_is_refused(
         self, order_admin, staff_user

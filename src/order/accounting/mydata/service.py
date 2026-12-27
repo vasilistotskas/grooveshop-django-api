@@ -27,7 +27,7 @@ Error handling:
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -241,7 +241,7 @@ def submit_document(invoice: Any) -> ResponseRow | None:
         # The stamp is set once, so it is built again at most once.
 
     client = MyDataClient(config)
-    if timezone.now() - invoice.mydata_sent_at > config.request_window:
+    if _began_too_late(invoice.mydata_sent_at, config):
         # This sender stalled between its claim and here. Its deadline
         # counts from the claim, and once it passed another sender may find
         # nothing registered and send the document anew, a return receipt
@@ -317,6 +317,13 @@ def submit_document(invoice: Any) -> ResponseRow | None:
     raise MyDataValidationError(message, code=code)
 
 
+def _began_too_late(claimed_at: datetime, config: Any) -> bool:
+    """Whether the sender that claimed a request at *claimed_at* stalled past
+    the time the request may take (``MyDataConfig.request_window``): what is
+    concluded of it after ``send_window`` counts on its having ended."""
+    return timezone.now() - claimed_at > config.request_window
+
+
 def _registered_row(invoice: Any) -> ResponseRow:
     """A synthetic Success for a document that holds its MARK already (a
     send before this one registered it, or the 228 recovery found it), so
@@ -359,6 +366,14 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
 
     client = MyDataClient(config)
     earlier = persist_cancel_intent(invoice)
+    if _began_too_late(invoice.mydata_cancel_unanswered_at, config):
+        # Once its window passed the sweep may have found no cancel and let
+        # everything that waited for that go on. Not sent, the row stays as a
+        # stopped sender leaves it, and the retry judges the document again.
+        raise MyDataTransportError(
+            f"The cancel of {invoice.document_number} stalled before it was "
+            "sent; nothing is sent this late."
+        )
     try:
         response_bytes = client.cancel_invoice(invoice.mydata_mark)
     except MyDataAuthError:

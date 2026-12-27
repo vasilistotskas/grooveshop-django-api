@@ -327,7 +327,9 @@ A second one does not repeat it. It is refused with error 251, «Το τιμολ
 {mark} δεν μπορεί να ακυρωθεί επειδή έχει ήδη ακυρωθεί» (§7), which does not say the
 first one's mark; `RequestTransmittedDocs` lists it. So each document keeps when a
 cancel of it was sent that AADE has not answered (`mydata_cancel_unanswered_at`),
-written before the call, so a process that stops in it counts too. An answer decides
+written before the call, so a process that stops in it counts too. One that stalls
+between the two for longer than a request may take (`MyDataConfig.request_window`) sends
+nothing: by then the sweep may have concluded that no cancel was made. An answer decides
 the cancel it is about, not an earlier one. The five-minute sweep asks for the rest by
 itself (`order.tasks.decide_unanswered_cancel`) and writes what it found in the
 order's history. `decide_cancel` has three answers, each a type of its own
@@ -375,7 +377,7 @@ neither table fails it, and so does one of the first that acts while a cancel is
 | `returns._send_return_receipt` | the above, the sweep | not sent. Withdrawn when its receipt turns out canceled |
 | `returns._close_returned_movement` | the above, the sweep | the movement stays open at AADE |
 | `receipts.send_invoice_email` | the registration, SHIPPED, "send again" | the receipt is not emailed |
-| `credit_receipts.send_credit_email` | the registration, the end of a cancel of the credit or of its receipt, "send again" | the credit is not emailed |
+| `credit_receipts.send_credit_email` | the registration, the end of a cancel of the credit or of its receipt, "send again" | the credit is not emailed, whichever of the two the cancel is of |
 | `send_again._due` | the order's page | neither email is offered |
 | `order_detail.get_has_invoice`, `fulfilment.invoice`, `fulfilment.invoice_download` | the customer | the receipt is not offered for download |
 | `kept_goods.refusal` | staff's button, a command that repairs orders | the sale is not put back, so no receipt is replaced or issued again and no credit is withdrawn; a credit's open cancel counts as well |
@@ -388,6 +390,7 @@ neither table fails it, and so does one of the first that acts while a cancel is
 | `credit_documents._create_credit`, `return_documents.create_return_receipt`, `kept_goods._credits_in_force`, `kept_goods._is_undone`, `kept_goods._withdraw_the_credit_aade_never_had`, `kept_goods._supersede_the_receipt` | behind a place of the first table |
 | `mydata.submit_document_to_mydata`, `receipts.generate_order_invoice`, `receipt_rules.receipt_refusal`, `receipt_rules.refuse_if_fully_refunded`, `movement.refused_for_its_content`, `movement.receipt_movement`, `movement.sends_without_an_answer`, `movement.send_in_flight`, `return_documents.withdraw_unsent` | about a document that AADE has not registered. Only a registered one is canceled |
 | `invoicing._persist_invoice_row` | a new receipt only where the order has none in force |
+| `receipt_rules.canceled_since_put_back`, `receipts._make_room` | about a receipt whose cancel ended: it is canceled |
 | `credit_documents._credited_total`, `room.headroom` | a credit whose cancel is open counts as in force, so a receipt is never credited beyond its total |
 | `cancel_claim.replaced_receipt` | about a receipt whose sale was put back, which asked |
 | `invoicing._rendered_from`, `invoicing.render_specimen_pdf`, `receipt_render.build_context`, `receipt_render.render_credit_pdf` | they print a document and give it to nobody |

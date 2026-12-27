@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, QuerySet
+from django.db.models import Exists, OuterRef, QuerySet, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -86,21 +86,55 @@ def put_back_without_receipt() -> QuerySet[Order]:
 
     The store's settings are read only when there is such an order: the
     dashboard asks on every cold page, and hardly ever is there one."""
-    orders = Order.objects.filter(
-        ~Exists(
-            Invoice.objects.in_force()
-            .filter(order=OuterRef("pk"))
-            .exclude(mydata_status=MyDataStatus.CANCELED)
-        ),
-        sale_restored_at__isnull=False,
-        document_type=OrderDocumentTypeEnum.RECEIPT,
+    orders = list(
+        Order.objects.filter(
+            ~Exists(
+                Invoice.objects.in_force()
+                .filter(order=OuterRef("pk"))
+                .exclude(mydata_status=MyDataStatus.CANCELED)
+            ),
+            sale_restored_at__isnull=False,
+            document_type=OrderDocumentTypeEnum.RECEIPT,
+        ).prefetch_related("items")
+    )
+    if not orders:
+        return Order.objects.none()
+    returned = dict(
+        _moved_back()
+        .filter(order__in=orders)
+        .order_by()
+        .values_list("order")
+        .annotate(total=Sum("amount"))
     )
     owing = [
-        order.pk for order in orders if not fully_refunded_before_receipt(order)
+        order.pk
+        for order in orders
+        if not _is_the_whole_sale(order, returned.get(order.pk, Decimal(0)))
     ]
     if owing and mydata_config.load_config().is_ready():
         return Order.objects.filter(pk__in=owing)
     return Order.objects.none()
+
+
+def canceled_since_put_back(order: Order) -> Invoice | None:
+    """The receipt in force of a sale that was put back
+    (``order.lifecycle.kept_goods``), when it is canceled in myDATA: it
+    documents nothing, and the sale owes another (:func:`put_back_without_receipt`),
+    which takes its place (``order.tasks.receipts.generate_order_invoice``)."""
+    if order.sale_restored_at is None:
+        return None
+    receipt = Invoice.objects.of(order)
+    if receipt is None or receipt.mydata_status != MyDataStatus.CANCELED:
+        return None
+    return receipt
+
+
+def receipt_to_issue(order: Order) -> Invoice | None:
+    """The receipt that issuing goes on with, or ``None`` when it makes a new
+    one."""
+    if canceled_since_put_back(order) is not None:
+        return None
+    return Invoice.objects.of(order)
 
 
 def hold_receipt_for_cancel(order: Order) -> bool:
@@ -176,6 +210,11 @@ class ReceiptDeferred(ReceiptNotIssuable):
     asks for it again)."""
 
 
+def _moved_back() -> QuerySet[CreditAllocation]:
+    """What was paid back of a sale: the money that moved."""
+    return CreditAllocation.objects.counting().filter(moved_at__isnull=False)
+
+
 def returned_before_receipt(
     order: Order, *, before: datetime | None = None
 ) -> dict[Decimal, Decimal]:
@@ -184,9 +223,7 @@ def returned_before_receipt(
     (``order.accounting.credit_allocation``): the one figure the receipt is netted by
     and ``refunded_before_receipt`` adds up."""
 
-    rows = CreditAllocation.objects.counting().filter(
-        order=order, moved_at__isnull=False
-    )
+    rows = _moved_back().filter(order=order)
     if before is not None:
         rows = rows.filter(moved_at__lt=before)
     out: dict[Decimal, Decimal] = {}
@@ -242,6 +279,10 @@ def fully_refunded_before_receipt(
     refunded = refunded_before_receipt(
         order, before=existing.created_at if existing else None
     )
+    return _is_the_whole_sale(order, refunded)
+
+
+def _is_the_whole_sale(order: Order, refunded: Decimal) -> bool:
     return refunded > 0 and refunded >= _gross(
         breakdown_by_rate(order_vat_lines(order))
     )

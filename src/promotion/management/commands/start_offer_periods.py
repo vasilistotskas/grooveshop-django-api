@@ -3,8 +3,8 @@
 A step of ``manage.py prepare_release``, so the rows are there before the
 release that keeps them serves. Since when each promotion is offered as it
 is, and what proves it: ``promotion.first_offer_periods``. It prints each one,
-so the deploy's log names those that begin with the release. Once a release
-that keeps the rows has served it leaves them alone.
+so the deploy's log names those that begin with the release. Once the release
+that serves keeps the rows it leaves them alone.
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ class Command(TenantCommandMixin, BaseCommand):
     def handle(self, *args, **options):
         if rows_are_kept():
             self.stdout.write(
-                "A release that keeps what promotions offered has served: "
+                "The release that serves keeps what promotions offered: "
                 "nothing to start."
             )
             return

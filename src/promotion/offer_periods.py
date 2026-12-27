@@ -23,7 +23,7 @@ from djmoney.money import Money
 
 from core.db.locks import held_across_calls
 from core.retention import delete_in_batches
-from core.sweeps import advance_sweep, sweep_position
+from core.sweeps import advance_sweep, forget_sweep, sweep_position
 from product.models.product import Product
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import NEW_LINE_PK, SimulatedLine
@@ -243,13 +243,21 @@ def note_run_ended(started_at: datetime) -> None:
     advance_sweep(_RUN_ENDED, started_at)
 
 
+def forget_runs() -> None:
+    """Have the store be one no run over every product has ended in, so
+    nothing is replayed until the next has."""
+    forget_sweep(_RUN_STARTED)
+    forget_sweep(_RUN_ENDED)
+
+
 def forget_unread_periods() -> int:
     """Delete the periods nothing reads any longer, and return how many.
 
     A replay reads what ended after the records of every product were last
-    complete. Of a promotion that is offered now all are kept: they say since
-    when its terms run. One that is offered again after a break begins anew,
-    so the rows from before it say nothing.
+    complete. Of a promotion that is offered now all are kept: its open row
+    says since when these terms run, and the ones before it since when it is
+    offered without a break, on whatever terms, which is where the earlier
+    price beside it is measured from (#1366). They go once it ends.
     """
     recorded = recorded_until()
     if recorded is None:

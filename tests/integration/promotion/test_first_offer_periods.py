@@ -4,11 +4,13 @@ prove it."""
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from io import StringIO
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 import pytest
 from django.contrib.admin.models import CHANGE, LogEntry
@@ -20,7 +22,6 @@ from djmoney.money import Money
 from extra_settings.models import Setting
 
 from core.db import serving_migrations
-from core.models import SweepCursor
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.models.order import Order
@@ -29,7 +30,7 @@ from product.factories.category import ProductCategoryFactory
 from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import Product
 from product.tasks import reevaluate_price_episodes
-from promotion import first_offer_periods
+from promotion import first_offer_periods, offer_sync
 from promotion.engine.evaluation import PromotionEngine
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import (
@@ -42,6 +43,7 @@ from promotion.models import (
     PromotionCode,
     PromotionRedemption,
 )
+from promotion.offer_periods import recorded_until
 from tenant.models import DeferredDispatch
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
@@ -50,6 +52,9 @@ from vat.models import Vat
 pytestmark = pytest.mark.django_db
 
 OPENED = datetime(2026, 3, 1, 10, 0, tzinfo=UTC)
+
+#: The migrations of a release that has the table.
+KEEPS_THE_ROWS = frozenset({("promotion", "0012_offer_period")})
 
 
 class Shop:
@@ -146,6 +151,19 @@ def shop():
     with patch("django.utils.timezone.now", side_effect=lambda: shop.now):
         shop.opens()
         yield shop
+
+
+@contextmanager
+def _the_release_before_serves() -> Generator[None]:
+    """It keeps no row, and its runs over every product say neither when they
+    began nor when they ended."""
+    with patch.multiple(
+        "promotion.offer_sync",
+        record_offer_periods=DEFAULT,
+        note_run_started=DEFAULT,
+        note_run_ended=DEFAULT,
+    ):
+        yield
 
 
 def _run() -> str:
@@ -397,7 +415,7 @@ def test_a_deploy_after_one_that_stopped_begins_the_rows_anew(shop):
     promotion = shop.code()
     shop.passes(days=10)
     _run()
-    with patch("promotion.offer_sync.record_offer_periods"):
+    with _the_release_before_serves():
         shop.passes(hours=1)
         promotion.is_active = False
         promotion.save()
@@ -410,29 +428,68 @@ def test_a_deploy_after_one_that_stopped_begins_the_rows_anew(shop):
     assert _rows() == [(promotion.pk, back, None)]
 
 
-@pytest.mark.parametrize(
-    "write",
-    [serving_migrations.write_record, serving_migrations.write_unconfirmed],
-)
-def test_once_a_release_that_keeps_the_rows_may_have_served_it_does_nothing(
-    shop, write
-):
+def test_once_a_release_that_keeps_the_rows_serves_it_does_nothing(shop):
     promotion = shop.code()
     DeferredDispatch.objects.all().delete()
     noted = _rows()
     shop.passes(days=10)
     promotion.name = "Another name"
     promotion.save()
-    write(connection, frozenset({("promotion", "0012_offer_period")}))
+    serving_migrations.write_record(connection, KEEPS_THE_ROWS)
 
     out = _run()
 
     assert out == (
-        "A release that keeps what promotions offered has served: nothing to "
+        "The release that serves keeps what promotions offered: nothing to "
         "start.\n"
     )
     assert _rows() == noted
     assert not DeferredDispatch.objects.exists()
+
+
+def test_a_deploy_after_a_rollout_that_stalled_begins_the_rows_anew(shop):
+    """Its hook passed, so it may serve, and its pods never came up: the
+    release before noted neither that this one went off nor that it is back."""
+    promotion = shop.code()
+    shop.passes(days=10)
+    _run()
+    serving_migrations.write_unconfirmed(connection, KEEPS_THE_ROWS)
+    with _the_release_before_serves():
+        shop.passes(days=1)
+        promotion.is_active = False
+        promotion.save()
+        back = shop.passes(days=5)
+        promotion.is_active = True
+        promotion.save()
+    shop.passes(days=1)
+
+    assert _run() == _dated(promotion, back)
+    assert _rows() == [(promotion.pk, back, None)]
+
+
+def test_a_run_from_before_the_rows_began_anew_replays_none_of_them(shop):
+    """Their dates can be later than the truth: this one was offered all
+    along, and a rename dates it after the one that is worth less."""
+    began = shop.now
+    promotion = shop.code()
+    ProductOfferSpell.objects.all().delete()
+    reevaluate_price_episodes()
+    with _the_release_before_serves():
+        shop.passes(days=1)
+        shop.code(benefit_value=Decimal(10))
+        shop.passes(days=1)
+        promotion.name = "Another name"
+        promotion.save()
+    shop.passes(days=1)
+    _run()
+    shop.passes(minutes=15)
+
+    reevaluate_price_episodes()
+
+    assert [
+        (row.price.amount, row.valid_from, row.valid_to)
+        for row in ProductOfferSpell.objects.order_by("valid_from")
+    ] == [(Decimal("9.92"), began, None)]
 
 
 def test_the_release_before_does_not_count_as_one(shop):
@@ -446,12 +503,28 @@ def test_the_release_before_does_not_count_as_one(shop):
     assert _run() == _dated(promotion, began)
 
 
+def test_a_run_under_way_as_the_rows_begin_anew_does_not_count(shop):
+    """It ends after them and began before."""
+    slices = []
+    with patch.object(
+        offer_sync,
+        "_queue_slice",
+        lambda token, marks, *, after: slices.append((token, marks, after)),
+    ):
+        offer_sync.request_catalogue_run()
+    shop.passes(minutes=1)
+    _run()
+
+    [(token, marks, after)] = slices
+    offer_sync.record_catalogue_slice(token, marks, after)
+
+    assert recorded_until() is None
+
+
 def test_a_date_works_out_no_price_of_the_past(shop):
     """What everybody paid then is the price records' to say."""
     shop.code()
     shop.passes(days=10)
-    # No run of a release that keeps the rows has been over the products.
-    SweepCursor.objects.all().delete()
     ProductOfferSpell.objects.all().delete()
     _run()
     shop.passes(minutes=15)

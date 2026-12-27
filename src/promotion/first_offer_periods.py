@@ -40,7 +40,7 @@ from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.enum import PromotionTrigger
 from promotion.models import OfferPeriod, Promotion, PromotionCode
-from promotion.offer_periods import record_offer_periods
+from promotion.offer_periods import forget_runs, record_offer_periods
 from tenant.membership import bound_tenant
 from tenant.migration_helpers import AFTER_THE_DEPLOY
 from tenant.models import DeferredDispatch
@@ -68,21 +68,29 @@ class FirstPeriods:
 
 
 def rows_are_kept() -> bool:
-    """Whether a release that keeps the rows serves, or may have: its deploy
-    got to the end of the PreSync hook (``core.db.serving_migrations``).
+    """Whether the release that serves, as its PostSync hook recorded it
+    (``core.db.serving_migrations``), keeps the rows.
+
+    One that only may serve does not count: when its pods never came up the
+    release before went on and kept none, and a row left alone would say that
+    an offer ran on through a break. Begun anew, a row is never too early.
 
     Asked of ``public``, which has a record of every migration. A store made
     since has none of its own yet, and its rows are right from the first."""
     with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
-        record, markers = read_serving(db.connection)
-    return any(_KEEPS_THE_ROWS in keys for keys in (record or (), *markers))
+        record, _markers = read_serving(db.connection)
+    return record is not None and _KEEPS_THE_ROWS in record
 
 
 @transaction.atomic
 def start_offer_periods() -> FirstPeriods:
     """Begin the rows of the store anew. Those there are from a deploy that
-    stopped after this step, and nobody has kept them since."""
+    stopped, or was rolled back, and nobody has kept them since.
+
+    A row can begin later than its offer did, so nothing is replayed with them
+    before a run over every product has ended."""
     OfferPeriod.objects.all().delete()
+    forget_runs()
     record_offer_periods()
     # The dates are read after the rows: a promotion changed in between has a
     # later one than its row.

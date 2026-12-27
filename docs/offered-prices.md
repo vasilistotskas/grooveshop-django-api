@@ -261,14 +261,20 @@ What it misses:
 - rows changed by hand in the database, until the next run;
 - an offer that ended before the VAT rate changed, or before the product's category was
   deleted, and had no run or save in between;
-- after a release that served and was rolled back, when an offer ended meanwhile: its
-  row ends with the next deploy.
+- the end of an offer on a category that is deleted. It ends with the category, but the
+  product is no longer in it when the run comes, so its price is recorded until that run,
+  seconds later unless the workers are down. The record is then too low for that time,
+  never too high, so it can only lower a later earlier price;
+- after a release that served and was rolled back, what began and ended between two runs
+  while the release before served: that one keeps no row. The next deploy that keeps them
+  begins them all anew ("The first rows").
 
 **How long the rows are kept.** The replay reads what ended after the records of every
 product were last complete, and the rows of a promotion that is offered now say since when
-its terms run. At the end of a run over every product the others go
-(`offer_periods.py: forget_unread_periods`): nothing reads them, and the legal record is
-the two of the product.
+its terms run: the open one these terms, the ones before it the offer without a break,
+on whatever terms, which the earlier price beside it is measured from (#1366). At the end
+of a run over every product the others go (`offer_periods.py: forget_unread_periods`):
+nothing reads them, and the legal record is the two of the product.
 
 **What it costs** (1.2 million products, one core of a development PC, 27 December
 2026). A run where no offer moved takes 0.16 ms a product, so 3 minutes for them all.
@@ -300,10 +306,15 @@ for each promotion, with its date or the reason there is none:
 A later date than the true one is the safe side: a save that moved no price dates a
 promotion too.
 
-**A deploy can stop after the step.** The release before goes on and keeps no row, so
-the next deploy begins them all anew. Once a release that keeps them has served, or may
-have (the record and the markers of `core.db.serving_migrations` in `public`), the step
-changes nothing.
+**The release may not serve after the step.** A later step can stop the deploy, its pods
+may never come up, or it is rolled back. The release before goes on and keeps no row, so
+the next deploy begins them all anew, until the release that serves is one that keeps
+them (what its PostSync hook recorded in `public`, `core.db.serving_migrations`): then the
+step changes nothing. One that served and was never confirmed counts as one that did not:
+a row begun anew is never too early, and only what had ended and waited for a run is lost.
+
+A row begun anew can be later than its offer. So the step also forgets when the last run
+over every product ended, and nothing is replayed until the next one has.
 
 **What is changed while the pods roll** is noted by the first change or run after them. So
 the step leaves each store a run over every product, due 15 minutes later

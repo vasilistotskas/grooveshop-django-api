@@ -8,7 +8,7 @@ What putting its sale back does, case by case, is
 from __future__ import annotations
 
 from contextlib import contextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from io import StringIO
 
 import pytest
@@ -20,6 +20,9 @@ from django.utils.translation import gettext
 from djmoney.money import Money
 
 from core.utils.i18n import store_language
+from emails.models import EmailLog
+from emails.optout import address_hash
+from emails.status import Status
 from notification.models.notification import Notification
 from order.communications.email_claim import SENT
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -267,9 +270,6 @@ def collected_after_it_expired(
                     Order.objects.get(pk=parcel.order.pk), RETURNED
                 )
             _was_late_and_then_delivered(parcel, "expired")
-            assert SENT is Order.objects.get(pk=parcel.order.pk).metadata.get(
-                status_update_reservation_key(parcel.order.pk, RETURNED)
-            )
             mail.outbox.clear()
             Notification.objects.all().delete()
             yield parcel
@@ -282,11 +282,7 @@ class TestTheWholeWayOfAnOrderWithGoods:
     @staticmethod
     def _told(parcel: Parcel) -> None:
         """Staff read that the customer believes it was returned."""
-        told = OrderHistory.objects.get(
-            order=parcel.order,
-            change_type="STATUS",
-            new_value__status=RETURNED,
-        ).created_at
+        told = EmailLog.objects.get(type_key="order.returned").sent_at
         with translation.override(store_language()):
             said = gettext(
                 "On %(date)s the customer was told that the order was "
@@ -362,36 +358,75 @@ class TestTheWholeWayOfAnOrderWithGoods:
                 new_value__note__icontains=str(kept_goods.left_to_do(order)),
             ).exists()
 
-    @pytest.mark.parametrize("why", ["email not sent", "kept from them"])
+    @pytest.mark.parametrize(
+        "what",
+        [
+            {"status": Status.BOUNCED},
+            {"status": Status.FAILED},
+            {"status": Status.SKIPPED_NO_RECIPIENT, "sent_at": None},
+            {"status": Status.SKIPPED_SUPPRESSED, "sent_at": None},
+            {"type_key": "order.shipped"},
+            {"recipient_hash": address_hash("other@example.com")},
+        ],
+        ids=[
+            "bounced",
+            "failed",
+            "no address",
+            "suppressed",
+            "another email",
+            "another customer",
+        ],
+    )
     def test_not_of_a_customer_who_was_not_told(
-        self,
-        collected_after_it_expired,
-        django_capture_on_commit_callbacks,
-        why,
+        self, collected_after_it_expired, what
     ):
+        """The order's mark is the same in all of them: it says no more than
+        that nothing is left to send."""
         with collected_after_it_expired(mydata=False) as parcel:
-            order = Order.objects.get(pk=parcel.order.pk)
-            if why == "email not sent":
-                order.metadata.pop(
-                    status_update_reservation_key(order.pk, RETURNED)
-                )
-                order.save(update_fields=["metadata"])
-            else:
-                OrderLifecycleService.suppress_customer_status_notifications(
-                    order, RETURNED
-                )
+            assert SENT is Order.objects.get(pk=parcel.order.pk).metadata.get(
+                status_update_reservation_key(parcel.order.pk, RETURNED)
+            )
+            EmailLog.objects.filter(type_key="order.returned").update(**what)
             said = _run("--apply")
 
         assert not [line for line in said if "tell them" in line]
         with translation.override(store_language()):
             assert not OrderHistory.objects.filter(
-                order=order,
+                order=parcel.order,
                 new_value__note__icontains=gettext(
                     "On %(date)s the customer was told that the order was "
                     "returned, and nobody has told them otherwise. You may "
                     "want to write to them."
                 ).split("%(date)s")[1],
             ).exists()
+
+    def test_the_first_email_of_this_order_gives_the_day(
+        self, collected_after_it_expired
+    ):
+        """As for one told before the repair's release: delivered, and sent
+        again days later. An order whose number starts with this one's is
+        another's."""
+        with collected_after_it_expired(mydata=False) as parcel:
+            log = EmailLog.objects.get(type_key="order.returned")
+            subject = log.subject
+            days = {
+                subject: 3,
+                subject.replace(
+                    f"#{parcel.order.pk}", f"#{parcel.order.pk}7"
+                ): 9,
+            }
+            for text, ago in days.items():
+                EmailLog.objects.create(
+                    type_key=log.type_key,
+                    recipient_hash=log.recipient_hash,
+                    status=Status.DELIVERED,
+                    subject=text,
+                    sent_at=timezone.now() - timedelta(days=ago),
+                )
+            [told] = [line for line in _run() if "tell them" in line]
+
+        first = timezone.localdate(timezone.now() - timedelta(days=3))
+        assert told.strip().startswith(f"tell them: on {first:%Y-%m-%d} the")
 
 
 @pytest.mark.parametrize(
@@ -559,8 +594,13 @@ class TestLeftAlone:
                 "it was paid before it was returned, and its parcel was "
                 f"delivered. Since then {units} and {money} went back to the "
                 "customer. Find out from the customer whether they have the "
-                "goods, and refund or restock the rest on the order's page, "
-                "or leave it"
+                "goods. "
+            ) + (
+                "If they do, they have the payment as well: ask for the goods "
+                "or the payment"
+                if given_back == "20.00"
+                else "Refund or restock the rest on the order's page, or leave "
+                "it"
             )
 
         for _again in range(2):

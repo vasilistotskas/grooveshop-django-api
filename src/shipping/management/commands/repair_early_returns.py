@@ -41,13 +41,15 @@ from djmoney.money import Money
 
 from core.management.tenant_mixin import TenantCommandMixin
 from core.utils.i18n import store_language
-from order.communications import due
-from order.communications.email_claim import SENT
-from order.enum.status import OrderStatus
+from emails.models import EmailLog
+from emails.optout import address_hash
+from emails.status import Status
+from order.emails.context import STATUS_EMAIL_KEYS
+from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import Document
 from order.models.history import OrderHistory
-from order.models.order import Order, status_update_reservation_key
+from order.models.order import Order
 from order.payments.offline_settlement import (
     CashSettlement,
     CollectedCash,
@@ -133,29 +135,35 @@ def _paid_before_its_return(order: Order) -> str:
         if given_back
         else "no money went back to the customer",
     ]
+    what_to_do = (
+        "If they do, they have the payment as well: ask for the goods or the "
+        "payment"
+        if PaymentLedger.refund_status(order) == PaymentStatus.REFUNDED
+        else "Refund or restock the rest on the order's page, or leave it"
+    )
     return (
         "it was paid before it was returned, and its parcel was delivered. "
         f"Since then {' and '.join(facts)}. Find out from the customer whether "
-        "they have the goods, and refund or restock the rest on the order's "
-        "page, or leave it"
+        f"they have the goods. {what_to_do}"
     )
 
 
 def _told_at(order: Order) -> datetime | None:
-    """When the customer of the returned *order* was told that it is;
-    ``None`` when they were not: the email did not go out (its mark), or the
-    status was kept from them (``due.told_status``)."""
-    mark = status_update_reservation_key(order.pk, OrderStatus.RETURNED)
-    if (order.metadata or {}).get(mark) is not SENT or (
-        due.told_status(order) != OrderStatus.RETURNED
-    ):
-        return None
+    """When the customer was first told that *order* was returned, by the log of
+    the emails: the row of one that reached the provider, and did not come
+    back. ``None`` when there is none. The order's mark does not say it: it is
+    kept as well when the email was skipped. A row names no order, so it is
+    found by its type, the address and the number in its subject."""
     return (
-        OrderHistory.objects.for_order(order)
-        .status_changes()
-        .filter(new_value__status=OrderStatus.RETURNED)
-        .order_by("-pk")
-        .values_list("created_at", flat=True)
+        EmailLog.objects.filter(
+            type_key=STATUS_EMAIL_KEYS[OrderStatus.RETURNED],
+            status__in=(Status.SENT, Status.DELIVERED, Status.COMPLAINED),
+            recipient_hash=address_hash(order.email),
+            subject__regex=rf"#{order.pk}(\D|$)",
+            is_test=False,
+        )
+        .order_by("sent_at")
+        .values_list("sent_at", flat=True)
         .first()
     )
 

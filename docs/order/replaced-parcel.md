@@ -89,14 +89,16 @@ are what that step makes them. The dry run says each of these for each order;
     wrong, and nothing changes that one. It is not refunded for it, and the points it
     would have earned are given by hand. When staff restocked units or gave money back
     since, the line names both: staff find out from the customer whether they have the
-    goods, and finish what is left.
+    goods, and finish what is left. One who has them and was refunded in full has the
+    payment too: staff ask for the goods or the payment.
   - The step refuses it ([R1 to R9](kept-goods.md): cash that was paid back, a return
     receipt in force), it follows another parcel by now, or the ledger has the cash for
     another order.
 - **The customer still believes the order was returned.** They were told so when it
   closed, and the repair emails nothing but a new receipt. The order's note gives the
   day and says that nobody has told them otherwise: the store may want to write to
-  them. An order whose customer got no such email has no such sentence.
+  them. The log of the emails says it (`EmailLog`): an order whose email was skipped,
+  failed or bounced has no such sentence.
 - **Run it before `book_collected_cash`**, which would book the same cash as owed
   back and ask staff to refund it. Run after it, it does the same.
 - An order that fails is left as it was, reported at the end, and keeps no other

@@ -71,8 +71,9 @@ oasdiff's defaults.
 
 The files of a release come from GitHub's file server, each once a run. One it
 fails to serve is asked for again after 5, 15, 30 and 60 seconds (one list for
-the whole run, inside the deploy gate's deadline of five minutes); after that
-the check fails as unanswered. A file the release does not have (404) is never
+the whole run: the waits fit in the deploy gate's deadline of five minutes,
+which also ends a run that a silent server holds up); after that the check
+fails as unanswered. A file the release does not have (404) is never
 asked for again in the hope that it comes.
 
 ## Moving the oasdiff pin

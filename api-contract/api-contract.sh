@@ -96,7 +96,7 @@ ALLAUTH_REQUIRED=$(tr -d ' \r\n' < "$RULES_DIR/allauth-required.txt")
 LIVE_FILE=${LIVE_FILE:-}
 WORK_DIR=${TMPDIR:-/tmp}
 # The pauses, in seconds, before a failed fetch is tried again. One list for
-# the whole run, so that it ends within the deploy gate's deadline however
+# the whole run, so that the waits fit in the deploy gate's deadline however
 # many files it reads: GitHub's file server answered 503 for more than ten
 # seconds at a time on 2026-12-27.
 FETCH_PAUSES=${FETCH_PAUSES:-5 15 30 60}

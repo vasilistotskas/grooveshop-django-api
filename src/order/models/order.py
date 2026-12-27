@@ -1011,6 +1011,8 @@ class Order(
                 self.updated_at = timezone.now()
         # What this save writes: a change that stays in memory is no change of
         # the row, and is told by the save that writes it.
+        if kwargs.get("update_fields") is not None:
+            kwargs["update_fields"] = set(kwargs["update_fields"])
         written = self.tracked_in(kwargs.get("update_fields"))
         status_changed = bool(
             self.pk
@@ -1088,9 +1090,8 @@ class Order(
         # update_fields=["status"] would otherwise drop that write while
         # ``_original_status`` below still consumed the transition, and
         # ``pay_way_key`` the same again.
-        update_fields = kwargs.get("update_fields")
-        if update_fields is not None:
-            fields = set(update_fields)
+        fields = kwargs.get("update_fields")
+        if fields is not None:
             fields.add("updated_at")
             if status_changed:
                 fields.add("status_updated_at")
@@ -1100,7 +1101,6 @@ class Order(
                 fields |= {"payment_status", "closed_unpaid_at"}
             if pay_way_key_changed:
                 fields.add("pay_way_key")
-            kwargs["update_fields"] = fields
 
         super().save(*args, **kwargs)
         self._note_stored(self.tracked_in(kwargs.get("update_fields")))

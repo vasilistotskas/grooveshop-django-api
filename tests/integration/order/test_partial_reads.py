@@ -124,6 +124,26 @@ def test_completing_an_order_read_before_its_delivery_tells_only_that(
     assert transitions == [(OrderStatus.DELIVERED, OrderStatus.COMPLETED)]
 
 
+def test_a_return_keeps_a_payment_that_came_since_the_order_was_read():
+    order = OrderFactory(
+        num_order_items=0,
+        status=OrderStatus.SHIPPED,
+        payment_status=PaymentStatus.PENDING,
+    )
+    read_before = Order.objects.get(pk=order.pk)
+    order.payment_status = PaymentStatus.COMPLETED
+    order.save()
+
+    OrderLifecycleService.update_order_status(read_before, OrderStatus.RETURNED)
+
+    order.refresh_from_db()
+    assert (order.status, order.payment_status, order.closed_unpaid_at) == (
+        OrderStatus.RETURNED,
+        PaymentStatus.COMPLETED,
+        None,
+    )
+
+
 def test_a_status_the_row_has_already_is_not_announced(stale, transitions):
     transitions.clear()
 
@@ -213,6 +233,17 @@ def test_a_partial_order_saved_whole_says_when(order):
 
     order.refresh_from_db()
     assert order.updated_at > long_ago + timedelta(days=2)
+
+
+def test_the_columns_to_write_may_be_named_by_anything_that_yields_them(
+    order, transitions
+):
+    order.status = OrderStatus.PROCESSING
+    order.save(update_fields=(name for name in ["status"]))
+
+    order.refresh_from_db()
+    assert order.status == OrderStatus.PROCESSING
+    assert transitions == [(OrderStatus.PENDING, OrderStatus.PROCESSING)]
 
 
 @pytest.mark.parametrize("read_first", [True, False])

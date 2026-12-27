@@ -673,9 +673,10 @@ class TestALineIsSavedInTheOrderOfTheOtherWriters:
     @pytest.mark.parametrize("moved", [False, True])
     def test_its_carts_are_locked_before_it(self, moved):
         first, second = (
-            CartFactory(num_cart_items=0),
-            CartFactory(num_cart_items=0),
+            CartFactory(user=UserAccountFactory(), num_cart_items=0),
+            CartFactory(user=UserAccountFactory(), num_cart_items=0),
         )
+        assert first != second
         line = CartItemFactory(cart=second, product=ProductFactory(stock=9))
         client = Client()
         client.force_login(

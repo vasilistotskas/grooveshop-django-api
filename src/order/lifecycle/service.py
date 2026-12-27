@@ -105,9 +105,12 @@ class OrderLifecycleService:
         # caller's stale snapshot (G0285). Read into the caller's object, so
         # callers that read ``order`` after this (rather than the returned
         # instance) stay consistent, and through ``refresh_from_db``: a
-        # status set by hand would be announced as this order's change.
+        # status set by hand would be announced as this order's change. The
+        # payment's state too: a return closes an unpaid order
+        # (``Order.settle_unpaid_payment``), and the money may just have come.
         order.refresh_from_db(
-            fields=["status"], from_queryset=Order.objects.select_for_update()
+            fields=["status", "payment_status"],
+            from_queryset=Order.objects.select_for_update(),
         )
 
         if order.status == new_status:

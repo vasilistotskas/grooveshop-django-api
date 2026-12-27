@@ -32,7 +32,7 @@ from core.api.action_config import (
 )
 from core.api.permissions import StoreStaffModelPermissions
 from core.api.serializers import ErrorResponseSerializer
-from core.api.views import BaseModelViewSet
+from core.api.views import BaseCategoryViewSet
 from core.utils.views import cache_methods
 from tenant.permissions import IsBlogEnabled
 
@@ -130,7 +130,7 @@ serializers_config: SerializersConfig = {
     settings.DEFAULT_CACHE_TTL,
     methods=["list", "retrieve", "posts", "tree", "ancestors", "descendants"],
 )
-class BlogCategoryViewSet(BaseModelViewSet):
+class BlogCategoryViewSet(BaseCategoryViewSet):
     staff_actions = frozenset(
         {
             "list",

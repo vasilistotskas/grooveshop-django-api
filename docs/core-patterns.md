@@ -7,6 +7,7 @@ Reference for the shared abstract models, base viewsets, managers, filters, pagi
 - `UUIDModel` — UUID4 field for external/guest access
 - `SeoTranslationModel` — `seo_title`, `seo_description`, `seo_keywords`, for a model's parler **translations** model (never the shared row): inherit it on an explicit `TranslatedFieldsModel`, or spread `**SeoTranslationModel.translated_fields()` into `TranslatedFields(...)`. The fields are NOT NULL with `default=""` and `db_default=""`, so they can join a table that already exists while the release still serving inserts without them (`docs/migrations.md`)
 - `SortableModel` — `sort_order` with atomic `move_up()`/`move_down()` using `select_for_update()`
+- `SortableCategory` — product and blog categories lock and reload the row before reordering siblings on delete. If a parent deletion already removed it, the instance returns `(0, {})`. The API answers 404 and the admin shows its missing-object warning without logging a second deletion.
 - `PublishableModel` — `is_published`/`published_at` with `PublishableManager.published()` queryset
 - `MetaDataModel` — `metadata`/`private_metadata` JSONFields with GinIndex
 - `SoftDeleteModel` — `is_deleted`/`deleted_at` with `SoftDeleteManager` (`.all_with_deleted()` and `.deleted_only()` on the manager, `.restore()` and `.hard_delete()` on its querysets); the queryset and manager behaviour is `core.mixins.soft_delete` (`SoftDeleteQuerySetMixin`, `SoftDeleteManagerMixin`), so a bulk `queryset.delete()` soft-deletes as `instance.delete()` does and only `hard_delete()` removes rows

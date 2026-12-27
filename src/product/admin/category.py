@@ -8,7 +8,7 @@ from unfold.contrib.filters.admin import (
 from unfold.decorators import display
 
 from admin.base import (
-    BaseTranslatableAdmin,
+    BaseCategoryAdmin,
 )
 from admin.displays import (
     format_dt,
@@ -31,7 +31,7 @@ class ProductCategoryImageInline(TabularInline):
 
 
 @admin.register(ProductCategory)
-class ProductCategoryAdmin(BaseTranslatableAdmin):
+class ProductCategoryAdmin(BaseCategoryAdmin):
     ordering_field = "sort_order"
     hide_ordering_field = True
     # ``Count()`` annotations below strip the model's default

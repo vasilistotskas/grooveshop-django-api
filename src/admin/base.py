@@ -16,10 +16,12 @@ Example:
 
 from __future__ import annotations
 
+from django.contrib import messages
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.forms import MultiWidget
+from django.shortcuts import redirect
 from djmoney.models.fields import MoneyField
 from parler.admin import (
     TranslatableAdmin,
@@ -367,6 +369,26 @@ class BaseTranslatableAdmin(TranslatableAdminMixin, BaseModelAdmin):
     class instead of hand-mixing the two bases (the codebase previously
     carried three different orderings).
     """
+
+
+class _CategoryGone(Exception):
+    """Roll back the admin log entry Django wrote before delete_model."""
+
+
+class BaseCategoryAdmin(BaseTranslatableAdmin):
+    def delete_model(self, request, obj):
+        deleted, _ = obj.delete()
+        if not deleted:
+            raise _CategoryGone
+
+    def delete_view(self, request, object_id, extra_context=None):
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except _CategoryGone:
+            self.message_user(
+                request, self.model.already_deleted_message, messages.WARNING
+            )
+            return redirect("admin:index")
 
 
 class TranslatableRowForm(TranslatableModelForm):

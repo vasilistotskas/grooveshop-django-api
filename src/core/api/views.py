@@ -12,6 +12,7 @@ from rest_framework import serializers, status
 from rest_framework.decorators import (
     action,
 )
+from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView
 from rest_framework.metadata import SimpleMetadata
 from rest_framework.response import Response
@@ -537,3 +538,10 @@ class BaseModelViewSet(
         meta = Metadata()
         data = meta.determine_metadata(request, self)
         return Response(data)
+
+
+class BaseCategoryViewSet(BaseModelViewSet):
+    def perform_destroy(self, instance):
+        deleted, _ = instance.delete()
+        if not deleted:
+            raise NotFound(instance.already_deleted_message)

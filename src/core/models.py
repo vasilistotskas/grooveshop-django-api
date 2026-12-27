@@ -272,6 +272,29 @@ class SortableModel(models.Model):
         return super().delete(*args, **kwargs)
 
 
+class SortableCategory(SortableModel):
+    """A parent delete cascades to its children without calling delete()."""
+
+    already_deleted_message = _("This category has already been deleted.")
+
+    class Meta(SortableModel.Meta):
+        abstract = True
+
+    @transaction.atomic
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        # A cascade may have removed this row since the request read it.
+        # Lock it before SortableModel looks up the parent or renumbers
+        # siblings, and use the current parent and position if it moved.
+        if self.pk is not None:
+            try:
+                self.refresh_from_db(
+                    from_queryset=type(self)._base_manager.select_for_update()
+                )
+            except type(self).DoesNotExist:
+                return 0, {}
+        return super().delete(*args, **kwargs)
+
+
 class TimeStampMixinModel(models.Model):
     """
     Abstract model that adds created_at and updated_at timestamps.

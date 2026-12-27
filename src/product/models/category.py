@@ -9,7 +9,7 @@ from parler.models import TranslatableModel, TranslatedFields
 from core.fields.rich_text import RichTextField
 from core.models import (
     SeoTranslationModel,
-    SortableModel,
+    SortableCategory,
     TimeStampMixinModel,
     UUIDModel,
 )
@@ -20,7 +20,7 @@ from product.models.category_image import ProductCategoryImage
 
 class ProductCategory(
     TranslatableModel,
-    SortableModel,
+    SortableCategory,
     MPTTModel,
     UUIDModel,
     TimeStampMixinModel,
@@ -60,7 +60,7 @@ class ProductCategory(
         ordering = ["sort_order"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
-            *SortableModel.Meta.indexes,
+            *SortableCategory.Meta.indexes,
             BTreeIndex(fields=["slug"], name="product_category_slug_ix"),
             BTreeIndex(fields=["parent"], name="product_category_parent_ix"),
         ]

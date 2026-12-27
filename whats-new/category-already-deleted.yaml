@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: staff
+feature: null
+el:
+  title: Όταν μια κατηγορία έχει ήδη διαγραφεί
+  body: Αν κάποιος διαγράψει μια κατηγορία ενώ διαγράφετε μια υποκατηγορία της, η διαχείριση σας ενημερώνει ότι η υποκατηγορία δεν υπάρχει πια. Αυτό ισχύει για τις κατηγορίες προϊόντων και τις κατηγορίες του Blog.
+en:
+  title: When a category has already been deleted
+  body: If someone deletes a category while you’re deleting one of its subcategories, the admin tells you the subcategory is already gone. This applies to both product and blog categories.

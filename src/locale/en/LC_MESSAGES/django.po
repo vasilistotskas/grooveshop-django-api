@@ -22713,6 +22713,9 @@ msgstr "This cannot be emptied."
 msgid "This cannot be published and is left out: %(markup)s."
 msgstr "This cannot be published and is left out: %(markup)s."
 
+msgid "This category has already been deleted."
+msgstr "This category has already been deleted."
+
 msgid "This change was already made."
 msgstr "This change was already made."
 

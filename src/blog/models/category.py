@@ -13,7 +13,7 @@ from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.rich_text import RichTextField
 from core.models import (
     SeoTranslationModel,
-    SortableModel,
+    SortableCategory,
     TimeStampMixinModel,
     UUIDModel,
 )
@@ -27,7 +27,7 @@ class BlogCategory(
     ImageSizeModelMixin,
     TranslatableModel,
     TimeStampMixinModel,
-    SortableModel,
+    SortableCategory,
     UUIDModel,
     MPTTModel,
 ):
@@ -108,7 +108,7 @@ class BlogCategory(
         ordering = ["sort_order"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
-            *SortableModel.Meta.indexes,
+            *SortableCategory.Meta.indexes,
             BTreeIndex(fields=["slug"], name="blog_category_slug_ix"),
             BTreeIndex(fields=["parent"], name="blog_category_parent_ix"),
         ]

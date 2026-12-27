@@ -177,8 +177,9 @@ def seed_categories() -> dict[str, int]:
                 )
                 bump(report, "retired")
         else:
-            category.delete()
-            bump(report, "removed")
+            deleted, _ = category.delete()
+            if deleted:
+                bump(report, "removed")
 
     return report
 

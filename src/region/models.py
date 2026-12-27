@@ -10,6 +10,8 @@ from region.managers import RegionManager
 
 
 class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
+    ordering_scope = ("country",)
+
     alpha = models.CharField(
         _("Region Code"), max_length=10, primary_key=True, unique=True
     )

@@ -1,4 +1,4 @@
-"""A row whose deletion takes sortable rows along is held first.
+"""A row that others are ordered within is held before it is deleted.
 
 Its deletion removes them without their ``delete()``, in whatever order the
 database finds them, while the deletion of one of them writes its siblings.
@@ -24,7 +24,7 @@ def connect_parents_of_sortable_rows() -> None:
         parent
         for model in apps.get_models()
         if issubclass(model, SortableModel)
-        for parent in model.goes_with()
+        for parent, _column in model.ordered_within()
     }
     for parent in parents:
         pre_delete.connect(

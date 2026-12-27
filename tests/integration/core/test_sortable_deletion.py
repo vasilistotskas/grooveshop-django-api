@@ -12,11 +12,18 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
+from admin.base import AlreadyGone
+from admin.platform_site import platform_admin_site
 from blog.factories.category import BlogCategoryFactory
+from core.models import keeping_order
+from country.factories import CountryFactory
 from product.factories.attribute import AttributeFactory
 from product.factories.attribute_value import AttributeValueFactory
 from product.factories.category import ProductCategoryFactory
 from product.models.attribute_value import AttributeValue
+from region.admin import RegionAdmin
+from region.factories import RegionFactory
+from region.models import Region
 from tag.factories.tag import TagFactory
 from tag.models.tag import Tag
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
@@ -174,23 +181,59 @@ class TestManyFromTheList:
         if "level" in {each.name for each in model._meta.concrete_fields}:
             assert_tree_is_whole(model)
 
-    @pytest.mark.parametrize("extra", [0, 6])
-    def test_the_queries_do_not_grow_with_the_rows(self, extra):
-        rows = [TagFactory() for _ in range(3 + extra)]
-        going = Tag.objects.filter(pk__in=pks(rows[1:]))
+    def test_one_statement_closes_the_gaps_of_many(self):
+        def statements(count: int) -> list[str]:
+            rows = [TagFactory() for _ in range(count + 1)]
+            with CaptureQueriesContext(connection) as queries:
+                with keeping_order(
+                    Tag.objects.filter(pk__in=pks(rows[1:]))
+                ) as going:
+                    going.delete()
+            return [query["sql"].split()[0] for query in queries]
 
-        with CaptureQueriesContext(
-            connection,
-        ) as queries:
-            Tag.delete_rows(going)
+        few, many = statements(2), statements(8)
 
-        moves = [q for q in queries if q["sql"].startswith("UPDATE")]
-        assert len(moves) == 1
-        assert len(queries) == self.queries_of_two()
+        assert many == few
+        assert few.count("UPDATE") == 1
 
-    @staticmethod
-    def queries_of_two() -> int:
-        rows = [TagFactory() for _ in range(2)]
-        with CaptureQueriesContext(connection) as queries:
-            Tag.delete_rows(Tag.objects.filter(pk__in=pks(rows)))
-        return len(queries)
+
+class TestARegion:
+    """A region has its place within its country. The platform deletes it past
+    its own ``delete()`` (``tenant.deletion``)."""
+
+    @pytest.fixture
+    def regions(self) -> list[list[Region]]:
+        return [
+            [RegionFactory(country=country) for _ in range(4)]
+            for country in [CountryFactory(num_regions=0) for _ in range(2)]
+        ]
+
+    def test_a_new_one_comes_last_in_its_country(self, regions):
+        assert [positions(each) for each in regions] == [[0, 1, 2, 3]] * 2
+
+    @pytest.mark.parametrize("by_itself", [True, False])
+    def test_only_its_country_moves_up(self, regions, by_itself):
+        here, there = regions
+        admin = RegionAdmin(Region, platform_admin_site)
+
+        if by_itself:
+            admin.delete_model(None, there[1])
+        else:
+            admin.delete_queryset(
+                None, Region.objects.filter(pk__in=pks(there[1:3]))
+            )
+
+        assert positions(here) == [0, 1, 2, 3]
+        assert positions(there) == (
+            [0, None, 1, 2] if by_itself else [0, None, None, 1]
+        )
+
+    def test_one_that_is_gone(self, regions):
+        admin = RegionAdmin(Region, platform_admin_site)
+        older_page = Region.objects.get(pk=regions[0][1].pk)
+        admin.delete_model(None, regions[0][1])
+
+        with pytest.raises(AlreadyGone):
+            admin.delete_model(None, older_page)
+
+        assert positions(regions[0]) == [0, None, 1, 2]

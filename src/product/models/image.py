@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from django.contrib.postgres.indexes import BTreeIndex
-from django.db import models
+from django.db import models, transaction
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -127,12 +127,15 @@ class ProductImage(
 
     def save(self, *args, **kwargs):
         self._forget_another_source()
-        if self.is_main and self.product_id:
-            ProductImage.objects.filter(
-                product_id=self.product_id, is_main=True
-            ).exclude(pk=self.pk).update(is_main=False)
+        with transaction.atomic():
+            if self.is_main and self.product_id:
+                # Before the first of the others is written.
+                self.hold_ordering()
+                ProductImage.objects.filter(
+                    product_id=self.product_id, is_main=True
+                ).exclude(pk=self.pk).update(is_main=False)
 
-        super().save(*args, **kwargs)
+            super().save(*args, **kwargs)
 
     @property
     def main_image_path(self) -> str:

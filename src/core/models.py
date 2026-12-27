@@ -3,10 +3,9 @@ from __future__ import annotations
 import uuid
 import zlib
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Generator, Mapping
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
-from functools import reduce
-from operator import or_
 from typing import Any, ClassVar, Self
 
 from django.contrib.postgres.fields import ArrayField
@@ -131,13 +130,16 @@ class SortableModel(models.Model):
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """
-        Save the model instance, automatically assigning sort_order for new instances.
+        Save the row; a new one goes last in its ordering.
 
-        Concurrent appends are serialised; see ``lock_ordering``.
+        One that comes with a key and a place of its own keeps them, as a
+        seeded country does. A key alone says nothing: whoever adds a region
+        types its key.
         """
-        if self.pk is None:
+        has_its_place = self.pk is not None and self.sort_order is not None
+        if self._state.adding and not has_its_place:
             with transaction.atomic():
-                self.lock_ordering()
+                self.hold_ordering()
                 existing_max = self.get_max_sort_order(
                     self.get_ordering_queryset()
                 )
@@ -186,21 +188,43 @@ class SortableModel(models.Model):
             )
 
     @classmethod
-    def goes_with(cls) -> dict[type[models.Model], list[str]]:
-        """The models whose deletion takes rows of this one along, each with
-        the columns that point at it. Not the model itself: a category's
-        children are of the ordering it holds."""
-        found: defaultdict[type[models.Model], list[str]] = defaultdict(list)
-        for field in cls._meta.concrete_fields:
-            if not isinstance(field, models.ForeignKey):
-                continue
-            parent = field.remote_field.model
-            if (
-                field.remote_field.on_delete is models.CASCADE
-                and parent is not cls
-            ):
-                found[parent].append(field.attname)
-        return found
+    def ordered_within(cls) -> list[tuple[type[models.Model], str]]:
+        """The models whose rows each have an ordering of this one's, such as
+        a photo's product, with the column that points at them. Not the model
+        itself: a category's children are of the ordering it holds.
+
+        Nor what else a row points at. A product relation goes with its other
+        product too, but is not ordered within it, and whoever holds one
+        product may ask for a second only in the order of their keys
+        (``StockManager.lock_products``)."""
+        return [
+            (field.remote_field.model, field.attname)
+            for field in cls._meta.concrete_fields
+            if field.name in cls.ordering_scope
+            and isinstance(field, models.ForeignKey)
+            and field.remote_field.model is not cls
+        ]
+
+    @classmethod
+    def _hold(cls, parents: Mapping[str, Any]) -> None:
+        """Lock the rows an ordering is within, whose keys *parents* gives by
+        column, then the ordering (``lock_ordering_before``)."""
+        for model, column in cls.ordered_within():
+            these = model._base_manager.filter(pk__in=parents[column])
+            lock_ordering_before(these)
+            # ``no_key``: a row that only points at one does not wait.
+            list(
+                these.select_for_update(no_key=True)
+                .order_by("pk")
+                .values_list("pk", flat=True)
+            )
+        cls.lock_ordering()
+
+    def hold_ordering(self) -> None:
+        """``lock_ordering_before`` for a row that need not be stored yet."""
+        self._hold(
+            {name: [getattr(self, name)] for _, name in self.ordered_within()}
+        )
 
     @classmethod
     def _scope_columns(cls) -> list[str]:
@@ -321,65 +345,66 @@ class SortableModel(models.Model):
                 )
         return super().delete(*args, **kwargs)
 
-    @classmethod
-    @transaction.atomic
-    def delete_rows(
-        cls, rows: models.QuerySet[Any]
-    ) -> tuple[int, dict[str, int]]:
-        """Delete *rows* and leave the ordering, and the tree of a model that
-        has one, as ``delete()`` of each would: a queryset's own ``delete()``
-        does neither. The queries are per ordering and per tree touched, not
-        per row."""
-        going = cls._base_manager.filter(
-            pk__in=list(rows.values_list("pk", flat=True))
-        ).order_by()
-        lock_ordering_before(going)
-        columns = cls._scope_columns()
-        gone: dict[tuple[Any, ...], list[int]] = defaultdict(list)
-        for place, *scope in going.exclude(sort_order=None).values_list(
-            "sort_order", *columns
-        ):
-            gone[tuple(scope)].append(place)
-        manager = cls._default_manager
-        trees: list[int] = []
-        if isinstance(manager, TreeManager):
-            trees = list(going.values_list("tree_id", flat=True).distinct())
-        deleted = going.delete()
-        for scope, places in gone.items():
-            cls._close_gaps(dict(zip(columns, scope, strict=True)), places)
-        if isinstance(manager, TreeManager):
-            for tree_id in trees:
-                manager.partial_rebuild(tree_id)
-        return deleted
-
 
 def lock_ordering_before(rows: models.QuerySet[Any]) -> None:
     """Take what comes before the locks of *rows* themselves, in the one
     order every writer takes them; nothing for a model without an ordering.
 
-    First the rows whose deletion takes these along, such as their product,
-    and before those what comes before them. Then the ordering. A deletion
-    writes the rows after the one that goes, and one of the parent deletes
-    them all: both hold the parent first, so neither has rows that the other
-    waits for (``core.signals.ordering`` does it for the parent).
+    First the rows it is ordered within, such as their product, and before
+    those what comes before them. Then the ordering. A deletion writes the
+    rows after the one that goes, and one of the parent deletes them all:
+    both hold the parent first, so neither has rows that the other waits for
+    (``core.signals.ordering`` does it for the parent).
 
     Call it in the transaction that writes, before it locks any of *rows*.
     """
     model = rows.model
+    if issubclass(model, SortableModel):
+        model._hold(
+            {
+                column: rows.values(column)
+                for _, column in model.ordered_within()
+            }
+        )
+
+
+@contextmanager
+def keeping_order(
+    rows: models.QuerySet[Any],
+) -> Generator[models.QuerySet[Any]]:
+    """Around a deletion of many rows that does not call their ``delete()``:
+    gives those to delete, and leaves the ordering, and the tree of a model
+    that has one, as ``delete()`` of each would. Nothing for a model without
+    an ordering.
+
+    What it adds is one statement for each ordering and a rebuild for each
+    tree that lost a row, however many went. The signals of a deletion are
+    still sent row by row."""
+    model = rows.model
     if not issubclass(model, SortableModel):
+        yield rows
         return
-    for parent, columns in model.goes_with().items():
-        parents = parent._base_manager.filter(
-            reduce(or_, (Q(pk__in=rows.values(name)) for name in columns))
-        )
-        lock_ordering_before(parents)
-        # ``no_key``: a new row that points at one does not wait for it.
-        list(
-            parents.select_for_update(no_key=True)
-            .order_by("pk")
-            .values_list("pk", flat=True)
-        )
-    model.lock_ordering()
+    with transaction.atomic():
+        going = model._base_manager.filter(
+            pk__in=list(rows.values_list("pk", flat=True))
+        ).order_by()
+        lock_ordering_before(going)
+        columns = model._scope_columns()
+        gone: dict[tuple[Any, ...], list[int]] = defaultdict(list)
+        for place, *scope in going.exclude(sort_order=None).values_list(
+            "sort_order", *columns
+        ):
+            gone[tuple(scope)].append(place)
+        manager = model._default_manager
+        trees: list[int] = []
+        if isinstance(manager, TreeManager):
+            trees = list(going.values_list("tree_id", flat=True).distinct())
+        yield going
+        for scope, places in gone.items():
+            model._close_gaps(dict(zip(columns, scope, strict=True)), places)
+        if isinstance(manager, TreeManager):
+            for tree_id in trees:
+                manager.partial_rebuild(tree_id)
 
 
 class TimeStampMixinModel(models.Model):

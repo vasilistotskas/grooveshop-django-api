@@ -95,9 +95,11 @@ def _resolve_event_schema(event) -> str | None:
 
     Rules:
     - Tenant host (non-public schema): that schema wins. If metadata
-      claims a different one, the event is refused and logged at ERROR —
-      a mismatch is either an attack or a genuinely mis-stamped object,
-      and neither should mutate data.
+      claims a different one, the event is refused: logged at ERROR in
+      live mode (a mismatch is either an attack or a genuinely
+      mis-stamped object, and neither should mutate data), and at INFO
+      in test mode (``livemode`` is ``False``, where staging stores
+      share one Stripe sandbox and every endpoint receives every event).
     - Public schema (platform host, replay outside a request, or an
       event processed before the per-tenant endpoints were cut over):
       there is no host to trust, so fall back to the claimed schema.
@@ -111,14 +113,23 @@ def _resolve_event_schema(event) -> str | None:
 
     if request_schema != get_public_schema_name():
         if claimed and claimed != request_schema:
-            logger.error(
-                "Stripe event %s arrived on schema %r but its metadata "
-                "claims %r — refusing to process. A merchant cannot act "
-                "on another tenant's data via metadata.",
-                getattr(event, "id", "unknown"),
-                request_schema,
-                claimed,
-            )
+            if getattr(event, "livemode", None) is False:
+                logger.info(
+                    "Test-mode Stripe event %s arrived on schema %r but its "
+                    "metadata claims %r — refusing to process.",
+                    getattr(event, "id", "unknown"),
+                    request_schema,
+                    claimed,
+                )
+            else:
+                logger.error(
+                    "Stripe event %s arrived on schema %r but its metadata "
+                    "claims %r — refusing to process. A merchant cannot act "
+                    "on another tenant's data via metadata.",
+                    getattr(event, "id", "unknown"),
+                    request_schema,
+                    claimed,
+                )
             return None
         return request_schema
 
@@ -151,7 +162,7 @@ def with_tenant_schema_from_event(func: FunctionType) -> Callable:
         schema_name = _resolve_event_schema(event)
 
         # None means the event's metadata contradicted the host it
-        # arrived on — already logged at ERROR. Skip rather than guess.
+        # arrived on — already logged. Skip rather than guess.
         if schema_name is None:
             return None
 

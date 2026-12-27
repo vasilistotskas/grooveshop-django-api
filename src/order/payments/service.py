@@ -506,7 +506,7 @@ class PaymentSettlementService:
         # REFUNDED.  FAILED is only written from non-settled states.
         previous = order.payment_status
         if previous in SETTLED_PAYMENT_STATUSES:
-            logger.warning(
+            logger.info(
                 "Ignoring stale payment_failed for order %s: "
                 "payment_status already %s",
                 order.id,

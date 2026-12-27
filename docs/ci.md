@@ -7,7 +7,7 @@ GitHub Actions (`.github/workflows/ci.yml`). The workflow starts on every pull r
 1. **Security Scan** — Trivy filesystem scan (HIGH/CRITICAL fail the job).
 2. **Code Quality** — Ruff format + lint, `ty check`, OpenAPI schema validation, and the committed `schema.yml` matching the code (structurally, via oasdiff).
 3. **Migration Check** — replays a deploy: migrates at the base commit (on a pull request the test merge's first parent, on a push the previous tip of `main`), then runs the head's `makemigrations --check` and `migration_preflight`, then both django-tenants migration paths on top.
-4. **Testing** — 7 duration-balanced pytest shards (pytest-split; the **Test durations** job before them writes the times they split from, see [below](#how-the-shards-are-balanced)), one xdist worker per runner vCPU, each on a copy of a database the shard builds once, against PostgreSQL 18 + Redis + Meilisearch, each uploading raw coverage data. Each also runs `npm ci` (seconds): one test reads the admin in the runner's own Chrome ([testing.md](testing.md#pages-of-the-admin-in-a-browser)).
+4. **Testing** — 8 duration-balanced pytest shards (pytest-split; the **Test durations** job before them writes the times they split from, see [below](#how-the-shards-are-balanced)), one xdist worker per runner vCPU, each on a copy of a database the shard builds once, against PostgreSQL 18 + Redis + Meilisearch, each uploading raw coverage data. Each also runs `npm ci` (seconds): one test reads the admin in the runner's own Chrome ([testing.md](testing.md#pages-of-the-admin-in-a-browser)).
 5. **Testing (multi-tenant lane)** — `tests_mt` serially with the real tenant router and middleware; its three store schemas are migrated at the same time (`mt_store_schemas` in `tests_mt/conftest.py`).
 6. **Coverage Gate** — combines the shard data and enforces `fail_under`; writes the line and branch percentages to the `coverage-figures` artifact; also merges the shards' test durations into the `test-durations` artifact, which later runs split from.
    - **Coverage figures** and **Coverage badge** (a push to `main` only): read `coverage-figures` from this run, or, when the push was already tested in its PR, from that PR run (`tested_in_pr.sh` reports its `run-id`), and draw the README badge through `.github/workflows/coverage-badge.yml`. That reusable workflow writes `coverage.svg` to the `badges` branch (only that file, with this run's `GITHUB_TOKEN`); the storefront, media-stream and the gateway call it too. No third-party service is involved: GitHub serves the file from `raw.githubusercontent.com`. Both jobs are `continue-on-error`, so a badge never turns `main` red (and so never holds up `release_target.sh`), and a badge from an older commit never replaces a newer one.
@@ -47,7 +47,7 @@ Until December 2026 the times were a committed `.test_durations`, refreshed by h
 | the newest run | 11.9 / 14.0 | 9.9 / 11.7 |
 | the median of 9 runs | 11.0 / 12.1 | 8.6 / 9.4 |
 
-**Why seven shards.** The shards and the multi-tenant lane run side by side, so the longer of the longest shard job and the lane decides the run. Minutes measured on 24 December:
+**Why eight shards.** The shards and the multi-tenant lane run side by side, so the longer of the longest shard job and the lane decides the run. Minutes measured on 24 December:
 
 | Shards | Runs | Whole run | Longest shard job | Multi-tenant lane |
 |---|---|---|---|---|
@@ -55,7 +55,7 @@ Until December 2026 the times were a committed `.test_durations`, refreshed by h
 | 7 | 2 | 16.7, 20.0 | 14.7, 17.6 | 14.9, 16.2 |
 | 8 | 2 | 17.8, 17.7 | 16.0, 15.7 | 12.4, 12.7 |
 
-Seven and eight are closer than two runs of seven are to each other. An eighth shard would take about a minute of tests off the longest one, which shortens the run only while the lane is shorter than it, and costs one more runner and its 3 to 4 minutes of building the database. The runners' speed moves all of these by minutes.
+For the length of a run seven and eight are close: the eighth takes about a minute of tests off the longest shard, and costs one more runner and its 3 to 4 minutes of building the database. The eighth is there for the 18 minute limit of the test step. By 27 December the suite had grown until the longest of seven took 15 to 18 minutes on a slow runner, and in two runs of that evening GitHub stopped it at the limit with every test passed.
 
 To change the number of shards, change the matrix and the merge step's `--shards` in `ci.yml` together (`tests/unit/core/test_recent_test_durations.py` holds them equal). When one shard stays slow on every run, look at its longest file (`--durations` in its log), not at the split.
 

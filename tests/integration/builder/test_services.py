@@ -639,13 +639,13 @@ class TestRollback:
     ):
         """And a page the older release did not have is published no more."""
         kept, later = "page:sizes", "page:care"
-        save(admin, kept)
+        save(admin, kept, draft=BANNER)
         save(admin, HOME, draft=document(("a", hero("one"))))
         first = publishing.publish(
             admin, keys=[kept, HOME], reviewed=reviewed_now(kept, HOME)
         ).release
         save(admin, HOME, draft=document(("a", hero("two"))), revision=1)
-        save(admin, later)
+        save(admin, later, draft=BANNER)
         publishing.publish(
             admin, keys=[HOME, later], reviewed=reviewed_now(HOME, later)
         )

@@ -11,19 +11,28 @@ BOTH lists with reason ``partial``.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
+from django.utils import timezone
 from djmoney.money import Money
 from rest_framework.test import APIClient
 
 from cart.models import Cart, CartItem
+from order.enum.attribution import OrderSourceType
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
+from order.inventory.reservations import StockReservations
+from order.models import OrderAttribution, StockReservation
+from order.models.order import AMOUNT_MISMATCH_FLAG
 from product.factories.product import ProductFactory
+from product.models import Product
+from tests.utils.guest_checkout import STOCK, GuestCheckout
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -323,3 +332,279 @@ class TestReorderToCart:
         assert response.status_code == 200, response.data
         assert response.data["cart_id"] != bystander_cart.id
         assert not bystander_cart.items.exists()
+
+
+OTHER_CART = "another-cart"
+
+
+def _user_checkout() -> tuple[GuestCheckout, object]:
+    """A signed-in shopper's checkout whose cart is ready for a reorder."""
+    user = UserAccountFactory(num_addresses=0)
+    checkout = GuestCheckout()
+    checkout.cart.user = user
+    checkout.cart.save(update_fields=["user"])
+    return checkout, user
+
+
+def _unpaid_order(
+    checkout: GuestCheckout, user, quantity: int
+) -> tuple[GuestCheckout, object]:
+    CartItem.objects.filter(pk=checkout.item.pk).update(quantity=quantity)
+    checkout.item.refresh_from_db()
+    checkout.order(extra={"user": user})
+    assert checkout.stock() == STOCK - quantity
+    checkout.item.delete()
+    return checkout, user
+
+
+def _held_elsewhere(product: Product, quantity: int) -> None:
+    StockReservations.reserve_stock(product.pk, quantity, session_id=OTHER_CART)
+
+
+def _case_plain():
+    checkout, user = _user_checkout()
+    checkout.item.delete()
+    return user, checkout.product, STOCK
+
+
+def _case_own_order_took_all():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, STOCK)
+    return user, checkout.product, STOCK
+
+
+def _case_own_order_took_part():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, STOCK - 2)
+    return user, checkout.product, STOCK
+
+
+def _case_own_order_beside_enough_stock():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, 3)
+    return user, checkout.product, 5
+
+
+def _case_own_hold():
+    checkout, user = _user_checkout()
+    CartItem.objects.filter(pk=checkout.item.pk).update(quantity=STOCK)
+    checkout.item.refresh_from_db()
+    checkout.reserve()
+    checkout.item.delete()
+    return user, checkout.product, STOCK
+
+
+def _case_another_carts_hold():
+    checkout, user = _user_checkout()
+    checkout.item.delete()
+    _held_elsewhere(checkout.product, 2)
+    return user, checkout.product, STOCK
+
+
+def _case_another_carts_hold_that_ended():
+    user, product, requested = _case_another_carts_hold()
+    StockReservation.objects.filter(session_id=OTHER_CART).update(
+        expires_at=timezone.now() - timedelta(minutes=1)
+    )
+    return user, product, requested
+
+
+def _case_own_order_and_another_carts_hold():
+    user, product, requested = _case_own_order_took_part()
+    _held_elsewhere(product, 2)
+    return user, product, requested
+
+
+def _case_another_carts_hold_of_more_than_there_is():
+    checkout, user = _user_checkout()
+    checkout.item.delete()
+    _held_elsewhere(checkout.product, 4)
+    Product.objects.filter(pk=checkout.product.pk).update(stock=2)
+    return user, checkout.product, STOCK
+
+
+def _case_own_order_and_a_hold_of_more_than_there_is():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, STOCK - 4)
+    _held_elsewhere(checkout.product, 4)
+    Product.objects.filter(pk=checkout.product.pk).update(stock=2)
+    return user, checkout.product, STOCK
+
+
+def _case_another_carts_order():
+    other = GuestCheckout()
+    CartItem.objects.filter(pk=other.item.pk).update(quantity=STOCK)
+    other.item.refresh_from_db()
+    other.order()
+    user = UserAccountFactory(num_addresses=0)
+    return user, other.product, STOCK
+
+
+def _case_own_order_the_checkout_leaves_alone():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, STOCK)
+    order = checkout.product.order_items.get().order
+    order.metadata[AMOUNT_MISMATCH_FLAG] = {"received": "1.00"}
+    order.save(update_fields=["metadata"])
+    return user, checkout.product, STOCK
+
+
+def _case_an_agents_order():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, STOCK)
+    OrderAttribution.objects.update(source_type=OrderSourceType.AGENT)
+    return user, checkout.product, STOCK
+
+
+def _case_switched_off():
+    checkout, user = _user_checkout()
+    checkout.item.delete()
+    Product.objects.filter(pk=checkout.product.pk).update(active=False)
+    return user, checkout.product, STOCK
+
+
+def _case_deleted():
+    checkout, user = _user_checkout()
+    checkout.item.delete()
+    checkout.product.delete()
+    return user, checkout.product, STOCK
+
+
+def _case_deleted_with_an_own_order():
+    checkout, user = _user_checkout()
+    _unpaid_order(checkout, user, STOCK)
+    checkout.product.delete()
+    return user, checkout.product, STOCK
+
+
+#: Rows of #1483's table applied to "order again": builder, added quantity,
+#: and reason (empty when every requested unit was added).
+REORDER_CASES: list[tuple[Callable[[], tuple], int, str]] = [
+    (_case_plain, 10, ""),
+    (_case_own_order_took_all, 10, ""),
+    (_case_own_order_took_part, 10, ""),
+    (_case_own_order_beside_enough_stock, 5, ""),
+    (_case_own_hold, 10, ""),
+    (_case_another_carts_hold, 8, "partial"),
+    (_case_another_carts_hold_that_ended, 10, ""),
+    (_case_own_order_and_another_carts_hold, 8, "partial"),
+    (_case_another_carts_hold_of_more_than_there_is, 0, "out_of_stock"),
+    (_case_own_order_and_a_hold_of_more_than_there_is, 4, "partial"),
+    (_case_another_carts_order, 0, "out_of_stock"),
+    (_case_own_order_the_checkout_leaves_alone, 0, "out_of_stock"),
+    (_case_an_agents_order, 0, "out_of_stock"),
+    (_case_switched_off, 0, "inactive"),
+    (_case_deleted, 0, "inactive"),
+    (_case_deleted_with_an_own_order, 0, "inactive"),
+]
+
+
+class TestReorderJudgesByTheCartsRule:
+    """``OrderReorder.reorder_to_cart`` judges every product by the cart's own
+    rule (``Product.is_purchasable`` and ``StockReservations.units_for_cart``),
+    read once for the whole order (#1491)."""
+
+    @pytest.mark.parametrize(
+        ("build", "expected_added", "expected_reason"),
+        [
+            pytest.param(*case, id=case[0].__name__.removeprefix("_case_"))
+            for case in REORDER_CASES
+        ],
+    )
+    def test_reorder_judges_by_the_carts_rule(
+        self, build, expected_added, expected_reason
+    ):
+        user, product, requested = build()
+        past_order = _order_with(user, (product, requested))
+
+        response = _client(user).post(_url(past_order))
+
+        assert response.status_code == 200, response.data
+        cart = Cart.objects.get(user=user)
+        entry = {
+            "product_id": product.id,
+            "requested_quantity": requested,
+            "added_quantity": expected_added,
+            "reason": expected_reason,
+        }
+        if expected_reason == "":
+            assert response.data["added_items"] == [entry]
+            assert response.data["skipped_items"] == []
+            assert (
+                CartItem.objects.get(cart=cart, product=product).quantity
+                == expected_added
+            )
+        elif expected_reason == "partial":
+            assert response.data["added_items"] == [entry]
+            assert response.data["skipped_items"] == [entry]
+            assert (
+                CartItem.objects.get(cart=cart, product=product).quantity
+                == expected_added
+            )
+        else:
+            assert response.data["added_items"] == []
+            assert response.data["skipped_items"] == [entry]
+            assert not CartItem.objects.filter(
+                cart=cart, product=product
+            ).exists()
+
+    def test_existing_cart_line_counts_own_unpaid_order_units(self):
+        """A line already in the cart asks ``units_for_cart`` for its merged
+        total, so free stock covering only the reorder's delta does not hide
+        the cart's own unpaid order's units."""
+        checkout, user = _user_checkout()
+        _unpaid_order(checkout, user, STOCK - 3)
+        assert checkout.stock() == 3
+        CartItem.objects.create(
+            cart=checkout.cart, product=checkout.product, quantity=2
+        )
+        past_order = _order_with(user, (checkout.product, 3))
+
+        response = _client(user).post(_url(past_order))
+
+        assert response.status_code == 200, response.data
+        assert response.data["added_items"] == [
+            {
+                "product_id": checkout.product.id,
+                "requested_quantity": 3,
+                "added_quantity": 3,
+                "reason": "",
+            }
+        ]
+        assert response.data["skipped_items"] == []
+        assert (
+            CartItem.objects.get(
+                cart=checkout.cart, product=checkout.product
+            ).quantity
+            == 5
+        )
+
+    def test_the_units_are_read_once_for_the_whole_order(self):
+        checkout, user = _user_checkout()
+        _unpaid_order(checkout, user, STOCK)
+        extras = ProductFactory.create_batch(
+            5, num_images=0, num_reviews=0, stock=0, active=True
+        )
+        past_order = _order_with(
+            user,
+            (checkout.product, 2),
+            *((product, 1) for product in extras),
+        )
+
+        with CaptureQueriesContext(connection) as captured:
+            response = _client(user).post(_url(past_order))
+
+        assert response.status_code == 200, response.data
+        assert sum('"held_quantity"' in q["sql"] for q in captured) == 1
+        assert sum('FROM "order_stocklog"' in q["sql"] for q in captured) == 1
+
+    def test_the_unpaid_orders_are_not_read_when_free_stock_suffices(self):
+        user, product, requested = _case_own_order_beside_enough_stock()
+        past_order = _order_with(user, (product, requested))
+
+        with CaptureQueriesContext(connection) as captured:
+            response = _client(user).post(_url(past_order))
+
+        assert response.status_code == 200, response.data
+        assert response.data["added_items"][0]["added_quantity"] == requested
+        assert sum('FROM "order_stocklog"' in q["sql"] for q in captured) == 0

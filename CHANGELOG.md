@@ -3,6 +3,14 @@
 
 
 
+## v3.379.0 (2026-12-27)
+
+### Features
+
+* feat(blog): a post in a list says the languages it is written in, and small finds (#1471)
+
+A post in a list says the languages its text is written in (translatedLocales). after_release, the command the PostSync job will run, records the serving release and then reads again the page texts that another block list read (#1455, closed by the infrastructure). The release names the block list its texts were read with. The contract script takes only a whole address, and an offer without a text in the request's language is answered in one it has. The builder's block lists are the storefront's of v3.444.0. Refs #1462. ([`b1ce990`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b1ce9904bb0b5b4b452e0981112b04c9a9e7ddd2))
+
 ## v3.378.0 (2026-12-27)
 
 ### Features

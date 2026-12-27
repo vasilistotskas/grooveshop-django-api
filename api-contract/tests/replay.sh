@@ -72,7 +72,7 @@ expect() { # NAME EXPECTED_CODE [TEXT...]
 }
 
 failed=0
-fetch() { mkdir -p "$work/$1/$(dirname "$3")"; curl -fsS "$2" -o "$work/$1/$3"; }
+fetch() { mkdir -p "$work/$1/$(dirname "$3")"; curl -fsS --retry 5 "$2" -o "$work/$1/$3"; }
 
 live production=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0 \
      staging=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0

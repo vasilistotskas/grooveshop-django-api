@@ -411,6 +411,14 @@ class CartService:
         self.merge_carts(own, claimed)
         return self._go_on_with(claimed), False
 
+    @property
+    def named_cart_is_gone(self) -> bool:
+        """Whether a guest's request names a cart it cannot reach: one that
+        was deleted, or a customer's. A request that names none is a new
+        visitor's, and an account always has a cart of its own to go on with.
+        """
+        return self.cart is None and self.owner is None and bool(self.cart_id)
+
     def lock_cart(self) -> Cart | None:
         """Lock the row of the cart this request writes to, before any of its
         lines (``Cart.lock_row``), and return the cart. ``None`` when it is

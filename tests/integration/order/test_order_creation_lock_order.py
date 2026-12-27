@@ -364,7 +364,7 @@ class TestOtherMultiProductTransactionsLockInPkOrder:
             cart=guest, product=self.products[1], quantity=1
         )
         request = RequestFactory().get("/")
-        request.user = user or AnonymousUser()
+        request.user = user
         request.META["HTTP_X_CART_ID"] = str(target.uuid)
         request.session = {}
         service = CartService(request=request)

@@ -429,6 +429,17 @@ class CartItemForm(forms.ModelForm):
 @admin.register(CartItem)
 class CartItemAdmin(BaseModelAdmin):
     form = CartItemForm
+
+    def lock_first(self, request, pk) -> None:
+        # The carts before the line, as whatever writes a line does
+        # (``Cart.lock_row``): its own and the one it is given, two carts in
+        # the order a merge takes them.
+        chosen = request.POST.get("cart", "")
+        Cart.lock_rows(
+            *CartItem.objects.filter(pk=pk).values_list("cart", flat=True),
+            *([int(chosen)] if chosen.isdecimal() else []),
+        )
+
     date_hierarchy = "created_at"
 
     list_display = (

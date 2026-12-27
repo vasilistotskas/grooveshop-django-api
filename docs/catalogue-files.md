@@ -3,7 +3,8 @@
 Staff export the store's products to an Excel or a CSV file, change it in a
 spreadsheet and import it again. An import changes products the store has and
 creates new ones, with their categories, brands, attributes, variant groups,
-tags and pictures. It also reads the product export of a WooCommerce or Shopify shop as it is.
+tags and pictures. It also reads the product export of a WooCommerce or a Shopify shop
+as it is.
 
 | Where | What |
 |---|---|
@@ -15,9 +16,9 @@ tags and pictures. It also reads the product export of a WooCommerce or Shopify 
 | `src/product/catalogue/jobs.py` | the life of an export |
 | `src/product/catalogue/reading.py` | an uploaded file as rows of cells, or why it is refused |
 | `src/product/catalogue/sources.py` | the file as rows of our columns, whoever wrote it |
-| `src/product/catalogue/adapted.py` | shared helpers for shop-system adapters (answers, tax keys, rounding, image limits) |
+| `src/product/catalogue/adapted.py` | what the adapters of other shop systems share: how a cell is read, what is said of a product on its way, our columns by the headings of theirs |
 | `src/product/catalogue/woocommerce/` | WooCommerce's export: its headings, its cells, what the whole file shows, its rows as ours |
-| `src/product/catalogue/shopify/` | Shopify's product export: current and older headings, handle grouping, values, its rows as ours |
+| `src/product/catalogue/shopify/` | the same for Shopify's product export |
 | `src/product/catalogue/checking.py` | what a row would do and what is wrong with it (`checked.py` is the row once checked) |
 | `src/product/catalogue/related.py` | the same for the columns that name other rows of the store |
 | `src/product/catalogue/notices.py` | what there is to say of an uploaded file as a whole |
@@ -334,10 +335,18 @@ read as cp1253, which is what any other old encoding would be read as too.
 
 It is read as it is: `sources.opened` recognises it and hands on rows of our columns, so
 nothing after it knows where a file came from. What the file does not say, such as the VAT
-of its prices, is asked on the page, never guessed. See
-[`catalogue-woocommerce.md`](catalogue-woocommerce.md) for WooCommerce; Shopify's product
-CSV adapter lives in `src/product/catalogue/shopify/` (current and older headings, handle
-grouping, barcodes, packed sizes, gift cards, prices per market and metafields).
+of its prices, is asked on the page, never guessed. What each column becomes is in
+[`catalogue-woocommerce.md`](catalogue-woocommerce.md) and
+[`catalogue-shopify.md`](catalogue-shopify.md).
+
+**A merchant reads the words of the file.** `Table.called` is what the file calls each of our
+columns, or our title for one that it does not have. The import keeps it
+(`CatalogueImport.called`), so the page never names a problem's column by our keys. The rows with
+errors come back in our columns, and are named by those there.
+
+A cell whose value a spreadsheet lost (a formula without a result, a date, a `#N/A`) is an error
+of every row that needs it (`cells.why_lost`), also when it stands in the row of another: the
+variable product, or the first row of a handle.
 
 ### What a row means
 

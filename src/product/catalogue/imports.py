@@ -408,6 +408,7 @@ def _read(this: CatalogueImport) -> None:
                     refetch=this.refetch_pictures,
                 ),
                 only_fills=table.only_fills,
+                called=table.called,
             )
             total = 0
             for lines in _chunks(table.rows):
@@ -426,6 +427,7 @@ def _read(this: CatalogueImport) -> None:
                 % {"limit": most}
             )
         settle(this, checker)
+        this.called = dict(table.called)
         notices += notices_of_pictures(this)
         this.notices = notices
         this.rows_total = total
@@ -459,7 +461,7 @@ def _ask(this: CatalogueImport, asks: sources.Asks) -> None:
 def answer(
     job_id: int, answers: Mapping[str, Any], *, create_structure: bool
 ) -> None:
-    """Let the check go on with *answers*, those of ``woocommerce.rows``; the
+    """Let the check go on with *answers*, those of ``adapted.Answers``; the
     caller queues it. Raises ``NotNow``."""
     # ``purge`` waits for the lock, and leaves one that is busy.
     this = CatalogueImport.objects.select_for_update().get(job=job_id)

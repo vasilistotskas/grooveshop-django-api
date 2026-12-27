@@ -250,7 +250,8 @@ writes the admin's actions call (the bulk discount, the duplicate as draft);
 (`StockReservations`) and sold or restocked in `src/order/inventory/stock.py`.
 `src/product/catalogue/` writes the catalogue to a file, and creates and
 changes products from one, their pictures included, and takes such an import back.
-It also reads the export of a WooCommerce shop (`docs/catalogue-woocommerce.md`).
+It also reads the export of a WooCommerce or a Shopify shop
+(`docs/catalogue-woocommerce.md`, `docs/catalogue-shopify.md`).
 Read `docs/product-pricing.md`, `docs/api/products.md` and
 `docs/catalogue-files.md`.
 

@@ -1,7 +1,8 @@
 """Exports of other shop systems, as an import takes them.
 
 ``tests/fixtures/woocommerce`` has two files of a real WooCommerce 11.4.1,
-one in Greek and one in English, made by the two scripts beside them."""
+one in Greek and one in English, made by the two scripts beside them.
+``tests/fixtures/shopify`` has invented products under Shopify's headings."""
 
 from __future__ import annotations
 
@@ -24,6 +25,8 @@ ANSWERS = {
         "class:reduced-rate": "13.0",
         "untaxed": "0.0",
         "unknown": "24.0",
+        # Shopify's.
+        "taxed": "24.0",
     },
     "language": "el",
     "brand_attribute": "",
@@ -54,6 +57,28 @@ def of_woocommerce(*rows: dict[str, str]) -> bytes:
         first | {"ID": str(100 + place), "Name": f"P{place}"} | row
         for place, row in enumerate(rows)
     ]
+    return csv_file(
+        keys,
+        *([line.get(key, "") for key in keys] for line in lines),
+        separator=",",
+    )
+
+
+def of_shopify(*rows: dict[str, Any]) -> bytes:
+    """A file of *rows* under Shopify's headings, each a product of its own
+    unless it says otherwise."""
+    lines = [
+        {
+            "URL handle": f"item-{place}",
+            "Title": f"Item {place}",
+            "Price": "12.40",
+            "Charge tax": "TRUE",
+            "Requires shipping": "TRUE",
+        }
+        | row
+        for place, row in enumerate(rows)
+    ]
+    keys = list(dict.fromkeys(key for line in lines for key in line))
     return csv_file(
         keys,
         *([line.get(key, "") for key in keys] for line in lines),

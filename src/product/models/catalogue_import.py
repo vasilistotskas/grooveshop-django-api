@@ -108,6 +108,10 @@ class CatalogueImport(models.Model):
     # it answered (``product.catalogue.sources``).
     questions = models.JSONField(_("Questions"), null=True)
     answers = models.JSONField(_("Answers"), null=True)
+    # What such a file calls our columns, for what is said of its rows.
+    called = models.JSONField(
+        _("Names of the columns"), default=dict, db_default={}
+    )
     notices = models.JSONField(_("Notices"), default=list)
     rows_total = models.PositiveIntegerField(_("Rows"), default=0)
     # Kept when the rows go with the file.

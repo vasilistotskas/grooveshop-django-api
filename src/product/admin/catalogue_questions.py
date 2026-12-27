@@ -14,7 +14,9 @@ from django.utils.translation import gettext_lazy as _
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanSwitchWidget
 
 from core.utils.i18n import store_language
-from product.catalogue.adapted import CLASS, TAXED, UNTAXED
+from product.catalogue.adapted import UNTAXED
+from product.catalogue.shopify.gathered import TAXED
+from product.catalogue.woocommerce.gathered import CLASS
 from product.enum.catalogue import CatalogueSource
 from product.models.catalogue_import import CatalogueImport
 from vat.models import Vat

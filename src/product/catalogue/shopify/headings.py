@@ -1,7 +1,10 @@
 """The columns of Shopify's product export by their headings.
 
-Shopify renamed many of its CSV columns and still accepts the older ones, so
-files with either set of headings exist. One table maps both.
+Shopify renamed most of them and still takes the older ones, so a file can have
+either (https://help.shopify.com/en/manual/products/import-export/using-csv).
+The names now are those of its sample file (``product_template.csv`` on that
+page). The older ones are those of its partners' samples
+(https://github.com/shopifypartners/product-csvs).
 """
 
 from __future__ import annotations
@@ -10,7 +13,7 @@ import re
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
 
-#: Column to its headings: current Shopify name first, older name(s) after.
+#: Column to its headings, the one of now first.
 _HEADINGS: dict[str, tuple[str, ...]] = {
     "handle": ("URL handle", "Handle"),
     "title": ("Title",),
@@ -22,18 +25,16 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
     "published": ("Published on online store", "Published"),
     "status": ("Status",),
     "sku": ("SKU", "Variant SKU"),
-    "barcode": ("Barcodes", "Barcode", "Variant Barcode"),
+    # The help calls it Barcodes; the sample and the changelog of September
+    # 2026, when one became up to twenty, Variant Barcodes.
+    "barcode": ("Variant Barcodes", "Barcodes", "Barcode", "Variant Barcode"),
     "price": ("Price", "Variant Price"),
     "compare_at_price": ("Compare-at price", "Variant Compare At Price"),
     "cost": ("Cost per item",),
     "charge_tax": ("Charge tax", "Variant Taxable"),
     "tax_code": ("Tax code", "Variant Tax Code"),
     "inventory_qty": ("Inventory quantity", "Variant Inventory Qty"),
-    "inventory_tracker": (
-        "Inventory tracker",
-        "Track quantity",
-        "Variant Inventory Tracker",
-    ),
+    "inventory_tracker": ("Inventory tracker", "Variant Inventory Tracker"),
     "inventory_policy": (
         "Continue selling when out of stock",
         "Variant Inventory Policy",
@@ -50,26 +51,24 @@ _HEADINGS: dict[str, tuple[str, ...]] = {
     "height": ("Packed product height",),
     "dimension_unit": ("Packed product dimension unit",),
     "image_src": ("Product image URL", "Image Src"),
-    "image_position": ("Image position", "Image Position"),
-    "image_alt": ("Image alt text", "Image Alt Text"),
+    "image_position": ("Image position",),
+    "image_alt": ("Image alt text",),
     "variant_image": ("Variant image URL", "Variant Image"),
-    "gift_card": ("Gift card", "Gift Card"),
-    "seo_title": ("SEO title", "SEO Title"),
-    "seo_description": ("SEO description", "SEO Description"),
-    "unit_price_total_measure": ("Unit price total measure",),
-    "unit_price_total_measure_unit": ("Unit price total measure unit",),
-    "unit_price_base_measure": ("Unit price base measure",),
-    "unit_price_base_measure_unit": ("Unit price base measure unit",),
+    "gift_card": ("Gift card",),
+    "seo_title": ("SEO title",),
+    "seo_description": ("SEO description",),
+    "unit_price_total": ("Unit price total measure",),
+    "unit_price_total_unit": ("Unit price total measure unit",),
+    "unit_price_base": ("Unit price base measure",),
+    "unit_price_base_unit": ("Unit price base measure unit",),
 }
-
-_COLUMNS: dict[str, str] = {
+_COLUMNS = {
     heading.lower(): column
     for column, headings in _HEADINGS.items()
     for heading in headings
 }
 
-#: Columns that distinguish a Shopify product export from a generic supplier
-#: sheet or another shop system's export.
+#: Those that a supplier's own list is not likely to have.
 _ITS_OWN = frozenset(
     {
         "vendor",
@@ -95,61 +94,45 @@ _ITS_OWN = frozenset(
     }
 )
 
-_OPTION = re.compile(r"option(\d{1,2}) (name|value|linked to)")
-
-_MARKET_PREFIXES = (
+_OPTION = re.compile(r"option([1-9]) (name|value|linked to)")
+#: What a market has of its own, before the market's name. The help writes the
+#: price before a discount in both ways.
+_OF_A_MARKET = (
     "price / ",
     "compare-at price / ",
+    "compare at price / ",
     "included / ",
-    "status / ",
 )
-_GOOGLE_SHOPPING = "google shopping / "
-_METAFIELD_MARKERS = ("product.metafields.", "variant.metafields.")
+_METAFIELD = re.compile(r".*\((?:product|variant)\.metafields\..+\)")
 
 
 @dataclass
 class Headings:
-    """Where each column of a Shopify product file is."""
+    """Where each column of a file is."""
 
     places: dict[str, int] = field(default_factory=dict)
-    #: ``(name_place, value_place)`` of each option, in option order.
+    #: (the place of the name, that of the value) of each option.
     options: list[tuple[int, int]] = field(default_factory=list)
-    #: Market-specific price or inclusion columns (not imported, listed).
     markets: list[int] = field(default_factory=list)
-    #: Metafield columns (not imported, listed).
     metafields: list[int] = field(default_factory=list)
-    #: Google Shopping columns (not imported, listed when filled).
-    google_shopping: list[int] = field(default_factory=list)
-    #: Any other unrecognised columns.
     unknown: list[int] = field(default_factory=list)
 
 
 def read_headings(keys: Sequence[str]) -> Headings:
-    """Classify the lowercased headings *keys* of a Shopify product CSV."""
+    """What the headings *keys*, in lower case, are."""
     found = Headings()
-    options: dict[int, dict[str, int]] = {}
+    options: dict[str, dict[str, int]] = {}
     for place, key in enumerate(keys):
-        if not key:
-            continue
         if key in _COLUMNS:
             found.places[_COLUMNS[key]] = place
-            continue
-        if match := _OPTION.fullmatch(key):
-            number = int(match[1])
-            part = match[2]
-            if part in ("name", "value"):
-                options.setdefault(number, {})[part] = place
-            continue
-        if key.startswith(_MARKET_PREFIXES):
+        elif match := _OPTION.fullmatch(key):
+            options.setdefault(match[1], {})[match[2]] = place
+        elif key.startswith(_OF_A_MARKET):
             found.markets.append(place)
-            continue
-        if any(marker in key for marker in _METAFIELD_MARKERS):
+        elif _METAFIELD.fullmatch(key):
             found.metafields.append(place)
-            continue
-        if key.startswith(_GOOGLE_SHOPPING):
-            found.google_shopping.append(place)
-            continue
-        found.unknown.append(place)
+        elif key:
+            found.unknown.append(place)
     found.options = [
         (parts["name"], parts["value"])
         for _number, parts in sorted(options.items())
@@ -158,23 +141,14 @@ def read_headings(keys: Sequence[str]) -> Headings:
     return found
 
 
-def is_export(keys: Iterable[str]) -> bool:
-    """Whether the lowercased headings *keys* are a Shopify product export."""
-    key_list = list(keys)
-    found = read_headings(key_list)
-    if "handle" not in found.places:
-        return False
-    distinctive = len(found.places.keys() & _ITS_OWN) + len(found.options)
-    return distinctive >= 2 or ("url handle" in key_list and distinctive >= 1)
+def is_export(keys: Sequence[str]) -> bool:
+    """Whether the headings *keys*, in lower case, are of Shopify's product
+    export."""
+    found = read_headings(keys)
+    its_own = len(found.places.keys() & _ITS_OWN) + bool(found.options)
+    return "handle" in found.places and its_own > 1
 
 
 def known(keys: Iterable[str]) -> int:
-    """How many of *keys* are recognised Shopify headings."""
-    found = read_headings(list(keys))
-    return (
-        len(found.places)
-        + 2 * len(found.options)
-        + len(found.markets)
-        + len(found.metafields)
-        + len(found.google_shopping)
-    )
+    """How many of *keys* are headings of its export."""
+    return sum(key in _COLUMNS for key in keys)

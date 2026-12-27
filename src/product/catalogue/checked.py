@@ -3,6 +3,7 @@ wrong with it."""
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -40,6 +41,8 @@ class Checked:
     """One row of the file and what it would do."""
 
     number: int
+    #: ``reading.Table.called``.
+    called: Mapping[str, str]
     code: str = ""
     product_id: int | None = None
     #: Whether its code is no product's yet.
@@ -72,6 +75,10 @@ class Checked:
     #: (the column, the code) of another product that has the row's code with
     #: zeros before it.
     twin: tuple[str, str] | None = None
+
+    def calls(self, column: str) -> str:
+        """What who uploaded the file knows our *column* by."""
+        return self.called.get(column, column)
 
     def error(self, column: str, text: StrOrPromise) -> None:
         self.problems.append(Problem(column, str(text), blocks=True))

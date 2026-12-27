@@ -53,7 +53,9 @@ The same file again changes nothing. Two shops moved into one store share the nu
 its number alone, so look at what the preview says of it.
 
 **Another shop system** gets a package beside `woocommerce/`, a value in `CatalogueSource` and
-a branch in `sources.opened`; the step that asks is there.
+an `Adapter` in `sources._ADAPTERS`: whether a file is one of its own, what the whole of it shows
+(with the questions it leaves open), and its rows as ours. What the adapters share is in
+`adapted.py`. Its headings also go in `reading._OF_OTHERS`, for the separator of a CSV.
 
 While the first release with it rolls out, a worker of the release before can take such a
 file. It refuses it or reads the few columns it knows, and shows it before anything changes:

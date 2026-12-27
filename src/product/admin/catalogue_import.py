@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import tempfile
 from collections import defaultdict
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from decimal import Decimal
 from itertools import takewhile
 from typing import IO, Any
@@ -346,6 +346,7 @@ class CatalogueImportPage(admin.ModelAdmin):
                         page.object_list,
                         may_see_cost,
                         is_over=job.status != CatalogueJobStatus.REVIEW,
+                        called=this.called,
                     )
                 ),
                 "names": names,
@@ -535,10 +536,15 @@ class CatalogueImportPage(admin.ModelAdmin):
         )
 
     def _shown(
-        self, rows: Any, may_see_cost: bool, *, is_over: bool
+        self,
+        rows: Any,
+        may_see_cost: bool,
+        *,
+        is_over: bool,
+        called: Mapping[str, str],
     ) -> Iterator[dict[str, Any]]:
         """What the page shows of *rows*; *is_over* once there is nothing to
-        decide on any more."""
+        decide on any more. *called* is ``CatalogueImport.called``."""
         rows = list(rows)
         failed = defaultdict(list)
         for picture in CatalogueImportPicture.objects.filter(
@@ -586,7 +592,8 @@ class CatalogueImportPage(admin.ModelAdmin):
                 "pictures": failed[row.pk] if is_over else [],
                 "problems": [
                     {
-                        "column": self._heading(problem["column"]),
+                        "column": called.get(problem["column"])
+                        or self._heading(problem["column"]),
                         # It can quote the price.
                         "text": problem["text"]
                         if may_see_cost or problem["column"] != COST

@@ -202,7 +202,8 @@ def test_one_row_too_many(owner, mug, settings):
 
     assert uploaded(owner, csv_file(*rows)).rows_total == 2
     assert refusal(owner, csv_file(*rows, ["c", 1])) == (
-        "The file has more than 2 products. Upload it in parts."
+        "The file has more than 2 rows. Upload it in parts, with all the "
+        "rows of a product in one of them."
     )
 
 

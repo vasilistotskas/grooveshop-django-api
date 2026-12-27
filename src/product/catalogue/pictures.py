@@ -36,7 +36,8 @@ ALTS = {f"image_alt_{code}": code for code, _name in settings.LANGUAGES}
 KEYS = frozenset(PICTURE_COLUMNS)
 
 _ADDRESS: models.Field = ProductImage.source_url.field
-_ALT = parler_options(ProductImage).root_model._meta.get_field("alt_text")
+#: What the text of a picture is held to.
+ALT = parler_options(ProductImage).root_model._meta.get_field("alt_text")
 
 NO_ADDRESS = _("This is not a web address.")
 #: Said of every address that is refused, whatever the reason: which names
@@ -162,9 +163,16 @@ class Pictures:
         if without := sum(1 for each in wanted if not each.alts):
             row.warning(
                 IMAGES,
-                _(
-                    "%(count)d new pictures have no text (image_alt). It is "
-                    "what a screen reader reads."
+                (
+                    _(
+                        "%(count)d new pictures have no text. It is what a "
+                        "screen reader reads."
+                    )
+                    if row.called
+                    else _(
+                        "%(count)d new pictures have no text (image_alt). It "
+                        "is what a screen reader reads."
+                    )
                 )
                 % {"count": without},
             )
@@ -199,7 +207,7 @@ class Pictures:
                         ),
                     )
                     return None
-                if not row.holds_to(key, _ALT, text):
+                if not row.holds_to(key, ALT, text):
                     return None
                 pictures[place].alts[ALTS[key]] = text
         return pictures

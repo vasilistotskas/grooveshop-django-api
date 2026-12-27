@@ -1,4 +1,4 @@
-"""The product export of a Shopify shop, end to end."""
+"""The product export of a Shopify shop, from the upload to the products."""
 
 from __future__ import annotations
 
@@ -6,34 +6,35 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from openpyxl import load_workbook
 
 from product.catalogue import imports
+from product.factories.product import ProductFactory
 from product.models import CatalogueImport, CatalogueImportRow, Product
 from tenant.enum import TenantMembershipRole
-from tests.integration.product.catalogue.shops import asked, rates
+from tests.integration.product.catalogue.shops import (
+    answered,
+    asked,
+    of_shopify,
+    of_woocommerce,
+    rates,
+)
 from tests.integration.product.catalogue.sites import picture
+from tests.integration.product.catalogue.test_admin import client_of
+from tests.integration.product.catalogue.test_import_admin import page, text
 from tests.integration.product.catalogue.uploads import (
     apply_all,
-    csv_file,
     rows_of,
     told,
+    undone,
 )
 from tests.utils.staff import store_staff
+from vat.models import Vat
 
 pytestmark = pytest.mark.usefixtures("media")
 
-FIXTURES = Path(__file__).parents[3] / "fixtures" / "shopify"
-
-SHOPIFY_ANSWERS: dict[str, Any] = {
-    "prices_with_vat": True,
-    "vat": {
-        "taxed": "24.0",
-        "untaxed": "0.0",
-        "unknown": "24.0",
-    },
-    "language": "el",
-    "brand_attribute": "",
-}
+FILES = Path(__file__).parents[3] / "fixtures" / "shopify"
+SITE = "https://shop.example.com/cdn"
 
 
 @pytest.fixture(autouse=True)
@@ -41,77 +42,27 @@ def _rates():
     rates()
 
 
-def _answered(
-    user, content: bytes, choices: dict[str, Any] | None = None, **answers: Any
-) -> CatalogueImport:
-    this = asked(user, content, **(choices or {}))
-    imports.answer(
-        this.job_id, SHOPIFY_ANSWERS | answers, create_structure=True
-    )
-    assert imports.check(this.job_id) is True
-    return CatalogueImport.objects.select_related("job").get(pk=this.pk)
-
-
-def _after(row: CatalogueImportRow) -> dict[str, Any]:
+def after(row: CatalogueImportRow) -> dict[str, Any]:
+    """Column to what the row makes of it."""
     return {key: change[1] for key, change in row.changes.items()}
 
 
-def _said(this: CatalogueImport) -> str:
-    return "\n".join(notice["text"] for notice in this.notices)
-
-
-def _of_shopify(*rows: dict[str, str]) -> bytes:
-    base = [
-        "URL handle",
-        "Title",
-        "Option1 name",
-        "Option1 value",
-        "SKU",
-        "Price",
-        "Charge tax",
-        "Status",
-        "Published on online store",
-    ]
-    keys = list(dict.fromkeys([*base, *(key for row in rows for key in row)]))
-    default = {
-        "Option1 name": "Title",
-        "Option1 value": "Default Title",
-        "Price": "10.00",
-        "Charge tax": "true",
-        "Status": "active",
-        "Published on online store": "true",
-    }
-    lines = []
-    for idx, row in enumerate(rows):
-        merged = (
-            default
-            | {"URL handle": f"item-{idx}", "Title": f"Item {idx}"}
-            | row
-        )
-        lines.append([merged.get(key, "") for key in keys])
-    return csv_file(keys, *lines, separator=",")
-
-
-def _seed_fixture_images(sites) -> None:
-    urls = (
-        "https://shop.example.com/cdn/mug-1.png",
-        "https://shop.example.com/cdn/mug-2.png",
-        "https://shop.example.com/cdn/tote-all.png",
-        "https://shop.example.com/cdn/tote-red.png",
-        "https://shop.example.com/cdn/tote-blue.png",
+def exported(owner, name: str) -> CatalogueImport:
+    return answered(
+        owner, (FILES / name).read_bytes(), choices={"may_set_cost": True}
     )
-    sites.there = {url: picture(size=10 + idx) for idx, url in enumerate(urls)}
 
 
-class TestFixtureFiles:
+class TestAFileOfItsOwnHeadings:
     @pytest.fixture
     def this(self, owner, sites) -> CatalogueImport:
-        _seed_fixture_images(sites)
-        return _answered(
-            owner,
-            (FIXTURES / "products_new.csv").read_bytes(),
-            choices={"may_set_cost": True},
-        )
+        sites.there = {
+            f"{SITE}/{name}.png": picture(size=10 + place)
+            for place, name in enumerate(
+                ("mug-1", "mug-2", "tote-all", "tote-red", "tote-blue")
+            )
+        }
+        return exported(owner, "products.csv")
 
     def test_what_becomes_of_each_row(self, this):
         assert [
@@ -122,33 +73,30 @@ class TestFixtureFiles:
             (5, "TOTE-R-M", "CREATE"),
             (6, "TOTE-B-S", "CREATE"),
             (7, "BOOK-01", "CREATE"),
-            (8, "GIFT-50", "LEFT_OUT"),
+            (8, "CANDLE", "CREATE"),
+            (9, "GUIDE-PDF", "LEFT_OUT"),
+            (10, "shopify:knitting-guide/Audio", "LEFT_OUT"),
+            (11, "GIFT-50", "LEFT_OUT"),
         ]
-        assert (this.to_create, this.left_out, this.with_errors) == (5, 1, 0)
+        assert (this.to_create, this.left_out, this.with_errors) == (6, 3, 0)
 
-    def test_old_and_new_headings_give_the_same_rows(self, owner, this):
+    def test_the_older_names_give_the_same_rows(self, owner, this):
         def seen(of_import: CatalogueImport) -> list[Any]:
             return [
                 (row.number, row.code, row.action, row.changes, row.problems)
                 for row in rows_of(of_import)
             ]
 
-        other = _answered(
-            owner,
-            (FIXTURES / "products_old.csv").read_bytes(),
-            choices={"may_set_cost": True},
-        )
+        assert seen(this) == seen(exported(owner, "products_older_names.csv"))
 
-        assert seen(this) == seen(other)
+    def test_a_product_with_all_it_can_have(self, this):
+        row = rows_of(this)[0]
 
-    def test_default_title_product_and_more_pictures_than_variants(self, this):
-        mug = rows_of(this)[0]
-
-        assert _after(mug) == {
+        assert after(row) == {
             "sku": "MUG-01",
             "external_reference": "shopify:stoneware-mug",
             "name_el": "Stoneware Mug",
-            "description_el": "<p>Handmade 300 ml ceramic mug.</p>",
+            "description_el": "<p>Handmade 300 ml mug.</p>",
             "price": "19.35",
             "discount_percent": "25",
             "vat": "24",
@@ -158,159 +106,205 @@ class TestFixtureFiles:
             "category": "Mugs",
             "brand": "ClayWorks",
             "tags": "ceramic | handmade",
-            "images": (
-                "https://shop.example.com/cdn/mug-1.png | "
-                "https://shop.example.com/cdn/mug-2.png"
-            ),
+            "images": f"{SITE}/mug-1.png | {SITE}/mug-2.png",
             "image_alt_el": "Mug front | Mug side",
             "seo_title_el": "Stoneware Mug SEO",
-            "seo_description_el": "Handmade ceramic mug for coffee.",
+            "seo_description_el": "Handmade mug for coffee.",
             "gtin": "5201234567894",
             "weight_kg": "0.35",
             "length_cm": "12",
             "width_cm": "9",
             "height_cm": "10",
         }
-        assert "variant_group" not in _after(mug)
+        assert row.with_vat == [None, "23.99"]
 
-    def test_variant_group_puts_variant_image_first_and_warns_on_mpn(
-        self, this
-    ):
-        red_s, red_m, blue_s = rows_of(this)[1:4]
+    def test_a_variant_is_a_product_of_a_group(self, this):
+        _mug, red, _medium, blue, *_others = rows_of(this)
 
-        assert _after(red_s)["external_reference"] == "shopify:linen-tote/Red/S"
-        assert _after(red_s)["variant_group"] == "shopify:linen-tote"
-        assert _after(red_s)["name_el"] == "Linen Tote - Red, S"
-        assert _after(red_s)["attributes"] == "Color: Red; Size: S"
-        assert _after(red_s)["mpn"] == "WV-100"
-        assert any(
-            col == "mpn" and "not a valid GTIN" in msg
-            for col, msg in told(red_s)
-        )
-        assert _after(red_s)["images"] == (
-            "https://shop.example.com/cdn/tote-red.png | "
-            "https://shop.example.com/cdn/tote-all.png | "
-            "https://shop.example.com/cdn/tote-blue.png"
-        )
-        assert _after(blue_s)["images"].startswith(
-            "https://shop.example.com/cdn/tote-blue.png |"
-        )
-        assert _after(red_m)["external_reference"] == "shopify:linen-tote/Red/M"
+        assert after(red) == {
+            "sku": "TOTE-R-S",
+            "external_reference": "shopify:linen-tote/Red/S",
+            "name_el": "Linen Tote - Red, S",
+            "description_el": "<p>Woven tote bag.</p>",
+            "price": "16.13",
+            "discount_percent": "0",
+            "vat": "24",
+            "stock": 5,
+            "active": 0,
+            "category": "Bags",
+            "brand": "WeaveCo",
+            "variant_group": "shopify:linen-tote",
+            "attributes": "Color: Red; Size: S",
+            "tags": "linen",
+            "images": (
+                f"{SITE}/tote-red.png | {SITE}/tote-all.png | "
+                f"{SITE}/tote-blue.png"
+            ),
+            "image_alt_el": "Red tote | All the totes | Blue tote",
+            "mpn": "WV-100",
+            "weight_kg": "0.22",
+        }
+        assert after(blue)["images"].startswith(f"{SITE}/tote-blue.png | ")
+        # Shopify writes 0 where nobody gave a weight.
+        assert "weight_kg" not in after(blue)
 
-    def test_untaxed_draft_negative_stock_and_listed_notices(self, this):
-        book = rows_of(this)[4]
-        assert _after(book)["active"] == 0
-        assert _after(book)["stock"] == 0
-        assert _after(book)["vat"] == "0"
-        assert any(col == "stock" for col, _msg in told(book))
-        assert any(col == "vat" for col, _msg in told(book))
+    def test_what_does_not_fit_is_said_of_its_row(self, this):
+        book, candle = rows_of(this)[4:6]
 
-        notices = _said(this)
-        assert "This is a product export of Shopify." in notices
-        assert "Products with options that become variant groups: 1." in notices
-        assert (
-            'Prices per market are not taken over: "Price / greece" (1).'
-            in notices
-        )
-        assert (
-            "Metafields are not taken over: "
-            '"Color (product.metafields.shopify.color-pattern)" (2).' in notices
-        )
-        assert '"Product category" (3)' in notices
+        assert after(book)["gtin"] == "9789607037015"
+        assert (after(book)["vat"], after(book)["stock"]) == ("0", 0)
+        assert [column for column, _why in told(book)] == ["vat", "stock"]
+        # Shopify does not count it, whatever number stands beside.
+        assert "stock" not in after(candle)
+        [(_column, why)] = told(candle)
+        assert why.startswith("Shopify does not count the stock")
 
-    def test_same_file_twice_makes_zero_writes(self, owner, this):
+    def test_what_is_said_of_the_file(self, this):
+        assert [notice["text"] for notice in this.notices] == [
+            "This is a product export of Shopify.",
+            (
+                "Products with options that become variant groups: 1. Each of "
+                "their variants is a product."
+            ),
+            (
+                'The price per unit is not taken over: "Unit price total '
+                'measure" (1), "Unit price total measure unit" (1), "Unit '
+                'price base measure" (1), "Unit price base measure unit" (1). '
+                "Your store works it out from the net quantity of a product."
+            ),
+            (
+                "Metafields are not taken over: "
+                '"Color (product.metafields.shopify.color-pattern)" (1).'
+            ),
+            (
+                "Your store has no place for this, so it is not taken over: "
+                '"Product category" (1), "Google Shopping / Condition" (1).'
+            ),
+            "Pictures are fetched from: shop.example.com (5).",
+        ]
+
+    def test_applied_and_uploaded_again_it_changes_nothing(self, owner, this):
         applied = apply_all(this, owner)
         assert (applied.created, applied.failed, applied.pictures_failed) == (
-            5,
+            6,
             0,
             0,
         )
+        totes = Product.objects.filter(sku__startswith="TOTE")
+        assert len({each.variant_group_id for each in totes}) == 1
 
-        again = _answered(
+        again = exported(owner, "products_older_names.csv")
+
+        assert (again.to_create, again.to_update, again.unchanged) == (0, 0, 6)
+        undone(applied, owner)
+        assert not Product.objects.exists()
+
+
+SHIRT = {"URL handle": "shirt", "Option1 value": "S", "SKU": "S"}
+MEDIUM = {"Title": "", "Option1 value": "M", "SKU": "M"}
+
+
+def test_a_code_of_two_variants(owner):
+    this = answered(
+        owner,
+        of_shopify(
+            SHIRT | {"Option1 name": "Size"}, SHIRT | MEDIUM | {"SKU": "S"}
+        ),
+    )
+
+    assert [row.action for row in rows_of(this)] == ["ERROR", "ERROR"]
+
+
+@pytest.mark.parametrize("cell", ["1,250", "1.250"])
+@pytest.mark.parametrize(
+    ("heading", "column"),
+    [
+        ("Price", "price_gross"),
+        ("Compare-at price", "discount_percent"),
+        ("Cost per item", "cost_price"),
+    ],
+)
+def test_a_price_that_can_be_two_numbers(owner, heading, column, cell):
+    [row] = rows_of(
+        answered(
             owner,
-            (FIXTURES / "products_old.csv").read_bytes(),
+            of_shopify({"SKU": "A", heading: cell}),
             choices={"may_set_cost": True},
         )
+    )
 
-        assert (again.to_create, again.to_update, again.unchanged) == (0, 0, 5)
+    assert row.action == "ERROR"
+    [(where, why)] = told(row)
+    assert where == column
+    assert why.startswith("Write it without a mark for thousands")
 
 
-def test_three_options_and_twelve_variants(owner):
-    keys = [
-        "URL handle",
-        "Title",
-        "Option1 name",
-        "Option1 value",
-        "Option2 name",
-        "Option2 value",
-        "Option3 name",
-        "Option3 value",
-        "SKU",
-        "Price",
-        "Charge tax",
-    ]
-    rows: list[list[str]] = []
-    idx = 0
-    for color in ("Black", "White"):
-        for size in ("S", "M", "L"):
-            for fit in ("Regular", "Slim"):
-                idx += 1
-                rows.append(
-                    [
-                        "oxford-shirt",
-                        "Oxford Shirt" if idx == 1 else "",
-                        "Color" if idx == 1 else "",
-                        color,
-                        "Size" if idx == 1 else "",
-                        size,
-                        "Fit" if idx == 1 else "",
-                        fit,
-                        f"OX-{idx:02d}",
-                        "49.00",
-                        "true",
-                    ]
-                )
-    content = csv_file(keys, *rows, separator=",")
+def test_a_part_that_starts_in_the_middle_of_a_product(owner):
+    """It gave the product an attribute ``Option 1`` in the place of its
+    size."""
+    apply_all(
+        answered(
+            owner,
+            of_shopify(SHIRT | {"Option1 name": "Size"}, SHIRT | MEDIUM),
+        ),
+        owner,
+    )
 
-    this = _answered(owner, content)
-    applied = apply_all(this, owner)
+    this = answered(
+        owner, of_shopify(SHIRT | MEDIUM | {"Option1 name": ""}, {})
+    )
 
-    assert (applied.created, applied.failed) == (12, 0)
-    products = list(Product.objects.order_by("sku"))
-    assert len(products) == 12
-    assert len({p.variant_group_id for p in products}) == 1
-    assert (
-        products[0].external_reference == "shopify:oxford-shirt/Black/S/Regular"
+    cut, whole = rows_of(this)
+    assert (cut.code, cut.action, cut.changes) == ("M", "ERROR", {})
+    [(_column, why)] = told(cut)
+    assert why.startswith("The first row of this product is not in the file.")
+    assert whole.action == "CREATE"
+
+
+def test_a_product_that_came_from_woocommerce_before(owner):
+    ProductFactory(sku="A", mpn="", external_reference="woo:7", stock=1)
+
+    [row] = rows_of(
+        answered(owner, of_shopify({"SKU": "A", "Inventory quantity": "3"}))
+    )
+
+    assert (row.action, after(row)["stock"]) == ("UPDATE", 3)
+    assert "external_reference" not in row.changes
+
+
+def test_a_price_answered_without_vat_that_is_the_one_with_it(owner):
+    ProductFactory(
+        sku="A",
+        mpn="",
+        price=10,
+        discount_percent=0,
+        vat=Vat.objects.get(value=24),
+    )
+
+    [row] = rows_of(
+        answered(
+            owner,
+            of_shopify({"SKU": "A", "Price": "12.40"}),
+            prices_with_vat=False,
+        )
+    )
+
+    assert told(row)[0] == (
+        "price",
+        (
+            "This is what the product costs with VAT now, and you answered "
+            "that the prices are without it. If they are not, upload the file "
+            "again."
+        ),
     )
 
 
-def test_duplicate_sku_across_two_variants_is_an_error(owner):
-    content = _of_shopify(
-        {
-            "URL handle": "scarf",
-            "Title": "Wool Scarf",
-            "Option1 name": "Color",
-            "Option1 value": "Red",
-            "SKU": "DUP-SKU",
-        },
-        {
-            "URL handle": "scarf",
-            "Title": "",
-            "Option1 name": "",
-            "Option1 value": "Blue",
-            "SKU": "DUP-SKU",
-        },
+def test_only_an_owner_applies_the_cost(tenant, owner):
+    this = answered(
+        owner,
+        of_shopify({"SKU": "A", "Cost per item": "4.50"}),
+        choices={"may_set_cost": True},
     )
-
-    this = _answered(owner, content)
-
-    assert this.with_errors == 2
-    assert all(row.action == "ERROR" for row in rows_of(this))
-
-
-def test_cost_per_item_requires_owner_to_apply(tenant, owner):
-    content = _of_shopify({"SKU": "COST-1", "Cost per item": "4.50"})
-    this = _answered(owner, content, choices={"may_set_cost": True})
     admin = store_staff(tenant, role=TenantMembershipRole.ADMIN)
 
     with pytest.raises(imports.NotNow):
@@ -318,22 +312,87 @@ def test_cost_per_item_requires_owner_to_apply(tenant, owner):
             this.job_id, admin, skip_errors=False, may_set_cost=False
         )
 
-    applied = apply_all(this, owner)
-    assert applied.created == 1
-    assert str(Product.objects.get(sku="COST-1").cost_price.amount) == "4.50"
+    apply_all(this, owner)
+    assert Product.objects.get(sku="A").cost_price.amount == 4.5
 
 
-def test_prices_without_vat_and_discount_rounding_warning(owner):
-    content = _of_shopify(
-        {"SKU": "NET-1", "Price": "999.99", "Compare-at price": "1240"}
+class TestTheWordsOfTheFile:
+    @pytest.fixture
+    def as_owner(self, owner):
+        return client_of(owner)
+
+    def test_what_a_new_product_lacks(self, as_owner, owner):
+        this = answered(owner, of_shopify({"SKU": "A", "Price": ""}))
+
+        shown = text(as_owner.get(page(this)))
+
+        [row] = rows_of(this)
+        assert told(row) == [
+            (
+                "sku",
+                (
+                    "No product has this code. To create one, fill in its Price "
+                    "too."
+                ),
+            )
+        ]
+        assert "SKU:" in shown
+        assert "fill in its Price too" in shown
+        # The rows with errors come back in our columns, which name them.
+        sheet = load_workbook(this.report.open("rb"))["Products"]
+        heading, found = sheet.iter_rows(values_only=True)
+        assert dict(zip(heading, found, strict=True))["problem"].startswith(
+            "sku: No product has this code."
+        )
+
+    def test_the_language_that_the_texts_are_not_in(self, owner):
+        [row] = rows_of(
+            answered(owner, of_shopify({"SKU": "A"}), language="en")
+        )
+
+        assert "fill in its Name (Greek) too" in told(row)[0][1]
+
+    @pytest.mark.parametrize(
+        ("content", "theirs", "ours"),
+        [
+            (
+                of_shopify({"SKU": "A", "Variant Barcodes": "X-1"}),
+                "Variant Barcodes",
+                "MPN:",
+            ),
+            (
+                of_woocommerce({"SKU": "A", "GTIN, UPC, EAN, or ISBN": "1"}),
+                "GTIN, UPC, EAN, or ISBN",
+                "Barcode (GTIN):",
+            ),
+        ],
     )
+    def test_the_column_beside_a_problem(
+        self, as_owner, owner, content, theirs, ours
+    ):
+        this = answered(owner, content)
 
-    this = _answered(owner, content, prices_with_vat=False)
-    [row] = rows_of(this)
+        shown = text(as_owner.get(page(this) + "?show=warnings"))
 
-    assert _after(row)["price"] == "1240"
-    assert _after(row)["discount_percent"] == "19.36"
-    assert any(
-        col == "discount_percent" and "shoppers will see" in msg
-        for col, msg in told(row)
-    )
+        assert f">{theirs}:</span>" in shown
+
+    def test_the_stock_that_is_set(self, as_owner, owner):
+        ProductFactory(sku="A", mpn="", stock=1)
+        this = answered(
+            owner, of_shopify({"SKU": "A", "Inventory quantity": "3"})
+        )
+
+        shown = text(as_owner.get(page(this)))
+
+        assert "will be set to the number in the file" in shown
+        assert "stock_exported" not in shown
+
+
+def test_what_it_asks(owner):
+    this = asked(owner, (FILES / "products.csv").read_bytes())
+
+    assert this.source == "SHOPIFY"
+    assert this.questions == {
+        "taxes": [["taxed", 5], ["untaxed", 1]],
+        "attributes": [],
+    }

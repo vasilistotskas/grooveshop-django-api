@@ -228,6 +228,10 @@ msgid "%(count)d new pictures have no text (image_alt). It is what a screen read
 msgstr "%(count)d new pictures have no text (image_alt). It is what a screen reader reads."
 
 #, python-format
+msgid "%(count)d new pictures have no text. It is what a screen reader reads."
+msgstr "%(count)d new pictures have no text. It is what a screen reader reads."
+
+#, python-format
 msgid "%(count)d order was left out: it has no ad click ID."
 msgid_plural "%(count)d orders were left out: they have no ad click ID."
 msgstr[0] "%(count)d order was left out: it has no ad click ID."
@@ -10743,6 +10747,10 @@ msgid "It is not sent at its time, and you can edit it again."
 msgstr "It is not sent at its time, and you can edit it again."
 
 #, python-format
+msgid "It is not taken over: it has %(count)d letters, and %(most)d fit here."
+msgstr "It is not taken over: it has %(count)d letters, and %(most)d fit here."
+
+#, python-format
 msgid "It is out of stock in the file, which does not count it. Here it stays at %(now)s and on sale."
 msgstr "It is out of stock in the file, which does not count it. Here it stays at %(now)s and on sale."
 
@@ -10846,6 +10854,13 @@ msgstr "Its row could not be applied."
 
 msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
 msgstr "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
+
+#, python-format
+msgid "Its sizes are not taken over: \"%(unit)s\" is no unit of length that is known here."
+msgstr "Its sizes are not taken over: \"%(unit)s\" is no unit of length that is known here."
+
+msgid "Its sizes are not taken over: the file does not say their unit."
+msgstr "Its sizes are not taken over: the file does not say their unit."
 
 msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 msgstr "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
@@ -12420,6 +12435,9 @@ msgstr "Names in a catalogue import"
 
 msgid "Names of the ad click-id parameters the landing URL carried. Their values are never sent."
 msgstr "Names of the ad click-id parameters the landing URL carried. Their values are never sent."
+
+msgid "Names of the columns"
+msgstr "Names of the columns"
 
 msgid "Namespace"
 msgstr "Namespace"
@@ -15506,10 +15524,6 @@ msgstr "Prices go back from now on. The days with the prices of the import stay 
 msgid "Prices on %(date)s."
 msgstr "Prices on %(date)s."
 
-#, python-format
-msgid "Prices per market are not taken over: %(columns)s."
-msgstr "Prices per market are not taken over: %(columns)s."
-
 msgid "Pricing"
 msgstr "Pricing"
 
@@ -18580,6 +18594,9 @@ msgstr "Shopify does not charge tax on this product. Check that this VAT rate is
 msgid "Shopify does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
 msgstr "Shopify does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
 
+msgid "Shopify does not ship it: it is a file or a service, and your store sends goods."
+msgstr "Shopify does not ship it: it is a file or a service, and your store sends goods."
+
 #, python-format
 msgid "Shopify has %(stock)s. The stock here becomes 0."
 msgstr "Shopify has %(stock)s. The stock here becomes 0."
@@ -20552,10 +20569,6 @@ msgstr "The column price is without VAT, and price_gross is with VAT. Change one
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 
-#, python-format
-msgid "The compare-at price is not taken over: %(why)s"
-msgstr "The compare-at price is not taken over: %(why)s"
-
 msgid "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 msgstr "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 
@@ -20706,10 +20719,6 @@ msgstr "The delivery region's code, once the shopper has chosen it. A home deliv
 
 msgid "The destination this option was priced for."
 msgstr "The destination this option was priced for."
-
-#, python-format
-msgid "The dimension unit %(unit)s is not recognised."
-msgstr "The dimension unit %(unit)s is not recognised."
 
 #, python-format
 msgid "The discount of %(percent)s%% is taken off."
@@ -20865,6 +20874,12 @@ msgstr "The file changes nothing."
 msgid "The file does not say how its letters are written, so it was read as Greek (Windows-1253). If letters look wrong in the changes, save it as XLSX and upload that."
 msgstr "The file does not say how its letters are written, so it was read as Greek (Windows-1253). If letters look wrong in the changes, save it as XLSX and upload that."
 
+msgid "The file does not say how many there are of a product: Shopify leaves that out for a shop with more than one location. New products start with 0."
+msgstr "The file does not say how many there are of a product: Shopify leaves that out for a shop with more than one location. New products start with 0."
+
+msgid "The file does not say how many there are. A new product starts with 0: write how many you have."
+msgstr "The file does not say how many there are. A new product starts with 0: write how many you have."
+
 #, python-format
 msgid "The file has %(counter)s product. You can download it from the admin until %(until)s."
 msgid_plural "The file has %(counter)s products. You can download it from the admin until %(until)s."
@@ -20880,8 +20895,8 @@ msgid "The file has more than %(limit)d new pictures. Import it in parts."
 msgstr "The file has more than %(limit)d new pictures. Import it in parts."
 
 #, python-format
-msgid "The file has more than %(limit)d products. Upload it in parts."
-msgstr "The file has more than %(limit)d products. Upload it in parts."
+msgid "The file has more than %(limit)d rows. Upload it in parts, with all the rows of a product in one of them."
+msgstr "The file has more than %(limit)d rows. Upload it in parts, with all the rows of a product in one of them."
 
 #, python-format
 msgid "The file has more than one sheet. Only the first is read: %(name)s."
@@ -20964,6 +20979,9 @@ msgstr "The first of the two numbers of your place on the map, for example 40.56
 
 msgid "The first row must name the columns, and one of them must be sku or external_reference."
 msgstr "The first row must name the columns, and one of them must be sku or external_reference."
+
+msgid "The first row of this product is not in the file. It has the name, the texts and the names of the options: keep all the rows of a product in one file."
+msgstr "The first row of this product is not in the file. It has the name, the texts and the names of the options: keep all the rows of a product in one file."
 
 #, python-format
 msgid "The following %(counter)s product has reached its low-stock threshold:"
@@ -21832,6 +21850,10 @@ msgstr "The price has dropped!"
 msgid "The price includes an offer that runs now and can end."
 msgstr "The price includes an offer that runs now and can end."
 
+#, python-format
+msgid "The price per unit is not taken over: %(columns)s. Your store works it out from the net quantity of a product."
+msgstr "The price per unit is not taken over: %(columns)s. Your store works it out from the net quantity of a product."
+
 msgid "The price per unit shows once the quantity and its unit are both filled in."
 msgstr "The price per unit shows once the quantity and its unit are both filled in."
 
@@ -21859,6 +21881,10 @@ msgstr "The price without VAT is kept to the cent, so shoppers will see %(shown)
 
 msgid "The prices in the file"
 msgstr "The prices in the file"
+
+#, python-format
+msgid "The prices of a market are not taken over: %(columns)s."
+msgstr "The prices of a market are not taken over: %(columns)s."
 
 #, python-format
 msgid "The product has %(now)s here, and keeps it."
@@ -22143,6 +22169,9 @@ msgstr "The review was rejected."
 msgid "The right answer must be an option of every language."
 msgstr "The right answer must be an option of every language."
 
+msgid "The row does not say which product it is of."
+msgstr "The row does not say which product it is of."
+
 msgid "The row has more cells than the first row, so a separator may be inside a text."
 msgstr "The row has more cells than the first row, so a separator may be inside a text."
 
@@ -22285,6 +22314,12 @@ msgstr "The stock as the product went off sale. Empty while it is on sale."
 
 msgid "The stock at which you are told that it runs low. 0 for never."
 msgstr "The stock at which you are told that it runs low. 0 for never."
+
+#, python-format
+msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made."
+msgid_plural "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made."
+msgstr[0] "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made."
+msgstr[1] "The stock of %(counter)s products will be set to the number in the file, whatever was sold since the file was made."
 
 #, python-format
 msgid "The stock of %(counter)s product will be set to the number in the file, whatever was sold since the file was made. With the column stock_exported, as in an exported file, a stock you leave as it was keeps those sales. One you change is still set to your number."
@@ -23033,6 +23068,9 @@ msgstr "This is the number of a voucher that was canceled. Give the number of th
 msgid "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 msgstr "This is what the product costs with VAT now, and this column is without VAT. A price with VAT goes in price_gross."
 
+msgid "This is what the product costs with VAT now, and you answered that the prices are without it. If they are not, upload the file again."
+msgstr "This is what the product costs with VAT now, and you answered that the prices are without it. If they are not, upload the file again."
+
 msgid "This kind of document has no settings of its own."
 msgstr "This kind of document has no settings of its own."
 
@@ -23059,6 +23097,9 @@ msgstr "This number is of the store the file was exported from. Write the name i
 
 msgid "This number is too large."
 msgstr "This number is too large."
+
+msgid "This option has no name. Shopify writes it in the first row of the product."
+msgstr "This option has no name. Shopify writes it in the first row of the product."
 
 msgid "This order changed while the payment was being prepared. Reload it and try again."
 msgstr "This order changed while the payment was being prepared. Reload it and try again."
@@ -23214,9 +23255,6 @@ msgstr "This refund has already been resolved."
 
 msgid "This report only"
 msgstr "This report only"
-
-msgid "This row has no URL handle."
-msgstr "This row has no URL handle."
 
 msgid "This schedule has already run or been cancelled."
 msgstr "This schedule has already run or been cancelled."
@@ -28468,6 +28506,14 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "The code cannot be combined with the applied promotions"
 #~ msgstr "The code cannot be combined with the applied promotions"
 
+#, python-format
+#~ msgid "The compare-at price is not taken over: %(why)s"
+#~ msgstr "The compare-at price is not taken over: %(why)s"
+
+#, python-format
+#~ msgid "The dimension unit %(unit)s is not recognised."
+#~ msgstr "The dimension unit %(unit)s is not recognised."
+
 #~ msgid "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 #~ msgstr "The email provider did not confirm that it removed the address from its suppression list, so it is still suppressed here too. Try again later, or contact support if it keeps failing."
 
@@ -28564,6 +28610,9 @@ msgstr "…and {count} more lines with errors."
 #, python-format
 #~ msgid "This page is linked from %(documents)s."
 #~ msgstr "This page is linked from %(documents)s."
+
+#~ msgid "This row has no URL handle."
+#~ msgstr "This row has no URL handle."
 
 #~ msgid "This store already has page builder data."
 #~ msgstr "This store already has page builder data."

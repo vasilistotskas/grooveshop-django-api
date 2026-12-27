@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 import zipfile
 import zlib
-from collections.abc import Generator, Iterable, Iterator, Sequence
+from collections.abc import Generator, Iterable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from functools import partial
@@ -48,6 +48,9 @@ from product.catalogue.shopify import headings as shopify
 from product.catalogue.woocommerce import headings as woocommerce
 from product.enum.catalogue import CatalogueFileFormat
 lazy from product.catalogue.checked import Problem
+
+#: The headings of the other shop systems whose files are read as they are.
+_OF_OTHERS = (woocommerce, shopify)
 
 #: How an Excel file older than 2007 starts, and one with a password.
 _OLE = b"\xd0\xcf\x11\xe0"
@@ -142,6 +145,9 @@ class Table:
     only_fills: frozenset[str] = frozenset()
     #: The headings as the file has them, in the order of *keys*.
     headings: Sequence[str] = ()
+    #: In a file of another shop system, what a merchant who only knows that
+    #: file knows each of our columns by. One of ours names them itself.
+    called: Mapping[str, str] = field(default_factory=dict)
 
 
 def file_format(start: bytes) -> CatalogueFileFormat:
@@ -226,8 +232,8 @@ def _limited(
         if count > settings.CATALOGUE_IMPORT_MAX_ROWS:
             raise FileRefused(
                 _(
-                    "The file has more than %(limit)d products. Upload it in "
-                    "parts."
+                    "The file has more than %(limit)d rows. Upload it in "
+                    "parts, with all the rows of a product in one of them."
                 )
                 % {"limit": settings.CATALOGUE_IMPORT_MAX_ROWS}
             )
@@ -283,9 +289,7 @@ def _csv(path: Path, encoding: str) -> Iterator[list[str]]:
     def known(separator: str) -> int:
         first = headings(separator)
         return max(
-            len(KEYS & set(first)),
-            woocommerce.known(first),
-            shopify.known(first),
+            len(KEYS & set(first)), *(each.known(first) for each in _OF_OTHERS)
         )
 
     try:
@@ -293,7 +297,7 @@ def _csv(path: Path, encoding: str) -> Iterator[list[str]]:
         # What marks a formula there is not what does here, and its own
         # reader takes it away.
         first = headings(separator)
-        ours = not (woocommerce.is_export(first) or shopify.is_export(first))
+        ours = not any(each.is_export(first) for each in _OF_OTHERS)
         for line in lines(separator, strict=True):
             yield [read_csv_text(cell) for cell in line] if ours else line
     except csv.Error as error:

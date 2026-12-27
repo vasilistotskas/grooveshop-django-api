@@ -109,8 +109,10 @@ class Checker:
         from_another_store: bool,
         pictures: Pictures,
         only_fills: frozenset[str],
+        called: Mapping[str, str],
     ) -> None:
         self._keys = keys
+        self._called = called
         self._only_fills = only_fills
         self.pictures = pictures
         self._rates = rates
@@ -353,7 +355,7 @@ class Checker:
                     "No product has this code. To create one, fill in its "
                     "%(columns)s too."
                 )
-                % {"columns": ", ".join(lacking)},
+                % {"columns": ", ".join(map(row.calls, lacking))},
             )
             return
         row.is_new = True
@@ -402,14 +404,7 @@ class Checker:
             row.error(spec.key, two_readings(f"{value:.3f}"))
             return
         if spec.key in row.unsure:
-            row.warning(
-                spec.key,
-                _("This is read as %(read)s and not as %(other)s.")
-                % {
-                    "read": number_format(value),
-                    "other": number_format(cells.NUMBER.read(value * 1000)),
-                },
-            )
+            row.warning(spec.key, cells.read_as(value))
         value = spec.saved(value)
         if value != now:
             row.changes[spec.key] = (
@@ -497,6 +492,12 @@ class Checker:
                 row.warning(
                     PRICE,
                     _(
+                        "This is what the product costs with VAT now, and you "
+                        "answered that the prices are without it. If they are "
+                        "not, upload the file again."
+                    )
+                    if row.called
+                    else _(
                         "This is what the product costs with VAT now, and "
                         "this column is without VAT. A price with VAT goes "
                         "in price_gross."
@@ -681,6 +682,7 @@ class Checker:
         rows = [
             Checked(
                 line.number,
+                called=self._called,
                 code=line.left_out,
                 problems=list(line.told),
                 is_left_out=bool(line.left_out),

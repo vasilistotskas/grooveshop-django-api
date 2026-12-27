@@ -3,19 +3,27 @@ on the way said on each."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.utils.formats import date_format, number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
-from product.catalogue import adapted as shared
 from product.catalogue import cells
-from product.catalogue.adapted import Answers
+from product.catalogue.adapted import (
+    Adapter,
+    Answers,
+    Columns,
+    Row,
+    counted,
+    named,
+    shortened,
+)
 from product.catalogue.checked import Problem
 from product.catalogue.reading import Line, Table
 from product.catalogue.woocommerce import values
@@ -24,7 +32,10 @@ from product.catalogue.woocommerce.gathered import (
     VARIATION,
     Gathered,
     Record,
+    gather,
 )
+from product.catalogue.woocommerce.headings import is_export
+from product.enum.catalogue import CatalogueSource
 from product.validators import validate_gtin
 
 
@@ -32,7 +43,7 @@ def _path(cell: str) -> list[str]:
     return [part for each in cell.split(">") if (part := cells.tidy(each))]
 
 
-class _Row:
+class _Row(Row):
     """One product, as the cells of our columns."""
 
     def __init__(
@@ -42,21 +53,15 @@ class _Row:
         answers: Answers,
         now: datetime,
     ) -> None:
+        super().__init__(answers)
         self.row = row
         self._file = gathered
-        self._answers = answers
         self._now = now
         self._is_variation = row.kind == VARIATION
         self.parent = gathered.parent_of(row) if self._is_variation else None
-        self.told: list[Problem] = [
-            *row.lost,
-            *(self.parent.lost if self.parent else ()),
-        ]
+        self.told += [*row.lost, *(self.parent.lost if self.parent else ())]
         #: Out of stock, and nobody counts it there.
         self.is_sold_out = False
-
-    def warn(self, column: str, why: StrOrPromise) -> None:
-        self.told.append(Problem(column, str(why), blocks=False))
 
     def shared(self, column: str) -> str:
         """The row's own cell, else that of its variable product."""
@@ -135,7 +140,7 @@ class _Row:
         if not parts:
             return None
         html, codes, lost = values.description(parts)
-        column = f"description_{self._answers.language}"
+        column = f"description_{self.answers.language}"
         if codes:
             self.warn(
                 column,
@@ -145,16 +150,13 @@ class _Row:
                 )
                 % {"names": ", ".join(f"[{code}]" for code in codes)},
             )
-        if warning := shared.warn_lost_markup(column, lost):
-            self.told.append(warning)
-        if warning := shared.warn_external_images(column, html):
-            self.told.append(warning)
+        self.say_of_text(html, lost)
         return html
 
     # -- money and stock -------------------------------------------------
 
     def vat(self) -> str | None:
-        return self._answers.vat.get(self._file.tax_of(self.row))
+        return self.answers.vat.get(self._file.tax_of(self.row))
 
     def price(self) -> Decimal | str | None:
         return values.number(self.row["regular_price"])
@@ -215,21 +217,7 @@ class _Row:
             return Decimal(0)
         if not 0 <= sale < regular or not self._sale_is_on():
             return Decimal(0)
-        percent = shared.discount_percent(regular, sale)
-        if sale == 0:
-            self.warn(
-                "discount_percent",
-                _("The sale price is 0, so shoppers get the product for free."),
-            )
-        if warning := shared.discount_rounding_warning(
-            regular=regular,
-            sale=sale,
-            percent=percent,
-            vat_rate=self.vat(),
-            prices_with_vat=self._answers.prices_with_vat,
-        ):
-            self.told.append(warning)
-        return percent
+        return self.percent_off(regular, sale, self.vat())
 
     def cost(self) -> Decimal | str | None:
         """What it costs. One of its own is added to that of the variable
@@ -299,7 +287,7 @@ class _Row:
         if others:
             self.warn(
                 {"categories": "category", "brands": "brand"}[column],
-                why % {"names": shared.named(others)},
+                why % {"names": named(others)},
             )
         return chosen
 
@@ -313,14 +301,14 @@ class _Row:
 
     def brand(self) -> Any:
         only_one = _("A product has one brand here. Left out: %(names)s.")
-        if not self._answers.brand_attribute:
+        if not self.answers.brand_attribute:
             path = self._deepest("brands", only_one)
             return cells.NAME_OR_NUMBER.write(path[-1]) if path else None
         found = dict(self.attributes_of_both()).get(
-            self._answers.brand_attribute, []
+            self.answers.brand_attribute, []
         )
         if len(found) > 1:
-            self.warn("brand", only_one % {"names": shared.named(found[1:])})
+            self.warn("brand", only_one % {"names": named(found[1:])})
         return (
             cells.NAME_OR_NUMBER.write(cells.tidy(found[0])) if found else None
         )
@@ -341,7 +329,7 @@ class _Row:
         given = [
             each
             for each in self.attributes_of_both()
-            if each[0] != self._answers.brand_attribute
+            if each[0] != self.answers.brand_attribute
         ]
         if self._is_variation and (
             open_ones := [name for name, chosen in given if not chosen]
@@ -352,7 +340,7 @@ class _Row:
                     "In WooCommerce the shopper chooses %(names)s at the order. "
                     "Here each choice is a product of its own."
                 )
-                % {"names": shared.named(open_ones)},
+                % {"names": named(open_ones)},
             )
         return cells.ATTRIBUTES.write([each for each in given if each[1]])
 
@@ -362,10 +350,9 @@ class _Row:
     # -- the rest --------------------------------------------------------
 
     def images(self) -> Any:
-        found, warning = shared.cap_images(values.listed(self.shared("images")))
-        if warning is not None:
-            self.warn("images", warning)
-        return cells.ITEMS.write(found)
+        return cells.ITEMS.write(
+            self.first_pictures(values.listed(self.shared("images")))
+        )
 
     def gtin(self) -> str | None:
         given = self.row["gtin"]
@@ -389,61 +376,54 @@ class _Row:
         return cells.MEASURE.write(given * self._file.headings.units[side])
 
 
-def _columns(
-    gathered: Gathered, answers: Answers
-) -> dict[str, Callable[[_Row], Any]]:
-    """Our columns that the file has something for, and how each is read."""
+def _columns(gathered: Gathered, answers: Answers) -> Columns[_Row]:
     language = answers.language
-    price = "price_gross" if answers.prices_with_vat else "price"
-    found: dict[str, tuple[bool, Callable[[_Row], Any]]] = {}
-    has = gathered.headings.places.keys()
-
-    def column(
-        key: str, read: Callable[[_Row], Any], *needs_one_of: str
-    ) -> None:
-        found[key] = (not has.isdisjoint(needs_one_of), read)
-
-    column("sku", lambda row: row.row["sku"] or None, "sku")
-    column("external_reference", _Row.reference, "id")
-    column(f"name_{language}", _Row.name, "name")
-    column(
+    places = gathered.headings.places
+    found = Columns[_Row](places, gathered.written)
+    found.take("sku", lambda row: row.row["sku"] or None, "sku")
+    found.take("external_reference", _Row.reference, "id")
+    found.take(f"name_{language}", _Row.name, "name")
+    found.take(
         f"description_{language}",
         _Row.description,
-        "short_description",
         "description",
+        "short_description",
     )
-    column(price, _Row.price, "regular_price")
-    column("discount_percent", _Row.discount, "sale_price")
-    column("vat", _Row.vat, "type")
-    column("cost_price", _Row.cost, "cost")
-    column("stock", _Row.stock, "stock")
-    column(
+    found.take_price(answers, _Row.price, "regular_price")
+    found.take("discount_percent", _Row.discount, "sale_price")
+    found.put("vat", _Row.vat, places.get("tax_class"))
+    found.take("cost_price", _Row.cost, "cost")
+    found.take("stock", _Row.stock, "stock")
+    found.take(
         "low_stock_threshold",
         lambda row: values.number(row.shared("low_stock")),
         "low_stock",
     )
-    column("active", _Row.active, "published", "visibility")
-    column("category", _Row.category, "categories")
-    column("variant_group", _Row.group, "parent")
-    column(f"variant_group_name_{language}", _Row.group_name, "parent")
-    column("tags", _Row.tags, "tags")
-    column("images", _Row.images, "images")
-    column("gtin", _Row.gtin, "gtin")
-    column("mpn", lambda row: row.row["mpn"] or None, "mpn")
+    found.take("active", _Row.active, "published", "visibility")
+    found.take("category", _Row.category, "categories")
+    found.take("variant_group", _Row.group, "parent")
+    found.take(f"variant_group_name_{language}", _Row.group_name, "parent")
+    found.take("tags", _Row.tags, "tags")
+    found.take("images", _Row.images, "images")
+    found.take("gtin", _Row.gtin, "gtin")
+    found.take("mpn", lambda row: row.row["mpn"] or None, "mpn")
     for side, unit in (
         ("weight", "kg"),
         ("length", "cm"),
         ("width", "cm"),
         ("height", "cm"),
     ):
-        column(f"{side}_{unit}", lambda row, side=side: row.measure(side), side)
-    has_attributes = bool(gathered.headings.attributes)
-    found["brand"] = (
-        "brands" in has or bool(answers.brand_attribute),
-        _Row.brand,
-    )
-    found["attributes"] = (has_attributes, _Row.attributes)
-    return {key: read for key, (is_there, read) in found.items() if is_there}
+        found.take(
+            f"{side}_{unit}", lambda row, side=side: row.measure(side), side
+        )
+    if answers.brand_attribute:
+        found.put("brand", _Row.brand)
+    else:
+        found.take("brand", _Row.brand, "brands")
+    if gathered.headings.attributes:
+        _name, given = gathered.headings.attributes[0]
+        found.put("attributes", _Row.attributes, given)
+    return found
 
 
 def _called(row: Record) -> Iterator[str]:
@@ -464,38 +444,24 @@ def _remarks(gathered: Gathered) -> Iterator[StrOrPromise]:
             "Variable products that become variant groups: %(count)d. Each of "
             "their variations is a product."
         ) % {"count": len(groups)}
-    counted = gathered.not_taken
+    rows = gathered.not_taken
     others = {*headings.meta, *headings.unknown}
-    if found := sorted(counted.keys() - others):
+    if found := sorted(rows.keys() - others):
         yield _(
             "Your store has no place for this, so it is not taken over: "
             "%(columns)s."
-        ) % {
-            "columns": ", ".join(
-                f'"{gathered.written[place]}" ({counted[place]})'
-                for place in found
-            )
-        }
-    if found := sorted(counted.keys() & others):
-        shown = ", ".join(
-            f'"{gathered.written[place]}" ({counted[place]})'
-            for place in found[: shared.NAMED_LIMIT]
-        )
+        ) % {"columns": ", ".join(counted(gathered.written, found, rows))}
+    if found := sorted(rows.keys() & others):
         yield _(
             "These columns are of other plugins and are not taken over: "
             "%(columns)s."
-        ) % {
-            "columns": f"{shown}, …"
-            if len(found) > shared.NAMED_LIMIT
-            else shown
-        }
+        ) % {"columns": shortened(counted(gathered.written, found, rows))}
 
 
-def adapted(
-    table: Table, gathered: Gathered, answers: Answers, now: datetime
-) -> Table:
+def adapted(table: Table, gathered: Gathered, answers: Answers) -> Table:
     """The file *table* as one with our columns."""
     columns = _columns(gathered, answers)
+    now = timezone.now()
 
     def rows() -> Iterator[Line]:
         for line in table.rows:
@@ -509,7 +475,7 @@ def adapted(
                 )
             elif row.kind != VARIABLE:
                 read = _Row(row, gathered, answers, now)
-                found = [column(read) for column in columns.values()]
+                found = [column(read) for column in columns.read.values()]
                 yield Line(
                     line.number,
                     found,
@@ -518,8 +484,12 @@ def adapted(
                 )
 
     return Table(
-        keys=list(columns),
+        keys=list(columns.read),
         rows=rows(),
         remarks=[*table.remarks, *_remarks(gathered)],
         only_fills=frozenset({"external_reference"}),
+        called=columns.called,
     )
+
+
+ADAPTER = Adapter(CatalogueSource.WOOCOMMERCE, is_export, gather, adapted)

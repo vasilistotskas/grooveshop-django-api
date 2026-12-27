@@ -3,125 +3,190 @@ lost on the way said on each."""
 
 from __future__ import annotations
 
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Iterator
 from decimal import Decimal
+from functools import cached_property
 from typing import Any
 
 from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
-from product.catalogue import adapted as shared
 from product.catalogue import cells
-from product.catalogue.adapted import UNTAXED, Answers
+from product.catalogue.adapted import (
+    CENTIMETRES,
+    KILOGRAMS,
+    UNTAXED,
+    Adapter,
+    Answers,
+    Columns,
+    Row,
+    counted,
+    shortened,
+)
+from product.catalogue.cells import CellError
+from product.catalogue.changes import FIELDS
 from product.catalogue.checked import Problem
+from product.catalogue.pictures import ALT
 from product.catalogue.reading import Line, Table
 from product.catalogue.shopify import values
 from product.catalogue.shopify.gathered import (
+    PER_UNIT,
     Gathered,
-    HandleGroup,
-    VariantLine,
-    is_false,
+    Product,
+    Record,
+    gather,
+)
+from product.catalogue.shopify.headings import is_export
+from product.enum.catalogue import CatalogueSource
+
+SKU, REFERENCE = "sku", "external_reference"
+
+_NO_HANDLE = _("The row does not say which product it is of.")
+_NO_START = _(
+    "The first row of this product is not in the file. It has the name, the "
+    "texts and the names of the options: keep all the rows of a product in one "
+    "file."
 )
 
-_GRAMS_TO_KG = Decimal("0.001")
-_DIMENSION_UNITS: dict[str, Decimal] = {
-    "": Decimal(1),
-    "cm": Decimal(1),
-    "in": Decimal("2.54"),
-}
+
+#: What tells a product, in a row that says no more.
+_CODES = (SKU, REFERENCE)
 
 
-class _Row:
-    """One Shopify product or variant, as the cells of our columns."""
+def reference(handle: str, chosen: list[str]) -> str:
+    """How a product is known by its handle and the values of its options."""
+    return "/".join([f"shopify:{handle}", *chosen])
+
+
+class _Row(Row):
+    """One variant, as the cells of our columns."""
 
     def __init__(
         self,
-        group: HandleGroup,
-        variant: VariantLine,
-        gallery: list[tuple[str, str]],
+        row: Record,
+        product: Product,
         gathered: Gathered,
         answers: Answers,
     ) -> None:
-        self.group = group
-        self.product = group.product
-        self.variant = variant
-        self.row = variant.row
-        self._gallery = gallery
+        super().__init__(answers)
+        self.row = row
+        self.product = product
         self._file = gathered
-        self._answers = answers
-        self.told: list[Problem] = []
-        self._barcode_parsed: (
-            tuple[str | None, str | None, str | None] | None
-        ) = None
-        self._images_resolved: list[tuple[str, str]] | None = None
+        self.told += [*product.lost, *row.lost_of_variant]
 
-    def warn(self, column: str, why: StrOrPromise) -> None:
-        self.told.append(Problem(column, str(why), blocks=False))
+    # -- what it is ------------------------------------------------------
 
-    # -- identity --------------------------------------------------------
+    @cached_property
+    def options(self) -> list[tuple[str, str]]:
+        """The options that tell it from the other variants. Their names are
+        in the first row alone."""
+        if not self.product.is_group:
+            return []
+        return [
+            (own or shared, value)
+            for (own, value), (shared, _value) in zip(
+                self.row.options, self.product.first.options, strict=True
+            )
+            if value
+        ]
 
-    def reference(self) -> str | None:
-        if not self.group.handle:
+    def say_what_has_no_name(self) -> None:
+        for (_name_at, place), (name, _value), (own, value) in zip(
+            self._file.headings.options,
+            self.product.first.options,
+            self.row.options,
+            strict=True,
+        ):
+            if value and self.product.is_group and not (own or name):
+                self.told.append(
+                    Problem(
+                        self._file.written[place],
+                        str(
+                            _(
+                                "This option has no name. Shopify writes it in "
+                                "the first row of the product."
+                            )
+                        ),
+                        blocks=True,
+                    )
+                )
+
+    def sku(self) -> str | None:
+        return values.code(self.row["sku"]) or None
+
+    def reference(self) -> str:
+        return reference(
+            self.row["handle"], [value for _name, value in self.options]
+        )
+
+    def group(self) -> str | None:
+        """What ties the variants of one product."""
+        if not self.product.is_group:
             return None
-        if not self.group.is_variant_group or not self.variant.options:
-            return f"shopify:{self.group.handle}"
-        suffix = "/".join(val for _name, val in self.variant.options)
-        return f"shopify:{self.group.handle}/{suffix}"
-
-    def group_code(self) -> str | None:
-        if not self.group.is_variant_group:
-            return None
-        return f"shopify:{self.group.handle}"
+        return reference(self.row["handle"], [])
 
     def group_name(self) -> str | None:
-        if not self.group.is_variant_group:
+        if not self.product.is_group:
             return None
-        return cells.tidy(self.product["title"]) or None
+        return cells.tidy(self.product.first["title"]) or None
 
     def active(self) -> str | None:
-        status = self.product["status"].lower()
-        if status and status != "active":
+        """Hidden unless Shopify shows it. One that it does follows the choice
+        of the upload, and stays as it is when your store has it."""
+        first = self.product.first
+        if first["status"].lower() not in ("", "active"):
             return "0"
-        published = self.product["published"]
-        if published and is_false(published):
+        if first["published"] and not values.is_true(first["published"]):
             return "0"
         return None
 
     # -- texts -----------------------------------------------------------
 
     def name(self) -> str | None:
-        title = cells.tidy(self.product["title"])
-        if not title:
-            return None
-        if not self.group.is_variant_group:
-            return title
-        chosen = [val for _name, val in self.variant.options]
-        return f"{title} - {', '.join(chosen)}" if chosen else title
+        title = cells.tidy(self.product.first["title"])
+        chosen = [value for _name, value in self.options]
+        if not title or not chosen:
+            return title or None
+        return f"{title} - {', '.join(chosen)}"
 
     def description(self) -> str | None:
-        raw = self.product["description"]
-        if not raw:
+        given = self.product.first["description"]
+        if not given:
             return None
-        html, lost = values.description(raw)
-        column = f"description_{self._answers.language}"
-        if warning := shared.warn_lost_markup(column, lost):
-            self.told.append(warning)
-        if warning := shared.warn_external_images(column, html):
-            self.told.append(warning)
+        html, lost = values.description(given)
+        self.say_of_text(html, lost)
         return html
 
-    def seo_title(self) -> str | None:
-        return cells.tidy(self.product["seo_title"]) or None
+    def _fitting(self, column: str, given: str, most: int | None) -> str:
+        """*given*, unless it is longer than the column holds."""
+        if most is None or len(given) <= most:
+            return given
+        self.warn(
+            column,
+            _(
+                "It is not taken over: it has %(count)d letters, and %(most)d "
+                "fit here."
+            )
+            % {"count": len(given), "most": most},
+        )
+        return ""
 
-    def seo_description(self) -> str | None:
-        return cells.tidy(self.product["seo_description"]) or None
+    def for_search(self, column: str) -> str | None:
+        """A text for the search engines."""
+        ours = f"{column}_{self.answers.language}"
+        most = FIELDS[ours].model_field.max_length
+        given = cells.tidy(self.product.first[column])
+        return self._fitting(ours, given, most) or None
 
     # -- money and stock -------------------------------------------------
 
+    @cached_property
+    def _tax(self) -> str:
+        return self._file.tax_of(self.row)
+
     def vat(self) -> str | None:
-        tax = self._file.tax_of(self.row)
-        if tax == UNTAXED:
+        if self._tax == UNTAXED:
             self.warn(
                 "vat",
                 _(
@@ -129,70 +194,47 @@ class _Row:
                     "this VAT rate is the right one."
                 ),
             )
-        return self._answers.vat.get(tax)
+        return self.answers.vat.get(self._tax)
 
-    def _prices(
-        self,
-    ) -> tuple[Decimal | str | None, Decimal | str | None]:
-        return (
-            values.number(self.row["price"]),
-            values.number(self.row["compare_at_price"]),
-        )
+    @cached_property
+    def _prices(self) -> tuple[Any, Decimal | None]:
+        """What it costs and what it cost before. Shopify writes 9.99 and no
+        mark for thousands, so 1,250 is what a spreadsheet made of a number,
+        and nobody can tell which."""
+        now = self.row.cells.get("price")
+        try:
+            now = cells.MONEY.read(now)
+        except CellError:
+            # The check refuses it as it stands.
+            return now, None
+        try:
+            before = cells.MONEY.read(self.row.cells.get("compare_at_price"))
+        except CellError as error:
+            self.told.append(
+                Problem("discount_percent", str(error.why), blocks=True)
+            )
+            return now, None
+        if now is None or before is None or not 0 <= now < before:
+            return now, None
+        return now, before
 
-    def price(self) -> Decimal | str | None:
-        sale, compare_at = self._prices()
-        if (
-            isinstance(sale, Decimal)
-            and isinstance(compare_at, Decimal)
-            and compare_at > sale >= 0
-        ):
-            return compare_at
-        return sale
+    def price(self) -> Any:
+        now, before = self._prices
+        return now if before is None else before
 
     def discount(self) -> Decimal | None:
-        sale, compare_at = self._prices()
-        if not isinstance(sale, Decimal):
+        now, before = self._prices
+        if not isinstance(now, Decimal):
             return None
-        if compare_at is None:
+        if before is None:
             return Decimal(0)
-        if not isinstance(compare_at, Decimal):
-            self.warn(
-                "discount_percent",
-                _("The compare-at price is not taken over: %(why)s")
-                % {"why": cells.NOT_A_NUMBER},
-            )
-            return Decimal(0)
-        if not (compare_at > sale >= 0):
-            return Decimal(0)
-        percent = shared.discount_percent(compare_at, sale)
-        if sale == 0:
-            self.warn(
-                "discount_percent",
-                _("The sale price is 0, so shoppers get the product for free."),
-            )
-        if warning := shared.discount_rounding_warning(
-            regular=compare_at,
-            sale=sale,
-            percent=percent,
-            vat_rate=self._answers.vat.get(self._file.tax_of(self.row)),
-            prices_with_vat=self._answers.prices_with_vat,
+        return self.percent_off(before, now, self.answers.vat.get(self._tax))
+
+    def stock(self) -> Any:
+        if (
+            "inventory_tracker" in self._file.headings.places
+            and not (self.row["inventory_tracker"])
         ):
-            self.told.append(warning)
-        return percent
-
-    def cost(self) -> Decimal | str | None:
-        return values.number(self.row["cost"])
-
-    def stock(self) -> Decimal | str | None:
-        given = values.number(self.row["inventory_qty"])
-        if isinstance(given, Decimal) and given < 0:
-            self.warn(
-                "stock",
-                _("Shopify has %(stock)s. The stock here becomes 0.")
-                % {"stock": number_format(given)},
-            )
-            return Decimal(0)
-        if given is None:
             self.warn(
                 "stock",
                 _(
@@ -201,263 +243,280 @@ class _Row:
                     "write how many you have."
                 ),
             )
-        return given
+            return None
+        given = self.row.cells.get("inventory_qty")
+        try:
+            stock = cells.WHOLE.read(given)
+        except CellError:
+            return given
+        if stock is None:
+            self.warn(
+                "stock",
+                _(
+                    "The file does not say how many there are. A new product "
+                    "starts with 0: write how many you have."
+                ),
+            )
+        elif stock < 0:
+            self.warn(
+                "stock",
+                _("Shopify has %(stock)s. The stock here becomes 0.")
+                % {"stock": number_format(stock)},
+            )
+            return 0
+        return stock
 
-    # -- classification and attributes -----------------------------------
+    # -- names of other rows ---------------------------------------------
 
     def brand(self) -> Any:
-        vendor = cells.tidy(self.product["vendor"])
-        return cells.NAME_OR_NUMBER.write(vendor) if vendor else None
+        return cells.NAME_OR_NUMBER.write(
+            cells.tidy(self.product.first["vendor"])
+        )
 
     def category(self) -> Any:
-        product_type = cells.tidy(self.product["type"])
-        return cells.PATH.write([product_type]) if product_type else None
+        return cells.PATH.write([cells.tidy(self.product.first["type"])])
 
     def tags(self) -> Any:
-        return cells.NAMES.write(values.tags(self.product["tags"]))
+        return cells.NAMES.write(values.tags(self.product.first["tags"]))
 
     def attributes(self) -> Any:
-        if not self.group.is_variant_group or not self.variant.options:
-            return None
         return cells.ATTRIBUTES.write(
-            [(name, [val]) for name, val in self.variant.options]
+            [(name, [value]) for name, value in self.options if name]
         )
 
     # -- pictures --------------------------------------------------------
 
-    def _resolved_images(self) -> list[tuple[str, str]]:
-        if self._images_resolved is not None:
-            return self._images_resolved
-        gallery_alts = dict(self._gallery)
-        pairs: list[tuple[str, str]] = []
-        variant_img = self.row["variant_image"]
-        if variant_img:
-            pairs.append((variant_img, gallery_alts.get(variant_img, "")))
-        for url, alt in self._gallery:
-            if url != variant_img:
-                pairs.append((url, alt))
-        kept, warning = shared.cap_images([url for url, _alt in pairs])
-        if warning is not None:
-            self.warn("images", warning)
-        self._images_resolved = pairs[: len(kept)]
-        return self._images_resolved
+    @cached_property
+    def _pictures(self) -> list[tuple[str, str]]:
+        """Its own picture first, then those of the product."""
+        shared = self.product.pictures()
+        own = self.row["variant_image"]
+        return list(
+            self.first_pictures(
+                [
+                    *([(own, shared.pop(own, ""))] if own else []),
+                    *shared.items(),
+                ]
+            )
+        )
 
     def images(self) -> Any:
-        pairs = self._resolved_images()
-        return cells.ITEMS.write([url for url, _alt in pairs])
+        return cells.ITEMS.write([address for address, _alt in self._pictures])
 
     def image_alt(self) -> Any:
-        pairs = self._resolved_images()
-        alts = [alt for _url, alt in pairs]
-        if not any(alts):
-            return None
-        return cells.ITEMS.write(alts)
+        column = f"image_alt_{self.answers.language}"
+        return cells.ITEMS.write(
+            [
+                self._fitting(column, cells.tidy(alt), ALT.max_length)
+                for _address, alt in self._pictures
+            ]
+        )
 
     # -- codes and measures ----------------------------------------------
 
-    def _barcodes(self) -> tuple[str | None, str | None, str | None]:
-        if self._barcode_parsed is None:
-            self._barcode_parsed = values.barcodes(self.row["barcode"])
-            if (warned := self._barcode_parsed[2]) is not None:
-                self.warn(
-                    "mpn",
-                    _("%(code)s is not a valid GTIN, so it was put in MPN.")
-                    % {"code": warned},
-                )
-        return self._barcode_parsed
+    @cached_property
+    def _codes(self) -> tuple[str | None, str | None]:
+        gtin, other = values.barcodes(self.row["barcode"])
+        if other is not None:
+            self.warn(
+                "mpn",
+                _("%(code)s is not a valid GTIN, so it was put in MPN.")
+                % {"code": other},
+            )
+        return gtin, other
 
     def gtin(self) -> str | None:
-        return self._barcodes()[0]
+        return self._codes[0]
 
     def mpn(self) -> str | None:
-        return self._barcodes()[1]
+        return self._codes[1]
+
+    def _measure(self, theirs: str, ours: str, unit: Decimal) -> Any:
+        given = self.row.cells.get(theirs)
+        try:
+            number = cells.NUMBER.read(given)
+        except CellError:
+            return given
+        if not number:
+            # What Shopify writes when nobody gave one.
+            return None
+        # Its own mark for the decimals is the point.
+        if "," in str(given) and cells.may_be_thousands(given):
+            self.warn(ours, cells.read_as(number))
+        return cells.MEASURE.write(number * unit)
 
     def weight(self) -> Any:
-        given = values.number(self.row["weight"])
-        if not isinstance(given, Decimal):
-            return given
-        return cells.MEASURE.write(given * _GRAMS_TO_KG)
+        return self._measure("weight", "weight_kg", KILOGRAMS["g"])
 
-    def dimension(self, side: str) -> Any:
-        given = values.number(self.row[side])
-        if not isinstance(given, Decimal):
-            return given
-        raw_unit = self.row["dimension_unit"].lower()
-        factor = _DIMENSION_UNITS.get(raw_unit)
-        if factor is None:
+    @cached_property
+    def _unit(self) -> Decimal | None:
+        """What one of the unit of its sizes is in ours."""
+        given = self.row["dimension_unit"]
+        unit = CENTIMETRES.get(given.lower())
+        if unit is None:
             self.warn(
-                f"{side}_cm",
-                _("The dimension unit %(unit)s is not recognised.")
-                % {"unit": self.row["dimension_unit"]},
+                "length_cm",
+                _(
+                    'Its sizes are not taken over: "%(unit)s" is no unit of '
+                    "length that is known here."
+                )
+                % {"unit": given}
+                if given
+                else _(
+                    "Its sizes are not taken over: the file does not say "
+                    "their unit."
+                ),
             )
+        return unit
+
+    def size(self, side: str) -> Any:
+        if not self.row[side] or self._unit is None:
             return None
-        return cells.MEASURE.write(given * factor)
+        return self._measure(side, f"{side}_cm", self._unit)
 
 
-def _columns(
-    gathered: Gathered, answers: Answers
-) -> dict[str, Callable[[_Row], Any]]:
-    """Our columns that the Shopify file has something for."""
+def _columns(gathered: Gathered, answers: Answers) -> Columns[_Row]:
     language = answers.language
-    price = "price_gross" if answers.prices_with_vat else "price"
-    found: dict[str, tuple[bool, Callable[[_Row], Any]]] = {}
-    has = gathered.headings.places.keys()
-
-    def column(
-        key: str, read: Callable[[_Row], Any], *needs_one_of: str
-    ) -> None:
-        found[key] = (not has.isdisjoint(needs_one_of), read)
-
-    column("sku", lambda row: row.row["sku"] or None, "sku")
-    column("external_reference", _Row.reference, "handle")
-    column(f"name_{language}", _Row.name, "title")
-    column(f"description_{language}", _Row.description, "description")
-    column(price, _Row.price, "price")
-    column("discount_percent", _Row.discount, "compare_at_price")
-    column("vat", _Row.vat, "handle")
-    column("cost_price", _Row.cost, "cost")
-    column("stock", _Row.stock, "inventory_qty")
-    column("active", _Row.active, "status", "published")
-    column("category", _Row.category, "type")
-    column("brand", _Row.brand, "vendor")
-    has_groups = any(
-        group.is_variant_group and not group.is_gift_card
-        for group in gathered.groups
-    )
-    found["variant_group"] = (has_groups, _Row.group_code)
-    found[f"variant_group_name_{language}"] = (
-        has_groups and "title" in has,
-        _Row.group_name,
-    )
-    found["attributes"] = (
-        bool(gathered.headings.options) and has_groups,
-        _Row.attributes,
-    )
-    column("tags", _Row.tags, "tags")
-    column("images", _Row.images, "image_src", "variant_image")
-    column(f"image_alt_{language}", _Row.image_alt, "image_alt")
-    column(f"seo_title_{language}", _Row.seo_title, "seo_title")
-    column(
-        f"seo_description_{language}",
-        _Row.seo_description,
-        "seo_description",
-    )
-    column("gtin", _Row.gtin, "barcode")
-    column("mpn", _Row.mpn, "barcode")
-    column("weight_kg", _Row.weight, "weight")
-    for side in ("length", "width", "height"):
-        column(
-            f"{side}_cm",
-            lambda row, side=side: row.dimension(side),
-            side,
+    places = gathered.headings.places
+    found = Columns[_Row](places, gathered.written)
+    found.take(SKU, _Row.sku, "sku")
+    found.take(REFERENCE, _Row.reference, "handle")
+    found.take(f"name_{language}", _Row.name, "title")
+    found.take(f"description_{language}", _Row.description, "description")
+    found.take_price(answers, _Row.price, "price")
+    found.take("discount_percent", _Row.discount, "compare_at_price")
+    found.put("vat", _Row.vat, places.get("charge_tax"))
+    found.take("cost_price", lambda row: row.row.cells.get("cost"), "cost")
+    found.take("stock", _Row.stock, "inventory_qty")
+    found.take("active", _Row.active, "status", "published")
+    found.take("category", _Row.category, "type")
+    found.take("brand", _Row.brand, "vendor")
+    if gathered.headings.options:
+        found.take("variant_group", _Row.group, "handle")
+        found.take(f"variant_group_name_{language}", _Row.group_name, "title")
+        _name, value = gathered.headings.options[0]
+        found.put("attributes", _Row.attributes, value)
+    found.take("tags", _Row.tags, "tags")
+    found.take("images", _Row.images, "image_src", "variant_image")
+    found.take(f"image_alt_{language}", _Row.image_alt, "image_alt")
+    for column in ("seo_title", "seo_description"):
+        found.take(
+            f"{column}_{language}",
+            lambda row, column=column: row.for_search(column),
+            column,
         )
-    return {key: read for key, (is_there, read) in found.items() if is_there}
-
-
-def _called(group: HandleGroup) -> str:
-    """How a left-out gift card row is identified in the preview."""
-    first = group.variants[0].row if group.variants else group.product
-    for candidate in (
-        first["sku"],
-        f"shopify:{group.handle}" if group.handle else "",
-        cells.tidy(group.product["title"]),
-    ):
-        if candidate:
-            return candidate
-    return ""
-
-
-def _column_list(gathered: Gathered, places: list[int]) -> str:
-    shown = ", ".join(
-        f'"{gathered.written[place]}" ({gathered.not_taken[place]})'
-        for place in places[: shared.NAMED_LIMIT]
-    )
-    return f"{shown}, …" if len(places) > shared.NAMED_LIMIT else shown
+    found.take("gtin", _Row.gtin, "barcode")
+    found.take("mpn", _Row.mpn, "barcode")
+    found.take("weight_kg", _Row.weight, "weight")
+    for side in ("length", "width", "height"):
+        found.take(f"{side}_cm", lambda row, side=side: row.size(side), side)
+    return found
 
 
 def _remarks(gathered: Gathered) -> Iterator[StrOrPromise]:
-    """What there is to say of the Shopify file as a whole."""
+    """What there is to say of the file as a whole."""
     yield _("This is a product export of Shopify.")
-    group_count = sum(
-        1
-        for group in gathered.groups
-        if group.is_variant_group and not group.is_gift_card
-    )
-    if group_count:
+    headings, rows = gathered.headings, gathered.not_taken
+    if groups := sum(
+        product.is_group and product.taken > 0
+        for product in gathered.products.values()
+    ):
         yield _(
-            "Products with options that become variant groups: %(count)d. "
-            "Each of their variants is a product."
-        ) % {"count": group_count}
-    headings = gathered.headings
-    counted = gathered.not_taken
-    markets = sorted(counted.keys() & set(headings.markets))
-    if markets:
-        yield _("Prices per market are not taken over: %(columns)s.") % {
-            "columns": _column_list(gathered, markets)
-        }
-    metafields = sorted(counted.keys() & set(headings.metafields))
-    if metafields:
-        yield _("Metafields are not taken over: %(columns)s.") % {
-            "columns": _column_list(gathered, metafields)
-        }
-    others = sorted(
-        counted.keys() - set(headings.markets) - set(headings.metafields)
-    )
-    if others:
+            "Products with options that become variant groups: %(count)d. Each "
+            "of their variants is a product."
+        ) % {"count": groups}
+    if "inventory_qty" not in headings.places:
         yield _(
-            "Your store has no place for this, so it is not taken over: "
-            "%(columns)s."
-        ) % {"columns": _column_list(gathered, others)}
+            "The file does not say how many there are of a product: Shopify "
+            "leaves that out for a shop with more than one location. New "
+            "products start with 0."
+        )
+
+    per_unit = {
+        place for column, place in headings.places.items() if column in PER_UNIT
+    }
+    others = (
+        rows.keys() - {*headings.markets} - {*headings.metafields} - per_unit
+    )
+    for places, why in (
+        (
+            headings.markets,
+            _("The prices of a market are not taken over: %(columns)s."),
+        ),
+        (
+            per_unit,
+            _(
+                "The price per unit is not taken over: %(columns)s. Your store "
+                "works it out from the net quantity of a product."
+            ),
+        ),
+        (headings.metafields, _("Metafields are not taken over: %(columns)s.")),
+        (
+            others,
+            _(
+                "Your store has no place for this, so it is not taken over: "
+                "%(columns)s."
+            ),
+        ),
+    ):
+        if found := sorted(rows.keys() & places):
+            yield why % {
+                "columns": shortened(counted(gathered.written, found, rows))
+            }
 
 
-def adapted(
-    gathered: Gathered,
-    answers: Answers,
-    *,
-    table_remarks: Sequence[StrOrPromise] = (),
-) -> Table:
-    """The grouped Shopify export *gathered* as a :class:`Table` with our
-    columns."""
+def adapted(table: Table, gathered: Gathered, answers: Answers) -> Table:
+    """The file *table* as one with our columns."""
     columns = _columns(gathered, answers)
 
+    def refused(
+        line: Line, why: StrOrPromise, read: _Row | None = None
+    ) -> Line:
+        """A row that says too little to be read, by its codes alone."""
+        return Line(
+            line.number,
+            [
+                columns.read[key](read) if read and key in _CODES else None
+                for key in columns.read
+            ],
+            told=[Problem(REFERENCE, str(why), blocks=True)],
+        )
+
     def rows() -> Iterator[Line]:
-        for group in gathered.groups:
-            if not group.handle:
-                yield Line(
-                    group.first_number,
-                    (),
-                    told=[
-                        Problem(
-                            "external_reference",
-                            str(_("This row has no URL handle.")),
-                            blocks=True,
-                        )
-                    ],
-                )
+        begun: set[str] = set()
+        for line in table.rows:
+            row = gathered.record(line.cells)
+            handle = row["handle"]
+            if not handle:
+                yield refused(line, _NO_HANDLE)
                 continue
-            if group.is_gift_card:
-                yield Line(
-                    group.first_number,
-                    (),
-                    told=[
-                        Problem(
-                            "",
-                            str(_("It is a gift card, not a product.")),
-                            blocks=False,
-                        )
-                    ],
-                    left_out=_called(group),
-                )
+            product = gathered.products[handle]
+            is_first = handle not in begun
+            begun.add(handle)
+            if not is_first and not row.is_variant:
                 continue
-            gallery = group.gallery()
-            for variant in group.variants:
-                read = _Row(group, variant, gallery, gathered, answers)
-                found = [column(read) for column in columns.values()]
-                yield Line(variant.number, found, told=read.told)
+            read = _Row(row, product, gathered, answers)
+            if why := product.why_not(row):
+                yield Line(
+                    line.number,
+                    (),
+                    told=[Problem("", str(why), blocks=False)],
+                    left_out=read.sku() or read.reference(),
+                )
+            elif not gathered.starts_in(product):
+                yield refused(line, _NO_START, read)
+            else:
+                read.say_what_has_no_name()
+                found = [column(read) for column in columns.read.values()]
+                yield Line(line.number, found, told=read.told)
 
     return Table(
-        keys=list(columns),
+        keys=list(columns.read),
         rows=rows(),
-        remarks=[*table_remarks, *_remarks(gathered)],
-        only_fills=frozenset({"external_reference"}),
+        remarks=[*table.remarks, *_remarks(gathered)],
+        only_fills=frozenset({REFERENCE}),
+        called=columns.called,
     )
+
+
+ADAPTER = Adapter(CatalogueSource.SHOPIFY, is_export, gather, adapted)

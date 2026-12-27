@@ -16,6 +16,7 @@ from datetime import date, time, timedelta
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.utils.formats import number_format
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 
@@ -227,6 +228,14 @@ def may_be_thousands(cell: Any) -> bool:
     """Whether the mark in *cell* can stand before decimals or thousands. In
     a number of the spreadsheet's own it cannot."""
     return isinstance(cell, str) and numbers.may_be_thousands(cell)
+
+
+def read_as(number: Decimal) -> StrOrPromise:
+    """How *number* was read where its mark could stand for thousands."""
+    return _("This is read as %(read)s and not as %(other)s.") % {
+        "read": number_format(number),
+        "other": number_format(without_trailing_zeros(number * 1000)),
+    }
 
 
 def _read_money(cell: Cell) -> Decimal | None:

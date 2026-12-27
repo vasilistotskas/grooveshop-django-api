@@ -1,182 +1,148 @@
-"""What only the whole Shopify product file shows: rows grouped by handle,
-product gallery pictures, variant groups, gift cards, and the tax questions
-to ask before rows are adapted."""
+"""What only the whole of Shopify's product file shows: what the first row of
+a product says for all its rows, its pictures, how many variants it has, and
+what has to be asked before a row can be read."""
 
 from __future__ import annotations
 
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any
 
-from product.catalogue.adapted import TAXED, UNKNOWN, UNTAXED, text
+from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
+
+from product.catalogue.adapted import UNKNOWN, UNTAXED, lost_in, text
+from product.catalogue.checked import Problem
 from product.catalogue.reading import Table
+from product.catalogue.shopify import values
 from product.catalogue.shopify.headings import Headings, read_headings
 
-#: Variant-level columns whose presence on a follow-up row means it defines a
-#: variant rather than an extra product picture.
-_VARIANT_COLUMNS = (
-    "sku",
-    "price",
-    "compare_at_price",
-    "cost",
-    "barcode",
-    "weight",
-    "inventory_qty",
-    "variant_image",
-    "length",
-    "width",
-    "height",
+#: The tax of a row that Shopify charges tax on, beside ``UNTAXED``.
+TAXED = "taxed"
+
+#: What each variant has of its own; a row without any of it only has one more
+#: picture of the product.
+_OF_A_VARIANT = frozenset(
+    {
+        "sku",
+        "barcode",
+        "price",
+        "compare_at_price",
+        "cost",
+        "inventory_qty",
+        "weight",
+        "length",
+        "width",
+        "height",
+        "variant_image",
+    }
+)
+#: What stands beside those, and makes no variant of a row.
+_BESIDE_A_VARIANT = frozenset(
+    {"charge_tax", "inventory_tracker", "requires_shipping", "dimension_unit"}
 )
 
-#: Built-in Shopify columns our store has no place for, with their
-#: empty/default value that needs no remark.
-_NOT_TAKEN: dict[str, frozenset[str]] = {
-    "product_category": frozenset({""}),
-    "tax_code": frozenset({""}),
-    "inventory_policy": frozenset({"", "deny", "false"}),
-    "fulfillment_service": frozenset({"", "manual"}),
-    "requires_shipping": frozenset({"", "true", "1"}),
-    "unit_price_total_measure": frozenset({""}),
-    "unit_price_total_measure_unit": frozenset({""}),
-    "unit_price_base_measure": frozenset({""}),
-    "unit_price_base_measure_unit": frozenset({""}),
+#: The columns your store has no place for, with what says nothing in each.
+_NOT_TAKEN = {
+    "product_category": "",
+    "tax_code": "",
+    "inventory_policy": "deny",
+    "fulfillment_service": "manual",
 }
+#: The columns of a price per unit.
+PER_UNIT = (
+    "unit_price_total",
+    "unit_price_total_unit",
+    "unit_price_base",
+    "unit_price_base_unit",
+)
 
-_DEFAULT_TITLE = "default title"
-_TRUE_VALUES = frozenset({"true", "1", "yes"})
-_FALSE_VALUES = frozenset({"false", "0", "no"})
-
-
-def is_true(value: str) -> bool:
-    return value.lower() in _TRUE_VALUES
-
-
-def is_false(value: str) -> bool:
-    return value.lower() in _FALSE_VALUES
-
-
-def _image_position(value: str) -> int | None:
-    if not value:
-        return None
-    try:
-        parsed = int(value)
-    except ValueError:
-        return None
-    return parsed if parsed > 0 else None
+_GIFT_CARD = _("It is a gift card, not a product.")
+_NOT_SHIPPED = _(
+    "Shopify does not ship it: it is a file or a service, and your store "
+    "sends goods."
+)
 
 
 @dataclass
 class Record:
-    """The non-empty cells of one CSV row, plus its raw option pairs."""
+    """The cells of one row that are not empty."""
 
-    cells: dict[str, str]
-    #: ``(option_name, option_value)`` for each option column pair.
+    #: As the file has them: a number of an XLSX is one still.
+    cells: dict[str, Any]
+    #: The name and the value of each option, ``""`` for one that is empty.
     options: list[tuple[str, str]]
+    #: The errors of the cells a spreadsheet lost: those of a variant, and
+    #: those that are of all the rows of the product.
+    lost_of_variant: list[Problem]
+    lost_of_product: list[Problem]
 
     def __getitem__(self, column: str) -> str:
-        return self.cells.get(column, "")
+        return text(self.cells.get(column))
 
-
-def record(headings: Headings, line: Sequence[Any]) -> Record:
-    def cell(place: int) -> str:
-        return text(line[place]) if place < len(line) else ""
-
-    options = [
-        (cell(name_place), cell(value_place))
-        for name_place, value_place in headings.options
-    ]
-    return Record(
-        {
-            column: found
-            for column, place in headings.places.items()
-            if (found := cell(place))
-        },
-        options,
-    )
-
-
-@dataclass(frozen=True)
-class GalleryImage:
-    url: str
-    alt: str
-    position: int | None
-    order: int
-
-
-@dataclass(frozen=True)
-class VariantLine:
-    number: int
-    row: Record
-    #: ``(option_name, option_value)`` for non-empty option values of this row.
-    options: list[tuple[str, str]]
+    @property
+    def is_variant(self) -> bool:
+        return (
+            any(value for _name, value in self.options)
+            or bool(self.lost_of_variant)
+            or not _OF_A_VARIANT.isdisjoint(self.cells)
+        )
 
 
 @dataclass
-class HandleGroup:
-    """All rows sharing one Shopify ``Handle``."""
+class Product:
+    """The rows of one handle."""
 
-    handle: str
-    first_number: int
-    product: Record
-    option_names: list[str]
-    variants: list[VariantLine] = field(default_factory=list)
-    _raw_images: list[GalleryImage] = field(default_factory=list)
-
-    @property
-    def is_gift_card(self) -> bool:
-        return is_true(self.product["gift_card"])
+    #: The first of them, which alone has what all the variants share.
+    first: Record
+    #: The rows that are variants, and those of them that are taken over.
+    variants: int = 0
+    taken: int = 0
+    lost: list[Problem] = field(default_factory=list)
+    #: (its place, the address, its text) of each picture.
+    _pictures: list[tuple[int, str, str]] = field(default_factory=list)
 
     @property
-    def is_variant_group(self) -> bool:
-        """A product whose only option is ``Default Title`` (or none) is one
-        product; otherwise the group is a variant group."""
-        if len(self.variants) > 1:
-            return True
-        if not self.variants:
-            return False
-        values = [val for _name, val in self.variants[0].options]
-        if not values:
-            return False
-        return not (len(values) == 1 and values[0].lower() == _DEFAULT_TITLE)
-
-    def gallery(self) -> list[tuple[str, str]]:
-        """Product-level ``(url, alt)`` pairs ordered by ``Image position``,
-        deduplicated by URL."""
-        ordered = sorted(
-            self._raw_images,
-            key=lambda img: (
-                img.position if img.position is not None else 10**9,
-                img.order,
-            ),
+    def is_group(self) -> bool:
+        """Whether its variants are products of one variant group. A product
+        without options has one that Shopify calls ``Default Title``."""
+        values_of_first = [
+            value for _name, value in self.first.options if value
+        ]
+        return self.variants > 1 or (
+            bool(values_of_first)
+            and [each.lower() for each in values_of_first] != ["default title"]
         )
-        seen: dict[str, str] = {}
-        for img in ordered:
-            if img.url not in seen or not seen[img.url] and img.alt:
-                seen[img.url] = img.alt
-        return list(seen.items())
 
+    def add_picture(self, row: Record) -> None:
+        if address := row["image_src"]:
+            place = row["image_position"]
+            self._pictures.append(
+                (
+                    int(place) if place.isdecimal() else len(self._pictures),
+                    address,
+                    row["image_alt"],
+                )
+            )
 
-def _is_variant_row(row: Record) -> bool:
-    if any(value for _name, value in row.options):
-        return True
-    return any(row[column] for column in _VARIANT_COLUMNS)
+    def pictures(self) -> dict[str, str]:
+        """The text of each of its pictures by its address, in their order."""
+        found: dict[str, str] = {}
+        for _place, address, alt in sorted(
+            self._pictures, key=lambda each: each[0]
+        ):
+            found[address] = found.get(address) or alt
+        return found
 
-
-def _resolve_options(
-    option_names: list[str], raw_options: list[tuple[str, str]]
-) -> list[tuple[str, str]]:
-    resolved: list[tuple[str, str]] = []
-    for index, (row_name, value) in enumerate(raw_options):
-        if not value:
-            continue
-        name = (
-            row_name
-            or (option_names[index] if index < len(option_names) else "")
-            or f"Option {index + 1}"
-        )
-        resolved.append((name, value))
-    return resolved
+    def why_not(self, row: Record) -> StrOrPromise:
+        """Why the variant *row* is not imported; empty for one that is."""
+        if values.is_true(self.first["gift_card"]):
+            return _GIFT_CARD
+        if values.is_false(row["requires_shipping"]):
+            return _NOT_SHIPPED
+        return ""
 
 
 @dataclass
@@ -184,94 +150,102 @@ class Gathered:
     headings: Headings
     #: The headings as the file has them.
     written: Sequence[str]
-    groups: list[HandleGroup] = field(default_factory=list)
-    #: Tax key to number of imported product/variant rows.
+    #: The products by their handle.
+    products: dict[str, Product] = field(default_factory=dict)
+    #: How many variants have each tax, and how many rows something in each
+    #: column that is not taken over.
     taxes: Counter[str] = field(default_factory=Counter)
-    #: Column place to number of non-empty rows for columns not imported.
     not_taken: Counter[int] = field(default_factory=Counter)
 
-    def tax_of(self, row: Record) -> str:
-        if "charge_tax" not in self.headings.places:
-            return UNKNOWN
-        given = row["charge_tax"]
-        if is_true(given):
-            return TAXED
-        if is_false(given):
-            return UNTAXED
-        return UNKNOWN
+    @property
+    def questions(self) -> dict[str, Any]:
+        return {"taxes": sorted(self.taxes.items()), "attributes": []}
 
-    def _record_not_taken(self, row: Record, line: Sequence[Any]) -> None:
-        for column, defaults in _NOT_TAKEN.items():
-            if row[column].lower() not in defaults:
-                self.not_taken[self.headings.places[column]] += 1
-        extra_places = (
-            *self.headings.markets,
-            *self.headings.metafields,
-            *self.headings.google_shopping,
-            *self.headings.unknown,
+    def record(self, line: Sequence[Any]) -> Record:
+        def cell(place: int) -> Any:
+            return line[place] if place < len(line) else None
+
+        def lost(places: Sequence[int]) -> list[Problem]:
+            return lost_in(
+                {self.written[place]: cell(place) for place in places}
+            )
+
+        of_product, of_variant = self._read
+        return Record(
+            {
+                column: cell(place)
+                for column, place in self.headings.places.items()
+                if text(cell(place))
+            },
+            [
+                (text(cell(name)), text(cell(value)))
+                for name, value in self.headings.options
+            ],
+            lost(of_variant),
+            lost(of_product),
+        )
+
+    @cached_property
+    def _read(self) -> tuple[list[int], list[int]]:
+        """The places of the columns that are taken over: those that are of
+        all the rows of a product, and those of a variant."""
+        found: tuple[list[int], list[int]] = ([], [])
+        for column, place in self.headings.places.items():
+            if column not in _NOT_TAKEN and column not in PER_UNIT:
+                found[column in _OF_A_VARIANT | _BESIDE_A_VARIANT].append(place)
+        for name, value in self.headings.options:
+            found[0].append(name)
+            found[1].append(value)
+        return found
+
+    def tax_of(self, row: Record) -> str:
+        given = row["charge_tax"]
+        if values.is_true(given):
+            return TAXED
+        return UNTAXED if values.is_false(given) else UNKNOWN
+
+    def starts_in(self, product: Product) -> bool:
+        """Whether the file has the first row of *product*, where Shopify
+        writes its title: a file cut in parts can start after it."""
+        return "title" not in self.headings.places or bool(
+            product.first["title"]
+        )
+
+    def _add(self, row: Record, line: Sequence[Any]) -> None:
+        handle = row["handle"]
+        is_first = handle not in self.products
+        product = self.products.setdefault(handle, Product(row))
+        product.add_picture(row)
+        product.lost += row.lost_of_product
+        is_variant = is_first or row.is_variant
+        product.variants += is_variant
+        if product.why_not(row):
+            return
+        if is_variant:
+            product.taken += 1
+            self.taxes[self.tax_of(row)] += 1
+        places = self.headings.places
+        self.not_taken.update(
+            places[column]
+            for column, nothing in _NOT_TAKEN.items()
+            if row[column].lower() not in ("", nothing)
         )
         self.not_taken.update(
             place
-            for place in extra_places
+            for place in (
+                *(places[each] for each in PER_UNIT if each in places),
+                *self.headings.markets,
+                *self.headings.metafields,
+                *self.headings.unknown,
+            )
             if place < len(line) and text(line[place])
         )
 
 
 def gather(table: Table) -> Gathered:
-    """Read *table* once to group rows by handle and count taxes and ignored
-    columns."""
     found = Gathered(read_headings(table.keys), table.headings)
-    by_handle: dict[str, HandleGroup] = {}
-    image_order = 0
-
     for line in table.rows:
-        row = record(found.headings, line.cells)
-        handle = row["handle"]
-        group = by_handle.get(handle) if handle else None
-        if group is None:
-            option_names = [name for name, _value in row.options]
-            group = HandleGroup(
-                handle=handle,
-                first_number=line.number,
-                product=row,
-                option_names=option_names,
-            )
-            found.groups.append(group)
-            if handle:
-                by_handle[handle] = group
-            is_first = True
-        else:
-            for idx, (name, _value) in enumerate(row.options):
-                if (
-                    name
-                    and idx < len(group.option_names)
-                    and not group.option_names[idx]
-                ):
-                    group.option_names[idx] = name
-            is_first = False
-
-        if src := row["image_src"]:
-            group._raw_images.append(
-                GalleryImage(
-                    url=src,
-                    alt=row["image_alt"],
-                    position=_image_position(row["image_position"]),
-                    order=image_order,
-                )
-            )
-            image_order += 1
-
-        if not group.is_gift_card:
-            found._record_not_taken(row, line.cells)
-
-        if is_first or _is_variant_row(row):
-            options = _resolve_options(group.option_names, row.options)
-            group.variants.append(VariantLine(line.number, row, options))
-
-    for group in found.groups:
-        if group.is_gift_card or not group.handle:
-            continue
-        for variant in group.variants:
-            found.taxes[found.tax_of(variant.row)] += 1
-
+        row = found.record(line.cells)
+        if row["handle"]:
+            found._add(row, line.cells)
     return found

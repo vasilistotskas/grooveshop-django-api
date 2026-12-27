@@ -170,6 +170,13 @@ class Gathered:
         places = self.headings.places
         return {places[each] for each in values.DATES if each in places}
 
+    @property
+    def questions(self) -> dict[str, Any]:
+        return {
+            "taxes": sorted(self.taxes.items()),
+            "attributes": [] if self.has_brands else sorted(self.attributes),
+        }
+
     def parent_of(self, row: Record) -> Record | None:
         return self.parents.get(row["parent"])
 

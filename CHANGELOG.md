@@ -3,6 +3,14 @@
 
 
 
+## v3.378.0 (2026-12-27)
+
+### Features
+
+* feat(cart): one call sets the whole list of a cart, or changes nothing (#1466)
+
+PUT /api/v1/cart/item takes a cart's whole list and writes it in one transaction, or names every product it refuses and writes nothing. The rules of a line live in one place for every writer, and staff's writes and the deletion of an account take the cart's lock first. Closes #1464. ([`511a803`](https://github.com/vasilistotskas/grooveshop-django-api/commit/511a803f93f0b8eebdf397ce3bcbdea09483b132))
+
 ## v3.377.1 (2026-12-27)
 
 ### Bug fixes

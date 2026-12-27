@@ -39,8 +39,10 @@ from giftcard.emails import GiftCardReversal, GiftCardReversalReason
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
 from order.emails.ops import Overcharged, RefundFailed
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory
+from order.factories.payment_transaction import PaymentTransactionFactory
 from order.payments.payment_review import (
     PAYMENT_WITHOUT_ORDER_CLAIM_KEY,
     PaymentReviewService,
@@ -248,6 +250,23 @@ class TestPaymentAlerts:
         )
 
         assert_sent("ops_payment_after_cancel", language)
+
+    def test_payment_after_cancel_by_courier(self, language):
+        """Cash a courier collected: the customer may have the goods."""
+        order = self._canceled_order()
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.COD_COLLECTION,
+            provider="acs_cod",
+            provider_reference="9900000001",
+        )
+        mail.outbox.clear()
+
+        PaymentReviewService.alert_payment_after_cancel(
+            order.pk, payment_id="9900000001", payment_method="acs_cod"
+        )
+
+        assert_sent("ops_payment_after_cancel_by_courier", language)
 
     def test_payment_without_order(self, language):
         # The alert goes once per payment, and the cache outlives a test:

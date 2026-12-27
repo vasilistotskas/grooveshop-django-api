@@ -183,8 +183,6 @@ def cod_order():
         street_number="10",
         zipcode="10563",
         city="Αθήνα",
-        tracking_number="9810000002",
-        shipping_carrier="acs",
     )
     OrderItemFactory(
         order=order,
@@ -193,10 +191,14 @@ def cod_order():
         quantity=1,
     )
     type(order).objects.filter(pk=order.pk).update(
-        shipping_price=Money(0, "EUR"), payment_method_fee=Money(0, "EUR")
+        shipping_price=Money(0, "EUR"),
+        payment_method_fee=Money(0, "EUR"),
+        tracking_number=AcsShipmentFactory(
+            order=order, with_voucher=True
+        ).voucher_no,
+        shipping_carrier="acs",
     )
     order.refresh_from_db()
-    AcsShipmentFactory(order=order, with_voucher=True)
     return order
 
 

@@ -335,7 +335,8 @@ and says which file holds each § number used here.
   `AcsCod.reconcile_cod_payout`). Backfill missed dates with
   `manage.py reconcile_acs_cod --days N [--silent]` (`--silent`
   suppresses customer COMPLETED notifications — mandatory for
-  backfills).
+  backfills). Payouts already here whose cash is on no ledger are booked by
+  `manage.py book_collected_cash` ([§5.6](replaced-parcel.md)).
 - **COD received outside ACS**: the nightly `alert_unremitted_cod_payouts`
   treats a delivered COD parcel as unremitted unless an `AcsCodPayout`
   exists for its voucher (ACS's own statement). When the merchant was
@@ -346,8 +347,8 @@ and says which file holds each § number used here.
   shipment is a DELIVERED COD with an amount due, has no `AcsCodPayout`
   and is not already recorded; it stamps `cod_received_outside_acs_at/_by/
   _note` (audited by simple-history) under the shipment row lock and marks
-  the order paid through `_mark_cod_order_paid_if_pending` (silent, a
-  no-op if already paid). `_unremitted_cod_rows` then skips the parcel. No
+  the order paid through `record_collected_cash` (silent, a no-op if this
+  collection is booked). `_unremitted_cod_rows` then skips the parcel. No
   `AcsCodPayout` is ever created for it.
 - HTTP 403/406 (`AcsAuthError`) is **retryable**; only a persistent
   rejection means a bad key/IP. ACS answers 406 to overlapping calls

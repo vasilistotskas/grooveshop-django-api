@@ -9,7 +9,9 @@ import pytest
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.text import format_lazy
 
+from order.edit_rules import NUMBER_MISSING
 from order.enum.status import OrderStatus
 from order.exceptions import (
     TrackingRefusedError,
@@ -446,6 +448,22 @@ class TestAVoucherPastCanceling:
         )
 
         assert stored(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+
+    @pytest.mark.parametrize("courier", ["", "ELTA"])
+    def test_is_not_shipped_with_no_number(self, client, order, courier):
+        """Its courier has a parcel of the order."""
+        page, data = dialog(client, order, "ship_order")
+        assert "Leave both empty" not in text_of(page)
+
+        page = client.post(
+            step_url(order, "ship_order"),
+            {**data, "courier": courier, "tracking_number": ""},
+        )
+
+        assert page.context["form"].errors["tracking_number"] == [
+            format_lazy(NUMBER_MISSING, number="9000000001")
+        ]
+        assert stored(order)[0] == OrderStatus.PROCESSING
 
     def test_offers_the_vouchers_number_where_the_order_has_none(
         self, client, order

@@ -556,10 +556,10 @@ refunds and disputes, the return page and a lost webhook.
 ```text
 1. create_order_from_cart → status=PENDING, payment_status=PENDING
 2. ShippingService.dispatch_create_shipment_task (on_commit) → courier voucher mints
-3. AcsOrderStatus._advance_pending_order_to_processing → status=PROCESSING
+3. shipping.parcel_reports.start_processing → status=PROCESSING
 4. Carrier polls: shipment_state advances → status flips PROCESSING → SHIPPED → DELIVERED
 5. Daily ACS COD reconcile (02:30 Athens, queries yesterday's payouts):
-   AcsCod._mark_cod_order_paid_if_pending → payment_status=PENDING → COMPLETED
+   shipping.parcel_reports.record_collected_cash → payment_status=PENDING → COMPLETED
    Then maybe_advance_to_completed → status=DELIVERED → COMPLETED
    (and the hourly complete_paid_delivered_orders sweep catches any
    DELIVERED + COMPLETED row that step missed).
@@ -588,6 +588,9 @@ refunds and disputes, the return page and a lost webhook.
    sees PENDING instead of skipping an order that is paid but unrecorded.
    The status is read under the lock, so two callers racing for one order
    settle it once, and `order_paid` plus the DELIVERED -> COMPLETED
-   auto-advance run only for the call that did.
+   auto-advance run only for the call that did. The proof counts whichever
+   parcel the order follows by then; one that comes after the order closed
+   unpaid, or after another parcel's cash, is booked for staff to decide
+   ([§5.6](replaced-parcel.md)).
 6. Customer email + WS toast at every meaningful transition.
 ```

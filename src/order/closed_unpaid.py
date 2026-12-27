@@ -1,4 +1,8 @@
-"""The orders that were never a purchase: canceled before anything was paid."""
+"""The orders that closed with nothing paid for them."""
+
+from __future__ import annotations
+
+from datetime import datetime
 
 from django.db.models import Q
 
@@ -6,7 +10,21 @@ from order.enum.status import CHARGED_PAYMENT_STATUSES, OrderStatus
 from order.models.order import (
     PAID_BEFORE_CANCEL_KEY,
     PAYMENTS_AFTER_CANCEL_KEY,
+    Order,
 )
+
+
+def had_closed_unpaid(order: Order, by: datetime | None = None) -> bool:
+    """Whether *order* had closed unpaid (``Order.closed_unpaid_at``) *by*
+    that moment (``None``: now).
+
+    From then on it is for nothing: its whole receipt is credited for the
+    close (``CreditReason.SETTLEMENT``) and its sale is out of the turnover.
+    So money that comes later is owed back, and giving it, or a gift card,
+    back owes no credit of its own.
+    """
+    closed = order.closed_unpaid_at
+    return closed is not None and (by is None or closed <= by)
 
 
 def closed_unpaid_q(prefix: str = "") -> Q:

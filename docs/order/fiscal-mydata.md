@@ -267,7 +267,7 @@ What it creates: one credit per ledger REFUND row recorded after the receipt
 row existed, for exactly the refunded amount; one per CHARGEBACK row whose
 goods staff decided came back, decided after the receipt row existed (capped at
 what the receipt holds); plus, once the order's payment is REFUNDED or
-CANCELED, ONE settlement credit (`reason=SETTLEMENT`) for what the receipt
+CANCELED, or the order closed unpaid whatever was paid since, ONE settlement credit (`reason=SETTLEMENT`) for what the receipt
 still holds and no credit covers (the whole receipt of a returned COD parcel;
 the gift-card share of a fully refunded order). Nothing is created until the
 receipt is CONFIRMED (it has a MARK and was not canceled): a credit cannot be

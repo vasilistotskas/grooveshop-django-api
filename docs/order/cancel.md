@@ -334,7 +334,7 @@ locks stock.
   `checkout.session.completed` route it to
   `PaymentReviewService.record_payment_after_cancel` ([§2.2](state-machines.md)): the
   money is booked, the order stays CANCELED, ops is alerted and the order
-  appears in "Canceled orders to refund". Stripe re-delivers a failed webhook
+  appears in "Closed orders to refund". Stripe re-delivers a failed webhook
   for up to three days, and a late success is handled the same way.
 - **Alert.** After each sweep, when `ORDER_UNPAID_ONLINE_ALERT_THRESHOLD`
   (default 25, `0` = off) or more online orders are still unpaid, the task logs

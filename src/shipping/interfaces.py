@@ -26,7 +26,7 @@ from decimal import Decimal
 from typing import Any, ClassVar
 
 from django.contrib.admin.options import InlineModelAdmin
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.dispatch import Signal
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -61,6 +61,16 @@ class Voucher:
 
     state: VoucherState
     number: str = ""
+
+
+@dataclass(frozen=True)
+class CollectedCash:
+    """The cash a courier collected with a parcel, as the payment ledger
+    names it: the courier's code there and the parcel's number."""
+
+    amount: Money
+    provider: str
+    reference: str
 
 
 @dataclass(frozen=True)
@@ -387,6 +397,13 @@ class ShippingCarrierInterface(ABC):
         movement indication waits for (``order.accounting.receipt_rules.
         receipt_issuable``)."""
 
+    def holds_the_parcel_q(self) -> Q | None:
+        """Orders whose parcel this carrier has accepted
+        (:meth:`holds_the_parcel`), as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
     @abstractmethod
     def voucher(self, shipment: Any) -> Voucher | None:
         """What the carrier knows of the voucher or parcel of *shipment*, or
@@ -407,6 +424,20 @@ class ShippingCarrierInterface(ABC):
         return (
             voucher is not None and voucher.state is not VoucherState.CANCELED
         )
+
+    def shipment_number(self, shipment: Any) -> str:
+        """The number *shipment* has at the carrier, canceled or not; empty
+        before it has one.
+
+        Default: empty, for a carrier that issues no vouchers."""
+        return ""
+
+    def parcel_numbers(self, shipment: Any) -> frozenset[str]:
+        """Every number the parcels of *shipment* travel under: its own, and
+        those of the other boxes of one shipment. An order that names one of
+        them follows *shipment* (``shipping.followed_parcel.order_follows``)."""
+        number = self.shipment_number(shipment)
+        return frozenset({number} if number else ())
 
     def awaits_voucher(self, shipment: Any) -> bool:
         """Whether the voucher or parcel of *shipment* is still to be
@@ -432,6 +463,37 @@ class ShippingCarrierInterface(ABC):
 
         Default: ``None``, for a carrier that issues no vouchers."""
         return None
+
+    def holds_another_parcel_q(self) -> Q | None:
+        """Orders whose shipment with this carrier has a voucher or parcel
+        nobody canceled, and whose number (``Order.tracking_number``) is none
+        of its :meth:`parcel_numbers`, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
+    def apply_last_report(self, shipment: Any) -> None:
+        """Do to the order of *shipment*, locked with it by the caller, what
+        the carrier last reported on its parcel, as if it came now
+        (``shipping.parcel_reports``).
+
+        Default: nothing, for a carrier that reports nothing."""
+
+    def unbooked_collections(self) -> QuerySet[Any] | None:
+        """The shipments whose cash this carrier proved that it collected and
+        that is missing from their orders' ledger, though it belongs there
+        (``OfflineSettlementService.is_unbooked_q``); not the demo store's
+        invented ones.
+
+        Default: ``None``, for a carrier that collects no cash."""
+        return None
+
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        """The cash this carrier collected with the parcel of *shipment*, one
+        of :meth:`unbooked_collections`.
+
+        Default: refused, for a carrier that collects no cash."""
+        raise NotImplementedError(f"The {self.code} carrier collects no cash.")
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel

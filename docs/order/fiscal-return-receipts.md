@@ -48,7 +48,7 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 | ACS `returned` with `returned_flag=1` alone, ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost`, and any scan after one of them that is not a final state | `NOT_BACK` | none yet, and an order note says so |
 | BOX NOW `canceled` | `NEVER_LEFT` | none, and staff cannot issue one: BOX NOW cancels a parcel only before the pickup |
 | ACS `canceled` | `UNCLEAR` | none by itself: a voucher can be retired before the pickup or on the road, so an order note asks staff to decide |
-| anything else | not said | issued when staff mark the order as returned |
+| anything else | not said | issued when staff mark the order as returned, unless it follows another parcel |
 
 - **An order need not be RETURNED.** One canceled while its parcel could not be
   stopped stays CANCELED, and its parcel comes back all the same. The ACS poll
@@ -57,6 +57,13 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
   after the cancel (`watched_return_q`, `src/shipping_acs/tasks/tracking.py`).
   Staff can also issue its return receipt from the order, which cannot be marked
   as returned.
+- **An order that follows another parcel says nothing of this one**
+  ([§5.6](replaced-parcel.md)): that it was delivered or returned is of the parcel
+  staff sent in its place. The receipt declared the movement of the first, whose
+  carrier alone decides, and the ACS poll follows it for that
+  (`watched_replaced_q`). When the other one is of the store's second carrier, the
+  first is still the parcel of the carrier the order's provider names
+  (`ShippingService.parcel_outcome`; [§5.6](replaced-parcel.md), rows 22 to 26).
 - **RETURNED does not mean the parcel is back.** BOX NOW's `expired` makes the
   order RETURNED when nobody collected it in time. The receipt waits for
   `returned`, by webhook or by the poll, which asks about an expired parcel

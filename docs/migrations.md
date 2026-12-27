@@ -163,6 +163,21 @@ steps the database sessions are closed and the connection returns to the
 `public` schema, so no step inherits another's session settings, locks or
 active schema. The system checks run once, before step 0.
 
+`manage.py after_release` (`src/core/management/commands/after_release.py`) is
+its other half: the one command of the PostSync hook's job
+(`prepare-helm/templates/record-serving-job.yaml`), which runs once every
+resource of the sync is healthy, so the new release already serves. The same
+runner (`src/core/management/release_steps.py`) and the same rules, its lines
+start with `[after]`:
+
+| Step | Command | When it fails |
+|---|---|---|
+| 0 | `record_serving_migrations` | the sync fails, though the release already serves: the next deploy is judged from this record, so make it first |
+| 1 | `rebuild_page_text --all-tenants --stale` | said, and the deploy goes on ([`docs/builder/brain.md`](builder/brain.md)) |
+
+A new step belongs here only when it needs the new release to serve, and is a
+gate only when the next deploy depends on it.
+
 The Django ORM names every column in its SELECT and INSERT, so:
 
 - **a column or table that disappears** breaks the old code
@@ -262,8 +277,8 @@ records, in tables of its own kept out of the migration state like
 `django_migrations` (`src/core/db/serving_migrations.py`):
 
 - **the record** (`serving_migrations`): `manage.py record_serving_migrations`
-  runs as the Argo CD PostSync hook, which runs only once every resource of
-  the sync is healthy, and writes what its own migration files name of what
+  is the first step of the Argo CD PostSync hook (`after_release`, above),
+  which runs only once every resource of the sync is healthy, and writes what its own migration files name of what
   the schema has applied (the rows of `django_migrations`, a squash's
   originals included). It also clears the markers below: the release that
   serves is confirmed, and no older pod is left.
@@ -456,6 +471,10 @@ the next deploy judges N+1's migrations again from N, and a contract N+2
 carries that names an expand of N+1 is refused until N+1 serves again. When
 the rollback's PostSync hook fails, the record still names N+1, but N's
 marker stays pending and refuses that contract the same way.
+
+A release that has `record_serving_migrations` and no `after_release` fails the
+PostSync job with `Unknown command` while its pods serve: the rollback's
+infrastructure commit gives the job the older command back.
 
 A release older than the first one that ships `record_serving_migrations`
 and `mark_migrations_may_serve` (v3.311.0, grooveshop-django-api #1150)

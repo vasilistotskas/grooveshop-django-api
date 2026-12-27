@@ -42,6 +42,7 @@ from admin.filters import (
     NumberRangeFilter,
 )
 from cart.limits import CartLineLimit, has_room
+from cart.lines import CartLines
 from cart.managers.cart import abandoned_cutoff, abandoned_hours
 from cart.models import Cart, CartAttribution, CartItem
 from order.managers.order import awaiting_online_payment_q
@@ -431,14 +432,18 @@ class CartItemAdmin(BaseModelAdmin):
     form = CartItemForm
 
     def lock_first(self, request, pk) -> None:
-        # The carts before the line, as whatever writes a line does
-        # (``Cart.lock_row``): its own and the one it is given, two carts in
-        # the order a merge takes them.
+        # The line's own cart and the one it is given.
         chosen = request.POST.get("cart", "")
-        Cart.lock_rows(
-            *CartItem.objects.filter(pk=pk).values_list("cart", flat=True),
+        Cart.lock_carts_of(
+            CartItem.objects.filter(pk=pk),
             *([int(chosen)] if chosen.isdecimal() else []),
         )
+
+    def delete_model(self, request, obj) -> None:
+        self.delete_queryset(request, CartItem.objects.filter(pk=obj.pk))
+
+    def delete_queryset(self, request, queryset) -> None:
+        CartLines.remove(queryset)
 
     date_hierarchy = "created_at"
 
@@ -608,9 +613,10 @@ class CartItemAdmin(BaseModelAdmin):
         icon="add",
     )
     def increase_quantity(self, request, queryset):
-        count = queryset.count()
         with transaction.atomic():
-            queryset.update(quantity=F("quantity") + 1)
+            count = Cart.lock_carts_of(queryset).update(
+                quantity=F("quantity") + 1
+            )
         self.message_user(
             request,
             _("Quantity increased for %(count)d items.") % {"count": count},
@@ -626,10 +632,12 @@ class CartItemAdmin(BaseModelAdmin):
         """Decrease only: a line at quantity 1 is left as it is. Taking it
         to 0 is removing it, which is "Remove from cart" and asks for
         ``delete``; STAFF hold ``change`` and no ``delete``."""
-        at_one = queryset.filter(quantity__lte=1).count()
-        decreased = queryset.filter(quantity__gt=1).update(
-            quantity=F("quantity") - 1
-        )
+        with transaction.atomic():
+            lines = Cart.lock_carts_of(queryset)
+            at_one = lines.filter(quantity__lte=1).count()
+            decreased = lines.filter(quantity__gt=1).update(
+                quantity=F("quantity") - 1
+            )
         if decreased:
             self.message_user(
                 request,
@@ -662,8 +670,7 @@ class CartItemAdmin(BaseModelAdmin):
         icon="delete",
     )
     def remove_from_cart(self, request, queryset):
-        count = queryset.count()
-        queryset.delete()
+        count = CartLines.remove(queryset)
         self.message_user(
             request,
             _("%(count)d items were removed from carts.") % {"count": count},

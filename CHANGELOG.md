@@ -3,6 +3,22 @@
 
 
 
+## v3.379.0 (2026-12-27)
+
+### Features
+
+* feat(blog): a post in a list says the languages it is written in, and small finds (#1471)
+
+A post in a list says the languages its text is written in (translatedLocales). after_release, the command the PostSync job will run, records the serving release and then reads again the page texts that another block list read (#1455, closed by the infrastructure). The release names the block list its texts were read with. The contract script takes only a whole address, and an offer without a text in the request's language is answered in one it has. The builder's block lists are the storefront's of v3.444.0. Refs #1462. ([`b1ce990`](https://github.com/vasilistotskas/grooveshop-django-api/commit/b1ce9904bb0b5b4b452e0981112b04c9a9e7ddd2))
+
+## v3.378.0 (2026-12-27)
+
+### Features
+
+* feat(cart): one call sets the whole list of a cart, or changes nothing (#1466)
+
+PUT /api/v1/cart/item takes a cart's whole list and writes it in one transaction, or names every product it refuses and writes nothing. The rules of a line live in one place for every writer, and staff's writes and the deletion of an account take the cart's lock first. Closes #1464. ([`511a803`](https://github.com/vasilistotskas/grooveshop-django-api/commit/511a803f93f0b8eebdf397ce3bcbdea09483b132))
+
 ## v3.377.1 (2026-12-27)
 
 ### Bug fixes

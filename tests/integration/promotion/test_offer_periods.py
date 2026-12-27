@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 from django.core.cache import cache
-from django.db import transaction
+from django.db import connection, transaction
 from djmoney.money import Money
 from extra_settings.models import Setting
 
@@ -410,6 +410,157 @@ class TestARecordedMomentIsNotWorkedOutAgain:
         assert shop.shown()[1:] == [("11.16", began, None)]
         assert shop.product.prior_price == Decimal("12.40")
 
+    def test_an_offer_that_began_beside_one_that_was_not_noted(self, shop):
+        """The run finds the percentage hours after a save recorded it. What
+        is kept of the time between lacks it, and says nothing against it."""
+        [(_price, opened, _until)] = shop.shown()
+        begins = shop.now + timedelta(hours=1)
+        shop.code(20, starts_at=begins)
+        with self._not_noted():
+            shop.percent(10)
+        saved = shop.passes(minutes=1)
+        shop.save(price=shop.product.price)
+        shop.passes(hours=5)
+
+        shop.run()
+
+        assert shop.shown() == [
+            ("12.40", opened, saved),
+            ("11.16", saved, None),
+        ]
+        assert shop.offered() == [("9.92", begins, None)]
+        product = shop.product
+        assert (product.prior_price, product.reduction_started_at) == (
+            Decimal("12.40"),
+            saved,
+        )
+
+    def test_one_that_ended_beside_one_that_was_not_noted(self, shop):
+        """The end of the code is proven. That the price of the page rose with
+        it is not."""
+        [(_price, opened, _until)] = shop.shown()
+        begins = shop.now + timedelta(hours=1)
+        ends = begins + timedelta(hours=1)
+        shop.code(20, starts_at=begins, ends_at=ends)
+        with self._not_noted():
+            shop.percent(10)
+        saved = shop.passes(minutes=1)
+        shop.save(price=shop.product.price)
+        shop.passes(hours=5)
+
+        shop.run()
+
+        assert shop.shown() == [
+            ("12.40", opened, saved),
+            ("11.16", saved, None),
+        ]
+        assert shop.offered() == [("9.92", begins, ends)]
+
+    def test_the_same_percentage_beside_it_explains_nothing(self, shop):
+        """While its window is open the periods give the price that was seen,
+        and still lack the one that goes on after it."""
+        [(_price, opened, _until)] = shop.shown()
+        begins = shop.now + timedelta(hours=1)
+        shop.percent(10, starts_at=begins, ends_at=begins + timedelta(hours=1))
+        with self._not_noted():
+            shop.percent(10)
+        saved = shop.passes(minutes=1)
+        shop.save(price=shop.product.price)
+        shop.passes(hours=5)
+
+        shop.run()
+
+        assert shop.shown() == [
+            ("12.40", opened, saved),
+            ("11.16", saved, None),
+        ]
+
+    def test_a_code_that_was_not_noted_goes_on_beside_a_lesser_offer(
+        self, shop
+    ):
+        opens = shop.now + timedelta(hours=1)
+        amount = shop.percent(
+            0,
+            benefit_type=BenefitType.FIXED_AMOUNT,
+            benefit_value=Decimal(1),
+            target_scope=TargetScope.PRODUCTS,
+            starts_at=opens,
+        )
+        amount.products.set([shop.pk])
+        with self._not_noted():
+            shop.code(20)
+        saved = shop.passes(minutes=1)
+        shop.save(price=shop.product.price)
+        shop.passes(hours=5)
+
+        shop.run()
+
+        assert shop.offered() == [("9.92", saved, None)]
+
+    def test_what_was_recorded_before_its_note_ends_when_it_ended(self, shop):
+        """The note explains the price a moment later, so all that is kept
+        from then on is believed."""
+        [(_price, opened, _until)] = shop.shown()
+        began = shop.now
+        with self._not_noted():
+            promotion = shop.percent(10)
+        sync_product_prices([shop.pk])
+        shop.passes(milliseconds=5)
+        record_offer_periods()
+        ended = shop.passes(seconds=5)
+        promotion.is_active = False
+        promotion.save()
+        shop.passes(hours=1)
+
+        shop.run()
+
+        assert shop.shown() == [
+            ("12.40", opened, began),
+            ("11.16", began, ended),
+            ("12.40", ended, None),
+        ]
+
+    def test_a_better_offer_after_a_break_no_run_saw_is_a_new_one(self, shop):
+        """The page was dearer in between, so what everybody paid before the
+        break is the earlier price."""
+        first = shop.percent(20)
+        shop.run()
+        assert shop.product.prior_price == Decimal("12.40")
+        shop.passes(days=5)
+        first.is_active = False
+        first.save()
+        began = shop.passes(minutes=2)
+        shop.percent(30)
+        shop.passes(minutes=2)
+
+        shop.run()
+
+        product = shop.product
+        assert (
+            product.effective_price,
+            product.prior_price,
+            product.reduction_started_at,
+        ) == (Decimal("8.68"), Decimal("9.92"), began)
+
+    def test_a_better_window_after_a_break_no_run_saw_is_a_new_one(self, shop):
+        """The same by their dates, which no change notes."""
+        ends = shop.now + timedelta(days=5)
+        begins = ends + timedelta(minutes=2)
+        shop.percent(20, ends_at=ends)
+        shop.percent(30, starts_at=begins)
+        shop.run()
+        shop.passes(days=5, minutes=4)
+
+        offer_sync.refresh_window_changes()
+        shop.nightly()
+
+        product = shop.product
+        assert (
+            product.effective_price,
+            product.prior_price,
+            product.reduction_started_at,
+        ) == (Decimal("8.68"), Decimal("9.92"), begins)
+
     def test_an_offer_that_commits_while_a_batch_reads(self, shop):
         """The batch records a new price of the product, from the moment
         before it read the promotions. So the offer is noted after what is
@@ -446,7 +597,6 @@ class TestARecordedMomentIsNotWorkedOutAgain:
             Vat.objects.filter(value=Decimal(13)).delete()
             shop.vat.value = Decimal(13)
             shop.passes(seconds=5)
-            changed = shop.now
             shop.vat.save()
         began = shop.passes(seconds=5)
         shop.code(20)
@@ -454,7 +604,7 @@ class TestARecordedMomentIsNotWorkedOutAgain:
 
         shop.run()
 
-        assert shop.shown()[1:] == [("11.30", changed, None)]
+        assert shop.shown()[1:] == [("11.30", began, None)]
         assert shop.offered() == [("9.04", began, None)]
 
 
@@ -482,6 +632,26 @@ class TestWhenItIsNoted:
             assert note.call_count == 2
 
     @pytest.mark.django_db(transaction=True)
+    def test_one_deleted_that_names_no_product(self, clock, caplog):
+        clock.opens()
+        began = clock.now
+        promotion = clock.code(20, target_scope=TargetScope.PRODUCTS)
+        number = promotion.pk
+        deleted = clock.passes(minutes=1)
+        promotion.delete()
+        clock.passes(minutes=1)
+
+        with patch.object(offer_sync, "forget_unread_periods"):
+            clock.run()
+
+        assert list(
+            OfferPeriod.objects.values_list(
+                "promotion_id", "valid_from", "valid_to"
+            )
+        ) == [(number, began, deleted)]
+        assert "was not noted" not in caplog.text
+
+    @pytest.mark.django_db(transaction=True)
     def test_after_a_transaction_that_was_rolled_back(self, clock):
         clock.opens()
         promotion = clock.code(20)
@@ -503,14 +673,13 @@ class TestWhenItIsNoted:
 
         assert f"promotions [{promotion.pk}] was not noted" in caplog.text
 
-    def test_the_first_run_of_a_store_missed_nothing(self, clock, db, caplog):
+    def test_the_first_run_of_a_store_says_it_too(self, clock, db, caplog):
         with patch.object(offer_sync, "record_offer_periods"):
-            clock.code(20)
+            promotion = clock.code(20)
 
         clock.run()
 
-        assert OfferPeriod.objects.count() == 1
-        assert "was not noted" not in caplog.text
+        assert f"promotions [{promotion.pk}] was not noted" in caplog.text
 
     @pytest.mark.usefixtures("all_kept")
     def test_a_window_that_is_over_is_not_one_it_missed(self, shop, caplog):
@@ -632,6 +801,64 @@ class TestWhatIsKept:
         assert self._periods()[0][2] == found
         record_offer_periods()
         assert len(self._periods()) == 1
+
+
+class TestAChangeWhileItIsRead:
+    """The terms and the lists of a promotion are several reads."""
+
+    @pytest.mark.parametrize("change", ["edited", "deleted"])
+    def test_old_terms_are_not_noted_with_new_lists(self, shop, change):
+        """50% off one product becomes 10% off another. Nobody was offered
+        50% off the other one."""
+        other = ProductFactory(active=True, num_images=0, num_reviews=0)
+        promotion = shop.percent(50, target_scope=TargetScope.PRODUCTS)
+        promotion.products.set([shop.pk])
+        OfferPeriod.objects.filter(valid_to__isnull=False).delete()
+        listed = Promotion.products.through._meta.db_table
+        changed: list[datetime] = []
+
+        def commits_meanwhile(execute, sql, params, many, context):
+            if listed in sql and not changed:
+                changed.append(shop.passes(seconds=1))
+                # Its own note waits for this one to end.
+                with patch.object(offer_sync, "record_offer_periods"):
+                    if change == "deleted":
+                        Promotion.objects.get(pk=promotion.pk).delete()
+                    else:
+                        promotion.benefit_value = Decimal(10)
+                        promotion.save()
+                        promotion.products.set([other.pk])
+            return execute(sql, params, many, context)
+
+        number = promotion.pk
+        with connection.execute_wrapper(commits_meanwhile):
+            record_offer_periods()
+        noted = shop.passes(milliseconds=5)
+        record_offer_periods()
+
+        rows = OfferPeriod.objects.filter(promotion_id=number)
+        assert [
+            (row.terms["benefit_value"], row.terms["products"], row.valid_to)
+            for row in rows.order_by("valid_from")
+        ] == [
+            ("50.00", [shop.pk], noted),
+            *([("10.00", [other.pk], None)] if change == "edited" else []),
+        ]
+
+
+def test_the_first_run_of_a_store_works_out_what_came_before_it(clock, db):
+    """It kept what it offered from its first day."""
+    with patch.object(Shop, "nightly"):
+        clock.opens()
+    began = clock.now
+    promotion = clock.code(20)
+    ended = clock.passes(seconds=5)
+    _withdraws(promotion)
+    clock.passes(hours=1)
+
+    clock.nightly()
+
+    assert clock.offered() == [("9.92", began, ended)]
 
 
 def test_the_nightly_run_adds_nothing_to_a_complete_record(shop):

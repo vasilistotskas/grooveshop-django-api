@@ -65,7 +65,8 @@ def _language_context(request) -> dict[str, str | None]:
     the same in its own context, by the same rule: ``?languageCode=`` when it
     is given (``CamelCaseMiddleWare`` makes it ``language_code``), and else
     ``None``, which leaves the offers in the request's language
-    (``RequestLanguageMiddleware``).
+    (``RequestLanguageMiddleware``). An offer without a text in it is
+    answered in one it has.
     """
     return {"language_code": request.query_params.get("language_code") or None}
 

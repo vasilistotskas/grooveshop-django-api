@@ -54,9 +54,11 @@ in a store that cannot send, there is no server event and no id.
   `{"productId": 12}`. An unknown or inactive product is a `400`. Budget: 60 a
   minute per visitor (`meta_view_content`).
 - **AddToCart**: no request of its own. `POST /api/v1/cart/item` (the units
-  added) and `PUT` or `PATCH /api/v1/cart/item/&lt;id&gt;` (the units gained, when the
+  added) and `PUT` or `PATCH /api/v1/cart/item/<id>` (the units gained, when the
   quantity goes up) carry the headers above. The cart's own budgets apply.
-  `POST /api/v1/order/&lt;id&gt;/reorder` reports nothing from the server.
+  `POST /api/v1/order/<id>/reorder` and `PUT /api/v1/cart/item` (the whole list)
+  report nothing from the server: a request carries one event id, for one
+  product.
 
 ## What is sent
 

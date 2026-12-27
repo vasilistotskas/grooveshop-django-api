@@ -41,8 +41,7 @@ class OrderReorder:
         cart, _created = Cart.objects.get_or_create(user=user)
         # Serialise reorders into one cart: each would otherwise read "no
         # line yet" for a product and the second insert would break the
-        # one-line-per-product constraint. Lines stay locked below too,
-        # because the admin's line actions write them without this lock.
+        # one-line-per-product constraint.
         cart = Cart.objects.select_for_update().get(pk=cart.pk)
 
         added: list[dict[str, Any]] = []
@@ -77,11 +76,9 @@ class OrderReorder:
                 )
                 continue
 
-            existing = (
-                CartItem.objects.select_for_update()
-                .filter(cart=cart, product=product)
-                .first()
-            )
+            existing = CartItem.objects.filter(
+                cart=cart, product=product
+            ).first()
             # Cap the MERGED line at stock, as add-to-cart and the
             # guest→user cart merge do; a line already holding it all
             # takes nothing more and is never reduced.

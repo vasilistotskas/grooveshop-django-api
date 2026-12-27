@@ -13344,6 +13344,98 @@ paths:
               schema:
                 $ref: '#/components/schemas/CartItemMutationResponse'
           description: ''
+    put:
+      operationId: replaceCartItems
+      description: 'Κάνει τη λίστα τα προϊόντα του καλαθιού ή δεν αλλάζει τίποτα.
+        Ένα προϊόν του καλαθιού που δεν είναι στη λίστα αφαιρείται, ένα που είναι
+        και στα δύο κρατά τη γραμμή του (το id και την τιμή με την οποία προστέθηκε)
+        και παίρνει την ποσότητα της λίστας, και μια άδεια λίστα αδειάζει το καλάθι.
+        Απαντά με το καλάθι, όπως το ``GET /cart``. Αν έστω μία γραμμή δεν γίνει δεκτή,
+        δεν γράφεται καμία γραμμή και το 400 ονομάζει κάθε γραμμή που δεν έγινε δεκτή:
+        το ``fields.items`` έχει, κάτω από τη θέση της γραμμής στη λίστα (από το ``0``),
+        το ``product`` ή το ``quantity`` της με τον κωδικό που έχει μια προσθήκη ή
+        μια αλλαγή ποσότητας: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``,
+        ``quantity_not_positive``, ``quantity_too_large``· και ``duplicate_product``
+        για προϊόν που υπάρχει ήδη στη λίστα. Λίστα μεγαλύτερη από όσο επιτρέπεται
+        να είναι ένα καλάθι δεν γίνεται δεκτή, με ``cart_line_limit`` (το ``limit``
+        λέει πόσα). Μετρά ως μία αλλαγή του καλαθιού. Για επισκέπτες, συμπεριλάβετε
+        την κεφαλίδα X-Cart-Id για διατήρηση της συνεδρίας καλαθιού.'
+      summary: Ορισμός ολόκληρης της λίστας του καλαθιού
+      parameters:
+      - in: header
+        name: X-Cart-Id
+        schema:
+          type: string
+          format: uuid
+        description: Guest cart UUID. Used to identify and maintain guest cart sessions.
+      - in: header
+        name: X-Cart-Token
+        schema:
+          type: string
+        description: 'Cart token from ``POST /api/v1/cart/agent-token``: acts on the
+          signed-in shopper''s own cart, for the shopping assistant. When sent, ``X-Cart-Id``
+          is ignored. An unknown, expired or revoked token is refused with 401, never
+          answered with another cart; an endpoint that does not accept it refuses
+          it with 403.'
+      tags:
+      - Cart Items
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CartListRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CartListRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartListRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      - {}
+      responses:
+        '400':
+          content:
+            application/json:
+              schema:
+                anyOf:
+                - $ref: '#/components/schemas/ApiValidationError'
+                - $ref: '#/components/schemas/ApiError'
+                - $ref: '#/components/schemas/CartLineLimitError'
+          description: ''
+        '401':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '403':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '500':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Cart'
+          description: ''
   /api/v1/cart/item/{id}:
     get:
       operationId: retrieveCartItem
@@ -40460,6 +40552,18 @@ components:
                 subtitle:
                   type: string
           additionalProperties: false
+        translatedLocales:
+          type: array
+          items:
+            type: string
+          description: |-
+            The languages the post is written in: its body shows something
+            (``has_visible_content``), sorted.
+
+            A translation row is no evidence of an article (a title with an
+            emptied body is still a row), so the storefront's sitemap and
+            hreflang read this instead of fetching every post's detail.
+          readOnly: true
         author:
           type: integer
         category:
@@ -40547,6 +40651,7 @@ components:
       - slug
       - tags
       - tagsCount
+      - translatedLocales
       - translations
       - updatedAt
       - uuid
@@ -40741,6 +40846,18 @@ components:
                 body:
                   type: string
           additionalProperties: false
+        translatedLocales:
+          type: array
+          items:
+            type: string
+          description: |-
+            The languages the post is written in: its body shows something
+            (``has_visible_content``), sorted.
+
+            A translation row is no evidence of an article (a title with an
+            emptied body is still a row), so the storefront's sitemap and
+            hreflang read this instead of fetching every post's detail.
+          readOnly: true
         author:
           allOf:
           - $ref: '#/components/schemas/BlogAuthorDetail'
@@ -40868,6 +40985,7 @@ components:
       - slug
       - tags
       - tagsCount
+      - translatedLocales
       - translations
       - updatedAt
       - userHasLiked
@@ -43688,7 +43806,8 @@ components:
       type: object
       description: |-
         The 400 body of adding a new product to a full cart
-        (``cart.limits.CartLineLimit``), alone or with "order again".
+        (``cart.limits.CartLineLimit``), alone or with "order again", or of a
+        whole list longer than a cart may be.
 
         The same actions also refuse with a plain error and a field-error map;
         the schema hook adds both variants.
@@ -43706,6 +43825,41 @@ components:
       - code
       - detail
       - limit
+    CartListLineRequest:
+      type: object
+      description: |-
+        One line of the list. What the store refuses of it is judged for the
+        whole list at once (``CartLines.replace``), so that one answer names every
+        refused line.
+      properties:
+        product:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: 1
+          format: int64
+          description: Το id του προϊόντος. Κάθε προϊόν υπάρχει στη λίστα μία φορά.
+        quantity:
+          type: integer
+          description: Πόσα τεμάχιά του θα έχει το καλάθι.
+      required:
+      - product
+      - quantity
+    CartListRequest:
+      type: object
+      description: The whole list of a cart (``PUT /cart/item``).
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CartListLineRequest'
+          description: 'Όλα τα προϊόντα που θα έχει το καλάθι: όποιο έχει και δεν
+            είναι εδώ αφαιρείται. Μια άδεια λίστα αδειάζει το καλάθι.'
+        attribution:
+          allOf:
+          - $ref: '#/components/schemas/OrderAttributionInputRequest'
+          writeOnly: true
+      required:
+      - items
     CartQuote:
       type: object
       description: |-

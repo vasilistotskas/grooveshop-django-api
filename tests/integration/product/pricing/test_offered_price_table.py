@@ -539,6 +539,17 @@ def _(shop):
     shop.days(10)
 
 
+@case("begun-beside-a-lost-note")
+def _(shop):
+    shop.code(20, starts_at=shop.now + timedelta(hours=1))
+    with patch.object(offer_sync, "record_offer_periods"):
+        shop.percent(10)
+    shop.passes(minutes=1)
+    shop.save(price=shop.product.price)
+    shop.passes(hours=5)
+    shop.days(10)
+
+
 @case("repriced-after-promotions-went-off")
 def _(shop):
     shop.percent(10, stackable=True)

@@ -20,7 +20,7 @@ from django.utils import timezone
 from django_tenants.utils import schema_context, tenant_context
 from extra_settings.models import Setting
 
-from core.db.serving_migrations import release_keys, write_unconfirmed
+from core.db.serving_migrations import release_keys, write_record
 from core.models import SweepCursor
 from product.factories.product import ProductFactory
 from product.models import Product, ProductOfferSpell
@@ -265,10 +265,12 @@ def test_a_store_made_after_the_release_keeps_the_rows_it_has(two_stores):
     noted = _since(first)
     with transaction.atomic():
         with schema_context("public"):
-            write_unconfirmed(connection, release_keys(connection))
+            write_record(connection, release_keys(connection))
         with tenant_context(first):
             out = _start()
         transaction.set_rollback(True)
 
-    assert out.startswith("A release that keeps what promotions offered has")
+    assert out.startswith(
+        "The release that serves keeps what promotions offered"
+    )
     assert _since(first) == noted

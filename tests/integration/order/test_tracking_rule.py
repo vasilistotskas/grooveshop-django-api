@@ -11,12 +11,14 @@ from __future__ import annotations
 import pytest
 from django.core.exceptions import ValidationError
 from django.urls import reverse
+from django.utils.text import format_lazy
 from rest_framework.test import APIClient
 
 from order.edit_rules import (
     CANCELED_NUMBER,
     CANCELED_VOUCHER_NUMBER,
     HAS_VOUCHER,
+    NUMBER_MISSING,
     ORDER_HAS_VOUCHER,
     tracking_refusal,
 )
@@ -134,6 +136,20 @@ def test_another_parcel_goes_in_the_place_of_one_past_canceling(
     add_tracking_info(order, "EL1", "ELTA")
 
     assert _stored(order) == (OrderStatus.SHIPPED, "EL1", "ELTA")
+
+
+@pytest.mark.parametrize(("carrier", "state"), PAST_CANCELING)
+def test_a_voucher_past_canceling_gives_way_to_a_number_never_to_none(
+    carrier, state
+):
+    order = order_past_canceling(carrier, state)
+    number = _own_number(order, carrier)
+
+    form = admin_change_form(order, tracking_number="", shipping_carrier="")
+
+    assert form.errors["tracking_number"] == [
+        str(format_lazy(NUMBER_MISSING, number=number))
+    ]
 
 
 def test_a_request_out_keeps_its_place_beside_a_voucher_past_canceling():

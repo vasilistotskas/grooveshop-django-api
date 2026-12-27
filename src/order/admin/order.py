@@ -214,11 +214,11 @@ class OrderAdmin(
         "tracking_number",
         "payment_id",
         # Then each carrier's own (``admin_order_search_fields``, such as
-        # a BoxNow voucher): ``get_search_fields``.
+        # its voucher): ``get_search_fields``.
     ]
     search_help_text = _(
         "Search by order ID, UUID, customer email/name/phone, city, "
-        "tracking number, payment ID, or BoxNow voucher / locker ID."
+        "tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
     )
     autocomplete_fields = ["country", "region", "pay_way"]
     readonly_fields = (

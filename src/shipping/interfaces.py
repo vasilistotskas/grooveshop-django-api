@@ -408,6 +408,20 @@ class ShippingCarrierInterface(ABC):
             voucher is not None and voucher.state is not VoucherState.CANCELED
         )
 
+    def shipment_number(self, shipment: Any) -> str:
+        """The number *shipment* has at the carrier, canceled or not; empty
+        before it has one.
+
+        Default: empty, for a carrier that issues no vouchers."""
+        return ""
+
+    def parcel_numbers(self, shipment: Any) -> frozenset[str]:
+        """Every number the parcels of *shipment* travel under: its own, and
+        those of the other boxes of one shipment. An order that names one of
+        them follows *shipment* (``shipping.parcel_reports.order_follows``)."""
+        number = self.shipment_number(shipment)
+        return frozenset({number} if number else ())
+
     def awaits_voucher(self, shipment: Any) -> bool:
         """Whether the voucher or parcel of *shipment* is still to be
         requested: none came yet, none was canceled, and no request is out.

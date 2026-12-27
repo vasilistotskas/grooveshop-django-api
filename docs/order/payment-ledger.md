@@ -36,9 +36,9 @@ writer: a delivery repeated by the provider records nothing the second time
 (`record_*` return `created=False`). Writers (all under the order row lock):
 `PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
 `viva_settlement.handle_payment_created` (CHARGE); `OfflineSettlementService.settle_cod_payment`, reached
-from `AcsCod._mark_cod_order_paid_if_pending` and
-`BoxNowTracking._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
-the same atomic step as the payment status, [§4.4](payments.md));
+from both carriers through `shipping.parcel_reports.record_collected_cash`
+(COD_COLLECTION, written in the same atomic step as the payment status,
+[§4.4](payments.md));
 `RefundService.refund_order`, `handle_stripe_refund_made`,
 `_handle_reversal_created` (REFUND, booked by `RefundBooking.book_refund`,
 which writes the row through `record_refund` and then settles the attempt it

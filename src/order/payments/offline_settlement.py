@@ -6,20 +6,39 @@ confirmed and the cash a courier collected on delivery.
 
 from __future__ import annotations
 
+from enum import Enum
+
 from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
 from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
 )
 from pay_way.enum.settlement import PaySettlement
+
+
+class CashSettlement(Enum):
+    """What a courier's proof that it collected cash did to the order
+    (:meth:`OfflineSettlementService.settle_cod_payment`)."""
+
+    #: The order was waiting for this money, and is paid.
+    PAID = "paid"
+    #: The order had closed unpaid: the money is on its ledger, for staff to
+    #: decide.
+    AFTER_CLOSE = "after_close"
+    #: Another collection had paid it: booked beside it, an overcharge.
+    SECOND = "second"
+    #: Nothing new: this collection is booked, or the order was paid before.
+    KNOWN = "known"
 
 
 class OfflineSettlementService:
@@ -120,7 +139,7 @@ class OfflineSettlementService:
     @transaction.atomic
     def settle_cod_payment(
         cls, order: Order, *, amount: Money, provider: str, reference: str
-    ) -> bool:
+    ) -> CashSettlement:
         """Mark a cash-on-delivery order paid and record the collection.
 
         What a courier's COD evidence (ACS payout row, ACS "received
@@ -135,19 +154,41 @@ class OfflineSettlementService:
         The status is read under the lock, not taken from the caller's
         possibly stale *order*, so two callers racing for one order (the
         nightly payout reconcile and the staff action) settle it once.
-        Returns ``True`` only for the call that settled it, and the caller
-        then runs what follows a payment (``order_paid``, the auto-advance
-        to COMPLETED); ``False`` when the order was not PENDING.
+
+        An order that closed unpaid stays closed, its payment too: what
+        closing it undid (its sale in the turnover, a coupon's use) is not
+        redone by money that comes later, as for a late online payment. The
+        ledger holds the money, which is what a refund acts on. One that
+        another collection paid gets the second row, which raises the
+        overcharge alert. An order paid with no collection on its ledger
+        (from before the ledger) is left as it is: this may be the very money
+        that paid it.
         """
         payment_status = (
             Order.objects.select_for_update()
             .values_list("payment_status", flat=True)
             .get(pk=order.pk)
         )
-        if payment_status != PaymentStatus.PENDING:
-            return False
+        if payment_status == PaymentStatus.PENDING:
+            LedgerEntries.record_cod_collection(
+                order, amount=amount, provider=provider, reference=reference
+            )
+            LedgerEntries.mark_paid(order, payment_method=provider)
+            return CashSettlement.PAID
+        collections = PaymentTransaction.objects.filter(
+            order=order, kind=PaymentTransactionKind.COD_COLLECTION
+        )
+        if collections.filter(
+            provider=provider, provider_reference=reference
+        ).exists():
+            return CashSettlement.KNOWN
+        if payment_status == PaymentStatus.CANCELED:
+            outcome = CashSettlement.AFTER_CLOSE
+        elif collections.exists():
+            outcome = CashSettlement.SECOND
+        else:
+            return CashSettlement.KNOWN
         LedgerEntries.record_cod_collection(
             order, amount=amount, provider=provider, reference=reference
         )
-        LedgerEntries.mark_paid(order, payment_method=provider)
-        return True
+        return outcome

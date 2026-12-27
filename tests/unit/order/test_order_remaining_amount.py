@@ -22,7 +22,10 @@ from djmoney.money import Money
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
 from order.factories.payment_transaction import PaymentTransactionFactory
-from order.payments.offline_settlement import OfflineSettlementService
+from order.payments.offline_settlement import (
+    CashSettlement,
+    OfflineSettlementService,
+)
 from order.refunds.booking import RefundBooking
 from order.serializers.order_detail import OrderDetailSerializer
 from pay_way.enum.settlement import PaySettlement
@@ -168,7 +171,7 @@ class TestACashOnDeliveryOrder:
         )
         order.refresh_from_db()
 
-        assert settled is True
+        assert settled is CashSettlement.PAID
         assert order.payment_status == PaymentStatus.COMPLETED
         assert _breakdown(order)["remaining_amount"] == 0
 

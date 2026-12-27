@@ -269,6 +269,9 @@ class BoxNowCarrier(ShippingCarrierInterface):
             else VoucherState.REQUESTED
         )
 
+    def shipment_number(self, shipment: Any) -> str:
+        return shipment.parcel_id or ""
+
     def awaits_voucher(self, shipment: Any) -> bool:
         return (
             shipment.parcel_state == BoxNowParcelState.PENDING_CREATION

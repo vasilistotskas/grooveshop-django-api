@@ -84,7 +84,9 @@ Rules both carriers share:
   pickup list, a BOX NOW parcel that moved, was lost or came back) keeps nothing
   off: another parcel may go in its place, and nothing writes the voucher's
   number again by itself. The "Ship" dialog then offers the voucher's number in
-  its boxes (`voucher_keeping_its_number` decides both).
+  its boxes (`voucher_keeping_its_number` decides both), and refuses them empty:
+  the courier has a parcel of the order. What the first parcel does to the order
+  from then on is [§5.6](replaced-parcel.md).
   The number and the request's claim are both written under the order's lock, so
   one always sees the other.
 - **A canceled voucher is not shown to the customer.** The number stays on the
@@ -501,7 +503,9 @@ accepting Cyprus orders at the Greek flat rate.
 3. Decorate the adapter with `@register_provider` and import it in the app's
    `AppConfig.ready()`.
 4. Add `ShippingProvider` row in DB (admin or migration).
-5. Implement `_apply_order_status_transition` if your carrier emits state
+5. Map the carrier's states to an order status and hand it to
+   `shipping.parcel_reports.move_order` (collected cash to
+   `record_collected_cash`) if your carrier emits state
    events.
    If a canceled shipment leaves the order open (BoxNow), override
    `canceled_shipment_q` so the order shows under follow-up

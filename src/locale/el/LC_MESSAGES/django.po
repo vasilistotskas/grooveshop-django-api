@@ -17769,8 +17769,8 @@ msgstr "Αναζήτηση με email, όνομα χρήστη ή όνομα."
 msgid "Search by email, username, name, phone, city, address, or bio."
 msgstr "Αναζήτηση με email, όνομα χρήστη, όνομα, τηλέφωνο, πόλη, διεύθυνση ή βιογραφικό."
 
-msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, or BoxNow voucher / locker ID."
-msgstr "Αναζήτηση με ID παραγγελίας, UUID, email/όνομα/τηλέφωνο πελάτη, πόλη, αριθμό παρακολούθησης (tracking), ID πληρωμής ή voucher / locker ID της BoxNow."
+msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
+msgstr "Αναζήτηση με ID παραγγελίας, UUID, email/όνομα/τηλέφωνο πελάτη, πόλη, αριθμό παρακολούθησης (tracking), ID πληρωμής ή voucher ACS ή BoxNow, ή ID locker."
 
 msgid "Search by text, key or page, in any language"
 msgstr "Αναζήτηση με κείμενο, κλειδί ή σελίδα, σε οποιαδήποτε γλώσσα"
@@ -20548,6 +20548,10 @@ msgstr "Το κουπόνι που έδωσε την εγγραφή· null γι�
 
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "Δεν είναι δυνατή η επικοινωνία με τον courier αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
+
+#, python-brace-format
+msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
+msgstr "Η μεταφορική έχει το voucher {number} για αυτή την παραγγελία. Γράψτε τον αριθμό του, ή τον αριθμό του δέματος που στέλνετε στη θέση του."
 
 msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 msgstr "Ζητήθηκε voucher από τη μεταφορική και δεν έχει απαντήσει ακόμη, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Δοκιμάστε ξανά σε λίγα λεπτά: ο αριθμός του voucher μπαίνει στην παραγγελία μόλις έρθει."
@@ -27083,6 +27087,26 @@ msgstr "έντυπο-υπαναχώρησης-δωροκάρτα-%(purchase_id)s
 
 msgid "without voucher"
 msgstr "χωρίς voucher"
+
+#, python-brace-format
+msgid "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+msgstr "Η {carrier} έφερε το δέμα {number} πίσω στο κατάστημα. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded, and the order stays closed. If the customer did not keep the goods, refund it from the order's page. If they did, tell your accountant: a closed order counts as no sale."
+msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, και αυτό έγινε γνωστό αφού η παραγγελία έκλεισε απλήρωτη. Το ποσό καταγράφηκε και η παραγγελία μένει κλειστή. Αν ο πελάτης δεν κράτησε τα προϊόντα, επιστρέψτε το από τη σελίδα της παραγγελίας. Αν τα κράτησε, ενημερώστε τον λογιστή σας: μια κλειστή παραγγελία δεν μετράει ως πώληση."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."
+msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, οπότε η παραγγελία είναι πληρωμένη. Το δέμα {followed}, που ακολουθεί τώρα, δεν πρέπει να εισπράξει τίποτα: ενημερώστε τη μεταφορική του αν στάλθηκε με αντικαταβολή."
+
+#, python-brace-format
+msgid "{carrier} delivered parcel {number}. The order follows {followed} now, so its status did not change. If {followed} is still on its way, its courier may have to bring it back."
+msgstr "Η {carrier} παρέδωσε το δέμα {number}. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε. Αν το {followed} είναι ακόμη καθ' οδόν, ίσως πρέπει να το φέρει πίσω η μεταφορική του."
+
+#, python-brace-format
+msgid "{carrier} did not deliver parcel {number}, and the store does not have it back. The order follows {followed} now, so its status did not change."
+msgstr "Η {carrier} δεν παρέδωσε το δέμα {number}, και δεν έχει επιστρέψει στο κατάστημα. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε."
 
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"

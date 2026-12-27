@@ -22,6 +22,7 @@ from django.db import transaction
 from django.db.models import Q
 
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
+from shipping.exceptions import ShippingProviderNotFoundError
 from shipping.interfaces import (
     PostalAddress,
     ShippingCarrierInterface,
@@ -429,20 +430,35 @@ class ShippingService:
             ).values_list("name", flat=True)
         }
 
-    @classmethod
-    def shipment_has_live_voucher(cls, shipment: Any) -> bool:
-        """:meth:`has_live_voucher` for one carrier shipment row, as stored:
-        the row's own carrier answers. ``False`` for a row no registered
-        carrier owns."""
+    @staticmethod
+    def carrier_of(shipment: Any) -> ShippingCarrierInterface:
+        """The registered carrier whose shipment row *shipment* is."""
         for adapter in registered_providers():
             if adapter.shipment_relation is None:
                 continue
             owned = Order._meta.get_field(adapter.shipment_relation)
             if owned.related_model is type(shipment):
-                return adapter.has_live_voucher(
-                    type(shipment)._default_manager.get(pk=shipment.pk)
-                )
-        return False
+                return adapter
+        raise ShippingProviderNotFoundError(type(shipment).__name__)
+
+    @classmethod
+    def parcel_numbers(cls, shipment: Any) -> frozenset[str]:
+        """Every number the parcels of one carrier shipment travel under
+        (:meth:`ShippingCarrierInterface.parcel_numbers`)."""
+        return cls.carrier_of(shipment).parcel_numbers(shipment)
+
+    @classmethod
+    def shipment_outcome(cls, shipment: Any) -> ParcelOutcome | None:
+        """:meth:`parcel_outcome` of one carrier shipment row."""
+        return cls.carrier_of(shipment).parcel_outcome(shipment)
+
+    @classmethod
+    def shipment_has_live_voucher(cls, shipment: Any) -> bool:
+        """:meth:`has_live_voucher` for one carrier shipment row, as stored:
+        the row's own carrier answers."""
+        return cls.carrier_of(shipment).has_live_voucher(
+            type(shipment)._default_manager.get(pk=shipment.pk)
+        )
 
     @classmethod
     def _stored_shipment(cls, order: Order):

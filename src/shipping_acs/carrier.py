@@ -103,6 +103,12 @@ class AcsCarrier(ShippingCarrierInterface):
         "acs_shipment__station_destination",
     )
 
+    # An order keeps the voucher here also when another parcel's number took
+    # its place on the order.
+    admin_order_search_fields: ClassVar[tuple[str, ...]] = (
+        "acs_shipment__voucher_no",
+    )
+
     location_keys: ClassVar[tuple[str, ...]] = (
         "acs_station_external_id",
         "acs_station_branch",
@@ -234,6 +240,14 @@ class AcsCarrier(ShippingCarrierInterface):
         if shipment.voucher_no:
             return Voucher(VoucherState.CANCELED, shipment.voucher_no)
         return None
+
+    def shipment_number(self, shipment: Any) -> str:
+        return shipment.voucher_no or ""
+
+    def parcel_numbers(self, shipment: Any) -> frozenset[str]:
+        """With the child vouchers of an order that ships in several boxes."""
+        children = (shipment.metadata or {}).get("multipart_vouchers") or []
+        return super().parcel_numbers(shipment) | frozenset(children)
 
     def awaits_voucher(self, shipment: Any) -> bool:
         return (

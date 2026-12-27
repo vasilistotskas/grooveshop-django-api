@@ -17759,8 +17759,8 @@ msgstr "Search by email, username or name."
 msgid "Search by email, username, name, phone, city, address, or bio."
 msgstr "Search by email, username, name, phone, city, address, or bio."
 
-msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, or BoxNow voucher / locker ID."
-msgstr "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, or BoxNow voucher / locker ID."
+msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
+msgstr "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
 
 msgid "Search by text, key or page, in any language"
 msgstr "Search by text, key or page, in any language"
@@ -20543,6 +20543,10 @@ msgstr "The coupon that earned the entry; null for an automatic promotion."
 
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "The courier cannot be reached right now. Try again in a moment."
+
+#, python-brace-format
+msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
+msgstr "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
 
 msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 msgstr "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
@@ -27078,6 +27082,26 @@ msgstr "withdrawal-form-gift-card-%(purchase_id)s.pdf"
 
 msgid "without voucher"
 msgstr "without voucher"
+
+#, python-brace-format
+msgid "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+msgstr "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded, and the order stays closed. If the customer did not keep the goods, refund it from the order's page. If they did, tell your accountant: a closed order counts as no sale."
+msgstr "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded, and the order stays closed. If the customer did not keep the goods, refund it from the order's page. If they did, tell your accountant: a closed order counts as no sale."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."
+msgstr "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."
+
+#, python-brace-format
+msgid "{carrier} delivered parcel {number}. The order follows {followed} now, so its status did not change. If {followed} is still on its way, its courier may have to bring it back."
+msgstr "{carrier} delivered parcel {number}. The order follows {followed} now, so its status did not change. If {followed} is still on its way, its courier may have to bring it back."
+
+#, python-brace-format
+msgid "{carrier} did not deliver parcel {number}, and the store does not have it back. The order follows {followed} now, so its status did not change."
+msgstr "{carrier} did not deliver parcel {number}, and the store does not have it back. The order follows {followed} now, so its status did not change."
 
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"

@@ -15,6 +15,7 @@ from order.enum.status import OrderStatus
 from order.models.order import Order
 from order.signals import order_parcel_returned
 from shipping.locks import lock_with_order
+from shipping.parcel_reports import note_replaced_parcel, order_follows
 from shipping_acs import client as acs_client
 from shipping_acs import poll_schedule
 from shipping_acs.enum.shipment_state import AcsShipmentState
@@ -244,11 +245,11 @@ class AcsTracking:
             shipment.save(update_fields=update_fields)
 
             if new_state != old_state:
-                AcsOrderStatus._apply_order_status_transition(
-                    shipment.order, new_state
-                )
+                AcsOrderStatus._apply_order_status_transition(shipment)
                 cls._maybe_notify_arrival(shipment, new_state, old_state)
             if not was_back and shipment.is_back_in_store:
+                if not order_follows(shipment):
+                    note_replaced_parcel(shipment)
                 order_parcel_returned.send(sender=Order, order=shipment.order)
 
         return shipment
@@ -298,6 +299,8 @@ class AcsTracking:
             or shipment.arrival_notified_at is not None
             # Polled for its parcel's return only (``watched_return_q``).
             or shipment.order.status == OrderStatus.CANCELED
+            # The customer waits for another parcel.
+            or not order_follows(shipment)
         ):
             return
 

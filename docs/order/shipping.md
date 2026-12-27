@@ -71,7 +71,7 @@ Rules both carriers share:
     `voucher_request_waiting` until it is sent `dropVoucherRequest`. Each judges
     it again under the order's lock, so a request made after staff looked is not
     ended unsaid: the list leaves that order out and says why
-    (`bulk_question.unnamed_request`), the dialog changes nothing, the proposal
+    (`bulk_question.untold`), the dialog changes nothing, the proposal
     is refused as `proposal_stale`.
   - A request the courier may have taken already is settled as for any order
     and is no new request: ACS's of unknown outcome by staff, BOX NOW's

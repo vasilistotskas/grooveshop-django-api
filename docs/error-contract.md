@@ -53,8 +53,8 @@ where the serializer nests:
   `ApiValidationError` or `ApiError`) or its own body.
 - `ErrorResponse` is `{detail, code}` only. `PaymentProviderError` also
   carries `error` (the provider call's result) on the four order actions
-  that call the payment provider, and `CartLineLimitError` `limit` on the two
-  that add products to a cart ([below](#cart-capacity)).
+  that call the payment provider, and `CartLineLimitError` `limit` on the
+  three that add products to a cart ([below](#cart-capacity)).
 - `tests/unit/core/api/test_error_schema.py` checks real 400, 401, 403, 404,
   409 and 429 bodies against what their operation documents (the `documented`
   fixture in `tests/conftest.py`), and `tests/response_contract.py` judges
@@ -120,10 +120,11 @@ from a missing one.
 
 ## Cart capacity
 
-`POST /cart/item` (including an agent's cart token) and
-`POST /order/{id}/reorder` return HTTP 400 with `code: cart_line_limit`,
-a translated `detail` and the integer `limit` from `CART_MAX_LINES` if a new
-product would exceed the platform limit. The reorder rolls back as a whole.
+`POST /cart/item` and `PUT /cart/item` (both including an agent's cart token)
+and `POST /order/{id}/reorder` return HTTP 400 with `code: cart_line_limit`,
+a translated `detail` and the integer `limit` from `CART_MAX_LINES` if the
+cart would hold more products than the platform limit. The reorder rolls back
+as a whole, and a whole list is refused by its length, before a line is read.
 Adding units of a product already there still follows the stock rules.
 Reading a cart and placing an order never check its size.
 
@@ -137,6 +138,50 @@ which answer with no cart. Until then `Cart.products_left_out` keeps it
 answer has null, and so has one to an `X-Cart-Token`, whose reader is the
 assistant. The claim's `merged` still says whether units were added
 to a cart that already held products.
+
+## A cart's whole list
+
+`PUT /cart/item` takes `{"items": [{"product": 12, "quantity": 2}, ...]}` and
+makes it the cart's lines, or changes no line and answers 400. One answer names
+every refused line, under its place in the list, counted from `0`:
+
+```json
+{
+  "items": {"1": {"quantity": ["Not enough stock for ..."]}},
+  "code": "insufficient_stock",
+  "fields": {
+    "items": {
+      "1": {"quantity": [{"message": "Not enough stock for ...", "code": "insufficient_stock"}]}
+    }
+  }
+}
+```
+
+| Under | Code | The line |
+|---|---|---|
+| `product` | `does_not_exist` | names no product |
+| `product` | `product_unavailable` | asks for units of a product the store does not sell now |
+| `product` | `duplicate_product` | names a product an earlier line named |
+| `quantity` | `quantity_not_positive` | asks for none: a list removes a product by leaving it out |
+| `quantity` | `quantity_too_large` | asks for more than `CART_MAX_LINE_QUANTITY` |
+| `quantity` | `insufficient_stock` | asks for units the shopper cannot have |
+
+They are the codes a single add or change is refused with, from the same rules
+(`CartLines`, `src/cart/lines.py`). A line that keeps or lowers what the cart
+already holds is never refused for its product, its stock or its size: two adds
+can make a line longer than one write may ask for. A line of the wrong shape is
+refused before these are asked, in the same place and with DRF's own code: no
+`product` (`required`), a quantity that is no number (`invalid`), an id no
+product can have (`min_value`, `max_value`).
+
+A refusal undoes what the list did, and not what every request of a shopper
+does first: the cart's last activity is noted, and a signed-in shopper's
+request that names a guest cart has joined it to theirs.
+
+The answer is the cart, read after the list is committed, so that nothing that
+takes the cart's row waits for it to be drawn. A merge or a paid order that
+takes the cart in between makes the answer `404` `cart_not_found`, although the
+list was written.
 
 ## Responses a view builds itself
 

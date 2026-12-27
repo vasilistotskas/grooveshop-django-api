@@ -11,6 +11,7 @@ from cart.factories.cart import CartFactory
 from cart.factories.item import CartItemFactory
 from cart.models import CartItem
 from product.factories.product import ProductFactory
+from product.models.product import Product
 from tests.utils import TestURLFixerMixin
 from user.factories.account import UserAccountFactory
 
@@ -295,6 +296,40 @@ class CartItemViewSetTest(TestURLFixerMixin, APITestCase):
         self.assertEqual(response.data["quantity"], 3)
         self.cart_item.refresh_from_db()
         self.assertEqual(self.cart_item.quantity, 3)
+
+    def _change(self, held: int, wanted: int) -> tuple[int, str | None, int]:
+        """The answer's status and code, and the units the line has then."""
+        CartItem.objects.filter(pk=self.cart_item.pk).update(quantity=held)
+
+        response = self.client.patch(
+            self.detail_url, {"quantity": wanted}, format="json"
+        )
+
+        self.cart_item.refresh_from_db()
+        return (
+            response.status_code,
+            response.json().get("code"),
+            self.cart_item.quantity,
+        )
+
+    def test_a_long_line_is_lowered_and_not_raised(self):
+        """A line can have more units than one write may ask for."""
+        Product.objects.filter(pk=self.product1.pk).update(stock=5000)
+
+        self.assertEqual(self._change(1998, 1500), (200, None, 1500))
+        self.assertEqual(
+            self._change(1998, 1999), (400, "quantity_too_large", 1998)
+        )
+
+    def test_a_line_of_a_product_not_sold_is_lowered_and_not_raised(self):
+        for gone in ({"active": False}, {"active": True, "is_deleted": True}):
+            with self.subTest(**gone):
+                Product.objects.filter(pk=self.product1.pk).update(**gone)
+
+                self.assertEqual(self._change(3, 2), (200, None, 2))
+                self.assertEqual(
+                    self._change(3, 4), (400, "product_unavailable", 3)
+                )
 
     def test_update_cart_item(self):
         update_data = {"quantity": 5}

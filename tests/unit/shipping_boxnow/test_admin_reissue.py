@@ -170,7 +170,7 @@ def test_a_cancelled_parcel_of_a_cancelled_unpaid_order_is_left_alone():
     assert shipment.parcel_id is not None
     assert messages == [
         (
-            f"Order #{shipment.order_id} is canceled or its payment was "
+            f"Order #{shipment.order_id} is deleted or canceled, or its payment was "
             "refunded in full — a parcel would ship an order nobody pays for."
         )
     ]

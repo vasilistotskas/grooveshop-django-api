@@ -735,6 +735,11 @@ div.parler-language-tabs span.current {
   border-color: var(--color-primary-600);
 }
 
+/* A language with no text yet: parler fades it to 70% (3.6 to 1). */
+div.parler-language-tabs span.empty {
+  opacity: 1;
+}
+
 /* The whole tab is its link. */
 .parler-language-tabs span > a:not(.deletelink) {
   margin: -5px -15px;
@@ -759,14 +764,126 @@ div.parler-language-tabs a.deletelink::before {
   font: 18px / 1.5rem "Material Symbols Outlined";
 }
 
-.dark .dark\:text-primary-500,
-.dark .dark\:\[\&\>\.active\]\:text-primary-500 > .active,
+/* The greys and the indigo that Unfold writes and draws icons with, where they
+   cannot be read: on a light page ``base-400`` (2.6 to 1: icons, the
+   placeholder of a field), on a dark one ``base-500`` and ``primary-500`` (3.7
+   to 3.9: icons, links, the open menu entry). Each moves away from the page at
+   the token, so that whatever writes with it is right: a class, a picker, a
+   script. It is wrong for one part of Unfold: white words on a solid badge of
+   these two (``badge_style = "solid"``, used nowhere here) lose contrast in
+   the dark theme.
+
+   ``chart-earlier`` is the bar of an earlier span beside this one's
+   ``primary-500`` (admin/dashboard/base.py): a fill that stays behind it, with
+   an edge that shows on the page. */
+html:not(.dark) {
+  --color-base-400: var(--color-base-500);
+  --color-chart-earlier: var(--color-base-300);
+  --color-chart-earlier-edge: var(--color-base-500);
+}
+
+html.dark {
+  --color-base-500: var(--color-base-400);
+  --color-chart-earlier: var(--color-base-700);
+  --color-chart-earlier-edge: var(--color-base-400);
+  --color-primary-500: var(--color-primary-400);
+  --menu-pointed: color-mix(
+    in oklab,
+    var(--color-base-700) 35%,
+    var(--color-base-800)
+  );
+}
+
+/* An entry of a menu under the pointer: with all of ``base-700`` the grey, the
+   red and the indigo in it lost the page's contrast (3.6 to 4). */
+.dark .dark\:hover\:bg-base-700:hover,
+.dark .\*\:dark\:hover\:bg-base-700 > :hover {
+  --color-base-700: var(--menu-pointed);
+  --color-primary-500: var(--color-primary-300);
+}
+
+/* A link of the light theme alone. */
 .dark .text-primary-600:not([class*="dark:text-"]) {
   color: var(--color-primary-400);
 }
 
-.dark .text-base-500:not([class*="dark:text-"]) {
-  color: var(--color-font-subtle-dark);
+/* A colour's words on its own tint (labels, badges, messages, menu entries
+   under the pointer) take its next step: indigo and grey had 4.1 to 1, and red,
+   blue and orange no more on a row under the pointer. Green had enough, and
+   goes along so that the labels stay one set. */
+.dark [class*="-500/20"] {
+  --color-base-400: var(--color-base-300);
+  --color-blue-400: var(--color-blue-300);
+  --color-green-400: var(--color-green-300);
+  --color-orange-400: var(--color-orange-300);
+  --color-primary-400: var(--color-primary-300);
+  --color-red-400: var(--color-red-300);
+}
+
+/* Red text: on an entry of a menu under the pointer (4.3 to 1), and in the dark
+   theme on a menu or a dialog (3.9). Not at the token: white words stand on the
+   same steps. */
+html:not(.dark) .text-red-600 {
+  --color-red-600: var(--color-red-700);
+}
+
+.dark [class*="text-red-500"] {
+  --color-red-500: var(--color-red-400);
+}
+
+/* White words on a filled colour: green and orange buttons (3.2 and 3.6 to 1)
+   and the number of errors of a tab (3.8). Under the pointer Unfold thins every
+   filled button to 80%, which a white page shows through (3.4). */
+.bg-green-600.text-white {
+  --color-green-600: var(--color-green-700);
+}
+
+.bg-orange-600.text-white {
+  --color-orange-600: var(--color-orange-700);
+}
+
+.bg-red-500.text-white {
+  --color-red-500: var(--color-red-600);
+}
+
+.text-white[class*="hover:bg-"]:hover,
+.jedi-array-add:hover {
+  --color-blue-600: var(--color-blue-800);
+  --color-green-600: var(--color-green-800);
+  --color-orange-600: var(--color-orange-800);
+  --color-primary-600: var(--color-primary-800);
+  --color-red-600: var(--color-red-800);
+}
+
+/* The name of a key ("Esc"), on its own lighter box: 4.1 to 1. */
+.dark kbd {
+  color: var(--color-font-default-dark);
+}
+
+/* The bar of a list's actions: white text on it and on its two links, which
+   Unfold tints with white (4.3 to 1, and 3.1 in the dark theme). */
+#changelist-actions > div {
+  background-color: var(--color-primary-600);
+}
+
+#changelist-actions a {
+  background-color: var(--color-primary-700);
+}
+
+#changelist-actions a:hover {
+  background-color: var(--color-primary-800);
+}
+
+/* The search dialog's own field (``placeholder-text-subtle`` is a class no
+   stylesheet has). In the dark theme this grey is the dark one's, by the token
+   above; so it is for the chart below. */
+#search-input-command::placeholder {
+  color: var(--color-font-subtle-light);
+}
+
+/* The texts of a chart, which its script draws (admin/js/chart_colors.js). */
+canvas.chart {
+  color: var(--color-font-subtle-light);
 }
 
 /* A message box. What it says can hold an address or a number longer than a

@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: staff
+feature: null
+el:
+  title: Όλη η διαχείριση διαβάζεται, στο φωτεινό και στο σκούρο θέμα
+  body: Εικονίδια, σύνδεσμοι, ετικέτες κατάστασης, κουμπιά και οι αριθμοί στα γραφήματα ήταν σε μερικές σελίδες πολύ αχνά, άλλοτε στο φωτεινό και άλλοτε στο σκούρο θέμα. Τώρα φαίνονται καθαρά και στα δύο, και όταν περνάτε τον δείκτη από πάνω τους.
+en:
+  title: The whole admin reads, in the light and in the dark theme
+  body: On some pages icons, links, status labels, buttons and the numbers of the charts were too faint, some in the light theme and some in the dark one. They now show clearly in both, also when you point at them.

@@ -41,7 +41,7 @@ row, which a card list shows on its own.
                     {% if header.sortable %}
                         {% if header.sort_priority > 0 %}
                             <div class="sortoptions flex items-center ms-2">
-                                <a href="{{ header.url_toggle }}" class="flex items-center leading-none text-base-400 hover:text-base-500 dark:text-base-500 dark:hover:text-base-400 toggle {% if header.ascending %}ascending{% else %}descending{% endif %}" title="{% translate "Toggle sorting" %}">
+                                <a href="{{ header.url_toggle }}" class="flex items-center leading-none text-icon-action toggle {% if header.ascending %}ascending{% else %}descending{% endif %}" title="{% translate "Toggle sorting" %}">
                                     {% if header.ascending %}
                                         <span class="block material-symbols-outlined">arrow_circle_down</span>
                                     {% else %}

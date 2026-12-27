@@ -10,9 +10,11 @@ Charts follow the contract of Unfold's bundled ``renderCharts`` (its
 ``app.js``): a ``<canvas class="chart">`` whose ``data-value`` and
 ``data-options`` hold JSON. That script resolves ``var(--color-*)`` in
 each dataset's ``backgroundColor``/``borderColor`` - and nowhere else -
-so series colours are CSS variables that follow the theme, using only
-the scales Unfold defines (base, primary, blue, green, orange, red).
-Axis text takes the configured ``base-400``. When ``data-options`` is
+so series colours are CSS variables: the scales Unfold defines (base,
+primary, blue, green, orange, red) and ``chart-earlier`` of ``admin.css``.
+It resolves them once; ``admin/js/chart_colors.js`` does it at every draw,
+so they follow the theme, and gives every text of a chart the page's own
+colour, so no option names one. When ``data-options`` is
 present Unfold uses it INSTEAD of its defaults, so every option a chart
 needs is spelled out here, JSON only (no JS callbacks survive
 ``json.dumps``). One measure per chart: two scales on one canvas read
@@ -28,7 +30,6 @@ from django.urls import reverse
 from django.utils import formats
 from django.utils.translation import get_language
 from unfold.components import BaseComponent
-from unfold.settings import get_config
 
 from admin.dashboard.cache import DashboardQuery
 from admin.displays import store_currency_symbol
@@ -104,10 +105,6 @@ def color(token: str) -> str:
     return f"var(--color-{token})"
 
 
-def _text_color() -> str:
-    return get_config()["COLORS"]["base"]["400"]
-
-
 def chart_json(value: dict[str, Any]) -> str:
     return json.dumps(value)
 
@@ -123,7 +120,7 @@ def bar_chart_options(
     and the language go with the options and ``admin/js/chart_money.js``
     writes the amounts.
     """
-    ticks: dict[str, Any] = {"color": _text_color(), "precision": 0}
+    ticks: dict[str, Any] = {"precision": 0}
     if currency:
         ticks["money"] = {
             "symbol": store_currency_symbol(),
@@ -141,7 +138,6 @@ def bar_chart_options(
                     "position": "top",
                     "align": "end",
                     "labels": {
-                        "color": _text_color(),
                         "boxWidth": 8,
                         "boxHeight": 8,
                         "padding": 12,
@@ -159,7 +155,6 @@ def bar_chart_options(
                 "grid": {"display": False},
                 "border": {"display": False},
                 "ticks": {
-                    "color": _text_color(),
                     "maxRotation": 0,
                     "autoSkip": True,
                     "maxTicksLimit": 8,
@@ -185,7 +180,7 @@ def bar_chart(
 ) -> dict[str, str]:
     """``data``/``options`` JSON for one measure as bars; ``prior`` is the
     same measure of an earlier span (its label and values), drawn beside
-    each bar in a quiet tone with a legend to tell them apart."""
+    each bar in a tone that stays behind it, with a legend."""
     datasets = [
         {
             "label": label,
@@ -202,7 +197,9 @@ def bar_chart(
             {
                 "label": prior_label,
                 "data": prior_values,
-                "backgroundColor": color("base-300"),
+                "backgroundColor": color("chart-earlier"),
+                "borderColor": color("chart-earlier-edge"),
+                "borderWidth": 1,
                 "borderRadius": 4,
                 "borderSkipped": "start",
                 "maxBarThickness": 32,

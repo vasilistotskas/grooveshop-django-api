@@ -6,7 +6,8 @@
     "dev": "npx @tailwindcss/cli -i ./tailwind/input.css -o ./src/static/css/styles.css --watch"
   },
   "devDependencies": {
-    "tailwindcss": "^4.3.5",
-    "@tailwindcss/cli": "^4.3.5"
+    "@tailwindcss/cli": "^4.3.5",
+    "axe-core": "^4.14.1",
+    "tailwindcss": "^4.3.5"
   }
 }

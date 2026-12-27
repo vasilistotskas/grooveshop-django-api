@@ -1,10 +1,14 @@
 """Stock reservations: holding stock for a cart while it checks out, and
 handing it back when the hold ends."""
 
-from collections.abc import Iterable, Mapping
+from collections import defaultdict
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 
+from django.contrib.postgres.expressions import ArraySubquery
 from django.db import transaction
+from django.db.models import OuterRef
+from django.db.models.functions import JSONObject
 from django.utils import timezone
 
 from cart.models import Cart
@@ -580,61 +584,20 @@ class StockReservations:
             performed_by=reservation.reserved_by,
         )
 
-    @classmethod
-    def get_available_stock(
-        cls,
-        product_id: int,
-        exclude_session_id: str | None = None,
-    ) -> int:
-        """
-        Calculate available stock for a product.
-
-        This method calculates the available stock by subtracting active
-        reservations from the total physical stock. Available stock represents
-        the quantity that can be reserved or purchased by new customers.
-
-        The calculation is:
-            available_stock = total_stock - sum(active_reservations.quantity)
-
-        Where active reservations are those that are:
-        - Not consumed (consumed=False) - reservation hasn't been converted to sale
-        - Not expired (expires_at > now) - reservation is still within TTL
-          (configurable via STOCK_RESERVATION_TTL_MINUTES setting)
-
-        This method does NOT use SELECT FOR UPDATE because it's a read-only
-        operation and doesn't modify any data. It provides a point-in-time
-        snapshot of available stock.
-
-        Note: The returned value may become stale immediately in high-concurrency
-        scenarios. For atomic operations that require stock validation, use
-        reserve_stock() or decrement_stock() which use proper locking.
-
-        Args:
-            product_id: ID of the product to check
-            exclude_session_id: Optional session ID whose reservations should
-                be excluded from the calculation. Used during order creation
-                to avoid counting the cart's own reservations against itself.
-
-        Returns:
-            int: Number of units available for reservation or purchase
-
-        Raises:
-            ProductNotFoundError: If product doesn't exist
-        """
-        available = cls.get_available_stocks(
-            [product_id], exclude_session_id=exclude_session_id
-        )
-        if product_id not in available:
-            raise ProductNotFoundError(product_id=product_id)
-        return available[product_id]
-
     @staticmethod
     def get_available_stocks(
         product_ids: Iterable[int], exclude_session_id: str | None = None
     ) -> dict[int, int]:
-        """:meth:`get_available_stock` of several products, by product id, in
-        one query however many they are. An id that names no product is left
-        out."""
+        """The units of each product that are free, by product id, in one
+        query however many they are: the stock without its active holds
+        (neither consumed nor past the store's
+        STOCK_RESERVATION_TTL_MINUTES). A product that does not exist, or was
+        deleted, is left out.
+
+        *exclude_session_id* leaves a cart's own holds in: they do not count
+        against it. Nothing is locked, so the answer can be old at once: a
+        write that needs the units takes them through ``reserve_stock`` or
+        ``decrement_stock``."""
         return {
             product_id: max(0, stock - held)
             for product_id, stock, held in Product.objects.filter(
@@ -647,6 +610,83 @@ class StockReservations:
             )
             .values_list("pk", "stock", "held_quantity")
         }
+
+    @classmethod
+    def units_for_cart(
+        cls,
+        cart: Cart,
+        asked: Collection[tuple[Product, int]],
+        *,
+        replaceable: ReplaceableOrders,
+    ) -> dict[int, int]:
+        """:meth:`units_for_carts` of one cart: the units by product id."""
+        return cls.units_for_carts({cart: (asked, replaceable)})[cart]
+
+    @staticmethod
+    def units_for_carts(
+        asked: Mapping[
+            Cart, tuple[Collection[tuple[Product, int]], ReplaceableOrders]
+        ],
+    ) -> dict[Cart, dict[int, int]]:
+        """How many units of each product each cart can have, by product id:
+        the one rule its checkout judges a line by, and its answer says.
+
+        *asked* holds for each cart the products with the quantity it asks
+        for, and its replaceable orders. The free units are the cart's: the
+        stock without what other carts hold. Where they do not cover the
+        quantity, what the cart's own unpaid orders took is the cart's too:
+        the next checkout resumes such an order or replaces it. So the orders
+        are read only for a cart that is short, and a line the free units
+        cover can be told less than it could have, never less than it asks
+        for. Other carts can hold more than there is, after a count or an
+        import lowered the stock: that is missing from the orders' units too.
+
+        A product that is not sold gives none, whatever its stock.
+
+        The stock and the holds are read in one statement, however many the
+        carts and the products, so they are of one moment.
+        """
+        sold = {
+            product.pk
+            for lines, _replaceable in asked.values()
+            for product, _quantity in lines
+            if product.is_purchasable
+        }
+        own_holds = (
+            StockReservation.objects.active()
+            .filter(
+                product=OuterRef("pk"),
+                session_id__in=[str(cart.uuid) for cart in asked],
+            )
+            .order_by()
+            .values(hold=JSONObject(cart="session_id", units="quantity"))
+        )
+        # By product, the units free of every hold, and each asked cart's own.
+        unheld: dict[int, int] = {}
+        own: defaultdict[tuple[int, str], int] = defaultdict(int)
+        for pk, stock, held, holds in (
+            Product.objects.filter(pk__in=sold)
+            .annotate(
+                held_quantity=active_reserved_quantity_expression(),
+                own_holds=ArraySubquery(own_holds),
+            )
+            .values_list("pk", "stock", "held_quantity", "own_holds")
+        ):
+            unheld[pk] = stock - held
+            for hold in holds:
+                own[pk, hold["cart"]] += hold["units"]
+        found: dict[Cart, dict[int, int]] = {}
+        for cart, (lines, replaceable) in asked.items():
+            units = found[cart] = {}
+            for product, quantity in lines:
+                available = 0
+                if product.pk in unheld:
+                    available = unheld[product.pk]
+                    available += own[product.pk, str(cart.uuid)]
+                    if available < quantity:
+                        available += replaceable.units.get(product.pk, 0)
+                units[product.pk] = max(0, available)
+        return found
 
     @classmethod
     def cleanup_expired_reservations(cls) -> int:

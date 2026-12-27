@@ -1,4 +1,4 @@
-"""``StockReservations.convert_reservation_to_sale`` and ``get_available_stock``."""
+"""``StockReservations.convert_reservation_to_sale`` and ``get_available_stocks``."""
 
 import uuid
 from datetime import timedelta
@@ -9,7 +9,6 @@ from django.utils import timezone
 
 from order.exceptions import (
     InsufficientStockError,
-    ProductNotFoundError,
     StockReservationError,
 )
 from order.factories import OrderFactory
@@ -536,7 +535,7 @@ class TestStockManagerConvertReservationToSale:
 @pytest.mark.django_db
 class TestStockManagerGetAvailableStock:
     """
-    Test suite for StockReservations.get_available_stock method.
+    Test suite for StockReservations.get_available_stocks method.
     """
 
     def test_get_available_stock_no_reservations(self):
@@ -544,7 +543,9 @@ class TestStockManagerGetAvailableStock:
         product = ProductFactory(stock=100)
 
         # With no reservations, available should equal total stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 100
 
@@ -568,7 +569,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Available should be 100 - 40 = 60
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 60
 
@@ -587,7 +590,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Expired reservations should not reduce available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 100  # Full stock available
 
@@ -606,7 +611,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Consumed reservations should not reduce available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 100  # Full stock available
 
@@ -643,18 +650,15 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Only active reservation (20 units) should reduce available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 80  # 100 - 20 = 80
 
     def test_get_available_stock_product_not_found(self):
-        """Test that ProductNotFoundError is raised for non-existent product."""
-        non_existent_id = 99999
-
-        with pytest.raises(ProductNotFoundError) as exc_info:
-            StockReservations.get_available_stock(product_id=non_existent_id)
-
-        assert exc_info.value.product_id == non_existent_id
+        """A product that does not exist is left out of the answer."""
+        assert StockReservations.get_available_stocks([99999]) == {}
 
     def test_get_available_stock_multiple_active_reservations(self):
         """Test available stock calculation with multiple active reservations."""
@@ -672,7 +676,9 @@ class TestStockManagerGetAvailableStock:
 
         # Total reserved: 10 + 20 + 30 + 15 + 25 = 100
         # Available: 200 - 100 = 100
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 100
 
@@ -689,7 +695,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Available should be 0
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 0
 
@@ -706,14 +714,18 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Available should be 40
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available == 40
 
         # Release the reservation
         StockReservations.release_reservation(reservation_id=reservation.id)
 
         # Available should be back to 100
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available == 100
 
     def test_get_available_stock_after_conversion_to_sale(self):
@@ -730,7 +742,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Available should be 70
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available == 70
 
         # Convert to sale
@@ -743,7 +757,9 @@ class TestStockManagerGetAvailableStock:
         # - Physical stock decreased from 100 to 70
         # - Reservation is consumed (no longer active)
         # - Available should equal physical stock (70)
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available == 70
 
     @pytest.mark.parametrize(
@@ -774,12 +790,14 @@ class TestStockManagerGetAvailableStock:
             )
 
         # Verify available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == expected_available
 
     def test_get_available_stock_is_read_only(self):
-        """Test that get_available_stock doesn't modify any data."""
+        """Test that get_available_stocks doesn't modify any data."""
         product = ProductFactory(stock=100)
 
         # Create a reservation
@@ -791,15 +809,15 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Get available stock multiple times
-        available1 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
-        available2 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
-        available3 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
+        available1 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
+        available2 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
+        available3 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         # All calls should return the same value
         assert available1 == available2 == available3 == 70
@@ -814,13 +832,13 @@ class TestStockManagerGetAvailableStock:
         assert reservation.quantity == 30
 
     def test_get_available_stock_point_in_time_snapshot(self):
-        """Test that get_available_stock provides a point-in-time snapshot."""
+        """Test that get_available_stocks provides a point-in-time snapshot."""
         product = ProductFactory(stock=100)
 
         # Get initial available stock
-        available1 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
+        available1 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available1 == 100
 
         # Create a reservation
@@ -832,9 +850,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Get available stock again - should reflect the reservation
-        available2 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
+        available2 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available2 == 80
 
         # Create another reservation
@@ -846,9 +864,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Get available stock again - should reflect both reservations
-        available3 = StockReservations.get_available_stock(
-            product_id=product.id
-        )
+        available3 = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available3 == 65
 
     def test_get_available_stock_with_zero_stock(self):
@@ -856,13 +874,15 @@ class TestStockManagerGetAvailableStock:
         product = ProductFactory(stock=0)
 
         # Available should be 0
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
 
         assert available == 0
 
     def test_get_available_stock_consistency_with_reserve_stock(self):
         """
-        Test that get_available_stock is consistent with reserve_stock validation.
+        Test that get_available_stocks is consistent with reserve_stock validation.
         """
 
         test_id = uuid.uuid4().hex[:8]
@@ -877,7 +897,9 @@ class TestStockManagerGetAvailableStock:
         )
 
         # Get available stock
-        available = StockReservations.get_available_stock(product_id=product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available == 30
 
         # Should be able to reserve exactly the available amount

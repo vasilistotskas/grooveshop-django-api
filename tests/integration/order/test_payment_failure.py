@@ -87,7 +87,10 @@ class TestPaymentFailureKeepsStockDuringRetryWindow:
             "handle_payment_failed must not release the reservation — "
             "stock stays held through the retry grace window"
         )
-        assert StockReservations.get_available_stock(product.id) == 90
+        assert (
+            StockReservations.get_available_stocks([product.id])[product.id]
+            == 90
+        )
 
     def test_payment_failure_does_not_restore_physical_stock(self):
         """Real order items (stock already decremented at order-creation

@@ -191,13 +191,19 @@ and says which file holds each § number used here.
     (`ReplaceableOrders.units`, read from the orders' own
     stock movements by `StockManager.units_held_by`, which the cancel uses
     too), and the reserve holds what is free, up to the line's quantity. A
-    resume releases the hold. The cart's own quantity check
-    (`CartLines`, `src/cart/lines.py`) counts them the same way, so a line can
-    go up to the stock and those units, and lowering one is never refused for
-    stock (#1212). The storefront still judges a line by the product's
-    `stock`, which leaves them out, so it shows the line of a shopper whose
-    order took the last units as sold out; their way back is the order's own
-    "Pay now".
+    resume releases the hold.
+  - **What a line of the cart can have** is one rule,
+    `StockReservations.units_for_carts`: the free units (the stock without what
+    other carts hold, below zero when they hold more than there is) and, for a
+    line they do not cover, those of the replaceable orders; none of a product
+    that is not sold. The cart check judges by it, and so do the lines a
+    reminder offers back (`offered_lines`, `src/cart/checkout_reminder.py`) and
+    the cart's own quantity check (`CartLines`, `src/cart/lines.py`), so a line can go up to the stock and those units, and
+    lowering one is never refused for stock (#1212). Each line of the cart's
+    answer says it, so that no client works it out: `isPurchasable`
+    (`Product.is_purchasable`) and `availableQuantity` (#1472). The unpaid
+    orders are read once, and only when a line is short of free units: a line
+    that is not short is told those alone.
   - **The answer.** The order, `201`, as for a repeat of an agent checkout.
     While its payment is undecided the order takes the repeat's own ads
     consent and browser data, language and newly accepted legal texts; one

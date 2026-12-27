@@ -68,6 +68,7 @@ from emails.registry import registry
 from emails.status import NOT_SENT, Status
 from order.inventory.reservations import StockReservations
 from order.models.order import Order
+from order.payments.unpaid_orders import ReplaceableOrders
 from tenant import features
 from user.services.subscription import has_confirmed_newsletter
 lazy from cart.models.checkout_visit import CheckoutVisitQuerySet
@@ -337,22 +338,19 @@ def steps_for(visit: CheckoutVisit, hours: Sequence[int]) -> list[int]:
 def offered_lines(cart: Cart) -> list[CartItem]:
     """The lines of *cart* the shopper could order now, in the active
     language (parler fixes a product's language when it is loaded): a
-    product withdrawn or short of stock is not offered back."""
-    lines = [
-        line
-        for line in cart.items.select_related("product").prefetch_related(
+    product withdrawn or short of stock is not offered back, by the
+    checkout's own rule (``StockReservations.units_for_carts``)."""
+    lines = list(
+        cart.items.select_related("product").prefetch_related(
             "product__translations"
         )
-        if line.product.is_purchasable
-    ]
-    available = StockReservations.get_available_stocks(
-        [line.product_id for line in lines], exclude_session_id=str(cart.uuid)
     )
-    return [
-        line
-        for line in lines
-        if available.get(line.product_id, 0) >= line.quantity
-    ]
+    units = StockReservations.units_for_cart(
+        cart,
+        [(line.product, line.quantity) for line in lines],
+        replaceable=ReplaceableOrders(cart),
+    )
+    return [line for line in lines if units[line.product_id] >= line.quantity]
 
 
 def ordered_since(cart: Cart, address: str, since: datetime) -> bool:

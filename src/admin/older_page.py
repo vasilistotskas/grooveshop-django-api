@@ -17,6 +17,8 @@ goes field by field:
 - one that moved to the value that was typed is saved: the second of two
   clicks on Save;
 - one the page did not show (a release added it since) keeps its value of now.
+  A whole section that appeared does the same. A section that went away
+  reports its edits on the parent form, where they can still be read.
 
 A page that does not say what it showed was opened before the release that
 added this: any value of it that is not the one of now is refused.
@@ -45,7 +47,7 @@ from typing import Any
 from django import forms
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
 from django.core.exceptions import ValidationError
-from django.forms.formsets import DELETION_FIELD_NAME
+from django.forms.formsets import DELETION_FIELD_NAME, TOTAL_FORM_COUNT
 from django.forms.models import ModelChoiceIterator
 from django.forms.utils import ErrorDict
 from django.http import QueryDict
@@ -143,6 +145,8 @@ class RefusedWholeForm(forms.BaseModelForm):
 
 
 class OlderPageForm(forms.BaseModelForm):
+    section_errors: Iterable[ValidationError] = ()
+
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         #: What the page says it showed, by field.
@@ -247,6 +251,22 @@ class OlderPageForm(forms.BaseModelForm):
         assert self._says is not None
         shown = self._says.get(bound.name)
         return shown is not None and shown != _digest(bound.field, typed)
+
+    def edits_of_gone_section(
+        self,
+    ) -> Iterator[tuple[forms.BoundField, Posted]]:
+        for bound in self._boxes():
+            # _bring_up_to_date has already replaced an untouched box
+            # with what a colleague wrote. Never quote that as our edit.
+            if bound.name in self._untouched:
+                continue
+            typed = self._typed(self._now(bound))
+            if self._says is None:
+                edited = bound.field.has_changed(bound.initial, bound.data)
+            else:
+                edited = self._is_edited(bound, typed)
+            if edited:
+                yield bound, typed
 
     def _has_moved(self, name: str, digest: str) -> bool:
         """Whether the row no longer holds what the page showed."""
@@ -359,6 +379,8 @@ class OlderPageForm(forms.BaseModelForm):
         super()._clean_fields()
         if isinstance(self, RefusedWholeForm) and self.is_refused_whole():
             return
+        for error in self.section_errors:
+            self.add_error(None, error)
         if self._moved and self.cleaned_data.get(DELETION_FIELD_NAME):
             self._ask_about_the_deletion()
             return
@@ -451,6 +473,50 @@ class OlderPageForm(forms.BaseModelForm):
         return ValidationError(
             [ValidationError(message, code="moved") for message in messages]
         )
+
+
+def post_section(section, data: QueryDict) -> None:
+    """Bind the rows and management counts a page opened now would send."""
+    for form in (section.management_form, *section.forms):
+        for bound in form:
+            if not bound.field.disabled and not isinstance(
+                bound.field, forms.FileField
+            ):
+                for name, values in _posted(bound, bound.initial).items():
+                    data.setlist(name, values)
+        if isinstance(form, OlderPageForm) and (shown := form.shown()):
+            data[form.shown_name] = shown
+
+
+def section_edits(inline, request, obj) -> Iterator[ValidationError]:
+    """Read the old boxes for a message only. Never save a hidden section."""
+    inline.form = for_older_pages(inline.form)
+    formset = inline.get_formset(request, obj)
+    prefix = formset.get_default_prefix()
+    if f"{prefix}-{TOTAL_FORM_COUNT}" not in request.POST:
+        return
+    section = formset(
+        instance=obj,
+        data=request.POST.copy(),
+        prefix=prefix,
+        queryset=inline.get_queryset(request),
+    )
+    for form in section:
+        for bound, typed in form.edits_of_gone_section():
+            yield ValidationError(
+                _(
+                    "Nothing is saved yet. This section is no longer on "
+                    "the page: %(section)s. You entered “%(typed)s” for "
+                    "%(field)s. Check the page and save again without "
+                    "this change."
+                ),
+                code="section_gone",
+                params={
+                    "section": inline.verbose_name_plural,
+                    "field": bound.label,
+                    "typed": _in_words(bound, typed),
+                },
+            )
 
 
 def _file_of(bound: forms.BoundField) -> Posted:

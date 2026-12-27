@@ -19,6 +19,7 @@ from djmoney.models.fields import MoneyField
 from djmoney.utils import get_currency_field_name
 
 from order import edit_rules
+from shipping.interfaces import registered_providers
 from shipping.locks import lock_order_and_shipments
 from shipping.services import ShippingService
 
@@ -42,6 +43,13 @@ class OrderRowLockedAdmin(admin.ModelAdmin):
     #: created: the field is read-only after, so a booked shipment cannot be
     #: moved off the order whose delivery it locks.
     order_field: str | None = None
+
+    def possible_inlines(self):
+        yield from self.inlines
+        if self.order_field is None:
+            for carrier in registered_providers():
+                if inline := carrier.admin_order_inline():
+                    yield inline
 
     def get_readonly_fields(self, request: Any, obj: Any = None):
         fields = super().get_readonly_fields(request, obj)

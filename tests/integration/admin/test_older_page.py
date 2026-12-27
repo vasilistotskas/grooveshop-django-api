@@ -29,6 +29,8 @@ from admin.older_page import (
     ROW_MOVED,
     TEXT_MOVED,
 )
+from blog.factories.comment import BlogCommentFactory
+from blog.factories.post import BlogPostFactory
 from blog.factories.tag import BlogTagFactory
 from blog.models.tag import BlogTag
 from country.factories import CountryFactory
@@ -49,6 +51,7 @@ from shipping_acs.models import AcsShipment
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.admin_forms import browser_posts
 from tests.utils.staff import store_tenant
+from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
 from vat.factories import VatFactory
 
@@ -919,3 +922,25 @@ def test_a_lists_untouched_cell_leaves_a_colleagues_change(client):
             "pk", "active"
         )
     ) == {mine.pk: False, theirs.pk: False}
+
+
+def test_a_comment_edited_while_its_section_disappeared(client):
+    switch_store_settings(
+        BLOG_ENABLED=True,
+        BLOG_COMMENTS_ENABLED=True,
+        CUSTOMER_ACCOUNTS_ENABLED=True,
+    )
+    post = BlogPostFactory()
+    comment = BlogCommentFactory(post=post, approved=False)
+    page = _open(client, post)
+    at = _row_of(page, "comments", comment.pk)
+    comment.delete()
+    switch_store_settings(BLOG_COMMENTS_ENABLED=False)
+    refused = _save(client, post, page, **{f"{at}-approved": "on"})
+    assert refused.status_code == 200
+    form = refused.context["adminform"].form
+    assert [e.params["typed"] for e in form.non_field_errors().as_data()] == [
+        "Yes"
+    ]
+    assert "comments-TOTAL_FORMS" not in browser_posts(refused)
+    assert _save(client, post, browser_posts(refused)).status_code == 302

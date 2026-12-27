@@ -23,15 +23,20 @@ from djmoney.money import Money
 
 from order.admin.order import OrderAdmin
 from order.factories.order import OrderFactory
+from order.models.invoice import Invoice
 from order.models.order import Order
+from shipping.factories import ShippingProviderFactory
+from shipping.models import ShippingProvider
 from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.models import AcsShipment
+from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
 from shipping_boxnow.models import BoxNowShipment
-from tests.utils.admin_forms import submit_change_page
+from tests.utils.admin_forms import browser_posts, submit_change_page
 from tests.utils.concurrency import in_thread
 from tests.utils.orders import registered_admin, shipment_change_form
-from tests.utils.voucher_states import order_with_voucher
+from tests.utils.store_settings import switch_store_settings
+from tests.utils.voucher_states import add_shipment, order_with_voucher
 
 #: Seconds a probing thread has to finish.
 WAIT = 10
@@ -314,3 +319,204 @@ def test_a_new_shipment_names_its_order(model):
     assert "order" in shipment_admin.get_readonly_fields(
         request, model(order_id=1)
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("before", ["acs", None])
+def test_an_untouched_section_follows_the_courier(staff_client, before):
+    order = order_with_voucher(before, None)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    other = ShippingProvider.objects.get(code="boxnow")
+    Order.objects.filter(pk=order.pk).update(shipping_provider=other)
+
+    assert staff_client.post(url, {**page, **changes}).status_code == 302
+    order.refresh_from_db()
+    assert order.shipping_provider == other
+    assert order.customer_notes == changes["customer_notes"]
+
+
+@pytest.mark.django_db
+def test_the_same_courier_save_twice(staff_client):
+    order = order_with_voucher("acs", None)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    other = ShippingProvider.objects.get(code="boxnow")
+    post = {**page, **changes, "shipping_provider": other.pk}
+    assert staff_client.post(url, post).status_code == 302
+    assert staff_client.post(url, post).status_code == 302
+    order.refresh_from_db()
+    assert order.shipping_provider == other
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("after", ["boxnow", None])
+def test_an_edit_of_a_section_that_went_away(staff_client, after):
+    order = order_with_voucher("acs", None)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    other = ShippingProvider.objects.get(code=after) if after else None
+    Order.objects.filter(pk=order.pk).update(shipping_provider=other)
+    if other:
+        add_shipment(order, after, None)
+        BoxNowShipment.objects.filter(order=order).update(weight_grams=876)
+
+    refused = staff_client.post(
+        url, {**page, **changes, "acs_shipment-0-weight_grams": "4321"}
+    )
+    assert refused.status_code == 200
+    assert all(
+        inline.formset.non_form_errors() == []
+        for inline in refused.context["inline_admin_formsets"]
+    )
+    form = refused.context["adminform"].form
+    assert [error.code for error in form.non_field_errors().as_data()] == [
+        "section_gone"
+    ]
+    assert form.non_field_errors().as_data()[0].params["typed"] == "4321"
+    order.refresh_from_db()
+    assert order.customer_notes != changes["customer_notes"]
+    retry = browser_posts(refused)
+    assert retry["customer_notes"] == [changes["customer_notes"]]
+    if other:
+        assert retry["boxnow_shipment-0-weight_grams"] == ["876"]
+    assert staff_client.post(url, retry).status_code == 302
+    order.refresh_from_db()
+    assert order.shipping_provider == other
+    assert order.customer_notes == changes["customer_notes"]
+    assert AcsShipment.objects.get(order=order).weight_grams == 500
+    if other:
+        assert BoxNowShipment.objects.get(order=order).weight_grams == 876
+
+
+@pytest.mark.django_db
+def test_a_new_section_with_a_live_voucher(staff_client):
+    order = order_with_voucher("acs", None)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    other = ShippingProvider.objects.get(code="boxnow")
+    Order.objects.filter(pk=order.pk).update(shipping_provider=other)
+    add_shipment(order, "boxnow", "live")
+    refused = staff_client.post(
+        url, {**page, **changes, "street": "New street"}
+    )
+    assert refused.status_code == 200
+    assert all(
+        inline.formset.non_form_errors() == []
+        for inline in refused.context["inline_admin_formsets"]
+    )
+    form = refused.context["adminform"].form
+    assert [error.code for error in form.errors.as_data()["street"]] == [
+        "order_field_locked"
+    ]
+    assert browser_posts(refused)["boxnow_shipment-INITIAL_FORMS"] == ["1"]
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("reason", ["receipt", "setting"])
+def test_a_new_receipt_section(staff_client, reason):
+    switch_store_settings(MYDATA_ENABLED=False)
+    order = order_with_voucher(None, None)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    assert "invoice-TOTAL_FORMS" not in page
+    if reason == "setting":
+        switch_store_settings(MYDATA_ENABLED=True)
+    else:
+        Invoice.objects.create(
+            order=order,
+            invoice_number="INV-2026-000001",
+            issue_date="2026-03-15",
+        )
+    assert "invoice-TOTAL_FORMS" in browser_posts(staff_client.get(url))
+    assert staff_client.post(url, {**page, **changes}).status_code == 302
+    order.refresh_from_db()
+    assert order.customer_notes == changes["customer_notes"]
+
+
+@pytest.mark.django_db
+def test_the_section_changes_only_when_the_courier_has_one(staff_client):
+    order = order_with_voucher(None, None)
+    first, second = ShippingProviderFactory.create_batch(2)
+    Order.objects.filter(pk=order.pk).update(shipping_provider=first)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    Order.objects.filter(pk=order.pk).update(shipping_provider=second)
+    assert staff_client.post(url, {**page, **changes}).status_code == 302
+    order.refresh_from_db()
+    assert order.shipping_provider == second
+    other = ShippingProvider.objects.get(code="boxnow")
+    Order.objects.filter(pk=order.pk).update(shipping_provider=other)
+    add_shipment(order, "boxnow", None)
+    with patch.object(
+        BoxNowShipmentOrderInline, "has_change_permission", return_value=False
+    ):
+        assert staff_client.post(url, {**page, **changes}).status_code == 302
+    order.refresh_from_db()
+    assert order.shipping_provider == other
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("old_page", [True, False])
+def test_a_new_section_beside_a_courier_conflict(staff_client, old_page):
+    order = order_with_voucher("boxnow", None)
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    if old_page:
+        page = {
+            name: v for name, v in page.items() if not name.endswith("_shown")
+        }
+    other = ShippingProvider.objects.get(code="acs")
+    Order.objects.filter(pk=order.pk).update(shipping_provider=other)
+    add_shipment(order, "acs", None)
+    refused = staff_client.post(
+        url,
+        {
+            **page,
+            **changes,
+            "shipping_provider": "",
+            "boxnow_shipment-0-locker_external_id": "locker-4321",
+        },
+    )
+    assert refused.status_code == 200
+    form = refused.context["adminform"].form
+    assert [
+        error.code for error in form.errors.as_data()["shipping_provider"]
+    ] == ["moved"]
+    assert [e.params["typed"] for e in form.non_field_errors().as_data()] == [
+        "locker-4321"
+    ]
+    retry = browser_posts(refused)
+    assert retry["shipping_provider"] == [str(other.pk)]
+    assert retry["acs_shipment-0-weight_grams"] == ["500"]
+    assert staff_client.post(url, retry).status_code == 302
+
+
+@pytest.mark.django_db
+def test_a_gone_section_quotes_only_the_staff_edits(staff_client):
+    model, order = _ten_euros("acs")
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    Order.objects.filter(pk=order.pk).update(shipping_provider=None)
+    model.objects.filter(order=order).update(weight_grams=876)
+    refused = staff_client.post(
+        url,
+        {
+            **page,
+            **changes,
+            "acs_shipment-0-cod_amount_0": "42",
+            "acs_shipment-0-station_destination_external_id": "<station>",
+        },
+    )
+    assert refused.status_code == 200
+    form = refused.context["adminform"].form
+    assert [e.params["typed"] for e in form.non_field_errors().as_data()] == [
+        "<station>",
+        "42 EUR",
+    ]
+    assert b"&lt;station&gt;" in refused.content
+    assert b"<station>" not in refused.content
+    assert staff_client.post(url, browser_posts(refused)).status_code == 302
+    shipment = model.objects.get(order=order)
+    assert shipment.weight_grams == 876
+    assert shipment.cod_amount == Money(10, "EUR")

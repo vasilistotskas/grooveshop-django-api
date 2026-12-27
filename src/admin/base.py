@@ -51,7 +51,12 @@ from admin.mixins import (
     RowLockedOnSaveAdmin,
     WithheldOnTenantHostModelAdmin,
 )
-from admin.older_page import for_older_pages
+from admin.older_page import (
+    OlderPageForm,
+    for_older_pages,
+    post_section,
+    section_edits,
+)
 from core.fields.measurement import MeasurementField
 from core.forms.json_value import (
     KeptJSONField,
@@ -207,6 +212,46 @@ class BaseModelAdmin(
         return match is not None and match.url_name == (
             f"{opts.app_label}_{opts.model_name}_changelist"
         )
+
+    def possible_inlines(self):
+        """Every section an older change page could have shown."""
+        return self.inlines
+
+    def get_form(self, request, obj=None, *args, **kwargs):
+        form = super().get_form(request, obj, *args, **kwargs)
+        if (
+            kwargs.get("change")
+            and request.method == "POST"
+            and self.inlines
+            and issubclass(form, OlderPageForm)
+        ):
+            # Django makes a fresh form class for this request. A section
+            # that went away has no form of its own to report edits on.
+            current = {type(i) for i in self.get_inline_instances(request, obj)}
+            form.section_errors = [
+                error
+                for candidate in self.possible_inlines()
+                if candidate not in current
+                for error in section_edits(
+                    candidate(self.model, self.admin_site), request, obj
+                )
+            ]
+        return form
+
+    def get_formset_kwargs(self, request, obj, inline, prefix):
+        kwargs = super().get_formset_kwargs(request, obj, inline, prefix)
+        if (
+            request.method == "POST"
+            and not obj._state.adding
+            and not any(key.startswith(f"{prefix}-") for key in request.POST)
+            and not any(key.startswith(f"{prefix}-") for key in request.FILES)
+        ):
+            # A partial submission still goes through Django's checks.
+            section = inline.get_formset(request, obj)(
+                instance=obj, prefix=prefix, queryset=kwargs["queryset"]
+            )
+            post_section(section, kwargs["data"])
+        return kwargs
 
     def get_inline_instances(self, request, obj=None):
         inlines = super().get_inline_instances(request, obj)

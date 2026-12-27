@@ -76,8 +76,8 @@ class Overcharge:
     @classmethod
     def sync_overcharge(cls, order: Order, trigger: PaymentTransaction) -> None:
         """Keep ``Order.overcharged_at`` equal to the ledger: set while
-        :meth:`held` exceeds what the order is STILL for by more than the
-        rounding tolerance (:meth:`overcharge_held`), cleared when refunds or a
+        :meth:`held` exceeds what the order is STILL for by more than
+        rounding (:meth:`overcharge_held`), cleared when refunds or a
         chargeback bring it back.
         What the order is for is :meth:`_still_for`. It is not
         ``amount_due``: that column is a copy written at creation, and an
@@ -95,7 +95,12 @@ class Overcharge:
         Nothing is refunded here: which payment to give
         back is a person's call. *trigger* is the row that made the change,
         named in the alert.
+
+        The flag, and when the order closed, are read again here: the caller
+        holds the order's lock, but may have loaded *order* before it, and
+        another payment or refund moved them since.
         """
+        order.refresh_from_db(fields=["overcharged_at", "closed_unpaid_at"])
         excess = cls.overcharge_held(order)
         over = excess > 0
         if over == (order.overcharged_at is not None):
@@ -112,7 +117,7 @@ class Overcharge:
         cls, order: Order, *, before: PaymentTransaction | None = None
     ) -> Decimal:
         """What the ledger holds above what the order is STILL for, zero
-        while within the rounding tolerance: the duplicate-payment excess a
+        while within rounding (:meth:`_beyond_rounding`): the duplicate-payment excess a
         refund pays back first (:meth:`refundable_excess` reads it). A
         refund of goods lowers what the ledger holds and what the order is
         still for alike (:meth:`_still_for`), without making what is
@@ -131,7 +136,7 @@ class Overcharge:
         # A money fact, not a rule: no refund can pay back more than the
         # provider still holds (what lost disputes took is gone).
         excess = min(excess, held - cls._charged_back_before(order, before))
-        return excess if excess > PAYMENT_AMOUNT_TOLERANCE else ZERO
+        return cls._beyond_rounding(order, excess, before=before)
 
     @classmethod
     def _still_for(
@@ -248,7 +253,24 @@ class Overcharge:
                 order, by_chargeback=PaymentLedger.chargebacks_returned(order)
             )
         )
-        return excess if excess > PAYMENT_AMOUNT_TOLERANCE else ZERO
+        return cls._beyond_rounding(order, excess)
+
+    @staticmethod
+    def _beyond_rounding(
+        order: Order,
+        excess: Decimal,
+        *,
+        before: PaymentTransaction | None = None,
+    ) -> Decimal:
+        """*excess*, or zero while it is no more than the rounding tolerance:
+        a provider may capture a cent more than the order costs. One that had
+        closed unpaid costs nothing, so there is nothing to round against and
+        its last cent is owed back too."""
+        cut = None if before is None else before.created_at
+        tolerance = (
+            ZERO if had_closed_unpaid(order, cut) else PAYMENT_AMOUNT_TOLERANCE
+        )
+        return excess if excess > tolerance else ZERO
 
     @staticmethod
     def _duplicate_part(claims: QuerySet[RefundAttempt]) -> Decimal:

@@ -16,6 +16,7 @@ from rest_framework.test import APIClient
 
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.post import BlogPostFactory
+from blog.models.post import BlogPostTranslation
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -46,6 +47,7 @@ def _assert_card(item):
     assert "likes" not in item
     assert item["likesCount"] == 2
     assert item["contentPreview"]
+    assert item["translatedLocales"] == ["el", "en"]
     assert item["translations"], "no translations at all"
     for fields in item["translations"].values():
         assert set(fields) == CARD_TRANSLATION_FIELDS
@@ -121,3 +123,69 @@ def test_the_post_page_keeps_the_article(client, post):
     for item in body["author"]["recentPosts"]:
         assert "likes" not in item
         assert "body" not in next(iter(item["translations"].values()))
+
+
+def _post_in_list(client: APIClient, post_id: int) -> dict:
+    response = client.get(reverse("blog-post-list"))
+    assert response.status_code == status.HTTP_200_OK
+    return next(
+        item for item in response.json()["results"] if item["id"] == post_id
+    )
+
+
+def test_translated_locales_excludes_emptied_body(client, post):
+    """A translation row with a title and an emptied body is not listed."""
+    BlogPostTranslation.objects.filter(master=post, language_code="el").update(
+        title="Ελληνικός τίτλος", body="<p>Πραγματικό κείμενο</p>"
+    )
+    BlogPostTranslation.objects.filter(master=post, language_code="en").update(
+        title="English title", body="<p></p>"
+    )
+
+    list_item = _post_in_list(client, post.id)
+    detail = client.get(reverse("blog-post-detail", args=[post.id])).json()
+
+    assert list_item["translatedLocales"] == ["el"]
+    assert detail["translatedLocales"] == ["el"]
+
+
+def test_translated_locales_includes_image_only_body(client, post):
+    """A body holding only an image with a source counts as visible content."""
+    BlogPostTranslation.objects.filter(master=post, language_code="el").update(
+        title="Μόνο τίτλος", body="<p>&nbsp;</p>"
+    )
+    BlogPostTranslation.objects.filter(master=post, language_code="en").update(
+        title="Picture post",
+        body='<p><img src="https://example.com/photo.jpg" alt="Photo"></p>',
+    )
+
+    list_item = _post_in_list(client, post.id)
+    detail = client.get(reverse("blog-post-detail", args=[post.id])).json()
+
+    assert list_item["translatedLocales"] == ["en"]
+    assert detail["translatedLocales"] == ["en"]
+
+
+def test_translated_locales_is_sorted_and_matches_detail(client, post):
+    BlogPostTranslation.objects.filter(master=post, language_code="en").update(
+        body="<p>English body</p>"
+    )
+    BlogPostTranslation.objects.filter(master=post, language_code="el").update(
+        body="<p>Ελληνικό κείμενο</p>"
+    )
+
+    list_item = _post_in_list(client, post.id)
+    detail = client.get(reverse("blog-post-detail", args=[post.id])).json()
+
+    assert list_item["translatedLocales"] == ["el", "en"]
+    assert detail["translatedLocales"] == ["el", "en"]
+
+
+def test_translated_locales_empty_when_no_body_is_visible(client, post):
+    BlogPostTranslation.objects.filter(master=post).update(body="<p></p>")
+
+    list_item = _post_in_list(client, post.id)
+    detail = client.get(reverse("blog-post-detail", args=[post.id])).json()
+
+    assert list_item["translatedLocales"] == []
+    assert detail["translatedLocales"] == []

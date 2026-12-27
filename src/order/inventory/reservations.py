@@ -1,7 +1,7 @@
 """Stock reservations: holding stock for a cart while it checks out, and
 handing it back when the hold ends."""
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime, timedelta
 
 from django.db import transaction
@@ -580,61 +580,20 @@ class StockReservations:
             performed_by=reservation.reserved_by,
         )
 
-    @classmethod
-    def get_available_stock(
-        cls,
-        product_id: int,
-        exclude_session_id: str | None = None,
-    ) -> int:
-        """
-        Calculate available stock for a product.
-
-        This method calculates the available stock by subtracting active
-        reservations from the total physical stock. Available stock represents
-        the quantity that can be reserved or purchased by new customers.
-
-        The calculation is:
-            available_stock = total_stock - sum(active_reservations.quantity)
-
-        Where active reservations are those that are:
-        - Not consumed (consumed=False) - reservation hasn't been converted to sale
-        - Not expired (expires_at > now) - reservation is still within TTL
-          (configurable via STOCK_RESERVATION_TTL_MINUTES setting)
-
-        This method does NOT use SELECT FOR UPDATE because it's a read-only
-        operation and doesn't modify any data. It provides a point-in-time
-        snapshot of available stock.
-
-        Note: The returned value may become stale immediately in high-concurrency
-        scenarios. For atomic operations that require stock validation, use
-        reserve_stock() or decrement_stock() which use proper locking.
-
-        Args:
-            product_id: ID of the product to check
-            exclude_session_id: Optional session ID whose reservations should
-                be excluded from the calculation. Used during order creation
-                to avoid counting the cart's own reservations against itself.
-
-        Returns:
-            int: Number of units available for reservation or purchase
-
-        Raises:
-            ProductNotFoundError: If product doesn't exist
-        """
-        available = cls.get_available_stocks(
-            [product_id], exclude_session_id=exclude_session_id
-        )
-        if product_id not in available:
-            raise ProductNotFoundError(product_id=product_id)
-        return available[product_id]
-
     @staticmethod
     def get_available_stocks(
         product_ids: Iterable[int], exclude_session_id: str | None = None
     ) -> dict[int, int]:
-        """:meth:`get_available_stock` of several products, by product id, in
-        one query however many they are. An id that names no product is left
-        out."""
+        """The units of each product that are free, by product id, in one
+        query however many they are: the stock without its active holds
+        (neither consumed nor past the store's
+        STOCK_RESERVATION_TTL_MINUTES). A product that does not exist, or was
+        deleted, is left out.
+
+        *exclude_session_id* leaves a cart's own holds in: they do not count
+        against it. Nothing is locked, so the answer can be old at once: a
+        write that needs the units takes them through ``reserve_stock`` or
+        ``decrement_stock``."""
         return {
             product_id: max(0, stock - held)
             for product_id, stock, held in Product.objects.filter(
@@ -647,6 +606,44 @@ class StockReservations:
             )
             .values_list("pk", "stock", "held_quantity")
         }
+
+    @classmethod
+    def units_for_cart(
+        cls,
+        cart: Cart,
+        asked: Collection[tuple[Product, int]],
+        *,
+        replaceable: ReplaceableOrders,
+    ) -> dict[int, int]:
+        """How many units of each product *cart* can have, by product id: the
+        one rule its checkout judges a line by, and its answer says.
+
+        *asked* are the products with the quantity the cart asks for. The
+        free units are the cart's: the stock without what other carts hold.
+        Where they do not cover the quantity, what the cart's own unpaid
+        orders took is the cart's too (*replaceable*): the next checkout
+        resumes such an order or replaces it. So the orders are read, once,
+        only for a cart that is short, and a line the free units cover can
+        be told less than it could have, never less than it asks for.
+
+        A product that is not sold gives none, whatever its stock.
+        """
+        free = cls.get_available_stocks(
+            [
+                product.pk
+                for product, _quantity in asked
+                if product.is_purchasable
+            ],
+            exclude_session_id=str(cart.uuid),
+        )
+        units = dict.fromkeys((product.pk for product, _quantity in asked), 0)
+        for product, quantity in asked:
+            if product.pk not in free:
+                continue
+            units[product.pk] = free[product.pk]
+            if units[product.pk] < quantity:
+                units[product.pk] += replaceable.units.get(product.pk, 0)
+        return units
 
     @classmethod
     def cleanup_expired_reservations(cls) -> int:

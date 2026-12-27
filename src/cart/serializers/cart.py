@@ -8,7 +8,7 @@ from rest_framework import serializers
 
 from b2b.services import B2BPricingService, B2BService
 from cart.models import Cart
-from cart.serializers.item import CartItemSerializer
+from cart.serializers.item import CartItemSerializer, replaceable_orders
 from cart.services import CartService
 from country import address as address_rules
 from order.checkout.quote_types import threshold_value
@@ -218,7 +218,11 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         assert isinstance(context, dict)
         cache = context.setdefault("_promotion_results", {})
         if obj.pk not in cache:
-            cache[obj.pk] = PromotionEngine.evaluate(obj, user=obj.user)
+            cache[obj.pk] = PromotionEngine.evaluate(
+                obj,
+                user=obj.user,
+                replaceable=replaceable_orders(context, obj),
+            )
         return cache[obj.pk]
 
     @staticmethod
@@ -648,7 +652,9 @@ class CartItemMutationResponseSerializer(CartItemSerializer):
         return CartSerializer(cart, context=self.context).data
 
     class Meta(CartItemSerializer.Meta):
-        fields = (*CartItemSerializer.Meta.fields, "cart")
+        # The cart first: its lines are read together, this one among them, so
+        # the line's own ``available_quantity`` asks nothing more.
+        fields = ("cart", *CartItemSerializer.Meta.fields)
 
 
 class ReleaseReservationsRequestSerializer(serializers.Serializer):

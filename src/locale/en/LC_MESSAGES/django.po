@@ -9923,6 +9923,9 @@ msgstr "How many times the one request sent first also lost its answer. Each one
 msgid "How many units of it the cart is to hold."
 msgstr "How many units of it the cart is to hold."
 
+msgid "How many units of the product this cart can have. The checkout refuses a line that asks for more. Units that other carts hold are left out. What the cart's own unpaid order holds is counted when the line needs it. Zero for a product that is not sold."
+msgstr "How many units of the product this cart can have. The checkout refuses a line that asks for more. Units that other carts hold are left out. What the cart's own unpaid order holds is counted when the line needs it. Zero for a product that is not sold."
+
 msgid "How many welcome points"
 msgstr "How many welcome points"
 
@@ -15618,9 +15621,6 @@ msgstr "Product ids must be positive."
 
 msgid "Product ids, for the specific-products scope."
 msgstr "Product ids, for the specific-products scope."
-
-msgid "Product in cart no longer exists"
-msgstr "Product in cart no longer exists"
 
 msgid "Product is already in favorites"
 msgstr "Product is already in favorites"
@@ -25329,6 +25329,9 @@ msgstr "Whether the store delivers to this address at home today (its shipping z
 
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Whether the store has a default newsletter topic the form can subscribe to."
+
+msgid "Whether the store still sells the product. The checkout refuses a cart that holds one it does not."
+msgstr "Whether the store still sells the product. The checkout refuses a cart that holds one it does not."
 
 msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
 msgstr "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."

@@ -70,8 +70,8 @@ class CheckoutValidation:
 
         Performs comprehensive validation of cart state including:
         - Cart is not empty
-        - All products still exist
-        - All products are in stock
+        - All products are still sold (``Product.is_purchasable``)
+        - All products are in stock (``StockReservations.units_for_cart``)
 
         Args:
             cart: Cart object to validate
@@ -100,11 +100,10 @@ class CheckoutValidation:
         warnings = []
         insufficient_stock = False
 
-        # Get cart items with optimized prefetching
-        cart_items = cart.get_items()
+        cart_items = list(cart.get_items())
 
         # Check 1: Cart not empty
-        if not cart_items.exists():
+        if not cart_items:
             errors.append(_("Cart is empty"))
             return {
                 "valid": False,
@@ -113,17 +112,15 @@ class CheckoutValidation:
                 "insufficient_stock": insufficient_stock,
             }
 
-        # What the order this checkout replaces gives back is the cart's.
-        coming_back = ReplaceableOrders(cart).units
+        available = StockReservations.units_for_cart(
+            cart,
+            [(item.product, item.quantity) for item in cart_items],
+            replaceable=ReplaceableOrders(cart),
+        )
 
-        # Check 2: All products exist, are active, and are in stock
+        # Check 2: All products are sold, and in stock
         for cart_item in cart_items:
             product = cart_item.product
-
-            # Check product exists
-            if not product:
-                errors.append(_("Product in cart no longer exists"))
-                continue
 
             product_display_name = (
                 product.safe_translation_getter("name", any_language=True) or ""
@@ -138,13 +135,7 @@ class CheckoutValidation:
                 )
                 continue
 
-            # Check product is in stock (exclude this cart's own
-            # reservations so they don't count against itself)
-            available_stock = StockReservations.get_available_stock(
-                product.id,
-                exclude_session_id=str(cart.uuid),
-            ) + coming_back.get(product.id, 0)
-            if available_stock < cart_item.quantity:
+            if available[product.pk] < cart_item.quantity:
                 insufficient_stock = True
                 errors.append(
                     _(
@@ -152,7 +143,7 @@ class CheckoutValidation:
                         "Available: {available}, Requested: {requested}"
                     ).format(
                         product=product_display_name,
-                        available=available_stock,
+                        available=available[product.pk],
                         requested=cart_item.quantity,
                     )
                 )

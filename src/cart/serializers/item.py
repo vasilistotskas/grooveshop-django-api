@@ -1,6 +1,7 @@
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Any
 
+from django.db.models import Manager
 from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.utils import extend_schema_field
@@ -9,10 +10,12 @@ from rest_framework.request import Request
 
 from cart.limits import quantity_refusal, require_list
 from cart.lines import CartLines
-from cart.models import CartItem
+from cart.models import Cart, CartItem
 from core.utils.ids import MAX_ID
 from order.checkout.attribution import ClassifiedAttribution
 from order.checkout.attribution_service import OrderAttributionService
+from order.inventory.reservations import StockReservations
+from order.payments.unpaid_orders import ReplaceableOrders
 from order.serializers.order_create import OrderAttributionInputSerializer
 from product.serializers.per_unit import PricePerUnitSerializer
 from product.serializers.product import ProductSerializer
@@ -40,9 +43,68 @@ class CartItemWriteSerializer(serializers.ModelSerializer[CartItem]):
         return value
 
 
+def replaceable_orders(
+    context: Mapping[str, Any], cart: Cart
+) -> ReplaceableOrders:
+    """The unpaid orders the next checkout of *cart* replaces, read at most
+    once for one answer: its lines and its promotions both ask."""
+    assert isinstance(context, dict)
+    return context.setdefault("_replaceable_orders", {}).setdefault(
+        cart.pk, ReplaceableOrders(cart)
+    )
+
+
+def _units_for(
+    context: Mapping[str, Any], lines: Iterable[CartItem]
+) -> dict[tuple[int, int], int]:
+    """How many units its cart can have of each of *lines*, by cart and
+    product (``StockReservations.units_for_cart``), read together for the
+    lines of a cart. A line the answer shows twice says the same twice."""
+    assert isinstance(context, dict)
+    known: dict[tuple[int, int], int] = context.setdefault("_cart_units", {})
+    unread: dict[int, list[CartItem]] = {}
+    for line in lines:
+        if (line.cart_id, line.product_id) not in known:
+            unread.setdefault(line.cart_id, []).append(line)
+    for of_one_cart in unread.values():
+        cart = of_one_cart[0].cart
+        units = StockReservations.units_for_cart(
+            cart,
+            [(line.product, line.quantity) for line in of_one_cart],
+            replaceable=replaceable_orders(context, cart),
+        )
+        known |= {(cart.pk, pk): number for pk, number in units.items()}
+    return known
+
+
+class CartLinesSerializer(serializers.ListSerializer):
+    """Several lines, whose units are read in one query for each cart."""
+
+    def to_representation(self, data: Any) -> list[Any]:
+        lines = list(data.all() if isinstance(data, Manager) else data)
+        _units_for(self.context, lines)
+        return super().to_representation(lines)
+
+
 class CartItemSerializer(serializers.ModelSerializer[CartItem]):
     cart_id = serializers.SerializerMethodField()
     product = ProductSerializer(read_only=True)
+    is_purchasable = serializers.BooleanField(
+        source="product.is_purchasable",
+        read_only=True,
+        help_text=_(
+            "Whether the store still sells the product. The checkout refuses "
+            "a cart that holds one it does not."
+        ),
+    )
+    available_quantity = serializers.SerializerMethodField(
+        help_text=_(
+            "How many units of the product this cart can have. The checkout "
+            "refuses a line that asks for more. Units that other carts hold "
+            "are left out. What the cart's own unpaid order holds is counted "
+            "when the line needs it. Zero for a product that is not sold."
+        ),
+    )
     weight_info = serializers.SerializerMethodField(
         help_text=_("Weight information for shipping calculations")
     )
@@ -56,6 +118,10 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
     total_discount_value = MoneyField(
         max_digits=11, decimal_places=2, read_only=True
     )
+
+    def get_available_quantity(self, obj: CartItem) -> int:
+        units = _units_for(self.context, [obj])
+        return units[obj.cart_id, obj.product_id]
 
     def get_cart_id(self, obj: CartItem) -> str:
         # Expose the guest-addressable UUID, not the sequential PK, so clients
@@ -98,11 +164,14 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
 
     class Meta:
         model = CartItem
+        list_serializer_class = CartLinesSerializer
         fields = (
             "id",
             "cart_id",
             "product",
             "quantity",
+            "is_purchasable",
+            "available_quantity",
             "weight_info",
             "price",
             "final_price",
@@ -122,6 +191,8 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
             "id",
             "cart_id",
             "product",
+            "is_purchasable",
+            "available_quantity",
             "weight_info",
             "price",
             "final_price",

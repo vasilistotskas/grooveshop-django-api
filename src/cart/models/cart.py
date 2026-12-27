@@ -89,11 +89,11 @@ class Cart(TimeStampMixinModel, UUIDModel):
         """Lock this cart's row until the caller's transaction ends. Returns
         whether the cart is still there.
 
-        Whatever writes a shopper's cart lines calls this before it takes any
-        line: a merge (``CartService.merge_carts``) and checkout lock the
-        cart, then its lines, so a write that took a line first deadlocks
-        with them, and one that never took the cart changes a line they have
-        already counted.
+        Every writer and deleter of a cart's lines takes the cart's row
+        first: a merge (``CartService.merge_carts``), checkout and settlement
+        (``Cart.take_lines``) guard the lines through the cart's lock alone,
+        so a write that skipped the cart would race them and change a line
+        they have already counted.
         """
         return bool(self.lock_rows(self.pk))
 
@@ -162,11 +162,7 @@ class Cart(TimeStampMixinModel, UUIDModel):
         """
         lines = CartItem.objects.filter(cart=self)
         if quantities:
-            for item in (
-                lines.select_for_update(of=("self",))
-                .filter(product_id__in=quantities)
-                .order_by("pk")
-            ):
+            for item in lines.filter(product_id__in=quantities).order_by("pk"):
                 take = quantities[item.product_id]
                 if item.quantity > take:
                     item.quantity -= take

@@ -51,6 +51,26 @@ x-infra-service-condition: &infra-service-condition
     condition: service_healthy
 
 services:
+  # Builds the project's stylesheet into the checkout, where the backend's bind
+  # mount reads it. Only what the build reads and writes is mounted: the
+  # packages stay the image's own, whatever system the checkout's are for.
+  styles:
+    container_name: styles
+    user: 1000:1000
+    build:
+      context: .
+      dockerfile: ./Dockerfile
+      target: tailwind
+    command: npm run build
+    volumes:
+      - type: bind
+        source: ./src
+        target: /home/app/src
+      - type: bind
+        source: ./tailwind
+        target: /home/app/tailwind
+        read_only: true
+    restart: no
   backend-init:
     container_name: backend-init
     build:
@@ -67,6 +87,8 @@ services:
       *common-vols
     depends_on:
       <<: *infra-service-condition
+      styles:
+        condition: service_completed_successfully
     networks:
       - grooveshop-backbone
     restart: no

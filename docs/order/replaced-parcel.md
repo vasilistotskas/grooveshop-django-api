@@ -14,8 +14,9 @@ only while the order follows that parcel (the second).
 Each courier says in its own words how a parcel stands; its adapter turns that
 into one `ParcelOutcome`, and `ORDER_STATUS_OF_OUTCOME` turns the outcome into
 the order's status. **An order is RETURNED only by a report after which its
-customer cannot get the parcel any more**: nothing leaves RETURNED but a refund,
-and its payment is closed with it.
+customer cannot get the parcel any more**: its payment is closed with it, and no
+later report takes it out of there. Only staff do, with "The customer kept the
+goods" ([§7.4](kept-goods.md)).
 
 | Report | Outcome | Ends its way | Order | Staff | Customer reads |
 |---|---|---|---|---|---|

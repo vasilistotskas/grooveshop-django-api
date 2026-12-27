@@ -470,13 +470,15 @@ class TestBuilderAlerts:
                 when=NOW + timedelta(hours=1),
                 note="Spring sale",
             )
-        clear_catalogue_cache()
-        product.delete()
-        BuilderScheduledPublish.objects.filter(pk=schedule.pk).update(
-            scheduled_for=NOW - timedelta(minutes=1)
-        )
-        mail.outbox.clear()
+            product.delete()
+            BuilderScheduledPublish.objects.filter(pk=schedule.pk).update(
+                scheduled_for=NOW - timedelta(minutes=1)
+            )
+            mail.outbox.clear()
 
-        scheduling.run_due()
+            # The storefront still answers: a block the pinned list lacks is
+            # its to judge, and without an answer the schedule only waits.
+            scheduling.run_due()
+        clear_catalogue_cache()
 
         assert_sent("ops_builder_schedule_failed", language)

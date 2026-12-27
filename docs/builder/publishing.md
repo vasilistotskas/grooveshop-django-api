@@ -15,9 +15,32 @@ catalogue and the preview, `drafts.py` the draft and its versions,
 | `restore_version` | Back as the draft (revision + 1), not validated, with its page's anchor if it was stored before the page had one ([documents](documents.md), "A page's anchor"); records a `restore` version naming the source number (nothing new when the newest version already holds that content); an AI app's keeps the draft it replaces first |
 | `discard_draft` | The draft becomes the published version, with its page's anchor if that lacks it; an AI app's keeps the draft it throws away first |
 | `publish` | Checks the revisions its person reviewed (below), then validates every named draft (references included), reports every problem with its `document`, creates the versions, one release, one transaction, per-store advisory lock for the release number; `nothing_to_publish` when nothing changed |
-| `rollback` | A new release with an older release's map; `anchor_missing` when it would bring back a page without its working part |
+| `rollback` | A new release with an older release's map; `anchor_missing` when it would bring back a page without its working part, `unknown_block_type` when it would bring back one with a block the storefront no longer has |
 | `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`) and its page's anchor be in it (`anchor_missing`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
 | `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use`, its `params.documents` the linking documents' keys (sorted, comma-separated) for the client to name, its message naming none |
+
+**One retired block refuses a whole rollback.** `rollback` repoints every
+document whose version differs from the one served, and is refused as a whole
+when one of the versions it would bring back holds a block the storefront no
+longer has: served, that page would be empty. An older release without one is
+brought back as ever. The refusal names each document that stops it
+(`document` of its issues); the others can still go back one at a time, with
+`publish_version`, and so can these, to a version that holds only blocks the
+storefront has.
+
+**The order in which a block is retired:**
+
+1. No draft, published page, waiting publish or share link of any store holds
+   it.
+2. This service's release whose pinned block lists lack it is live **before**
+   the storefront without it. The pinned lists say which stored copies are asked
+   about, so that a rollback needs no storefront while nothing is suspected; a
+   storefront ahead of them would let an old version with the block be released.
+3. Nobody publishes while that storefront rolls out: until it serves, the older
+   one still offers the block, and for `BUILDER_CATALOGUE_REVALIDATE_SECONDS`
+   after that a process may still judge by its answer.
+4. Then look again as in step 1. A page that holds the block after all shows
+   nothing in its place, and is mended by publishing a version without it.
 
 **What the person reviewed is what goes out** (#856). `publish`,
 `schedule_publish` and `preview_links.create` take `revisions`, each named

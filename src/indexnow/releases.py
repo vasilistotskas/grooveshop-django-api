@@ -44,8 +44,6 @@ ANNOUNCED = {
     "offers": TemplatePage("/offers", ("promotions",)),
     "products": TemplatePage("/products", ("catalogue",)),
     "vision": TemplatePage("/vision"),
-    "what-is-microlearning": TemplatePage("/what-is-microlearning"),
-    "why-microlearning": TemplatePage("/why-microlearning"),
 }
 
 

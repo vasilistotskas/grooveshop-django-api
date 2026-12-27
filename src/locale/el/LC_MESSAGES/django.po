@@ -9961,6 +9961,9 @@ msgstr "Πόσες φορές χάθηκε η απάντηση και στο έ�
 msgid "How many units of it the cart is to hold."
 msgstr "Πόσα τεμάχιά του θα έχει το καλάθι."
 
+msgid "How many units of the product this cart can have. The checkout refuses a line that asks for more. Units that other carts hold are left out. What the cart's own unpaid order holds is counted when the line needs it. Zero for a product that is not sold."
+msgstr "Πόσα τεμάχια του προϊόντος μπορεί να έχει αυτό το καλάθι. Η ολοκλήρωση αγοράς δεν δέχεται γραμμή που ζητά περισσότερα. Δεν μετρούν τα τεμάχια που δεσμεύουν άλλα καλάθια. Όσα κρατά μια δική του απλήρωτη παραγγελία μετρούν όταν τα χρειάζεται η γραμμή. Μηδέν για προϊόν που δεν πωλείται."
+
 msgid "How many welcome points"
 msgstr "Πόσοι πόντοι καλωσορίσματος"
 
@@ -15674,9 +15677,6 @@ msgstr "Τα ID προϊόντων πρέπει να είναι θετικά."
 
 msgid "Product ids, for the specific-products scope."
 msgstr "Αναγνωριστικά προϊόντων, για την εμβέλεια συγκεκριμένων προϊόντων."
-
-msgid "Product in cart no longer exists"
-msgstr "Το προϊόν στο καλάθι δεν υπάρχει πλέον"
 
 msgid "Product is already in favorites"
 msgstr "Το προϊόν είναι ήδη στα αγαπημένα"
@@ -25425,6 +25425,9 @@ msgstr "Αν το κατάστημα παραδίδει σήμερα σε αυτ
 
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Αν το κατάστημα έχει προεπιλεγμένο θέμα newsletter στο οποίο μπορεί να εγγράψει η φόρμα."
+
+msgid "Whether the store still sells the product. The checkout refuses a cart that holds one it does not."
+msgstr "Αν το κατάστημα πουλά ακόμα το προϊόν. Η ολοκλήρωση αγοράς δεν δέχεται καλάθι με προϊόν που δεν πωλείται."
 
 msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
 msgstr "Αν η φόρμα υπαναχώρησης ρωτά για παραγγελία ή για αγορά δωροκάρτας: οι δωροκάρτες είναι ενεργές ή το κατάστημα έχει πληρωμένη αγορά δωροκάρτας από τότε που ήταν."

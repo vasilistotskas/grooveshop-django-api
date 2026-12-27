@@ -10,9 +10,9 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 from core.utils.email import AsciiLower
 from user.managers.subscription import (
     SubscriptionTopicManager,

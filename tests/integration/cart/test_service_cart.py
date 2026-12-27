@@ -181,10 +181,10 @@ class CartServiceTest(TestCase):
 
         # The point of the re-home: the shopper's own hold no longer
         # blocks the shopper. Availability nets their hold back out.
-        available = StockReservations.get_available_stock(
-            product.id, exclude_session_id=str(self.cart.uuid)
+        available = StockReservations.get_available_stocks(
+            [product.id], exclude_session_id=str(self.cart.uuid)
         )
-        self.assertEqual(available, 3)
+        self.assertEqual(available, {product.id: 3})
 
 
 class GuestCartServiceTest(TestCase):

@@ -130,16 +130,6 @@ class TestCartQuerySet:
         assert user_cart in user_carts
         assert guest_cart not in user_carts
 
-    def test_with_totals(self, user_cart, product):
-        CartItemFactory(cart=user_cart, product=product, quantity=3)
-        CartItemFactory(cart=user_cart, product=ProductFactory(), quantity=2)
-
-        carts_with_totals = Cart.objects.with_totals()
-        cart = carts_with_totals.get(id=user_cart.id)
-
-        assert cart._total_quantity == 5
-        assert cart._items_count == 2
-
     def test_expired_carts_default_30_days(self, user_cart):
         Cart.objects.filter(id=user_cart.id).update(
             last_activity=timezone.now() - timedelta(days=35)

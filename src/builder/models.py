@@ -30,13 +30,14 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 from simple_history.models import HistoricalRecords
 
 from core.models import (
     SoftDeleteManager,
     SoftDeleteModel,
     TimeStampMixinModel,
+    TranslatableModel,
 )
 from core.utils.files import (
     readable_file_name,

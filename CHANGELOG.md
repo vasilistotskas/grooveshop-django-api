@@ -3,6 +3,20 @@
 
 
 
+## v3.380.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): a row written only in another language can be deleted (#1480)
+
+Every translated model has one base that keeps a row's texts while it is deleted, so a row whose text is in another language than the page's tab, or that has no text at all, can be deleted, and its history line names it. A row names its parent by the parent's own name, never "None". ([`82f3af5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/82f3af58806f19bf9b103d9616af1bc3624cde95))
+
+### Features
+
+* feat(cart): a line of the cart says what the checkout judges it by (#1483)
+
+Every line of the cart says whether its product can be bought (isPurchasable) and how many units the checkout would take (availableQuantity), by the one rule the reservation, the cart's own check and the answer share: a deleted product, another cart's hold and one's own unpaid order are told apart. The counts come from the lines shown. The storefront's half closes #1472. ([`62ebf4b`](https://github.com/vasilistotskas/grooveshop-django-api/commit/62ebf4b6e5c6770665d296a26dd12e9d08742fca))
+
 ## v3.379.2 (2026-12-27)
 
 ### Bug fixes

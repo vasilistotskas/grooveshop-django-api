@@ -12,6 +12,7 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import DatabaseError, connection
+from django.db.models.signals import post_save
 from django.test import override_settings
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
@@ -29,7 +30,7 @@ from builder.models import (
     BuilderRelease,
     BuilderScheduledPublish,
 )
-from builder.services import drafts, pages, publishing
+from builder.services import drafts, pages, publishing, releases
 from tenant.enum import SuspendedReason
 from tenant.lifecycle import suspend_tenant
 from tenant.models import Tenant
@@ -86,6 +87,13 @@ def _publish(admin, *docs):
         keys=[d.key for d in docs],
         reviewed={d.key: d.draft_revision for d in docs},
     )
+
+
+def _read_with() -> str:
+    """The catalogue the current release says its page texts were read with."""
+    release = releases.current_release()
+    assert release is not None
+    return release.page_text_catalogue_hash
 
 
 @pytest.fixture
@@ -312,7 +320,7 @@ def test_rebuild_page_text_command_fills_rows_for_the_current_release(
         document_key="page:cmd", language_code="el"
     )
     assert row.body == "Command Body"
-    assert row.catalogue_hash == pinned_fake.hash
+    assert _read_with() == pinned_fake.hash
 
 
 def _callout_block() -> dict:
@@ -383,8 +391,8 @@ def test_catalogue_refresh_rebuilds_new_block_text_without_publish(
         _publish(admin, known, only_new, mixed)
 
     # Before the pinned catalogue catches up: the unknown-only page has no
-    # row, the mixed page misses the callout text, and existing rows carry
-    # the old catalogue hash.
+    # row, the mixed page misses the callout text, and the release says it
+    # was read with the old catalogue.
     assert not BuilderPageText.objects.filter(
         document_key="page:only-new"
     ).exists()
@@ -394,12 +402,10 @@ def test_catalogue_refresh_rebuilds_new_block_text_without_publish(
         ).body
         == "Existing Item"
     )
-    assert set(
-        BuilderPageText.objects.values_list("catalogue_hash", flat=True)
-    ) == {old_pinned.hash}
+    assert _read_with() == old_pinned.hash
     releases_before = BuilderRelease.objects.count()
 
-    # After deploy, the PostSync hook (record_serving_migrations) runs with
+    # After deploy, the PostSync hook (after_release) runs the command with
     # the refreshed pinned catalogue and repairs the rows with no publish,
     # queueing only the changed/new documents for Meilisearch. Keep only
     # this store row so the single-schema test database does not also run
@@ -418,7 +424,11 @@ def test_catalogue_refresh_rebuilds_new_block_text_without_publish(
         mock.patch("meili.tasks.index_documents_task.apply_async") as dispatch,
     ):
         call_command(
-            "record_serving_migrations", stdout=StringIO(), stderr=StringIO()
+            "rebuild_page_text",
+            all_tenants=True,
+            stale=True,
+            stdout=StringIO(),
+            stderr=StringIO(),
         )
 
     assert BuilderRelease.objects.count() == releases_before
@@ -432,11 +442,9 @@ def test_catalogue_refresh_rebuilds_new_block_text_without_publish(
         document_key="page:known", language_code="el"
     )
     assert only_new_row.body == "Fresh Callout"
-    assert only_new_row.catalogue_hash == new_pinned.hash
     assert mixed_row.body == "Existing Item\nMixed Callout"
-    assert mixed_row.catalogue_hash == new_pinned.hash
     assert known_row.body == "Steady Copy"
-    assert known_row.catalogue_hash == new_pinned.hash
+    assert _read_with() == new_pinned.hash
 
     expected_pks = sorted(
         BuilderPageText.objects.filter(
@@ -457,10 +465,7 @@ def test_second_refresh_writes_nothing_and_takes_release_lock(
 ):
     doc = _save(admin, "page:steady", "Steady Body")
     _publish(admin, doc)
-    row = BuilderPageText.objects.get(
-        document_key="page:steady", language_code="el"
-    )
-    assert row.catalogue_hash == pinned_fake.hash
+    assert _read_with() == pinned_fake.hash
 
     online = {**settings.MEILISEARCH, "OFFLINE": False, "ASYNC_INDEXING": True}
     with (
@@ -468,7 +473,7 @@ def test_second_refresh_writes_nothing_and_takes_release_lock(
         mock.patch("meili.tasks.index_documents_task.apply_async") as dispatch,
         CaptureQueriesContext(connection) as queries,
     ):
-        rebuilt = page_text.rebuild_if_stale()
+        rebuilt = page_text.rebuild_current(only_stale=True)
 
     assert rebuilt is False
     dispatch.assert_not_called()
@@ -494,7 +499,7 @@ def test_one_store_failure_leaves_others_done_and_is_reported(
         succeeding = store_tenant("zzz_page_text_succeeding")
     doc = _save(admin, "page:shared", "Repaired Body")
     _publish(admin, doc)
-    BuilderPageText.objects.update(catalogue_hash="stale-hash")
+    BuilderPageText.objects.update(body="Old Body")
 
     seen: list[str] = []
 
@@ -521,8 +526,8 @@ def test_one_store_failure_leaves_others_done_and_is_reported(
     assert (
         BuilderPageText.objects.get(
             document_key="page:shared", language_code="el"
-        ).catalogue_hash
-        == pinned_fake.hash
+        ).body
+        == "Repaired Body"
     )
 
 
@@ -533,7 +538,7 @@ def test_database_error_on_live_store_is_reported_not_skipped(
         store = store_tenant("page_text_db_err")
     with (
         mock.patch(
-            "builder.page_text.rebuild_if_stale",
+            "builder.page_text.rebuild_current",
             side_effect=DatabaseError("lock timeout"),
         ),
         mock.patch(
@@ -555,6 +560,7 @@ def test_database_error_on_live_store_is_reported_not_skipped(
 def test_rebuild_page_text_reaches_suspended_stores(
     admin, tenant, pinned_fake, features_on
 ):
+    _publish(admin, _save(admin, "page:kept", "Body"))
     with schema_context("public"):
         active = store_tenant("page_text_active")
         suspended = store_tenant("page_text_suspended")
@@ -578,3 +584,66 @@ def test_rebuild_page_text_reaches_suspended_stores(
         )
 
     assert {active.schema_name, suspended.schema_name} <= set(seen)
+
+
+def test_a_store_whose_pages_say_nothing_is_read_once(
+    admin, tenant, pinned_fake, features_on
+):
+    _publish(admin, _save(admin, "page:silent", ""))
+    assert not BuilderPageText.objects.exists()
+    BuilderRelease.objects.update(page_text_catalogue_hash="another")
+
+    ran = [page_text.rebuild_current(only_stale=True) for _ in range(2)]
+
+    assert ran == [True, False]
+
+
+def test_a_release_of_an_older_image_is_read_again(
+    admin, tenant, pinned_fake, features_on
+):
+    """It does not know the column, and may have read with its older list."""
+    _publish(admin, _save(admin, "page:old", "Body"))
+    BuilderRelease.objects.update(page_text_catalogue_hash="")
+
+    assert page_text.rebuild_current(only_stale=True) is True
+    assert _read_with() == pinned_fake.hash
+
+
+def test_by_hand_the_texts_are_read_again_whatever_the_catalogue(
+    admin, tenant, pinned_fake, features_on
+):
+    """A change to the code that reads them moves no catalogue."""
+    _publish(admin, _save(admin, "page:hand", "Body"))
+    BuilderPageText.objects.update(body="as read before")
+
+    def body_after(**options) -> str:
+        with mock.patch(
+            "builder.management.commands.rebuild_page_text.Command"
+            ".get_target_tenants",
+            return_value=[None],
+        ):
+            call_command(
+                "rebuild_page_text",
+                tenant=tenant.schema_name,
+                stdout=StringIO(),
+                **options,
+            )
+        return BuilderPageText.objects.get(language_code="el").body
+
+    assert body_after(stale=True) == "as read before"
+    assert body_after() == "Body"
+
+
+def test_reading_the_texts_again_moves_no_cache(
+    admin, tenant, pinned_fake, features_on
+):
+    """What the release serves is as it was, so no store page is purged."""
+    _publish(admin, _save(admin, "page:calm", "Body"))
+    saved = mock.Mock()
+    post_save.connect(saved, sender=BuilderRelease)
+    try:
+        page_text.rebuild_current(only_stale=False)
+    finally:
+        post_save.disconnect(saved, sender=BuilderRelease)
+
+    saved.assert_not_called()

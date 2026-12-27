@@ -1,12 +1,15 @@
-"""Rebuild stale ``BuilderPageText`` rows from each store's current release.
+"""Rebuild ``BuilderPageText`` rows from each store's current release.
 
     uv run python manage.py rebuild_page_text --tenant webside
     uv run python manage.py rebuild_page_text --all-tenants
 
-Skips any store whose rows already carry the current pinned catalogue hash.
-Called by ``record_serving_migrations`` (the PostSync hook) so a refreshed
-pinned catalogue repairs page text without waiting for a publish, and safe
-to run by hand at any time.
+``--stale`` leaves out a store whose texts were read with the block list this
+image pins. ``after_release`` runs it so on every deploy. Leave it out after a
+change to what is read of a block (``page_text.extract``,
+``BUILDER_PAGE_TEXT_MAX_CHARS``): the block list says nothing of that.
+
+A store that fails does not stop the others; the command then fails and names
+it.
 """
 
 from __future__ import annotations
@@ -22,8 +25,7 @@ from core.management.tenant_mixin import TenantCommandMixin
 
 class Command(TenantCommandMixin, BaseCommand):
     help = (
-        "Rebuild stale BuilderPageText rows for each store from its current "
-        "release."
+        "Rebuild BuilderPageText rows for each store from its current release."
     )
     require_tenant_scope = True
     # The rows are the store's own data, and activating a suspended store
@@ -32,6 +34,14 @@ class Command(TenantCommandMixin, BaseCommand):
 
     def add_arguments(self, parser):
         self.add_tenant_arguments(parser)
+        parser.add_argument(
+            "--stale",
+            action="store_true",
+            help=(
+                "Only stores whose texts were read with another block list "
+                "than the pinned one"
+            ),
+        )
 
     def handle(self, *args, **options):
         failures: list[str] = []
@@ -39,7 +49,9 @@ class Command(TenantCommandMixin, BaseCommand):
             with ctx:
                 schema_name = db.connection.schema_name
                 try:
-                    rebuilt = page_text.rebuild_if_stale()
+                    rebuilt = page_text.rebuild_current(
+                        only_stale=options["stale"]
+                    )
                 except DatabaseError as exc:
                     if not tenant_utils.schema_exists(
                         schema_name, db.connection.alias
@@ -50,7 +62,7 @@ class Command(TenantCommandMixin, BaseCommand):
                 except Exception as exc:
                     self._record_failure(failures, schema_name, exc)
                 else:
-                    status = "rebuilt" if rebuilt else "up to date"
+                    status = "rebuilt" if rebuilt else "nothing to do"
                     self.stdout.write(f"{schema_name}: {status}")
 
         if failures:

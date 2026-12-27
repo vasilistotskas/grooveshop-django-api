@@ -8,6 +8,8 @@ ever makes a live storefront HTTP call.
 Rebuilt inside ``builder.services.publishing.create_release`` so every release path
 (publish, publish_version, rollback, delete_page, release_again, scheduled
 publish, seeding and theme install) keeps the table and Meilisearch in sync.
+The release records the catalogue its texts were read with, and a deploy that
+pins another one reads them again (``rebuild_page_text --stale``).
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ from django.db import connection, transaction
 from builder import pointers, published, storefront
 from builder.models import (
     BuilderPageText,
+    BuilderRelease,
     BuilderVersion,
     DocumentKind,
     kind_of_key,
@@ -172,113 +175,87 @@ def _locales() -> tuple[str, ...]:
     return tuple(sorted(available))
 
 
-def rebuild(versions: dict[str, int]) -> None:
-    """Sync ``BuilderPageText`` to the released pages/templates in *versions*."""
-    page_keys = {
-        key: version_id
-        for key, version_id in versions.items()
-        if kind_of_key(key) in _PAGE_KINDS
-    }
+def _is_page(key: str) -> bool:
+    return kind_of_key(key) in _PAGE_KINDS
 
+
+def _wanted(
+    versions: Mapping[str, int], catalogue: storefront.Catalogue
+) -> dict[tuple[str, str], dict[str, str]]:
+    """The rows the released pages and templates of *versions* call for: the
+    columns of each, by ``(document key, language)``."""
+    released = {
+        version.pk: version
+        for version in BuilderVersion.objects.filter(
+            pk__in=[pk for key, pk in versions.items() if _is_page(key)]
+        ).select_related("document")
+    }
+    wanted: dict[tuple[str, str], dict[str, str]] = {}
+    locales = _locales()
+    for key, version_id in versions.items():
+        kind = kind_of_key(key)
+        version = released.get(version_id)
+        if version is None or kind is None:
+            continue
+        source = published.Source.of(version)
+        for locale in locales:
+            title, body = extract(key, source, locale, catalogue)
+            if body.strip():
+                wanted[key, locale] = {
+                    "name": key.partition(":")[2],
+                    "source": kind.value,
+                    "title": title,
+                    "body": body,
+                }
+    return wanted
+
+
+def rebuild(release: BuilderRelease) -> None:
+    """Make ``BuilderPageText`` what the pages and templates of *release*
+    say, and record on it the catalogue they were read with. Only rows that
+    changed are saved, and so indexed again. The caller holds the release
+    lock (``publishing.lock_release_sequence``) in a transaction."""
+    catalogue = storefront.pinned_catalogue(connection.schema_name)
+    wanted = _wanted(release.versions, catalogue)
     existing = {
         (row.document_key, row.language_code): row
         for row in BuilderPageText.objects.all()
     }
-
-    wanted: dict[tuple[str, str], tuple[str, str, str, str]] = {}
-    catalogue_hash = ""
-    if page_keys:
-        by_version_id = {
-            version.pk: version
-            for version in BuilderVersion.objects.filter(
-                pk__in=page_keys.values()
-            ).select_related("document")
-        }
-        catalogue = storefront.pinned_catalogue(connection.schema_name)
-        catalogue_hash = catalogue.hash
-        locales = _locales()
-        for key, version_id in page_keys.items():
-            version = by_version_id.get(version_id)
-            if version is None:
-                continue
-            kind = kind_of_key(key)
-            if kind is None:
-                continue
-            name = key.partition(":")[2]
-            source = published.Source.of(version)
-            for locale in locales:
-                title, body = extract(key, source, locale, catalogue)
-                if not body.strip():
-                    continue
-                wanted[key, locale] = (name, kind.value, title, body)
-
-    stale_pks = [row.pk for key, row in existing.items() if key not in wanted]
-    hash_only_pks: list[int] = []
-
     with collect_reindex():
-        for (doc_key, locale), (
-            name,
-            source_kind,
-            title,
-            body,
-        ) in wanted.items():
-            row = existing.get((doc_key, locale))
-            if row is None:
-                BuilderPageText(
-                    document_key=doc_key,
-                    name=name,
-                    source=source_kind,
-                    language_code=locale,
-                    title=title,
-                    body=body,
-                    catalogue_hash=catalogue_hash,
-                ).save()
-            elif (row.name, row.source, row.title, row.body) != (
-                name,
-                source_kind,
-                title,
-                body,
-            ):
-                row.name = name
-                row.source = source_kind
-                row.title = title
-                row.body = body
-                row.catalogue_hash = catalogue_hash
+        for (key, locale), columns in wanted.items():
+            row = existing.pop((key, locale), None) or BuilderPageText(
+                document_key=key, language_code=locale
+            )
+            changed = {
+                name: value
+                for name, value in columns.items()
+                if getattr(row, name) != value
+            }
+            if changed:
+                for name, value in changed.items():
+                    setattr(row, name, value)
                 row.save()
-            elif row.catalogue_hash != catalogue_hash:
-                hash_only_pks.append(row.pk)
-
-        if stale_pks:
-            BuilderPageText.objects.filter(pk__in=stale_pks).delete()
-
-    if hash_only_pks:
-        BuilderPageText.objects.filter(pk__in=hash_only_pks).update(
-            catalogue_hash=catalogue_hash
-        )
+        BuilderPageText.objects.filter(
+            pk__in=[row.pk for row in existing.values()]
+        ).delete()
+    # Not ``save``, which a release refuses and whose signal purges the store's
+    # pages: what it serves is unchanged.
+    BuilderRelease.objects.filter(pk=release.pk).update(
+        page_text_catalogue_hash=catalogue.hash
+    )
 
 
-def rebuild_if_stale() -> bool:
-    """Rebuild ``BuilderPageText`` for the current store when its rows were
-    not built from the current pinned catalogue.
-
-    Runs under the release lock so it cannot interleave with a publish, and
-    returns ``True`` when a rebuild ran, ``False`` when every row already
-    carries the current catalogue hash (or there are no released pages).
-    """
+def rebuild_current(*, only_stale: bool) -> bool:
+    """Rebuild the page texts of the store's current release, under the
+    release lock, so that no publish interleaves. With *only_stale*, not when
+    they were read with the pinned catalogue. Returns whether it did."""
     with transaction.atomic():
         publishing.lock_release_sequence()
-        catalogue = storefront.pinned_catalogue(connection.schema_name)
-        hashes = set(
-            BuilderPageText.objects.values_list(
-                "catalogue_hash", flat=True
-            ).distinct()
-        )
-        if hashes == {catalogue.hash}:
+        release = releases.current_release()
+        if release is None:
             return False
-        versions = releases.published_versions()
-        if not hashes and not any(
-            kind_of_key(key) in _PAGE_KINDS for key in versions
-        ):
+        pinned = storefront.pinned_catalogue(connection.schema_name)
+        if only_stale and release.page_text_catalogue_hash == pinned.hash:
             return False
-        rebuild(versions)
+        rebuild(release)
         return True

@@ -28,9 +28,9 @@
   document, node path), rebuilt on every release, so the product, category
   and page admins can say where a thing is used.
 - `BuilderPageText`: plain text of each released page or template per served
-  language, carrying the `catalogue_hash` of the pinned catalogue it was
-  extracted with; rebuilt on every release and on deploy when the pinned
-  catalogue hash changes, and indexed in Meilisearch for store brain search
+  language, rebuilt on every release from the pinned catalogue, and on a deploy
+  that pins another one than the release says it was read with
+  (`page_text_catalogue_hash`); indexed in Meilisearch for store brain search
   (`docs/builder/brain.md`).
 
 A person's autosaves never create versions; an AI app's draft saves do, and

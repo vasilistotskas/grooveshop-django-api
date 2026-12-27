@@ -1,11 +1,12 @@
-"""``manage.py prepare_release`` runs the deploy's steps in one process, by
-the rules the PreSync job's shell had: a gate that fails stops the run, any
-other step reports and the run goes on, and no step inherits another's
-database session, schema or language."""
+"""``manage.py prepare_release`` and ``manage.py after_release`` run the
+deploy's steps in one process each (``core.management.release_steps``): a gate
+that fails stops the run, any other step reports and the run goes on, and no
+step inherits another's database session, schema or language."""
 
 from __future__ import annotations
 
 from io import StringIO
+from types import ModuleType
 from typing import Any
 
 import pytest
@@ -15,7 +16,8 @@ from django.core.management.base import CommandError
 from django.db import OperationalError, connection
 from django.utils import translation
 
-from core.management.commands import prepare_release
+from core.management import release_steps
+from core.management.commands import after_release, prepare_release
 from core.management.tenant_mixin import NO_ACTIVE_TENANTS_RETURNCODE
 
 STEPS = [
@@ -63,20 +65,21 @@ class FakeSteps:
 @pytest.fixture
 def steps(monkeypatch) -> FakeSteps:
     fake = FakeSteps()
-    monkeypatch.setattr(prepare_release.management, "call_command", fake)
+    monkeypatch.setattr(release_steps.management, "call_command", fake)
     # The fresh start is tested against the database below.
     monkeypatch.setattr(
-        prepare_release, "_start_as_a_new_process_would", lambda: None
+        release_steps, "_start_as_a_new_process_would", lambda: None
     )
     return fake
 
 
-def run() -> tuple[int, str, str]:
+def run(module: ModuleType = prepare_release) -> tuple[int, str, str]:
     """The command as ``manage.py`` runs it: its exit status and output."""
     out, err = StringIO(), StringIO()
-    command = prepare_release.Command(stdout=out, stderr=err)
+    command = module.Command(stdout=out, stderr=err)
+    name = module.__name__.rpartition(".")[2]
     try:
-        command.run_from_argv(["manage.py", "prepare_release", "--skip-checks"])
+        command.run_from_argv(["manage.py", name, "--skip-checks"])
     except SystemExit as exit_:
         return int(exit_.code or 0), out.getvalue(), err.getvalue()
     return 0, out.getvalue(), err.getvalue()
@@ -149,7 +152,7 @@ def test_the_failed_line_starts_its_own_line(monkeypatch, steps, failing):
             out.write("  Applying notification.0021...")
             raise OSError("lock timeout")
 
-    monkeypatch.setattr(prepare_release.management, "call_command", step)
+    monkeypatch.setattr(release_steps.management, "call_command", step)
     command = prepare_release.Command(stdout=out, stderr=out)
 
     if failing == BACKFILL:
@@ -196,7 +199,9 @@ def test_a_report_step_that_exits_is_said_and_the_run_goes_on(steps):
 
 
 @pytest.mark.parametrize(
-    "step", prepare_release.STEPS, ids=lambda step: step.command
+    "step",
+    [*prepare_release.Command.steps, *after_release.Command.steps],
+    ids=lambda step: step.command,
 )
 def test_each_step_s_command_takes_its_options(step, monkeypatch):
     command = management.load_command_class(
@@ -273,6 +278,55 @@ def test_no_active_tenants_is_not_a_failure(steps, step):
     ) in out.splitlines()
 
 
+RECORD = "record_serving_migrations"
+PAGE_TEXT = "rebuild_page_text"
+
+
+class TestAfterRelease:
+    """The pods already serve: the record that the next deploy is judged by is
+    a gate, and nothing after it can fail the deploy."""
+
+    def test_the_record_comes_first_and_then_the_page_texts(self, steps):
+        code, out, err = run(after_release)
+
+        assert (code, err) == (0, "")
+        assert steps.ran == [
+            (RECORD, {}),
+            (PAGE_TEXT, {"all_tenants": True, "stale": True}),
+        ]
+        assert out.splitlines() == [
+            f"[after] step 0/1: {RECORD} (what the next deploy is judged by)",
+            (
+                f"[after] step 1/1: {PAGE_TEXT} (page texts read with an "
+                "older block list)"
+            ),
+            "[after] all steps complete",
+        ]
+
+    def test_without_its_record_the_deploy_stops(self, steps):
+        steps.failures[RECORD] = OperationalError("lock timeout")
+
+        with pytest.raises(OperationalError, match="lock timeout"):
+            run(after_release)
+
+        assert steps.names == [RECORD]
+
+    @pytest.mark.parametrize(
+        "error",
+        [CommandError("Page text NOT rebuilt: demo"), OSError("no file")],
+    )
+    def test_page_texts_that_fail_do_not_fail_it(self, steps, error):
+        steps.failures[PAGE_TEXT] = error
+
+        code, out, err = run(after_release)
+
+        assert code == 0
+        assert str(error) in err
+        assert f"step 1/1 FAILED: {PAGE_TEXT}. The deploy CONTINUES." in err
+        assert "manage.py rebuild_page_text --all-tenants" in err
+        assert out.splitlines()[-1] == "[after] all steps complete"
+
+
 def _query(sql: str, params: list | None = None) -> Any:
     with connection.cursor() as cursor:
         cursor.execute(sql, params)
@@ -319,7 +373,7 @@ def test_no_step_inherits_another_s_session_schema_or_language(
                 [seen["pid"]],
             )[0]
 
-    monkeypatch.setattr(prepare_release.management, "call_command", step)
+    monkeypatch.setattr(release_steps.management, "call_command", step)
     translation.deactivate()
 
     code, _, _ = run()

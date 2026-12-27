@@ -22,6 +22,7 @@ from order.accounting.credit_allocation.allocation import (
 from order.accounting.credit_documents import create_pending_credits
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
+from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models import Order
 from order.models.credit_allocation import CreditAllocation
@@ -124,6 +125,18 @@ class TestTheRefund:
         create_pending_credits(closed.pk)
         # The close credited it all, and nothing is credited twice.
         assert [c.total.amount for c in credits_of(closed)] == [TOTAL]
+
+    def test_not_by_its_lines(self, closed):
+        """Their credit would be a second one: the refusal names the amount
+        that staff can give instead, as the note told them."""
+        with pytest.raises(PaymentError, match="goodwill refund of an amount"):
+            RefundService.refund_order(
+                Order.objects.get(pk=closed.pk),
+                lines=[(closed.items.get(), 1)],
+                repayment_reference="TRX-1",
+            )
+
+        assert _stands(closed) == (PaymentStatus.CANCELED, True, False)
 
     @pytest.mark.parametrize("closed", [GIFT], indirect=True)
     @pytest.mark.parametrize("amounts", [(None,), ("30.00", "60.00", None)])

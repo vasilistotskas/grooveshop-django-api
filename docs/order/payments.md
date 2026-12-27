@@ -556,7 +556,7 @@ refunds and disputes, the return page and a lost webhook.
 ```text
 1. create_order_from_cart → status=PENDING, payment_status=PENDING
 2. ShippingService.dispatch_create_shipment_task (on_commit) → courier voucher mints
-3. AcsOrderStatus._advance_pending_order_to_processing → status=PROCESSING
+3. shipping.parcel_reports.start_processing → status=PROCESSING
 4. Carrier polls: shipment_state advances → status flips PROCESSING → SHIPPED → DELIVERED
 5. Daily ACS COD reconcile (02:30 Athens, queries yesterday's payouts):
    shipping.parcel_reports.record_collected_cash → payment_status=PENDING → COMPLETED

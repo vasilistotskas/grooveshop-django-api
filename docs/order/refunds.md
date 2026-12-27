@@ -116,7 +116,7 @@ capture the ledger never recorded, which `refund_order` reads from the provider
 once; decided without a provider call, so drawing the button costs nothing),
 whatever the order's status: a return (DELIVERED, COMPLETED, RETURNED), a
 goodwill refund, or a CANCELED order whose automatic refund was declined or
-that was paid after the cancel (the dashboard's "Canceled orders to refund"
+that was paid after the cancel (the dashboard's "Closed orders to refund"
 list is exactly what this action serves). Staff need the order's change permission. It is the
 one **"Return and refund"** dialog (`ReturnOrderForm`, see "Refund by lines"
 below): the lines that came back with their units, whether the shipping goes

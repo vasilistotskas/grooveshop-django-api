@@ -335,7 +335,8 @@ and says which file holds each § number used here.
   `AcsCod.reconcile_cod_payout`). Backfill missed dates with
   `manage.py reconcile_acs_cod --days N [--silent]` (`--silent`
   suppresses customer COMPLETED notifications — mandatory for
-  backfills).
+  backfills). Payouts already here whose cash is on no ledger are booked by
+  `manage.py book_collected_cash` ([§5.6](replaced-parcel.md)).
 - **COD received outside ACS**: the nightly `alert_unremitted_cod_payouts`
   treats a delivered COD parcel as unremitted unless an `AcsCodPayout`
   exists for its voucher (ACS's own statement). When the merchant was

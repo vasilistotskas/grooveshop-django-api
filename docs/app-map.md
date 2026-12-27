@@ -413,7 +413,10 @@ referral rewards `ReferralCode`, `Referral` and `ReferralReward`.
   (`src/shipping/pickup_points.py`), the one lock order for an order and its
   shipment (`src/shipping/locks.py`), the HTTP session and retry rule
   both carrier clients send through (`src/shipping/carrier_http.py`),
-  the purge a carrier credential change queues (`src/shipping/tasks.py`)
+  which parcel an order follows (`src/shipping/followed_parcel.py`) and what a
+  courier's report does to it (`src/shipping/parcel_reports.py`,
+  `docs/order/replaced-parcel.md`), the purge a carrier credential change
+  queues and the order that catches up with its parcel (`src/shipping/tasks.py`)
   and the operational alerts (`src/shipping/alerts.py`). Read
   `docs/order/shipping.md` and `docs/order/shipping-zones.md`.
 - `shipping_acs/`: `AcsShipment`, `AcsPickupList`, `AcsPickupListRun`,

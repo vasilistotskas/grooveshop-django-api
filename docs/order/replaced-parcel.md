@@ -13,12 +13,18 @@ number the order follows instead.
 
 **The rule** (`shipping.parcel_reports`, the one path of both couriers): a
 report on a parcel moves its order only while the order follows that parcel
-(`order_follows`). It does when the order's number is one of the shipment's
+(`shipping.followed_parcel.order_follows`). It does when the order's number is one of the shipment's
 (ACS's children of a multipart voucher included), and when it has none to
 follow: empty, or of a canceled voucher (`order.couriers.parcel_number`).
 Otherwise the report stays on the shipment, and staff read it in a note on the
 order, once for each outcome. **Money is not a report on a parcel**: cash a
 courier collected paid for the order, whichever parcel it came with.
+
+**A is followed to its end**, whatever becomes of the order. ACS's poll leaves
+finished orders alone, except those that follow another parcel: it asks about A
+until A ends, or until ACS has said nothing new of it for
+`RETURNED_PARCEL_WATCH_DAYS` (`watched_replaced_q`,
+`src/shipping_acs/tasks/tracking.py`). BOX NOW's poll never looked at the order.
 
 ### A's reports, while the order follows B
 
@@ -43,15 +49,19 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
   is paid, with a ledger row under A's number, and the note says that B must
   collect nothing. An order that is DELIVERED and now paid is COMPLETED, as any.
 - **Row 9, myDATA.** The return receipt (10.2) is about the movement the receipt
-  declared, which was A's, so it is owed whatever the order follows
+  declared, which was A's, so A's courier alone says whether it is owed. That
+  the order was delivered or returned is said of B
   ([§7.4](fiscal-return-receipts.md)).
+- **Stock.** The order took its goods off the stock once. With A lost, or kept by
+  its customer, and B sent, two units left the store and one was counted: staff
+  take the second off by hand, on the product.
 
 ### A's cash, whatever the order follows
 
 | # | The order when the courier's proof arrives | Payment | Ledger | Staff |
 |---|---|---|---|---|
 | 11 | payment PENDING | COMPLETED | a row | the note above, only when it follows B |
-| 12 | closed unpaid (RETURNED or CANCELED, payment CANCELED) | CANCELED | a row | a note: decide whether it goes back |
+| 12 | closed unpaid (RETURNED or CANCELED, payment CANCELED) | CANCELED | a row | a note, `ops.payment_after_cancel` and the "Closed orders to refund" list until it has gone back |
 | 13 | paid in cash already, by another parcel | as it was | a second row | the overcharge alert ([§7.3](payment-ledger.md)) |
 | 14 | this very collection is recorded already | as it was | nothing new | nothing |
 
@@ -59,7 +69,19 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
   all and refuses B, the order is RETURNED and its payment closed, and ACS pays
   A's cash out days later. Closing took the sale back from the turnover and gave
   a canceled order's coupon back, and money that comes later redoes none of it:
-  the payment stays closed. The ledger holds the money, so it can be refunded.
+  the payment stays closed. From the close on the order is for nothing
+  (`order.closed_unpaid.had_closed_unpaid`), so the money is owed back, like a
+  late online payment. The close credited the whole receipt, so the refund, and
+  a gift card given back with it, owes no credit of its own
+  ([VAT split](fiscal-credit-vat-split.md)).
+- **When the customer kept A, the sale did happen** and needs a new receipt,
+  which the platform does not issue yet. The note tells staff not to refund it.
+  To keep it from coming to this, the question before "Returned" names the
+  parcel its courier delivered.
+- **The booking, the note and the alert are one transaction**
+  (`record_collected_cash`): a collection is booked once, so what follows it
+  could not be made up for.
+- An amount of zero is no money: no row, no note.
 - BOX NOW's proof is the delivery, so it counts also when staff pressed
   "Delivered" before BOX NOW reported it.
 
@@ -71,6 +93,17 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 | 16 | the same | on its way back, expired, missing, lost | RETURNED | PENDING becomes CANCELED |
 | 17 | the same | on its way | SHIPPED, from PENDING or PROCESSING | as it was |
 
+### A's number is written again
+
+| # | The order's number, until now B's, becomes | A, as last reported | Order | Payment |
+|---|---|---|---|---|
+| 20 | A's own, a child voucher of A's, none, or a canceled voucher's | delivered, on its way back, lost, back or on its way | as rows 15 to 17 say | as rows 15 to 17 say |
+
+A courier reports an end once, so nothing more would come to move the order.
+Whoever writes the number queues `catch_up_order_with_its_parcel`, which applies
+A's last report as if it came now (`ShippingCarrierInterface.apply_last_report`).
+Not of a canceled voucher: it says nothing of where the goods are.
+
 ### B's own reports
 
 | # | B | What moves the order |
@@ -81,6 +114,9 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 Every row is a test in `tests/integration/shipping/test_replaced_parcel.py`,
 which names it.
 
+`manage.py book_collected_cash` books the cash that releases before #1481
+dropped: what came after the close (row 12), and BOX NOW's for an order staff
+had marked as delivered (row 5). It lists them; `--apply` books them.
 `manage.py reconcile_acs_order_status` replays ACS's final states through the
 same rule: it lists the parcels an order no longer follows and leaves their
 orders alone.

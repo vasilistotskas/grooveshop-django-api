@@ -71,10 +71,10 @@ CASH_OF_REPLACED_PARCEL = _(
 CASH_AFTER_CLOSE = _(
     "{carrier} collected {amount} with parcel {number}, and the proof came "
     "after the order closed unpaid. The money is recorded and the order stays "
-    "closed, so the amount is owed back: refund it from the order's page. If "
-    "the customer kept the goods, do not refund it: the sale was taken back "
-    "when the order closed, and the new receipt it needs cannot be issued from "
-    "here yet."
+    "closed, so the amount is owed back: refund it from the order's page, as a "
+    "goodwill amount. If the customer kept the goods, do not refund it: the "
+    "sale was taken back when the order closed, and the new receipt it needs "
+    "cannot be issued from here yet."
 )
 
 

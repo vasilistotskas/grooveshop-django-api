@@ -5,7 +5,7 @@ feature: null
 guide: /admin/sales/orders
 el:
   title: Η παραγγελία ακολουθεί το δέμα που στείλατε
-  body: Όταν στέλνετε άλλο δέμα στη θέση ενός που χάθηκε ή γυρίζει, το πρώτο δεν αλλάζει πια την παραγγελία. Μια σημείωση στην παραγγελία λέει τι έγινε με αυτό και αν εισπράχθηκε η αντικαταβολή του. Βρίσκετε την παραγγελία και με τον αριθμό του παλιού voucher της ACS.
+  body: "Όταν στέλνετε άλλο δέμα στη θέση ενός που χάθηκε ή γυρίζει, το πρώτο δεν αλλάζει πια την παραγγελία και μια σημείωση λέει τι έγινε με αυτό. Αντικαταβολή που έρχεται αφού έκλεισε η παραγγελία καταγράφεται: παίρνετε email και την επιστρέφετε από τη σελίδα της."
 en:
   title: The order follows the parcel you sent
-  body: When you send another parcel in place of one that was lost or is coming back, the first one no longer changes the order. A note on the order says what became of it and whether its cash on delivery was collected. You also find the order by the number of its old ACS voucher.
+  body: "When you send another parcel in place of one that was lost or is coming back, the first one no longer changes the order, and a note says what became of it. Cash on delivery that arrives after the order closed is recorded: you get an email and refund it from the order's page."

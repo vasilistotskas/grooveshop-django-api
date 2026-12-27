@@ -197,6 +197,44 @@ class CartItemViewSetTest(TestURLFixerMixin, APITestCase):
         self.assertEqual(response.data["id"], self.cart_item.id)
         self.assertEqual(response.data["quantity"], self.cart_item.quantity)
 
+    def test_only_a_new_product_is_refused_when_full(self):
+        for product in ProductFactory.create_batch(
+            98, num_images=0, num_reviews=0
+        ):
+            CartItemFactory(cart=self.cart, product=product, quantity=1)
+        data = {"product": self.product2.pk, "quantity": 1}
+        for quantity in (1, 2):
+            response = self.client.post(self.list_url, data, format="json")
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
+            self.assertEqual(response.data["quantity"], quantity)
+
+        response = self.client.patch(
+            self.detail_url, {"quantity": 4}, format="json"
+        )
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.cart_item.refresh_from_db()
+        self.assertEqual(self.cart_item.quantity, 4)
+
+        extra = ProductFactory(
+            active=True, stock=5, num_images=0, num_reviews=0
+        )
+        response = self.client.post(
+            self.list_url,
+            {"product": extra.pk},
+            format="json",
+            HTTP_ACCEPT_LANGUAGE="en",
+        )
+        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+        self.assertEqual(
+            response.json(),
+            {
+                "code": "cart_line_limit",
+                "limit": 100,
+                "detail": "Your cart can hold up to 100 different products.",
+            },
+        )
+        self.assertEqual(self.cart.items.count(), 100)
+
     def test_create_cart_item(self):
         new_product = ProductFactory(
             active=True, num_images=0, num_reviews=0, stock=10

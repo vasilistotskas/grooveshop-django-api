@@ -332,9 +332,10 @@ class TranslationsModelViewSet(TranslationsProcessingMixin, ModelViewSet):
     def get_serializer_context(self):
         return {
             **super().get_serializer_context(),
-            "language_code": self.request.query_params.get(
-                "language_code", default_language
-            ),
+            # Only one the caller named. Without it the content is in the
+            # request's language (``RequestLanguageMiddleware``).
+            "language_code": self.request.query_params.get("language_code")
+            or None,
         }
 
     def create(self, request, *args, **kwargs):

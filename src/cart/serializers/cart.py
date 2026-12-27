@@ -42,6 +42,14 @@ class CartWriteSerializer(serializers.ModelSerializer[Cart]):
 
 
 class CartSerializer(serializers.ModelSerializer[Cart]):
+    merge_warning = serializers.SerializerMethodField(
+        help_text=_(
+            "Said once, by the first answer with the cart after another cart "
+            "was added to it (at sign-in, or by a claim) and not all of its "
+            "products fit: the message to show the shopper, in the request's "
+            "language. Null in every other answer, the next one included."
+        ),
+    )
     items = CartItemSerializer(many=True, read_only=True)
     total_price = MoneyField(max_digits=11, decimal_places=2, read_only=True)
     total_discount_value = MoneyField(
@@ -152,6 +160,11 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "merchant opts in)."
         ),
     )
+
+    def get_merge_warning(self, obj: Cart) -> str | None:
+        service = self.context.get("cart_service")
+        # ``is None``: its truth is whether the cart has lines, two queries.
+        return None if service is None else service.take_merge_warning(obj)
 
     @extend_schema_field(OpenApiTypes.STR)
     def get_currency(self, obj: Cart) -> str:
@@ -564,6 +577,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
             "user",
             "uuid",
             "items",
+            "merge_warning",
             "total_price",
             "total_discount_value",
             "total_vat_value",
@@ -635,28 +649,24 @@ class CartItemMutationResponseSerializer(CartItemSerializer):
         fields = (*CartItemSerializer.Meta.fields, "cart")
 
 
-# A reservation exists per cart line, and this endpoint does database
-# work plus one release attempt per id. Unbounded, that is a cheap way
-# for any caller to buy an arbitrarily long request. A hundred is far
-# above any real cart — `gift_card_codes` in this same file has been
-# capped at 3 all along, so the convention was already here.
-MAX_RELEASE_RESERVATION_IDS = 100
-
-
 class ReleaseReservationsRequestSerializer(serializers.Serializer):
     """Serializer for releasing stock reservations."""
 
+    # A reservation exists per cart line, and this endpoint does database
+    # work plus one release attempt per id. Unbounded, that is a cheap way
+    # for any caller to buy an arbitrarily long request, so it takes as many
+    # as a cart can have lines.
     reservation_ids = serializers.ListField(
         child=serializers.IntegerField(),
         required=True,
-        max_length=MAX_RELEASE_RESERVATION_IDS,
+        max_length=settings.CART_MAX_LINES,
         # `format_lazy`, not an f-string inside `_()`: the f-string is
         # resolved before `_()` sees it, so the msgid would carry the
         # actual number and never match the catalogue (INT001, and the
         # same trap `UserAccount.username`'s help_text documents).
         help_text=format_lazy(
             _("List of reservation IDs to release (at most {max})"),
-            max=MAX_RELEASE_RESERVATION_IDS,
+            max=settings.CART_MAX_LINES,
         ),
     )
 
@@ -847,8 +857,29 @@ class CartClaimSerializer(serializers.Serializer):
         help_text=_(
             "Whether this request added products of the link to a cart of "
             "the shopper's that held some already: a product of its own, or "
-            "more of one. False when the stock left no room for more."
+            "more of one. False when neither the stock nor the number of "
+            "different products a cart can hold left room for more; "
+            "``mergeWarning`` of the cart says when products were left out."
         ),
+    )
+
+
+class CartLineLimitErrorSerializer(serializers.Serializer):
+    """The 400 body of adding a new product to a full cart
+    (``cart.limits.CartLineLimit``), alone or with "order again".
+
+    The same actions also refuse with a plain error and a field-error map;
+    the schema hook adds both variants.
+    """
+
+    detail = serializers.CharField(
+        help_text=_("The message to show, in the request's language."),
+    )
+    code = serializers.CharField(
+        help_text=_("Stable error code: ``cart_line_limit``."),
+    )
+    limit = serializers.IntegerField(
+        help_text=_("How many different products a cart can hold."),
     )
 
 

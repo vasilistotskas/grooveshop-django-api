@@ -6,6 +6,7 @@ from typing import Any
 
 from django.db import transaction
 
+from cart.limits import require_new_line
 from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
 from order.checkout.attribution import (
@@ -29,6 +30,8 @@ class OrderReorder:
         `skipped_items` rather than rejecting the whole reorder. The cart
         line (existing quantity plus the reordered one) is capped at
         current stock; a shortfall is reported with reason ``partial``.
+        A cart with no room for one of the order's new products refuses the
+        whole reorder (``CartLineLimit``) and stays as it was.
 
         A reorder that fills an empty cart is the cart's first touch,
         recorded from ``attribution`` (the request's own signals: a
@@ -96,6 +99,10 @@ class OrderReorder:
             if to_add == 0:
                 continue
 
+            # A capacity refusal rolls the whole reorder back, including
+            # any earlier increments, so it is safe to try again.
+            if existing is None:
+                require_new_line(cart)
             if not captured:
                 CartAttributionService.capture(cart, touch)
                 captured = True

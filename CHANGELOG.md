@@ -3,6 +3,14 @@
 
 
 
+## v3.376.0 (2026-12-27)
+
+### Features
+
+* feat(cart): a cart holds up to 100 different products (#1458)
+
+A new product is refused with cart_line_limit once a cart holds CART_MAX_LINES; more of a product already there is always taken, and reading a cart or placing an order never checks it. At sign-in the account's cart keeps its products and takes what fits, and the next cart the shopper sees says what was left out. The suggested products of a promotion are named in the page's language. ([`8794a07`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8794a0754bd9d470127a63a1bcd6b0f01eed7ce3))
+
 ## v3.375.2 (2026-12-26)
 
 ### Bug fixes

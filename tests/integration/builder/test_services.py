@@ -634,6 +634,28 @@ class TestRollback:
         assert BuilderRelease.objects.count() == 3
         assert BuilderDocument.objects.get(key=HOME).published_revision is None
 
+    def test_a_page_the_rollback_leaves_as_it_was_stays_published(
+        self, admin, catalogue, features_on
+    ):
+        """And a page the older release did not have is published no more."""
+        kept, later = "page:sizes", "page:care"
+        save(admin, kept)
+        save(admin, HOME, draft=document(("a", hero("one"))))
+        first = publishing.publish(
+            admin, keys=[kept, HOME], reviewed=reviewed_now(kept, HOME)
+        ).release
+        save(admin, HOME, draft=document(("a", hero("two"))), revision=1)
+        save(admin, later)
+        publishing.publish(
+            admin, keys=[HOME, later], reviewed=reviewed_now(HOME, later)
+        )
+
+        publishing.rollback(admin, release_id=first.pk)
+
+        assert dict(
+            BuilderDocument.objects.values_list("key", "published_revision")
+        ) == {kept: 1, HOME: None, later: None}
+
     def test_rolling_back_to_the_current_release_is_refused(
         self, admin, catalogue, features_on
     ):

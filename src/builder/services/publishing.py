@@ -441,13 +441,21 @@ def rollback(user: Any, *, release_id: int, note: str = "") -> BuilderRelease:
             anchored_versions(_repointed(target.versions)), catalogue
         ):
             raise DocumentInvalid(refused)
+        served = published_versions()
         release = create_release(
             staff_id(user),
             dict(target.versions),
             note=note,
             rolled_back_from=target,
         )
-        BuilderDocument.objects.filter(key__in=target.versions).update(
+        # The store no longer serves these as they are being edited: another
+        # version, or none where the older release had no such page yet.
+        changed = {
+            key
+            for key in served.keys() | target.versions.keys()
+            if served.get(key) != target.versions.get(key)
+        }
+        BuilderDocument.objects.filter(key__in=changed).update(
             published_revision=None
         )
     return release

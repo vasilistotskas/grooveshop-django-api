@@ -162,8 +162,10 @@ shipment:
 - **No voucher at ACS: request again** (a note on how you checked): clears
   the state and queues the mint once.
 - **No voucher needed: close** (a note): for a shipment that is retired
-  (CANCELED) or whose order is canceled or refunded. Adopt and request
-  again refuse those; the shipment stays counted (ACS may hold a billed
+  (CANCELED), or whose order is canceled, refunded or already sent
+  (`shipping.departure.has_left`). Request again refuses all of those, and
+  adopt all but the sent one, whose parcel may have left under the lost
+  voucher; the shipment stays counted (ACS may hold a billed
   voucher) until closed. Nothing is sent to ACS; delete a lost voucher in
   the ACS portal or from "ACS vouchers matching no order", and say so in
   the note.

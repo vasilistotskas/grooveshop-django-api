@@ -15,6 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from order.models.order import Order
 from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
+    OrderAlreadyLeftError,
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
@@ -95,6 +96,17 @@ def create_acs_voucher_for_order(self, order_id: int) -> dict[str, Any]:
             extra={"order_id": order_id},
         )
         return {"status": "not_needed", "order_id": order_id}
+    except OrderAlreadyLeftError as exc:
+        # Not a failure: staff sent the order another way while the request
+        # waited. No retry and no alert, only a note on the order.
+        logger.warning(
+            "ACS voucher not created for order %s: %s",
+            order_id,
+            exc,
+            extra={"order_id": order_id},
+        )
+        shipping_alerts.note_order_already_left(order_id, carrier="ACS")
+        return {"status": "order_left", "order_id": order_id}
     except AcsConfigError as exc:
         # The tenant has no ACS credentials. AcsConfigError is a SIBLING
         # of AcsAPIError, not a subclass, so it matched neither the

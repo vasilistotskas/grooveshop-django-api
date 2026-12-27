@@ -209,3 +209,20 @@ class ShipmentNotNeededError(ShippingError):
             f"Order {order_id} ships nothing: it was canceled or refunded, "
             "or its shipment was retired, so no courier shipment is created."
         )
+
+
+class OrderAlreadyLeftError(ShippingError):
+    """A courier shipment was requested for an order whose parcel left
+    without it (``shipping.departure.has_left``): shipped by hand with
+    another courier, say, while the request waited. Like
+    :class:`ShipmentNotNeededError`, no retry policy matches it and no
+    "creation failed" alert fires; the order gets a note
+    (``shipping.alerts.note_order_already_left``).
+    """
+
+    def __init__(self, order_id: int) -> None:
+        self.order_id = order_id
+        super().__init__(
+            f"Order {order_id} has already left, so no courier shipment is "
+            "requested for it."
+        )

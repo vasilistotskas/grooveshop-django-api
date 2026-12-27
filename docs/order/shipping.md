@@ -45,6 +45,21 @@ Rules both carriers share:
   the shipment recorded CANCELED, as for a canceled order
   ([BOX NOW](shipping-boxnow.md)). No receipt with movement indication is
   issued for such an order (`receipt_issuable`).
+- **No new voucher once the order left.** `shipping.departure.has_left`:
+  the order is SHIPPED or past it (`DISPATCHED_STATUSES`), so its parcel went
+  some other way (shipped by hand with another courier while the request
+  waited, #1423) and a voucher's number would take the place of the one the
+  customer was sent. Both mint choke points raise
+  `shipping.exceptions.OrderAlreadyLeftError`, whichever path asks: the first
+  request, a retry, a held ACS request, the admin buttons (which refuse with
+  the same message). The tasks return `{"status": "order_left"}` with no retry
+  and no alert, and leave a note on the order; the shipment's page says it too
+  ("Voucher request"). Two things are not a new request:
+  - A SHIPPED order whose number is of its own canceled voucher has not left:
+    cancel the voucher, then issue a new one, as before.
+  - A request the courier may have taken already is settled as for any order,
+    and not sent again: ACS's of unknown outcome by staff (adopt or close; not
+    "request again"), BOX NOW's uncertain creation by the sweep.
 - **The receipt follows the voucher, never the other way round.** Every
   path that makes a voucher or parcel live records it with
   `Order.add_tracking_info`, and recording it issues the receipt with

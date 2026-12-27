@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Κανένα voucher για παραγγελία που έφυγε
+  body: Όταν στέλνετε μια παραγγελία με άλλη εταιρεία courier πριν βγει το voucher της ACS ή της BOX NOW, δεν ζητείται πια voucher μετά και ο αριθμός παρακολούθησης μένει αυτός που γράψατε. Η αποστολή και το ιστορικό της παραγγελίας λένε τον λόγο.
+en:
+  title: No voucher for an order that has left
+  body: When you ship an order with another courier before its ACS or BOX NOW voucher is made, no voucher is requested afterwards and the tracking number stays the one you wrote. The shipment and the order's history say why.

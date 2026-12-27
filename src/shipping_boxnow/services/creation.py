@@ -10,7 +10,9 @@ from django.utils import timezone
 
 from emails import sender as email_sender
 from order.models.order import Order
+from shipping.departure import has_left
 from shipping.exceptions import (
+    OrderAlreadyLeftError,
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
@@ -182,97 +184,42 @@ class BoxNowShipmentCreation:
                 )
                 return shipment
 
-            # Before the claim is stamped, so a store that fills the
-            # field in can dispatch again at once instead of waiting
-            # out a claim nobody holds.
-            if missing := common.missing_credentials():
-                raise BoxNowConfigError(
-                    "Missing required Tenant BoxNow fields: "
-                    + ", ".join(missing)
-                )
-
             metadata = shipment.metadata or {}
             age = BoxNowMintClaims._claim_age(metadata)
-            if age is not None:
-                if age < BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS:
-                    # Another worker is mid-flight. Surface as retryable
-                    # so Celery backs off and re-checks. ``status_code=
-                    # 409`` matches the semantic ("conflict — work already
-                    # in progress"); nothing inspects it for routing.
-                    raise BoxNowBusyError(
-                        409,
-                        message=(
-                            f"BoxNow mint already in flight for order "
-                            f"{order.id} (started {age:.1f}s ago) — "
-                            "deferring to that worker."
-                        ),
-                    )
-                # TTL expired but no parcel was saved. A prior worker
-                # likely crashed AFTER BoxNow created the parcel but
-                # BEFORE Phase 3 saved. BoxNow then answers this mint
-                # with P410 and the parcel is taken over
-                # (``_take_over_existing_parcel``).
-                logger.warning(
-                    "create_shipment_for_order: stale mint_started_at "
-                    "for order=%s (age=%.1fs > TTL=%ds) without a "
-                    "parcel — re-minting; a parcel the earlier attempt "
-                    "created answers P410 and is taken over.",
-                    order.id,
-                    age,
-                    BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS,
-                    extra={
-                        "order_id": order.id,
-                        "shipment_pk": shipment.pk,
-                        "carrier": "boxnow",
-                        "phase": "phase1_stale_claim",
-                        "claim_age_seconds": age,
-                    },
-                )
-
-            claimed = {
-                **metadata,
-                "mint_started_at": timezone.now().isoformat(),
-            }
-            last_error = metadata.get("last_error")
-            if isinstance(last_error, dict) and "staff_alerted" in last_error:
-                # A new attempt: if it fails too, staff hear about that
-                # failure, from the task or the sweep.
-                claimed["last_error"] = {
-                    key: value
-                    for key, value in last_error.items()
-                    if key != "staff_alerted"
-                }
-            shipment.metadata = claimed
-            update_fields = ["metadata", "updated_at"]
-
-            # COD collects the customer's ACTUAL payable at the locker,
-            # which is ``amount_due`` (order total minus any redeemed
-            # loyalty discount) — NOT ``total_price`` (pre-discount).
-            # Using total_price overcharged every discounted COD order by
-            # the discount and disagreed with ``invoiceValue`` below
-            # (also amount_due). Mirrors the ACS COD sync
-            # (src/shipping_acs/services/minting.py) including the ``> 0`` guard
-            # that keeps the amount inside BoxNow's valid (0, 5000) range.
-            # Filled here (not at row creation) because amount_due is
-            # only persisted after the create_shipment_row hook fires.
-            # Idempotent: re-runs see the existing non-zero amount and
-            # skip the recompute.
-            amount_due = getattr(order, "amount_due", None)
             if (
-                shipment.payment_mode == BoxNowPaymentMode.COD
-                and shipment.amount_to_be_collected.amount == 0
-                and amount_due
-                and amount_due.amount > 0
+                age is not None
+                and age < BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS
             ):
-                shipment.amount_to_be_collected = amount_due
-                update_fields.extend(
-                    [
-                        "amount_to_be_collected",
-                        "amount_to_be_collected_currency",
-                    ]
+                # Another worker is mid-flight. Surface as retryable
+                # so Celery backs off and re-checks. ``status_code=
+                # 409`` matches the semantic ("conflict — work already
+                # in progress"); nothing inspects it for routing.
+                raise BoxNowBusyError(
+                    409,
+                    message=(
+                        f"BoxNow mint already in flight for order "
+                        f"{order.id} (started {age:.1f}s ago) — "
+                        "deferring to that worker."
+                    ),
                 )
 
-            shipment.save(update_fields=update_fields)
+            # Never ask for a parcel once the order left without one: its
+            # number would take the place of the parcel's that was sent.
+            # An earlier request BoxNow may have taken is not asked again
+            # either: the sweep settles it (``BoxNowUncertainCreation``),
+            # and one whose worker stopped is handed to it here.
+            left = has_left(order)
+            if not left:
+                cls._claim(shipment, stale_claim_age=age)
+            elif age is not None:
+                shipment.metadata = {
+                    **metadata,
+                    "mint_started_at": None,
+                    "creation_uncertain_at": timezone.now().isoformat(),
+                }
+                shipment.save(update_fields=["metadata", "updated_at"])
+        if left:
+            raise OrderAlreadyLeftError(order.id)
 
         # ---- Phase 2: API call (no transaction, no lock) -----------------
         bn_creds = tenant_credentials.box_now_credentials()
@@ -473,6 +420,91 @@ class BoxNowShipmentCreation:
             },
         )
         return shipment
+
+    @staticmethod
+    def _claim(
+        shipment: BoxNowShipment, *, stale_claim_age: float | None
+    ) -> None:
+        """Take the creation of *shipment*, a row the caller holds locked with
+        its order. *stale_claim_age* is of a claim past its time that this one
+        replaces."""
+        order = shipment.order
+        # Before the claim is stamped, so a store that fills the
+        # field in can dispatch again at once instead of waiting
+        # out a claim nobody holds.
+        if missing := common.missing_credentials():
+            raise BoxNowConfigError(
+                "Missing required Tenant BoxNow fields: " + ", ".join(missing)
+            )
+
+        if stale_claim_age is not None:
+            # TTL expired but no parcel was saved. A prior worker
+            # likely crashed AFTER BoxNow created the parcel but
+            # BEFORE Phase 3 saved. BoxNow then answers this mint
+            # with P410 and the parcel is taken over
+            # (``_take_over_existing_parcel``).
+            logger.warning(
+                "create_shipment_for_order: stale mint_started_at "
+                "for order=%s (age=%.1fs > TTL=%ds) without a "
+                "parcel — re-minting; a parcel the earlier attempt "
+                "created answers P410 and is taken over.",
+                order.id,
+                stale_claim_age,
+                BoxNowMintClaims._MINT_CLAIM_TTL_SECONDS,
+                extra={
+                    "order_id": order.id,
+                    "shipment_pk": shipment.pk,
+                    "carrier": "boxnow",
+                    "phase": "phase1_stale_claim",
+                    "claim_age_seconds": stale_claim_age,
+                },
+            )
+
+        metadata = shipment.metadata or {}
+        claimed = {
+            **metadata,
+            "mint_started_at": timezone.now().isoformat(),
+        }
+        last_error = metadata.get("last_error")
+        if isinstance(last_error, dict) and "staff_alerted" in last_error:
+            # A new attempt: if it fails too, staff hear about that
+            # failure, from the task or the sweep.
+            claimed["last_error"] = {
+                key: value
+                for key, value in last_error.items()
+                if key != "staff_alerted"
+            }
+        shipment.metadata = claimed
+        update_fields = ["metadata", "updated_at"]
+
+        # COD collects the customer's ACTUAL payable at the locker,
+        # which is ``amount_due`` (order total minus any redeemed
+        # loyalty discount) — NOT ``total_price`` (pre-discount).
+        # Using total_price overcharged every discounted COD order by
+        # the discount and disagreed with ``invoiceValue`` below
+        # (also amount_due). Mirrors the ACS COD sync
+        # (src/shipping_acs/services/minting.py) including the ``> 0`` guard
+        # that keeps the amount inside BoxNow's valid (0, 5000) range.
+        # Filled here (not at row creation) because amount_due is
+        # only persisted after the create_shipment_row hook fires.
+        # Idempotent: re-runs see the existing non-zero amount and
+        # skip the recompute.
+        amount_due = getattr(order, "amount_due", None)
+        if (
+            shipment.payment_mode == BoxNowPaymentMode.COD
+            and shipment.amount_to_be_collected.amount == 0
+            and amount_due
+            and amount_due.amount > 0
+        ):
+            shipment.amount_to_be_collected = amount_due
+            update_fields.extend(
+                [
+                    "amount_to_be_collected",
+                    "amount_to_be_collected_currency",
+                ]
+            )
+
+        shipment.save(update_fields=update_fields)
 
     @classmethod
     def _persist_parcel(

@@ -1,5 +1,5 @@
 import logging
-from typing import ClassVar
+from typing import Any, ClassVar
 
 from django.conf import settings
 from drf_spectacular.utils import extend_schema_field
@@ -10,7 +10,7 @@ from ga4_mp.figures import PurchaseFigures, purchase_figures
 from loyalty.services import LoyaltyService
 from order.accounting.invoicing import specimen_available
 from order.checkout.discounts import DiscountSnapshotMismatch
-from order.couriers import tracking_url
+from order.couriers import parcel_number, tracking_url
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from order.payments.payment_hold import (
@@ -665,19 +665,26 @@ class OrderDetailSerializer(OrderSerializer):
         }
     )
     def get_tracking_details(self, obj) -> dict | None:
+        number = parcel_number(obj)
         return {
-            "tracking_number": obj.tracking_number,
+            "tracking_number": number,
             "shipping_carrier": obj.shipping_carrier,
-            "has_tracking": bool(obj.tracking_number),
+            "has_tracking": bool(number),
             "estimated_delivery": (
                 obj.estimated_delivery.isoformat()
                 if obj.estimated_delivery
                 else None
             ),
-            "tracking_url": tracking_url(
-                obj.shipping_carrier, obj.tracking_number
-            ),
+            "tracking_url": tracking_url(obj.shipping_carrier, number),
         }
+
+    def to_representation(self, instance: Order) -> dict[str, Any]:
+        data = super().to_representation(instance)
+        if "tracking_number" in data:
+            data["tracking_number"] = data["tracking_details"][
+                "tracking_number"
+            ]
+        return data
 
     class Meta(OrderSerializer.Meta):
         fields = (

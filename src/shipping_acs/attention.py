@@ -16,6 +16,7 @@ from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 
 from order.managers.order import awaiting_online_payment_q, ships_nothing_q
+from shipping.departure import shipped_or_past_it_q
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import (
@@ -55,7 +56,8 @@ def stale_shipment_q(
       order is an online one still waiting for its payment: its voucher is
       dispatched by the payment webhook, and the mint refuses it until then
       (``ShipmentAwaitingPaymentError``). Reporting it would invite staff
-      to issue a voucher for unpaid goods.
+      to issue a voucher for unpaid goods. Nor when the order was sent
+      without one: none is requested then (``shipping.departure``).
     """
     now = now or timezone.now()
     cutoff = now - timedelta(
@@ -85,6 +87,7 @@ def stale_shipment_q(
             created_at__lt=now - STRANDED_MINT_AFTER,
         )
         & ~awaiting_online_payment_q("order__")
+        & ~shipped_or_past_it_q("order__")
         & ~voucher_request_unknown_q()
     )
     return stale_tracking | stranded_mint

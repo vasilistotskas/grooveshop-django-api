@@ -22,6 +22,11 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.responses import hx_redirect
 from order.models.order import Order
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
+from shipping.departure import (
+    NO_VOUCHER_AFTER_LEAVING,
+    has_left,
+    voucher_notice,
+)
 from shipping_acs import voucher_hold
 from shipping_acs.admin.filters import LabelPrintedFilter, NeedsAttentionFilter
 from shipping_acs.admin.forms import (
@@ -64,6 +69,14 @@ def voucher_check_message(shipment: AcsShipment) -> str:
             "ACS without an answer, and the order no longer needs a voucher. "
             "If ACS holds one, delete it there, then use “No voucher needed: "
             "close” on the shipment."
+        )
+    elif has_left(shipment.order):
+        message = _(
+            "The last voucher request for order #%(order)s may have reached "
+            "ACS without an answer, and the order has already shipped. If its "
+            "parcel left under a voucher that ACS holds, use “Adopt ACS "
+            "voucher” on the shipment. If not, delete the voucher at ACS and "
+            "use “No voucher needed: close”."
         )
     else:
         message = _(
@@ -227,6 +240,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
     autocomplete_fields = ("order",)
     readonly_fields = (
         "voucher_no",
+        "voucher_request",
         "voucher_request_unknown_at",
         "voucher_request_held_at",
         "shipment_state",
@@ -256,6 +270,7 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                 "fields": (
                     "order",
                     "voucher_no",
+                    "voucher_request",
                     "voucher_request_unknown_at",
                     "voucher_request_held_at",
                     "shipment_state",
@@ -484,6 +499,10 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             % {"count": retired},
             messages.WARNING,
         )
+
+    @admin.display(description=_("Voucher request"))
+    def voucher_request(self, obj):
+        return voucher_notice(obj) if obj.pk else "-"
 
     @admin.display(description=_("Timeline"))
     def diagnostics_timeline(self, obj: AcsShipment) -> str:
@@ -829,8 +848,9 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             title=_("Close the voucher check"),
             description=_(
                 "Use it when the order no longer needs a voucher (the order "
-                "or its shipment is canceled). Nothing is sent to ACS. If "
-                "ACS holds the lost voucher, delete it there and say so."
+                "or its shipment is canceled, or the order was sent another "
+                "way). Nothing is sent to ACS. If ACS holds the lost voucher, "
+                "delete it there and say so."
             ),
             form_class=RequestVoucherAgainForm,
         ),
@@ -905,6 +925,10 @@ class AcsShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         # in a Celery task whose refusal never reaches this page.
         if voucher_request_unknown(shipment):
             messages.error(request, voucher_check_message(shipment))
+            return back_to_changelist(self)
+        # As it does an order that left (``OrderAlreadyLeftError``).
+        if has_left(shipment.order):
+            messages.error(request, str(NO_VOUCHER_AFTER_LEAVING))
             return back_to_changelist(self)
 
         # A CANCELED shipment keeps its (now-deleted) voucher_no, which

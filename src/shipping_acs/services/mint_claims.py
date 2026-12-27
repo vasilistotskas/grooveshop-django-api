@@ -13,10 +13,11 @@ from emails import send
 from order.models.history import OrderHistory
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
+from shipping.departure import NO_VOUCHER_AFTER_LEAVING, has_left
 from shipping.locks import lock_with_order
 from shipping_acs import client as acs_client
 from shipping_acs import voucher_hold
-from shipping_acs.attention import needs_no_voucher
+from shipping_acs.attention import needs_no_voucher, voucher_request_unknown
 from shipping_acs.emails import VoucherRequestUnknown
 from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.exceptions import (
@@ -54,6 +55,15 @@ class AcsMintClaims:
     # still recovers a crashed worker within one Celery task-timeout
     # window while giving healthy slow mints enough budget.
     _MINT_CLAIM_TTL_SECONDS = 300
+
+    @staticmethod
+    def request_is_open(shipment: AcsShipment) -> bool:
+        """Whether a voucher request of *shipment* may have reached ACS and is
+        not settled: its claim is out, or its outcome is unknown."""
+        return (
+            voucher_request_unknown(shipment)
+            or (shipment.metadata or {}).get("mint_started_at") is not None
+        )
 
     @staticmethod
     def _request_id(shipment: AcsShipment, claim: str | None) -> str:
@@ -475,7 +485,8 @@ class AcsMintClaims:
     ) -> None:
         """Refuse unless the shipment's voucher request has an unknown
         outcome and the order needs a voucher (adopt, request again) or
-        no longer needs one (close); the order is ``shipment.order``."""
+        no longer needs one (close); the order is ``shipment.order``. One that
+        already left can still have the lost voucher, and can be closed."""
 
         if shipment.voucher_no or shipment.voucher_request_unknown_at is None:
             raise AcsVoucherResolutionError(
@@ -493,7 +504,11 @@ class AcsMintClaims:
                 )
                 % {"order": shipment.order_id}
             )
-        if not order_needs_a_voucher and not needs_no_voucher(shipment):
+        if (
+            not order_needs_a_voucher
+            and not needs_no_voucher(shipment)
+            and not has_left(shipment.order)
+        ):
             raise AcsVoucherResolutionError(
                 gettext(
                     "Order #%(order)s still needs its voucher: adopt the one "
@@ -570,6 +585,8 @@ class AcsMintClaims:
             cls._require_voucher_request_unknown(
                 fresh, order_needs_a_voucher=True
             )
+            if has_left(fresh.order):
+                raise AcsVoucherResolutionError(str(NO_VOUCHER_AFTER_LEAVING))
             cls._forget_voucher_request_unknown(fresh)
             # The staff note goes on the order note only: the history
             # column is short and the staging anonymiser keeps its text
@@ -599,7 +616,7 @@ class AcsMintClaims:
     ) -> None:
         """End a voucher request of unknown outcome for an order that no
         longer needs a voucher (the shipment retired, the order canceled
-        or refunded), without minting anything.
+        or refunded, or already sent), without minting anything.
 
         ACS may still hold the lost voucher, so the note says what staff
         did about it (deleted in the ACS portal, found nothing, ...); it

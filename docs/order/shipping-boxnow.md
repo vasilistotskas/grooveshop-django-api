@@ -236,6 +236,10 @@ and says which file holds each § number used here.
   cancelled at BoxNow. It locks the order row first
   (`shipping.locks.lock_with_order`), so an order cancel still in its
   transaction is waited for and then seen.
+- **An order that left gets no new parcel** (`shipping.departure.has_left`,
+  [§5](shipping.md)). An earlier creation of uncertain outcome is not sent
+  again for it either: the sweep below settles it, and a claim whose worker
+  stopped is handed to the sweep with the same stamp.
 - **A sweep settles creations that stayed uncertain.** The
   creation task's retries back off for about 30 seconds, far inside
   `BOXNOW_CREATION_SETTLE_SECONDS`, and the tracking poll only reads

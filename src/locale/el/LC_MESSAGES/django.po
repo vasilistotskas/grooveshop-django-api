@@ -21109,6 +21109,10 @@ msgid "The last digit of this GTIN does not match the others."
 msgstr "Το τελευταίο ψηφίο αυτού του GTIN δεν ταιριάζει με τα υπόλοιπα."
 
 #, python-format
+msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order has already shipped. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
+msgstr "Το τελευταίο αίτημα voucher για την παραγγελία #%(order)s μπορεί να έφτασε στην ACS χωρίς απάντηση, και η παραγγελία έχει ήδη αποσταλεί. Αν το δέμα της έφυγε με voucher που έχει η ACS, χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» στην αποστολή. Αν όχι, διαγράψτε το voucher στην ACS και χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»."
+
+#, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order no longer needs a voucher. If ACS holds one, delete it there, then use “No voucher needed: close” on the shipment."
 msgstr "Το τελευταίο αίτημα voucher για την παραγγελία #%(order)s μπορεί να έφτασε στην ACS χωρίς απάντηση, και η παραγγελία δεν χρειάζεται πλέον voucher. Αν η ACS έχει voucher, διαγράψτε το εκεί και έπειτα χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο» στην αποστολή."
 
@@ -21390,6 +21394,9 @@ msgstr "Η παραγγελία έχει voucher courier, οπότε η παρά
 
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "Η παραγγελία έχει δήλωση υπαναχώρησης που μπορεί να αφορά αυτό. Επιλέξτε τη όταν αυτά τα τεμάχια είναι εκείνα που ζήτησε, ώστε να μη μετρηθούν δύο φορές· αλλιώς επιλέξτε ότι δεν αφορά δήλωση."
+
+msgid "The order has already shipped, so no new voucher is requested for it. If the courier holds one that is not used, cancel it there. If the parcel has not left, make its voucher at the courier and write the number on the order."
+msgstr "Η παραγγελία έχει ήδη αποσταλεί, οπότε δεν ζητείται νέο voucher για αυτήν. Αν η μεταφορική έχει κάποιο που δεν χρησιμοποιείται, ακυρώστε το εκεί. Αν το δέμα δεν έχει φύγει, εκδώστε το voucher του στη μεταφορική και γράψτε τον αριθμό στην παραγγελία."
 
 #, python-format
 msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
@@ -24082,8 +24089,8 @@ msgstr "Βάλτε διεύθυνση στο ίδιο domain με το Email α�
 msgid "Use another account"
 msgstr "Χρήση άλλου λογαριασμού"
 
-msgid "Use it when the order no longer needs a voucher (the order or its shipment is canceled). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
-msgstr "Χρησιμοποιήστε το όταν η παραγγελία δεν χρειάζεται πλέον voucher (η παραγγελία ή η αποστολή της έχει ακυρωθεί). Τίποτα δεν στέλνεται στην ACS. Αν η ACS έχει το χαμένο voucher, διαγράψτε το εκεί και σημειώστε το."
+msgid "Use it when the order no longer needs a voucher (the order or its shipment is canceled, or the order was sent another way). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
+msgstr "Χρησιμοποιήστε το όταν η παραγγελία δεν χρειάζεται πλέον voucher (η παραγγελία ή η αποστολή της έχει ακυρωθεί, ή η παραγγελία στάλθηκε με άλλον τρόπο). Τίποτα δεν στέλνεται στην ACS. Αν η ACS έχει το χαμένο voucher, διαγράψτε το εκεί και σημειώστε το."
 
 msgid "Use it when you know ACS answers again and do not want to wait. One held voucher request is sent first; the others follow only after ACS answers it. If that answer is lost too, that one order has to be checked at the ACS portal and the rest keep waiting."
 msgstr "Χρησιμοποιήστε το όταν γνωρίζετε ότι η ACS απαντά ξανά και δεν θέλετε να περιμένετε. Στέλνεται πρώτα ένα αίτημα voucher από όσα είναι σε αναμονή· τα υπόλοιπα ακολουθούν μόνο αφού η ACS το απαντήσει. Αν χαθεί και αυτή η απάντηση, η συγκεκριμένη παραγγελία πρέπει να ελεγχθεί στην πύλη της ACS και τα υπόλοιπα παραμένουν σε αναμονή."
@@ -24608,6 +24615,9 @@ msgstr "Στάλθηκε η εργασία δημιουργίας voucher."
 
 msgid "Voucher number"
 msgstr "Αριθμός voucher"
+
+msgid "Voucher request"
+msgstr "Αίτημα voucher"
 
 msgid "Voucher request held since"
 msgstr "Αίτημα voucher σε αναμονή από"
@@ -27001,6 +27011,10 @@ msgstr "χωρίς voucher"
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"
 msgstr "{carrier}: η δημιουργία αποστολής απέτυχε: {error}. {remedy}"
+
+#, python-brace-format
+msgid "{carrier} was not asked for a voucher. {why}"
+msgstr "Δεν ζητήθηκε voucher από την {carrier}. {why}"
 
 msgid "{column: value} of the row as it was before the run."
 msgstr "{στήλη: τιμή} της γραμμής όπως ήταν πριν από την εκτέλεση."

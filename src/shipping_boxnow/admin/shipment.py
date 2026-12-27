@@ -19,6 +19,11 @@ from admin.displays import SHIPMENT_STATE_VARIANT, change_link, choice_label
 from admin.responses import hx_redirect
 from order.models.order import Order
 from shipping.admin_locks import DestinationLockedForm, OrderRowLockedAdmin
+from shipping.departure import (
+    NO_VOUCHER_AFTER_LEAVING,
+    has_left,
+    voucher_notice,
+)
 from shipping.locks import lock_with_order
 from shipping.services import ShippingService
 from shipping_boxnow import tasks as boxnow_tasks
@@ -69,6 +74,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
         "uuid",
         "delivery_request_id",
         "parcel_id",
+        "voucher_request",
         # parcel_state is carrier-managed via the webhook state machine
         # (which also syncs Order status + writes history). Editing it
         # directly in admin would desync those, so it is read-only here —
@@ -89,6 +95,7 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
                     "uuid",
                     "delivery_request_id",
                     "parcel_id",
+                    "voucher_request",
                     "label_url",
                 ),
                 "classes": ("tab",),
@@ -162,6 +169,10 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
     )
 
     # ── List display helpers ────────────────────────────────────────
+
+    @admin.display(description=_("Voucher request"))
+    def voucher_request(self, obj):
+        return voucher_notice(obj) if obj.pk else "-"
 
     @admin.display(description=_("Voucher"))
     def parcel_id_display(self, obj):
@@ -466,6 +477,10 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             return
 
         order = shipment.order
+        # So does an order that left (``OrderAlreadyLeftError``).
+        if has_left(order):
+            messages.error(request, str(NO_VOUCHER_AFTER_LEAVING))
+            return
         # The service refuses an unpaid online order
         # (``ShipmentAwaitingPaymentError``), but inside a Celery task
         # whose refusal never reaches this page — so say it here. An order

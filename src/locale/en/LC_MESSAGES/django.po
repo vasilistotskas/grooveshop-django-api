@@ -21104,6 +21104,10 @@ msgid "The last digit of this GTIN does not match the others."
 msgstr "The last digit of this GTIN does not match the others."
 
 #, python-format
+msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order has already shipped. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
+msgstr "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order has already shipped. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
+
+#, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order no longer needs a voucher. If ACS holds one, delete it there, then use “No voucher needed: close” on the shipment."
 msgstr "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order no longer needs a voucher. If ACS holds one, delete it there, then use “No voucher needed: close” on the shipment."
 
@@ -21385,6 +21389,9 @@ msgstr "The order has a courier voucher, so its delivery can't change: the addre
 
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
+
+msgid "The order has already shipped, so no new voucher is requested for it. If the courier holds one that is not used, cancel it there. If the parcel has not left, make its voucher at the courier and write the number on the order."
+msgstr "The order has already shipped, so no new voucher is requested for it. If the courier holds one that is not used, cancel it there. If the parcel has not left, make its voucher at the courier and write the number on the order."
 
 #, python-format
 msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
@@ -24077,8 +24084,8 @@ msgstr "Use an address on the same domain as From Email."
 msgid "Use another account"
 msgstr "Use another account"
 
-msgid "Use it when the order no longer needs a voucher (the order or its shipment is canceled). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
-msgstr "Use it when the order no longer needs a voucher (the order or its shipment is canceled). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
+msgid "Use it when the order no longer needs a voucher (the order or its shipment is canceled, or the order was sent another way). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
+msgstr "Use it when the order no longer needs a voucher (the order or its shipment is canceled, or the order was sent another way). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
 
 msgid "Use it when you know ACS answers again and do not want to wait. One held voucher request is sent first; the others follow only after ACS answers it. If that answer is lost too, that one order has to be checked at the ACS portal and the rest keep waiting."
 msgstr "Use it when you know ACS answers again and do not want to wait. One held voucher request is sent first; the others follow only after ACS answers it. If that answer is lost too, that one order has to be checked at the ACS portal and the rest keep waiting."
@@ -24603,6 +24610,9 @@ msgstr "Voucher creation task dispatched."
 
 msgid "Voucher number"
 msgstr "Voucher number"
+
+msgid "Voucher request"
+msgstr "Voucher request"
 
 msgid "Voucher request held since"
 msgstr "Voucher request held since"
@@ -26996,6 +27006,10 @@ msgstr "without voucher"
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"
 msgstr "{carrier} shipment creation failed: {error}. {remedy}"
+
+#, python-brace-format
+msgid "{carrier} was not asked for a voucher. {why}"
+msgstr "{carrier} was not asked for a voucher. {why}"
 
 msgid "{column: value} of the row as it was before the run."
 msgstr "{column: value} of the row as it was before the run."

@@ -30,6 +30,7 @@ from order.models.order import Order
 from order.storefront_links import account_order_path
 from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
+    OrderAlreadyLeftError,
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
 )
@@ -159,6 +160,17 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             extra={"order_id": order_id},
         )
         return {"status": "not_needed", "order_id": order_id}
+    except OrderAlreadyLeftError as exc:
+        # Not a failure: staff sent the order another way while the request
+        # waited. No retry and no alert, only a note on the order.
+        logger.warning(
+            "BoxNow shipment not created for order %s: %s",
+            order_id,
+            exc,
+            extra={"order_id": order_id},
+        )
+        shipping_alerts.note_order_already_left(order_id, carrier="BoxNow")
+        return {"status": "order_left", "order_id": order_id}
     except BoxNowConfigError as exc:
         # The tenant has no BoxNow credentials. BoxNowConfigError is a
         # SIBLING of BoxNowAPIError, not a subclass, so it matched

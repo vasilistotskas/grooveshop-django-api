@@ -508,9 +508,9 @@ accepting Cyprus orders at the Greek flat rate.
 3. Decorate the adapter with `@register_provider` and import it in the app's
    `AppConfig.ready()`.
 4. Add `ShippingProvider` row in DB (admin or migration).
-5. If your carrier emits state events, map them to a `ParcelOutcome`, hand
-   `ORDER_STATUS_OF_OUTCOME` of it to `shipping.parcel_reports.move_order`, and
-   collected cash to `record_collected_cash` ([§5.6](replaced-parcel.md)).
+5. Map its state events to a `ParcelOutcome` and hand the
+   `ORDER_STATUS_OF_OUTCOME` to `shipping.parcel_reports.move_order`, collected
+   cash to `record_collected_cash` ([§5.6](replaced-parcel.md)).
    If a canceled shipment leaves the order open (BoxNow), override
    `canceled_shipment_q` so the order shows under follow-up
    ([§2.3](state-machines.md)).

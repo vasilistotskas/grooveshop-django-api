@@ -16,7 +16,10 @@ from extra_settings.models import Setting
 
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
+from product.models.category import ProductCategory
 from product.models.product import Product
+from product.pricing import service
+from product.pricing.service import sync_product_prices
 from product.tasks import reevaluate_price_episodes
 from promotion import offer_sync
 from promotion.engine.evaluation import PromotionEngine
@@ -26,7 +29,10 @@ from promotion.factories.promotion import (
     PromotionFactory,
 )
 from promotion.models import OfferPeriod, Promotion
-from promotion.offer_periods import record_offer_periods
+from promotion.offer_periods import (
+    forget_unread_periods,
+    record_offer_periods,
+)
 from promotion.tasks import reindex_offer_products_task
 from vat.models import Vat
 
@@ -140,6 +146,13 @@ def clock(switch):
 def shop(clock, db):
     clock.opens()
     return clock
+
+
+@pytest.fixture
+def all_kept():
+    """The rows a run would forget as it ends, to look at."""
+    with patch.object(offer_sync, "forget_unread_periods"):
+        yield
 
 
 def _withdraws(promotion: Promotion) -> None:
@@ -359,7 +372,197 @@ class TestWhatTheProductWasThen:
 
         assert shop.offered() == []
 
+    def test_left_out_until_its_category_was_deleted(self, shop):
+        shop.code(20)
+        promotion = Promotion.objects.get()
+        promotion.excluded_categories.set([shop.category])
+        OfferPeriod.objects.filter(valid_to__isnull=False).delete()
+        deleted = shop.passes(minutes=3)
+        ProductCategory.objects.get(pk=shop.category.pk).delete()
+        shop.passes(seconds=15)
 
+        shop.run()
+
+        [(price, began, ended)] = shop.offered()
+        assert (price, ended) == ("9.92", None)
+        assert began >= deleted
+
+
+class TestARecordedMomentIsNotWorkedOutAgain:
+    """The record of the present comes from the live promotions; what is kept
+    of them can be a moment behind."""
+
+    def _not_noted(self):
+        return patch.object(offer_sync, "record_offer_periods")
+
+    def test_recorded_between_the_commit_and_the_note(self, shop):
+        began = shop.now
+        with self._not_noted():
+            shop.percent(10)
+        sync_product_prices([shop.pk])
+        shop.now += timedelta(milliseconds=5)
+        record_offer_periods()
+        shop.passes(seconds=15)
+
+        shop.run()
+        shop.nightly()
+
+        assert shop.shown()[1:] == [("11.16", began, None)]
+        assert shop.product.prior_price == Decimal("12.40")
+
+    def test_an_offer_that_commits_while_a_batch_reads(self, shop):
+        """The batch records a new price of the product, from the moment
+        before it read the promotions. So the offer is noted after what is
+        recorded, and the next run finds it."""
+        load = service.load_price_promotions
+        Product.objects.filter(pk=shop.pk).update(price=Decimal("20.00"))
+        read = shop.now
+
+        def commits_meanwhile():
+            shop.now += timedelta(milliseconds=5)
+            live = load()
+            code = shop.code(20)
+            shop.now += timedelta(milliseconds=5)
+            _withdraws(code)
+            return live
+
+        with patch.object(service, "load_price_promotions", commits_meanwhile):
+            sync_product_prices([shop.pk])
+        shop.passes(seconds=15)
+
+        shop.run()
+
+        assert shop.shown()[1:] == [("24.80", read, None)]
+        assert shop.offered() == [
+            (
+                "19.84",
+                read + timedelta(milliseconds=5),
+                read + timedelta(milliseconds=10),
+            )
+        ]
+
+    def test_the_rate_changed_and_then_an_offer_began(self, shop):
+        with patch("product.tasks.sync_price_records.apply_async"):
+            Vat.objects.filter(value=Decimal(13)).delete()
+            shop.vat.value = Decimal(13)
+            shop.passes(seconds=5)
+            changed = shop.now
+            shop.vat.save()
+        began = shop.passes(seconds=5)
+        shop.code(20)
+        shop.passes(seconds=5)
+
+        shop.run()
+
+        assert shop.shown()[1:] == [("11.30", changed, None)]
+        assert shop.offered() == [("9.04", began, None)]
+
+
+class TestWhenItIsNoted:
+    def test_a_category_made_under_a_covered_one(self, shop):
+        promotion = shop.code(20, target_scope=TargetScope.CATEGORIES)
+        promotion.categories.set([shop.category])
+
+        child = ProductCategoryFactory(parent=shop.category)
+
+        current = OfferPeriod.objects.get(valid_to__isnull=True)
+        assert child.pk in current.terms["categories"]
+
+    @pytest.mark.django_db(transaction=True)
+    def test_once_for_a_transaction(self, clock):
+        clock.opens()
+        with patch.object(offer_sync, "record_offer_periods") as note:
+            with transaction.atomic():
+                promotion = clock.code(20)
+                promotion.excluded_products.set([clock.pk])
+                promotion.save()
+            assert note.call_count == 1
+            with transaction.atomic():
+                promotion.save()
+            assert note.call_count == 2
+
+    @pytest.mark.django_db(transaction=True)
+    def test_after_a_transaction_that_was_rolled_back(self, clock):
+        clock.opens()
+        promotion = clock.code(20)
+        with patch.object(offer_sync, "record_offer_periods") as note:
+            with pytest.raises(ZeroDivisionError), transaction.atomic():
+                promotion.save()
+                1 / 0  # noqa: B018
+            assert note.call_count == 0
+            promotion.save()
+            assert note.call_count == 1
+
+    def test_a_run_says_what_no_change_noted(self, shop, caplog):
+        shop.passes(minutes=1)
+        with patch.object(offer_sync, "record_offer_periods"):
+            promotion = shop.code(20)
+        assert "was not noted" not in caplog.text
+
+        shop.run()
+
+        assert f"promotions [{promotion.pk}] was not noted" in caplog.text
+
+    def test_the_first_run_of_a_store_missed_nothing(self, clock, db, caplog):
+        with patch.object(offer_sync, "record_offer_periods"):
+            clock.code(20)
+
+        clock.run()
+
+        assert OfferPeriod.objects.count() == 1
+        assert "was not noted" not in caplog.text
+
+    @pytest.mark.usefixtures("all_kept")
+    def test_a_window_that_is_over_is_not_one_it_missed(self, shop, caplog):
+        shop.code(20, ends_at=shop.now + timedelta(minutes=1))
+        shop.passes(minutes=5)
+
+        shop.run()
+
+        assert OfferPeriod.objects.get().valid_to == shop.now
+        assert "was not noted" not in caplog.text
+
+
+class TestHowLongItIsKept:
+    def test_what_nothing_reads_goes_as_a_run_ends(self, shop):
+        """Two ended: one before the last run that ended, one after it."""
+        read, unread, offered = (shop.code(value) for value in (5, 10, 15))
+        _withdraws(unread)
+        shop.passes(minutes=1)
+        offered.priority = 3
+        offered.save()
+        shop.passes(days=1)
+        shop.nightly()
+        shop.passes(minutes=1)
+        _withdraws(read)
+
+        forget_unread_periods()
+
+        assert set(
+            OfferPeriod.objects.values_list("promotion_id", "valid_to")
+        ) == {
+            (read.pk, shop.now),
+            (offered.pk, None),
+            (offered.pk, OPENED + timedelta(days=60, minutes=1)),
+        }
+
+        shop.passes(days=1)
+        shop.nightly()
+
+        assert set(
+            OfferPeriod.objects.values_list("promotion_id", flat=True)
+        ) == {offered.pk}
+
+    def test_a_run_that_has_not_ended_forgets_nothing(self, clock, db):
+        _withdraws(clock.code(20))
+        clock.passes(days=1)
+
+        forget_unread_periods()
+
+        assert OfferPeriod.objects.count() == 1
+
+
+@pytest.mark.usefixtures("all_kept")
 class TestWhatIsKept:
     """``OfferPeriod``: one row while the terms hold."""
 

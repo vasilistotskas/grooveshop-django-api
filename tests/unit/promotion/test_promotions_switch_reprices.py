@@ -12,8 +12,10 @@ from types import SimpleNamespace
 from unittest.mock import call, patch
 
 import pytest
+from django.db import connection
 
 from product.tasks import reevaluate_price_episodes
+from promotion import offer_sync
 from tests.utils.staff import store_tenant
 from tests.utils.store_settings import switch_store_settings
 
@@ -33,6 +35,42 @@ def test_the_store_switch_reprices_its_store(bind_tenant_and_schema):
         for c in dispatch.call_args_list
         if c.args[0] is reevaluate_price_episodes
     ] == [call(reevaluate_price_episodes, schema_name="shop_one")]
+
+
+@pytest.fixture
+def noted(monkeypatch) -> list[str]:
+    """The stores whose offers were noted."""
+    schemas: list[str] = []
+    monkeypatch.setattr(
+        offer_sync,
+        "record_offer_periods",
+        lambda: schemas.append(connection.schema_name) or set(),
+    )
+    return schemas
+
+
+def test_the_store_switch_notes_the_moment(bind_tenant_and_schema, noted):
+    """Not when a worker takes the run it queues."""
+    bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
+
+    with patch(DISPATCH):
+        switch_store_settings(PROMOTIONS_ENABLED=True)
+        switch_store_settings(PROMOTIONS_ENABLED=True)
+        switch_store_settings(LOYALTY_ENABLED=True)
+
+    assert noted == ["shop_one"]
+
+
+def test_the_plan_flag_notes_the_moment_in_its_store(noted):
+    tenant = store_tenant("shop_two", promotions_enabled=False)
+
+    with patch(DISPATCH):
+        tenant.promotions_enabled = True
+        tenant.save()
+        tenant.name = "Renamed"
+        tenant.save()
+
+    assert noted == ["shop_two"]
 
 
 def test_another_store_setting_reprices_nothing(bind_tenant_and_schema):

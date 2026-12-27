@@ -643,7 +643,7 @@ class CartService:
     def load_for_detail(cart: Cart) -> Cart:
         """Re-load *cart* through ``for_detail()`` for serialization.
 
-        The items are prefetched and the totals annotated, where the bare
+        The items are prefetched, and every total is of them, where the bare
         row this service hands out would re-run ``get_items()`` per
         ``total_*`` property and N+1 per line (G0081). The wholesale
         pricing context is transplanted onto the fresh instance of the

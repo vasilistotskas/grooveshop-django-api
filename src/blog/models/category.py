@@ -5,7 +5,7 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.fields import TreeForeignKey
 from mptt.models import MPTTModel
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from blog.managers.category import BlogCategoryManager
 from blog.models.post import BlogPost
@@ -15,6 +15,7 @@ from core.models import (
     SeoTranslationModel,
     SortableModel,
     TimeStampMixinModel,
+    TranslatableModel,
     UUIDModel,
 )
 from core.utils.files import UniqueUploadTo
@@ -122,13 +123,17 @@ class BlogCategory(
 
     def __str__(self):
         if not hasattr(self, "_full_path"):
-            self._full_path = " / ".join(
-                [
-                    k.safe_translation_getter("name", any_language=True)
+            # Up the parents, which a deleted category still names: its place
+            # in the tree, that ``get_ancestors`` reads, is another's by then.
+            path: list[str] = []
+            category: BlogCategory | None = self
+            while category is not None:
+                path.append(
+                    category.safe_translation_getter("name", any_language=True)
                     or gettext("Unnamed")
-                    for k in self.get_ancestors(include_self=True)
-                ]
-            )
+                )
+                category = category.parent
+            self._full_path = " / ".join(reversed(path))
         return self._full_path
 
     def save(self, *args, **kwargs):

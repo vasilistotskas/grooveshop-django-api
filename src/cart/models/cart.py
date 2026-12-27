@@ -269,15 +269,9 @@ class Cart(TimeStampMixinModel, UUIDModel):
 
     @property
     def total_items(self) -> int:
-        """
-        Return the total quantity of all items in the cart.
-
-        Uses annotated value if available (from optimized queryset),
-        otherwise calculates from items.
-        """
-        if hasattr(self, "_total_quantity"):
-            return cast(int, self._total_quantity) or 0
-        # Use prefetched items if available
+        """The units of all lines."""
+        # Of the lines already read where they are, as every total: a count
+        # read apart from them could be of another moment.
         items = (
             self.items.all()
             if "items" in getattr(self, "_prefetched_objects_cache", {})
@@ -287,14 +281,8 @@ class Cart(TimeStampMixinModel, UUIDModel):
 
     @property
     def total_items_unique(self) -> int:
-        """
-        Return the number of unique items in the cart.
-
-        Uses annotated value if available (from optimized queryset),
-        otherwise queries the database.
-        """
-        if hasattr(self, "_items_count"):
-            return cast(int, self._items_count) or 0
+        """The number of lines, each a product of its own."""
+        # Of the lines already read, too: Django counts a prefetch itself.
         return self.items.count()
 
     @property

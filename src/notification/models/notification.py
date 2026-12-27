@@ -4,11 +4,12 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.db.models.functions import Now
 from django.utils import timezone
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 from core.utils.tenant_urls import validate_storefront_path
 from notification.enum import (
     NotificationCategoryEnum,
@@ -90,11 +91,9 @@ class Notification(TranslatableModel, TimeStampMixinModel, UUIDModel):
     objects: NotificationManager = NotificationManager()
 
     def __str__(self):
-        message_snippet = (
-            self.safe_translation_getter("title", any_language=True)[:50]
-            + "..."
-        )
-        return f"{self.get_kind_display()}: {message_snippet}"
+        title = self.safe_translation_getter("title", any_language=True)
+        snippet = f"{title[:50]}..." if title else gettext("Untitled")
+        return f"{self.get_kind_display()}: {snippet}"
 
     class Meta(TypedModelMeta):
         verbose_name = _("Notification")

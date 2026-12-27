@@ -37,9 +37,9 @@ This file contains every pattern you need to scaffold a complete endpoint. Read 
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 
 
 class YourModel(
@@ -1075,7 +1075,8 @@ from rest_framework.decorators import action
 from rest_framework.response import Response
 
 # Parler (translations)
-from parler.models import TranslatableModel, TranslatedFields
+from core.models import TranslatableModel
+from parler.models import TranslatedFields
 from parler_rest.serializers import TranslatableModelSerializer
 
 # OpenAPI

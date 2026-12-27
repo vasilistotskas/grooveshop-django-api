@@ -194,8 +194,10 @@ class TestStockManagerCleanupExpiredReservations:
         )
 
         # Before cleanup, available stock should be 40 (100 - 60)
-        # But since the reservation is expired, get_available_stock should already exclude it
-        available_before = StockReservations.get_available_stock(product.id)
+        # But since the reservation is expired, get_available_stocks should already exclude it
+        available_before = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available_before == 100  # Expired reservations don't count
 
         # Run cleanup
@@ -203,7 +205,9 @@ class TestStockManagerCleanupExpiredReservations:
         assert count == 1
 
         # After cleanup, available stock should still be 100
-        available_after = StockReservations.get_available_stock(product.id)
+        available_after = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available_after == 100
 
         # Now we should be able to reserve the full stock

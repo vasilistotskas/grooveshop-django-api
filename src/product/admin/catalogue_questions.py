@@ -14,7 +14,8 @@ from django.utils.translation import gettext_lazy as _
 from unfold.widgets import UnfoldAdminSelectWidget, UnfoldBooleanSwitchWidget
 
 from core.utils.i18n import store_language
-from product.catalogue.adapted import CLASS, UNTAXED
+from product.catalogue.adapted import CLASS, TAXED, UNTAXED
+from product.enum.catalogue import CatalogueSource
 from product.models.catalogue_import import CatalogueImport
 from vat.models import Vat
 
@@ -22,8 +23,20 @@ _CHOOSE = ("", _("Choose"))
 #: The answers to which attribute is the brand: none, or one by its name.
 _NO_BRAND, _NAMED = "none", "attribute:"
 
+_PRICES_HELP = {
+    CatalogueSource.WOOCOMMERCE: _(
+        "In WooCommerce: Settings, Tax, Prices entered with tax."
+    ),
+    CatalogueSource.SHOPIFY: _(
+        "In Shopify: Settings, Taxes and duties, Include sales tax in product "
+        "price and shipping rate."
+    ),
+}
+
 
 def _of_tax(tax: str) -> str:
+    if tax == TAXED:
+        return gettext("VAT of the taxed products")
     if tax == UNTAXED:
         return gettext("VAT of the products without tax")
     if tax == CLASS:
@@ -40,7 +53,6 @@ class CatalogueQuestionsForm(forms.Form):
         label=_("The prices in the file"),
         choices=[_CHOOSE, ("1", _("With VAT")), ("0", _("Without VAT"))],
         widget=UnfoldAdminSelectWidget,
-        help_text=_("In WooCommerce: Settings, Tax, Prices entered with tax."),
     )
     language = forms.ChoiceField(
         label=_("The language of the texts"),
@@ -67,6 +79,8 @@ class CatalogueQuestionsForm(forms.Form):
             data, initial={"create_structure": this.create_structure}
         )
         assert this.questions is not None
+        if help_text := _PRICES_HELP.get(CatalogueSource(this.source)):
+            self.fields["prices_with_vat"].help_text = help_text
         languages = dict(settings.LANGUAGES)
         self._set_choices(
             "language",
@@ -120,7 +134,7 @@ class CatalogueQuestionsForm(forms.Form):
         field.choices = choices
 
     def answers(self) -> dict[str, Any]:
-        """As ``woocommerce.rows.Answers`` takes them."""
+        """As ``adapted.Answers`` takes them."""
         given = self.cleaned_data
         return {
             "prices_with_vat": given["prices_with_vat"] == "1",

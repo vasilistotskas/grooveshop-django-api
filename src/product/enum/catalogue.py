@@ -33,6 +33,7 @@ class CatalogueSource(models.TextChoices):
     """Another shop system whose own product export an import can read."""
 
     WOOCOMMERCE = "WOOCOMMERCE", "WooCommerce"
+    SHOPIFY = "SHOPIFY", "Shopify"
 
 
 class CatalogueJobError(models.TextChoices):

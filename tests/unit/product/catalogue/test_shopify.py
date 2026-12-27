@@ -5,6 +5,7 @@ from __future__ import annotations
 from decimal import Decimal
 
 import pytest
+from django.utils import translation
 
 from product.catalogue.adapted import TAXED, UNKNOWN, UNTAXED, Answers
 from product.catalogue.reading import KEYS, Line, Table
@@ -418,19 +419,20 @@ def test_description_sanitises_and_reports_lost_markup():
 
 
 def _adapt(keys: list[str], *rows: list[str], with_vat: bool = True):
-    gathered = gather(_table(keys, *rows))
-    answers = Answers(
-        prices_with_vat=with_vat,
-        vat={TAXED: "24.0", UNTAXED: "0.0", UNKNOWN: "24.0"},
-        language="el",
-    )
-    out = shopify_rows.adapted(gathered, answers)
-    lines = list(out.rows)
-    return (
-        out,
-        [dict(zip(out.keys, line.cells, strict=False)) for line in lines],
-        lines,
-    )
+    with translation.override("en"):
+        gathered = gather(_table(keys, *rows))
+        answers = Answers(
+            prices_with_vat=with_vat,
+            vat={TAXED: "24.0", UNTAXED: "0.0", UNKNOWN: "24.0"},
+            language="el",
+        )
+        out = shopify_rows.adapted(gathered, answers)
+        lines = list(out.rows)
+        return (
+            out,
+            [dict(zip(out.keys, line.cells, strict=False)) for line in lines],
+            lines,
+        )
 
 
 def test_price_and_compare_at_price_discount_and_zero_sale():

@@ -43,6 +43,7 @@ from product.catalogue.files import (
     read_csv_text,
     read_xlsx_text,
 )
+from product.catalogue.shopify import headings as shopify
 from product.catalogue.woocommerce import headings as woocommerce
 from product.enum.catalogue import CatalogueFileFormat
 lazy from product.catalogue.checked import Problem
@@ -278,13 +279,18 @@ def _csv(path: Path, encoding: str) -> Iterator[list[str]]:
 
     def known(separator: str) -> int:
         first = headings(separator)
-        return max(len(KEYS & set(first)), woocommerce.known(first))
+        return max(
+            len(KEYS & set(first)),
+            woocommerce.known(first),
+            shopify.known(first),
+        )
 
     try:
         separator = max(_SEPARATORS, key=known)
         # What marks a formula there is not what does here, and its own
         # reader takes it away.
-        ours = not woocommerce.is_export(headings(separator))
+        first = headings(separator)
+        ours = not (woocommerce.is_export(first) or shopify.is_export(first))
         for line in lines(separator, strict=True):
             yield [read_csv_text(cell) for cell in line] if ours else line
     except csv.Error as error:

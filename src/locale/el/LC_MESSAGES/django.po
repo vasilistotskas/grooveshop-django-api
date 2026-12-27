@@ -123,6 +123,10 @@ msgid "%(client_name)s wants to read the %(store)s admin as you (%(role)s). It c
 msgstr "Η εφαρμογή %(client_name)s ζητά να διαβάζει τη διαχείριση του %(store)s ως εσείς (%(role)s). Μπορεί μόνο να βλέπει, ποτέ να αλλάζει κάτι."
 
 #, python-format
+msgid "%(code)s is not a valid GTIN, so it was put in MPN."
+msgstr "Το %(code)s δεν είναι έγκυρο GTIN, οπότε μπήκε στο MPN."
+
+#, python-format
 msgid "%(code)s is not taken over: %(why)s"
 msgstr "Το %(code)s δεν μεταφέρεται: %(why)s"
 
@@ -1521,8 +1525,8 @@ msgstr "Μια προεπισκόπηση μπορεί να περιέχει τ�
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "Τιμή %(price)s χωρίς ΦΠΑ σημαίνει %(expected)s για τον πελάτη με ΦΠΑ %(vat)s%% και την έκπτωση %(discount)s%% του προϊόντος, όχι %(final)s."
 
-msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
-msgstr "Μια εξαγωγή προϊόντων του WooCommerce ανεβαίνει όπως είναι. Μετά σας ρωτάμε όσα δεν λέει, όπως αν οι τιμές της είναι με ΦΠΑ."
+msgid "A product export of WooCommerce or Shopify can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
+msgstr "Μια εξαγωγή προϊόντων του WooCommerce ή του Shopify ανεβαίνει όπως είναι. Μετά σας ρωτάμε όσα δεν λέει, όπως αν οι τιμές της είναι με ΦΠΑ."
 
 #, python-format
 msgid "A product has one brand here. Left out: %(names)s."
@@ -10312,6 +10316,9 @@ msgstr "Προβολή"
 msgid "Improved"
 msgstr "Βελτιώθηκε"
 
+msgid "In Shopify: Settings, Taxes and duties, Include sales tax in product price and shipping rate."
+msgstr "Στο Shopify: Settings, Taxes and duties, Include sales tax in product price and shipping rate."
+
 #, python-format
 msgid "In WooCommerce the shopper chooses %(names)s at the order. Here each choice is a product of its own."
 msgstr "Στο WooCommerce ο πελάτης επιλέγει %(names)s στην παραγγελία. Εδώ κάθε επιλογή είναι ξεχωριστό προϊόν."
@@ -10724,6 +10731,9 @@ msgstr "Έχει %(count)d εικόνες. Μεταφέρονται οι πρώ�
 
 msgid "It is a file to download, and your store sends goods."
 msgstr "Είναι αρχείο για λήψη, και το κατάστημά σας στέλνει προϊόντα."
+
+msgid "It is a gift card, not a product."
+msgstr "Είναι δωροκάρτα, όχι προϊόν."
 
 msgid "It is a service, and your store sends goods."
 msgstr "Είναι υπηρεσία, και το κατάστημά σας στέλνει προϊόντα."
@@ -12137,6 +12147,10 @@ msgstr "Το trace ID του αιτήματος της Meta. Αναφέρετέ 
 
 msgid "Metadata"
 msgstr "Μεταδεδομένα"
+
+#, python-format
+msgid "Metafields are not taken over: %(columns)s."
+msgstr "Τα metafields δεν μεταφέρονται: %(columns)s."
 
 msgid "Method"
 msgstr "Τρόπος"
@@ -15503,6 +15517,10 @@ msgstr "Οι τιμές επιστρέφουν από εδώ και πέρα. Ο
 msgid "Prices on %(date)s."
 msgstr "Τιμές στις %(date)s."
 
+#, python-format
+msgid "Prices per market are not taken over: %(columns)s."
+msgstr "Οι τιμές ανά αγορά δεν μεταφέρονται: %(columns)s."
+
 msgid "Pricing"
 msgstr "Τιμολόγηση"
 
@@ -15768,6 +15786,10 @@ msgstr "Προϊόντα προς εμφάνιση δίπλα στο προϊό�
 
 msgid "Products whose price drops or that are back in stock."
 msgstr "Προϊόντα που πέφτει η τιμή τους ή είναι ξανά διαθέσιμα."
+
+#, python-format
+msgid "Products with options that become variant groups: %(count)d. Each of their variants is a product."
+msgstr "Προϊόντα με επιλογές που γίνονται ομάδες παραλλαγών: %(count)d. Κάθε παραλλαγή τους είναι ένα προϊόν."
 
 msgid "Products without a manufacturer"
 msgstr "Προϊόντα χωρίς κατασκευαστή"
@@ -18562,6 +18584,16 @@ msgstr "Είδος καταστήματος"
 msgid "Shop system"
 msgstr "Σύστημα καταστήματος"
 
+msgid "Shopify does not charge tax on this product. Check that this VAT rate is the right one."
+msgstr "Το Shopify δεν χρεώνει φόρο σε αυτό το προϊόν. Ελέγξτε αν αυτός ο συντελεστής ΦΠΑ είναι ο σωστός."
+
+msgid "Shopify does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
+msgstr "Το Shopify δεν μετρά το απόθεμα αυτού του προϊόντος, ενώ το κατάστημά σας το μετρά πάντα. Ένα νέο προϊόν ξεκινά με 0: γράψτε πόσα έχετε."
+
+#, python-format
+msgid "Shopify has %(stock)s. The stock here becomes 0."
+msgstr "Το Shopify έχει %(stock)s. Εδώ το απόθεμα γίνεται 0."
+
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Αγοραστής στον οποίο ανήκε η κράτηση (κενό σε άλλες περιπτώσεις)"
 
@@ -20525,6 +20557,10 @@ msgstr "Η στήλη price είναι χωρίς ΦΠΑ και η price_gross �
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "Η εταιρεία στην Ευρωπαϊκή Ένωση που είναι υπεύθυνη για το προϊόν: συνήθως ο εισαγωγέας ή ο αντιπρόσωπος του κατασκευαστή. Αναγράφεται στο προϊόν ή στη συσκευασία του."
 
+#, python-format
+msgid "The compare-at price is not taken over: %(why)s"
+msgstr "Η αρχική τιμή (compare-at price) δεν μεταφέρεται: %(why)s"
+
 msgid "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 msgstr "Τα μεγέθη θυρίδων που έχει το locker (1 μικρό, 2 μεσαίο, 3 μεγάλο). Κενό όταν δεν είναι γνωστά: σε κατάστημα στο live δίκτυο της BOX NOW το locker τότε δεν δέχεται καμία παραγγελία· ένα κατάστημα στο δίκτυο stage της BOX NOW δεν έχει μεγέθη και δεν ελέγχει κανένα."
 
@@ -20675,6 +20711,10 @@ msgstr "Ο κωδικός της περιφέρειας παράδοσης, ότ
 
 msgid "The destination this option was priced for."
 msgstr "Ο προορισμός για τον οποίο τιμολογήθηκε αυτή η επιλογή."
+
+#, python-format
+msgid "The dimension unit %(unit)s is not recognised."
+msgstr "Η μονάδα διαστάσεων %(unit)s δεν αναγνωρίζεται."
 
 #, python-format
 msgid "The discount of %(percent)s%% is taken off."
@@ -22941,6 +22981,9 @@ msgstr "Αυτός είναι ένας μοναδικός σύνδεσμος λ�
 msgid "This is a product export of %(source)s. It does not say all that your store needs, so answer these first. No product changes."
 msgstr "Αυτή είναι μια εξαγωγή προϊόντων του %(source)s. Δεν λέει όλα όσα χρειάζεται το κατάστημά σας, οπότε απαντήστε πρώτα σε αυτά. Κανένα προϊόν δεν αλλάζει."
 
+msgid "This is a product export of Shopify."
+msgstr "Αυτή είναι μια εξαγωγή προϊόντων του Shopify."
+
 msgid "This is a product export of WooCommerce."
 msgstr "Αυτή είναι μια εξαγωγή προϊόντων του WooCommerce."
 
@@ -23176,6 +23219,9 @@ msgstr "Αυτή η επιστροφή έχει ήδη επιλυθεί."
 
 msgid "This report only"
 msgstr "Μόνο αυτή η αναφορά"
+
+msgid "This row has no URL handle."
+msgstr "Αυτή η γραμμή δεν έχει URL handle."
 
 msgid "This schedule has already run or been cancelled."
 msgstr "Αυτός ο προγραμματισμός έχει ήδη εκτελεστεί ή ακυρωθεί."
@@ -24363,6 +24409,9 @@ msgstr "ΦΠΑ της κανονικής κατηγορίας φόρου"
 #, python-format
 msgid "VAT of the tax class \"%(name)s\""
 msgstr "ΦΠΑ της κατηγορίας φόρου «%(name)s»"
+
+msgid "VAT of the taxed products"
+msgstr "ΦΠΑ των προϊόντων με φόρο"
 
 msgid "VAT percentage this line was sold at, fixed when the line was created. Invoices and myDATA use it, never the product's current VAT."
 msgstr "Ποσοστό ΦΠΑ με το οποίο πουλήθηκε η γραμμή, καθορισμένο κατά τη δημιουργία της. Τιμολόγια και myDATA χρησιμοποιούν αυτό, ποτέ το τρέχον ΦΠΑ του προϊόντος."

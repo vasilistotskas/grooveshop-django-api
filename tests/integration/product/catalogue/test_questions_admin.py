@@ -223,3 +223,46 @@ def test_who_may(tenant, as_admin, this, owner):
     assert as_admin.get(page(this, "answer")).status_code == 405
     assert as_admin.post(page(ours, "answer"), GIVEN).status_code == 404
     assert status(this) == "ASKING"
+
+
+def test_shopify_questions_page_and_answers(
+    as_admin, owner, queued, django_capture_on_commit_callbacks
+):
+    rates()
+    content = csv_file(
+        ["URL handle", "Title", "Vendor", "Price", "Charge tax"],
+        ["mug", "Mug", "ClayWorks", "12.00", "true"],
+        ["book", "Book", "StudioPress", "15.00", "false"],
+        separator=",",
+    )
+    this = asked(owner, content)
+
+    shown = text(as_admin.get(page(this)))
+
+    assert "This is a product export of Shopify." in shown
+    assert "In Shopify: Settings, Taxes and duties" in shown
+    assert "VAT of the taxed products" in shown
+    assert "VAT of the products without tax" in shown
+    assert "The attribute that is the brand" not in shown
+
+    with django_capture_on_commit_callbacks(execute=True):
+        response = as_admin.post(
+            page(this, "answer"),
+            {
+                "prices_with_vat": "1",
+                "vat_0": "24.0",
+                "vat_1": "0.0",
+                "language": "el",
+            },
+        )
+
+    assert response.url == page(this)
+    this.refresh_from_db()
+    assert this.answers == {
+        "prices_with_vat": True,
+        "vat": {"taxed": "24.0", "untaxed": "0.0"},
+        "language": "el",
+        "brand_attribute": "",
+    }
+    assert imports.check(this.job_id) is True
+    assert "New products" in text(as_admin.get(page(this)))

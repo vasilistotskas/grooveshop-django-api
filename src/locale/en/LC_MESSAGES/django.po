@@ -118,6 +118,10 @@ msgid "%(client_name)s wants to read the %(store)s admin as you (%(role)s). It c
 msgstr "%(client_name)s wants to read the %(store)s admin as you (%(role)s). It can only view, never change anything."
 
 #, python-format
+msgid "%(code)s is not a valid GTIN, so it was put in MPN."
+msgstr "%(code)s is not a valid GTIN, so it was put in MPN."
+
+#, python-format
 msgid "%(code)s is not taken over: %(why)s"
 msgstr "%(code)s is not taken over: %(why)s"
 
@@ -1515,8 +1519,8 @@ msgstr "A preview can carry at most %(limit)s documents."
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 
-msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
-msgstr "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
+msgid "A product export of WooCommerce or Shopify can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
+msgstr "A product export of WooCommerce or Shopify can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 
 #, python-format
 msgid "A product has one brand here. Left out: %(names)s."
@@ -10302,6 +10306,9 @@ msgstr "Impression"
 msgid "Improved"
 msgstr "Improved"
 
+msgid "In Shopify: Settings, Taxes and duties, Include sales tax in product price and shipping rate."
+msgstr "In Shopify: Settings, Taxes and duties, Include sales tax in product price and shipping rate."
+
 #, python-format
 msgid "In WooCommerce the shopper chooses %(names)s at the order. Here each choice is a product of its own."
 msgstr "In WooCommerce the shopper chooses %(names)s at the order. Here each choice is a product of its own."
@@ -10714,6 +10721,9 @@ msgstr "It has %(count)d pictures. The first %(most)d are taken."
 
 msgid "It is a file to download, and your store sends goods."
 msgstr "It is a file to download, and your store sends goods."
+
+msgid "It is a gift card, not a product."
+msgstr "It is a gift card, not a product."
 
 msgid "It is a service, and your store sends goods."
 msgstr "It is a service, and your store sends goods."
@@ -12126,6 +12136,10 @@ msgstr "Meta's request trace ID. Quote this when filing a support ticket so they
 
 msgid "Metadata"
 msgstr "Metadata"
+
+#, python-format
+msgid "Metafields are not taken over: %(columns)s."
+msgstr "Metafields are not taken over: %(columns)s."
 
 msgid "Method"
 msgstr "Method"
@@ -15492,6 +15506,10 @@ msgstr "Prices go back from now on. The days with the prices of the import stay 
 msgid "Prices on %(date)s."
 msgstr "Prices on %(date)s."
 
+#, python-format
+msgid "Prices per market are not taken over: %(columns)s."
+msgstr "Prices per market are not taken over: %(columns)s."
+
 msgid "Pricing"
 msgstr "Pricing"
 
@@ -15757,6 +15775,10 @@ msgstr "Products to show beside the seed product(s) on a given surface (product 
 
 msgid "Products whose price drops or that are back in stock."
 msgstr "Products whose price drops or that are back in stock."
+
+#, python-format
+msgid "Products with options that become variant groups: %(count)d. Each of their variants is a product."
+msgstr "Products with options that become variant groups: %(count)d. Each of their variants is a product."
 
 msgid "Products without a manufacturer"
 msgstr "Products without a manufacturer"
@@ -18552,6 +18574,16 @@ msgstr "Shop kind"
 msgid "Shop system"
 msgstr "Shop system"
 
+msgid "Shopify does not charge tax on this product. Check that this VAT rate is the right one."
+msgstr "Shopify does not charge tax on this product. Check that this VAT rate is the right one."
+
+msgid "Shopify does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
+msgstr "Shopify does not count the stock of this product, and your store always does. A new product starts with 0: write how many you have."
+
+#, python-format
+msgid "Shopify has %(stock)s. The stock here becomes 0."
+msgstr "Shopify has %(stock)s. The stock here becomes 0."
+
 msgid "Shopper whose reservation this was (null otherwise)"
 msgstr "Shopper whose reservation this was (null otherwise)"
 
@@ -20520,6 +20552,10 @@ msgstr "The column price is without VAT, and price_gross is with VAT. Change one
 msgid "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 msgstr "The company in the European Union that answers for the product: usually the importer or the manufacturer's representative. It is printed on the product or its packaging."
 
+#, python-format
+msgid "The compare-at price is not taken over: %(why)s"
+msgstr "The compare-at price is not taken over: %(why)s"
+
 msgid "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 msgstr "The compartment sizes the locker has (1 small, 2 medium, 3 large). Empty when they are not known: on a store on BOX NOW's live network the locker then takes no order; a store on BOX NOW's stage network has no sizes and checks none."
 
@@ -20670,6 +20706,10 @@ msgstr "The delivery region's code, once the shopper has chosen it. A home deliv
 
 msgid "The destination this option was priced for."
 msgstr "The destination this option was priced for."
+
+#, python-format
+msgid "The dimension unit %(unit)s is not recognised."
+msgstr "The dimension unit %(unit)s is not recognised."
 
 #, python-format
 msgid "The discount of %(percent)s%% is taken off."
@@ -22936,6 +22976,9 @@ msgstr "This is a one-off download link. Save the file somewhere safe — we don
 msgid "This is a product export of %(source)s. It does not say all that your store needs, so answer these first. No product changes."
 msgstr "This is a product export of %(source)s. It does not say all that your store needs, so answer these first. No product changes."
 
+msgid "This is a product export of Shopify."
+msgstr "This is a product export of Shopify."
+
 msgid "This is a product export of WooCommerce."
 msgstr "This is a product export of WooCommerce."
 
@@ -23171,6 +23214,9 @@ msgstr "This refund has already been resolved."
 
 msgid "This report only"
 msgstr "This report only"
+
+msgid "This row has no URL handle."
+msgstr "This row has no URL handle."
 
 msgid "This schedule has already run or been cancelled."
 msgstr "This schedule has already run or been cancelled."
@@ -24358,6 +24404,9 @@ msgstr "VAT of the standard tax class"
 #, python-format
 msgid "VAT of the tax class \"%(name)s\""
 msgstr "VAT of the tax class \"%(name)s\""
+
+msgid "VAT of the taxed products"
+msgstr "VAT of the taxed products"
 
 msgid "VAT percentage this line was sold at, fixed when the line was created. Invoices and myDATA use it, never the product's current VAT."
 msgstr "VAT percentage this line was sold at, fixed when the line was created. Invoices and myDATA use it, never the product's current VAT."

@@ -4,9 +4,8 @@
 #
 #   api-contract/tests/replay.sh
 #
-# Needs docker and the network (the documents are fetched at their tags,
-# which are immutable, so the expected verdicts are fixed). It runs the
-# script in the pinned oasdiff image, as every caller does, with an EMPTY
+# Needs docker, gzip and python3. Both sides come from the tagged files
+# in tests/releases. Run in the pinned oasdiff image with an EMPTY
 # ignore.txt so that no accepted break hides one.
 #
 # Live on 2026-11-03 before the incident: Django v3.203.1, storefront
@@ -20,11 +19,18 @@ set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 image=$(cat "$here/oasdiff-image.txt")
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
+# shellcheck source=api-contract/tests/contents-server.sh
+source "$here/tests/contents-server.sh"
 
-DJANGO=https://raw.githubusercontent.com/vasilistotskas/grooveshop-django-api
-STOREFRONT=https://raw.githubusercontent.com/vasilistotskas/grooveshop-storefront-ui-node-nuxt
+# Use the same bytes for a PR checkout and for a live release.
+for fixture in "$here"/tests/releases/*.yml.gz; do
+  name=${fixture##*/}
+  root="$work/${name%.yml.gz}"
+  if [[ $name == storefront-* ]]; then root+=/openapi; fi
+  mkdir -p "$root"
+  gzip -dc "$fixture" > "$root/schema.yml"
+done
+start_server "$here"
 
 # The rules the PR entry point runs: this directory, with nothing accepted.
 mkdir -p "$work/rules" "$work/live"
@@ -50,7 +56,9 @@ live() {
 # run KIND ROOT ENVIRONMENT... -> sets code and output
 run() {
   set +e
-  output=$(MSYS_NO_PATHCONV=1 docker run --rm -e LIVE_FILE=/live/live.env \
+  output=$(MSYS_NO_PATHCONV=1 docker run --rm --network host \
+    -e GITHUB_API_URL="http://127.0.0.1:$(cat "$work/port")" \
+    -e FETCH_PAUSES=0 -e LIVE_FILE=/live/live.env \
     -v "$(host_path "$work/rules"):/contract:ro" \
     -v "$(host_path "$work/live"):/live:ro" \
     -v "$(host_path "$1"):/repo:ro" \
@@ -72,25 +80,21 @@ expect() { # NAME EXPECTED_CODE [TEXT...]
 }
 
 failed=0
-fetch() { mkdir -p "$work/$1/$(dirname "$3")"; curl -fsS --retry 5 "$2" -o "$work/$1/$3"; }
 
 live production=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0 \
      staging=django:v3.203.1\ storefront:v3.299.0\ gateway:v1.25.0
 
 # 1. The pair that was live is compatible.
-fetch django-v3.203.1 "$DJANGO/v3.203.1/schema.yml" schema.yml
 run "$work/django-v3.203.1" django production staging
 expect "baseline: Django v3.203.1 against the live storefront" 0 "ok"
 
 # 2. #442 as a PR: refused, naming the enum value and the live storefront.
-fetch django-v3.206.0 "$DJANGO/v3.206.0/schema.yml" schema.yml
 run "$work/django-v3.206.0" django production staging
 expect "#442 (Django v3.206.0) is refused against storefront v3.299.0" 1 \
   "Django (this PR) -> storefront v3.299.0 [production]" \
   "added the new \`restore\` enum value" "API CONTRACT: this PR breaks a LIVE consumer"
 
 # 3. #347 as a PR: refused, naming the field live Django does not provide.
-fetch storefront-v3.300.1 "$STOREFRONT/v3.300.1/openapi/schema.yml" openapi/schema.yml
 run "$work/storefront-v3.300.1" storefront production staging
 expect "#347 (storefront v3.300.1) is refused against Django v3.203.1" 1 \
   "storefront (this PR) <- Django v3.203.1 [production]" \

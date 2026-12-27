@@ -19,6 +19,13 @@ here, next to `schema.yml` and `allauth-schema.yml`.
 | `oasdiff-image.txt` | The oasdiff image, by tag and digest. The single pin; the deploy gate's literal image in `grooveshop-infrastructure` must equal it. Every run takes the image from the directory of the rules it runs: a Django pull request its own, a storefront or gateway pull request the one in each live release, as the deploy gate does. |
 | `tests/` | Unit tests; `compare.sh`, which pairs the documents in `tests/fixtures/` (no network); `fetching.sh`, which reads a release's files from a server that refuses some (no network); and `replay.sh`, which replays a recorded deadlock (a required field and an enum value in one change) against the real released documents. |
 
+The replay uses the four compressed schemas in `tests/releases/` for both
+the pull request checkout and the live side. Each is the exact Git blob at
+the tag in its filename, compressed with `gzip -n -9` (Django's `schema.yml`
+or the storefront's `openapi/schema.yml`). With the pinned image already
+present, the only HTTP requests go to a local test server. It answers 404
+for the absent allauth and gateway documents of those releases.
+
 ## What is live
 
 The cluster reconciler records each service release that finished rolling out
@@ -69,12 +76,25 @@ now has `allOf`.
 A levels file that cannot be read fails the check instead of falling back to
 oasdiff's defaults.
 
-The files of a release come from GitHub's file server, each once a run. One it
-fails to serve is asked for again after 5, 15, 30 and 60 seconds (one list for
-the whole run: the waits fit in the deploy gate's deadline of five minutes,
-which also ends a run that a silent server holds up); after that the check
-fails as unanswered. A file the release does not have (404) is never
-asked for again in the hope that it comes.
+The gate reads tagged files from GitHub's [Contents API](https://docs.github.com/en/rest/repos/contents#get-repository-content)
+with `Accept: application/vnd.github.raw+json`. This returns the file itself
+even above 1 MB (both main schemas exceed that). Files over 100 MB are
+unsupported. Successful reads are reused within the run.
+
+The workflow passes its read-only run token as `GH_TOKEN` to the container.
+The script accepts `GITHUB_TOKEN` or `GH_TOKEN`. Without either, including in
+the PreSync Job, it reads the public repositories anonymously. GitHub's
+[primary limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+are 60 requests per hour per source IP anonymously, 1,000 per hour per
+repository with the Actions token and normally 5,000 per hour per user
+with a personal token. A rate limit or unavailable API leaves the gate
+without a verdict and blocks the merge or deploy.
+
+The pauses between attempts are 5, 15, 30 and 60 seconds, shared across
+all files to fit the deploy gate's five-minute deadline. A 4xx ends the
+attempts for that read immediately. Only a 404 means the file is absent. A gateway release without a contract is reported
+as unchecked. The gate asks for its levels only after receiving the
+contract, and then requires them.
 
 ## Moving the oasdiff pin
 
@@ -175,7 +195,7 @@ document can.
 python3 -I -m unittest discover -s api-contract/tests   # unit tests
 bash api-contract/tests/compare.sh                      # fixture pairings (docker, no network)
 bash api-contract/tests/fetching.sh                     # a file server that is down (docker, no network)
-bash api-contract/tests/replay.sh                       # recorded deadlock replay (docker, network)
+bash api-contract/tests/replay.sh                       # recorded deadlock replay (docker, no external network)
 ```
 
 Two documents by hand, in the pinned image (the consumer's first):

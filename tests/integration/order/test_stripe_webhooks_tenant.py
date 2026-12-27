@@ -26,10 +26,11 @@ from order.webhooks.stripe_tenant import (
 # ---------------------------------------------------------------------------
 
 
-def _make_event(metadata=None, event_id="evt_test"):
+def _make_event(metadata=None, event_id="evt_test", *, livemode=True):
     """Build a minimal mock dj-stripe Event with the given metadata dict."""
     event = MagicMock()
     event.id = event_id
+    event.livemode = livemode
     event.data = {
         "object": {
             "id": "pi_test_123",
@@ -198,14 +199,77 @@ class TestMetadataCannotCrossTenants:
     def test_mismatched_claim_is_refused(self, monkeypatch, caplog):
 
         self._on_tenant_host(monkeypatch)
-        event = _make_event(metadata={"tenant_schema": "webside"})
+        event = _make_event(
+            metadata={"tenant_schema": "webside"}, livemode=True
+        )
 
         with caplog.at_level(
-            logging.ERROR, logger="order.webhooks.stripe_tenant"
+            logging.INFO, logger="order.webhooks.stripe_tenant"
         ):
             assert _resolve_event_schema(event) is None
 
-        assert any("claims" in r.message for r in caplog.records)
+        assert [r.levelno for r in caplog.records if "claims" in r.message] == [
+            logging.ERROR
+        ]
+
+    @pytest.mark.django_db
+    def test_mismatched_claim_in_test_mode_is_refused_at_info(
+        self, monkeypatch, caplog
+    ):
+        """Staging stores share one Stripe sandbox, so every endpoint
+        receives every store's test-mode events. Refuse them the same way,
+        at INFO rather than ERROR."""
+        self._on_tenant_host(monkeypatch, schema="webside")
+        event = _make_event(metadata={"tenant_schema": "demo"}, livemode=False)
+
+        with caplog.at_level(
+            logging.INFO, logger="order.webhooks.stripe_tenant"
+        ):
+            assert _resolve_event_schema(event) is None
+
+        assert [r.levelno for r in caplog.records if "claims" in r.message] == [
+            logging.INFO
+        ]
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
+
+    @pytest.mark.django_db
+    def test_mismatched_claim_with_unknown_livemode_fails_closed_at_error(
+        self, monkeypatch, caplog
+    ):
+        self._on_tenant_host(monkeypatch, schema="webside")
+        event = _make_event(metadata={"tenant_schema": "demo"}, livemode=None)
+
+        with caplog.at_level(
+            logging.INFO, logger="order.webhooks.stripe_tenant"
+        ):
+            assert _resolve_event_schema(event) is None
+
+        assert [r.levelno for r in caplog.records if "claims" in r.message] == [
+            logging.ERROR
+        ]
+
+    @pytest.mark.django_db
+    def test_decorator_skips_handler_at_info_on_test_mode_mismatch(
+        self, monkeypatch, caplog
+    ):
+        self._on_tenant_host(monkeypatch, schema="webside")
+        handler_ran = {}
+
+        @with_tenant_schema_from_event
+        def _handler(sender, **kwargs):
+            handler_ran["yes"] = True
+
+        event = _make_event(metadata={"tenant_schema": "demo"}, livemode=False)
+        with caplog.at_level(
+            logging.INFO, logger="order.webhooks.stripe_tenant"
+        ):
+            assert _handler(sender=None, event=event) is None
+
+        assert not handler_ran
+        assert [r.levelno for r in caplog.records if "claims" in r.message] == [
+            logging.INFO
+        ]
+        assert not [r for r in caplog.records if r.levelno >= logging.WARNING]
 
     @pytest.mark.django_db
     def test_matching_claim_is_allowed(self, monkeypatch):

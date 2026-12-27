@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: staff
+feature: null
+el:
+  title: Η θέση που δίνετε σε μια νέα εγγραφή κρατιέται
+  body: Όταν πληκτρολογούσατε σειρά ταξινόμησης σε μια νέα ετικέτα, τρόπο πληρωμής, χαρακτηριστικό ή φωτογραφία, ή σύρατε μια υπάρχουσα γραμμή κάτω από μια νέα σε ενότητα, η νέα πήγαινε στο τέλος. Τώρα κρατάει τη θέση της, και πάει στο τέλος μόνο αν μείνει κενή.
+en:
+  title: A new row keeps the place you give it
+  body: When you typed a sort order for a new tag, payment method, attribute or photo, or dragged an existing row below a new one in a section, the new row still went last. It now keeps its place, and goes last only when left blank.

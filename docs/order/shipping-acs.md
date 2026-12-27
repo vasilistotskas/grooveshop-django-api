@@ -413,6 +413,10 @@ and says which file holds each § number used here.
     `ACS_STATIONS_HTTP_TIMEOUT` (45 s): a large answer that took 5 to 22 s
     and hit the 15 s `ACS_HTTP_TIMEOUT` on the first call of 5 nights of
     8 (2026-11-26 to 12-03). Its slot lease follows that timeout.
+    On `AcsRetryableError` the nightly task waits 6, 12 and 24 minutes
+    between attempts. With no jitter the last retry comes at least 42
+    minutes after the first attempt, past the half-hour outages seen
+    on 20 and 27 December 2026.
 - A refused or uncollected COD parcel: ACS records `attempted` (order →
   SHIPPED), texts the customer and holds the parcel about ten days, then
   reports `returned_flag=1` → shipment RETURNED → order RETURNED, and the

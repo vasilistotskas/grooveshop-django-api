@@ -15,8 +15,7 @@ class Command(ReleaseStepsCommand):
     help = (
         "Run every step that prepares a release before its pods roll: "
         "migration preflight, migrations, settings check, static files, "
-        "search settings, recommendation slots, record of offers, serving "
-        "marker."
+        "search settings, recommendation slots, serving marker."
     )
     label = "prepare"
     stopped = "The deploy stops."
@@ -42,11 +41,6 @@ class Command(ReleaseStepsCommand):
             "missing recommendation slots",
             gate=False,
             advice="Run manage.py backfill_recommendation_slots again",
-        ),
-        Step(
-            "start_offer_periods",
-            "since when each promotion runs",
-            {"all_tenants": True},
         ),
         Step(
             "mark_migrations_may_serve", "this release may serve from here on"

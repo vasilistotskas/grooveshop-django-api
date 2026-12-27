@@ -12,6 +12,7 @@ from django.utils.translation import gettext
 
 from order.models.history import OrderHistory
 from shipping.locks import lock_with_order
+from shipping.parcel_reports import start_processing
 from shipping_acs import client as acs_client
 from shipping_acs.attention import (
     needs_no_voucher,
@@ -42,7 +43,6 @@ from shipping_acs.services.common import (
 )
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
-from shipping_acs.services.order_status import AcsOrderStatus
 from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
 from tenant.staff_actors import staff_id
 
@@ -651,7 +651,7 @@ class AcsVoucherRepairs:
             # (``voucher_no`` is unique).
             raise cls._duplicate_voucher_error(voucher_no) from exc
 
-        AcsOrderStatus._advance_pending_order_to_processing(order)
+        start_processing(order)
         return fresh
 
     @classmethod

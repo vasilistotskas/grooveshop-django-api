@@ -39,7 +39,10 @@ from order.models import (
     RefundAttempt,
 )
 from order.models.refund_attempt import RefundAttemptKind, RefundAttemptStatus
-from order.payments.offline_settlement import OfflineSettlementService
+from order.payments.offline_settlement import (
+    CashSettlement,
+    OfflineSettlementService,
+)
 from order.refunds.service import RefundService
 from order.reporting.turnover import Bucket, figures
 from pay_way.enum.settlement import PaySettlement
@@ -293,7 +296,7 @@ class TestAPaidOrderIsRefundedAsBefore:
             order, amount=eur("74.00"), provider="acs_cod", reference="V-1"
         )
 
-        assert settled
+        assert settled is CashSettlement.PAID
         assert _fresh(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
         assert order.payment_transactions.get().amount == eur("74.00")
         assert _returns() == {4: D("20.00")}
@@ -498,9 +501,10 @@ class TestAnOrderInTransitAtTheDeploy:
         assert (found.closed, found.unclear) == ({}, [])
         order = _fresh(order)
         assert order.payment_status == PaymentStatus.PENDING
-        assert OfflineSettlementService.settle_cod_payment(
+        settled = OfflineSettlementService.settle_cod_payment(
             order, amount=eur("74.00"), provider="acs_cod", reference="V-3"
         )
+        assert settled is CashSettlement.PAID
         assert _fresh(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
         assert _turnover() == D("124.00") - D(amount)
 

@@ -245,7 +245,7 @@ def test_reconcile_fires_order_paid_for_cod_purchase_capi():
 
 def test_reconcile_does_not_refire_order_paid_when_already_paid():
     """Idempotency: a payout row re-uploaded by ACS must not re-fire
-    ``order_paid``. ``_mark_cod_order_paid_if_pending`` gates on
+    ``order_paid``. ``OfflineSettlementService.settle_cod_payment`` gates on
     ``payment_status == PENDING``; once flipped, subsequent payout
     upserts are no-ops on the signal channel even if the row is
     upserted again.

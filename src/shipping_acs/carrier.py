@@ -8,7 +8,8 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from django.db.models import Exists, Func, JSONField, OuterRef, Q
+from django.db.models import Exists, Func, JSONField, OuterRef, Q, QuerySet
+from django.db.models.functions import JSONArray, JSONObject
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -47,9 +48,11 @@ from shipping_acs.models import (
 )
 from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
+from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
+from shipping_acs.services.order_status import AcsOrderStatus
 from shipping_acs.services.stations import AcsStations
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from shipping_acs.tasks import vouchers as voucher_tasks
@@ -101,6 +104,12 @@ class AcsCarrier(ShippingCarrierInterface):
         "acs_shipment",
         "acs_shipment__events",
         "acs_shipment__station_destination",
+    )
+
+    # An order keeps the voucher here also when another parcel's number took
+    # its place on the order.
+    admin_order_search_fields: ClassVar[tuple[str, ...]] = (
+        "acs_shipment__voucher_no",
     )
 
     location_keys: ClassVar[tuple[str, ...]] = (
@@ -234,6 +243,42 @@ class AcsCarrier(ShippingCarrierInterface):
         if shipment.voucher_no:
             return Voucher(VoucherState.CANCELED, shipment.voucher_no)
         return None
+
+    def shipment_number(self, shipment: Any) -> str:
+        return shipment.voucher_no or ""
+
+    def parcel_numbers(self, shipment: Any) -> frozenset[str]:
+        """With the child vouchers of an order that ships in several boxes."""
+        children = (shipment.metadata or {}).get("multipart_vouchers") or []
+        return super().parcel_numbers(shipment) | frozenset(children)
+
+    def holds_another_parcel_q(self) -> Q:
+        number = OuterRef("tracking_number")
+        shipments = AcsShipment.objects.filter(
+            order=OuterRef("pk"), voucher_no__isnull=False
+        ).exclude(shipment_state=AcsShipmentState.CANCELED)
+        return Q(
+            Exists(
+                shipments.exclude(voucher_no=number).exclude(
+                    metadata__contains=JSONObject(
+                        multipart_vouchers=JSONArray(number)
+                    )
+                )
+            )
+        )
+
+    def apply_last_report(self, shipment: Any) -> None:
+        AcsOrderStatus._apply_order_status_transition(shipment)
+
+    def unbooked_collections(self) -> QuerySet[AcsShipment]:
+        return AcsCod.unbooked_collections()
+
+    def book_collection(self, shipment: Any) -> None:
+        AcsCod._record_collection(
+            shipment,
+            voucher_no=shipment.voucher_no,
+            silent_for_customer=True,
+        )
 
     def awaits_voucher(self, shipment: Any) -> bool:
         return (

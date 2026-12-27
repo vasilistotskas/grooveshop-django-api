@@ -205,27 +205,36 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         )
 
     def refund_owed(self) -> Self:
-        """Canceled orders whose payment was not (fully) returned.
+        """Closed orders that still hold the customer's money.
 
         A cancel refunds a paid order through its provider, and a refund
         the provider refuses leaves the order canceled with its payment
         still COMPLETED; a canceled order refunded only in part still owes
         the rest. A charge that arrives after the cancel
-        (``PaymentReviewService.record_payment_after_cancel``) lands here too.
+        (``PaymentReviewService.record_payment_after_cancel``) lands here too,
+        and so does the cash a courier collected for an order that closed
+        unpaid (``shipping.parcel_reports.record_collected_cash``), canceled or
+        returned, until it has gone back.
         """
         return self.filter(
-            status=OrderStatus.CANCELED,
-            payment_status__in=(
-                PaymentStatus.COMPLETED,
-                PaymentStatus.PARTIALLY_REFUNDED,
-            ),
+            Q(
+                status=OrderStatus.CANCELED,
+                payment_status__in=(
+                    PaymentStatus.COMPLETED,
+                    PaymentStatus.PARTIALLY_REFUNDED,
+                ),
+            )
+            | Q(closed_unpaid_at__isnull=False, overcharged_at__isnull=False)
         )
 
     def overcharged(self) -> Self:
         """Orders the customer paid more than once (``overcharged_at``,
         kept by ``Overcharge.sync_overcharge``): the worklist for
-        refunding the excess, and the filter behind it."""
-        return self.filter(overcharged_at__isnull=False)
+        refunding the excess, and the filter behind it. One that closed unpaid
+        and holds money is :meth:`refund_owed`'s."""
+        return self.filter(
+            overcharged_at__isnull=False, closed_unpaid_at__isnull=True
+        )
 
     def receipt_deferred(self) -> Self:
         """Shipped orders whose receipt waits for a refund claim to resolve

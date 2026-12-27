@@ -10,7 +10,7 @@ from celery import shared_task
 from django.conf import settings
 from django.core import cache as django_cache
 from django.db import transaction
-from django.db.models import F, Q
+from django.db.models import Exists, F, OuterRef, Q
 from django.utils import timezone
 
 from core.retry import MAIL_TRANSIENT_ERRORS
@@ -22,9 +22,11 @@ from notification.enum import (
     NotificationTypeEnum,
 )
 from notification.services import create_user_notification
-from order.enum.status import OrderStatus
+from order.enum.status import STATUSES_NO_REPORT_MOVES, OrderStatus
 from order.models.invoice import Invoice
+from order.models.order import Order
 from order.storefront_links import account_order_path
+from shipping.followed_parcel import follows_another_parcel_q
 from shipping_acs import poll_schedule
 from shipping_acs.attention import (
     stale_shipment_q,
@@ -38,7 +40,6 @@ from shipping_acs.exceptions import (
 )
 from shipping_acs.models import AcsShipment
 from shipping_acs.models.shipment import BACK_IN_STORE
-from shipping_acs.services.common import TERMINAL_ORDER_STATUSES
 from shipping_acs.services.tracking import AcsTracking
 from shipping_acs.tasks import common
 from tenant.celery import TenantTask
@@ -68,6 +69,24 @@ def watched_return_q() -> Q:
         order__status_updated_at__gte=timezone.now()
         - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
         order__in=Invoice.objects.declaring_a_movement().values("order"),
+    )
+
+
+def watched_replaced_q() -> Q:
+    """Shipments to keep following although their order is over, as a ``Q`` on
+    ``AcsShipment``: the order follows another parcel, so its status says
+    nothing of where this one ended. Until ACS has said nothing new of it for
+    ``RETURNED_PARCEL_WATCH_DAYS``."""
+    since = timezone.now() - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS)
+    return (
+        Q(last_event_at__gte=since)
+        | Q(last_event_at__isnull=True, created_at__gte=since)
+    ) & Q(
+        Exists(
+            Order.objects.filter(
+                follows_another_parcel_q(), pk=OuterRef("order_id")
+            )
+        )
     )
 
 
@@ -137,13 +156,15 @@ def poll_acs_tracking_batch(self) -> dict[str, int]:
                 # A finished order has nothing left to track; a shipment
                 # that never progressed past NEW would otherwise be
                 # polled forever (prod order 56, COMPLETED since May).
-                # Some are still followed (``watched_return_q``).
+                # Some are still followed (``watched_return_q``,
+                # ``watched_replaced_q``).
                 | (
                     (
                         Q(shipment_state=AcsShipmentState.RETURNED)
-                        | Q(order__status__in=TERMINAL_ORDER_STATUSES)
+                        | Q(order__status__in=STATUSES_NO_REPORT_MOVES)
                     )
                     & ~watched_return_q()
+                    & ~watched_replaced_q()
                 )
             )
             .filter(

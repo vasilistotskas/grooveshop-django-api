@@ -21,6 +21,7 @@ from shipping.exceptions import (
     VoucherNotRequestedError,
 )
 from shipping.locks import lock_with_order
+from shipping.parcel_reports import start_processing
 from shipping.services import DELIVERY_NOTES_MAX_LEN
 from shipping.voucher_requests import (
     drop_parcel_here,
@@ -60,7 +61,6 @@ from shipping_acs.services.common import (
     zipcode_for_acs,
 )
 from shipping_acs.services.mint_claims import AcsMintClaims
-from shipping_acs.services.order_status import AcsOrderStatus
 from shipping_acs.services.unrecognised import AcsUnrecognisedVouchers
 from tenant.credentials import tenant_site_name
 
@@ -596,7 +596,7 @@ class AcsVoucherMinting:
         )
 
         order.add_tracking_info(voucher_no, "acs")
-        AcsOrderStatus._advance_pending_order_to_processing(order)
+        start_processing(order)
         return shipment
 
     @staticmethod

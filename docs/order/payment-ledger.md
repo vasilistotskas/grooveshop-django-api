@@ -36,9 +36,9 @@ writer: a delivery repeated by the provider records nothing the second time
 (`record_*` return `created=False`). Writers (all under the order row lock):
 `PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
 `viva_settlement.handle_payment_created` (CHARGE); `OfflineSettlementService.settle_cod_payment`, reached
-from `AcsCod._mark_cod_order_paid_if_pending` and
-`BoxNowTracking._mark_cod_order_paid_on_delivery` (COD_COLLECTION, written in
-the same atomic step as the payment status, [§4.4](payments.md));
+from both carriers through `shipping.parcel_reports.record_collected_cash`
+(COD_COLLECTION, written in the same atomic step as the payment status,
+[§4.4](payments.md));
 `RefundService.refund_order`, `handle_stripe_refund_made`,
 `_handle_reversal_created` (REFUND, booked by `RefundBooking.book_refund`,
 which writes the row through `record_refund` and then settles the attempt it
@@ -99,8 +99,10 @@ rows stay (the money moved), the order keeps its FIRST `payment_id` (Viva
 booking a second payment on an order another one already paid, so there is no
 second confirmation email either), and nothing is refunded automatically: which
 payment to give back is a person's call. A partial refund of a normal order
-never flags; a charge on a canceled order is `ops.payment_after_cancel`'s case
-(it equals the amount due). Staff see it as the "Orders paid twice" dashboard
+never flags. An order that closed unpaid is for nothing from then on
+(`order.closed_unpaid.had_closed_unpaid`), so any money it holds sets the flag:
+that is `ops.payment_after_cancel`'s case and the "Closed orders to refund"
+list's, never this alert's or this list's. Staff see it as the "Orders paid twice" dashboard
 row, the order list filter `?overcharged=yes` and the read-only
 `Overcharged at` field. `payment_intent.succeeded` finds the order by
 `payment_id`; an intent the order does not name (a second payment, made

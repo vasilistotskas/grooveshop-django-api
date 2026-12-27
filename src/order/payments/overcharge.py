@@ -18,6 +18,7 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from emails import send as email_send
+from order.closed_unpaid import had_closed_unpaid
 from order.enum.payment_transaction import (
     PaymentTransactionKind,
 )
@@ -78,10 +79,7 @@ class Overcharge:
         :meth:`held` exceeds what the order is STILL for by more than the
         rounding tolerance (:meth:`overcharge_held`), cleared when refunds or a
         chargeback bring it back.
-        What the order is for is ``calculate_order_total_amount()``, the one
-        figure every payment path charges and compares a capture with (lines
-        and extras, less promotion, loyalty and gift card), less the goods
-        already returned. It is not
+        What the order is for is :meth:`_still_for`. It is not
         ``amount_due``: that column is a copy written at creation, and an
         order from the previous release can carry its default 0. The
         figure cannot move after placement: the admin and the API have no
@@ -91,9 +89,12 @@ class Overcharge:
         order lock, so the sums and the stamp are one step. The ops email
         goes out once, on the change from clear to set: a row the provider
         redelivers is not new and never reaches here, and a figure that is
-        still over after another row changes nothing. Nothing is refunded
-        here: which payment to give back is a person's call. *trigger* is
-        the row that made the change, named in the alert.
+        still over after another row changes nothing. An order that closed
+        unpaid is flagged and not alerted here: whoever books money on it
+        says so itself, for each payment (``payment_after_cancel_recorded``).
+        Nothing is refunded here: which payment to give
+        back is a person's call. *trigger* is the row that made the change,
+        named in the alert.
         """
         excess = cls.overcharge_held(order)
         over = excess > 0
@@ -101,7 +102,7 @@ class Overcharge:
             return
         order.overcharged_at = timezone.now() if over else None
         order.save(update_fields=["overcharged_at"])
-        if over:
+        if over and not had_closed_unpaid(order):
             cls._alert_overcharge(
                 order, trigger, Money(excess, order.amount_due.currency)
             )
@@ -112,9 +113,9 @@ class Overcharge:
     ) -> Decimal:
         """What the ledger holds above what the order is STILL for, zero
         while within the rounding tolerance: the duplicate-payment excess a
-        refund pays back first (:meth:`refundable_excess` reads it). What the
-        order is still for is its total less the goods already returned: a
-        refund of goods lowers what the ledger holds without making what is
+        refund pays back first (:meth:`refundable_excess` reads it). A
+        refund of goods lowers what the ledger holds and what the order is
+        still for alike (:meth:`_still_for`), without making what is
         left a duplicate. A chargeback is in neither term: what a lost
         dispute took is sale money lost, never a credit and never what a
         duplicate payment is measured against, so the excess is the same
@@ -126,15 +127,34 @@ class Overcharge:
         (:meth:`held`, and :meth:`goods_returned`, which ignores
         reversals booked at or after it)."""
         held = cls.held(order, before=before)
-        excess = (
-            held
-            - order.calculate_order_total_amount().amount
-            + cls.goods_returned(order, before=before)
-        )
+        excess = held - cls._still_for(order, before=before)
         # A money fact, not a rule: no refund can pay back more than the
         # provider still holds (what lost disputes took is gone).
         excess = min(excess, held - cls._charged_back_before(order, before))
         return excess if excess > PAYMENT_AMOUNT_TOLERANCE else ZERO
+
+    @classmethod
+    def _still_for(
+        cls,
+        order: Order,
+        *,
+        before: PaymentTransaction | None = None,
+        by_chargeback: Decimal = ZERO,
+    ) -> Decimal:
+        """What *order* is still for, now or as it stood just before the
+        ledger row *before*: ``calculate_order_total_amount()``, the one
+        figure every payment path charges and compares a capture with (lines
+        and extras, less promotion, loyalty and gift card), less the goods
+        already returned (*by_chargeback*: those of lost disputes, for the
+        figure that counts them). One that closed unpaid is for nothing."""
+        cut = None if before is None else before.created_at
+        if had_closed_unpaid(order, cut):
+            return ZERO
+        return (
+            order.calculate_order_total_amount().amount
+            - cls.goods_returned(order, before=before)
+            - by_chargeback
+        )
 
     @staticmethod
     def goods_returned(
@@ -224,9 +244,9 @@ class Overcharge:
         excess = (
             cls.held(order)
             - PaymentLedger.charged_back(order)
-            - order.calculate_order_total_amount().amount
-            + cls.goods_returned(order)
-            + PaymentLedger.chargebacks_returned(order)
+            - cls._still_for(
+                order, by_chargeback=PaymentLedger.chargebacks_returned(order)
+            )
         )
         return excess if excess > PAYMENT_AMOUNT_TOLERANCE else ZERO
 

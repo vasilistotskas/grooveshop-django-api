@@ -90,7 +90,9 @@ Rules both carriers share:
   pickup list, a BOX NOW parcel that moved, was lost or came back) keeps nothing
   off: another parcel may go in its place, and nothing writes the voucher's
   number again by itself. The "Ship" dialog then offers the voucher's number in
-  its boxes (`voucher_keeping_its_number` decides both).
+  its boxes (`voucher_keeping_its_number` decides both), and refuses them empty:
+  the courier has a parcel of the order. What the first parcel does to the order
+  from then on is [§5.6](replaced-parcel.md).
   The number and the request's claim are both written under the order's lock, so
   one always sees the other.
 - **A canceled voucher is not shown to the customer.** The number stays on the
@@ -508,7 +510,9 @@ accepting Cyprus orders at the Greek flat rate.
 3. Decorate the adapter with `@register_provider` and import it in the app's
    `AppConfig.ready()`.
 4. Add `ShippingProvider` row in DB (admin or migration).
-5. Implement `_apply_order_status_transition` if your carrier emits state
+5. Map the carrier's states to an order status and hand it to
+   `shipping.parcel_reports.move_order` (collected cash to
+   `record_collected_cash`) if your carrier emits state
    events.
    If a canceled shipment leaves the order open (BoxNow), override
    `canceled_shipment_q` so the order shows under follow-up
@@ -551,7 +555,7 @@ is the whole list:
 | `ops.shipment_rejected` | `alert_admins_shipment_creation_failed` | An `OrderHistory` note on the order, written whether or not the email is on |
 | `ops.voucher_not_canceled` | `alert_admins_voucher_not_canceled` | The number on the shipment |
 | `ops.webhook_failed` | `alert_admins_webhook_processing_failed` | The ERROR log only |
-| `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel` | "Canceled orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |
+| `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel`, `shipping.parcel_reports.record_collected_cash` | "Closed orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |
 | `ops.overcharged` | `Overcharge.sync_overcharge` | "Orders paid twice" (`OrderQuerySet.overcharged`), until refunds bring the ledger back; plus the order note |
 | `ops.refund_failed` | `handle_stripe_refund_failed` | A NOTE on the order and a `REFUND_REVERSAL` row on its ledger |
 | `ops.review_pending` | `product.tasks.send_review_pending_alert`, queued after commit by `ProductReviewWriteSerializer.save` | Dashboard "Reviews to approve" and the sidebar badge (`pending_reviews`) |

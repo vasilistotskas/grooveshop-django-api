@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Η παραγγελία ακολουθεί το δέμα που στείλατε
+  body: "Όταν στέλνετε άλλο δέμα στη θέση ενός που χάθηκε ή γυρίζει, το πρώτο δεν αλλάζει πια την παραγγελία και μια σημείωση λέει τι έγινε με αυτό. Αντικαταβολή που έρχεται αφού έκλεισε η παραγγελία καταγράφεται: παίρνετε email και την επιστρέφετε από τη σελίδα της."
+en:
+  title: The order follows the parcel you sent
+  body: "When you send another parcel in place of one that was lost or is coming back, the first one no longer changes the order, and a note says what became of it. Cash on delivery that arrives after the order closed is recorded: you get an email and refund it from the order's page."

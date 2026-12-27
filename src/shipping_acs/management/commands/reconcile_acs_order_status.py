@@ -12,8 +12,8 @@ complains.
 That is not hypothetical. On 2026-09-08 production held nine orders in
 PROCESSING whose ACS parcel had come back months earlier — 67, 68, 97, 98,
 107, 120, 126, 135 and 156, the oldest returned 2026-05-29. All nine
-predate the SHIPPED-bridging fix in
-``AcsOrderStatus._apply_order_status_transition``: the state machine forbids
+predate the step through SHIPPED
+(``shipping.parcel_reports.move_order``): the state machine forbids
 PROCESSING -> RETURNED, every poll's attempt was rejected, and by the time
 bridging existed the shipments were terminal and out of scope.
 
@@ -32,12 +32,16 @@ above). A CANCELED shipment — a voucher retired before the parcel ever
 left — is different: the shared transition routes that order through
 ``OrderCancellation.cancel_order``, so stock IS restored, the payment settled
 and the cancellation recorded exactly as a staff cancel would.
+
+An order that follows another parcel by now is listed and left alone.
 """
 
 from django.core.management.base import BaseCommand
-from django.db import connection
+from django.db import connection, transaction
 
 from core.management.tenant_mixin import TenantCommandMixin
+from shipping.followed_parcel import order_follows
+from shipping.locks import lock_with_order
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
 from shipping_acs.services.order_status import AcsOrderStatus
@@ -102,9 +106,13 @@ class Command(TenantCommandMixin, BaseCommand):
 
         drifted = []
         retired_on_shipped = []
+        replaced = []
         for shipment in queryset.order_by("order_id"):
             order = shipment.order
             before = order.status
+            if not order_follows(shipment):
+                replaced.append((shipment, order))
+                continue
             # The SAME function the live poll uses to decide, asked
             # without writing. A None means order and shipment already
             # agree, or the order is somewhere the mapping won't move it.
@@ -139,11 +147,22 @@ class Command(TenantCommandMixin, BaseCommand):
                 )
             )
 
+        # Not drift either: the order goes by another parcel.
+        for shipment, order in replaced:
+            self.stdout.write(
+                self.style.NOTICE(
+                    f"{schema}: order {order.id}: {order.status}, left alone: "
+                    f"it follows {order.tracking_number}, not shipment "
+                    f"{shipment.voucher_no or '-'} "
+                    f"({shipment.shipment_state})."
+                )
+            )
+
         if not drifted:
             summary = (
                 f"{schema}: no order disagrees with a terminal shipment "
                 "state to repair."
-                if retired_on_shipped
+                if retired_on_shipped or replaced
                 else f"{schema}: every terminal ACS shipment agrees with "
                 "its order status."
             )
@@ -176,11 +195,13 @@ class Command(TenantCommandMixin, BaseCommand):
         failed = 0
         for shipment, order, before, expected in drifted:
             try:
-                AcsOrderStatus._apply_order_status_transition(
-                    order,
-                    shipment.shipment_state,
-                    silent_for_customer=True,
-                )
+                with transaction.atomic():
+                    AcsOrderStatus._apply_order_status_transition(
+                        lock_with_order(
+                            AcsShipment.objects.filter(pk=shipment.pk)
+                        ),
+                        silent_for_customer=True,
+                    )
             except Exception as exc:
                 failed += 1
                 self.stderr.write(

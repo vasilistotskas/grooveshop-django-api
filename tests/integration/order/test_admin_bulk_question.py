@@ -22,8 +22,10 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.signals import order_canceled
 from pay_way.factories import PayWayFactory
+from shipping.models import ShippingProvider
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.viva import FakeVivaApi
+from tests.utils.voucher_states import order_with_voucher
 from user.factories import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -317,6 +319,36 @@ def test_a_return_says_that_the_money_stays(client):
 
     assert [gets for _order, _shown, gets in page.context["changes"]] == [
         ["€21.10 of theirs stays with you until you refund it."]
+    ]
+
+
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_a_return_names_the_parcel_its_courier_delivered(client, carrier):
+    """The order follows another one, which its customer refused: they have
+    the goods all the same."""
+    order = order_with_voucher(carrier, "live", status=OrderStatus.DELIVERED)
+    shipment = getattr(order, f"{carrier}_shipment")
+    field = {"acs": "shipment_state", "boxnow": "parcel_state"}[carrier]
+    number = {"acs": "voucher_no", "boxnow": "parcel_id"}[carrier]
+    Order.objects.filter(pk=order.pk).update(
+        tracking_number="EL-B", shipping_carrier="ELTA"
+    )
+
+    page = _run(client, "mark_as_returned", order)
+    assert [gets for _order, _shown, gets in page.context["changes"]] == [[]]
+
+    type(shipment).objects.filter(pk=shipment.pk).update(**{field: "delivered"})
+    page = _run(client, "mark_as_returned", order)
+
+    name = ShippingProvider.objects.get(code=carrier).name
+    assert [gets for _order, _shown, gets in page.context["changes"]] == [
+        [
+            (
+                f"{name} delivered parcel {getattr(shipment, number)}. If the "
+                "customer kept it, do not mark the order as returned: that takes "
+                "the sale back."
+            )
+        ]
     ]
 
 

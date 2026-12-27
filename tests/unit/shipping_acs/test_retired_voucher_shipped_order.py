@@ -174,6 +174,9 @@ def test_the_replay_summary_is_true_for_every_combination(capsys):
 def test_a_cancel_that_failed_on_the_way_still_propagates():
     """Only a refusal by status is dropped; a failed cancel is retried."""
     order = OrderFactory(status=OrderStatus.PROCESSING)
+    shipment = AcsShipmentFactory(
+        order=order, shipment_state=AcsShipmentState.CANCELED
+    )
 
     with (
         patch(
@@ -182,6 +185,4 @@ def test_a_cancel_that_failed_on_the_way_still_propagates():
         ),
         pytest.raises(OrderCancellationError),
     ):
-        AcsOrderStatus._apply_order_status_transition(
-            order, AcsShipmentState.CANCELED
-        )
+        AcsOrderStatus._apply_order_status_transition(shipment)

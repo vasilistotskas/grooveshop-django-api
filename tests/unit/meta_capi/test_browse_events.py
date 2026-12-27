@@ -413,6 +413,21 @@ class TestAddToCart:
         assert response.status_code == status.HTTP_201_CREATED
         publish.assert_not_called()
 
+    def test_a_whole_list_reports_nothing(
+        self, store, product, publish, django_capture_on_commit_callbacks
+    ):
+        """A request has one event id, and Meta one event for it."""
+        with django_capture_on_commit_callbacks(execute=True):
+            response = APIClient().put(
+                reverse("cart-item-list"),
+                {"items": [{"product": product.pk, "quantity": 1}]},
+                format="json",
+                **storefront_headers(),
+            )
+
+        assert response.status_code == status.HTTP_200_OK
+        publish.assert_not_called()
+
     def test_a_refused_add_reports_nothing(
         self, store, product, publish, django_capture_on_commit_callbacks
     ):

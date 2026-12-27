@@ -70,7 +70,9 @@ urlpatterns = [
     ),
     path(
         "cart/item",
-        CartItemViewSet.as_view({"get": "list", "post": "create"}),
+        CartItemViewSet.as_view(
+            {"get": "list", "post": "create", "put": "replace"}
+        ),
         name="cart-item-list",
     ),
     path(

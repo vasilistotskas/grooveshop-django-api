@@ -38,7 +38,7 @@ The gateway then sends `X-Cart-Token: <token>` on its calls.
 |---|---|
 | `GET /cart`, `GET /cart/coupons` | yes |
 | `POST /cart/quote` | yes (the checkout quote at the cart owner's prices; it changes nothing). Not with `loyaltyPointsToRedeem`: 400 `loyalty_requires_authentication` |
-| `GET/POST /cart/item`, `GET/PUT/PATCH/DELETE /cart/item/<id>` | yes |
+| `GET/POST/PUT /cart/item`, `GET/PUT/PATCH/DELETE /cart/item/<id>` | yes |
 | `POST/DELETE /cart/coupon` | yes |
 | `GET /shipping/options`, `POST /shipping/boxnow/lockers/nearest` | yes (they read the cart only to tell whether it fits a carrier's parcels: `exceedsParcelSize`, the locker `requiredSize`) |
 | `POST /order/lookup` | yes (reads the token owner's own order by its number, without the email; see [Order lookup](order/overview.md#opening-an-order-by-its-number)) |
@@ -85,8 +85,8 @@ one and retries. Checked on every use:
   (`CartViewSet._quote`, 400 `loyalty_requires_authentication`), also
   when the caller is signed in as someone else: the refusal of too many
   points states the balance, and the token's holder is not the owner.
-- **Attribution is optional on the token path.** `POST /cart/item`
-  takes the same `attribution` object as on the storefront and records
+- **Attribution is optional on the token path.** `POST` and `PUT /cart/item`
+  take the same `attribution` object as on the storefront and record
   the cart's first touch from it (`docs/order/creation-records.md`
   section 3.4).
   The gateway sends none, so a cart it fills first records `direct`.

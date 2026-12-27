@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Any
 from unittest.mock import DEFAULT, patch
@@ -36,7 +36,7 @@ from promotion.enum import BenefitType, PromotionTrigger
 from promotion.factories.promotion import PromotionCodeFactory
 from promotion.models import CartPromotionCode, OfferPeriod, Promotion
 from promotion.product_offers import MAX_PRODUCT_OFFERS
-from tests.utils.offer_shop import Shop
+from tests.utils.offer_shop import Shop, a_run_ends_between_the_reads
 from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
@@ -573,6 +573,22 @@ def _(shop):
     return code.promotion
 
 
+@case("free-product")
+def _(shop):
+    shop.save(price=Decimal(0))
+    code = shop.code(20)
+    shop.days(10)
+    return code.promotion
+
+
+@case("less-than-a-cent")
+def _(shop):
+    shop.save(price=Decimal("0.10"))
+    code = shop.code(1)
+    shop.days(10)
+    return code.promotion
+
+
 @case("sold-out")
 def _(shop):
     code = shop.code(20)
@@ -698,6 +714,105 @@ def test_the_price_is_the_lowest_one_recorded(shop):
     _standing, price, _earlier, _percent = _row(shop, promotion)
 
     assert price == str(shop.product.offer_spells.get().price.amount)
+
+
+def test_a_run_that_ends_while_a_request_reads_hides_no_price(shop):
+    promotion = shop.code(20).promotion
+    shop.days(5)
+    shop.sells_at_half_for_ten_minutes()
+
+    before = _row(shop, promotion)
+    with a_run_ends_between_the_reads():
+        meanwhile = _row(shop, promotion)
+
+    after = _row(shop, promotion)
+    assert (before, meanwhile, after) == (
+        ("PRICE", "9.92", "none", "none"),
+    ) * 3
+
+
+class TestUntilWhenARowHolds:
+    """``validUntil``: the first end among the promotions it rests on."""
+
+    @staticmethod
+    def _of(shop: Shop, promotion: Promotion) -> tuple[Any, ...]:
+        [row] = [row for row in _answer(shop) if row["id"] == promotion.pk]
+        return tuple(
+            value and datetime.fromisoformat(value) - shop.now
+            for value in (row["validUntil"], row["endsAt"])
+        )
+
+    def test_a_promotion_in_the_price_that_has_no_row_ends_first(self, shop):
+        automatic = shop.percent(
+            10, stackable=True, ends_at=shop.now + timedelta(days=2)
+        )
+        promotion = shop.code(20, stackable=True).promotion
+        shop.days(1)
+
+        assert automatic.pk not in [row["id"] for row in _answer(shop)]
+        assert _row(shop, promotion)[1] == "8.68"
+        assert self._of(shop, promotion) == (timedelta(days=1), None)
+
+        # That very moment, before any run.
+        shop.passes(days=1)
+
+        assert _row(shop, promotion)[1] == "9.92"
+        assert self._of(shop, promotion) == (None, None)
+
+    def test_its_own_end_when_that_comes_first(self, shop):
+        shop.percent(10, stackable=True, ends_at=shop.now + timedelta(days=9))
+        promotion = shop.code(
+            20, stackable=True, ends_at=shop.now + timedelta(days=3)
+        ).promotion
+        shop.days(1)
+
+        assert self._of(shop, promotion) == (timedelta(days=2),) * 2
+
+    def test_the_end_of_the_offer_that_beats_it(self, shop):
+        shop.percent(20, ends_at=shop.now + timedelta(days=2))
+        promotion = shop.code(10).promotion
+        shop.days(1)
+
+        assert _row(shop, promotion)[0] == "OUTDONE"
+        assert self._of(shop, promotion) == (timedelta(days=1), None)
+
+    def test_its_own_end_before_that_of_the_offer_that_beats_it(self, shop):
+        shop.percent(20, ends_at=shop.now + timedelta(days=9))
+        promotion = shop.code(
+            10, ends_at=shop.now + timedelta(days=3)
+        ).promotion
+        shop.days(1)
+
+        assert _row(shop, promotion)[0] == "OUTDONE"
+        assert self._of(shop, promotion) == (timedelta(days=2),) * 2
+
+    def test_one_its_cart_does_not_get_is_no_matter(self, shop):
+        shop.percent(10, ends_at=shop.now + timedelta(days=2))
+        promotion = shop.code(20).promotion
+        shop.days(1)
+
+        assert _row(shop, promotion)[:2] == ("PRICE", "9.92")
+        assert self._of(shop, promotion) == (None, None)
+
+    @pytest.mark.parametrize(
+        ("fields", "stock", "standing"),
+        [
+            ({"min_quantity": 2}, 5, "TERMS"),
+            ({}, 0, "UNAVAILABLE"),
+        ],
+    )
+    def test_a_row_that_says_no_price_rests_on_itself(
+        self, shop, fields, stock, standing
+    ):
+        shop.percent(10, ends_at=shop.now + timedelta(days=2))
+        promotion = shop.code(
+            20, ends_at=shop.now + timedelta(days=4), **fields
+        ).promotion
+        shop.save(stock=stock)
+        shop.days(1)
+
+        assert _row(shop, promotion)[0] == standing
+        assert self._of(shop, promotion) == (timedelta(days=3),) * 2
 
 
 def test_an_offer_no_record_has_announces_nothing(shop):

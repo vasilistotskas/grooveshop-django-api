@@ -582,8 +582,9 @@ def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
         .filter(pk__in=[product.pk for product in products])
         .in_bulk()
     )
-    histories = _load_histories(stored.values())
+    # Before the records: no row is locked (``load_offer_timeline``).
     timeline = load_offer_timeline()
+    histories = _load_histories(stored.values())
     promotions = load_price_promotions()
     return [
         _plan_change(
@@ -619,8 +620,10 @@ def lowest_offer_now(
     when what no change explains has run. So a change that commits between
     these reads announces nothing it should not."""
     now = timezone.now()
+    # Before the records: no row is locked (``load_offer_timeline``).
+    timeline = load_offer_timeline()
     history = _load_histories([product])[product.pk]
-    _replay(product, history, load_offer_timeline(), now)
+    _replay(product, history, timeline, now)
     _plan(product, history, promotions, now, began_after=None)
     current = history.offers.current
     if current is None:
@@ -748,8 +751,8 @@ def sync_product_prices(
     reduction episode. The lower price everybody is offered
     (``ProductOfferSpell``) is recorded in the same way.
     Idempotent — a product already in line is left untouched. Returns the
-    ids of the products whose page changed: a new lower offer changes
-    nothing a page, a list or the index shows.
+    ids of the products whose own price changed: a lower offer is said by
+    its row alone, which does not wait for the record (``lowest_offer_now``).
     """
     ids = sorted(set(product_ids))
     changed: set[int] = set()

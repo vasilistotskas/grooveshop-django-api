@@ -159,13 +159,18 @@ the code with its own identity, a shopper nobody knows yet):
 | `PRICE` | that cart gets the offer | `price`, what the piece then costs |
 | `OUTDONE` | another offer gives that cart as much or more, or this one does not combine with it | neither a price, a percentage nor an amount: the checkout refuses the code |
 | `UNAVAILABLE` | the product cannot be bought now | the same |
-| `TERMS` | the offer asks for more (a second piece, a minimum the piece does not meet, a first order), or is no price of a product (free shipping, a gift, an amount off the whole order) | its own terms, "-20%" included: article 6a leaves conditional offers out |
+| `TERMS` | the offer asks for more (a second piece, a minimum the piece does not meet, a first order), takes nothing off one piece (a free product, a percentage that is less than a cent), or is no price of a product (free shipping, a gift, an amount off the whole order) | its own terms, "-20%" included: article 6a leaves conditional offers out |
 
 Beside `price` stand `priorPrice`, the lowest price everybody could pay in the 30 days on
 sale before the reduction began, `announcedDiscountPercent`, whole percent between the
 two, rounded down, and `pricePerUnit`, both for one kilogram, litre and so on
 ([`price-per-unit.md`](price-per-unit.md)). Where `priorPrice` is null no reduction may
 be announced: the row says the price alone.
+
+`validUntil` is until when a copy of the row may be shown: the first end among the
+promotions it rests on, the offer itself and those the cart gets with it or in its place.
+One of them can be in the page's price and have no row ("10% off everything", beside the
+code), so `endsAt`, the offer's own end, does not say it. The purges below tell the rest.
 
 `/offers`, a newsletter and the checkout's list announce an offer in general and say no
 price: the notice, 2.2, asks for the earlier price of each product "at the point of
@@ -196,9 +201,8 @@ The page's own rule is asked of that line (`evaluation.py: prior_price_with_offe
 - **with no such moment nothing is announced**: an offer that ran before the periods were
   kept, or one that a request finds and no period explains.
 
-The request works out what the records would become now, as a run would
-(`service.py: lowest_offer_now`), and writes nothing. So a change no run has recorded yet
-counts at once.
+The request works out what a run would record now (`service.py: lowest_offer_now`) and
+writes nothing, so a change no run has recorded yet counts at once.
 
 **Why this and not each offer's own history.** An offer's own course (since when one piece
 earned it, at what price, beside which others) is in no record: it would be worked out
@@ -289,6 +293,8 @@ was noted.
 | `sold-out-from-two-pieces` | the code 20% off from 2 pieces, sold out | `TERMS` | none | none | none |
 | `moved-to-another-category` | the code 20% off the order; after 5 days the product moves to another category | `PRICE` | 9.92 | 12.40 | 20 |
 | `once-per-customer` | the code 20% off, once for each customer | `PRICE` | 9.92 | 12.40 | 20 |
+| `free-product` | the code 20% off the order, for a product that costs nothing | `TERMS` | none | none | none |
+| `less-than-a-cent` | the code 1% off, for a product of 0.12 | `TERMS` | none | none | none |
 
 ## How it is recorded
 
@@ -296,9 +302,15 @@ It rides every path that moves a price
 ([`product-pricing.md`](product-pricing.md), "Every path that moves a price"): one plan
 (`service.py: _plan`) works out both prices of a product, and `record_spells`
 writes both records under the product's row lock, in the transaction of the save.
-A run that finds the price of the row that is open writes nothing. A change of the
-offered price alone reindexes nothing and purges no page: nothing shoppers see
-moved.
+A run that finds the price of the row that is open writes nothing. One that records an
+offered price alone reindexes and purges nothing: only the offer's row says it, and that
+one is worked out with what no run has recorded yet. The row is purged by what changes
+it: a promotion's save, window or limit (`promotions`), the product's save (`products`)
+and the category tree, which says what an offer on a category covers (`categories`).
+
+**A reader that locks no product reads the periods before the records**
+(`lowest_offer_now`, `preview_plans`). What a run that ends in between recorded is then in
+the records; the other way round it would be in neither.
 
 **Which products a promotion touches is read by index**
 (`promotion.offers.scope_product_ids`): the ones it names through its own table

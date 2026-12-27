@@ -34,8 +34,9 @@ from promotion.offers import PricePromotions, load_offered_promotions
 
 #: In ``core.models.SweepCursor``: when the last run over every product
 #: began, which compares the periods with all that is offered
-#: (``promotion.offer_sync.start_catalogue_run``), and until when every product's price records are complete, which is
-#: the beginning of the last run that ended.
+#: (``promotion.offer_sync.start_catalogue_run``), and until when every
+#: product's price records are complete, which is the beginning of the last run
+#: that ended.
 _RUN_STARTED = "offer-prices-run-started"
 _RECORDED_UNTIL = "offer-prices-recorded"
 
@@ -251,6 +252,11 @@ def recorded_until() -> datetime | None:
 
 
 def load_offer_timeline() -> OfferTimeline:
+    """What was offered since the records of every product were last complete.
+
+    A reader that holds no lock on its products reads it before their records
+    (``product.pricing.service``): a run that ends in between has recorded
+    what this then still tells, and a change told twice is replayed once."""
     recorded = recorded_until()
     periods = OfferPeriod.objects.all()
     if recorded is not None:

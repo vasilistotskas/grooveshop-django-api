@@ -305,9 +305,20 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
             "gets it, and ``price`` says what the piece costs. OUTDONE: "
             "another offer gives that cart as much or more, and the checkout "
             "refuses this one. UNAVAILABLE: the product cannot be bought now. "
-            "TERMS: it asks for more than one piece, or is no price of a "
-            "product. Only with TERMS may a client say the offer's own "
+            "TERMS: it asks for more than one piece, takes nothing off one, or "
+            "is no price of a product. Only with TERMS may a client say the offer's own "
             "percentage, amount or name, which can claim one."
+        ),
+    )
+    valid_until = serializers.DateTimeField(
+        source="_offer_of_one_piece.valid_until",
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "When the first of the promotions this row rests on ends, so a "
+            "copy of the row is not shown from then on: its own "
+            "(``endsAt``), or another one its cart gets, which may be in "
+            "the product's price and have no row. Null when none has an end."
         ),
     )
     price = serializers.DecimalField(
@@ -358,6 +369,7 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
             *PublicPromotionSerializer.Meta.fields,
             "relation",
             "standing",
+            "valid_until",
             "price",
             "prior_price",
             "announced_discount_percent",

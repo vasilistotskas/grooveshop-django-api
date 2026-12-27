@@ -3,14 +3,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Any
+from unittest.mock import patch
 
 from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models import ProductCategory
 from product.models.product import Product
+from product.pricing import service
 from product.tasks import reevaluate_price_episodes
 from promotion import offer_sync
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
@@ -136,3 +140,39 @@ class Shop:
             value, on, trigger=PromotionTrigger.CODE, **fields
         )
         return PromotionCodeFactory(promotion=promotion, **(code or {}))
+
+    def sells_at_half_for_ten_minutes(self) -> None:
+        """With a code whose beginning and end are noted and which no run has
+        recorded."""
+        with patch.object(offer_sync, "_mark"):
+            promotion = self.code(50).promotion
+            self.passes(minutes=10)
+            promotion.is_active = False
+            promotion.save()
+        self.passes(minutes=1)
+
+
+@contextmanager
+def a_run_ends_between_the_reads() -> Generator[None]:
+    """Whoever reads what was offered and the price records of a product
+    finds that a run over every product ended after the first of the two."""
+    ended = False
+
+    def then_a_run_ends(read):
+        def reads(*args):
+            nonlocal ended
+            found = read(*args)
+            if not ended:
+                ended = True
+                reevaluate_price_episodes()
+            return found
+
+        return reads
+
+    with patch.multiple(
+        service,
+        load_offer_timeline=then_a_run_ends(service.load_offer_timeline),
+        _load_histories=then_a_run_ends(service._load_histories),
+    ):
+        yield
+    assert ended

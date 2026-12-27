@@ -55,7 +55,7 @@ from promotion.offer_periods import (
 )
 from promotion.offers import load_price_promotions, scope_product_ids
 from promotion.tasks import reindex_offer_products_task
-from tests.utils.offer_shop import Shop
+from tests.utils.offer_shop import Shop, a_run_ends_between_the_reads
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -713,6 +713,23 @@ def test_the_case(shop, name):
         _amount(product.announced_prior_price),
         "none" if percent is None else str(percent),
     ) == ROWS[name]
+
+
+def test_a_run_that_ends_while_a_preview_reads_hides_no_price(shop):
+    shop.code(20)
+    shop.days(5)
+    shop.sells_at_half_for_ten_minutes()
+    product = shop.product
+    product.discount_percent = Decimal(50)
+
+    with a_run_ends_between_the_reads():
+        [preview] = preview_plans([product])
+
+    # 6.20 was offered to everybody minutes ago.
+    assert (preview.effective_price, preview.prior_price) == (
+        Decimal("6.20"),
+        None,
+    )
 
 
 class TestNothingShoppersSeeMoves:

@@ -123,11 +123,15 @@ SURFACES = (
             "Category trees, listing pages and the category map"
             " used for the navbar."
         ),
-        django_patterns=("*ProductCategoryViewSet_*",),
+        django_patterns=("*ProductCategoryViewSet_*", PRODUCT_SHIPPING_VIEW),
         nuxt_patterns=nuxt_handlers(
             "ProductCategoryViewSet",
             "ProductCategoryAll",
             "ProductCategoryDetail",
+            # The tree says which products a promotion on a category covers:
+            # the offers of a product, and what shipping it costs.
+            "ProductPromotionList",
+            PRODUCT_SHIPPING_HANDLER,
         )
         + nuxt_functions("builderDataCategory", "builderDataSlug")
         # Category pages live under /products/category/**, which the

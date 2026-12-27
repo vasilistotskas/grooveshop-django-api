@@ -9,9 +9,9 @@ from core.cache.registry import CacheSurface
 from core.cache.surfaces import nuxt_handlers
 
 #: ``GET /shipping/product/<id>``, the product page's "shipping from X":
-#: a rate moves it, and so do the product (price, weight, size) and the
-#: promotions, so the ``products`` and ``promotions`` surfaces purge it
-#: too.
+#: a rate moves it, and so do the product (price, weight, size), the
+#: promotions and the category tree, which says what one on a category covers.
+#: So the ``products``, ``promotions`` and ``categories`` surfaces purge it too.
 PRODUCT_SHIPPING_VIEW = "*ProductShippingView_*"
 PRODUCT_SHIPPING_HANDLER = "shipping.product"
 

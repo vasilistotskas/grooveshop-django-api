@@ -90,7 +90,7 @@ class ProductOfferStanding(models.TextChoices):
     PRICE = "PRICE", _("A price of one piece")
     OUTDONE = "OUTDONE", _("Another offer gives one piece as much or more")
     UNAVAILABLE = "UNAVAILABLE", _("The product cannot be bought now")
-    TERMS = "TERMS", _("It asks for more than one piece, or is no price")
+    TERMS = "TERMS", _("It takes nothing off one piece, or is no price")
 
 
 class ProductPromotionRelation(models.TextChoices):

@@ -10683,9 +10683,6 @@ msgstr "Issues today's ACS pickup list now, without waiting for the daily run. A
 msgid "Issuing receipts through myDATA"
 msgstr "Issuing receipts through myDATA"
 
-msgid "It asks for more than one piece, or is no price"
-msgstr "It asks for more than one piece, or is no price"
-
 msgid "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
 msgstr "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
 
@@ -10776,6 +10773,9 @@ msgstr "It stays hidden from shoppers until you approve it."
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "It stays hidden while a category above it is hidden."
+
+msgid "It takes nothing off one piece, or is no price"
+msgstr "It takes nothing off one piece, or is no price"
 
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
@@ -25076,8 +25076,8 @@ msgstr "What the gift cards settle of the total; they are payment, applied last.
 msgid "What the import would also create or rename"
 msgstr "What the import would also create or rename"
 
-msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
-msgstr "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
+msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
+msgstr "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
 
 msgid "What the owner can still withdraw from an order"
 msgstr "What the owner can still withdraw from an order"
@@ -25284,6 +25284,9 @@ msgstr "When the export can no longer be downloaded."
 
 msgid "When the file names one your store does not have. You see each of them before anything is created."
 msgstr "When the file names one your store does not have. You see each of them before anything is created."
+
+msgid "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
+msgstr "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
 
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."

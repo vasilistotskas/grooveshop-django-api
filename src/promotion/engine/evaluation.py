@@ -245,14 +245,14 @@ class PromotionEngine:
         automatic: Sequence[Promotion],
         product,
         unit_price: Money,
-    ) -> dict[int, Decimal]:
-        """By promotion, for those of *offers* that a cart of one ``product``
-        gets: what that cart takes off the piece in all.
+    ) -> dict[int, list[AppliedPromotion]]:
+        """By promotion, for each of *offers*: what a cart of one ``product``
+        gets with it, and so without it where it is not among them.
 
         The cart is the checkout's: the *automatic* promotions that are live,
         and the offer's code applied to them, for a shopper nobody knows yet.
-        A code the cart is no cheaper with is refused there, and is left out
-        here.
+        A code the cart is no cheaper with is refused there, and the cart
+        keeps what it has without it.
         """
         line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
         currency = settings.DEFAULT_CURRENCY
@@ -282,24 +282,18 @@ class PromotionEngine:
             ]
         )
         without = settle(given, line, currency, CartDiscountResult())
-        taken_off: dict[int, Decimal] = {}
-        for promotion, code in offers:
-            applied = (
-                without
-                if code is None
-                else settle_codes(
-                    [*given, *earned([(promotion, code)])],
-                    without,
-                    line,
-                    currency,
-                    CartDiscountResult(),
-                )
+        return {
+            promotion.pk: without
+            if code is None
+            else settle_codes(
+                [*given, *earned([(promotion, code)])],
+                without,
+                line,
+                currency,
+                CartDiscountResult(),
             )
-            if any(entry.promotion.pk == promotion.pk for entry in applied):
-                taken_off[promotion.pk] = sum(
-                    (entry.amount.amount for entry in applied), Decimal(0)
-                )
-        return taken_off
+            for promotion, code in offers
+        }
 
     @staticmethod
     def earned_by_one(

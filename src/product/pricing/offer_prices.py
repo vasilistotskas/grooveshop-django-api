@@ -9,8 +9,9 @@ two price records prove it (``product.pricing.service.lowest_offer_now``).
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from datetime import datetime
 from decimal import Decimal
 
 from product.models.product import Product
@@ -42,6 +43,10 @@ class OfferPrice:
 @dataclass(frozen=True, slots=True)
 class OfferOfOnePiece:
     standing: ProductOfferStanding
+    #: When the first of the promotions this rests on ends: the offer's own,
+    #: and those its cart gets, listed on the page or not. ``None`` when none
+    #: of them has an end.
+    valid_until: datetime | None
     #: With ``PRICE`` alone.
     price: OfferPrice | None = None
 
@@ -61,17 +66,21 @@ def offers_of_one_piece(
         unit_price,
     )
     found = {
-        promotion.pk: OfferOfOnePiece(ProductOfferStanding.TERMS)
+        promotion.pk: OfferOfOnePiece(
+            ProductOfferStanding.TERMS, promotion.ends_at
+        )
         for promotion in rows
     }
     if not product.is_offered:
         return found | {
-            promotion.pk: OfferOfOnePiece(ProductOfferStanding.UNAVAILABLE)
+            promotion.pk: OfferOfOnePiece(
+                ProductOfferStanding.UNAVAILABLE, promotion.ends_at
+            )
             for promotion in reductions
         }
     if not reductions:
         return found
-    taken_off = PromotionEngine.single_unit_carts(
+    carts = PromotionEngine.single_unit_carts(
         [
             (
                 promotion,
@@ -96,10 +105,20 @@ def offers_of_one_piece(
         ),
     )
     for promotion in reductions:
-        if promotion.pk not in taken_off:
-            found[promotion.pk] = OfferOfOnePiece(ProductOfferStanding.OUTDONE)
+        cart = carts[promotion.pk]
+        if not cart:
+            # Nothing comes off one piece, by this offer or another: a free
+            # product, or a percentage that is less than a cent of it.
             continue
-        price = unit_price.amount - taken_off[promotion.pk]
+        valid_until = _first_end(
+            [promotion, *(entry.promotion for entry in cart)]
+        )
+        if all(entry.promotion.pk != promotion.pk for entry in cart):
+            found[promotion.pk] = OfferOfOnePiece(
+                ProductOfferStanding.OUTDONE, valid_until
+            )
+            continue
+        price = unit_price.amount - sum(entry.amount.amount for entry in cart)
         prior_price = (
             lowest.prior_price
             if lowest is not None and lowest.price == price
@@ -107,6 +126,7 @@ def offers_of_one_piece(
         )
         found[promotion.pk] = OfferOfOnePiece(
             ProductOfferStanding.PRICE,
+            valid_until,
             OfferPrice(
                 price,
                 prior_price,
@@ -114,3 +134,10 @@ def offers_of_one_piece(
             ),
         )
     return found
+
+
+def _first_end(promotions: Iterable[Promotion]) -> datetime | None:
+    return min(
+        (promotion.ends_at for promotion in promotions if promotion.ends_at),
+        default=None,
+    )

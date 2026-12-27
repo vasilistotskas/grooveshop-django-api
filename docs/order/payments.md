@@ -294,9 +294,37 @@ redelivers.
 `applied` is False for a stale event against a settled payment, a
 repeat of one already applied, and a charge on a canceled order
 (`record_payment_after_cancel` books it and has ops alerted after the commit): none of them
-gets a history row or a customer email. `handle_payment_failed` returns
+gets a PAYMENT history row or a customer email. `handle_payment_failed` returns
 the same outcome; an applied failure is recorded (`FAILED`, a history row)
 and tells no one: a card order is announced only when it is confirmed.
+
+**A refused card inside Stripe's page does not end the payment**: the session
+stays open and the next card may pay. So `payment_intent.payment_failed` and
+`payment_intent.requires_action` (a 3D Secure prompt) are read in two ways
+(`payments.py` and `payment_tries.py` in `src/order/webhooks/stripe/`):
+
+- **The intent the order holds** (`payment_id`) changes `payment_status`: a
+  refusal writes FAILED on an unsettled payment, a prompt moves PROCESSING back
+  to PENDING.
+- **An intent found by its binding alone** (`order_target_for_stripe_intent`:
+  the open session's, or an older one's) leaves a line on the order's history
+  and changes nothing else: no `payment_status`, no `updated_at`, nothing
+  published, no email. So the page after the payment keeps asking, the hold
+  ends when it would have, and an old session's late failure leaves a submitted
+  bank debit alone.
+
+The line is a NOTE of facts (payment, charge, Stripe's code for the reason;
+nothing about the card), worded for staff on the order's page
+(`payment_attempts.py`); the customer's timeline leaves it out. Each event
+leaves one trace, in whatever order it comes: the PAYMENT row of a refusal that
+failed the payment, else the line, whose `stripe_event_id` tells a redelivery.
+The lines are not limited: each is a card somebody tried, and a run of them is
+what shows staff that stolen cards are being tested.
+
+A **gift card purchase** is found by its `payment_id` in any status: a refusal
+turns PENDING to FAILED, nothing else changes it, and both events log INFO. It
+keeps no history: staff see its status. An event that names no order and no
+purchase of this store logs ERROR.
 
 The `suppress_customer_status_notifications(PROCESSING)` call is
 load-bearing: without it the customer receives both an

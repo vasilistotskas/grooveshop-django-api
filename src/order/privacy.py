@@ -25,6 +25,7 @@ from core.utils.json_paths import drop_paths, pick_paths
 from core.utils.redaction import redact, redaction_texts
 from order.communications.email_claim import NOTE_OF_EMAIL
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.payment_attempt import NOTE_OF_ATTEMPT
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.order import Order
@@ -345,7 +346,10 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
 def _redacted_copy(value: Any, texts: list[str], *, emails: bool) -> Any:
     """*value* without the buyer's *texts*. A note about an email
     (``NOTE_OF_EMAIL``) has them in its text and its address alone; the rest
-    are codes the order's page reads, which a typed cancel reason can equal."""
+    are codes the order's page reads, which a typed cancel reason can equal. A
+    note about a payment attempt (``NOTE_OF_ATTEMPT``) is codes alone."""
+    if isinstance(value, dict) and NOTE_OF_ATTEMPT in value:
+        return value
     if not (isinstance(value, dict) and NOTE_OF_EMAIL in value):
         return redact(value, texts, emails=emails)
     return value | {

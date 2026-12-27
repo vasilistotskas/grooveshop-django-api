@@ -35,6 +35,7 @@ from product.factories.highlight import ProductHighlightFactory
 from product.factories.image import ProductImageFactory
 from product.factories.product import ProductFactory
 from product.models.category import ProductCategory
+from product.models.highlight import ProductHighlight
 from product.models.relation import ProductRelation
 from region.admin import RegionAdmin
 from region.factories import RegionFactory
@@ -42,6 +43,8 @@ from region.models import Region
 from tag.factories.tag import TagFactory
 from tag.models.tag import Tag
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tests.utils.admin_forms import submit_change_page
+from tests.utils.store_settings import switch_every_feature_on
 from tests.utils.trees import assert_tree_is_whole
 from user.factories import UserAccountFactory
 
@@ -239,11 +242,69 @@ class TestANewRow:
             if "SAVEPOINT" not in query["sql"]
         ] == ["SELECT", "INSERT"]
 
-    def test_brings_its_place_only_with_its_key(self):
-        rows = LISTS["tag.Tag"]()
+    def test_keeps_a_place_it_brings(self):
+        LISTS["tag.Tag"]()
 
         assert CountryFactory(num_regions=0, sort_order=42).sort_order == 42
-        assert TagFactory(sort_order=0).sort_order == places(rows)[3] + 1
+        assert TagFactory(sort_order=0).sort_order == 0
+
+    def test_keeps_the_place_typed_on_the_add_page(self):
+        rows = LISTS["tag.Tag"]()
+        client = Client()
+        client.force_login(
+            UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+        )
+
+        typed = client.post(
+            reverse("admin:tag_tag_add"),
+            {"label": "Pinned", "active": "on", "sort_order": "0"},
+        )
+        blank = client.post(
+            reverse("admin:tag_tag_add"),
+            {"label": "Appended", "active": "on", "sort_order": ""},
+        )
+
+        assert typed.status_code == 302, typed.content
+        assert blank.status_code == 302, blank.content
+        pinned = Tag.objects.get(translations__label="Pinned")
+        appended = Tag.objects.get(translations__label="Appended")
+        assert pinned.sort_order == 0
+        assert appended.sort_order == places(rows)[3] + 1
+
+    def test_a_new_row_in_a_section_stays_between_two_old_ones(self):
+        switch_every_feature_on()
+        item = product()
+        first = ProductHighlight.objects.create(product=item, text="First")
+        second = ProductHighlight.objects.create(product=item, text="Second")
+        client = Client()
+        client.force_login(
+            UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+        )
+        url = reverse("admin:product_product_change", args=[item.pk])
+
+        response = submit_change_page(
+            client,
+            f"{url}?language=el",
+            **{
+                "highlights-TOTAL_FORMS": "3",
+                "highlights-INITIAL_FORMS": "2",
+                "highlights-0-sort_order": "0",
+                "highlights-1-sort_order": "2",
+                "highlights-2-product": str(item.pk),
+                "highlights-2-text": "Middle",
+                "highlights-2-sort_order": "1",
+            },
+        )
+
+        assert response.status_code == 302, response.context_data["errors"]
+        saved = list(item.highlights.all())
+        assert [row.safe_translation_getter("text") for row in saved] == [
+            "First",
+            "Middle",
+            "Second",
+        ]
+        assert [row.sort_order for row in saved] == [0, 1, 2]
+        assert [saved[0].pk, saved[2].pk] == [first.pk, second.pk]
 
 
 class TestAnotherList:

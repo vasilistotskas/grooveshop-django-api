@@ -4671,6 +4671,10 @@ msgstr "Τύπος χρέωσης"
 msgid "Charge waiting for a decision"
 msgstr "Χρέωση που περιμένει απόφαση"
 
+#, python-format
+msgid "Charge: %(id)s."
+msgstr "Χρέωση: %(id)s."
+
 msgid "Chargeback"
 msgstr "Αμφισβήτηση χρέωσης (chargeback)"
 
@@ -14885,6 +14889,10 @@ msgstr "Εξαιρέσεις μεθόδων πληρωμής"
 msgid "Payment-method list and detail responses, plus the checkout sidebar that displays them. Purge after enabling/disabling a PayWay or changing its cost."
 msgstr "Αποκρίσεις λίστας και λεπτομερειών μεθόδων πληρωμής, καθώς και η πλαϊνή στήλη ολοκλήρωσης αγοράς που τις εμφανίζει. Εκκαθαρίστε μετά την ενεργοποίηση/απενεργοποίηση μιας μεθόδου πληρωμής ή την αλλαγή του κόστους της."
 
+#, python-format
+msgid "Payment: %(id)s."
+msgstr "Πληρωμή: %(id)s."
+
 msgid "Payments"
 msgstr "Πληρωμές"
 
@@ -19475,6 +19483,9 @@ msgstr "Client secret του Stripe PaymentIntent (μόνο για stripe)"
 msgid "Stripe PaymentIntent id (stripe only)"
 msgstr "ID του Stripe PaymentIntent (μόνο για stripe)"
 
+msgid "Stripe asked the customer for one more step, such as 3D Secure."
+msgstr "Η Stripe ζήτησε από τον πελάτη ένα ακόμη βήμα, όπως 3D Secure."
+
 msgid "Stripe balance transaction"
 msgstr "Συναλλαγή υπολοίπου Stripe"
 
@@ -19494,6 +19505,13 @@ msgstr "Δημόσιο κλειδί Stripe (publishable key)"
 
 msgid "Stripe publishable key must start with 'pk_test_' or 'pk_live_'. Never store secret keys (sk_*) here."
 msgstr "Το δημόσιο κλειδί Stripe πρέπει να ξεκινά με 'pk_test_' ή 'pk_live_'. Μην αποθηκεύετε ποτέ μυστικά κλειδιά (sk_*) εδώ."
+
+msgid "Stripe refused a payment attempt."
+msgstr "Η Stripe απέρριψε μια προσπάθεια πληρωμής."
+
+#, python-format
+msgid "Stripe refused a payment attempt: %(reason)s."
+msgstr "Η Stripe απέρριψε μια προσπάθεια πληρωμής: %(reason)s."
 
 msgid "Stripe secret key"
 msgstr "Μυστικό κλειδί Stripe (secret key)"
@@ -27282,6 +27300,27 @@ msgstr "δοκιμή"
 msgid "the %(kind)s refund of %(amount)s"
 msgstr "η επιστροφή %(kind)s ύψους %(amount)s"
 
+msgid "the card does not have enough money"
+msgstr "η κάρτα δεν έχει αρκετά χρήματα"
+
+msgid "the card has expired"
+msgstr "η κάρτα έχει λήξει"
+
+msgid "the card is reported lost"
+msgstr "η κάρτα έχει δηλωθεί χαμένη"
+
+msgid "the card is reported stolen"
+msgstr "η κάρτα έχει δηλωθεί κλεμμένη"
+
+msgid "the card was declined"
+msgstr "η κάρτα δεν έγινε δεκτή"
+
+msgid "the card's security code (CVC) was wrong"
+msgstr "ο κωδικός ασφαλείας (CVC) της κάρτας ήταν λάθος"
+
+msgid "the customer had to confirm the payment with their bank (3D Secure) and this was not done"
+msgstr "ο πελάτης έπρεπε να επιβεβαιώσει την πληρωμή στην τράπεζά του (3D Secure) και αυτό δεν έγινε"
+
 msgid "threshold"
 msgstr "όριο"
 
@@ -29382,9 +29421,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "This order does not have a BoxNow shipment."
 #~ msgstr "Αυτή η παραγγελία δεν έχει αποστολή BoxNow."
-
-#~ msgid "This order does not have an ACS shipment."
-#~ msgstr "Αυτή η παραγγελία δεν έχει αποστολή ACS."
 
 #~ msgid "This order is not configured for Stripe payments."
 #~ msgstr "Αυτή η παραγγελία δεν είναι διαμορφωμένη για πληρωμές Stripe."

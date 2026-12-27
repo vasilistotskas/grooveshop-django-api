@@ -4663,6 +4663,10 @@ msgstr "Charge type"
 msgid "Charge waiting for a decision"
 msgstr "Charge waiting for a decision"
 
+#, python-format
+msgid "Charge: %(id)s."
+msgstr "Charge: %(id)s."
+
 msgid "Chargeback"
 msgstr "Chargeback"
 
@@ -14874,6 +14878,10 @@ msgstr "Payment-method exclusions"
 msgid "Payment-method list and detail responses, plus the checkout sidebar that displays them. Purge after enabling/disabling a PayWay or changing its cost."
 msgstr "Payment-method list and detail responses, plus the checkout sidebar that displays them. Purge after enabling/disabling a PayWay or changing its cost."
 
+#, python-format
+msgid "Payment: %(id)s."
+msgstr "Payment: %(id)s."
+
 msgid "Payments"
 msgstr "Payments"
 
@@ -19467,6 +19475,9 @@ msgstr "Stripe PaymentIntent client secret (stripe only)"
 msgid "Stripe PaymentIntent id (stripe only)"
 msgstr "Stripe PaymentIntent id (stripe only)"
 
+msgid "Stripe asked the customer for one more step, such as 3D Secure."
+msgstr "Stripe asked the customer for one more step, such as 3D Secure."
+
 msgid "Stripe balance transaction"
 msgstr "Stripe balance transaction"
 
@@ -19486,6 +19497,13 @@ msgstr "Stripe publishable key"
 
 msgid "Stripe publishable key must start with 'pk_test_' or 'pk_live_'. Never store secret keys (sk_*) here."
 msgstr "Stripe publishable key must start with 'pk_test_' or 'pk_live_'. Never store secret keys (sk_*) here."
+
+msgid "Stripe refused a payment attempt."
+msgstr "Stripe refused a payment attempt."
+
+#, python-format
+msgid "Stripe refused a payment attempt: %(reason)s."
+msgstr "Stripe refused a payment attempt: %(reason)s."
 
 msgid "Stripe secret key"
 msgstr "Stripe secret key"
@@ -27277,6 +27295,27 @@ msgstr "test"
 msgid "the %(kind)s refund of %(amount)s"
 msgstr "the %(kind)s refund of %(amount)s"
 
+msgid "the card does not have enough money"
+msgstr "the card does not have enough money"
+
+msgid "the card has expired"
+msgstr "the card has expired"
+
+msgid "the card is reported lost"
+msgstr "the card is reported lost"
+
+msgid "the card is reported stolen"
+msgstr "the card is reported stolen"
+
+msgid "the card was declined"
+msgstr "the card was declined"
+
+msgid "the card's security code (CVC) was wrong"
+msgstr "the card's security code (CVC) was wrong"
+
+msgid "the customer had to confirm the payment with their bank (3D Secure) and this was not done"
+msgstr "the customer had to confirm the payment with their bank (3D Secure) and this was not done"
+
 msgid "threshold"
 msgstr "threshold"
 
@@ -28709,9 +28748,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "This order does not have a BoxNow shipment."
 #~ msgstr "This order does not have a BoxNow shipment."
-
-#~ msgid "This order does not have an ACS shipment."
-#~ msgstr "This order does not have an ACS shipment."
 
 #~ msgid "This order is not configured for Stripe payments."
 #~ msgstr "This order is not configured for Stripe payments."

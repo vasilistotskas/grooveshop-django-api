@@ -23,8 +23,8 @@ limit or below it again. A personal or single-use code never is.
 
 A list of a promotion is part of what it offers, so changing one, from
 either side of the relation, moves the promotion's ``updated_at`` like a save
-does: that is the one date the store has for the terms of a promotion
-(``promotion.first_offer_periods``).
+does. This lets ``promotion.offer_periods.record_offer_periods`` detect a
+list change while it reads the terms of a promotion.
 
 What a promotion on categories covers also changes with the tree: a
 category moved under another parent, or deleted, refreshes the products

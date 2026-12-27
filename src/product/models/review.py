@@ -8,9 +8,14 @@ from django.utils import timezone
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import PublishableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    PublishableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from product.enum.review import RateEnum, ReviewStatus
 from product.managers.review import ProductReviewManager, purchase_items
 lazy from product.models.review_answer import ReviewAnswer
@@ -107,13 +112,9 @@ class ProductReview(
         ]
 
     def __str__(self):
+        comment = self.safe_translation_getter("comment", any_language=True)
         comment_snippet = (
-            (
-                self.safe_translation_getter("comment", any_language=True)[:50]
-                + "..."
-            )
-            if self.comment
-            else gettext("No comment")
+            f"{comment[:50]}..." if comment else gettext("No comment")
         )
         return gettext("Review by %(user)s on %(product)s: %(comment)s") % {
             "user": self.user.email,

@@ -16,12 +16,16 @@ ARG APP_PATH=/home/app
 
 FROM $UV_IMAGE AS uv
 
-# Build Tailwind CSS
-FROM node:26.15.1-alpine AS tailwind-builder
+# Tailwind and nothing to build: the development stack runs this stage over
+# the checkout (``styles`` in app.compose.yml).
+FROM node:26.15.1-alpine AS tailwind
 ARG APP_PATH
 WORKDIR ${APP_PATH}
 COPY package.json package-lock.json ./
 RUN npm ci
+
+# Build the project's stylesheet
+FROM tailwind AS tailwind-builder
 COPY . .
 RUN npm run build
 
@@ -51,7 +55,7 @@ RUN mkdir -p ${APP_PATH}/staticfiles ${APP_PATH}/mediafiles && \
     uv sync --frozen --no-install-project --no-editable --no-dev
 
 COPY . .
-# Copy pre-built Tailwind CSS from tailwind-builder stage
+# The stylesheet is in no checkout, so nothing but this stage brings it.
 COPY --from=tailwind-builder ${APP_PATH}/src/static/css/styles.css ./src/static/css/styles.css
 RUN uv sync --frozen --no-editable --no-dev
 

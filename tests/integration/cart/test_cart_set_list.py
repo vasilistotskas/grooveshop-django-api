@@ -555,6 +555,18 @@ class TestWhoseCart:
         assert response.json()["uuid"] == str(cart.uuid)
         assert _units(cart) == {product.pk: 2}
 
+    def test_a_guest_who_names_a_cart_that_is_not_there(self):
+        client = APIClient(
+            headers={"Accept-Language": "en", "X-Cart-Id": str(uuid.uuid4())}
+        )
+
+        response = _set(client, _line(_product(), 2))
+
+        assert response.status_code == status.HTTP_404_NOT_FOUND
+        assert response.json()["code"] == "cart_not_found"
+        assert not Cart.objects.exists()
+        assert not CartItem.objects.exists()
+
     def test_a_visitor_without_one_gets_one(self):
         product = _product()
 
@@ -576,6 +588,26 @@ class TestWhoseCart:
 
         assert response.status_code == status.HTTP_200_OK
         cart = Cart.objects.get()
+        assert (cart.user, _units(cart)) == (user, {product.pk: 2})
+
+    @pytest.mark.parametrize("has_a_cart", [True, False])
+    def test_a_signed_in_customer_whose_header_names_an_old_guest_cart(
+        self, has_a_cart
+    ):
+        user = UserAccountFactory(num_addresses=0)
+        if has_a_cart:
+            _cart((_product(), 1), user=user)
+        product = _product()
+        client = APIClient(
+            headers={"Accept-Language": "en", "X-Cart-Id": str(uuid.uuid4())}
+        )
+        client.force_authenticate(user)
+
+        response = _set(client, _line(product, 2))
+
+        assert response.status_code == status.HTTP_200_OK
+        cart = Cart.objects.get()
+        assert response.json()["uuid"] == str(cart.uuid)
         assert (cart.user, _units(cart)) == (user, {product.pk: 2})
 
     def test_the_agents_token_reaches_its_shoppers_cart_and_no_other(self):
@@ -638,11 +670,16 @@ class TestWhoseCart:
 
         response = _set(stranger, _line(product, 2))
 
-        assert response.status_code == status.HTTP_200_OK
-        assert response.json()["uuid"] != str(theirs.uuid)
         assert _rows(theirs) == before
-        own = Cart.objects.exclude(pk=theirs.pk).get()
-        assert _units(own) == {product.pk: 2}
+        if signed_in:
+            assert response.status_code == status.HTTP_200_OK
+            assert response.json()["uuid"] != str(theirs.uuid)
+            own = Cart.objects.exclude(pk=theirs.pk).get()
+            assert _units(own) == {product.pk: 2}
+        else:
+            assert response.status_code == status.HTTP_404_NOT_FOUND
+            assert response.json()["code"] == "cart_not_found"
+            assert Cart.objects.count() == 1
 
 
 class TestWhereTheCartCameFrom:

@@ -4,10 +4,10 @@ from django.db import models
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.client_ip import client_ip_or_peer
-from core.models import TimeStampMixinModel, UUIDModel
+from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
 from order.managers.history import OrderHistoryManager, OrderItemHistoryManager
 
 

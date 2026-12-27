@@ -4,9 +4,9 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel
+from core.models import SortableModel, TimeStampMixinModel, TranslatableModel
 from product.managers.highlight import ProductHighlightManager
 
 #: Google Merchant Center's limit for one ``product_highlight``

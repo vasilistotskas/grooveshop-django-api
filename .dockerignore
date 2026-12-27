@@ -92,6 +92,10 @@ logs/
 mediafiles/
 staticfiles/
 
+# A checkout's own build of the stylesheet: the image builds its own, and
+# without that stage's file it has none
+src/static/css/styles.css
+
 # Other
 node_modules/
 *.swp

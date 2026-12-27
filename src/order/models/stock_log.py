@@ -177,15 +177,12 @@ class StockLog(TimeStampMixinModel):
         ]
 
     def __str__(self) -> str:
-        product_name = self.product.safe_translation_getter(
-            "name", any_language=True
-        )
         return gettext(
             "Stock log %(id)s - %(product)s: %(operation)s "
             "(%(before)s → %(after)s)"
         ) % {
             "id": self.id,
-            "product": product_name,
+            "product": self.product,
             "operation": self.get_operation_type_display(),
             "before": self.stock_before,
             "after": self.stock_after,

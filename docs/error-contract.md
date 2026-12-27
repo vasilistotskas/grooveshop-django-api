@@ -178,6 +178,11 @@ A refusal undoes what the list did, and not what every request of a shopper
 does first: the cart's last activity is noted, and a signed-in shopper's
 request that names a guest cart has joined it to theirs.
 
+A guest request whose `X-Cart-Id` names a cart it cannot reach (gone, or a
+customer's) is refused with `404` `cart_not_found` and creates no cart; a
+request that names none still starts a new guest cart, and a signed-in
+customer whose header names an old guest cart still writes to their own.
+
 The answer is the cart, read after the list is committed, so that nothing that
 takes the cart's row waits for it to be drawn. A merge or a paid order that
 takes the cart in between makes the answer `404` `cart_not_found`, although the

@@ -149,20 +149,32 @@ def queue_code_refresh(
     moves with a promotion's first such code and its last. So one that has
     another, or that lowers no price by itself, is left alone: for a code on
     the whole order the refresh goes over every product.
+
+    Whether it has another is asked now and again after the commit. Of two
+    transactions that withdraw its last two codes at once, each still sees the
+    other's now; of two that publish its first two, each sees both after.
     """
     another = (
         PromotionCode.objects.publishable()
         .filter(promotion_id=OuterRef("pk"))
         .exclude(pk__in=list(code_ids))
     )
-    queue_refresh(
-        price_promotion_ids=Promotion.objects.filter(
-            OFFERS_PRICE,
-            ~Exists(another),
-            pk__in=list(promotion_ids),
-            trigger=PromotionTrigger.CODE,
-        ).values_list("pk", flat=True)
-    )
+    moved = Promotion.objects.filter(
+        OFFERS_PRICE,
+        ~Exists(another),
+        pk__in=list(promotion_ids),
+        trigger=PromotionTrigger.CODE,
+    ).values_list("pk", flat=True)
+    schema_name = connection.schema_name
+
+    def ask_again() -> None:
+        with schema_context(schema_name):
+            queue_refresh(price_promotion_ids=moved.all())
+
+    queue_refresh(price_promotion_ids=moved.all())
+    # The change is made: what fails here is logged, and the nightly run
+    # repairs it.
+    transaction.on_commit(ask_again, robust=True)
 
 
 def queue_limit_refresh(promotion_id: int) -> None:

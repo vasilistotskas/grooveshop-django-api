@@ -37,7 +37,7 @@ a reduction reads it (`src/product/pricing/evaluation.py`):
 | a fixed amount off products or categories | yes | one piece bought alone costs less |
 | a minimum amount or a number of pieces that one piece meets by itself | yes, for the products that meet it | it asks for nothing more |
 | any other minimum amount or number of pieces | no | an offer under a condition |
-| a limit per customer or in total | yes, while uses are left | everybody can get it |
+| a limit per customer or in total | yes, while uses are left | everybody can get it. A limit of 0 for each customer leaves it to nobody (`PromotionQuerySet.publicly_listable`) |
 | first order only | no | it picks shoppers by what they bought before |
 | a personal or a single-use code | no | it is not published |
 | buy-X-get-Y, a gift, free shipping | no | a deal on a basket |
@@ -114,6 +114,7 @@ amounts from this table).
 | `minimum-of-one-piece` | 5.00 off the product from 1 piece | 7.40 | 6.20 | 7.40 | 16 |
 | `first-order` | the code 20% off a first order | none | 6.20 | 12.40 | 50 |
 | `once-per-customer` | the code 20% off the order, once per customer | 9.92 | 6.20 | 9.92 | 37 |
+| `never-for-a-customer` | the same, with a limit of 0 for each customer | none | 6.20 | 12.40 | 50 |
 | `deal-on-a-basket` | buy one, get one; free shipping | none | 6.20 | 12.40 | 50 |
 | `sold-out-meanwhile` | 5.00 off the product, only while it is sold out | none | 6.20 | 12.40 | 50 |
 | `off-sale-during-it` | 5.00 off the product; after 5 days it goes off sale, until the amount has ended | 7.40 | 6.20 | 7.40 | 16 |
@@ -197,29 +198,55 @@ minutes after it starts or ends, and a cart does not wait for that. So a save fi
 brings both records up to what everybody could pay until that moment, as a run would
 have, and its own change follows a microsecond later (`service.py: plan_for_save`).
 A markdown saved in those minutes counts a promotion that began in them, automatic
-or with a code, and goes deeper as a new reduction when one ended in them.
+or with a code, and goes deeper as a new reduction when one ended in them. The
+preview of a catalogue file plans the same two steps (`preview_plans`), so it says
+what the save will do.
+
+**Two codes changed at once.** A run is asked for when a promotion's first published
+code appears and when its last one goes. Two transactions that change one code each
+do not see each other's change, so the question is asked in the transaction and again
+after its commit (`promotion.offer_sync.queue_code_refresh`).
+
+**What the record misses.** A run reads what is offered as it goes. An offer whose
+whole life fell between two of them, with no save of the product in it, leaves no row:
+a code published and withdrawn within the 15 seconds marks are gathered for (minutes
+for one on the whole order), or a window shorter than the five minutes of the sweep.
+Nothing false is written, but a later reduction may name the page's higher price
+(#1460).
 
 ## The backfill
 
-Run `manage.py backfill_offered_prices --all-tenants --dry-run`,
-then without `--dry-run`, once the price run of `promotion` 0012 has gone (it is
-queued 15 minutes after the deploy, and records what is offered from then on). It
-writes only what the store's rows prove for the last 30 days, since a row is legal
+`manage.py backfill_offered_prices --all-tenants` is a step of the deploy
+(`manage.py prepare_release`, [`migrations.md`](migrations.md)): it runs after the
+migrations and before a pod of the release that reads the record serves. A reduction
+keeps the earlier price it began with, so one that began before the backfill would
+name a price higher than everybody had paid, however soon after the deploy somebody
+ran it. A store it fails for stops the deploy, and the release before goes on
+serving. `--dry-run` writes nothing and prints the same report, which the log of
+the deploy has too.
+
+An offer that still runs is left open. The price run of `promotion` 0012, due 15
+minutes after the deploy, goes on from it, or ends it when it ended meanwhile.
+The step and the command go once production has run them (#1461).
+
+It writes only what the store's rows prove for the last 30 days, since a row is legal
 evidence (`src/product/pricing/offer_evidence.py`, `offer_backfill.py`):
 
 | What | Proven by | Otherwise |
 |---|---|---|
 | promotions were on | the admin's log of the store's switch, and the history of its plan | nothing is written, and every promotion that runs is named |
-| what a promotion offered, and to which products | its row since it was last saved. A change of one of its lists dates it too (`src/promotion/signals.py`) | it counts from then, and the report says that what came before is not recorded |
-| its code was published | the code's row since it was last saved | named: a code switched off, or no code left |
+| what a promotion offered, and to which products | its row since it was last saved. A change of one of its lists dates it too (`src/promotion/signals.py`), one made while they are read included | it counts from then, and the report says that what came before is not recorded. One saved in the 30 days that offers nobody a lower price now is named, whether or not it did before |
+| its code was published, where it needs one | the code's row since it was last saved | named: a code switched off, or no code left |
 | uses were left | a limit the uses never reached, or none made or given back in the 30 days | named |
 | the categories above a product | the last save of one of them | the period is cut there. A category that is gone proves nothing |
-| the product's own price, VAT and markdown | its history row, and the page price recorded then, which the engine has to reach with the promotions known | the period is counted as not proven |
+| the product's own price, VAT, markdown and category | its history row at that moment, and the page price recorded then, which the engine has to reach with the promotions known. The row of the save that began a price comes a moment after it: where it and the row before both explain the price, they must give the same offer | the period is counted as not proven |
 
-The periods end where the product's own record begins, so a second run adds nothing,
-and a reduction in force keeps its reference.
+A product that has left a promotion's category counts for the time it was in it. The
+periods end where the product's own record begins, so a second run adds nothing, and a
+reduction in force keeps its reference.
 
 **What leaves no row cannot be named:** a promotion that was deleted, a use staff
-deleted, a row changed by hand in the database, and a list of a promotion changed by
+deleted, a row changed by hand in the database, a category moved out from under one
+that a promotion lists, and a list of a promotion changed by
 hand before the release that dates it (the admin and the AI apps save the promotion
 first, so theirs are dated).

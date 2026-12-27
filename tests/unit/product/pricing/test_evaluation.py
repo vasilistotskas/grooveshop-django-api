@@ -589,6 +589,23 @@ class TestADeeperReductionAfterAnOffer:
             is None
         )
 
+    def test_a_rise_among_those_of_one_moment_does_too(self):
+        """Seen by runs that dated them alike: the last of them, and what
+        runs now, are lower again."""
+        assert (
+            self.deeper(
+                offer("60", 0, 0),
+                offer("65", 0, 0),
+                offer("55", 0, 0),
+                offer("50", 0),
+            )
+            is None
+        )
+        assert (
+            self.deeper(offer("65", 0, 0), offer("60", 0, 0), offer("50", 0))
+            == self.FIRST
+        )
+
     def test_one_that_still_runs_does_not(self):
         assert self.deeper(offer("60", -10, 0), offer("52", 0)) == self.FIRST
 

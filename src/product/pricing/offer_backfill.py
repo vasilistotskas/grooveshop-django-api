@@ -11,9 +11,14 @@ what the store's own rows prove, and names what they do not:
   or whose recorded page price the engine does not reach with the promotions
   known to have run, is counted as unproven and left out.
 
-Only closed periods from before a product's first record are written, so a
-second run finds nothing to add. No reference is worked out again: a
-reduction in force keeps the one it was given.
+Only periods from before a product's first record are written, and one that
+still runs is left open for the live record to go on from, so a second run
+finds nothing to add. No reference is worked out again: a reduction in force
+keeps the one it was given.
+
+``manage.py prepare_release`` runs it, before the pods of the release that
+reads the record: a reduction would else begin beside an earlier price that
+the record had yet to lower, and keep it.
 """
 
 from __future__ import annotations
@@ -22,6 +27,7 @@ from collections import defaultdict
 from collections.abc import Collection, Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from decimal import Decimal
 from itertools import batched, pairwise
 
 from django.apps import apps
@@ -50,6 +56,7 @@ from promotion.models import Promotion
 from promotion.offers import (
     PricePromotions,
     any_order_wide,
+    scope_category_ids,
     scope_product_ids,
 )
 from vat.models import Vat
@@ -90,7 +97,15 @@ def _product_ids(promotion_ids: Collection[int]) -> Sequence[int]:
         return list(
             Product._base_manager.order_by("pk").values_list("pk", flat=True)
         )
-    return sorted(scope_product_ids(promotion_ids))
+    # And the products that have left one of their categories.
+    were_there = (
+        apps.get_model("product", "HistoricalProduct")
+        .objects.filter(category_id__in=scope_category_ids(promotion_ids))
+        .order_by()
+        .values_list("id", flat=True)
+        .distinct()
+    )
+    return sorted({*scope_product_ids(promotion_ids), *were_there})
 
 
 def _backfill_batch(
@@ -141,25 +156,34 @@ def _backfill_batch(
             ]
             if not running:
                 continue
-            state = _state_at(product, states[product.pk], start)
-            if (
-                state is None
-                or state[2] not in rates
-                or not _tree_stood(state[3], running, trees, start)
+            may_have_been = _states_at(
+                product,
+                states[product.pk],
+                start,
+                spell_begins=start == spell.valid_from,
+            )
+            if not all(
+                state[2] in rates
+                and _tree_stood(state[3], running, trees, start)
+                for state in may_have_been
             ):
                 found.unproven += 1
                 continue
-            then = _product_as(product, state, rates)
-            promotions = PricePromotions.of(running)
-            page_price = then.final_price.amount - promotion_discount_of(
-                then, promotions.shown
+            prices = _offered_beside(
+                spell.price.amount,
+                [_product_as(product, state, rates) for state in may_have_been],
+                PricePromotions.of(running),
             )
-            if page_price != spell.price.amount:
+            if len(prices) != 1:
                 found.unproven += 1
                 continue
-            price = lower_offer(then, promotions, page_price)
+            price = prices.pop()
             if price is not None:
-                _extend(offered[product.pk], OfferSpell(price, start, end))
+                runs = spell.valid_to is None and end == found.evidence.now
+                _extend(
+                    offered[product.pk],
+                    OfferSpell(price, start, None if runs else end),
+                )
 
     rows = [
         ProductOfferSpell(
@@ -232,23 +256,43 @@ def _tree_stood(
     )
 
 
-def _state_at(
-    product: Product, states: _States, start: datetime
-) -> _State | None:
-    """What the engine read of the product from *start* on, or ``None`` when
-    no row says."""
+def _states_at(
+    product: Product, states: _States, start: datetime, *, spell_begins: bool
+) -> list[_State]:
+    """What the engine may have read of the product from *start* on: none
+    when no row says, and two where a spell of its price begins. The row of
+    the save that began it comes a moment after it, and a row that comes then
+    may be another's, after a promotion began the spell."""
     if not states:
         # Not saved since the oldest history the store keeps. A category that
         # was deleted emptied the product's without a row.
         return (
-            None
+            []
             if product.category_id is None
-            else tuple(getattr(product, name) for name in _STATE)
+            else [tuple(getattr(product, name) for name in _STATE)]
         )
-    return next(
-        (state for at, state in reversed(states) if at <= start + SAME_SAVE),
-        None,
+    held = [state for at, state in states if at <= start][-1:]
+    if not spell_begins:
+        return held
+    return (
+        held
+        + [state for at, state in states if start < at <= start + SAME_SAVE][:1]
     )
+
+
+def _offered_beside(
+    page_price: Decimal, may_have_been: list[Product], running: PricePromotions
+) -> set[Decimal | None]:
+    """What everybody was offered while the page said *page_price*, by each
+    of the products it *may have been* that explains that price: the lower
+    price, or ``None`` for none."""
+    return {
+        lower_offer(product, running, page_price)
+        for product in may_have_been
+        if product.final_price.amount
+        - promotion_discount_of(product, running.shown)
+        == page_price
+    }
 
 
 def _product_as(

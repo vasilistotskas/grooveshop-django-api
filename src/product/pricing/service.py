@@ -380,6 +380,28 @@ def _at_the_price_of(product: Product, stored: Product) -> Product:
     )
 
 
+def _plan_change(
+    product: Product,
+    stored: Product,
+    history: _History,
+    promotions: PricePromotions,
+    now: datetime,
+) -> PricePlan:
+    """What the records of *stored* become once it is saved as *product*.
+
+    The runs that follow a promotion take minutes, and a cart does not wait
+    for them. So the records first catch up with what everybody could pay for
+    *stored* until this moment, as a run would now, and the save's own change
+    follows it: a promotion no run had recorded, automatic or with a code,
+    begun or ended, counts for the reduction the save starts or deepens.
+    """
+    if stored.is_offered:
+        now = _plan(stored, history, promotions, now).now
+        if history.moved:
+            now += timedelta.resolution
+    return _plan(product, history, promotions, now)
+
+
 def plan_for_save(
     product: Product,
     stored: Product | None,
@@ -398,11 +420,7 @@ def plan_for_save(
     those fields taken from the instance: an unsaved price on the instance is
     not a price anyone pays.
 
-    The runs that follow a promotion take minutes, and a cart does not wait
-    for them. So the records first catch up with what everybody could pay for
-    *stored* until this moment, as a run would now, and the save's own change
-    follows it: a promotion no run had recorded, automatic or with a code,
-    begun or ended, counts for the reduction the save starts or deepens.
+    The records first catch up with *stored* (``_plan_change``).
     """
     now = timezone.now()
     promotions = load_price_promotions()
@@ -411,11 +429,7 @@ def plan_for_save(
     else:
         subject = _as_saved(product, stored, update_fields)
         history = _load_histories([stored])[stored.pk]
-        if stored.is_offered:
-            now = _plan(stored, history, promotions, now).now
-            if history.moved:
-                now += timedelta.resolution
-        plan = _plan(subject, history, promotions, now)
+        plan = _plan_change(subject, stored, history, promotions, now)
         before = _at_the_price_of(subject, stored)
         plan.price_before = before.final_price.amount - promotion_discount_of(
             before, promotions.shown
@@ -426,13 +440,25 @@ def plan_for_save(
 
 
 def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
-    """What saving each of *products* as it is in memory would record, read
-    in a fixed number of queries; nothing is written or set."""
+    """What saving each of *products*, which are stored, as it is in memory
+    would record, read in a fixed number of queries; nothing is written or
+    set."""
     now = timezone.now()
-    histories = _load_histories(products)
+    stored = (
+        Product._base_manager.select_related("vat")
+        .filter(pk__in=[product.pk for product in products])
+        .in_bulk()
+    )
+    histories = _load_histories(stored.values())
     promotions = load_price_promotions()
     return [
-        _plan(product, histories[product.pk], promotions, now)
+        _plan_change(
+            product,
+            stored[product.pk],
+            histories[product.pk],
+            promotions,
+            now,
+        )
         for product in products
     ]
 

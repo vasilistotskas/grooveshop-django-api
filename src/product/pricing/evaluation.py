@@ -207,9 +207,10 @@ def _lowest_rose(
     }
     lowest: Decimal | None = None
     for moment in sorted(edges):
-        # One seen only at the moment it ended comes before what replaced it.
+        # Those seen only at the moment they ended come before what replaced
+        # them, each after the one before it.
         seen = [
-            offer.price
+            [offer.price]
             for offer in offers
             if offer.valid_from == offer.valid_to == moment > since
         ]
@@ -219,7 +220,7 @@ def _lowest_rose(
             if period.valid_from <= moment
             and (period.valid_to is None or period.valid_to > moment)
         ]
-        for prices in (seen, current):
+        for prices in (*seen, current):
             if not prices:
                 continue
             if lowest is not None and min(prices) > lowest:

@@ -32,6 +32,7 @@ from product.factories.category import ProductCategoryFactory
 from product.factories.variant_group import ProductVariantGroupFactory
 from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
+from product.pricing.service import preview_plans
 from product.tasks import reevaluate_price_episodes, sync_price_records
 from promotion import offer_sync
 from promotion.engine.evaluation import PromotionEngine
@@ -446,6 +447,12 @@ def _(shop):
     shop.days(10)
 
 
+@case("never-for-a-customer")
+def _(shop):
+    shop.code(20, usage_limit_per_customer=0)
+    shop.days(10)
+
+
 @case("deal-on-a-basket")
 def _(shop):
     shop.runs(
@@ -723,10 +730,23 @@ def test_the_table_and_the_cases_are_the_same():
 @pytest.mark.parametrize("name", CASES)
 def test_the_case(shop, name):
     CASES[name](shop)
+    before = shop.product
+    before.discount_percent = Decimal(50)
+    [preview] = preview_plans([before])
 
     shop.save(discount_percent=Decimal(50))
 
     product = shop.product
+    # What the preview of a catalogue file says of the save is what it does.
+    assert (
+        preview.effective_price,
+        preview.prior_price,
+        preview.reduction_started_at,
+    ) == (
+        product.effective_price,
+        product.prior_price,
+        product.reduction_started_at,
+    )
     # All but what is offered beside the new price.
     lowest = min(
         product.offer_spells.exclude(

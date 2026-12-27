@@ -321,6 +321,15 @@ def any_order_wide(promotion_ids: Iterable[int]) -> bool:
     ).exists()
 
 
+def scope_category_ids(promotion_ids: Iterable[int]) -> list[int]:
+    """The categories the given promotions name, and those below them."""
+    return list(
+        ProductCategory.objects.filter(promotions__in=list(promotion_ids))
+        .get_descendants(include_self=True)
+        .values_list("pk", flat=True)
+    )
+
+
 def scope_product_ids(promotion_ids: Iterable[int]) -> set[int]:
     """Products the given promotions name, directly or by category.
 
@@ -340,13 +349,8 @@ def scope_product_ids(promotion_ids: Iterable[int]) -> set[int]:
     named = Promotion.products.through.objects.filter(
         promotion_id__in=ids
     ).values_list("product_id", flat=True)
-    categories = ProductCategory.objects.filter(
-        promotions__in=ids
-    ).get_descendants(include_self=True)
     in_a_category = (
-        Product._base_manager.filter(
-            category_id__in=list(categories.values_list("pk", flat=True))
-        )
+        Product._base_manager.filter(category_id__in=scope_category_ids(ids))
         .order_by()
         .values_list("pk", flat=True)
     )

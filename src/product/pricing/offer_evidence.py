@@ -43,7 +43,10 @@ class Undated(StrEnum):
     """Why nothing is recorded for a promotion that may have run."""
 
     SWITCH = "nothing says that promotions were switched on then"
-    SAVED = "it, or its code, was saved since"
+    SAVED = (
+        "it, or its code, was saved since: what it offered before that, if "
+        "anything, left no row"
+    )
     USES = "its uses reached a limit, or may have"
     NO_CODE = "it has no code left"
 
@@ -65,6 +68,8 @@ class KnownOffer:
 
 @dataclass
 class OfferEvidence:
+    #: The moment it is read for: a promotion that runs is known until then.
+    now: datetime
     #: Since when promotions are on, or ``None`` when nothing proves it.
     switched_on: datetime | None
     known: list[KnownOffer] = field(default_factory=list)
@@ -74,12 +79,16 @@ class OfferEvidence:
 
 def offers_of_the_last_30_days(now: datetime) -> OfferEvidence:
     cutoff = now - REFERENCE_WINDOW
-    evidence = OfferEvidence(_switched_on())
-    may_have_run = (
-        Promotion.objects.filter(OFFERS_PRICE)
-        .filter(Q(starts_at__isnull=True) | Q(starts_at__lt=now))
-        .filter(Q(ends_at__isnull=True) | Q(ends_at__gt=cutoff))
-        .exclude(is_active=False, updated_at__lte=cutoff)
+    evidence = OfferEvidence(now, _switched_on())
+    # One saved in those days may have had other terms or dates before.
+    may_have_run = Promotion.objects.filter(
+        Q(
+            OFFERS_PRICE,
+            Q(starts_at__isnull=True) | Q(starts_at__lt=now),
+            Q(ends_at__isnull=True) | Q(ends_at__gt=cutoff),
+            is_active=True,
+        )
+        | Q(updated_at__gt=cutoff)
     )
     offered = {
         promotion.pk: promotion
@@ -87,10 +96,17 @@ def offers_of_the_last_30_days(now: datetime) -> OfferEvidence:
             may_have_run.filter(is_active=True)
         )
     }
+    # Read after the lists, which a change of one moves too: of a promotion
+    # changed since *now*, before or after its lists were read, no time is
+    # proven.
+    saved_at = dict(
+        Promotion.objects.filter(pk__in=offered).values_list("pk", "updated_at")
+    )
     limits = _Limits(cutoff)
+    # An automatic one may hold codes left from when it needed one.
     code_since = dict(
         PromotionCode.objects.publishable()
-        .filter(promotion__in=offered)
+        .filter(promotion__in=offered, promotion__trigger=PromotionTrigger.CODE)
         .exclude(pk__in=limits.codes)
         .order_by()
         .values("promotion_id")
@@ -106,7 +122,7 @@ def offers_of_the_last_30_days(now: datetime) -> OfferEvidence:
             )
             since = max(
                 began,
-                promotion.updated_at,
+                saved_at.get(promotion.pk, now),
                 code_since.get(promotion.pk, began),
                 evidence.switched_on,
             )

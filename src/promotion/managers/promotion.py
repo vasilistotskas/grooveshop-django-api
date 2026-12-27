@@ -55,7 +55,8 @@ class PromotionQuerySet(TranslatableOptimizedQuerySet):
         product page's offer panel, builder copy-code buttons and
         newsletter coupons — because "may we advertise this?" must have
         exactly one answer. Combine with ``live()``; this method only
-        adds the code and usage-limit conditions.
+        adds the code and usage-limit conditions. A limit of no use for each
+        customer, which the admin accepts, leaves it to nobody.
         """
         return (
             self.within_total_limit()
@@ -71,7 +72,9 @@ class PromotionQuerySet(TranslatableOptimizedQuerySet):
                 # to a shopper without one they are allowed to see and
                 # can still redeem.
                 Q(trigger=PromotionTrigger.AUTOMATIC)
-                | Q(has_publishable_code=True)
+                | Q(has_publishable_code=True),
+                Q(usage_limit_per_customer__isnull=True)
+                | Q(usage_limit_per_customer__gt=0),
             )
         )
 

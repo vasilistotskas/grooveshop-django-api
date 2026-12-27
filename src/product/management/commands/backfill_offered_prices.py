@@ -1,9 +1,9 @@
 """Record what everybody was offered before ``ProductOfferSpell`` existed.
 
-Run it once, after the release that added the record and its price run
-(``promotion`` 0012, about 15 minutes after the deploy). What it proves and
-what it leaves out: ``product.pricing.offer_evidence``. ``--dry-run`` writes
-nothing and prints the same report. Idempotent.
+A step of ``manage.py prepare_release``, so the record is there before the
+release that reads it serves. What it proves and what it leaves out:
+``product.pricing.offer_evidence``. ``--dry-run`` writes nothing and prints
+the same report. Idempotent.
 """
 
 from __future__ import annotations

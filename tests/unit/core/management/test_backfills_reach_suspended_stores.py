@@ -129,6 +129,8 @@ INCLUDE_SUSPENDED_STORES = {
     "reconcile_acs_cod": False,
     # Order transitions whose signals start work (history, the outbox).
     "reconcile_acs_order_status": False,
+    # Order transitions too, and a mail to staff for cash that is owed back.
+    "book_collected_cash": False,
     # A readiness report before a store issues receipts, not a backfill.
     "mydata_readiness": False,
     # Asks the storefront and the edge to drop the store's cached pages.

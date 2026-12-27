@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import MagicMock
 
 import pytest
 from django.utils import timezone
@@ -217,10 +218,10 @@ class TestWhatAnOrderIsFor:
         assert Overcharge.excess_held(order, before=after) == Decimal("10.00")
 
     def test_a_late_online_payment_is_one_alert_and_one_list(self, monkeypatch):
-        sent = []
+        twice, late = MagicMock(), MagicMock()
+        monkeypatch.setattr(Overcharge, "_alert_overcharge", twice)
         monkeypatch.setattr(
-            "emails.send.send_email",
-            lambda kind, *_args, **_options: sent.append(kind),
+            PaymentReviewService, "alert_payment_after_cancel", late
         )
         order = _order()
         order.status = OrderStatus.CANCELED
@@ -236,6 +237,7 @@ class TestWhatAnOrderIsFor:
         )
 
         assert _stands(order) == (PaymentStatus.COMPLETED, True, False)
-        assert [kind for kind in sent if kind.startswith("ops.")] == [
-            "ops.payment_after_cancel"
-        ]
+        twice.assert_not_called()
+        late.assert_called_once_with(
+            order.pk, payment_id="viva_late", payment_method="viva_wallet"
+        )

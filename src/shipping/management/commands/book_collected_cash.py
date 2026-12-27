@@ -15,8 +15,9 @@ A command and not a task: it repairs what is past, and somebody should read
 the list first. A dry run unless ``--apply``; run again, it finds nothing.
 """
 
+from django import db
 from django.core.management.base import BaseCommand
-from django.db import connection, transaction
+from django.db import transaction
 
 from core.management.tenant_mixin import TenantCommandMixin
 from shipping.interfaces import registered_providers
@@ -29,7 +30,8 @@ class Command(TenantCommandMixin, BaseCommand):
         "ledger (dry run unless --apply)."
     )
 
-    # Orders and shipments are tenant-schema tables.
+    # Orders and shipments are tenant-schema tables. A suspended store is left
+    # out: staff are written to.
     require_tenant_scope = True
 
     def add_arguments(self, parser):
@@ -69,6 +71,6 @@ class Command(TenantCommandMixin, BaseCommand):
                             )
                         )
         self.stdout.write(
-            f"{connection.schema_name}: {found} collection(s) "
+            f"{db.connection.schema_name}: {found} collection(s) "
             + ("booked." if apply_changes else "to book (dry run).")
         )

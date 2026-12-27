@@ -43,6 +43,7 @@ from order.models.refund_attempt import (
 )
 from order.models.retail_credit import CreditReason
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
@@ -432,9 +433,13 @@ class TestWhatTheNewReceiptIsFor:
         ]
 
     def test_t4_a_second_settlement_is_the_new_receipts(self, aade):
-        """Paid back in full, its gift card part last: what no refund credited
-        is settled, on the receipt in force."""
-        order = _order(gift=GIFT)
+        """Paid back in full, with a part no refund can credit: the close was
+        settled on the first receipt, this is settled on the one in force."""
+        order = _order()
+        Order.objects.filter(pk=order.pk).update(
+            gift_card_amount=eur("5.00"), amount_due=eur("119.00")
+        )
+        order.refresh_from_db()
         _shipped(order)
         _closes(order)
         _collected(order)
@@ -444,8 +449,16 @@ class TestWhatTheNewReceiptIsFor:
 
         assert _now(order).payment_status == PaymentStatus.REFUNDED
         new = _now(order).invoice
-        credited = RetailCredit.objects.filter(invoice=new)
-        assert sum(credit.total.amount for credit in credited) == TOTAL
+        assert [
+            (credit.invoice == new, credit.reason, credit.total.amount)
+            for credit in RetailCredit.objects.filter(order=order).order_by(
+                "pk"
+            )
+        ] == [
+            (False, CreditReason.SETTLEMENT, TOTAL),
+            (True, CreditReason.REFUND, Decimal(119)),
+            (True, CreditReason.SETTLEMENT, Decimal(5)),
+        ]
 
 
 class TestTheOrder:
@@ -532,6 +545,20 @@ class TestWhenItIsRefused:
         _shipped(order)
         _closes(order)
         assert not kept_goods.is_offered(_now(order))
+        self._refused(order, "holds no cash")
+
+    def test_r1_money_that_no_courier_collected(self, aade):
+        """A late online payment says nothing of the goods."""
+        order = _order()
+        order.status = OrderStatus.CANCELED
+        order.save()
+        LedgerEntries.record_charge(
+            order,
+            amount=order.amount_due,
+            provider="viva_wallet",
+            reference="viva_late",
+        )
+        assert _now(order) in Order.objects.refund_owed()
         self._refused(order, "holds no cash")
 
     def test_r1_all_of_it_paid_back(self, closed):

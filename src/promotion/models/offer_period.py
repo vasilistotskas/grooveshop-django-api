@@ -7,7 +7,8 @@ deleted. So a row here keeps the terms as they were, with the products and
 categories they covered, and the run works out what each product cost then.
 
 ``promotion.offer_periods`` writes them right after the change commits.
-Append-only: the only mutation is closing the current row. A change that
+The only change of a row is closing the current one, and an ended one goes
+once nothing reads it (``forget_unread_periods``). A change that
 moves no price (a name, a description) begins no row, so the start of the
 current one says since when these terms run.
 """

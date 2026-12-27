@@ -69,12 +69,25 @@ now has `allOf`.
 A levels file that cannot be read fails the check instead of falling back to
 oasdiff's defaults.
 
-The files of a release come from GitHub's file server, each once a run. One it
-fails to serve is asked for again after 5, 15, 30 and 60 seconds (one list for
-the whole run: the waits fit in the deploy gate's deadline of five minutes,
-which also ends a run that a silent server holds up); after that the check
-fails as unanswered. A file the release does not have (404) is never
-asked for again in the hope that it comes.
+The gate reads tagged files from GitHub's [Contents API](https://docs.github.com/en/rest/repos/contents#get-repository-content)
+with `Accept: application/vnd.github.raw+json`. This returns the file itself
+even above 1 MB (both main schemas exceed that). Files over 100 MB are
+unsupported. Successful reads are reused within the run.
+
+The workflow passes its read-only run token as `GH_TOKEN` to the container.
+The script accepts `GITHUB_TOKEN` or `GH_TOKEN`. Without either, including in
+the PreSync Job, it reads the public repositories anonymously. GitHub's
+[primary limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)
+are 60 requests per hour per source IP anonymously, 1,000 per hour per
+repository with the Actions token and normally 5,000 per hour per user
+with a personal token. A rate limit or unavailable API leaves the gate
+without a verdict and blocks the merge or deploy.
+
+The pauses between attempts are 5, 15, 30 and 60 seconds, shared across
+all files to fit the deploy gate's five-minute deadline. A 404 ends the
+attempts for that read. A gateway release without a contract is reported
+as unchecked. The gate asks for its levels only after receiving the
+contract, and then requires them.
 
 ## Moving the oasdiff pin
 

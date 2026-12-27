@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # How api-contract.sh reads the files of a release: each once a run, again
 # after a failure that may pass, and never a verdict without them. A small
-# server on this machine stands in for GitHub's file server and refuses what
+# server on this machine stands in for GitHub's Contents API and refuses what
 # a case tells it to. Needs docker and python3, and no network.
 #
 #   api-contract/tests/fetching.sh
@@ -38,10 +38,17 @@ class Files(http.server.BaseHTTPRequestHandler):
             refused, times, end = line.split()
             if self.path.endswith(end) and before < int(times):
                 status = int(refused)
+        auth = "Bearer test" if (work / "signed").exists() else None
+        if (
+            self.headers.get("Accept") != "application/vnd.github.raw+json"
+            or self.headers.get("Authorization") != auth
+            or not self.path.startswith("/repos/vasilistotskas/grooveshop-")
+        ):
+            status = 400
         self.send_response(status)
         self.end_headers()
         if status == 200:
-            file = levels if self.path.endswith("levels.txt") else document
+            file = levels if self.path.partition("?")[0].endswith("levels.txt") else document
             self.wfile.write(file.read_bytes())
 
     def log_message(self, *args):
@@ -62,9 +69,10 @@ for _ in $(seq 50); do [ -f "$work/port" ] && break; sleep 0.1; done
 deploy() {
   printf '%s' "$1" > "$work/refusals"
   : > "$work/asked"
+  if [[ -n ${2:-} ]]; then touch "$work/signed"; else rm -f "$work/signed"; fi
   set +e
-  output=$(docker run --rm --network host -e RAW_URL="http://127.0.0.1:$(cat "$work/port")" \
-    -e FETCH_PAUSES="0 0 0" -v "$work/rules:/contract:ro" \
+  output=$(docker run --rm --network host -e GITHUB_API_URL="http://127.0.0.1:$(cat "$work/port")" \
+    -e GITHUB_TOKEN="${2:-}" -e FETCH_PAUSES="0 0 0" -v "$work/rules:/contract:ro" \
     --entrypoint /bin/sh "$image" /contract/api-contract.sh deploy \
     v1.0.0 v2.0.0 v1.0.0 v2.0.0 v1.0.0 v1.0.0 2>&1)
   code=$?
@@ -86,9 +94,14 @@ expect() { # NAME EXPECTED_CODE TIMES END-OF-THE-ADDRESS [TEXT...]
   echo "ok   $name"
 }
 
-SCHEMA=django-api/v2.0.0/schema.yml
+SCHEMA="django-api/contents/schema.yml?ref=v2.0.0"
+LEVELS="agent-gateway/contents/contract/oasdiff-levels.txt?ref=v1.0.0"
+CONTRACT="agent-gateway/contents/contract/django-consumer.openapi.json?ref=v1.0.0"
 deploy ""
 expect "a document three pairings read is fetched once" 0 1 "$SCHEMA" "ok"
+
+deploy "" test
+expect "the run's token signs each request" 0 1 "$CONTRACT" "ok"
 
 deploy "503 2 $SCHEMA"
 expect "a server that is down for a moment is asked again" 0 3 "$SCHEMA" "503" "again in 0s" "ok"
@@ -97,15 +110,22 @@ deploy "503 99 $SCHEMA"
 expect "one that stays down is no verdict, and the wait is not begun again for each pairing" 2 6 "$SCHEMA" \
   "could not fetch Django's document" "could not check (exit 2)"
 
-deploy "503 99 agent-gateway/v1.0.0/contract/oasdiff-levels.txt"
-expect "the levels file is asked for again too" 2 4 "oasdiff-levels.txt" "could not fetch gateway v1.0.0's levels file"
+deploy "503 99 $LEVELS"
+expect "the levels file is asked for again too" 2 4 "$LEVELS" "could not fetch gateway v1.0.0's levels file"
 
 deploy "404 99 $SCHEMA"
 expect "a document the release does not have is no matter of time" 2 3 "$SCHEMA" \
   "Django's document does not exist, and it is required"
 
-deploy "404 99 agent-gateway/v1.0.0/contract/oasdiff-levels.txt"
-expect "a gateway from before its contract is not checked" 0 1 "oasdiff-levels.txt" \
+deploy "404 99 $LEVELS"
+expect "a published contract needs its levels" 2 1 "$LEVELS" "could not check (exit 2)"
+
+deploy "503 99 $CONTRACT"
+expect "an unavailable gateway contract is no verdict" 2 4 "$CONTRACT" "could not check (exit 2)"
+
+deploy "404 99 $CONTRACT
+503 99 $LEVELS"
+expect "a gateway from before its contract is not checked" 0 0 "$LEVELS" \
   "gateway v1.0.0 publishes no consumer contract: not checked"
 
 exit "$failed"

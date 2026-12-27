@@ -55,8 +55,8 @@
 # Every environment named is checked, and one that holds the same tags as
 # one already checked is skipped.
 #
-# A gateway tag that predates its contract file (HTTP 404 on the levels
-# file) is reported as not checked; any other failure to fetch it fails.
+# A gateway tag that predates its contract file (HTTP 404 on the
+# contract itself) is reported as not checked; any other failure to fetch it fails.
 #
 # compare: one pairing of two documents (paths or URLs), with the rules
 # both other modes apply to every pairing; LEVELS_FILE defaults to the
@@ -77,18 +77,12 @@ RULES_DIR=$(cd "$(dirname "$0")" && pwd)
 IGNORE_FILE="$RULES_DIR/ignore.txt"
 STOREFRONT_LEVELS_FILE="$RULES_DIR/storefront-levels.txt"
 
-# Every repository is public; each tag's document is fetched as committed,
-# from RAW_URL (the tests name a server of their own). services.txt names
-# the repositories once.
-repo_of() { sed -n "s/^$1 //p" "$RULES_DIR/services.txt"; }
-RAW=${RAW_URL:-https://raw.githubusercontent.com}
-at() { printf %s "${1%%@TAG@*}$2${1#*@TAG@}"; } # TEMPLATE TAG
-DJANGO_SCHEMA_URL="$RAW/$(repo_of django)/@TAG@/schema.yml"
-DJANGO_ALLAUTH_URL="$RAW/$(repo_of django)/@TAG@/allauth-schema.yml"
-STOREFRONT_SCHEMA_URL="$RAW/$(repo_of storefront)/@TAG@/openapi/schema.yml"
-STOREFRONT_ALLAUTH_URL="$RAW/$(repo_of storefront)/@TAG@/openapi/allauth-schema.yml"
-GATEWAY_CONTRACT_URL="$RAW/$(repo_of gateway)/@TAG@/contract/django-consumer.openapi.json"
-GATEWAY_LEVELS_URL="$RAW/$(repo_of gateway)/@TAG@/contract/oasdiff-levels.txt"
+# services.txt names the public repositories. Tests supply a local API.
+API=${GITHUB_API_URL:-https://api.github.com}
+contents() { # SERVICE PATH TAG
+    repo=$(sed -n "s/^$1 //p" "$RULES_DIR/services.txt")
+    printf '%s/repos/%s/contents/%s?ref=%s' "$API" "$repo" "$2" "$3"
+}
 # Whether a missing allauth document fails the check or is reported as not
 # checked: ``false`` until the storefront commits one. Read from the rules,
 # so the deploy gate and every PR check agree.
@@ -114,7 +108,15 @@ NOT_CHECKED=3
 fetch() {
     url=$1 dest=$2 label=$3
     [ -s "$dest" ] && return 0
-    until err=$(wget -q -T 30 -O "$dest.part" "$url" 2>&1) && [ -s "$dest.part" ]; do
+    # compare also accepts arbitrary URLs. Only sign GitHub API requests.
+    set --
+    case $url in
+        "$API"/repos/*)
+            set -- --header "Accept: application/vnd.github.raw+json"
+            token=${GITHUB_TOKEN:-${GH_TOKEN:-}}
+            [ -z "$token" ] || set -- "$@" --header "Authorization: Bearer $token" ;;
+    esac
+    until err=$(wget -q -T 30 -O "$dest.part" "$@" "$url" 2>&1) && [ -s "$dest.part" ]; do
         case $err in *" 404 "*) return "$MISSING" ;; esac
         pause=${FETCH_PAUSES%% *}
         [ -n "$pause" ] || {
@@ -133,16 +135,8 @@ fetch() {
 # checkout); oasdiff is given a file either way (resolve_document).
 django_document() { # CONSUMER DJANGO_TAG
     case $1 in
-        allauth) at "$DJANGO_ALLAUTH_URL" "$2" ;;
-        *) at "$DJANGO_SCHEMA_URL" "$2" ;;
-    esac
-}
-
-consumer_document() { # CONSUMER CONSUMER_TAG
-    case $1 in
-        storefront) at "$STOREFRONT_SCHEMA_URL" "$2" ;;
-        allauth) at "$STOREFRONT_ALLAUTH_URL" "$2" ;;
-        gateway) at "$GATEWAY_CONTRACT_URL" "$2" ;;
+        allauth) contents django allauth-schema.yml "$2" ;;
+        *) contents django schema.yml "$2" ;;
     esac
 }
 
@@ -154,9 +148,13 @@ consumer_service() {
     esac
 }
 
-# document_missing CONSUMER LABEL WHERE: NOT_CHECKED for allauth's documents
-# while ALLAUTH_REQUIRED is not true; 2 for any that should exist.
-document_missing() {
+# Only released gateways can predate the contract. A gateway PR must
+# supply its own document, and Django's schema is always required.
+document_missing() { # KIND LABEL WHERE
+    if [ "$1" = gateway-release ]; then
+        echo "   $2 publishes no consumer contract: not checked"
+        return "$NOT_CHECKED"
+    fi
     if [ "$1" = allauth ] && [ "$ALLAUTH_REQUIRED" != "true" ]; then
         echo "   $2 does not exist: not checked"
         return "$NOT_CHECKED"
@@ -179,17 +177,6 @@ resolve_document() {
             DOC=$2
             [ -s "$2" ] || document_missing "$1" "$3" "$2" ;;
     esac
-}
-
-# gateway_levels GATEWAY_TAG: sets LEVELS to the gateway's severity levels
-# at that tag.
-gateway_levels() {
-    LEVELS="$WORK_DIR/gateway-levels-$1.txt"
-    fetch "$(at "$GATEWAY_LEVELS_URL" "$1")" "$LEVELS" "gateway $1's levels file"
-    code=$?
-    [ "$code" -eq "$MISSING" ] || return "$code"
-    echo "   gateway $1 publishes no consumer contract: not checked"
-    return "$NOT_CHECKED"
 }
 
 # breaks CONSUMER DJANGO_DOCUMENT CONSUMER_DOCUMENT LEVELS_FILE
@@ -238,11 +225,22 @@ record() {
     esac
 }
 
-levels_for() { # CONSUMER CONSUMER_TAG: sets LEVELS
+# Pair Django with a released consumer. A missing gateway contract dates
+# the release before the check. Once published, its levels are required.
+check_release() { # CONSUMER DJANGO_DOCUMENT CONSUMER_TAG
+    levels=$STOREFRONT_LEVELS_FILE
     case $1 in
-        gateway) gateway_levels "$2" ;;
-        *) LEVELS=$STOREFRONT_LEVELS_FILE ;;
+        storefront) document=$(contents storefront openapi/schema.yml "$3") ;;
+        allauth) document=$(contents storefront openapi/allauth-schema.yml "$3") ;;
+        gateway)
+            resolve_document gateway-release "$(contents gateway contract/django-consumer.openapi.json "$3")" \
+                "gateway $3" || return $?
+            document=$DOC
+            resolve_document gateway "$(contents gateway contract/oasdiff-levels.txt "$3")" \
+                "gateway $3's levels file" || return $?
+            levels=$DOC ;;
     esac
+    breaks "$1" "$2" "$document" "$levels"
 }
 
 checked=""
@@ -266,14 +264,8 @@ check_consumer() {
         [ "$django" = "$DJANGO_LIVE" ] && [ "$tag" = "$consumer_live" ] && continue
         seen "$consumer:$django+$tag" && continue
         echo "== django $django + $consumer $tag"
-        levels_for "$consumer" "$tag"
-        code=$?
-        if [ "$code" -eq 0 ]; then
-            breaks "$consumer" "$(django_document "$consumer" "$django")" \
-                "$(consumer_document "$consumer" "$tag")" "$LEVELS"
-            code=$?
-        fi
-        record "$code"
+        check_release "$consumer" "$(django_document "$consumer" "$django")" "$tag"
+        record $?
     done
 }
 
@@ -371,14 +363,9 @@ pr() {
                     for tag in $tags; do
                         seen "$consumer:$tag" && continue
                         echo "== Django (this PR) -> $consumer $tag [$environment]"
-                        levels_for "$consumer" "$tag"
-                        code=$?
-                        if [ "$code" -eq 0 ]; then
-                            case $consumer in allauth) mine="$root/allauth-schema.yml" ;; *) mine="$root/schema.yml" ;; esac
-                            breaks "$consumer" "$mine" "$(consumer_document "$consumer" "$tag")" "$LEVELS"
-                            code=$?
-                        fi
-                        record "$code"
+                        case $consumer in allauth) mine="$root/allauth-schema.yml" ;; *) mine="$root/schema.yml" ;; esac
+                        check_release "$consumer" "$mine" "$tag"
+                        record $?
                     done
                 done ;;
             storefront|gateway)

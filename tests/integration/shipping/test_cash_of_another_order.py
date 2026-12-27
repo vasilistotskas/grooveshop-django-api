@@ -6,7 +6,7 @@ from __future__ import annotations
 from unittest.mock import MagicMock
 
 import pytest
-from django.utils import timezone
+from django.utils.translation import gettext
 
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.factories.payment_transaction import PaymentTransactionFactory
@@ -18,6 +18,8 @@ from order.payments.offline_settlement import (
 from order.signals import order_paid
 from shipping.parcel_reports import CASH_OF_ANOTHER_ORDER
 from shipping_acs.attention import unattributed_payouts
+from shipping_acs.enum.charge_type import AcsChargeType
+from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import AcsCodSettlementError
 from shipping_acs.models import AcsCodPayout, AcsShipment
 from shipping_acs.services.cod import AcsCod
@@ -161,11 +163,16 @@ def test_acs_cash_received_another_way_is_refused(parcel_of):
     """Nothing is stamped, so staff can record it once the numbers are right."""
     parcel = parcel_of("acs", DELIVERED)
     AcsShipment.objects.filter(pk=parcel.row.pk).update(
-        shipment_state="delivered", delivery_date=timezone.now()
+        shipment_state=AcsShipmentState.DELIVERED,
+        charge_type=AcsChargeType.COD,
     )
     _on_another_order(parcel)
 
-    with pytest.raises(AcsCodSettlementError):
+    refusal = gettext(
+        "The cash of this voucher is already recorded on another order."
+    )
+
+    with pytest.raises(AcsCodSettlementError, match=refusal):
         AcsCod.record_cod_received_outside_acs(
             parcel.row, user=UserAccountFactory(admin=True), note="Cash"
         )

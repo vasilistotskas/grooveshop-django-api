@@ -49,7 +49,11 @@ def test_a_stylesheet_nobody_built_says_how_to_build_it(tmp_path):
 
 
 @ON_THE_DEVELOPMENT_SERVER
+@pytest.mark.django_db
 def test_every_file_the_admins_forms_ask_for_is_there():
-    """Else its page would open in production alone, or nowhere."""
+    """Else its page would open in production alone, or nowhere. A form's
+    filters ask the store whether a feature has data (``admin.features``,
+    remembered for a while: whether this test asks turns on what ran before).
+    """
     for model_admin in admin.site._registry.values():
         str(model_admin.media)

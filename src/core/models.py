@@ -20,6 +20,7 @@ from django_stubs_ext.db.models import TypedModelMeta
 from mptt.managers import TreeManager
 
 from core.cache.models import CachePurgeLog  # noqa: F401
+from core.db.row_locks import lock_parents
 from core.fields.plain_text import PlainTextField
 from core.mixins import SoftDeleteManagerMixin, SoftDeleteQuerySetMixin
 
@@ -205,26 +206,13 @@ class SortableModel(models.Model):
             and field.remote_field.model is not cls
         ]
 
-    @classmethod
-    def _hold(cls, parents: Mapping[str, Any]) -> None:
-        """Lock the rows an ordering is within, whose keys *parents* gives by
-        column, then the ordering (``lock_ordering_before``)."""
-        for model, column in cls.ordered_within():
-            these = model._base_manager.filter(pk__in=parents[column])
-            lock_ordering_before(these)
-            # ``no_key``: a row that only points at one does not wait.
-            list(
-                these.select_for_update(no_key=True)
-                .order_by("pk")
-                .values_list("pk", flat=True)
-            )
-        cls.lock_ordering()
-
     def hold_ordering(self) -> None:
         """``lock_ordering_before`` for a row that need not be stored yet."""
-        self._hold(
-            {name: [getattr(self, name)] for _, name in self.ordered_within()}
-        )
+        for model, column in self.ordered_within():
+            this = model._base_manager.filter(pk=getattr(self, column))
+            lock_ordering_before(this)
+            this.select_for_update(no_key=True).values_list("pk").first()
+        self.lock_ordering()
 
     @classmethod
     def _scope_columns(cls) -> list[str]:
@@ -359,13 +347,19 @@ def lock_ordering_before(rows: models.QuerySet[Any]) -> None:
     Call it in the transaction that writes, before it locks any of *rows*.
     """
     model = rows.model
-    if issubclass(model, SortableModel):
-        model._hold(
-            {
-                column: rows.values(column)
-                for _, column in model.ordered_within()
-            }
+    if not issubclass(model, SortableModel):
+        return
+    for parent, column in model.ordered_within():
+        lock_ordering_before(
+            parent._base_manager.filter(pk__in=rows.values(column))
         )
+        # ``no_key``: a row that only points at one does not wait.
+        lock_parents(
+            parent._base_manager.all(),
+            rows.values_list(column, flat=True),
+            no_key=True,
+        )
+    model.lock_ordering()
 
 
 @contextmanager

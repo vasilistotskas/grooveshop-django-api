@@ -3,6 +3,51 @@
 
 
 
+## v3.381.5 (2026-12-27)
+
+### Bug fixes
+
+* fix(category): a deletion touches its own row, and a list keeps its order with gaps (#1502)
+
+Closes #1419.
+
+What's new: whats-new/deleting-what-is-already-gone.yaml
+
+Deleting a category whose parent somebody had just deleted answered with a server error. So did a photo, a tag or an attribute's value whose page was open while it went, and two such deletions at once could deadlock or leave two rows in one place.
+
+## The decision
+The places of a list were kept at 0, 1, 2 without a gap. That cost a rewrite of the siblings at every deletion, and with it locks, their order across models, and a repair for every move. **Now only the order of the places means anything**: every list goes by `sort_order`, then by primary key.
+
+What it costs: a gap in the numbers after a deletion, and two rows added in the same moment may share a place, which the key settles. Nobody sees either.
+
+This replaces #1478, which kept the numbers dense and locked for it.
+
+## What
+- **A deletion touches its own row.** A new row, and one given to another parent, goes last in its list: one query, no lock. Only a new row that brings its own key can bring its place, as a seeded country does. A country or region added by hand gets a place too (it got none).
+- **One order everywhere**: models, admin lists, API, shipping. A test reads every `order_by` and `ordering` of the source, another compares the model, the admin's list and the API over 14 models with dense places, gaps and ties.
+- **One way to move**, `SortableModel.put_in_order`: the drag in the admin's lists, the blog's `reorder`, the pictures of an import. It writes only the rows that move, gaps or not. A drag on the second page or in a filtered list no longer mixes its rows into the first ones. `move_up`, `move_down` and `bulk_update_sort_order` had no caller and are gone.
+- **The tree keeps its one lock** (`TreeModel`: both kinds of category, and blog comments). MPTT writes the numbers of other nodes when one comes, goes or moves, and only those writes take it, before any row. A page of the admin takes the trees of its sections too: a post's page approves and deletes comments, and could deadlock with a reader's reply. MPTT sorts by the place and then the key as well, so the API's list, which goes by the tree, and the parent's detail and the admin, which go by the places, say one order. "Delete selected" leaves the tree right as well.
+- **Already deleted**: the API answers 404, the admin says so and records no second deletion, on the platform's site too.
+- **No place shown as a rank**: the "Sort Order" columns of the payment methods and the regions are gone, and the box on the blog category's page. A photo's `positionInGallery` counts its real position, and the score of a curated recommendation no longer drops with a gap.
+- A region has its place within its country; a blog category no longer renumbers what is below its siblings. The list of loyalty tiers goes by level, so its drag handle did nothing and is gone.
+
+Seven migrations change `Meta.ordering` only: no SQL.
+
+**Stored data needs no repair.** It was counted in production and staging: no two roots with one `tree_id`, no child outside its parent, no two categories of a list in one place.
+
+## To know before the release
+Where two rows share a place today, the API showed the newest first and now shows the oldest first, as the admin's list and the checkout quote do. A store with such a tie sees those two change places in the API's list.
+
+## Checks
+- Two connections, for the tree: deletions of a node and its parent, grandparent, sibling and itself, a new and a moved node beside a deletion, the undo of an import. Each waits without holding a row the other wants.
+- A post's page beside a reply, and two moves of one list, for the lock of the rows and for the tree's.
+- Each of the ten guards of this round was taken out by itself, and its own test failed.
+- Every admin that deletes in its own way is walked, on both sites: none reports a row that was gone as deleted.
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check` and the What's New check are clean; `schema.yml` moves in two descriptions.
+- 2,866 tests of the files this round touches passed; 9,658 in a wider run before it. The browser tests of the admin's colours and the full suite were left to CI.
+
+Docs: vasilistotskas/grooveshop-docs#363, to be merged once this is live. ([`ee6a1f1`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ee6a1f15707002ac1f10c6d5d3ec6e8466bfd1c7))
+
 ## v3.381.4 (2026-12-27)
 
 ### Bug fixes

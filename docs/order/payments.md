@@ -297,6 +297,13 @@ repeat of one already applied, and a charge on a canceled order
 gets a history row or a customer email. `handle_payment_failed` returns
 the same outcome; an applied failure is recorded (`FAILED`, a history row)
 and tells no one: a card order is announced only when it is confirmed.
+Both `handle_payment_failed` and `handle_stripe_payment_requires_action`
+resolve the order through `order_target_for_stripe_intent` (`payment_id`,
+then server-set binding metadata), so refused cards and 3D Secure prompts
+during a hosted Checkout Session before `checkout.session.completed` are
+recorded on the order's history. An event naming no order of this store
+logs ERROR; one naming an order in a state where nothing follows logs
+INFO.
 
 The `suppress_customer_status_notifications(PROCESSING)` call is
 load-bearing: without it the customer receives both an

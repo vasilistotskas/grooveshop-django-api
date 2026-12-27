@@ -477,21 +477,25 @@ class PaymentSettlementService:
     @classmethod
     @transaction.atomic
     def handle_payment_failed(
-        cls, payment_intent_id: str
+        cls,
+        payment_intent_id: str,
+        *,
+        metadata: Mapping[str, str] | None = None,
     ) -> PaymentEventOutcome | None:
 
         # ``of=("self",)`` — see ``handle_payment_succeeded`` for why.
+        orders = Order.objects.select_for_update(of=("self",)).select_related(
+            "user",
+            "pay_way",
+            "country",
+            "region",
+            "shipping_provider",
+        )
+        target = cls.order_target_for_stripe_intent(payment_intent_id, metadata)
         order = (
-            Order.objects.select_for_update(of=("self",))
-            .select_related(
-                "user",
-                "pay_way",
-                "country",
-                "region",
-                "shipping_provider",
-            )
-            .filter(payment_id=payment_intent_id)
-            .first()
+            orders.filter(pk=target["pk"]).first()
+            if target is not None
+            else None
         )
         if order is None:
             logger.error(
@@ -506,7 +510,7 @@ class PaymentSettlementService:
         # REFUNDED.  FAILED is only written from non-settled states.
         previous = order.payment_status
         if previous in SETTLED_PAYMENT_STATUSES:
-            logger.warning(
+            logger.info(
                 "Ignoring stale payment_failed for order %s: "
                 "payment_status already %s",
                 order.id,

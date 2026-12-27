@@ -215,7 +215,9 @@ def handle_stripe_payment_failed(sender, **kwargs):
 
     try:
         event: Event = kwargs["event"]
-        payment_intent_id = event.data["object"]["id"]
+        payment_intent = event.data["object"]
+        payment_intent_id = payment_intent["id"]
+        intent_metadata = payment_intent.get("metadata")
         event_id = event.id
 
         logger.info("Stripe payment failed: %s", payment_intent_id)
@@ -236,41 +238,41 @@ def handle_stripe_payment_failed(sender, **kwargs):
         # A customer who has moved on to a retry (payment_id already
         # overwritten with the new intent) must not get a second
         # failure email from a late redelivery of the old one.
-        redelivered = False
         with transaction.atomic():
-            order_lookup = (
-                Order.objects.select_for_update()
-                .filter(payment_id=payment_intent_id)
-                .first()
+            target = PaymentSettlementService.order_target_for_stripe_intent(
+                payment_intent_id, intent_metadata
             )
-            if order_lookup:
-                if already_processed(order_lookup, event_id):
-                    redelivered = True
-                else:
+            if target is not None:
+                order_lookup = (
+                    Order.objects.select_for_update()
+                    .filter(pk=target["pk"])
+                    .first()
+                )
+                if order_lookup:
+                    if already_processed(order_lookup, event_id):
+                        return
                     mark_processed(order_lookup, event_id)
                     order_lookup.save(update_fields=["metadata"])
 
-        if redelivered:
-            return
-
-        outcome = PaymentSettlementService.handle_payment_failed(
-            payment_intent_id
-        )
-
-        # A stale failure against a settled payment, or a repeat, must
-        # not tell a customer who paid that their payment failed.
-        if outcome and outcome.applied:
-            order = outcome.order
-            OrderHistory.log_payment_update(
-                order=order,
-                previous_value={
-                    "payment_status": outcome.previous_payment_status
-                },
-                new_value={
-                    "payment_status": PaymentStatus.FAILED,
-                    "payment_id": payment_intent_id,
-                },
+            outcome = PaymentSettlementService.handle_payment_failed(
+                payment_intent_id,
+                metadata=intent_metadata,
             )
+
+            # A stale failure against a settled payment, or a repeat, must
+            # not tell a customer who paid that their payment failed.
+            if outcome and outcome.applied:
+                order = outcome.order
+                OrderHistory.log_payment_update(
+                    order=order,
+                    previous_value={
+                        "payment_status": outcome.previous_payment_status
+                    },
+                    new_value={
+                        "payment_status": PaymentStatus.FAILED,
+                        "payment_id": payment_intent_id,
+                    },
+                )
 
     except KeyError, TypeError:
         # Malformed payload only — see charge.refunded above. A failure in
@@ -296,16 +298,23 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
 
     try:
         event: Event = kwargs["event"]
-        payment_intent_id = event.data["object"]["id"]
+        payment_intent = event.data["object"]
+        payment_intent_id = payment_intent["id"]
+        intent_metadata = payment_intent.get("metadata")
         event_id = event.id
 
         logger.info("Stripe payment requires action: %s", payment_intent_id)
 
         with transaction.atomic():
+            target = PaymentSettlementService.order_target_for_stripe_intent(
+                payment_intent_id, intent_metadata
+            )
             order = (
                 Order.objects.select_for_update()
-                .filter(payment_id=payment_intent_id)
+                .filter(pk=target["pk"])
                 .first()
+                if target is not None
+                else None
             )
             if order is None:
                 logger.error(
@@ -323,8 +332,8 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
                 PaymentStatus.PROCESSING,
                 PaymentStatus.PENDING,
             ):
-                logger.warning(
-                    "requires_action ignored: order=%s already in terminal "
+                logger.info(
+                    "requires_action ignored: order=%s already in "
                     "payment_status=%s (event=%s)",
                     order.id,
                     order.payment_status,
@@ -335,6 +344,8 @@ def handle_stripe_payment_requires_action(sender, **kwargs):
                         "event_id": event_id,
                     },
                 )
+                mark_processed(order, event_id)
+                order.save(update_fields=["metadata"])
                 return
 
             previous_payment_status = order.payment_status

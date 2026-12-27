@@ -13,7 +13,8 @@ from types import SimpleNamespace
 
 import pytest
 from django.apps import apps
-from django.db import connection
+from django.db import IntegrityError, connection, transaction
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from builder import published
@@ -25,6 +26,7 @@ from builder.models import (
     BuilderScheduledPublish,
     BuilderVersion,
 )
+from builder.services.publishing import lock_release_sequence
 from forms.factories import FormAnswerFactory
 from tests.utils.builder import document, section
 
@@ -117,14 +119,39 @@ def test_a_visitor_gets_the_same_page_before_and_after(store):
     assert before[1] == after[1]
 
 
-def test_a_page_the_store_already_has_under_the_name_is_left_alone(store):
-    own = stored(NEW)
+def test_a_page_the_store_already_has_under_the_name_stops_the_run(store):
+    """Skipped, the served page would stay under a key no save passes with."""
+    stored(NEW)
 
-    rename()
+    with pytest.raises(IntegrityError, match=NEW), transaction.atomic():
+        rename()
 
     assert set(BuilderDocument.objects.values_list("key", flat=True)) == {
         OLD,
         NEW,
         HOME,
     }
-    assert BuilderVersion.objects.get(document__key=NEW).pk == own.pk
+    assert OLD in BuilderRelease.objects.get(number=2).versions
+
+
+def test_no_release_is_cut_while_the_keys_move(store):
+    """A publish of another page copies the release before it, old key and
+    all, so the run takes the lock every release is cut under, first."""
+    with CaptureQueriesContext(connection) as publish:
+        lock_release_sequence()
+    with CaptureQueriesContext(connection) as run:
+        rename()
+
+    assert run[0]["sql"] == publish[0]["sql"]
+
+
+def test_a_second_run_changes_nothing(store):
+    """The hook runs again after an attempt that stopped later on."""
+    rename()
+    after = list(BuilderRelease.objects.values_list("number", "versions"))
+
+    rename()
+
+    assert (
+        list(BuilderRelease.objects.values_list("number", "versions")) == after
+    )

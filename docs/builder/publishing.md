@@ -19,12 +19,14 @@ catalogue and the preview, `drafts.py` the draft and its versions,
 | `publish_version` | A new release that repoints ONE key at one of its stored versions and leaves every other document and the draft alone; its references must exist (`reference_not_found`) and its page's anchor be in it (`anchor_missing`), `nothing_to_publish` when it is already the published one; the document counts as published only if its draft is exactly that version |
 | `delete_page` | The delete permission (`builder.delete_builderdocument`); a released page leaves the store with a new release; a page another released document links to is `page_in_use`, its `params.documents` the linking documents' keys (sorted, comma-separated) for the client to name, its message naming none |
 
-**A whole release from before a block was retired cannot be brought back.** A
-`rollback` changes every document that differs, and one stored version with a
-block the storefront no longer has refuses it whole: served, that page would
-be empty. The way that is left is one document at a time: `publish_version`,
-with a version of that document that holds only blocks the storefront has. The
-refusal names each document that stops the rollback (`document` of its issues).
+**One retired block refuses a whole rollback.** `rollback` repoints every
+document whose version differs from the one served, and is refused as a whole
+when one of the versions it would bring back holds a block the storefront no
+longer has: served, that page would be empty. An older release without one is
+brought back as ever. The refusal names each document that stops it
+(`document` of its issues); the others can still go back one at a time, with
+`publish_version`, and so can these, to a version that holds only blocks the
+storefront has.
 
 **What the person reviewed is what goes out** (#856). `publish`,
 `schedule_publish` and `preview_links.create` take `revisions`, each named

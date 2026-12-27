@@ -29,6 +29,7 @@ from agent.staff import STAFF_CLIENT_SCOPES, STAFF_SCOPE_PERMISSIONS
 from builder.errors import DocumentInvalid
 from builder.models import BuilderDocument, BuilderVersion, DocumentKind
 from builder.services import drafts, publishing
+from builder.stored import Kept
 from builder.storefront import clear_catalogue_cache
 from tenant.features import feature_on
 from tenant.models import TenantDomain
@@ -365,7 +366,7 @@ def test_the_ai_restore_fails_when_the_kept_nodes_are_not_passed(
         admin, key=HOME, draft=edited, i18n={}, expected_revision=1
     )
 
-    with patch("builder.stored.node_types", return_value={}):
+    with patch("builder.services.drafts.kept_of", return_value=Kept()):
         restored = _restore(_agent_client(admin), number=1, revision=2)
 
     assert restored.status_code == status.HTTP_400_BAD_REQUEST

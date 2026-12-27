@@ -37,6 +37,7 @@ from admin.features import (
     StoreFeatures,
     store_features,
 )
+from core.models import lock_tree_of
 from tenant.app_labels import shared_only_app_labels
 from tenant.membership import is_platform_superuser
 from tenant.role_scopes import REFERENCE_DATA_APP_LABELS
@@ -101,6 +102,7 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
 
     def lock_first(self, request: HttpRequest, pk: str) -> None:
         """Take the locks that the row's other writers take before its own."""
+        lock_tree_of(self.model)
 
     @contextmanager
     def row_locked(

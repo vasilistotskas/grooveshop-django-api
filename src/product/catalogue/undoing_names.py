@@ -18,6 +18,7 @@ from django.utils.translation import gettext
 
 from builder.models import ReferenceKind
 from builder.uses import DocumentUses, hold_documents
+from core.models import lock_tree_of
 from core.utils.translations import translation_rows
 from product.catalogue import cells, making
 from product.catalogue.relations import (
@@ -298,11 +299,10 @@ def _take_name(
     unless someone uses or changed it meanwhile, and say so on *entry*. The
     row is locked, so who gives it to a product now waits, and then finds it
     gone or keeps it."""
+    model = _KINDS[entry.kind].model
+    lock_tree_of(model)
     row: Any = (
-        _KINDS[entry.kind]
-        .model._base_manager.select_for_update()
-        .filter(pk=entry.made_id)
-        .first()
+        model._base_manager.select_for_update().filter(pk=entry.made_id).first()
     )
     if row is None:
         entry.state = CatalogueNameState.REMOVED

@@ -80,7 +80,7 @@ class CountryAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
         "updated_at",
     )
     list_per_page = 50
-    ordering = ["sort_order", "alpha_2"]
+    ordering = ["sort_order", "pk"]
     inlines = [RegionInline]
 
     fieldsets = (

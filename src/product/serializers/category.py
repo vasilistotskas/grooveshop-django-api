@@ -87,7 +87,7 @@ class ProductCategoryDetailSerializer(ProductCategorySerializer):
             ProductCategory.objects.for_list()
             .filter(parent=obj)
             .visible_to(getattr(request, "user", None))
-            .order_by("lft")
+            .order_by("sort_order", "pk")
         )
         return ProductCategorySerializer(
             children, many=True, context=self.context

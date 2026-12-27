@@ -25,6 +25,8 @@ def _option(label) -> models.CharField:
 class BlogQuizQuestion(TranslatableModel, TimeStampMixinModel, SortableModel):
     """One question of the quiz inside a post."""
 
+    ordering_scope = ("post",)
+
     id = models.BigAutoField(primary_key=True)
     post = models.ForeignKey(
         "blog.BlogPost",
@@ -81,9 +83,6 @@ class BlogQuizQuestion(TranslatableModel, TimeStampMixinModel, SortableModel):
         return self.safe_translation_getter(
             "question", any_language=True
         ) or gettext("Untitled")
-
-    def get_ordering_queryset(self):
-        return BlogQuizQuestion.objects.filter(post_id=self.post_id)
 
 
 class BlogQuizCompletion(TimeStampMixinModel):

@@ -21,7 +21,8 @@ from collections.abc import Iterable, Iterator
 from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
-from django.db import models
+from django.core.exceptions import ObjectDoesNotExist
+from django.db import models, transaction
 from django.forms import MultiWidget
 from django.forms.formsets import INITIAL_FORM_COUNT, TOTAL_FORM_COUNT
 from django.http import HttpRequest
@@ -137,6 +138,12 @@ def _came_since(request: HttpRequest, obj: models.Model, prefix: str) -> bool:
     )
 
 
+class AlreadyGone(Exception):
+    """The row to delete is not there. Raised by ``delete_model``, it undoes
+    the line about the deletion, which Django writes in the row's history
+    before it deletes."""
+
+
 class BaseModelAdmin(
     PostOnlyActionsModelAdmin,
     FeatureGatedModelAdmin,
@@ -232,6 +239,49 @@ class BaseModelAdmin(
         return match is not None and match.url_name == (
             f"{opts.app_label}_{opts.model_name}_changelist"
         )
+
+    def _save_formset(self, request, formset):
+        """The rows of a list that someone dragged post their number on the
+        page, which may show a part of a list, or of several. Here it becomes
+        their place."""
+        name = self.ordering_field
+        with transaction.atomic():
+            if any(name in form.changed_data for form in formset.forms):
+                places = self.model.put_in_order(
+                    [
+                        form.instance.pk
+                        for form in sorted(
+                            formset.forms,
+                            key=lambda form: (
+                                form.cleaned_data[name] is None,
+                                form.cleaned_data[name],
+                            ),
+                        )
+                    ]
+                )
+                # One deleted meanwhile is not saved: that would add it again.
+                formset.forms = [
+                    form for form in formset.forms if form.instance.pk in places
+                ]
+                for form in formset.forms:
+                    form.instance.sort_order = places[form.instance.pk]
+            super()._save_formset(request, formset)
+
+    def delete_model(self, request, obj):
+        deleted, _each = obj.delete()
+        if not deleted:
+            raise AlreadyGone
+
+    def delete_view(self, request, object_id, extra_context=None):
+        """A row that went, with its parent or by a colleague's hand, after
+        Django read it is answered as one that went before. The page may meet
+        that earlier than the deletion: a row that names its parent finds none
+        (``ObjectDoesNotExist``). For a row that is there the second reading
+        raises it again."""
+        try:
+            return super().delete_view(request, object_id, extra_context)
+        except AlreadyGone, ObjectDoesNotExist:
+            return super().delete_view(request, object_id, extra_context)
 
     def possible_inlines(self) -> Iterable[type[InlineModelAdmin]]:
         """Every section a page of this model may show, for one that was

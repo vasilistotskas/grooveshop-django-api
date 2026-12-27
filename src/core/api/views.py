@@ -12,12 +12,14 @@ from rest_framework import serializers, status
 from rest_framework.decorators import (
     action,
 )
+from rest_framework.exceptions import NotFound
 from rest_framework.generics import GenericAPIView
 from rest_framework.metadata import SimpleMetadata
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ViewSetMixin
 
 from core.api.action_config import SerializersConfig
+from core.models import lock_tree_of
 from core.pagination.cursor import CursorPaginator
 from core.pagination.limit_offset import LimitOffsetPaginator
 from core.pagination.page_number import PageNumberPaginator
@@ -491,6 +493,7 @@ class BaseModelViewSet(
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         with transaction.atomic():
+            lock_tree_of(self.get_queryset().model)
             instance = self.get_object_for_update()
             req_serializer = self.get_request_serializer()
             request_serializer = req_serializer(
@@ -537,3 +540,9 @@ class BaseModelViewSet(
         meta = Metadata()
         data = meta.determine_metadata(request, self)
         return Response(data)
+
+    def perform_destroy(self, instance):
+        """Another request may have deleted it since it was read."""
+        deleted, _each = instance.delete()
+        if not deleted:
+            raise NotFound

@@ -4,16 +4,20 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.fields import TreeForeignKey
-from mptt.models import MPTTModel
 from parler.models import TranslatedFields
 
 from blog.managers.comment import BlogCommentManager
-from core.models import TimeStampMixinModel, TranslatableModel, UUIDModel
+from core.models import (
+    TimeStampMixinModel,
+    TranslatableModel,
+    TreeModel,
+    UUIDModel,
+)
 
 CONTENT_PREVIEW_LENGTH = 50
 
 
-class BlogComment(TranslatableModel, TimeStampMixinModel, UUIDModel, MPTTModel):
+class BlogComment(TranslatableModel, TimeStampMixinModel, UUIDModel, TreeModel):
     id = models.BigAutoField(primary_key=True)
     approved = models.BooleanField(_("Approved"), default=False)
     likes = models.ManyToManyField(

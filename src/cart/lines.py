@@ -306,11 +306,9 @@ class CartLines:
         """Which products the shopper cannot have in the quantity asked, by
         product id, and why.
 
-        What the cart's own unpaid orders took is the cart's again, by the
-        checkout's rule (``ReplaceableOrders``): the next checkout replaces
-        them. What other carts hold is not
-        (``CheckoutValidation.validate_cart_for_checkout``). Both are read
-        only when the stock alone does not suffice, once for all of them.
+        What the cart can have is the checkout's rule
+        (``StockReservations.units_for_carts``), read only when the stock
+        alone does not suffice, once for all of them.
         Best-effort UX gate; the authoritative oversell guard is
         ``StockReservations.reserve_stock``.
         """
@@ -321,17 +319,13 @@ class CartLines:
         ]
         if not short:
             return {}
-        unreserved = StockReservations.get_available_stocks(
-            [product.pk for product, _quantity in short],
-            exclude_session_id=str(self.cart.uuid),
+        units = StockReservations.units_for_cart(
+            self.cart, short, replaceable=self._unpaid
         )
         refused: dict[int, ErrorDetail] = {}
         for product, quantity in short:
             # Never less than the stock, up to which nothing is refused here.
-            available = max(
-                product.stock,
-                unreserved[product.pk] + self._unpaid.units.get(product.pk, 0),
-            )
+            available = max(product.stock, units[product.pk])
             if quantity > available:
                 refused[product.pk] = ErrorDetail(
                     _(

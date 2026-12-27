@@ -19,6 +19,13 @@ here, next to `schema.yml` and `allauth-schema.yml`.
 | `oasdiff-image.txt` | The oasdiff image, by tag and digest. The single pin; the deploy gate's literal image in `grooveshop-infrastructure` must equal it. Every run takes the image from the directory of the rules it runs: a Django pull request its own, a storefront or gateway pull request the one in each live release, as the deploy gate does. |
 | `tests/` | Unit tests; `compare.sh`, which pairs the documents in `tests/fixtures/` (no network); `fetching.sh`, which reads a release's files from a server that refuses some (no network); and `replay.sh`, which replays a recorded deadlock (a required field and an enum value in one change) against the real released documents. |
 
+The replay uses the four compressed schemas in `tests/releases/` for both
+the pull request checkout and the live side. Each is the exact Git blob at
+the tag in its filename, compressed with `gzip -n -9` (Django's `schema.yml`
+or the storefront's `openapi/schema.yml`). With the pinned image already
+present, the only HTTP requests go to a local test server. It answers 404
+for the absent allauth and gateway documents of those releases.
+
 ## What is live
 
 The cluster reconciler records each service release that finished rolling out
@@ -188,7 +195,7 @@ document can.
 python3 -I -m unittest discover -s api-contract/tests   # unit tests
 bash api-contract/tests/compare.sh                      # fixture pairings (docker, no network)
 bash api-contract/tests/fetching.sh                     # a file server that is down (docker, no network)
-bash api-contract/tests/replay.sh                       # recorded deadlock replay (docker, network)
+bash api-contract/tests/replay.sh                       # recorded deadlock replay (docker, no external network)
 ```
 
 Two documents by hand, in the pinned image (the consumer's first):

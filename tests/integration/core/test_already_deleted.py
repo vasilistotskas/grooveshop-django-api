@@ -4,12 +4,16 @@ deletes it has read it."""
 from typing import Any
 
 import pytest
+from django.contrib import admin as django_admin
 from django.contrib import messages
 from django.contrib.admin.models import DELETION, LogEntry
+from django.db import transaction
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from admin.base import AlreadyGone, BaseModelAdmin
+from admin.platform_site import platform_admin_site
 from blog.admin.category import BlogCategoryAdmin
 from blog.factories.category import BlogCategoryFactory
 from blog.views.category import BlogCategoryViewSet
@@ -27,6 +31,7 @@ from tag.factories.tag import TagFactory
 from tag.views import TagViewSet
 from tenant.enum import TenantMembershipRole
 from tests.integration.texts.conftest import staff_client
+from tests.utils.admin_rows import builder_for
 from tests.utils.concurrency import in_thread
 from tests.utils.staff import (
     bind_store_tenant,
@@ -178,3 +183,34 @@ def test_the_admin_says_so_and_records_no_deletion(owner, case, monkeypatch):
         object_id=str(row.pk),
         content_type__model=opts.model_name,
     ).exists()
+
+
+def _admins_that_delete_their_own_way() -> list[Any]:
+    """Those with a ``delete_model`` of their own, on both sites."""
+    return [
+        model_admin
+        for site in (django_admin.site, platform_admin_site)
+        for model_admin in site._registry.values()
+        if isinstance(model_admin, BaseModelAdmin)
+        and type(model_admin).delete_model is not BaseModelAdmin.delete_model
+    ]
+
+
+@pytest.mark.parametrize(
+    "model_admin",
+    _admins_that_delete_their_own_way(),
+    ids=lambda each: type(each).__name__,
+)
+def test_no_admin_loses_the_count_of_what_it_deleted(model_admin):
+    model = model_admin.model
+    build = builder_for(model)
+    assert build is not None
+    build()
+    row = model._base_manager.order_by("-pk").first()
+    older_page = model._base_manager.get(pk=row.pk)
+    # In a transaction, as the delete page is.
+    with transaction.atomic():
+        model_admin.delete_model(None, row)
+
+    with pytest.raises(AlreadyGone), transaction.atomic():
+        model_admin.delete_model(None, older_page)

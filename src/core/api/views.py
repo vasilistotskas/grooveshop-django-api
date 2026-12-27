@@ -19,7 +19,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet, ViewSetMixin
 
 from core.api.action_config import SerializersConfig
-from core.models import lock_tree_of
+from core.models import lock_trees_of
 from core.pagination.cursor import CursorPaginator
 from core.pagination.limit_offset import LimitOffsetPaginator
 from core.pagination.page_number import PageNumberPaginator
@@ -493,7 +493,7 @@ class BaseModelViewSet(
     def update(self, request, *args, **kwargs):
         partial = kwargs.pop("partial", False)
         with transaction.atomic():
-            lock_tree_of(self.get_queryset().model)
+            lock_trees_of(self.get_queryset().model)
             instance = self.get_object_for_update()
             req_serializer = self.get_request_serializer()
             request_serializer = req_serializer(

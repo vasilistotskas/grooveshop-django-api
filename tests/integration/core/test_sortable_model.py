@@ -163,8 +163,6 @@ def test_every_reader_has_one_order(label, to):
     model = type(rows[0])
     set_places(rows, to)
     if issubclass(model, TreeModel):
-        if len(set(to)) < len(to):
-            pytest.skip("two categories never get one place: they take turns")
         model.objects.rebuild()
     pks = [row.pk for row in rows]
     wanted = sorted(pks, key=lambda pk: (to[pks.index(pk)], pk))
@@ -175,6 +173,44 @@ def test_every_reader_has_one_order(label, to):
         assert _in_the_admin(model, pks) == wanted
     if label in URLS:
         assert _in_the_api(model, pks) == wanted
+
+
+@pytest.mark.parametrize(
+    "to", [[2, 0, 7, 5], [1, 0, 1, 0], [5, 5, 5, 5]], ids=str
+)
+@pytest.mark.parametrize(
+    "factory", [ProductCategoryFactory, BlogCategoryFactory]
+)
+def test_the_tree_and_the_places_say_one_order(factory, to):
+    """The API's list goes by the tree, the parent's detail and the admin by
+    the places. Each row is saved to its place, as MPTT moves it, and the tree
+    is then numbered anew, as after a deletion of many."""
+    parent = factory()
+    rows = _of(factory, parent=parent)
+    model = type(rows[0])
+    wanted = [
+        row.pk
+        for _place, row in sorted(
+            zip(to, rows, strict=True), key=lambda pair: (pair[0], pair[1].pk)
+        )
+    ]
+    client = APIClient()
+    client.force_authenticate(UserAccountFactory(admin=True))
+    name = URLS[model._meta.label].replace("-list", "-detail")
+    for row, place in reversed(list(zip(rows, to, strict=True))):
+        row = model.objects.get(pk=row.pk)
+        row.sort_order = place
+        row.save(update_fields=["sort_order"])
+
+    for _ in range(2):
+        by_tree = model.objects.filter(parent=parent).order_by("lft")
+        assert list(by_tree.values_list("pk", flat=True)) == wanted
+        assert _in_the_api(model, wanted) == wanted
+        assert _in_the_admin(model, wanted) == wanted
+        detail = client.get(reverse(name, args=[parent.pk])).json()
+        assert [child["id"] for child in detail["children"]] == wanted
+        assert_tree_is_whole(model)
+        model.objects.rebuild()
 
 
 class TestANewRow:
@@ -203,8 +239,11 @@ class TestANewRow:
             if "SAVEPOINT" not in query["sql"]
         ] == ["SELECT", "INSERT"]
 
-    def test_keeps_a_place_it_is_given(self):
+    def test_brings_its_place_only_with_its_key(self):
+        rows = LISTS["tag.Tag"]()
+
         assert CountryFactory(num_regions=0, sort_order=42).sort_order == 42
+        assert TagFactory(sort_order=0).sort_order == places(rows)[3] + 1
 
 
 class TestAnotherList:
@@ -307,6 +346,19 @@ class TestADeletion:
 
 
 class TestPutInOrder:
+    def test_writes_only_the_rows_that_move(self):
+        """A gap is no reason to write the others."""
+        rows = [TagFactory() for _ in range(9)]
+        rows[0].delete()
+        left = rows[1:]
+        before = places(left)
+
+        with CaptureQueriesContext(connection) as queries:
+            Tag.put_in_order([left[7].pk, left[6].pk])
+
+        assert places(left) == [*before[:6], before[7], before[6]]
+        assert len([q for q in queries if q["sql"].startswith("UPDATE")]) == 2
+
     def test_a_part_of_a_list_shares_out_its_spots(self):
         """What a page of a long list, or a filtered one, shows."""
         rows = [*LISTS["tag.Tag"](), *LISTS["tag.Tag"]()]
@@ -402,7 +454,7 @@ class TestADragInTheList:
             response = client.post(reverse("admin:tag_tag_changelist"), posts)
 
         assert response.status_code == 302, response.content
-        assert places(rows) == [2, None, 1, 0]
+        assert places(rows) == [3, None, 2, 0]
 
 
 def test_the_blog_s_categories_through_the_api():

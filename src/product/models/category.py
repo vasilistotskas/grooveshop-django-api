@@ -69,7 +69,7 @@ class ProductCategory(
         ]
 
     class MPTTMeta:
-        order_insertion_by = ["sort_order"]
+        order_insertion_by = ["sort_order", "id"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

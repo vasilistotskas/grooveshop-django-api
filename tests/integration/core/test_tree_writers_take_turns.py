@@ -18,9 +18,13 @@ from rest_framework.test import APIClient
 
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.comment import BlogCommentFactory
+from blog.factories.post import BlogPostFactory
+from blog.models.comment import BlogComment
 from core.models import TreeModel
 from product.factories.category import ProductCategoryFactory
 from product.models.category import ProductCategory
+from tag.factories.tag import TagFactory
+from tag.models.tag import Tag
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.admin_forms import browser_posts
 from tests.utils.concurrency import Worker, in_thread
@@ -204,3 +208,116 @@ def test_who_locks_the_row_first_waits_for_the_tree_before(move):
         == (rows["last"])
     )
     assert_tree_is_whole(ProductCategory)
+
+
+def test_a_post_s_page_takes_its_comments_tree_before_a_comment():
+    """Staff approve one comment and delete another on the post's page, while
+    a reader's reply to the first has the tree and writes its parent."""
+    post = BlogPostFactory(num_comments=0)
+    approved, _deleted = (
+        BlogCommentFactory(post=post, approved=False) for _ in range(2)
+    )
+    client = Client()
+    client.force_login(
+        UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+    )
+    url = reverse("admin:blog_blogpost_change", args=[post.pk])
+    posts: dict[str, Any] = dict(browser_posts(client.get(url)))
+    for i in range(2):
+        first = posts[f"comments-{i}-id"] == [str(approved.pk)]
+        posts[f"comments-{i}-{'approved' if first else 'DELETE'}"] = "on"
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+
+    def save() -> None:
+        with schema_context(schema):
+            response = client.post(url, posts)
+            assert response.status_code == 302, response.context["errors"]
+
+    with transaction.atomic():
+        # As a reply does first.
+        BlogComment.lock_tree()
+        saving = in_thread(save, failures)
+        waits_with_nothing(saving, BlogComment)
+        reply = BlogComment(post=post, parent=approved)
+        reply.save()
+    saving.finish(WAIT)
+
+    assert failures == []
+    approved.refresh_from_db()
+    assert approved.approved
+    assert {*BlogComment.objects.values_list("pk", flat=True)} == {
+        approved.pk,
+        reply.pk,
+    }
+    assert_tree_is_whole(BlogComment)
+
+
+class TestTwoMoves:
+    """``put_in_order`` twice at once, as two people drag one list."""
+
+    def test_the_second_goes_on_from_the_first(self):
+        a, b, c, d = (TagFactory() for _ in range(4))
+        failures: list[BaseException] = []
+
+        with transaction.atomic():
+            Tag.put_in_order([d.pk, c.pk, b.pk, a.pk])
+            # By what it reads before the first commits, nothing to do.
+            other = in_thread(lambda: Tag.put_in_order([a.pk, b.pk]), failures)
+            assert other.blocked_within(WAIT), failures
+        other.finish(WAIT)
+
+        assert failures == []
+        assert list(Tag.objects.all()) == [d, c, a, b]
+
+    def test_a_move_of_categories_takes_the_tree_before_a_row(self):
+        rows = [ProductCategoryFactory() for _ in range(3)]
+        failures: list[BaseException] = []
+
+        with transaction.atomic():
+            ProductCategory.lock_tree()
+            moving = in_thread(
+                lambda: ProductCategory.put_in_order(
+                    [row.pk for row in reversed(rows)]
+                ),
+                failures,
+            )
+            waits_with_nothing(moving, ProductCategory)
+            ProductCategory.objects.get(pk=rows[1].pk).delete()
+        moving.finish(WAIT)
+
+        assert failures == []
+        assert list(ProductCategory.objects.all()) == [rows[2], rows[0]]
+        assert_tree_is_whole(ProductCategory)
+
+
+class TestAnUnloadedField:
+    """MPTT compares what a node had with what it has."""
+
+    def test_a_place_that_was_not_loaded_has_not_changed(self):
+        pk = branch(ProductCategoryFactory)["child"].pk
+        category = ProductCategory.objects.defer("sort_order").get(pk=pk)
+        category.slug = "another"
+        failures: list[BaseException] = []
+
+        with transaction.atomic():
+            ProductCategory.lock_tree()
+            in_thread(category.save, failures).finish(WAIT)
+
+        assert failures == []
+        assert ProductCategory.objects.get(pk=pk).slug == "another"
+
+    def test_a_parent_that_was_not_writes_the_tree(self):
+        pk = branch(ProductCategoryFactory)["child"].pk
+        category = ProductCategory.objects.only("slug").get(pk=pk)
+        category.slug = "another"
+        failures: list[BaseException] = []
+
+        with transaction.atomic():
+            ProductCategory.lock_tree()
+            other = in_thread(category.save, failures)
+            waits_with_nothing(other, ProductCategory)
+        other.finish(WAIT)
+
+        assert failures == []
+        assert_tree_is_whole(ProductCategory)

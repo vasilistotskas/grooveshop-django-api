@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import functools
-from collections.abc import Callable, Generator
+from collections.abc import Callable, Generator, Iterable
 from contextlib import contextmanager
 from typing import Any, ClassVar
 
@@ -37,7 +37,7 @@ from admin.features import (
     StoreFeatures,
     store_features,
 )
-from core.models import lock_tree_of
+from core.models import lock_trees_of
 from tenant.app_labels import shared_only_app_labels
 from tenant.membership import is_platform_superuser
 from tenant.role_scopes import REFERENCE_DATA_APP_LABELS
@@ -101,8 +101,15 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
     """
 
     def lock_first(self, request: HttpRequest, pk: str) -> None:
-        """Take the locks that the row's other writers take before its own."""
-        lock_tree_of(self.model)
+        """Take the locks that the row's other writers take before its own.
+        Those of the trees on the page are taken before these."""
+
+    def possible_inlines(self) -> Iterable[type[InlineModelAdmin]]:
+        """Every section a page of this model may show, for one that was
+        opened earlier (``admin.gone_sections``) and for the locks of a save.
+        An admin whose ``get_inlines`` adds sections to ``inlines`` names them
+        here too."""
+        return self.inlines
 
     @contextmanager
     def row_locked(
@@ -111,6 +118,10 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
         # The forms write in it what a page opened now would post.
         request.POST = request.POST.copy()
         with transaction.atomic():
+            lock_trees_of(
+                self.model,
+                *(inline.model for inline in self.possible_inlines()),
+            )
             pk = unquote(object_id)
             try:
                 self.lock_first(request, pk)

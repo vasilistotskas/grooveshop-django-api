@@ -136,8 +136,9 @@ class SortableModel(models.Model):
     then settles: so nobody waits for anybody, and a place is never shown as a
     rank. Every order by ``sort_order`` ends with the key
     (``tests/unit/core/test_places_in_a_list.py``). Categories take turns for
-    their tree (``TreeModel``), so two of them never share a place, and the
-    order of the tree is the order of the places.
+    their tree (``TreeModel``), so two of them never share a place. MPTT puts
+    them in the tree by the same two fields (``order_insertion_by``), so who
+    reads the tree and who reads the places see one order.
     """
 
     #: The fields whose values the rows of one list share, such as the product
@@ -157,10 +158,11 @@ class SortableModel(models.Model):
     def save(
         self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
     ) -> None:
-        """Save the row. One without a place yet, or given to another list,
-        goes last in its list."""
+        """Save the row. A new one, or one given to another list, goes last in
+        its list. Only a new row that brings its own key can bring its place
+        too, as a seeded country does."""
         if self._state.adding:
-            goes_last = self.sort_order is None
+            goes_last = self.pk is None or self.sort_order is None
         else:
             goes_last = (
                 update_fields is None
@@ -170,7 +172,7 @@ class SortableModel(models.Model):
             super().save(update_fields=update_fields, **kwargs)
             return
         with transaction.atomic():
-            lock_tree_of(type(self))
+            lock_trees_of(type(self))
             last = self.get_ordering_queryset().aggregate(
                 last=Max("sort_order")
             )["last"]
@@ -207,12 +209,14 @@ class SortableModel(models.Model):
     def put_in_order(cls, pks: Sequence[Any]) -> dict[Any, int]:
         """Show the rows *pks* in this order, each in the list it is of. They
         share out among themselves the spots they had there, so a page or a
-        filtered part of a list can be put in order too. Every place of those
-        lists is counted anew, from 0. Returns the places by key.
+        filtered part of a list can be put in order too. The places stay the
+        ones the list has, gaps and all, so only rows that move are written;
+        where two rows share one, or a row has none, they are counted anew
+        from 0. Returns the places by key.
 
         The rows are saved, not updated, for the signals that purge the caches
         and move a category in its tree."""
-        lock_tree_of(cls)
+        lock_trees_of(cls)
         wanted = {pk: rank for rank, pk in enumerate(pks)}
         lists = {
             row._list(): row
@@ -224,13 +228,18 @@ class SortableModel(models.Model):
                 one.get_ordering_queryset().select_for_update().order_by("pk"),
                 key=lambda row: (row.sort_order is None, row.sort_order),
             )
+            numbers: Sequence[int] = [
+                row.sort_order for row in rows if row.sort_order is not None
+            ]
+            if len({*numbers}) < len(rows):
+                numbers = range(len(rows))
             named = iter(
                 sorted(
                     (row for row in rows if row.pk in wanted),
                     key=lambda row: wanted[row.pk],
                 )
             )
-            for place, row in enumerate(rows):
+            for place, row in zip(numbers, rows, strict=True):
                 if row.pk in wanted:
                     row = next(named)
                 places[row.pk] = place
@@ -250,7 +259,7 @@ class TreeModel(MPTTModel):
     first number is read and held to the commit, is enough: nothing else
     writes them, and a save that moves no node takes none.
 
-    It comes before the lock of a row (``lock_tree_of``). A deletion that
+    It comes before the lock of a row (``lock_trees_of``). A deletion that
     holds the tree waits for a row someone is saving, who must not then want
     the tree.
     """
@@ -271,10 +280,22 @@ class TreeModel(MPTTModel):
             )
 
     def _moves_in_the_tree(self) -> bool:
-        """As ``MPTTModel.save`` decides it."""
-        return self._state.adding or any(
-            before != self._mptt_meta.get_raw_field_value(self, name)
+        """As ``MPTTModel.save`` decides it. A place that was not loaded has
+        not changed. A parent that was not is loaded here, as there, and MPTT
+        then writes the node's place in the tree again."""
+        if self._state.adding:
+            return True
+        value_of = self._mptt_meta.get_raw_field_value
+        value_of(self, self._mptt_meta.parent_attr)
+        not_loaded = {
+            field.name
+            for field in self._meta.concrete_fields
+            if field.attname in self.get_deferred_fields()
+        }
+        return any(
+            before != value_of(self, name)
             for name, before in self._mptt_cached_fields.items()
+            if name not in not_loaded
         )
 
     def save(self, *args: Any, **kwargs: Any) -> None:
@@ -293,11 +314,13 @@ class TreeModel(MPTTModel):
         return super().delete(*args, **kwargs)
 
 
-def lock_tree_of(model: type[models.Model]) -> None:
-    """Take the tree's lock before a row of *model* is locked by who may move
-    or delete it; nothing for a model without a tree."""
-    if issubclass(model, TreeModel):
-        model.lock_tree()
+def lock_trees_of(*models_: type[models.Model]) -> None:
+    """Take the lock of each tree among *models_*, before a row of them is
+    locked by who may move or delete it. Always in one order, so two who need
+    the same trees never wait for each other."""
+    trees = {model for model in models_ if issubclass(model, TreeModel)}
+    for tree in sorted(trees, key=lambda model: model._meta.label):
+        tree.lock_tree()
 
 
 class TimeStampMixinModel(models.Model):

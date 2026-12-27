@@ -16,7 +16,7 @@ Example:
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 
 from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.admin.utils import get_fields_from_path
@@ -282,12 +282,6 @@ class BaseModelAdmin(
             return super().delete_view(request, object_id, extra_context)
         except AlreadyGone, ObjectDoesNotExist:
             return super().delete_view(request, object_id, extra_context)
-
-    def possible_inlines(self) -> Iterable[type[InlineModelAdmin]]:
-        """Every section a page of this model may show, for one that was
-        opened earlier (``admin.gone_sections``). An admin whose
-        ``get_inlines`` adds sections to ``inlines`` names them here too."""
-        return self.inlines
 
     def get_form(self, request, obj=None, change=False, **kwargs):
         form = super().get_form(request, obj, change=change, **kwargs)

@@ -515,9 +515,7 @@ accepting Cyprus orders at the Greek flat rate.
    If a canceled shipment leaves the order open (BoxNow), override
    `canceled_shipment_q` so the order shows under follow-up
    ([§2.3](state-machines.md)).
-6. Wire the COD path if applicable (see ACS for the pattern). A carrier that
-   collects cash also answers `unbooked_collections` and `collected_cash`, which
-   `manage.py book_collected_cash` asks ([§5.6](replaced-parcel.md)).
+6. Wire the COD path if applicable (see ACS for the pattern).
 7. Join the project-wide registries:
    - settings: the app in `TENANT_APPS` (`src/settings/application.py`), its
      beat entries (`src/settings/schedule.py`), throttle scopes

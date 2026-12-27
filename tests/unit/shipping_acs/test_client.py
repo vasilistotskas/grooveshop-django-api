@@ -193,6 +193,39 @@ class TestCall:
         assert "Voucher already exists" in str(exc_info.value)
         assert exc_info.value.alias == "ACS_Create_Voucher"
 
+    @pytest.mark.parametrize("alias", ["ACS_Stations", "ACS_Create_Voucher"])
+    def test_acs_unable_to_reach_its_own_system_is_no_refusal(self, alias):
+        """Said to a station sync in its own envelope, 27 December 2026. A
+        read is repeated; a voucher request becomes one of unknown outcome."""
+        client = _make_client()
+        client._session.post.return_value = _make_response(
+            200,
+            {
+                "ACSExecution_HasError": True,
+                "ACSExecutionErrorMessage": (
+                    "ACS:Error Creating Client Connection"
+                ),
+            },
+        )
+
+        with pytest.raises(AcsOutcomeUnknownError) as exc_info:
+            client._call(alias, {})
+        assert isinstance(exc_info.value, AcsRetryableError)
+
+    def test_a_refusal_is_not_repeated(self):
+        client = _make_client()
+        client._session.post.return_value = _make_response(
+            200,
+            {
+                "ACSExecution_HasError": True,
+                "ACSExecutionErrorMessage": "Wrong station.",
+            },
+        )
+
+        with pytest.raises(AcsAPIError) as exc_info:
+            client._call("ACS_Stations", {})
+        assert not isinstance(exc_info.value, AcsRetryableError)
+
     def test_403_raises_auth_error(self):
         client = _make_client()
         client._session.post.return_value = _make_response(403)

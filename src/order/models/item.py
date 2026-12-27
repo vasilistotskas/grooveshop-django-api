@@ -200,10 +200,11 @@ class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
         if self.quantity <= 0:
             raise ValidationError(_("Quantity must be greater than 0."))
 
+        # A form that refused its product leaves the line without one.
         if (
-            hasattr(self.product, "stock")
+            not self.pk
+            and self.product_id is not None
             and self.quantity > self.product.stock
-            and not self.pk
         ):
             raise ValidationError(
                 _("The quantity exceeds the available stock.")

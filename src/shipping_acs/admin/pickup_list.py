@@ -9,7 +9,7 @@ from unfold.contrib.filters.admin import (
 )
 
 from admin.base import BaseModelAdmin
-from admin.mixins import IsSuperuserOnlyModelAdmin
+from admin.mixins import IsSuperuserOnlyModelAdmin, NotAddedByHandMixin
 from shipping_acs.models import (
     AcsPickupList,
     AcsPickupListRun,
@@ -17,7 +17,9 @@ from shipping_acs.models import (
 
 
 @admin.register(AcsPickupList)
-class AcsPickupListAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
+class AcsPickupListAdmin(
+    NotAddedByHandMixin, IsSuperuserOnlyModelAdmin, BaseModelAdmin
+):
     staff_actor_fields = ("issued_by",)
     list_display = (
         "pickup_list_no",

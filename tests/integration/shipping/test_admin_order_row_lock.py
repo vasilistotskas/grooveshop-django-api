@@ -31,7 +31,8 @@ from order.models.order import Order
 from shipping.factories import ShippingProviderFactory
 from shipping.interfaces import registered_providers
 from shipping.models import ShippingProvider
-from shipping_acs.admin.shipment import AcsShipmentAdmin, AcsShipmentOrderInline
+from shipping_acs.admin.inlines import AcsShipmentOrderInline
+from shipping_acs.admin.shipment import AcsShipmentAdmin
 from shipping_acs.models import AcsShipment
 from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin

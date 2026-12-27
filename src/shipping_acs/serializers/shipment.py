@@ -12,6 +12,16 @@ from shipping_acs.serializers.tracking_event import (
 class AcsShipmentSerializer(serializers.ModelSerializer[AcsShipment]):
     """Lightweight read-only serializer for ACS shipments."""
 
+    voucher_no = serializers.CharField(
+        source="standing_number",
+        read_only=True,
+        allow_null=True,
+        label=_("Voucher number"),
+        help_text=_(
+            "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher); null "
+            "before there is one and once it is canceled."
+        ),
+    )
     shipment_state_display = serializers.SerializerMethodField(
         help_text=_("Human-readable label for the shipment_state choice"),
     )
@@ -53,7 +63,8 @@ class AcsShipmentDetailSerializer(AcsShipmentSerializer):
     )
     label_url = serializers.SerializerMethodField(
         help_text=_(
-            "Relative URL to download the voucher PDF via the Django proxy."
+            "Relative URL to download the voucher PDF via the Django proxy; "
+            "null before there is a voucher and once it is canceled."
         ),
     )
 
@@ -72,20 +83,11 @@ class AcsShipmentDetailSerializer(AcsShipmentSerializer):
             qs, many=True, context=self.context
         ).data
 
-    @extend_schema_field(
-        {
-            "type": "string",
-            "nullable": True,
-            "description": (
-                "Relative URL for the ACS voucher label PDF; null when "
-                "voucher_no is not yet assigned."
-            ),
-        }
-    )
+    @extend_schema_field({"type": "string", "nullable": True})
     def get_label_url(self, obj: AcsShipment) -> str | None:
-        if not obj.voucher_no:
+        if obj.standing_number is None:
             return None
-        return f"/api/v1/shipping/acs/shipments/{obj.voucher_no}/label.pdf"
+        return f"/api/v1/shipping/acs/shipments/{obj.standing_number}/label.pdf"
 
     class Meta(AcsShipmentSerializer.Meta):
         # NOTE: `metadata`, `raw_shipment_status`, `delivery_flag` and

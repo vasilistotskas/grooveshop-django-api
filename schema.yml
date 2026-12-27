@@ -21071,8 +21071,11 @@ paths:
   /api/v1/order/{id}/update_status:
     post:
       operationId: updateOrderStatus
-      description: 'Ενημέρωση της κατάστασης υπάρχουσας παραγγελίας. Η κατάσταση CANCELED
-        απορρίπτεται: η ακύρωση παραγγελίας γίνεται μέσω της ενέργειας ακύρωσης.'
+      description: 'Ενημέρωση της κατάστασης μιας υπάρχουσας παραγγελίας. Η CANCELED
+        δεν γίνεται δεκτή: ακυρώστε την παραγγελία με την ενέργεια ακύρωσης. 409 refund_outstanding:
+        επιστρέψτε πρώτα την πληρωμή της. 409 voucher_request_waiting: το voucher
+        courier της παραγγελίας δεν έχει έρθει ακόμη, και δεν ζητείται κανένα αφού
+        αποσταλεί· περιμένετέ το ή στείλτε dropVoucherRequest.'
       summary: Ενημέρωση κατάστασης παραγγελίας
       parameters:
       - in: path
@@ -21139,6 +21142,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderDetail'
+          description: ''
+        '409':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
           description: ''
   /api/v1/order/{id}/withdrawal-eligibility:
     get:
@@ -38496,7 +38505,8 @@ components:
           readOnly: true
           nullable: true
           title: Αριθμός voucher
-          description: 10ψήφιο voucher ACS (Voucher_No από το ACS_Create_Voucher).
+          description: 10ψήφιο voucher ACS (Voucher_No από το ACS_Create_Voucher)·
+            null πριν εκδοθεί και αφού ακυρωθεί.
         shipmentState:
           allOf:
           - $ref: '#/components/schemas/ShipmentStateEnum'
@@ -38588,8 +38598,9 @@ components:
         labelUrl:
           type: string
           nullable: true
-          description: Σχετικό URL για λήψη του PDF voucher μέσω του proxy Django.
           readOnly: true
+          description: Σχετικό URL για λήψη του PDF voucher μέσω του proxy Django·
+            null πριν εκδοθεί voucher και αφού ακυρωθεί.
         cancelRequestedAt:
           type: string
           format: date-time
@@ -42118,7 +42129,8 @@ components:
         - ``events`` — last 20 ``BoxNowParcelEvent`` records ordered by
           ``event_time`` descending
         - ``label_url`` — relative URL for downloading the parcel label PDF
-          via the Django proxy route; ``None`` when ``parcel_id`` is blank
+          via the Django proxy route; ``None`` before there is a parcel and
+          once it is canceled
 
         Imports of ``BoxNowLockerSerializer`` and
         ``BoxNowParcelEventSerializer`` are deferred to method bodies to
@@ -42143,7 +42155,8 @@ components:
           readOnly: true
           nullable: true
           title: ID δέματος
-          description: 10ψήφιος αριθμός BoxNow voucher
+          description: 10ψήφιος αριθμός BoxNow voucher· null πριν εκδοθεί και αφού
+            ακυρωθεί.
         lockerExternalId:
           type: string
           readOnly: true
@@ -42201,9 +42214,9 @@ components:
         labelUrl:
           type: string
           nullable: true
-          description: Σχετικό URL για λήψη του PDF ετικέτας δέματος μέσω του endpoint
-            proxy Django
           readOnly: true
+          description: Σχετικό URL για λήψη του PDF ετικέτας δέματος μέσω του endpoint
+            proxy Django· null πριν υπάρξει δέμα και αφού ακυρωθεί.
         weightGrams:
           type: integer
           readOnly: true
@@ -48680,8 +48693,10 @@ components:
           readOnly: true
         trackingNumber:
           type: string
-          title: Αριθμός Παρακολούθησης
           maxLength: 255
+          readOnly: true
+          description: The number the customer can follow the parcel by; empty before
+            there is one, and when it is of a voucher that was canceled.
         shippingCarrier:
           type: string
           title: Εταιρεία μεταφοράς
@@ -48842,6 +48857,7 @@ components:
       - totalPriceExtra
       - totalPriceItems
       - trackingDetails
+      - trackingNumber
       - updatedAt
       - uuid
       - zipcode
@@ -60851,6 +60867,11 @@ components:
       properties:
         status:
           $ref: '#/components/schemas/OrderStatus'
+        dropVoucherRequest:
+          type: boolean
+          default: false
+          description: 'Αποστολή της παραγγελίας παρότι το voucher courier της δεν
+            έχει έρθει ακόμη: μετά δεν ζητείται κανένα για αυτήν.'
       required:
       - status
     UserAddress:

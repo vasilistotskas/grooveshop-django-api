@@ -23,6 +23,14 @@ What a step of the order sets off, above the fields of its dialog
             The parcel already has its voucher: {{ voucher_carrier }}, {{ number }}.
         {% endblocktrans %}
     {% endcomponent %}
+    {% if voucher_replaceable %}
+        {% component "unfold/components/text.html" %}
+            {% blocktrans trimmed %}
+                It cannot be canceled any more. If you send another parcel in its
+                place, write that parcel's courier and number.
+            {% endblocktrans %}
+        {% endcomponent %}
+    {% endif %}
 {% elif voucher_state == "requested" %}
     {% component "unfold/components/text.html" with class="font-semibold text-important" %}
         {% blocktrans trimmed %}

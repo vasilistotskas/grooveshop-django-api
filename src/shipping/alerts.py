@@ -49,6 +49,18 @@ def _note_on_order(order_id: int, note: str) -> None:
         )
 
 
+def note_voucher_not_requested(
+    order_id: int, *, carrier: str, why: StrOrPromise
+) -> None:
+    """Say on the order why its courier was not asked for a voucher
+    (``VoucherNotRequestedError``). A note and no email: nothing failed."""
+    with translation.override(store_language()):
+        note = gettext("{carrier} was not asked for a voucher. {why}").format(
+            carrier=carrier, why=why
+        )
+    _note_on_order(order_id, note)
+
+
 def alert_admins_shipment_creation_failed(
     *, order_id: int, carrier: str, error: StrOrPromise, remedy: StrOrPromise
 ) -> None:
@@ -59,7 +71,8 @@ def alert_admins_shipment_creation_failed(
     is where staff look when the customer asks where the parcel is (prod
     order 316, 2026-09-24: the alert went out, the order page said
     nothing). ``remedy`` is the carrier's own next step — only the
-    carrier knows which admin action re-dispatches it.
+    carrier knows which admin action re-dispatches it, and whether that
+    action still does (``shipping.voucher_requests.remedy_with_a_button``).
 
     Best-effort: neither an SMTP nor a database failure may mask the
     original carrier error or fail the calling task — the task's own

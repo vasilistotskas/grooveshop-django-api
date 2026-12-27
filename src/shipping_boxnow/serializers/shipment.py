@@ -17,6 +17,16 @@ class BoxNowShipmentSerializer(serializers.ModelSerializer[BoxNowShipment]):
     service layer and Celery tasks.
     """
 
+    parcel_id = serializers.CharField(
+        source="standing_number",
+        read_only=True,
+        allow_null=True,
+        label=_("Parcel ID"),
+        help_text=_(
+            "10-digit BoxNow voucher number; null before there is one and "
+            "once it is canceled."
+        ),
+    )
     parcel_state_display = serializers.SerializerMethodField(
         help_text=_("Human-readable label for the parcel_state choice"),
     )
@@ -53,7 +63,8 @@ class BoxNowShipmentDetailSerializer(BoxNowShipmentSerializer):
     - ``events`` — last 20 ``BoxNowParcelEvent`` records ordered by
       ``event_time`` descending
     - ``label_url`` — relative URL for downloading the parcel label PDF
-      via the Django proxy route; ``None`` when ``parcel_id`` is blank
+      via the Django proxy route; ``None`` before there is a parcel and
+      once it is canceled
 
     Imports of ``BoxNowLockerSerializer`` and
     ``BoxNowParcelEventSerializer`` are deferred to method bodies to
@@ -68,8 +79,9 @@ class BoxNowShipmentDetailSerializer(BoxNowShipmentSerializer):
     )
     label_url = serializers.SerializerMethodField(
         help_text=_(
-            "Relative URL to download the parcel label PDF "
-            "via the Django proxy endpoint"
+            "Relative URL to download the parcel label PDF via the Django "
+            "proxy endpoint; null before there is a parcel and once it is "
+            "canceled."
         ),
     )
 
@@ -90,20 +102,13 @@ class BoxNowShipmentDetailSerializer(BoxNowShipmentSerializer):
             qs, many=True, context=self.context
         ).data
 
-    @extend_schema_field(
-        {
-            "type": "string",
-            "nullable": True,
-            "description": (
-                "Relative URL for the parcel label PDF proxy; "
-                "null when parcel_id is not yet assigned"
-            ),
-        }
-    )
+    @extend_schema_field({"type": "string", "nullable": True})
     def get_label_url(self, obj: BoxNowShipment) -> str | None:
-        if not obj.parcel_id:
+        if obj.standing_number is None:
             return None
-        return f"/api/v1/shipping/boxnow/parcels/{obj.parcel_id}/label.pdf"
+        return (
+            f"/api/v1/shipping/boxnow/parcels/{obj.standing_number}/label.pdf"
+        )
 
     class Meta(BoxNowShipmentSerializer.Meta):
         # `metadata` is intentionally not exposed — this serializer is returned

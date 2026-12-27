@@ -10,19 +10,20 @@ from __future__ import annotations
 
 from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
 from django import db
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from djmoney.money import Money
 
 from core.db.locks import held_across_calls
-from core.sweeps import advance_sweep, sweep_start
+from core.retention import delete_in_batches
+from core.sweeps import advance_sweep, sweep_position
 from product.models.product import Product
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.results import NEW_LINE_PK, SimulatedLine
@@ -37,6 +38,10 @@ from promotion.offers import PricePromotions, load_offered_promotions
 _RUN_STARTED = "offer-prices-run-started"
 _RUN_ENDED = "offer-prices-recorded"
 
+#: The fields of ``Promotion`` a price depends on, as they are kept in
+#: ``OfferPeriod.terms``. The rows are read back by these names, so a new one
+#: comes with a migration that gives it to the rows there are
+#: (``tests/unit/promotion/test_offer_terms.py``).
 _PLAIN = (
     "trigger",
     "target_scope",
@@ -50,10 +55,14 @@ _PLAIN = (
 _AMOUNTS = ("max_discount_amount", "min_subtotal")
 
 
-def record_offer_periods() -> None:
+def record_offer_periods() -> set[int]:
     """End the periods of what is not offered any longer, or on other terms,
-    and begin those of what is. A window (``starts_at``, ``ends_at``) is a
-    part of the terms, so nothing has to happen as it opens or closes."""
+    and begin those of what is. Returns the promotions that differed.
+
+    A window (``starts_at``, ``ends_at``) is a part of the terms, so nothing
+    has to happen as it opens or closes: one that is over ends its row with
+    the next change, and does not count as a difference.
+    """
     with (
         transaction.atomic(),
         held_across_calls(f"offer-periods:{db.connection.schema_name}"),
@@ -81,14 +90,18 @@ def record_offer_periods() -> None:
             for promotion in offered
         }
         ended = []
+        differed: set[int] = set()
         for row in OfferPeriod.objects.filter(valid_to__isnull=True):
             same = begun.get(row.promotion_id)
             if same is not None and _offer(row) == _offer(same):
                 del begun[row.promotion_id]
             else:
                 ended.append(row.pk)
+                if row.ends_at is None or row.ends_at > now:
+                    differed.add(row.promotion_id)
         OfferPeriod.objects.filter(pk__in=ended).update(valid_to=now)
         OfferPeriod.objects.bulk_create(begun.values())
+        return differed | begun.keys()
 
 
 def _offer(period: OfferPeriod) -> tuple[Any, ...]:
@@ -160,28 +173,26 @@ class OfferTimeline:
     _at: dict[datetime, PricePromotions] = field(default_factory=dict)
 
     def moments(
-        self, product: Product, *, since: datetime | None, until: datetime
+        self, product: Product, *, since: datetime, until: datetime
     ) -> list[datetime]:
-        """When the price of *product* may have changed after *since* and
-        up to *until*: as an offer that covers it began or ended. *since*
-        comes first, for an offer that committed just after it; none when
-        nothing changed."""
-        since = self.recorded if since is None else max(since, self.recorded)
+        """When the price of *product* may have changed, from *since* up to
+        *until*: as an offer that covers it began or ended."""
         moved = [
             (edge, offer.promotion)
             for offer in self.offered
             for edge in (offer.start, offer.end)
-            if edge is not None and since < edge <= until
+            if edge is not None and since <= edge <= until
         ]
         if not moved:
             return []
         line = SimulatedLine(NEW_LINE_PK, product, 1, product.final_price)
-        edges = {
-            edge
-            for edge, promotion in moved
-            if matching_items(promotion, [line])
-        }
-        return [since, *sorted(edges)] if edges else []
+        return sorted(
+            {
+                edge
+                for edge, promotion in moved
+                if matching_items(promotion, [line])
+            }
+        )
 
     def at(self, moment: datetime) -> PricePromotions:
         if moment not in self._at:
@@ -194,10 +205,15 @@ class OfferTimeline:
         return self._at[moment]
 
 
+def recorded_until() -> datetime | None:
+    """The moment until which the price records of every product are
+    complete, or ``None`` before the first run over them has ended."""
+    return sweep_position(_RUN_ENDED)
+
+
 def load_offer_timeline() -> OfferTimeline:
-    # Before the first run over every product nothing says until when the
-    # records are complete, and nothing is made up for.
-    recorded = sweep_start(_RUN_ENDED, timezone.now(), timedelta(0))
+    # Before the first run nothing is made up for.
+    recorded = recorded_until() or timezone.now()
     periods = OfferPeriod.objects.filter(
         Q(valid_to__isnull=True) | Q(valid_to__gt=recorded),
         Q(ends_at__isnull=True) | Q(ends_at__gt=recorded),
@@ -261,11 +277,30 @@ def note_run_started() -> None:
     advance_sweep(_RUN_STARTED, timezone.now())
 
 
-def run_started_at() -> datetime:
+def run_started_at() -> datetime | None:
     """When the run over every product that is under way began."""
-    return sweep_start(_RUN_STARTED, timezone.now(), timedelta(0))
+    return sweep_position(_RUN_STARTED)
 
 
 def note_run_ended(started_at: datetime) -> None:
     """Every product was recorded after *started_at*."""
     advance_sweep(_RUN_ENDED, started_at)
+
+
+def forget_unread_periods() -> int:
+    """Delete the periods nothing reads any longer, and return how many.
+
+    A replay reads what ended after the records of every product were last
+    complete. Of a promotion that is offered now all are kept: they say since
+    when its terms run. One that is offered again after a break begins anew,
+    so the rows from before it say nothing.
+    """
+    recorded = recorded_until()
+    if recorded is None:
+        return 0
+    current = OfferPeriod.objects.filter(
+        promotion_id=OuterRef("promotion_id"), valid_to__isnull=True
+    )
+    return delete_in_batches(
+        OfferPeriod.objects.filter(~Exists(current), valid_to__lte=recorded)
+    )

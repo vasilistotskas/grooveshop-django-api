@@ -42,6 +42,7 @@ from promotion.factories.promotion import PromotionFactory
 from promotion.models import CartPromotionCode, PromotionCode
 from tests.utils.checkout_reminders import left_checkout, set_reminder_hours
 from tests.utils.concurrency import in_thread, race, wait_for_a_blocked_backend
+from tests.utils.staff import store_staff, store_tenant
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
@@ -716,6 +717,27 @@ class TestTheSignInMerge:
 
         assert {row["merge_warning"] for row in shown} == {None}
         assert self._warning(client) == LEFT_OUT
+
+    def test_a_staff_list_leaves_it_to_the_cart_of_their_browser(
+        self, settings, bind_tenant
+    ):
+        """A platform account owns no cart, but the request names the guest's
+        one of the same browser, which is among the listed."""
+        settings.CART_MAX_LINES = 1
+        store = store_tenant("staff_cart")
+        bind_tenant(store)
+        browsers = _cart((_product(), 1))
+        _service_of(browsers).merge_carts(_cart((_product(), 1)), browsers)
+        named = {"HTTP_X_CART_ID": str(browsers.uuid)}
+        staff = APIClient()
+        staff.force_authenticate(store_staff(store))
+
+        listed = staff.get(reverse("cart-list"), **named).json()["results"]
+
+        assert [row["uuid"] for row in listed] == [str(browsers.uuid)]
+        assert listed[0]["mergeWarning"] is None
+        shopper = APIClient(headers={"Accept-Language": "en"})
+        assert self._warning(shopper, **named) == LEFT_OUT
 
     def test_a_payment_after_it_takes_only_what_joined(self, settings):
         """The guest's unpaid order holds a product that joined the account's

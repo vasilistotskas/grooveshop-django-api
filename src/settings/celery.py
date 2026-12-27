@@ -164,7 +164,8 @@ CELERY_TASK_SEND_SENT_EVENT = True
 CELERY_WORKER_MAX_TASKS_PER_CHILD = (
     50  # Restart worker after 50 tasks to prevent memory leaks
 )
-CELERY_WORKER_MAX_MEMORY_PER_CHILD = 250000  # 250MB limit per worker
+# How much memory a child may keep goes with the size of its container, so the
+# command that starts the worker says it (--max-memory-per-child).
 CELERY_WORKER_DISABLE_RATE_LIMITS = False
 CELERY_WORKER_PREFETCH_MULTIPLIER = 1  # Fetch one task at a time
 # A worker whose consuming connection drops cancels the acks_late tasks it

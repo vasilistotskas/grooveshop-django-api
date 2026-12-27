@@ -90,10 +90,10 @@ class PaymentPollService:
                     order.id,
                     locked.payment_status,
                 )
-                order.payment_status = locked.payment_status
+                order.refresh_from_db(fields=["payment_status"])
                 return
             if recorded == locked.payment_status:
-                order.payment_status = locked.payment_status
+                order.refresh_from_db(fields=["payment_status"])
                 return
             logger.info(
                 "Updating order %s payment status from %s to %s "
@@ -105,7 +105,7 @@ class PaymentPollService:
             )
             locked.payment_status = recorded
             locked.save(update_fields=["payment_status"])
-            order.payment_status = recorded
+            order.refresh_from_db(fields=["payment_status"])
 
     @classmethod
     def get_payment_status(

@@ -43,6 +43,8 @@ class SeriesPartFormSet(PaginationInlineFormSet):
 
     def clean(self):
         super().clean()
+        if self.instance._state.adding:
+            return  # A new series has no parts, saved or shown.
         # The lock ``BlogPost.place_in_series`` takes: no part joins or
         # moves until this save commits.
         BlogSeries.objects.select_for_update().filter(

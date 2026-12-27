@@ -671,11 +671,14 @@ class TestTheCatalogue:
         assert {
             page: block.type for page, block in catalogue.anchors.items()
         } == {
+            "account": "account_overview",
+            "account-page": "account_page",
             "blog": "blog_listing",
             "blog-author": "blog_author",
             "blog-categories": "blog_category_list",
             "blog-category": "blog_listing",
             "blog-post": "article",
+            "cart": "cart_main",
             "contact": "contact_form",
             "content-page": "content_text",
             "feedback": "feedback_form",
@@ -694,6 +697,9 @@ class TestTheCatalogue:
         }
         assert catalogue.template_defaults.keys() == catalogue.anchors.keys()
         assert catalogue.templates_anchor_first == {
+            "account",
+            "account-page",
+            "cart",
             "blog-post",
             "content-page",
             "message",

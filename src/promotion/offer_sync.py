@@ -39,6 +39,7 @@ strands the messages an older worker still has queued.
 from __future__ import annotations
 
 import logging
+import threading
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
@@ -63,9 +64,11 @@ from product.pricing.service import BATCH_SIZE, sync_product_prices
 from promotion.enum import PromotionTrigger
 from promotion.models import Promotion, PromotionCode
 from promotion.offer_periods import (
+    forget_unread_periods,
     note_run_ended,
     note_run_started,
     record_offer_periods,
+    recorded_until,
     run_started_at,
 )
 from promotion.offers import (
@@ -120,6 +123,43 @@ def announce_listing_change(promotion_ids: Iterable[int]) -> None:
     listing_changed.send(sender=Promotion, promotion_ids=list(promotion_ids))
 
 
+#: The stores whose offers the current transaction changed. Thread-local, as
+#: a transaction belongs to a connection.
+_changed_in = threading.local()
+
+
+def note_offers() -> None:
+    """Have what this store offers noted, with the moment, once this
+    transaction commits (``promotion.offer_periods``): once, however many
+    changes it makes. What fails is logged, and the next run makes up for
+    it."""
+    schema_name = connection.schema_name
+    schemas: set[str] = vars(_changed_in).setdefault("schemas", set())
+    schemas.add(schema_name)
+
+    def note() -> None:
+        if schema_name not in schemas:
+            return
+        schemas.discard(schema_name)
+        with schema_context(schema_name):
+            record_offer_periods()
+
+    transaction.on_commit(note, robust=True)
+
+
+def _note_missed_offers() -> None:
+    """Note what no change did, before a run. The run records it from now on,
+    but what everybody was offered before is lost, so it is said."""
+    missed = record_offer_periods()
+    # The first run of a store begins the periods of all it offers.
+    if missed and recorded_until() is not None:
+        logger.warning(
+            "Offers: a change of promotions %s was not noted when it was "
+            "made; their prices are recorded from now on",
+            sorted(missed),
+        )
+
+
 def queue_refresh(
     *,
     promotion_ids: Iterable[int] = (),
@@ -141,16 +181,15 @@ def queue_refresh(
     }
     if not any(marks.values()):
         return
-    schema_name = getattr(connection, "schema_name", "public")
+    # Before the marks: the run they start reads what is noted.
+    note_offers()
+    _mark(marks)
 
-    def note_the_moment() -> None:
-        with schema_context(schema_name):
-            record_offer_periods()
 
-    # Before the marks: the run they start reads the periods. What fails here
-    # is logged, and the run does it again.
-    transaction.on_commit(note_the_moment, robust=True)
-    transaction.on_commit(lambda: _enqueue(schema_name, marks))
+def _mark(marks: dict[str, list[str]]) -> None:
+    if any(marks.values()):
+        schema_name = connection.schema_name
+        transaction.on_commit(lambda: _enqueue(schema_name, marks))
 
 
 def queue_code_refresh(
@@ -181,11 +220,15 @@ def queue_code_refresh(
     ).values_list("pk", flat=True)
     schema_name = connection.schema_name
 
+    def mark_moved() -> None:
+        _mark({_PENDING_PRICES_KEY: [str(pk) for pk in moved.all()]})
+
     def ask_again() -> None:
         with schema_context(schema_name):
-            queue_refresh(price_promotion_ids=moved.all())
+            mark_moved()
 
-    queue_refresh(price_promotion_ids=moved.all())
+    note_offers()
+    mark_moved()
     # The change is made: what fails here is logged, and the nightly run
     # repairs it.
     transaction.on_commit(ask_again, robust=True)
@@ -298,7 +341,7 @@ def settle_marks(claimed: ClaimedMarks) -> None:
 def drain_pending() -> tuple[int, int]:
     """Do what every mark queued in this schema asks for. Returns the number
     of products named by one and of index documents dispatched."""
-    record_offer_periods()
+    _note_missed_offers()
     claimed = claim_pending()
     product_ids = claimed.product_ids()
     documents = refresh_products(product_ids)
@@ -349,7 +392,7 @@ def record_prices(product_ids: Sequence[int]) -> int:
 def request_catalogue_run() -> None:
     """Have every product's price recorded again: now, or once the run under
     way ends, which may have passed products already."""
-    record_offer_periods()
+    _note_missed_offers()
     _add_marks({_PENDING_CATALOGUE_KEY: [_catalogue_mark()]})
     start_catalogue_run()
 
@@ -403,8 +446,11 @@ def record_catalogue_slice(token: str, marks: list[str], after: int) -> int:
         logger.warning("Catalogue prices: another run took over at %s", after)
         return moved
     if not more:
-        note_run_ended(started_at)
+        # A run that a release before the cursor began says no start.
+        if started_at is not None:
+            note_run_ended(started_at)
         start_catalogue_run()
+        forget_unread_periods()
     elif _catalogue_lease().acquire(token=(following := uuid4().hex)):
         _queue_slice(following, marks, after=ids[-1])
     else:

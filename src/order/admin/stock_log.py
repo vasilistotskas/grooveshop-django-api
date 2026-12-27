@@ -6,12 +6,14 @@ from unfold.contrib.filters.admin import (
 from unfold.decorators import display
 
 from admin.base import BaseModelAdmin
-from admin.mixins import IsSuperuserOnlyModelAdmin
+from admin.mixins import IsSuperuserOnlyModelAdmin, NotAddedByHandMixin
 from order.models.stock_log import StockLog
 
 
 @admin.register(StockLog)
-class StockLogAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
+class StockLogAdmin(
+    NotAddedByHandMixin, IsSuperuserOnlyModelAdmin, BaseModelAdmin
+):
     prefetch_translations = ("product__translations",)
     list_display = (
         "product",
@@ -44,6 +46,7 @@ class StockLogAdmin(IsSuperuserOnlyModelAdmin, BaseModelAdmin):
         "actor",
         "created_at",
     )
+
     # Shown read-only as ``reason_display`` and ``actor``; a log row is
     # never edited.
     exclude = ("reason", "reason_code", "performed_by", "performed_by_staff_id")

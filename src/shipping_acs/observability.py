@@ -150,7 +150,8 @@ def _classify(
                 exc.error_message,
                 logging.WARNING,
             )
-        if exc.http_status >= 500:
+        # ``raw``: ACS's envelope, saying that ACS could not do it now.
+        if exc.http_status >= 500 or exc.raw:
             return (
                 AcsApiCallOutcome.RETRYABLE,
                 exc.error_message,

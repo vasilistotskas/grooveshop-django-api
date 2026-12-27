@@ -34,7 +34,11 @@ class Shop:
         self.parent = ProductCategoryFactory()
         self.category = ProductCategoryFactory(parent=self.parent)
         self.vat = Vat.objects.get_or_create(value=Decimal(24))[0]
+        # The seeded one is as old as the test database, by the real clock.
+        Vat.objects.update(updated_at=self.now)
+        self.vat.refresh_from_db()
         self.pk = 0
+        self.has_promotions = True
 
     def opens(self) -> None:
         self.pk = self.makes().pk
@@ -63,6 +67,10 @@ class Shop:
         self.now += timedelta(days=count)
         offer_sync.refresh_window_changes()
         reevaluate_price_episodes()
+
+    def passes(self, **time: int) -> None:
+        """Time passes, and no worker comes."""
+        self.now += timedelta(**time)
 
     def save(self, **changes: Any) -> None:
         product = self.product

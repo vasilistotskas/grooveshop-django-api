@@ -132,6 +132,10 @@ amounts from this table).
 | `automatic-ended-by-the-markdown` | 60% off the order but for discounted products began 4 minutes before the markdown, recorded by no run yet: the markdown ends it | none | 6.20 | none | none |
 | `automatic-begun-before-it-is-recorded` | 10% off the order began 4 minutes before the markdown, recorded by no run yet | none | 5.58 | 12.40 | 55 |
 | `automatic-ended-before-it-is-recorded` | a 20% markdown; after 5 days 30% off the order for 5 days, ended 2 minutes before the markdown goes deeper, its end recorded by no run yet | none | 6.20 | 6.94 | 10 |
+| `recorded-before-it-is-noted` | 10% off the order; a run records it 5 ms before what it offers is noted (`OfferPeriod`) | none | 5.58 | 12.40 | 55 |
+| `saved-after-a-lost-note` | the same, noted by the run 5 hours after a save of the product | none | 5.58 | 12.40 | 55 |
+| `repriced-after-promotions-went-off` | 10% off the order with others; the code 20% off with others; promotions are switched off, the price becomes 6.20, and the run comes 10 minutes later | 8.68 | 3.10 | 6.20 | 50 |
+| `left-out-before-its-category-was-deleted` | the code 20% off the order, but for the product's category, is deleted a minute later, then the category, and no run came before | none | 6.20 | 12.40 | 50 |
 | `category-moved-under-it` | the code 20% off another category, which the product's own is moved under after 3 days | 9.92 | 6.20 | 9.92 | 37 |
 | `category-moved-away` | 5.00 off the products of the category above its own, which is moved away 31 days before the markdown | 7.40 | 6.20 | 12.40 | 50 |
 | `category-deleted` | the code 20% off its category, which is deleted 31 days before the markdown | 9.92 | 6.20 | 12.40 | 50 |
@@ -301,10 +305,14 @@ after it commits (`promotion.offer_periods.record_offer_periods`, before the mar
 `queue_refresh`):
 
 - it compares all that is offered with the rows that are open, so it does not matter
-  which change called it. A run does the same first, and so makes up for one that was
-  missed, from the moment it finds it;
-- it runs after the commit: a promotion saved with its lists in one transaction is one
-  row, and the steps between, which nobody could see, are none;
+  which change called it: a promotion, its lists, its codes, its uses, the category
+  tree, the store's switch or its plan;
+- it runs once for a transaction, after it commits: a promotion saved with its lists is
+  one row, and the steps between, which nobody could see, are none;
+- one that is lost (the process died between the commit and the note) is made up for by
+  the next change or run, from the moment it finds it. So an offer never seems to begin
+  too early, but one whose beginning and end are both lost leaves nothing. A run that
+  finds a difference logs a warning with the promotions;
 - a name, a description or a limit that is not reached begins no row, so the start of
   the open one says since when these terms run;
 - a deleted promotion's rows stay, with its number.
@@ -320,17 +328,36 @@ evidence. The replay starts at the latest of:
 
 - the last change of one of its two records;
 - the last save that touched its price, whether or not that changed it
-  (`Product.priced_at`: such a save replays first);
+  (`Product.priced_at`: such a save replays first), or the deletion of its category,
+  which empties it without a save (`service.py: end_prices_with_category`);
 - the last change of its VAT rate;
 - the start of the last run over every product that ended (`core.models.SweepCursor`).
 
-What it misses is a change that commits nothing for it: rows changed by hand in the
-database, until the next run, and an offer that ended before the VAT rate changed and
-had no run or save in between.
+**A moment that is recorded is not worked out again.** A save and a run read the present
+from the live promotions, and what is kept of them can be a moment behind, so the replay
+takes only the moments an offer began or ended after it. The change of a VAT rate is the
+one moment that no record holds yet.
 
-A row ends when a change or a run says so. After a release that served and was then rolled
-back nothing does, so an offer that ended meanwhile counts until the next deploy: its
-price was offered, only for a shorter time.
+What it misses:
+
+- rows changed by hand in the database, until the next run;
+- an offer that ended before the VAT rate changed, or before the product's category was
+  deleted, and had no run or save in between;
+- after a release that served and was rolled back, when an offer ended meanwhile: its
+  row ends with the next deploy.
+
+**How long the rows are kept.** The replay reads what ended after the records of every
+product were last complete, and the rows of a promotion that is offered now say since when
+its terms run. At the end of a run over every product the others go
+(`offer_periods.py: forget_unread_periods`): nothing reads them, and the legal record is
+the two of the product.
+
+**What it costs** (1.2 million products, one core of a development PC, 27 December
+2026). A run where no offer moved takes 0.16 ms a product, so 3 minutes for them all.
+After an offer on the whole order began and ended twice since the last run it takes 0.45
+ms, so 9 minutes, in slices as before: each beginning or end is 0.07 ms a product, once.
+A save of one product takes 23 to 29 ms with its queries whether or not an offer moved,
+two of them for the replay: the last run's moment and the rows since it.
 
 ## The backfill
 

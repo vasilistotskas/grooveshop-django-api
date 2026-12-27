@@ -12,7 +12,6 @@ from django.utils import timezone
 from django.utils.html import format_html
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
-from parler.admin import TranslatableAdmin
 from simple_history.admin import SimpleHistoryAdmin
 from unfold.contrib.filters.admin import (
     RangeDateTimeFilter,
@@ -23,6 +22,7 @@ from unfold.enums import ActionVariant
 
 from admin.base import (
     BaseModelAdmin,
+    TranslatableAdminMixin,
 )
 from admin.bulk import update_each
 from admin.displays import (
@@ -85,7 +85,7 @@ class ProductAdmin(
     CustomerPriceMixin,
     StockHistoryAdminMixin,
     CatalogueFilesMixin,
-    TranslatableAdmin,
+    TranslatableAdminMixin,
     SimpleHistoryAdmin,
     BaseModelAdmin,
 ):

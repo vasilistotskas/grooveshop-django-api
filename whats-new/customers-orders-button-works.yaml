@@ -1,0 +1,10 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+el:
+  title: Το «Παραγγελίες πελάτη» ανοίγει ξανά τις παραγγελίες του
+  body: Στη λίστα παραγγελιών, η επιλογή «Παραγγελίες πελάτη» μιας γραμμής έβγαζε σφάλμα. Τώρα ανοίγει όλες τις παραγγελίες του ίδιου πελάτη, και όσων αγόρασαν χωρίς λογαριασμό.
+en:
+  title: "\"Customer's orders\" opens their orders again"
+  body: In the list of orders, a row's "Customer's orders" ended in an error. It now opens every order of the same customer, also of one who bought without an account.

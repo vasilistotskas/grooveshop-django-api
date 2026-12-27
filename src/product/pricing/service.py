@@ -38,6 +38,7 @@ from django.utils import timezone
 from djmoney.money import Money
 
 from core.cache.invalidation import mark_surface_stale
+from product.models.category import ProductCategory
 from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.models.product import PRICING_DERIVED_FIELDS, Product
@@ -363,17 +364,27 @@ def _replay(
     the offer gone.
 
     The product has to be what it is now all that time. So it starts at the
-    last save that touched its price (``priced_at``, which is after its own
-    replay), at the last change of a record, or at the last change of the
-    rate, whichever is later.
+    last change of a record or the last save that touched its price
+    (``priced_at``), whichever is later. That moment itself is recorded, from
+    the promotions as they were live, and is not worked out again: what is
+    kept of the offers can lack one whose change was not noted yet. A change
+    of the VAT rate after it is in no record, so it is a moment of its own.
     """
-    known = (
-        history.changed_at,
-        product.priced_at,
-        product.vat.updated_at if product.vat else None,
+    since = max(
+        moment
+        for moment in (
+            timeline.recorded,
+            history.changed_at,
+            product.priced_at,
+        )
+        if moment is not None
     )
-    since = max((moment for moment in known if moment), default=None)
-    for moment in timeline.moments(product, since=since, until=now):
+    rate_changed = product.vat.updated_at if product.vat else None
+    if rate_changed is None or not since < rate_changed <= now:
+        moments = timeline.moments(product, since=since, until=now)
+    elif moments := timeline.moments(product, since=rate_changed, until=now):
+        moments = sorted({rate_changed, *moments})
+    for moment in moments:
         _plan(product, history, timeline.at(moment), moment)
 
 
@@ -582,6 +593,26 @@ def tell_shoppers(
         )
 
 
+def end_prices_with_category(category: ProductCategory) -> None:
+    """Say that the products of *category*, and of those below it, are
+    priced until now, as it is deleted.
+
+    The delete empties their category with one UPDATE and saves none of them.
+    What an offer gave them while they had it is not worked out later, when
+    they would seem to have had none all along. In the delete's transaction.
+    """
+    branch = Product._base_manager.filter(
+        category__in=category.get_descendants(include_self=True)
+    )
+    # In the order every writer of several products locks them.
+    list(
+        branch.select_for_update(of=("self",), no_key=True)
+        .order_by("pk")
+        .values_list("pk", flat=True)
+    )
+    branch.update(priced_at=timezone.now())
+
+
 def sync_product_prices(
     product_ids: Iterable[int], *, now: datetime | None = None
 ) -> set[int]:
@@ -609,9 +640,11 @@ def sync_product_prices(
             # Read once the rows are held: a save, or a promotion that ended,
             # while this waited for them is behind it.
             histories = load_histories(products)
+            # Before the promotions are read: one that commits in between is
+            # noted after this moment, and the next run replays it.
+            moment = now or timezone.now()
             timeline = load_offer_timeline()
             promotions = load_price_promotions()
-            moment = now or timezone.now()
             for product in products:
                 _replay(product, histories[product.pk], timeline, moment)
             plans = [

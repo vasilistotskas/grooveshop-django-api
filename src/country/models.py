@@ -4,10 +4,15 @@ from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.image import ImageAndSvgField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from country.address import validate_postal_code_pattern

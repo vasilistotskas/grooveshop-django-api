@@ -18,11 +18,13 @@ from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.managers import TreeManager
+from parler import models as parler
 
 from core.cache.models import CachePurgeLog  # noqa: F401
 from core.db.row_locks import lock_parents
 from core.fields.plain_text import PlainTextField
 from core.mixins import SoftDeleteManagerMixin, SoftDeleteQuerySetMixin
+from core.utils.translations import parler_options
 
 
 class JSONBConcat(Func):
@@ -40,6 +42,33 @@ class JSONBConcat(Func):
     arg_joiner = " || "
     template = "%(expressions)s"
     output_field = JSONField()
+
+
+class TranslatableModel(parler.TranslatableModel):
+    """The base of every model with translated texts.
+
+    ``__str__`` reads such a text with
+    ``safe_translation_getter(field, any_language=True)`` and has words of its
+    own for a row without one: staff read the name of a row in whichever
+    language it was written, and never an error
+    (``tests/unit/core/test_names_of_translated_rows.py``).
+    """
+
+    class Meta(TypedModelMeta):
+        abstract = True
+
+    def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
+        """Delete the row and keep its texts on this instance, as Django keeps
+        its columns: the admin's history names a row after it is deleted, when
+        parler can read nothing it did not read before, not even that there is
+        no text."""
+        options = parler_options(self)
+        models.prefetch_related_objects(
+            [self], *(meta.rel_name for meta in options)
+        )
+        for meta in options:
+            self._read_prefetched_translations(meta=meta)
+        return super().delete(*args, **kwargs)
 
 
 class SeoTranslationModel(models.Model):

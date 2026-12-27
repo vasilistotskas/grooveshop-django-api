@@ -21,6 +21,7 @@ from collections.abc import Iterable, Iterator
 from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models, transaction
 from django.forms import MultiWidget
 from django.forms.formsets import INITIAL_FORM_COUNT, TOTAL_FORM_COUNT
@@ -261,10 +262,13 @@ class BaseModelAdmin(
 
     def delete_view(self, request, object_id, extra_context=None):
         """A row that went, with its parent or by a colleague's hand, after
-        Django read it is answered as one that went before."""
+        Django read it is answered as one that went before. The page may meet
+        that earlier than the deletion: a row that names its parent finds none
+        (``ObjectDoesNotExist``). For a row that is there the second reading
+        raises it again."""
         try:
             return super().delete_view(request, object_id, extra_context)
-        except AlreadyGone:
+        except AlreadyGone, ObjectDoesNotExist:
             return super().delete_view(request, object_id, extra_context)
 
     def delete_queryset(self, request, queryset):

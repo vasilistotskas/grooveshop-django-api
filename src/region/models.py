@@ -3,9 +3,14 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from region.managers import RegionManager
 
 
@@ -51,8 +56,6 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         ]
 
     def __str__(self):
-        country_name = self.country.safe_translation_getter(
-            "name", any_language=True
-        )
+        country_name = str(self.country)
         region_name = self.safe_translation_getter("name", any_language=True)
-        return f"{region_name}, {country_name}"
+        return ", ".join(name for name in (region_name, country_name) if name)

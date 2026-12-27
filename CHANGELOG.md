@@ -3,6 +3,22 @@
 
 
 
+## v3.379.2 (2026-12-27)
+
+### Bug fixes
+
+* fix(test): the courier's order section is imported from where it moved (#1485)
+
+A test imported the ACS section of the order page from the file #1473 had moved it out of; the two changes were each green alone and red together. The import follows the move. ([`c91ba61`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c91ba61297c927d2c94fc8868696b85098334165))
+
+* fix(shipping): no courier is asked for a voucher when the parcel goes another way (#1473)
+
+An order that has left is never given a courier voucher by itself: neither by the queue, a retry nor the stuck-orders sweep. Staff may still ask for one when they confirm that the parcel is in the store. A number is refused only while a voucher can be cancelled or a request is out, by one rule for the API, the Ship window, AI apps and the form; a cancelled voucher's number and label are nowhere in the customer's answer. Shipping an order says when it drops a waiting request, judged under the order's lock. Closes #1423. ([`3dabce5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/3dabce5249b9d2f99cafe8b72f9eb1ae7b83344c))
+
+* fix(promotion): record an offer that began and ended between two runs (#1465)
+
+What each promotion offers is recorded from the moment it begins to the moment it ends, so an offer that began and ended between two price runs is in the price history, and a later reduction names the right earlier price. What a save or a run saw is the record; the replay can only add to it. start_offer_periods dates the promotions that run already, once, before the release that keeps the periods serves; the backfill of offered prices goes. Closes #1460. Closes #1461. ([`2adeac8`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2adeac8f7ba2264f430173d9ed62daec9bf075c1))
+
 ## v3.379.1 (2026-12-27)
 
 ### Bug fixes

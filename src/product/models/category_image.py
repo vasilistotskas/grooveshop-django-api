@@ -4,10 +4,15 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.image import ImageAndSvgField
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from core.utils.files import UniqueUploadTo
 from core.utils.image_paths import image_to_media_path
 from product.enum.category import CategoryImageTypeEnum
@@ -68,10 +73,7 @@ class ProductCategoryImage(
         ]
 
     def __str__(self):
-        category_name = self.category.safe_translation_getter(
-            "name", any_language=True
-        )
-        return f"{category_name} - {self.get_image_type_display()}"
+        return f"{self.category} - {self.get_image_type_display()}"
 
     def clean(self):
         super().clean()

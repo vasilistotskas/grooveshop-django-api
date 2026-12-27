@@ -41,10 +41,7 @@ class ProductFavourite(TimeStampMixinModel, UUIDModel):
         ]
 
     def __str__(self):
-        product_name = self.product.safe_translation_getter(
-            "name", any_language=True
-        )
-        return f"{self.user.email} - {product_name}"
+        return f"{self.user.email} - {self.product}"
 
     def save(self, *args, **kwargs):
         try:

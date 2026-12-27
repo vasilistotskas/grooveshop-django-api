@@ -2,9 +2,14 @@ from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
-from core.models import SortableModel, TimeStampMixinModel, UUIDModel
+from core.models import (
+    SortableModel,
+    TimeStampMixinModel,
+    TranslatableModel,
+    UUIDModel,
+)
 from product.managers.attribute_value import AttributeValueManager
 
 
@@ -49,12 +54,8 @@ class AttributeValue(
 
     def __str__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""
-        attribute_name = (
-            self.attribute.safe_translation_getter("name", any_language=True)
-            if self.attribute_id
-            else ""
-        )
-        return f"{attribute_name}: {value}"
+        attribute = self.attribute if self.attribute_id else ""
+        return f"{attribute}: {value}"
 
     def __repr__(self):
         value = self.safe_translation_getter("value", any_language=True) or ""

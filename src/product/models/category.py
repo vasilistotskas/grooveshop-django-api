@@ -4,13 +4,14 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.fields import TreeForeignKey
 from mptt.models import MPTTModel
-from parler.models import TranslatableModel, TranslatedFields
+from parler.models import TranslatedFields
 
 from core.fields.rich_text import RichTextField
 from core.models import (
     SeoTranslationModel,
     SortableModel,
     TimeStampMixinModel,
+    TranslatableModel,
     UUIDModel,
 )
 from core.utils.generators import SlugifyConfig, unique_slugify
@@ -76,7 +77,7 @@ class ProductCategory(
         self.sub_categories_list = None
 
     def __str__(self):
-        return self.safe_translation_getter("name") or ""
+        return self.safe_translation_getter("name", any_language=True) or ""
 
     def save(self, *args, **kwargs):
         if not self.slug:

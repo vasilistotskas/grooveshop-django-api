@@ -13,6 +13,7 @@ Reference for the shared abstract models, base viewsets, managers, filters, pagi
 - `PublishableModel` — `is_published`/`published_at` with `PublishableManager.published()` queryset
 - `MetaDataModel` — `metadata`/`private_metadata` JSONFields with GinIndex
 - `SoftDeleteModel` — `is_deleted`/`deleted_at` with `SoftDeleteManager` (`.all_with_deleted()` and `.deleted_only()` on the manager, `.restore()` and `.hard_delete()` on its querysets); the queryset and manager behaviour is `core.mixins.soft_delete` (`SoftDeleteQuerySetMixin`, `SoftDeleteManagerMixin`), so a bulk `queryset.delete()` soft-deletes as `instance.delete()` does and only `hard_delete()` removes rows
+- `TranslatableModel` — django-parler's, for every model with translated texts. `delete()` keeps the row's texts on the instance, as Django keeps its columns: the admin's history names a row after it is deleted, and parler can read nothing of a row without a key. A `__str__` reads a translated text in any language and has words of its own for a row without one; `tests/unit/core/test_names_of_translated_rows.py` holds every translated model to both
 
 Domain models compose multiple mixins, e.g. `Product(SoftDeleteModel, TranslatableModel, TimeStampMixinModel, UUIDModel, MetaDataModel, TaggedModel)` with `ProductTranslation(TranslatedFieldsModel, SeoTranslationModel, IndexMixin)`.
 

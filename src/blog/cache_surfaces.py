@@ -42,7 +42,8 @@ SURFACES = (
         description=_(
             "The lists of posts, and the pages of the posts that show a post"
             " that changed. Purges itself when a post, its quiz or a comment"
-            " is saved."
+            " is saved. Purged by hand it clears the lists alone: to clear"
+            " the pages of the posts too, purge Blog."
         ),
         django_patterns=DJANGO_ANSWERS,
         # Every page that lists posts; the posts' own pages are named one by

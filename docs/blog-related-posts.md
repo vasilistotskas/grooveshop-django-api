@@ -66,8 +66,9 @@ A new strategy that relates posts by anything else adds it to `pages_showing` th
 its posts and fails for a page the rule misses.
 
 What cannot be named that way purges the whole blog (the `blog` surface): a post moved to
-another category or series, a tag taken off, a delete, a bulk write, and any change to a
-category, an author, a tag or a series.
+another category or series, a comment moved to another post, a tag taken off, a delete, a
+bulk write, and any change to a category, an author, a tag or a series. So does a save
+whose pages could not be worked out.
 
 ## Failure
 

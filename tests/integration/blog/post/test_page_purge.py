@@ -8,6 +8,7 @@ from unittest import mock
 import pytest
 from django.db import DatabaseError, connection, transaction
 from django.test import Client
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
 from blog import page_purge
@@ -249,10 +250,18 @@ def _leave_series(post, blog):
     post.save()
 
 
+def _move_comment(post, blog):
+    comment = BlogComment.objects.create(post=post, user=post.author.user)
+    invalidation.run_queued_purge()
+    comment.post = blog["apart"]
+    comment.save()
+
+
 @pytest.mark.parametrize(
     "write",
     [
         _move,
+        _move_comment,
         _leave_series,
         lambda post, blog: post.delete(),
         lambda post, blog: post.tags.clear(),
@@ -262,6 +271,7 @@ def _leave_series(post, blog):
     ],
     ids=[
         "moved",
+        "comment moved to another post",
         "left its series",
         "deleted",
         "tags cleared",
@@ -289,11 +299,62 @@ def test_a_batch_the_storefront_refused_is_purged_again(blog, storefront):
     assert blog["apart"].pk in _posts(_sent(storefront))
 
 
-def test_a_purge_that_cannot_be_worked_out_never_fails_the_save(blog):
+def test_pages_that_cannot_be_worked_out_purge_the_whole_blog(blog, storefront):
+    """And the save itself stands."""
+    post = blog["post"]
+    post.featured = True
     with mock.patch.object(
         page_purge, "pages_showing", side_effect=DatabaseError
     ):
-        blog["post"].save()
+        post.save()
+
+    assert WHOLE_BLOG in _sent(storefront)
+    assert BlogPost.objects.get(pk=post.pk).featured
+
+
+def test_a_comment_without_a_post_is_no_page(blog, storefront):
+    BlogComment.objects.create(user=blog["post"].author.user)
+
+    assert not any("None" in pattern for pattern in _sent(storefront))
+
+
+def test_the_posts_of_a_transaction_are_worked_out_once(blog, storefront):
+    """However many rows of theirs it saves."""
+    with (
+        mock.patch.object(transaction, "on_commit") as on_commit,
+        mock.patch.object(
+            page_purge, "pages_showing", wraps=page_purge.pages_showing
+        ) as pages_showing,
+    ):
+        for name in ("post", "apart"):
+            blog[name].save()
+            _title(blog[name])
+            _question(blog[name])
+        for call in on_commit.call_args_list:
+            call.args[0]()
+
+    pages_showing.assert_called_once_with(
+        sorted([blog["post"].pk, blog["apart"].pk])
+    )
+
+
+def test_the_neighbours_are_read_once_each(blog):
+    """In one query without a join on the tags, which gave each post again for
+    every tag and every post that has it."""
+    tags = [BlogTagFactory(active=True) for _ in range(3)]
+    for post in blog.values():
+        post.tags.add(*tags)
+
+    with CaptureQueriesContext(connection) as queries:
+        pages = page_purge.pages_showing([blog["post"].pk])
+
+    assert len(queries) == 1
+    with connection.cursor() as cursor:
+        cursor.execute(queries[0]["sql"])
+        rows = [pk for (pk,) in cursor.fetchall()]
+    live = sorted(blog[name].pk for name in blog if name != "draft")
+    assert sorted(rows) == live
+    assert pages == [f"/blog/post/{pk}" for pk in live]
 
 
 def test_no_page_that_relates_to_a_post_is_missed(blog):
@@ -310,6 +371,6 @@ def test_no_page_that_relates_to_a_post_is_missed(blog):
         for shown in strategy.get_related_posts(reader):
             seen += 1
             assert f"/blog/post/{reader.pk}" in page_purge.pages_showing(
-                shown.pk
+                [shown.pk]
             )
     assert seen

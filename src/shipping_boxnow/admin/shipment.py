@@ -497,8 +497,8 @@ class BoxNowShipmentAdmin(OrderRowLockedAdmin, BaseModelAdmin):
             messages.error(
                 request,
                 _(
-                    "Order #%(order)s is canceled or its payment was refunded "
-                    "in full — a parcel would ship an order nobody pays for."
+                    "Order #%(order)s is canceled or deleted, or its payment was "
+                    "refunded in full — a parcel would ship an order nobody pays for."
                 )
                 % {"order": order.pk},
             )

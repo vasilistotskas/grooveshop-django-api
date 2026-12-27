@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from emails import sender as email_sender
 from order.models.order import Order
+from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
@@ -44,7 +45,8 @@ from shipping_boxnow.services import common
 from shipping_boxnow.services.cancellation import BoxNowCancellation
 from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.common import (
-    CANCELED_ORDER_STATUS,
+    CANCEL_AT_BOXNOW,
+    NothingShips,
     audit_envelope,
     boxnow_order_number,
     delivery_terms,
@@ -542,7 +544,8 @@ class BoxNowShipmentCreation:
 
         A row cancelled while BoxNow answered (a cancel once the claim's
         TTL ran out), or whose order was canceled meanwhile (an order
-        cancel goes on when the courier step is refused), is CANCELED and
+        cancel goes on when the courier step is refused) or deleted, is
+        CANCELED and
         stays so: the parcel is recorded under
         ``metadata['minted_after_cancel']`` and, with the lock released,
         cancelled at BoxNow (:meth:`_cancel_parcel_minted_after_cancel`).
@@ -573,15 +576,15 @@ class BoxNowShipmentCreation:
             # The order row is locked first (lock_with_order), so an
             # order cancel still in its transaction is waited for and then
             # seen.
-            # Canceled, or refunded in full, meanwhile (Order.ships_nothing).
-            order_canceled = shipment.order.ships_nothing
+            # Canceled, deleted, or refunded in full, meanwhile.
+            nothing_ships = (
+                NothingShips.of(shipment.order)
+                if shipment.order.ships_nothing
+                else None
+            )
             canceled_meanwhile = (
                 shipment.parcel_state == BoxNowParcelState.CANCELED
-                or order_canceled
-            )
-            refunded_in_full = (
-                order_canceled
-                and shipment.order.status != CANCELED_ORDER_STATUS
+                or nothing_ships is not None
             )
             if canceled_meanwhile:
                 logger.warning(
@@ -590,7 +593,7 @@ class BoxNowShipmentCreation:
                     "keeping the cancel and cancelling the parcel at BoxNow.",
                     shipment.pk,
                     order.id,
-                    "refunded in full" if refunded_in_full else "canceled",
+                    nothing_ships or NothingShips.CANCELED,
                     parcel_id,
                 )
                 shipment.metadata = {
@@ -606,22 +609,23 @@ class BoxNowShipmentCreation:
                     "mint_started_at": None,
                     "creation_uncertain_at": None,
                 }
-                if shipment.parcel_state == BoxNowParcelState.CANCELED:
+                if (
+                    shipment.parcel_state == BoxNowParcelState.CANCELED
+                    or nothing_ships is None
+                ):
                     shipment.save(update_fields=["metadata", "updated_at"])
                 else:
-                    # The order was canceled, its shipment not yet: record
-                    # it, so no later creation treats the row as waiting.
+                    # The order ships nothing, its shipment not canceled yet:
+                    # record it, so no later creation treats the row as
+                    # waiting.
                     BoxNowCancellation._record_cancel(
                         shipment,
                         reason=(
-                            "The order's payment was refunded in full while "
-                            "BoxNow created its parcel."
-                            if refunded_in_full
-                            else "The order was canceled while BoxNow "
-                            "created its parcel."
+                            f"{nothing_ships.sentence} while BoxNow created "
+                            "its parcel."
                         ),
                     )
-                    if refunded_in_full:
+                    if nothing_ships is NothingShips.REFUNDED:
                         BoxNowCancellation._note_shipment_canceled_for_a_refund(
                             shipment.order
                         )
@@ -714,7 +718,8 @@ class BoxNowShipmentCreation:
         ``canceled_at_boxnow`` when BoxNow accepted the cancel, otherwise
         ``cancel_error``, and the parcel is also recorded under
         ``orphan_delivery_requests`` for ops to reconcile. The row stays
-        CANCELED either way.
+        CANCELED either way. Of a deleted order, staff are emailed the number
+        of a parcel BoxNow kept: nothing else shows it to them.
         """
         error = ""
         try:
@@ -762,6 +767,14 @@ class BoxNowShipmentCreation:
                 ]
             shipment.metadata = metadata
             shipment.save(update_fields=["metadata", "updated_at"])
+        if error and shipment.order.is_deleted:
+            shipping_alerts.alert_admins_voucher_not_canceled(
+                order_id=shipment.order_id,
+                carrier="BoxNow",
+                number=parcel_id,
+                error=error,
+                remedy=CANCEL_AT_BOXNOW,
+            )
         return shipment
 
     @classmethod

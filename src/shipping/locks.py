@@ -37,10 +37,15 @@ def lock_with_order[ShipmentT: Model](
     ``order`` foreign key; ``shipment.order`` of the returned row is the
     locked order. Raises the shipment model's ``DoesNotExist`` when
     *shipments* is empty.
+
+    The order as stored, soft-deleted or not: what a courier did is written
+    down whatever became of the order (#1484). What must not happen for a
+    deleted one is for the caller to ask: ``Order.ships_nothing`` holds for it,
+    so no new request is sent.
     """
 
     order_id = shipments.values_list("order_id", flat=True).get()
-    order = Order.objects.select_for_update().get(pk=order_id)
+    order = Order._base_manager.select_for_update().get(pk=order_id)
     shipment = shipments.select_for_update().get()
     order_field = shipment._meta.get_field("order")
     assert isinstance(order_field, ForeignKey)

@@ -41,12 +41,22 @@ and says which file holds each § number used here.
   (`AcsMintClaims._MINT_CLAIM_TTL_SECONDS`). The
   claim keeps two workers from minting at once; it is no defence
   against a lost answer. An answer no shipment uses (another worker saved
-  a voucher first, or staff resolved the check while it was out) is
+  a voucher first, staff resolved the check while it was out, or the order
+  was deleted meanwhile) is
   recorded in `metadata["orphan_vouchers"]` under the lock, and only after
   that transaction commits is ACS asked to delete it
   (`AcsVoucherMinting._delete_unused_voucher`): deleted, it comes off the list;
   any failure of the delete keeps it there and records it as our own
   unused voucher. No ACS call runs while the row is locked.
+- **A voucher that comes back for a deleted order** (#1484), for both couriers.
+  `shipping.locks.lock_with_order` reads the order as stored, soft-deleted or
+  not, so the answer is written down: the number on the shipment, which is
+  retired, and then the courier is asked to cancel it (ACS as above,
+  [BOX NOW](shipping-boxnow.md) as for a canceled order). Nothing is written on
+  the order and its customer hears nothing. When the courier does not cancel it,
+  staff get its number by email (`ops.voucher_not_canceled`), because the
+  history of a deleted order has no page to say it. A request not sent yet is
+  not sent: `Order.ships_nothing` holds for a deleted order.
 - **A voucher request of unknown outcome is never sent again.**
   ACS's manual gives `ACS_Create_Voucher` no idempotency key and no
   duplicate error, and no call finds a voucher by our reference before it

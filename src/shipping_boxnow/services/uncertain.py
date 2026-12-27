@@ -33,7 +33,8 @@ from shipping_boxnow.models import (
 from shipping_boxnow.services.cancellation import BoxNowCancellation
 from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.common import (
-    CANCELED_ORDER_STATUS,
+    CANCEL_AT_BOXNOW,
+    NothingShips,
     delivery_terms,
 )
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
@@ -83,20 +84,19 @@ class BoxNowUncertainCreation:
         )
 
     @staticmethod
-    def report_cancel_refused(
-        order_id: int, error: str, *, refunded_in_full: bool = False
-    ) -> None:
-        """Tell staff that the parcel of an order that ships nothing (a
-        canceled one, or with ``refunded_in_full`` a PROCESSING order whose
-        payment all went back) was not canceled.
+    def report_cancel_refused(order_id: int, error: str) -> None:
+        """Tell staff that the parcel of an order that ships nothing
+        (:class:`NothingShips`) was not canceled.
 
         The record ``ShipmentCancellation.cancel_attached_shipment`` leaves when
         the courier refuses an order's cancel: an ERROR line (the
         logged-errors alert) and a staff note on the order. Not the
         creation-failed email: nothing is to be created, and its remedy
-        ("Create BoxNow parcel now") is the wrong one here.
+        ("Create BoxNow parcel now") is the wrong one here. The history of a
+        deleted order has no page, so that one is emailed.
         """
-        why = "refunded in full" if refunded_in_full else "canceled"
+        order = Order._base_manager.get(pk=order_id)
+        why = NothingShips.of(order)
         logger.error(
             "BoxNow did not cancel the parcel of %s order %s: %s",
             why,
@@ -104,16 +104,23 @@ class BoxNowUncertainCreation:
             error,
             extra={"order_id": order_id, "carrier": "boxnow"},
         )
-        order = Order.objects.filter(pk=order_id).first()
-        if order is not None:
-            OrderHistory.log_note(
-                order=order,
-                note=(
-                    f"Order {why}, but BoxNow did not cancel its parcel "
-                    f"or could not be asked: {error}. The parcel may still "
-                    "be delivered; arrange its return with BoxNow."
-                ),
+        if order.is_deleted:
+            shipping_alerts.alert_admins_voucher_not_canceled(
+                order_id=order_id,
+                carrier="BoxNow",
+                number="",
+                error=error,
+                remedy=CANCEL_AT_BOXNOW,
             )
+            return
+        OrderHistory.log_note(
+            order=order,
+            note=(
+                f"Order {why}, but BoxNow did not cancel its parcel "
+                f"or could not be asked: {error}. The parcel may still "
+                "be delivered; arrange its return with BoxNow."
+            ),
+        )
 
     @classmethod
     def settle_uncertain_creation(cls, shipment_pk: int) -> str:
@@ -127,8 +134,8 @@ class BoxNowUncertainCreation:
         time, and no creation is in flight, BoxNow's answer is
         authoritative:
 
-        - an order that ships nothing (``Order.ships_nothing``: canceled,
-          or refunded in full): its shipment is cancelled
+        - an order that ships nothing (:class:`NothingShips`): its shipment
+          is cancelled
           (:meth:`_cancel_unsent_shipment`: a parcel BoxNow lists is
           cancelled there, none is a local cancel; staff are told of a
           refund's). A refusal is reported
@@ -187,8 +194,7 @@ class BoxNowUncertainCreation:
         cls, shipment: BoxNowShipment
     ) -> str:
         """The half of :meth:`settle_uncertain_creation` for an order that
-        ships nothing (``Order.ships_nothing``: canceled, or refunded in
-        full)."""
+        ships nothing (:class:`NothingShips`)."""
         shipment = BoxNowShipment.objects.select_related("order").get(
             pk=shipment.pk
         )
@@ -199,25 +205,16 @@ class BoxNowUncertainCreation:
             # claim): the order ships again, and the next run settles it
             # as a live order's creation.
             return "not_due"
-        refunded_in_full = shipment.order.status != CANCELED_ORDER_STATUS
+        why = NothingShips.of(shipment.order)
         try:
             BoxNowCancellation._cancel_unsent_shipment(
                 shipment,
-                reason=(
-                    "The order's payment was refunded in full before "
-                    "its parcel was created."
-                    if refunded_in_full
-                    else "The order was canceled before its parcel was created."
-                ),
+                reason=f"{why.sentence} before its parcel was created.",
             )
         except BoxNowCancelRefusedError as exc:
-            cls.report_cancel_refused(
-                shipment.order_id,
-                exc.message,
-                refunded_in_full=refunded_in_full,
-            )
+            cls.report_cancel_refused(shipment.order_id, exc.message)
             return "cancel_refused"
-        if refunded_in_full:
+        if why is NothingShips.REFUNDED:
             BoxNowCancellation._note_shipment_canceled_for_a_refund(
                 shipment.order
             )

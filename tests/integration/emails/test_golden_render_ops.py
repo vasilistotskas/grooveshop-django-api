@@ -52,6 +52,7 @@ from product.factories.review import ProductReviewFactory
 from product.tasks import send_review_pending_alert
 from shipping.alerts import (
     alert_admins_shipment_creation_failed,
+    alert_admins_voucher_not_canceled,
     alert_admins_webhook_processing_failed,
 )
 from shipping_acs.enum.charge_type import AcsChargeType
@@ -139,6 +140,20 @@ class TestCarrierAlerts:
         )
 
         assert_sent("ops_shipment_rejected", language)
+
+    def test_voucher_not_canceled(self, language):
+        alert_admins_voucher_not_canceled(
+            order_id=1234,
+            carrier="ACS",
+            number="7401573180",
+            error="ACS [ACS_Delete_Voucher]: the voucher is printed",
+            remedy=gettext_lazy(
+                "Delete it from “ACS vouchers matching no order” or in the "
+                "ACS portal. Until then ACS can charge it."
+            ),
+        )
+
+        assert_sent("ops_voucher_not_canceled", language)
 
     def test_webhook_failed(self, language):
         alert_admins_webhook_processing_failed(

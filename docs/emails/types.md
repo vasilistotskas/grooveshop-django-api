@@ -297,6 +297,7 @@ the order note, whatever the switch says.
 | Key | About | Declared in | Gate |
 |---|---|---|---|
 | `ops.shipment_rejected` | a `ShipmentRejected` (order id, carrier, its error, the remedy) | `src/shipping/emails.py` | |
+| `ops.voucher_not_canceled` | a `VoucherNotCanceled` (order id, carrier, voucher number, its error, the remedy) | `src/shipping/emails.py` | |
 | `ops.webhook_failed` | a `WebhookFailed` (carrier, message id, error) | `src/shipping/emails.py` | |
 | `ops.stale_shipments` | a `StaleShipments` (the `AcsShipment` rows, threshold, clock) | `src/shipping_acs/emails.py` | `CarrierGate("acs")` |
 | `ops.unremitted_cod` | an `UnremittedCod` (the rows of `_unremitted_cod_rows`) | `src/shipping_acs/emails.py` | `CarrierGate("acs")` |

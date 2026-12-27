@@ -1,0 +1,15 @@
+{% extends "emails/base/email_base.html" %}
+{% load i18n %}
+
+{% block email_title %}{% trans "Voucher of a deleted order" %} - {{ SITE_NAME }}{% endblock %}
+
+{% block email_content %}
+<h1>{% blocktrans %}{{ carrier }}: voucher of a deleted order{% endblocktrans %}</h1>
+<p>{% blocktrans %}Order #{{ order_id }} was deleted while {{ carrier }} was asked for its voucher, and {{ carrier }} did not cancel it.{% endblocktrans %}</p>
+
+<div class="email-card" style="border-left: 4px solid #dc2626;">
+    {% if number %}<p><strong>{% trans "Voucher number" %}:</strong> {{ number }}</p>{% endif %}
+    <p><strong>{% trans "Carrier message" %}:</strong> {{ error }}</p>
+    <p><strong>{% trans "What to do" %}:</strong> {{ remedy }}</p>
+</div>
+{% endblock %}

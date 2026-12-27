@@ -1478,13 +1478,13 @@ class Order(
 
     @property
     def ships_nothing(self) -> bool:
-        """True when no parcel is to leave for this order: it was canceled
-        or refunded as an order, or it was paid online and the store keeps
-        nothing of the payment (a full refund leaves the order's own status
+        """True when no parcel is to leave for this order: it was deleted,
+        canceled or refunded as an order, or it was paid online and the store
+        keeps nothing of the payment (a full refund leaves the order's own status
         where it was). The carriers refuse to create a shipment for it, and
         their admin buttons say why. The one-row form of
         ``order.managers.order.ships_nothing_q``."""
-        if self.status in ORDER_STATUSES_SHIPPING_NOTHING:
+        if self.is_deleted or self.status in ORDER_STATUSES_SHIPPING_NOTHING:
             return True
         pay_way = self.pay_way
         return (

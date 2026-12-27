@@ -28,7 +28,7 @@ Rules both carriers share:
   parcel now") refuse with a message, because the task's refusal never
   reaches the page.
 - **No shipment for an order that ships nothing.** `Order.ships_nothing`
-  (`order.managers.order.ships_nothing_q`): the order is CANCELED or
+  (`order.managers.order.ships_nothing_q`): the order is deleted, CANCELED or
   REFUNDED, or it was paid online and the store keeps nothing of the
   payment (`PAYMENT_STATUSES_KEEPING_NOTHING`: a full refund leaves the
   order PROCESSING). Both mint choke points raise
@@ -45,6 +45,8 @@ Rules both carriers share:
   the shipment recorded CANCELED, as for a canceled order
   ([BOX NOW](shipping-boxnow.md)). No receipt with movement indication is
   issued for such an order (`receipt_issuable`).
+- **A courier's answer is written down whatever became of the order**, also one
+  deleted meanwhile ([ACS](shipping-acs.md), [BOX NOW](shipping-boxnow.md)).
 - **No voucher for a parcel that goes another way**
   (`src/shipping/voucher_requests.py`, #1423): its number would take the place
   of the one the customer follows. Both mint choke points ask `may_request`
@@ -547,6 +549,7 @@ is the whole list:
 | `ops.acs_voucher_request_unknown` | `AcsMintClaims._alert_voucher_request_unknown`, once when the state begins | "ACS voucher requests to check" (`voucher_requests_unknown`), until staff adopt or request again; plus the order note |
 | `ops.acs_unrecognised_vouchers` | `AcsUnrecognisedVouchers._raise_unrecognised_vouchers`, the first time ACS names each voucher | "ACS vouchers matching no order" (`unrecognised_vouchers`), until staff adopt, delete or mark it checked |
 | `ops.shipment_rejected` | `alert_admins_shipment_creation_failed` | An `OrderHistory` note on the order, written whether or not the email is on |
+| `ops.voucher_not_canceled` | `alert_admins_voucher_not_canceled` | The number on the shipment |
 | `ops.webhook_failed` | `alert_admins_webhook_processing_failed` | The ERROR log only |
 | `ops.payment_after_cancel` | `PaymentReviewService.record_payment_after_cancel` | "Canceled orders to refund" (`OrderQuerySet.refund_owed`), until refunded; plus the order note |
 | `ops.overcharged` | `Overcharge.sync_overcharge` | "Orders paid twice" (`OrderQuerySet.overcharged`), until refunds bring the ledger back; plus the order note |

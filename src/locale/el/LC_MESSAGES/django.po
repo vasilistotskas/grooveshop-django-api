@@ -95,6 +95,10 @@ msgid "%(carrier)s: shipment creation failed"
 msgstr "%(carrier)s: αποτυχία δημιουργίας αποστολής"
 
 #, python-format
+msgid "%(carrier)s: voucher of a deleted order"
+msgstr "%(carrier)s: voucher διαγραμμένης παραγγελίας"
+
+#, python-format
 msgid "%(carrier)s: webhook processing failed"
 msgstr "%(carrier)s: αποτυχία επεξεργασίας webhook"
 
@@ -6008,6 +6012,9 @@ msgstr "Διαγραφή στην ACS"
 msgid "Delete cart"
 msgstr "Διαγραφή καλαθιού"
 
+msgid "Delete it from “ACS vouchers matching no order” or in the ACS portal. Until then ACS can charge it."
+msgstr "Διαγράψτε το από τη λίστα «Voucher ACS χωρίς αντίστοιχη παραγγελία» ή στο portal της ACS. Μέχρι τότε η ACS μπορεί να το χρεώσει."
+
 msgid "Delete pictures nothing uses"
 msgstr "Διαγραφή εικόνων που δεν χρησιμοποιούνται"
 
@@ -8548,6 +8555,9 @@ msgstr "Τελικό σύνολο: %(final)s. Εκπτώσεις: -%(disc)s. Φ�
 
 msgid "Financial Summary"
 msgstr "Οικονομική σύνοψη"
+
+msgid "Find the order's parcel with BOX NOW and cancel it there. Until then BOX NOW can charge it."
+msgstr "Βρείτε το δέμα της παραγγελίας στην BOX NOW και ακυρώστε το εκεί. Μέχρι τότε η BOX NOW μπορεί να το χρεώσει."
 
 msgid "Fine-grained event identifier. See ``notification.enum.NotificationTypeEnum`` for the full catalogue. Left blank for ad-hoc admin broadcasts."
 msgstr "Λεπτομερές αναγνωριστικό συμβάντος. Δείτε ``notification.enum.NotificationTypeEnum`` για τον πλήρη κατάλογο. Αφήνεται κενό για περιστασιακές ανακοινώσεις διαχειριστή."
@@ -13818,20 +13828,20 @@ msgid "Order #%(order)s has not been paid yet — the voucher is issued automati
 msgstr "Η παραγγελία #%(order)s δεν έχει πληρωθεί ακόμη — το voucher εκδίδεται αυτόματα μόλις επιβεβαιωθεί η online πληρωμή."
 
 #, python-format
-msgid "Order #%(order)s is canceled or its payment was refunded in full — a parcel would ship an order nobody pays for."
-msgstr "Η παραγγελία #%(order)s είναι ακυρωμένη ή η πληρωμή της επιστράφηκε ολόκληρη — ένα δέμα θα έστελνε παραγγελία που δεν πληρώνει κανείς."
+msgid "Order #%(order)s is canceled or deleted, or its payment was refunded in full — a parcel would ship an order nobody pays for."
+msgstr "Η παραγγελία #%(order)s είναι ακυρωμένη ή διαγραμμένη, ή η πληρωμή της επιστράφηκε ολόκληρη — ένα δέμα θα έστελνε παραγγελία που δεν πληρώνει κανείς."
 
 #, python-format
-msgid "Order #%(order)s is canceled or its payment was refunded in full — a voucher would ship an order nobody pays for."
-msgstr "Η παραγγελία #%(order)s είναι ακυρωμένη ή η πληρωμή της επιστράφηκε ολόκληρη — ένα voucher θα έστελνε παραγγελία που δεν πληρώνει κανείς."
+msgid "Order #%(order)s is canceled or deleted, or its payment was refunded in full — a voucher would ship an order nobody pays for."
+msgstr "Η παραγγελία #%(order)s είναι ακυρωμένη ή διαγραμμένη, ή η πληρωμή της επιστράφηκε ολόκληρη — ένα voucher θα έστελνε παραγγελία που δεν πληρώνει κανείς."
 
 #, python-format
-msgid "Order #%(order)s no longer needs a voucher (the order is canceled or refunded). Cancel the existing voucher instead."
-msgstr "Η παραγγελία #%(order)s δεν χρειάζεται πλέον voucher (η παραγγελία έχει ακυρωθεί ή επιστραφεί). Ακυρώστε το υπάρχον voucher αντ' αυτού."
+msgid "Order #%(order)s no longer needs a voucher (the order is deleted, canceled or refunded). Cancel the existing voucher instead."
+msgstr "Η παραγγελία #%(order)s δεν χρειάζεται πλέον voucher (η παραγγελία έχει διαγραφεί, ακυρωθεί ή επιστραφεί). Ακυρώστε το υπάρχον voucher αντ' αυτού."
 
 #, python-format
-msgid "Order #%(order)s no longer needs a voucher (the order or its shipment is canceled). Use “No voucher needed: close”; if ACS holds the lost voucher, delete it there."
-msgstr "Η παραγγελία #%(order)s δεν χρειάζεται πλέον voucher (η παραγγελία ή η αποστολή της έχει ακυρωθεί). Χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»· αν η ACS έχει το χαμένο voucher, διαγράψτε το εκεί."
+msgid "Order #%(order)s no longer needs a voucher (the order is deleted, or it or its shipment is canceled). Use “No voucher needed: close”; if ACS holds the lost voucher, delete it there."
+msgstr "Η παραγγελία #%(order)s δεν χρειάζεται πλέον voucher (η παραγγελία έχει διαγραφεί, ή η ίδια ή η αποστολή της έχει ακυρωθεί). Χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»· αν η ACS έχει το χαμένο voucher, διαγράψτε το εκεί."
 
 #, python-format
 msgid "Order #%(order)s still needs its voucher: adopt the one ACS holds, or request again."
@@ -13868,6 +13878,10 @@ msgstr "Η παραγγελία #%(order_id)s δεν έχει συνδεδεμέ
 #, python-format
 msgid "Order #%(order_id)s has no specimen receipt."
 msgstr "Η παραγγελία #%(order_id)s δεν έχει δείγμα απόδειξης."
+
+#, python-format
+msgid "Order #%(order_id)s was deleted while %(carrier)s was asked for its voucher, and %(carrier)s did not cancel it."
+msgstr "Η παραγγελία #%(order_id)s διαγράφηκε ενώ είχε ζητηθεί το voucher της από την %(carrier)s, και η %(carrier)s δεν το ακύρωσε."
 
 #, python-format
 msgid "Order #%(order_id)s was paid more than once"
@@ -19787,6 +19801,9 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that a buyer withdrew from a gift card purchase, or that value came back to the card since, and what to refund."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι ένας αγοραστής υπαναχώρησε από αγορά δωροκάρτας ή ότι επέστρεψε αξία στην κάρτα έκτοτε, και τι πρέπει να επιστραφεί."
 
+msgid "Tells the store's staff that a carrier did not cancel the voucher of an order that was deleted while the voucher was being issued."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι ένας μεταφορέας δεν ακύρωσε το voucher μιας παραγγελίας που διαγράφηκε ενώ εκδιδόταν το voucher."
+
 msgid "Tells the store's staff that a carrier refused to create the shipment of an order, and what to do next."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι ένας μεταφορέας αρνήθηκε να δημιουργήσει την αποστολή μιας παραγγελίας και ποιο είναι το επόμενο βήμα."
 
@@ -24686,6 +24703,9 @@ msgstr "Στάλθηκε η εργασία δημιουργίας voucher."
 msgid "Voucher number"
 msgstr "Αριθμός voucher"
 
+msgid "Voucher of a deleted order"
+msgstr "Voucher διαγραμμένης παραγγελίας"
+
 msgid "Voucher request"
 msgstr "Αίτημα voucher"
 
@@ -26680,6 +26700,10 @@ msgstr "[{site}] Οι ειδοποιήσεις του καταστήματός �
 #, python-brace-format
 msgid "[{site}] Your store's alerts reach {address}"
 msgstr "[{site}] Οι ειδοποιήσεις του καταστήματός σας φτάνουν στο {address}"
+
+#, python-brace-format
+msgid "[{site}] {carrier}: cancel the voucher of deleted order {order_id}"
+msgstr "[{site}] {carrier}: ακυρώστε το voucher της διαγραμμένης παραγγελίας {order_id}"
 
 #, python-brace-format
 msgid "[{site}] {carrier}: shipment creation failed for order {order_id}"

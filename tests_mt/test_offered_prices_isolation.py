@@ -1,6 +1,7 @@
 """What everybody is offered is recorded in the store whose promotion it is:
-the run over every product (its lease, its slices), and the backfill with the
-switch and the plan it reads. A product of each store has the same id."""
+the run over every product (its lease, its slices), and the first rows of
+``OfferPeriod`` with the switch and the plan that date them. A product of each
+store has the same id."""
 
 from __future__ import annotations
 
@@ -14,13 +15,15 @@ from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.contenttypes.models import ContentType
 from django.core.cache import cache
 from django.core.management import call_command
+from django.db import connection, transaction
 from django.utils import timezone
-from django_tenants.utils import tenant_context
+from django_tenants.utils import schema_context, tenant_context
 from extra_settings.models import Setting
 
+from core.db.serving_migrations import release_keys, write_unconfirmed
 from core.models import SweepCursor
 from product.factories.product import ProductFactory
-from product.models import Product, ProductOfferSpell, ProductPriceSpell
+from product.models import Product, ProductOfferSpell
 from promotion import offer_sync
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import (
@@ -28,6 +31,7 @@ from promotion.factories.promotion import (
     PromotionFactory,
 )
 from promotion.models import OfferPeriod, Promotion
+from promotion.offer_periods import record_offer_periods
 from promotion.tasks import (
     record_catalogue_prices_task,
     reindex_offer_products_task,
@@ -163,14 +167,12 @@ def test_what_a_promotion_offers_is_noted_in_its_store(
 
 
 def _as_offered_for_days(tenant, days: int) -> datetime:
-    """The store's product, code and switch, all as old as that."""
+    """The store's code and its switch, both as old as that."""
     then = timezone.now() - timedelta(days=days)
     with tenant_context(tenant):
         promotion = _code()
         Promotion.objects.update(created_at=then, updated_at=then)
         promotion.codes.update(updated_at=then)
-        ProductPriceSpell.objects.update(valid_from=then)
-        Product.history.model.objects.filter(id=PK).update(history_date=then)
         setting = Setting.objects.get(name="PROMOTIONS_ENABLED")
         LogEntry.objects.create(
             user_id=1,
@@ -204,13 +206,18 @@ def plan_history():
     return write
 
 
-def _backfill() -> str:
+def _start() -> str:
     out = StringIO()
-    call_command("backfill_offered_prices", all_tenants=True, stdout=out)
+    call_command("start_offer_periods", all_tenants=True, stdout=out)
     return out.getvalue()
 
 
-def test_the_backfill_reads_each_store_s_own_switch(two_stores, plan_history):
+def _since(tenant) -> datetime:
+    with tenant_context(tenant):
+        return OfferPeriod.objects.get().valid_from
+
+
+def test_the_first_rows_read_each_store_s_own_switch(two_stores, plan_history):
     first, second = two_stores
     for tenant in two_stores:
         plan_history(tenant)
@@ -218,16 +225,16 @@ def test_the_backfill_reads_each_store_s_own_switch(two_stores, plan_history):
     _as_offered_for_days(second, 10)
     with tenant_context(second):
         LogEntry.objects.all().delete()
+    before = timezone.now()
 
-    out = _backfill()
+    out = _start()
 
-    assert (_recorded(first), _recorded(second)) == (1, 0)
-    with tenant_context(first):
-        assert ProductOfferSpell.objects.get().valid_from == then
-    assert out.count("nothing says since when they are on") >= 1
+    assert _since(first) == then
+    assert _since(second) >= before
+    assert out.count("nothing says since when promotions are on") == 1
 
 
-def test_a_plan_without_promotions_proves_no_offer(two_stores, plan_history):
+def test_a_plan_without_promotions_dates_no_offer(two_stores, plan_history):
     """The switch was on all along; the plan came on later, or went off and
     came back."""
     first, second = two_stores
@@ -244,8 +251,24 @@ def test_a_plan_without_promotions_proves_no_offer(two_stores, plan_history):
         (now - timedelta(days=1), True),
     )
 
-    _backfill()
+    _start()
 
-    for tenant in two_stores:
-        with tenant_context(tenant):
-            assert ProductOfferSpell.objects.get().valid_from == since
+    assert [_since(tenant) for tenant in two_stores] == [since, since]
+
+
+def test_a_store_made_after_the_release_keeps_the_rows_it_has(two_stores):
+    """Only ``public`` has a record of the release then."""
+    first, _second = two_stores
+    _as_offered_for_days(first, 10)
+    with tenant_context(first):
+        record_offer_periods()
+    noted = _since(first)
+    with transaction.atomic():
+        with schema_context("public"):
+            write_unconfirmed(connection, release_keys(connection))
+        with tenant_context(first):
+            out = _start()
+        transaction.set_rollback(True)
+
+    assert out.startswith("A release that keeps what promotions offered has")
+    assert _since(first) == noted

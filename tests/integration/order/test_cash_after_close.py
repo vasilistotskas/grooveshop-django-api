@@ -12,7 +12,7 @@ from decimal import Decimal
 from unittest.mock import MagicMock
 
 import pytest
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
@@ -130,7 +130,10 @@ class TestTheRefund:
     def test_not_by_its_lines(self, closed):
         """Their credit would be a second one: the refusal names the amount
         that staff can give instead, as the note told them."""
-        with pytest.raises(PaymentError, match="goodwill refund of an amount"):
+        with (
+            translation.override("en"),
+            pytest.raises(PaymentError, match="goodwill refund of an amount"),
+        ):
             RefundService.refund_order(
                 Order.objects.get(pk=closed.pk),
                 lines=[(closed.items.get(), 1)],

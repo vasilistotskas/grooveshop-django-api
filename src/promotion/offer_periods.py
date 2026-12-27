@@ -8,7 +8,7 @@ called it, and one that was missed is made up for by the next.
 
 from __future__ import annotations
 
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
@@ -17,7 +17,7 @@ from typing import Any
 from django import db
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Exists, OuterRef, Q, QuerySet
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -55,9 +55,12 @@ _PLAIN = (
 _AMOUNTS = ("max_discount_amount", "min_subtotal")
 
 
-def record_offer_periods() -> set[int]:
+def record_offer_periods(*, as_it_changes: bool) -> set[int]:
     """End the periods of what is not offered any longer, or on other terms,
     and begin those of what is. Returns the promotions that differed.
+
+    *as_it_changes* says that the change has just been made, so what begins
+    here began now. A run finds what no change noted, and that began earlier.
 
     A window (``starts_at``, ``ends_at``) is a part of the terms, so nothing
     has to happen as it opens or closes: one that is over ends its row with
@@ -98,6 +101,7 @@ def record_offer_periods() -> set[int]:
                 starts_at=promotion.starts_at,
                 ends_at=promotion.ends_at,
                 valid_from=now,
+                start_was_seen=as_it_changes,
             )
             for promotion in offered
             if promotion.pk not in torn
@@ -176,6 +180,9 @@ class _Offered:
     promotion: Promotion
     start: datetime
     end: datetime | None
+    #: It was not offered before *start*. Else it was offered from then on at
+    #: the least.
+    start_was_seen: bool
 
 
 @dataclass(slots=True)
@@ -241,7 +248,7 @@ def load_offer_timeline() -> OfferTimeline:
             Q(valid_to__isnull=True) | Q(valid_to__gt=recorded),
             Q(ends_at__isnull=True) | Q(ends_at__gt=recorded),
         )
-    rows = list(periods)
+    rows = list(periods.order_by("promotion_id", "valid_from", "id"))
     noted = {
         moment
         for row in rows
@@ -257,8 +264,9 @@ def offered_since(
     page_price: Callable[[datetime], Money],
 ) -> dict[int, datetime]:
     """Since when each of these promotions, offered now, has been offered on
-    *product* without a break and without getting worse. One with no period is
-    left out.
+    *product* without a break and without getting worse. One is left out when
+    nobody saw it begin: a later date counts the days it already ran as the
+    days before it, and the price they are measured by can be too high.
 
     Terms edited meanwhile are the same offer when they take as much off as
     the ones before them, or more, at *page_price* of that moment.
@@ -266,7 +274,9 @@ def offered_since(
     since: dict[int, datetime] = {}
     before: dict[int, _Offered] = {}
     for offer in _offered_in(
-        OfferPeriod.objects.filter(promotion_id__in=promotion_ids)
+        OfferPeriod.objects.filter(promotion_id__in=promotion_ids).order_by(
+            "promotion_id", "valid_from", "id"
+        )
     ):
         pk = offer.promotion.pk
         last, before[pk] = before.get(pk), offer
@@ -278,7 +288,10 @@ def offered_since(
             else None
         )
         if now_off is None or then_off is None or now_off < then_off:
-            since[pk] = offer.start
+            if offer.start_was_seen:
+                since[pk] = offer.start
+            else:
+                since.pop(pk, None)
     return since
 
 
@@ -300,7 +313,13 @@ def _offered_in(rows: Iterable[OfferPeriod]) -> Iterator[_Offered]:
             default=None,
         )
         if end is None or start < end:
-            yield _Offered(_promotion_of(row), start, end)
+            yield _Offered(
+                _promotion_of(row),
+                start,
+                end,
+                # A window that opens while the row holds is a start by itself.
+                row.start_was_seen or start > row.valid_from,
+            )
 
 
 def note_run_started() -> None:
@@ -324,8 +343,8 @@ def forget_unread_periods() -> int:
     A replay reads what ended after the records of every product were last
     complete. Of a promotion that is offered now all are kept: its open row
     says since when these terms run, and the ones before it since when it is
-    offered without a break, on whatever terms, which is where the earlier
-    price beside it is measured from (#1366). They go once it ends.
+    offered without a break, on whatever terms (:func:`offered_since`). They
+    go once it ends.
     """
     recorded = recorded_until()
     if recorded is None:

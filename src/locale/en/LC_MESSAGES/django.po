@@ -10797,6 +10797,9 @@ msgstr "Its row could not be applied."
 msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
 msgstr "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
 
+msgid "Its start was seen"
+msgstr "Its start was seen"
+
 msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 msgstr "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 

@@ -185,9 +185,13 @@ storefront leaves them out for a shopper it shows a wholesale price of that prod
 (`GET /b2b/prices` answered one), whether or not the store lets promotions combine with
 wholesale prices: the offer then comes off another price.
 
-An offer that ran before `OfferPeriod` was kept begins where the store's rows prove it. One
-that nothing dates has that release as its start, and so no earlier price until it begins
-anew ("The first rows", below).
+**A start nobody saw gives no earlier price** (`OfferPeriod.start_was_seen`), rather than a
+wrong one: counted from a later day than its own, an offer would be measured by days it
+already ran in, and a cheaper day a month before it would be left out. A start is seen when
+the change that made it noted it, or when it is a window's that opened while its terms were
+kept. It is not when a run found the offer, when no row has it, or when it already ran as
+the rows began ("The first rows", below: their date is since when it is offered at the
+least). Such an offer has its price on the row, and its earlier price once it begins anew.
 
 In each case the product is **12.40** and was on sale for 60 days, and the offer runs for
 10 days unless the case says more (`tests/integration/product/pricing/test_offer_row_table.py`,
@@ -225,6 +229,10 @@ which reads the amounts from this table).
 | `worth-less-than-the-page` | 20% off the order alone; the code 10% off alone | none | none | none |
 | `beside-a-better-code` | the code 10% off; after 5 days another of 20% as well | 11.16 | 12.40 | 10 |
 | `after-a-better-code-beside-it` | the same, the other one ended after 3 days | 11.16 | none | none |
+| `after-a-cheaper-day` | the product is 9.92 for one day, 30 days before the code 20% off | 9.92 | none | none |
+| `after-a-cheaper-day-found-by-a-run` | the same; the note of the code is lost, and a run finds it 4 days later | 9.92 | none | none |
+| `made-worse-beside-a-better-one-found-by-a-run` | as in `made-worse-beside-a-better-one`; the note of the change is lost, and a run finds it 5 days later | 9.92 | none | none |
+| `starts-after-a-run-found-it` | the code 20% off, from the 5th day; its note is lost, and a run finds it on the 3rd | 9.92 | 12.40 | 20 |
 | `sold-out` | the code 20% off; sold out after 5 days | none | none | none |
 | `sold-out-for-a-week` | the same, sold out for 7 days and back | 9.92 | 12.40 | 20 |
 | `sold-out-for-30-days` | the same, sold out for 30 days and back | 9.92 | none | none |
@@ -335,7 +343,11 @@ price. When the rows give another one, a row is missing, and they only add a low
 never a higher one in the place of what was seen. Each note compares the rows with all
 that is offered, so from the next one on they are whole again. So a lost note costs a
 record that is too low for a while, or a lower price nobody saw, never one that a save or
-a run had recorded.
+a run had recorded. With one exception: the rows can explain the price that was seen by
+coincidence. Of two equal offers that do not combine, the note of one is lost and the
+window of the other ends: the higher price is recorded until the next note, though the
+page still had the lower one. The reduction then loses its earlier price, which is the
+safe side of the law.
 
 Nothing is worked out for a time the product was something else, since a row is legal
 evidence. The replay starts at the latest of:
@@ -355,8 +367,10 @@ What it misses:
 - an offer whose beginning was not noted, and which ended before the next change of a
   promotion, save of the product or run: nothing says what it offered;
 - a rise of the price between two offers, when a note before them was lost and no save or
-  run came in between: the second one seems to go on from the first. This and the one
-  above are how a lost note can leave an earlier price too high;
+  run came in between: the second one seems to go on from the first;
+- an offer whose beginning was not noted, and which still runs as the next change of a
+  promotion starts a reduction: both begin with that note, so the reduction does not count
+  the offer. These three are how a lost note can leave an earlier price too high;
 - an offer that ended before the VAT rate changed, or before the product's category was
   deleted, and had no run or save in between;
 - the end of an offer on a category that is deleted. It ends with the category, but the
@@ -370,7 +384,7 @@ What it misses:
 **How long the rows are kept.** The replay reads what ended after the records of every
 product were last complete, and the rows of a promotion that is offered now say since when
 its terms run: the open one these terms, the ones before it the offer without a break,
-on whatever terms, which the earlier price beside it is measured from (#1366). At the end
+on whatever terms (`offer_periods.py: offered_since`). At the end
 of a run over every product the others go (`offer_periods.py: forget_unread_periods`):
 nothing reads them, and the legal record is the two of the product.
 
@@ -401,8 +415,10 @@ for each promotion, with its date or the reason there is none:
 | uses were left | always, when all its uses together, given back or not, are fewer than the limit | they reach it, the promotion's or that of each code |
 | the categories it covers | the last save of one of them, or of one above it. With a category it leaves out, of any category | |
 
-A later date than the true one is the safe side: a save that moved no price dates a
-promotion too.
+A later date than the true one is the safe side for the price records: a save that moved no
+price dates a promotion too. So the date is since when the offer runs at the least, not
+when it began, and the offer's own row on the product's page announces no earlier price
+from it (`start_was_seen`), unless its window opened after that date.
 
 **The release may not serve after the step.** A later step can stop the deploy, its pods
 may never come up, or it is rolled back. The release before goes on and keeps no row, so

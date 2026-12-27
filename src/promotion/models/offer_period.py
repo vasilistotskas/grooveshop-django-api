@@ -37,6 +37,12 @@ class OfferPeriod(models.Model):
     ends_at = models.DateTimeField(_("Ends At"), null=True, blank=True)
     valid_from = models.DateTimeField(_("Valid from"))
     valid_to = models.DateTimeField(_("Valid to"), null=True, blank=True)
+    #: The change that began it noted it. Else a run found it, or it ran
+    #: before this table was kept: it was offered from ``valid_from`` on at the
+    #: least.
+    start_was_seen = models.BooleanField(
+        _("Its start was seen"), default=False, db_default=False
+    )
 
     class Meta(TypedModelMeta):
         verbose_name = _("What a promotion offered")

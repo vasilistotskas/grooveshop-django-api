@@ -378,8 +378,8 @@ class TestNoDate:
         promotion = shop.code()
         step = shop.passes(days=10)
 
-        def record() -> set[int]:
-            noted = original()
+        def record(*, as_it_changes: bool) -> set[int]:
+            noted = original(as_it_changes=as_it_changes)
             shop.passes(seconds=1)
             Promotion.objects.filter(pk=promotion.pk).update(
                 updated_at=shop.now
@@ -582,20 +582,42 @@ def test_a_date_works_out_no_price_of_the_past(shop):
     ) == [(shop.now, None)]
 
 
-def test_the_row_of_a_dated_offer_has_its_earlier_price(shop):
-    """And one that nothing dates has none until it begins anew."""
-    promotion = shop.code()
-    shop.passes(days=10)
+def test_an_offer_that_ran_before_the_rows_has_no_earlier_price(shop):
+    """Its row says since when it runs at the least. This one began ten days
+    before the rename that dates it, a month after the product was 9.92."""
     product = Product.objects.get(pk=shop.pk)
+    for price, days in (("8.00", 1), ("10.00", 29)):
+        product.price = Decimal(price)
+        product.save()
+        shop.passes(days=days)
+    promotion = shop.code()
+    renamed = shop.passes(days=10)
+    promotion.name = "Another name"
+    promotion.save()
+    shop.passes(days=1)
+    # The releases before recorded no offer.
+    ProductOfferSpell.objects.all().delete()
 
-    _run()
-    [dated] = prices_with_offers(product).values()
-    LogEntry.objects.all().delete()
-    assert _run() == _not_dated(promotion, SWITCH)
-    [undated] = prices_with_offers(product).values()
+    assert _run() == _dated(promotion, renamed)
 
-    assert dated == OfferPrice(Decimal("9.92"), Decimal("12.40"))
-    assert undated == OfferPrice(Decimal("9.92"), None)
+    assert list(prices_with_offers(product).values()) == [
+        OfferPrice(Decimal("9.92"), None)
+    ]
+
+
+def test_one_whose_window_opens_after_its_date_has_it(shop):
+    """It was saved before it began, and its window is a part of the terms."""
+    promotion = shop.code(starts_at=shop.now + timedelta(days=5))
+    saved = shop.now
+    shop.passes(days=10)
+    ProductOfferSpell.objects.all().delete()
+
+    assert _run() == _dated(promotion, saved)
+
+    product = Product.objects.get(pk=shop.pk)
+    assert list(prices_with_offers(product).values()) == [
+        OfferPrice(Decimal("9.92"), Decimal("12.40"))
+    ]
 
 
 class TestThePriceRun:

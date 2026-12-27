@@ -10,9 +10,10 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
+from datetime import timedelta
 from decimal import Decimal
 from typing import Any
-from unittest.mock import patch
+from unittest.mock import DEFAULT, patch
 
 import pytest
 from django.conf import settings
@@ -26,6 +27,8 @@ from rest_framework.test import APIClient
 
 from b2b.factories import PriceListItemFactory
 from product.factories.category import ProductCategoryFactory
+from product.models import ProductOfferSpell
+from promotion import offer_sync
 from promotion.enum import PromotionTrigger
 from promotion.factories.promotion import PromotionCodeFactory
 from promotion.models import OfferPeriod, Promotion
@@ -322,6 +325,58 @@ def _(shop):
     return code.promotion
 
 
+def _the_process_dies_after_the_commit():
+    """Neither the note of the change nor its run is left."""
+    return patch.multiple(
+        offer_sync, record_offer_periods=DEFAULT, _mark=DEFAULT
+    )
+
+
+def _cheaper_for_a_day_30_days_ago(shop: Shop) -> None:
+    shop.save(price=Decimal("8.00"))
+    shop.days(1)
+    shop.save(price=Decimal("10.00"))
+    shop.days(29)
+
+
+@case("after-a-cheaper-day")
+def _(shop):
+    _cheaper_for_a_day_30_days_ago(shop)
+    code = shop.code(20)
+    shop.days(4)
+    return code.promotion
+
+
+@case("after-a-cheaper-day-found-by-a-run")
+def _(shop):
+    _cheaper_for_a_day_30_days_ago(shop)
+    with _the_process_dies_after_the_commit():
+        code = shop.code(20)
+    shop.days(4)
+    return code.promotion
+
+
+@case("made-worse-beside-a-better-one-found-by-a-run")
+def _(shop):
+    promotion = shop.code(25).promotion
+    shop.days(3)
+    shop.code(50)
+    shop.days(2)
+    with _the_process_dies_after_the_commit():
+        _saves(promotion, benefit_value=Decimal(20))
+    shop.days(5)
+    return promotion
+
+
+@case("starts-after-a-run-found-it")
+def _(shop):
+    with _the_process_dies_after_the_commit():
+        code = shop.code(20, starts_at=shop.now + timedelta(days=5))
+    shop.days(3)
+    shop.days(7)
+    return code.promotion
+
+
 @case("sold-out")
 def _(shop):
     code = shop.code(20)
@@ -453,6 +508,16 @@ def test_an_offer_the_records_do_not_have_yet_announces_nothing(shop):
     promotion = shop.code(20).promotion
     shop.days(10)
     OfferPeriod.objects.all().delete()
+
+    assert _row(shop, promotion) == ("9.92", "none", "none")
+
+
+def test_an_offer_no_record_has_announces_nothing(shop):
+    """Neither since when it runs nor what it cost."""
+    promotion = shop.code(20).promotion
+    shop.passes(days=1)
+    OfferPeriod.objects.all().delete()
+    ProductOfferSpell.objects.all().delete()
 
     assert _row(shop, promotion) == ("9.92", "none", "none")
 

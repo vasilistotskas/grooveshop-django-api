@@ -401,7 +401,7 @@ class TestARecordedMomentIsNotWorkedOutAgain:
             shop.percent(10)
         sync_product_prices([shop.pk])
         shop.now += timedelta(milliseconds=5)
-        record_offer_periods()
+        record_offer_periods(as_it_changes=True)
         shop.passes(seconds=15)
 
         shop.run()
@@ -506,7 +506,7 @@ class TestARecordedMomentIsNotWorkedOutAgain:
             promotion = shop.percent(10)
         sync_product_prices([shop.pk])
         shop.passes(milliseconds=5)
-        record_offer_periods()
+        record_offer_periods(as_it_changes=True)
         ended = shop.passes(seconds=5)
         promotion.is_active = False
         promotion.save()
@@ -799,7 +799,7 @@ class TestWhatIsKept:
         shop.nightly()
 
         assert self._periods()[0][2] == found
-        record_offer_periods()
+        record_offer_periods(as_it_changes=True)
         assert len(self._periods()) == 1
 
 
@@ -832,9 +832,9 @@ class TestAChangeWhileItIsRead:
 
         number = promotion.pk
         with connection.execute_wrapper(commits_meanwhile):
-            record_offer_periods()
+            record_offer_periods(as_it_changes=True)
         noted = shop.passes(milliseconds=5)
-        record_offer_periods()
+        record_offer_periods(as_it_changes=True)
 
         rows = OfferPeriod.objects.filter(promotion_id=number)
         assert [

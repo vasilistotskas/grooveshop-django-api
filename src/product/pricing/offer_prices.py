@@ -40,7 +40,8 @@ class OfferPrice:
     """One piece in a cart of its own, with the offer."""
 
     price: Decimal
-    #: ``None`` when no reduction may be announced beside it.
+    #: ``None`` when no reduction may be announced beside it, or nobody saw
+    #: the offer begin.
     prior_price: Decimal | None
 
     @property
@@ -90,13 +91,14 @@ def prices_with_offers(product: Product) -> dict[int, OfferPrice]:
     prices: dict[int, OfferPrice] = {}
     for promotion_id, taken_off in reduced.items():
         price = product.final_price.amount - taken_off
-        # One that is not in the records yet began just now.
-        since = began.get(promotion_id, now)
-        if in_its_category is not None:
+        since = began.get(promotion_id)
+        if since is not None and in_its_category is not None:
             since = max(since, in_its_category)
         prices[promotion_id] = OfferPrice(
             price,
-            prior_price_of_offer(
+            None
+            if since is None
+            else prior_price_of_offer(
                 spells=spells,
                 offers=history.offers.spells,
                 price=price,

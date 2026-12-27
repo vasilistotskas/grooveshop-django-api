@@ -141,7 +141,7 @@ def note_offers() -> None:
             return
         schemas.discard(schema_name)
         with schema_context(schema_name):
-            record_offer_periods()
+            record_offer_periods(as_it_changes=True)
 
     transaction.on_commit(note, robust=True)
 
@@ -149,7 +149,7 @@ def note_offers() -> None:
 def _note_missed_offers() -> None:
     """Note what no change did, before a run. The run records it from now on,
     but what everybody was offered before is lost, so it is said."""
-    if missed := record_offer_periods():
+    if missed := record_offer_periods(as_it_changes=False):
         logger.warning(
             "Offers: a change of promotions %s was not noted when it was "
             "made; their prices are recorded from now on",

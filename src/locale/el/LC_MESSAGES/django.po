@@ -10808,6 +10808,9 @@ msgstr "Η γραμμή της δεν μπόρεσε να εφαρμοστεί."
 msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
 msgstr "Ο ιστότοπός της δεν απαντά, ή ζητά λιγότερα αιτήματα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
 
+msgid "Its start was seen"
+msgstr "Η έναρξή της καταγράφηκε τη στιγμή που έγινε"
+
 msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 msgstr "Μετρούν και οι υποκατηγορίες της. Μην επιλέξετε κατηγορία που φανερώνει την υγεία κάποιου, τη σεξουαλική ζωή ή τον γενετήσιο προσανατολισμό του, τη θρησκεία ή τις πεποιθήσεις του, τα πολιτικά του φρονήματα, τη φυλετική ή εθνοτική καταγωγή του, τη συμμετοχή του σε συνδικάτο ή γενετικά και βιομετρικά του δεδομένα: χρειάζεται η ρητή συγκατάθεσή του."
 

@@ -16,7 +16,6 @@ from unittest import mock
 
 import pytest
 from allauth.account.models import EmailAddress
-from django.conf import settings
 from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.utils import translation
@@ -143,35 +142,16 @@ class TestSignInPage:
         assert 'srcset="https://cdn.example/dark.svg"' in html
 
 
-def test_the_committed_stylesheet_knows_the_pages_colours():
-    """``css/styles.css`` is built from ``tailwind/input.css`` (``npm run
-    build``). The image builds its own, a developer's server serves the
-    committed one: forgotten, its pages keep the colours of the last build."""
-    colours = re.compile(r"var\((--(?:on-)?brand[a-z-]*)\)")
-    source = (settings.BASE_DIR / "tailwind/input.css").read_text("utf-8")
-    built = (settings.SRC_DIR / "static/css/styles.css").read_text("utf-8")
-
-    assert set(colours.findall(built)) == {
-        "--brand",
-        "--brand-dark",
-        "--on-brand",
-        "--brand-text",
-        "--brand-text-dark",
-    }
-    assert set(colours.findall(built)) == set(colours.findall(source))
-
-
-def test_a_fields_focus_border_shows_in_both_schemes():
+def test_a_fields_focus_border_shows_in_both_schemes(built_stylesheet):
     """The raw brand colour can be as light as the field it is around, and in
     the dark scheme the field's own border came later and covered it. Both
     borders are the links' colours, each after its scheme's own border."""
-    built = (settings.SRC_DIR / "static/css/styles.css").read_text("utf-8")
     border = re.compile(
         r"\.account-card textarea(:focus)?\{[^}]*?"
         r"border-color:var\((--[\w-]+)\)"
     )
 
-    assert border.findall(built) == [
+    assert border.findall(built_stylesheet.read_text("utf-8")) == [
         ("", "--color-base-300"),
         (":focus", "--brand-text"),
         ("", "--color-base-700"),

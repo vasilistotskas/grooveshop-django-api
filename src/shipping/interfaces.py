@@ -64,6 +64,16 @@ class Voucher:
 
 
 @dataclass(frozen=True)
+class CollectedCash:
+    """The cash a courier collected with a parcel, as the payment ledger
+    names it: the courier's code there and the parcel's number."""
+
+    amount: Money
+    provider: str
+    reference: str
+
+
+@dataclass(frozen=True)
 class AdminPage:
     """One admin page a carrier adds to the sidebar: the model whose
     changelist it opens (``app_label.Model``), its title and its icon."""
@@ -465,18 +475,18 @@ class ShippingCarrierInterface(ABC):
     def unbooked_collections(self) -> QuerySet[Any] | None:
         """The shipments whose cash this carrier proved that it collected and
         that is missing from their orders' ledger, though it belongs there
-        (``OfflineSettlementService.is_unbooked_q``).
+        (``OfflineSettlementService.is_unbooked_q``); not the demo store's
+        invented ones.
 
         Default: ``None``, for a carrier that collects no cash."""
         return None
 
-    def book_collection(self, shipment: Any) -> None:
-        """Book the cash this carrier collected with the parcel of
-        *shipment*, locked with its order by the caller
-        (``shipping.parcel_reports.record_collected_cash``), without telling
-        the customer.
+    def collected_cash(self, shipment: Any) -> CollectedCash:
+        """The cash this carrier collected with the parcel of *shipment*, one
+        of :meth:`unbooked_collections`.
 
-        Default: nothing, for a carrier that collects no cash."""
+        Default: refused, for a carrier that collects no cash."""
+        raise NotImplementedError(f"The {self.code} carrier collects no cash.")
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel

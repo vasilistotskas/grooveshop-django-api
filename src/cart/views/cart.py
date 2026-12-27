@@ -280,7 +280,7 @@ class CartViewSet(BaseModelViewSet):
         self.perform_update(request_serializer)
 
         # Re-load optimized so the response serialization reads prefetched
-        # items + annotated totals rather than re-querying per property/line
+        # items rather than re-querying per property/line
         # (G0081).
         cart = CartService.load_for_detail(cart)
         response_serializer_class = self.get_response_serializer()
@@ -311,7 +311,7 @@ class CartViewSet(BaseModelViewSet):
 
     def _cart_detail_response(self, cart, status_code=status.HTTP_200_OK):
         """Serialize the cart the same way ``retrieve`` does (optimized
-        reload so items are prefetched and totals annotated)."""
+        reload so items are prefetched)."""
         cart = CartService.load_for_detail(cart)
         response_serializer = CartSerializer(
             cart, context=self.get_serializer_context()

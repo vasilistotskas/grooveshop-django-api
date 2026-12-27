@@ -153,9 +153,13 @@ checkout verified against the provider), COD_COLLECTION for `acs_cod` /
 `boxnow_cod` orders, and REFUND for a recorded refund that names a provider
 refund id and an amount. So such an order may lack what was never recorded: the
 amount the provider actually captured, any payment but the last of an order
-paid twice under two Viva codes, a COD collection's courier reference (the row
-is keyed `order-<id>`), who refunded, and a refund no provider id was kept for
-(an in-app Viva refund the provider never made has its CHARGE and no REFUND, so
-the ledger shows the payment refundable, which is true). A payment the ledger
+paid twice under two Viva codes, who refunded, and a refund no provider id was
+kept for (an in-app Viva refund the provider never made has its CHARGE and no
+REFUND, so the ledger shows the payment refundable, which is true). A payment the ledger
 lacks is read from the provider when a refund first needs it
-(`LedgerEntries.ensure_charge`). `payment_status` was left alone.
+(`LedgerEntries.ensure_charge`). `payment_status` was left alone. The collections
+were written as `order-<id>`; `0145_collections_named_by_their_parcel` gave each the
+voucher or parcel number of its courier's shipment, the key every later collection
+has, so that the courier's proof of that cash is known and not taken for a second
+payment ([§5.6](replaced-parcel.md), row 14). One whose order has no shipment of
+that courier, or no number on it, keeps `order-<id>`: no proof can come for it.

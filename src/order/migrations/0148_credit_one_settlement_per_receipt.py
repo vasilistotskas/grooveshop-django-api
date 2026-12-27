@@ -1,7 +1,7 @@
 """One settlement credit per receipt: ``credit_one_settlement_per_receipt``.
 
 An order's second receipt can be settled too. The constraint per order, which
-the release that serves holds to (``contract_of``) and ``0148`` drops, is the
+the release that serves holds to (``contract_of``) and ``0149`` drops, is the
 stricter one, so no duplicate can be there.
 """
 
@@ -14,10 +14,10 @@ class Migration(migrations.Migration):
     # Lets the PreSync job build CONCURRENTLY; see AddUniqueConstraintAdaptively.
     atomic = False
 
-    contract_of = [("order", "0144_refund_notification_sending_task")]
+    contract_of = [("order", "0145_collections_named_by_their_parcel")]
 
     dependencies = [
-        ("order", "0146_invoice_one_in_force_per_order"),
+        ("order", "0147_invoice_one_in_force_per_order"),
     ]
 
     operations = [

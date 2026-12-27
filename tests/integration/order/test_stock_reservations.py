@@ -414,7 +414,9 @@ class TestStockManagerReserveStock:
         )
 
         # Verify available stock is correct
-        available = StockReservations.get_available_stock(product.id)
+        available = StockReservations.get_available_stocks([product.id])[
+            product.id
+        ]
         assert available == 100 - total_reserved, (
             f"Available stock should be {100 - total_reserved}, got {available}"
         )

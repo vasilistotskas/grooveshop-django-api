@@ -1,13 +1,11 @@
 """Writes to a cart while a merge joins it with another.
 
-``CartService.merge_carts`` locks both cart rows, then their lines, and
-deletes the one it merged. A write that took a line first deadlocked with
-it (one of the two answered 500 and its products were lost or stayed), one
-that took no cart lock changed a line the merge had already counted, and one
-that came after it wrote to a cart that was gone. Every write takes the cart's row
-first (``CartService.lock_cart``), so it comes before the whole merge or
-after it, and after it goes to the cart the request still names or is
-refused as ``cart_not_found``.
+``CartService.merge_carts`` locks both cart rows and deletes the one it
+merged. A write that took no cart lock changed a line the merge had already
+counted, and one that came after it wrote to a cart that was gone. Every
+write takes the cart's row first (``CartService.lock_cart``), so it comes
+before the whole merge or after it, and after it goes to the cart the request
+still names or is refused as ``cart_not_found``.
 
 Every merge and request here runs on a connection of its own.
 """

@@ -9,16 +9,14 @@ Each theme of a page is judged by axe's ``color-contrast`` rule and by
 ``contrast.js``, which reads what axe leaves undecided too, and then again by
 the second, three times as fast, with the pointer on everything.
 
-The project's stylesheet is built from the sources, as the image builds it
-(``Dockerfile``): the committed ``css/styles.css`` is for development and may
-lack a class that a template took since.
+The project's stylesheet is the one built for the run
+(``tests/utils/stylesheet.py``).
 """
 
 from __future__ import annotations
 
 import mimetypes
 import re
-import subprocess
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,7 +26,8 @@ from django.conf import settings
 from django.contrib.staticfiles import finders
 from playwright.sync_api import Page, Route, sync_playwright
 
-NODE_MODULES = settings.BASE_DIR / "node_modules"
+from tests.utils.stylesheet import npm_package_file
+
 READING = Path(__file__).with_name("contrast.js").read_text(encoding="utf-8")
 STYLESHEET = "css/styles.css"
 WIDE = {"width": 1440, "height": 900}
@@ -66,29 +65,6 @@ class AdminPage:
     html: str
     size: dict[str, int]
     dialog: str = ""
-
-
-def _needed(path: Path) -> Path:
-    if not path.exists():
-        raise RuntimeError(f"{path} is missing: run `npm ci`.")
-    return path
-
-
-def built_stylesheet(folder: Path) -> Path:
-    """The project's stylesheet as the image has it, built into *folder*."""
-    built = folder / "styles.css"
-    subprocess.run(
-        [
-            _needed(NODE_MODULES / ".bin" / "tailwindcss"),
-            *("-i", settings.BASE_DIR / "tailwind" / "input.css"),
-            *("-o", built),
-        ],
-        check=True,
-        capture_output=True,
-        cwd=settings.BASE_DIR,
-        timeout=60,
-    )
-    return built
 
 
 class _Answers:
@@ -154,7 +130,7 @@ def _open(tab: Page, page: AdminPage) -> None:
 
 def faults(pages: Iterable[AdminPage], stylesheet: Path) -> list[str]:
     """Every text and icon of *pages* that does not read, one line each."""
-    axe = _needed(NODE_MODULES / "axe-core" / "axe.min.js").read_text("utf-8")
+    axe = npm_package_file("axe-core/axe.min.js").read_text("utf-8")
     answers = _Answers(stylesheet)
     found: list[str] = []
     with sync_playwright() as playwright:

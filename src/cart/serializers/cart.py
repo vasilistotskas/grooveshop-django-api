@@ -1,3 +1,5 @@
+from typing import Any
+
 from django.conf import settings
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -8,7 +10,11 @@ from rest_framework import serializers
 
 from b2b.services import B2BPricingService, B2BService
 from cart.models import Cart
-from cart.serializers.item import CartItemSerializer
+from cart.serializers.item import (
+    CartItemSerializer,
+    replaceable_orders,
+    units_for,
+)
 from cart.services import CartService
 from country import address as address_rules
 from order.checkout.quote_types import threshold_value
@@ -39,6 +45,17 @@ class CartWriteSerializer(serializers.ModelSerializer[Cart]):
         # be client-writable, or an anonymous caller could attach a guest
         # cart to any account via update (mass-assignment IDOR).
         read_only_fields = ("user",)
+
+
+class CartsSerializer(serializers.ListSerializer):
+    """Several carts, the units of whose lines are read together."""
+
+    def to_representation(self, data: Any) -> list[Any]:
+        carts = list(data)
+        units_for(
+            self.context, (line for cart in carts for line in cart.items.all())
+        )
+        return super().to_representation(carts)
 
 
 class CartSerializer(serializers.ModelSerializer[Cart]):
@@ -218,7 +235,11 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
         assert isinstance(context, dict)
         cache = context.setdefault("_promotion_results", {})
         if obj.pk not in cache:
-            cache[obj.pk] = PromotionEngine.evaluate(obj, user=obj.user)
+            cache[obj.pk] = PromotionEngine.evaluate(
+                obj,
+                user=obj.user,
+                replaceable=replaceable_orders(context, obj),
+            )
         return cache[obj.pk]
 
     @staticmethod
@@ -574,6 +595,7 @@ class CartSerializer(serializers.ModelSerializer[Cart]):
 
     class Meta:
         model = Cart
+        list_serializer_class = CartsSerializer
         fields = (
             "id",
             "user",
@@ -648,7 +670,9 @@ class CartItemMutationResponseSerializer(CartItemSerializer):
         return CartSerializer(cart, context=self.context).data
 
     class Meta(CartItemSerializer.Meta):
-        fields = (*CartItemSerializer.Meta.fields, "cart")
+        # The cart first: its lines are read together, this one among them, so
+        # the line's own ``available_quantity`` asks nothing more.
+        fields = ("cart", *CartItemSerializer.Meta.fields)
 
 
 class ReleaseReservationsRequestSerializer(serializers.Serializer):

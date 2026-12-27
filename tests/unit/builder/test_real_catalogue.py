@@ -102,6 +102,8 @@ def test_the_templates_no_link_can_name(design):
         "blog-post",
         "blog-post-middle",
         "cart",
+        "checkout",
+        "checkout-success",
         "content-page",
         "message",
         "not-found",

@@ -7,6 +7,7 @@ wants the row next, and the page would wait for each other for ever.
 
 from __future__ import annotations
 
+import threading
 from collections.abc import Callable
 
 import pytest
@@ -144,3 +145,42 @@ def test_every_save_of_a_post_waits_for_its_series_without_the_post(save):
     saving.finish(WAIT)
 
     assert failures == []
+
+
+def test_the_series_a_post_was_moved_to_meanwhile_is_locked_too():
+    """Which series the post is in is read before it can be locked, and the
+    post is moved while the lock is waited for."""
+    # The one it goes to has the lower key: locked after the other, it would be
+    # taken against the order of every other writer.
+    to, left = BlogSeriesFactory(), BlogSeriesFactory()
+    post = BlogPostFactory(series=left)
+    schema = connection.schema_name
+    failures: list[BaseException] = []
+    held: list[int] = []
+
+    def lock() -> None:
+        with schema_context(schema), transaction.atomic():
+            BlogPost.lock_series_of(post.pk)
+            locked.set()
+            assert done.wait(WAIT), "the test did not look"
+
+    locked, done = threading.Event(), threading.Event()
+    with transaction.atomic():
+        _hold(BlogSeries, left.pk)
+        BlogPost.objects.filter(pk=post.pk).update(series=to)
+        locking = in_thread(lock, failures)
+        assert locking.blocked_within(WAIT), failures
+    try:
+        assert locked.wait(WAIT), "it never had its locks"
+        for series in (to, left):
+            with transaction.atomic():
+                if not BlogSeries.objects.select_for_update(
+                    skip_locked=True
+                ).filter(pk=series.pk):
+                    held.append(series.pk)
+    finally:
+        done.set()
+        locking.finish(WAIT)
+
+    assert failures == []
+    assert held == [to.pk]

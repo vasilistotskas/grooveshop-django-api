@@ -31,6 +31,7 @@ from agent.proposal_page import read_proposal, refusal_text
 from blog.factories.author import BlogAuthorFactory
 from blog.factories.category import BlogCategoryFactory
 from blog.factories.post import BlogPostFactory
+from blog.factories.series import BlogSeriesFactory
 from blog.factories.tag import BlogTagFactory
 from blog.models.post import BlogPost
 from blog.serializers.post import MAX_TAGS_PER_POST
@@ -660,6 +661,8 @@ class LockTests(PublishedPostTestCase):
     def test_the_post_is_locked_while_it_is_compared_and_written(
         self,
     ) -> None:
+        self.post.series = BlogSeriesFactory()
+        self.post.save()
         change = self._proposal(NAME, self._retitle())
 
         with CaptureQueriesContext(connection) as queries:
@@ -673,5 +676,9 @@ class LockTests(PublishedPostTestCase):
             if query["sql"].startswith(f'SELECT "{table}"')
         ]
         # What is compared, and again what is written; its series first, as
-        # every save of a post takes them.
-        self.assertEqual(locked, ["blog_blogseries", "blog_blogpost"] * 2)
+        # every save of a post takes them. The save then places the post in
+        # the series it has locked already.
+        self.assertEqual(
+            locked,
+            ["blog_blogseries", "blog_blogpost"] * 2 + ["blog_blogseries"],
+        )

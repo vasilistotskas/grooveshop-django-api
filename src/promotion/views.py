@@ -176,12 +176,13 @@ class ProductPromotionListView(APIView):
         offers = ProductPromotionService.for_product(product)[
             :MAX_PRODUCT_OFFERS
         ]
-        # The relation is a property of the (promotion, product) pair,
-        # not of the row, so it rides on the instance for the
-        # serializer to read — the same trick the engine uses for
+        # The relation and the price are properties of the (promotion,
+        # product) pair, not of the row, so they ride on the instance for
+        # the serializer to read — the same trick the engine uses for
         # expanded category ids.
         for offer in offers:
             offer.promotion._product_relation = offer.relation
+            offer.promotion._offer_price = offer.price
         serializer = ProductPromotionSerializer(
             [offer.promotion for offer in offers],
             many=True,

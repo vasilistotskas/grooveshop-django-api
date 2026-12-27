@@ -20,6 +20,7 @@ from promotion.enum import (
     TargetScope,
 )
 from promotion.managers.promotion import PromotionManager
+lazy from product.pricing.offer_prices import OfferPrice
 lazy from promotion.enum import ProductPromotionRelation
 lazy from promotion.models.code import PromotionCode
 
@@ -228,6 +229,8 @@ class Promotion(TranslatableModel, TimeStampMixinModel, UUIDModel):
     #: How the product a serializer answers for relates to this promotion
     #: (``views.ProductOffersView``).
     _product_relation: ProductPromotionRelation
+    #: What that product costs with it, set beside the relation.
+    _offer_price: OfferPrice | None
 
     class Meta(TypedModelMeta):
         verbose_name = _("Promotion")

@@ -288,9 +288,54 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
     """
 
     relation = serializers.SerializerMethodField()
+    price = serializers.DecimalField(
+        source="_offer_price.price",
+        max_digits=11,
+        decimal_places=2,
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "What a consumer pays for one piece in a cart of its own with "
+            "this offer, VAT included. Null when the offer is not a price of "
+            "one piece: it has a condition the piece does not meet, another "
+            "offer is worth more, or the product cannot be bought now. A "
+            "client that shows a shopper a wholesale price leaves this price "
+            "and the two fields about it out: the response is the same for "
+            "everybody."
+        ),
+    )
+    prior_price = serializers.DecimalField(
+        source="_offer_price.prior_price",
+        max_digits=11,
+        decimal_places=2,
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "The lowest price everybody could pay in the 30 days on sale "
+            "before this offer began (Directive 98/6/EC, art. 6a), to strike "
+            "through beside ``price``. Null when no reduction may be "
+            "announced: the row then says neither a percentage nor an amount "
+            "off."
+        ),
+    )
+    announced_discount_percent = serializers.IntegerField(
+        source="_offer_price.announced_discount_percent",
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "Whole percent between ``priorPrice`` and ``price``, rounded "
+            "down. Null whenever ``priorPrice`` is."
+        ),
+    )
 
     class Meta(PublicPromotionSerializer.Meta):
-        fields = (*PublicPromotionSerializer.Meta.fields, "relation")
+        fields = (
+            *PublicPromotionSerializer.Meta.fields,
+            "relation",
+            "price",
+            "prior_price",
+            "announced_discount_percent",
+        )
         read_only_fields = fields
 
     @extend_schema_field(

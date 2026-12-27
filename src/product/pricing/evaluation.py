@@ -38,7 +38,7 @@ The rule (Omnibus, as transposed in Greece and Cyprus, strictest of both):
 
 from __future__ import annotations
 
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import ROUND_FLOOR, Decimal
@@ -193,19 +193,37 @@ def _lowest_rose(
     since: datetime,
     now: datetime,
 ) -> bool:
-    """Whether the lowest price everybody could buy at, on the page or with
-    an offer beside it, went up at any moment after *since*, *now* included.
+    """Whether the lowest price everybody could buy at went up at any moment
+    after *since*, *now* included.
 
     An offer whose price the page takes over (a code made automatic) ends
     without a rise.
     """
+    lowest: Decimal | None = None
+    for _moment, price in _lowest_prices(spells, offers, since, now):
+        if price is None:
+            continue
+        if lowest is not None and price > lowest:
+            return True
+        lowest = price
+    return False
+
+
+def _lowest_prices(
+    spells: Sequence[PriceSpell],
+    offers: Sequence[OfferSpell],
+    since: datetime,
+    now: datetime,
+) -> Iterator[tuple[datetime, Decimal | None]]:
+    """The lowest price everybody could buy at, on the page or with an offer
+    beside it, at *since* and at each moment after it, up to *now*, that one
+    of them began or ended: ``None`` while the product was not on sale."""
     edges = {since} | {
         edge
         for period in (*spells, *offers)
         for edge in (period.valid_from, period.valid_to)
         if edge is not None and since < edge <= now
     }
-    lowest: Decimal | None = None
     for moment in sorted(edges):
         prices = [
             period.price
@@ -213,12 +231,62 @@ def _lowest_rose(
             if period.valid_from <= moment
             and (period.valid_to is None or period.valid_to > moment)
         ]
-        if not prices:
+        yield moment, min(prices, default=None)
+
+
+def prior_price_of_offer(
+    *,
+    spells: Sequence[PriceSpell],
+    offers: Sequence[OfferSpell],
+    price: Decimal,
+    since: datetime,
+    now: datetime,
+) -> Decimal | None:
+    """The earlier price that may stand beside *price*, what one piece costs
+    with an offer that everybody has had since *since*, or ``None``.
+
+    *spells* and *offers* are the product's whole records, the offer's own
+    price among them. The rule is the page's: the lowest price of the 30 days
+    on sale before the reduction began, and a further drop keeps it. What the
+    records do not say is whose price moved, so the reduction begins again,
+    at the latest of
+
+    * *since*;
+    * a rise of the lowest price everybody could buy at;
+    * a drop of it more than 60 days after the start, or across time off
+      sale;
+    * a return after 30 days off sale or more.
+
+    A later start counts the offer's own price before it, so it can only
+    lower the earlier price or withhold it.
+    """
+    start = since
+    seen: Decimal | None = None
+    off_sale_since: datetime | None = None
+    for moment, lowest in _lowest_prices(spells, offers, since, now):
+        if lowest is None:
+            off_sale_since = off_sale_since or moment
             continue
-        if lowest is not None and min(prices) > lowest:
-            return True
-        lowest = min(prices)
-    return False
+        returned = (
+            off_sale_since is not None
+            and moment - off_sale_since >= REFERENCE_WINDOW
+        )
+        rose = seen is not None and lowest > seen
+        dropped_anew = (
+            seen is not None
+            and lowest < seen
+            and (
+                off_sale_since is not None
+                or moment - start > PROGRESSIVE_REDUCTION_WINDOW
+            )
+        )
+        if returned or rose or dropped_anew:
+            start = moment
+        seen, off_sale_since = lowest, None
+    before = _offered_before(spells, offers, start)
+    if before is None or price >= min(before):
+        return None
+    return min(before)
 
 
 def _as_announced(

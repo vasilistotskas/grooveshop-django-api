@@ -820,13 +820,13 @@ class TestTheMomentOfARun:
     def test_it_is_taken_once_the_rows_are_held(self, clock, vat, category):
         product = make_product(vat, category)
         Product.objects.filter(pk=product.pk).update(price=Decimal("90.00"))
-        load = service._load_histories
+        load = service.load_histories
 
         def waited(products):
             clock.advance(minutes=3)
             return load(products)
 
-        with patch.object(service, "_load_histories", waited):
+        with patch.object(service, "load_histories", waited):
             service.sync_product_prices([product.pk])
 
         [_first, second] = spells_of(product)
@@ -836,7 +836,7 @@ class TestTheMomentOfARun:
         products = [make_product(vat, category) for _ in range(2)]
         ids = [product.pk for product in products]
         Product.objects.filter(pk__in=ids).update(price=Decimal("90.00"))
-        load = service._load_histories
+        load = service.load_histories
         moments = []
 
         def waited(products):
@@ -845,7 +845,7 @@ class TestTheMomentOfARun:
             return load(products)
 
         with (
-            patch.object(service, "_load_histories", waited),
+            patch.object(service, "load_histories", waited),
             patch.object(service, "BATCH_SIZE", 1),
         ):
             service.sync_product_prices(ids)

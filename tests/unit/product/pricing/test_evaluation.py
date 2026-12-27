@@ -18,6 +18,7 @@ from product.pricing.evaluation import (
     ReductionEpisode,
     announced_discount_percent,
     evaluate_reduction,
+    prior_price_of_offer,
 )
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
@@ -633,3 +634,66 @@ class TestADeeperReductionAfterAnOffer:
             )
             == self.FIRST
         )
+
+
+class TestTheEarlierPriceOfAnOffer:
+    """The page says 100; an offer at 80 runs since *since*."""
+
+    PAGE = (spell("100", -200),)
+
+    def prior(self, *offers, since, spells=PAGE):
+        return prior_price_of_offer(
+            spells=spells,
+            offers=offers,
+            price=Decimal(80),
+            since=day(since),
+            now=NOW,
+        )
+
+    def test_is_the_page_s_when_nothing_was_cheaper(self):
+        assert self.prior(offer("80", -10), since=-10) == Decimal(100)
+
+    def test_is_the_lowest_of_the_30_days_before_it_began(self):
+        spells = [
+            spell("100", -200, -45),
+            spell("90", -45, -35),
+            spell("100", -35),
+        ]
+
+        assert self.prior(spells=spells, since=-10) == Decimal(90)
+        assert self.prior(spells=spells, since=-1) == Decimal(100)
+
+    def test_does_not_count_what_began_with_it(self):
+        assert self.prior(offer("80", -10), since=-10) == Decimal(100)
+        assert self.prior(offer("80", -11), since=-10) is None
+
+    @pytest.mark.parametrize(("dropped", "earlier"), [(-40, 100), (-39, 90)])
+    def test_a_drop_keeps_it_for_60_days(self, dropped, earlier):
+        assert self.prior(
+            offer("90", -100, dropped), offer("80", dropped), since=-100
+        ) == Decimal(earlier)
+
+    @pytest.mark.parametrize(("back", "earlier"), [(-41, 100), (-40, None)])
+    def test_30_days_off_sale_end_it(self, back, earlier):
+        spells = [
+            spell("100", -200, -70),
+            hidden("100", -70, back),
+            spell("100", back),
+        ]
+
+        found = self.prior(
+            offer("80", -90, -70), offer("80", back), since=-90, spells=spells
+        )
+
+        assert found == earlier
+
+    def test_a_drop_across_time_off_sale_begins_it_anew(self):
+        spells = [
+            spell("100", -200, -20),
+            hidden("100", -20, -15),
+            spell("100", -15),
+        ]
+
+        assert self.prior(
+            offer("90", -40, -20), offer("80", -15), since=-40, spells=spells
+        ) == Decimal(90)

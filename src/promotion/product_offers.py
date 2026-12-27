@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from django.db.models import Prefetch
 
+from product.pricing.offer_prices import OfferPrice, prices_with_offers
 from promotion.engine.benefits import gift_entitlement
 from promotion.engine.evaluation import PromotionEngine
 from promotion.engine.scope import attach_scopes
@@ -22,6 +23,9 @@ class ProductOffer:
 
     promotion: Promotion
     relation: ProductPromotionRelation
+    #: ``None`` when the offer is no price of one piece: it asks for more, or
+    #: another one is worth more.
+    price: OfferPrice | None
 
 
 class ProductPromotionService:
@@ -92,8 +96,9 @@ class ProductPromotionService:
         )
         in_price = {entry.promotion.pk for entry in reducing} if shown else ()
 
+        prices = prices_with_offers(product)
         offers = [
-            ProductOffer(promotion, relation)
+            ProductOffer(promotion, relation, prices.get(promotion.pk))
             for promotion in promotions
             if promotion.pk not in in_price
             and (relation := cls._relation(promotion, product)) is not None

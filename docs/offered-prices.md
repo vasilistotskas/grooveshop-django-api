@@ -141,6 +141,88 @@ amounts from this table).
 A code made automatic (`code-made-automatic`) announces nothing on the day it
 moves into the page's price: everybody could pay that price the day before.
 
+## The offer's row on the product's page
+
+"Offers for this product" announces each offer (`GET /api/v1/promotion/product/{id}`),
+and one that asks for nothing more is a reduction of that product's price. So its row
+says three things (`src/product/pricing/offer_prices.py`):
+
+- `price`: one piece in a cart of its own with the offer, by the cart's own engine. Null
+  when the offer is no price of one piece: it has a condition the piece does not meet, the
+  cart gives another one instead, or the product cannot be bought now;
+- `priorPrice`: the lowest price everybody could pay in the 30 days on sale before the
+  offer began. Null when nothing may be announced, and the row then says neither a
+  percentage nor an amount off;
+- `announcedDiscountPercent`: whole percent between the two, rounded down.
+
+`/offers`, a newsletter and the checkout's list announce an offer in general and say no
+price: the notice, 2.2, asks for the earlier price of each product "at the point of
+sale, i.e. on the respective price tags in shops or price sections in online shop
+interfaces". An automatic amount ("5.00 off") has its price on the row like a code:
+neither text sets it apart from a percentage.
+
+**When the offer began** is the start of its unbroken `OfferPeriod` rows that cover the
+product, back to the last one that took less off than the row before it
+(`promotion.offer_periods.offered_since`): a new name or code goes on, better terms too,
+worse ones begin anew. It is not before the product came into the category it has. **The reduction** begins then, or later
+(`evaluation.py: prior_price_of_offer`): at a rise of the lowest price everybody could
+pay, at a drop of it after more than 60 days or across time off sale, or at a return
+after 30 days off sale. A later start counts the offer's own price before it, so it can
+only lower the earlier price or withhold it.
+
+Nothing is stored for it. The records it reads only grow, so the answer stays what it
+was, and a store with an offer on the whole order needs no row for each product.
+
+**A wholesale customer** gets the same answer: the route is public and the storefront
+caches it for everybody, so the three are the consumer's, whom article 6a protects. The
+storefront leaves them out for a shopper it shows a wholesale price of that product
+(`GET /b2b/prices` answered one), whether or not the store lets promotions combine with
+wholesale prices: the offer then comes off another price.
+
+An offer that ran before `OfferPeriod` was kept has that release as its start, and so no
+earlier price until it begins anew.
+
+In each case the product is **12.40** and was on sale for 60 days, and the offer runs for
+10 days unless the case says more (`tests/integration/product/pricing/test_offer_row_table.py`,
+which reads the amounts from this table).
+
+| Case | What happens | Price with it | Earlier price | Percent |
+|---|---|---|---|---|
+| `code` | the code 20% off the order | 9.92 | 12.40 | 20 |
+| `amount` | 5.00 off the product, with no code | 7.40 | 12.40 | 40 |
+| `ceiling` | the code 50% off the order, at most 3.00 | 9.40 | 12.40 | 24 |
+| `after-a-smaller-one` | a code 20% off for 10 days, a week with none, then the code 25% off | 9.30 | 9.92 | 6 |
+| `after-a-better-one` | the same with 25% first and then the code 20% off | 9.92 | none | none |
+| `on-sale-for-20-days` | the code 20% off for a product that was on sale for 20 days | 9.92 | none | none |
+| `from-two-pieces` | the code 20% off from 2 pieces | none | none | none |
+| `first-order` | the code 20% off a first order | none | none | none |
+| `a-minimum-it-does-not-meet` | the code 20% off from 13.00 | none | none | none |
+| `a-minimum-it-meets` | the code 20% off from 1.00 | 9.92 | 12.40 | 20 |
+| `renamed` | the code 20% off gets another name after 5 days | 9.92 | 12.40 | 20 |
+| `another-code` | the promotion gets another code after 5 days, and the first is withdrawn | 9.92 | 12.40 | 20 |
+| `made-better` | the code 20% off gives 25% after 5 days | 9.30 | 12.40 | 25 |
+| `made-better-after-60-days` | the same after 61 days | 9.30 | 9.92 | 6 |
+| `made-worse` | the code 25% off gives 20% after 5 days | 9.92 | none | none |
+| `made-worse-beside-a-better-one` | the same, with another code 50% off from the 3rd day | 9.92 | none | none |
+| `made-automatic` | the code 20% off the product, at most 5.00, needs no code after 5 days | 9.92 | 12.40 | 20 |
+| `switched-off-and-on` | the code 20% off, off for 3 days between | 9.92 | none | none |
+| `switched-off-and-on-beside-a-better-one` | the same, with another code 50% off from the 3rd day | 9.92 | none | none |
+| `starts-later` | the code 20% off, from the 5th day | 9.92 | 12.40 | 20 |
+| `added-to-its-list-later` | the code 20% off another product; after 3 days this one becomes 9.92, and 2 days later the code takes it too | 7.94 | 9.92 | 19 |
+| `moved-into-its-category` | the code 20% off another category; after 3 days the product becomes 9.92, and 2 days later moves into it | 7.94 | 9.92 | 19 |
+| `page-price-rises` | the code 20% off; after 5 days the product becomes 13.64 | 10.91 | none | none |
+| `page-price-falls` | the code 20% off; after 5 days the product becomes 11.16 | 8.93 | 12.40 | 27 |
+| `already-reduced` | a 20% markdown; after 5 days the code 20% off | 7.94 | 9.92 | 19 |
+| `beside-an-automatic-one-alone` | 10% off the order alone; the code 20% off alone | 9.92 | 12.40 | 20 |
+| `beside-an-automatic-one-together` | the same, both with others | 8.68 | 12.40 | 30 |
+| `worth-less-than-the-page` | 20% off the order alone; the code 10% off alone | none | none | none |
+| `beside-a-better-code` | the code 10% off; after 5 days another of 20% as well | 11.16 | 12.40 | 10 |
+| `after-a-better-code-beside-it` | the same, the other one ended after 3 days | 11.16 | none | none |
+| `sold-out` | the code 20% off; sold out after 5 days | none | none | none |
+| `sold-out-for-a-week` | the same, sold out for 7 days and back | 9.92 | 12.40 | 20 |
+| `sold-out-for-30-days` | the same, sold out for 30 days and back | 9.92 | none | none |
+| `wholesale` | the code 20% off; a wholesale price of 3.00 | 9.92 | 12.40 | 20 |
+
 ## How it is recorded
 
 It rides every path that moves a price

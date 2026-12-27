@@ -225,20 +225,53 @@ class PromotionEngine:
         basket is judged here, on that cart: a minimum the piece meets by
         itself is no condition.
         """
-        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
-
-        def earned(promotions: list[Promotion]) -> list[Promotion]:
-            return [
-                promotion
-                for promotion in promotions
-                if basket_refusal(promotion, line, unit_price.amount) is None
-            ]
-
-        given = earned(automatic)
+        given = cls._earned_by_one(automatic, product, unit_price)
         return max(
             cls.single_unit_discount([*given, *code], product, unit_price)
-            for code in ([], *([code] for code in earned(codes)))
+            for code in (
+                [],
+                *(
+                    [code]
+                    for code in cls._earned_by_one(codes, product, unit_price)
+                ),
+            )
         )
+
+    @classmethod
+    def single_unit_discount_with(
+        cls,
+        promotion: Promotion,
+        *,
+        beside: list[Promotion],
+        product,
+        unit_price: Money,
+    ) -> Decimal | None:
+        """What a cart of one ``product`` takes off it with *promotion*, one
+        of the automatic ones *beside* it or a code applied to them, or
+        ``None`` when that cart does not get *promotion*: the piece does not
+        earn it, or another one is worth more."""
+        others = [other for other in beside if other.pk != promotion.pk]
+        applied = cls.single_unit_promotions(
+            cls._earned_by_one([*others, promotion], product, unit_price),
+            product,
+            unit_price,
+        )
+        if all(entry.promotion.pk != promotion.pk for entry in applied):
+            return None
+        return sum((entry.amount.amount for entry in applied), Decimal(0))
+
+    @staticmethod
+    def _earned_by_one(
+        promotions: list[Promotion], product, unit_price: Money
+    ) -> list[Promotion]:
+        """Those of *promotions* a cart of one ``product`` meets the terms
+        of."""
+        line = [SimulatedLine(NEW_LINE_PK, product, 1, unit_price)]
+        return [
+            promotion
+            for promotion in promotions
+            if basket_refusal(promotion, line, unit_price.amount) is None
+        ]
 
     @classmethod
     def evaluate_single_unit(

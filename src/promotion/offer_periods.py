@@ -8,7 +8,7 @@ called it, and one that was missed is made up for by the next.
 
 from __future__ import annotations
 
-from collections.abc import Collection
+from collections.abc import Callable, Collection, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from decimal import Decimal
@@ -17,7 +17,7 @@ from typing import Any
 from django import db
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from djmoney.money import Money
 
@@ -198,19 +198,63 @@ def load_offer_timeline() -> OfferTimeline:
     # Before the first run over every product nothing says until when the
     # records are complete, and nothing is made up for.
     recorded = sweep_start(_RUN_ENDED, timezone.now(), timedelta(0))
-    offered = []
-    for row in OfferPeriod.objects.filter(
+    periods = OfferPeriod.objects.filter(
         Q(valid_to__isnull=True) | Q(valid_to__gt=recorded),
         Q(ends_at__isnull=True) | Q(ends_at__gt=recorded),
-    ).order_by("promotion_id", "valid_from", "id"):
+    )
+    return OfferTimeline(recorded, list(_offered_in(periods)))
+
+
+def offered_since(
+    promotion_ids: Collection[int],
+    product: Product,
+    page_price: Callable[[datetime], Money],
+) -> dict[int, datetime]:
+    """Since when each of these promotions, offered now, has been offered on
+    *product* without a break and without getting worse. One with no period is
+    left out.
+
+    Terms edited meanwhile are the same offer when they take as much off as
+    the ones before them, or more, at *page_price* of that moment.
+    """
+    since: dict[int, datetime] = {}
+    before: dict[int, _Offered] = {}
+    for offer in _offered_in(
+        OfferPeriod.objects.filter(promotion_id__in=promotion_ids)
+    ):
+        pk = offer.promotion.pk
+        last, before[pk] = before.get(pk), offer
+        price = page_price(offer.start)
+        now_off = _taken_off(offer, product, price)
+        then_off = (
+            _taken_off(last, product, price)
+            if last is not None and last.end == offer.start
+            else None
+        )
+        if now_off is None or then_off is None or now_off < then_off:
+            since[pk] = offer.start
+    return since
+
+
+def _taken_off(
+    offer: _Offered, product: Product, price: Money
+) -> Decimal | None:
+    return PromotionEngine.single_unit_discount_with(
+        offer.promotion, beside=[], product=product, unit_price=price
+    )
+
+
+def _offered_in(periods: QuerySet[OfferPeriod]) -> Iterator[_Offered]:
+    """Each of *periods* with the promotion as it was, for the part of it
+    that its window was open."""
+    for row in periods.order_by("promotion_id", "valid_from", "id"):
         start = max(row.valid_from, row.starts_at or row.valid_from)
         end = min(
             (moment for moment in (row.valid_to, row.ends_at) if moment),
             default=None,
         )
         if end is None or start < end:
-            offered.append(_Offered(_promotion_of(row), start, end))
-    return OfferTimeline(recorded, offered)
+            yield _Offered(_promotion_of(row), start, end)
 
 
 def note_run_started() -> None:

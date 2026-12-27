@@ -21209,6 +21209,9 @@ msgstr "The longest an unpaid online order can keep its stock, counted from when
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 
+msgid "The lowest price everybody could pay in the 30 days on sale before this offer began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+msgstr "The lowest price everybody could pay in the 30 days on sale before this offer began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 
@@ -24832,6 +24835,9 @@ msgstr "What This Means"
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
 
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the two fields about it out: the response is the same for everybody."
+msgstr "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the two fields about it out: the response is the same for everybody."
+
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 
@@ -25415,6 +25421,9 @@ msgstr "Whoever unsubscribes before their turn does not get it. Once it is being
 
 msgid "Whole country"
 msgstr "Whole country"
+
+msgid "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
+msgstr "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
 
 msgid "Wholesale"
 msgstr "Wholesale"

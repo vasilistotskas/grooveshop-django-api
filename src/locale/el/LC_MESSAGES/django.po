@@ -21214,6 +21214,9 @@ msgstr "Το μέγιστο διάστημα που μια απλήρωτη onli
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "Ο μικρότερος αριθμός είναι το πρώτο μέρος. Ένα άρθρο που μπαίνει σε σειρά πηγαίνει τελευταίο. Η σειρά αλλάζει σύροντας τα άρθρα στη σελίδα της σειράς."
 
+msgid "The lowest price everybody could pay in the 30 days on sale before this offer began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+msgstr "Η χαμηλότερη τιμή που μπορούσαν να πληρώσουν όλοι στις 30 ημέρες πώλησης πριν ξεκινήσει η προσφορά (Οδηγία 98/6/ΕΚ, άρθρο 6α), για να εμφανιστεί διαγραμμένη δίπλα στο ``price``. Null όταν δεν επιτρέπεται να ανακοινωθεί μείωση: η γραμμή δεν λέει τότε ούτε ποσοστό ούτε ποσό έκπτωσης."
+
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει δωρεάν. Null όταν καμία δεν το κάνει ποτέ."
 
@@ -24837,6 +24840,9 @@ msgstr "Τι Σημαίνει Αυτό"
 msgid "What You'll Receive"
 msgstr "Τι θα λαμβάνετε"
 
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the two fields about it out: the response is the same for everybody."
+msgstr "Τι πληρώνει ένας καταναλωτής για ένα τεμάχιο μόνο του στο καλάθι με αυτή την προσφορά, με ΦΠΑ. Null όταν η προσφορά δεν είναι τιμή ενός τεμαχίου: έχει όρο που δεν καλύπτει το τεμάχιο, μια άλλη προσφορά αξίζει περισσότερο ή το προϊόν δεν μπορεί να αγοραστεί τώρα. Μια εφαρμογή που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα δύο πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους."
+
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "Τι πλήρωνε ο πελάτης όταν το προϊόν βγήκε από την πώληση, μαζί με τις προσφορές. Κενό όσο πωλείται."
 
@@ -25420,6 +25426,9 @@ msgstr "Όποιος διαγραφεί πριν έρθει η σειρά του
 
 msgid "Whole country"
 msgstr "Ολόκληρη η χώρα"
+
+msgid "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
+msgstr "Ακέραιο ποσοστό ανάμεσα στο ``priorPrice`` και το ``price``, στρογγυλεμένο προς τα κάτω. Null όποτε είναι null το ``priorPrice``."
 
 msgid "Wholesale"
 msgstr "Χονδρική"

@@ -228,7 +228,7 @@ def _as_saved(
     return saved
 
 
-def _load_histories(products: Collection[Product]) -> dict[int, _History]:
+def load_histories(products: Collection[Product]) -> dict[int, _History]:
     """Of each of *products*, with the reduction its columns hold."""
     histories = {product.pk: _History() for product in products}
     if not histories:
@@ -455,7 +455,7 @@ def plan_for_save(
         plan = _plan(product, _History(), promotions, now)
     else:
         subject = _as_saved(product, stored, update_fields)
-        history = _load_histories([stored])[stored.pk]
+        history = load_histories([stored])[stored.pk]
         plan = _plan_change(
             subject,
             stored,
@@ -483,7 +483,7 @@ def preview_plans(products: Sequence[Product]) -> list[PricePlan]:
         .filter(pk__in=[product.pk for product in products])
         .in_bulk()
     )
-    histories = _load_histories(stored.values())
+    histories = load_histories(stored.values())
     timeline = load_offer_timeline()
     promotions = load_price_promotions()
     return [
@@ -608,7 +608,7 @@ def sync_product_prices(
             )
             # Read once the rows are held: a save, or a promotion that ended,
             # while this waited for them is behind it.
-            histories = _load_histories(products)
+            histories = load_histories(products)
             timeline = load_offer_timeline()
             promotions = load_price_promotions()
             moment = now or timezone.now()

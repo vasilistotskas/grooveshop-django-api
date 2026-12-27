@@ -5,6 +5,7 @@ from typing import Any, cast
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models, transaction
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
@@ -105,6 +106,26 @@ class Cart(TimeStampMixinModel, UUIDModel):
             .order_by("pk")
             .values_list("pk", flat=True)
         )
+
+    @staticmethod
+    def lock_carts_of(lines: QuerySet[CartItem], *others: int) -> None:
+        """Lock the rows of the carts that hold *lines*, and of *others*,
+        before a caller that names lines and not a cart writes them
+        (``lock_row``).
+
+        A merge can move a line while this waits for it. Two carts are only
+        ever locked together, in one order, so the locks it has are given back
+        (a rollback to the savepoint releases them) and all are taken anew.
+        """
+        holding = lines.order_by().values_list("cart_id", flat=True)
+        while True:
+            carts = set(holding.all())
+            before = transaction.savepoint_create()
+            Cart.lock_rows(*carts, *others)
+            if carts.issuperset(holding.all()):
+                transaction.savepoint_commit(before)
+                return
+            transaction.savepoint_rollback(before)
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         # The lines go before the cart: its row is taken first (``lock_row``).

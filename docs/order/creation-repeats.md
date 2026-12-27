@@ -172,7 +172,8 @@ and says which file holds each § number used here.
     takes the cart's row before any line (`Cart.lock_row`), as the merge does,
     so it comes before the whole merge or after it: adding a line, changing
     its quantity, setting the whole list and emptying the cart through
-    `CartService.lock_cart`, removing a line through `CartLines.remove`, and a delete of carts (the
+    `CartService.lock_cart`, removing a line through `CartLines.remove`, staff's
+    writes of lines through `Cart.lock_carts_of`, and a delete of carts (the
     sweeps' too) through `Cart.delete` and `CartQuerySet.delete`, which judges
     its filters again once it holds the rows. When a merge deleted the cart
     meanwhile, an add, a change, a whole list or an emptying goes on with the account's cart

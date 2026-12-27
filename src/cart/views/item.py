@@ -100,7 +100,7 @@ serializers_config: SerializersConfig = {
             "keeps its line (its id and the price it was added at) and gets "
             "the list's quantity, and an empty list empties the cart. Answers "
             "the cart, as ``GET /cart`` does. When any line is refused, "
-            "nothing is written and the 400 names every refused line: "
+            "no line is written and the 400 names every refused line: "
             "``fields.items`` holds, under the line's place in the list "
             "(from ``0``), its ``product`` or its ``quantity`` with the code "
             "an add or a change of quantity has: ``product_unavailable``, "
@@ -384,18 +384,19 @@ class CartItemViewSet(BaseModelViewSet):
                 ],
                 touch=first_touch(request, data),
             )
-            response_serializer = self.get_response_serializer()(
-                CartService.load_for_detail(cart),
-                context=self.get_serializer_context(),
-            )
-            return Response(response_serializer.data)
+        # The locks are gone: other shoppers' checkouts of these products do
+        # not wait for the answer to be drawn.
+        response_serializer = self.get_response_serializer()(
+            CartService.load_for_detail(cart),
+            context=self.get_serializer_context(),
+        )
+        return Response(response_serializer.data)
 
     def update(self, request, *args, **kwargs):
         return super().update(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
-        assert self.cart_service.cart is not None
-        if not CartLines(self.cart_service.cart).remove(instance):
+        if not CartLines.remove(CartItem.objects.filter(pk=instance.pk)):
             raise Http404(str(_("No CartItem matches the given query.")))
 
     def destroy(self, request, *args, **kwargs):

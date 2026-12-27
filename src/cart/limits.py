@@ -48,14 +48,16 @@ def require_list(line_count: int) -> None:
         raise CartLineLimit
 
 
-def quantity_refusal(quantity: int) -> ErrorDetail | None:
-    """Why no line may ask for *quantity* units, whatever the stock."""
+def quantity_refusal(quantity: int, *, held: int = 0) -> ErrorDetail | None:
+    """Why a line that has *held* units may not ask for *quantity*, whatever
+    the stock. It can have more than one write may ask for (two adds, a
+    merge), and to keep or lower them asks for none."""
     if quantity <= 0:
         return ErrorDetail(
             _("Quantity must be greater than zero."),
             code="quantity_not_positive",
         )
-    if quantity > settings.CART_MAX_LINE_QUANTITY:
+    if quantity > max(held, settings.CART_MAX_LINE_QUANTITY):
         return ErrorDetail(
             _("Quantity cannot exceed %(limit)s.")
             % {"limit": settings.CART_MAX_LINE_QUANTITY},

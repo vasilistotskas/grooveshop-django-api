@@ -9,11 +9,13 @@ left the cart half changed.
 from __future__ import annotations
 
 import uuid
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
 from django.conf import settings as django_settings
 from django.db import connection
+from django.db.models.signals import post_save, pre_save
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -26,7 +28,7 @@ from rest_framework.test import APIClient
 from cart.agent_token import mint_cart_token
 from cart.lines import CartLines, WantedLine
 from cart.models import Cart, CartAttribution, CartItem, CheckoutVisit
-from cart.services import CartAttributionService
+from cart.services import CartAttributionService, CartService
 from cart.throttles import CartMutationAnonThrottle, CartMutationThrottle
 from order.checkout.attribution import ClassifiedAttribution
 from order.enum.attribution import OrderSourceType
@@ -36,8 +38,15 @@ from product.factories import ProductFactory
 from product.models.product import Product
 from promotion.factories import PromotionCodeFactory
 from promotion.models import CartPromotionCode
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.concurrency import Worker, in_thread
 from tests.utils.guest_checkout import STOCK, GuestCheckout
+from tests.utils.staff import (
+    bind_store_tenant,
+    store_staff,
+    store_tenant,
+    unbind_store_tenant,
+)
 from user.factories.account import UserAccountFactory
 
 pytestmark = [pytest.mark.django_db, pytest.mark.assert_english]
@@ -245,11 +254,15 @@ class TestTheWholeList:
             for model in (CartPromotionCode, CheckoutVisit, StockReservation)
         ] == kept
 
-    def test_it_reads_as_often_for_many_lines_as_for_few(self):
-        """Each new line is one insert, and nothing else is per line."""
+    @pytest.mark.parametrize("held", [0, 1])
+    def test_it_asks_the_database_as_often_for_many_lines_as_for_few(
+        self, held
+    ):
+        """New lines are one insert, and raised ones are one update."""
 
         def queries(count: int) -> int:
-            cart, products = _cart(), _products(count)
+            products = _products(count)
+            cart = _cart(*((product, held) for product in products if held))
             for product in products[::2]:
                 StockReservations.reserve_stock(
                     product.pk, 1, session_id="another"
@@ -257,12 +270,25 @@ class TestTheWholeList:
             touch = ClassifiedAttribution(source_type=OrderSourceType.DIRECT)
             with CaptureQueriesContext(connection) as captured:
                 CartLines(cart).replace(
-                    [WantedLine(product.pk, 1) for product in products],
+                    [WantedLine(product.pk, held + 1) for product in products],
                     touch=touch,
                 )
+            assert set(_units(cart).values()) == {held + 1}
             return len(captured)
 
-        assert queries(12) - queries(2) == 10
+        assert queries(12) == queries(2)
+
+    def test_a_changed_line_says_when(self):
+        """``updated_at`` is set by hand: a bulk write sets none."""
+        changed, kept = _products(2)
+        cart = _cart((changed, 1), (kept, 1))
+        long_ago = timezone.now() - timedelta(days=3)
+        cart.items.update(updated_at=long_ago)
+
+        _set(_guest(cart), _line(changed, 2), _line(kept, 1))
+
+        assert cart.items.get(product=kept).updated_at == long_ago
+        assert cart.items.get(product=changed).updated_at > long_ago
 
 
 class TestOneRefusalRefusesTheList:
@@ -462,6 +488,38 @@ class TestALineTheCartHoldsAlready:
         assert response.status_code == status.HTTP_200_OK, response.json()
         assert _units(cart) == {product.pk: quantity, other.pk: 1}
 
+    @pytest.mark.parametrize("quantity", [1998, 1500])
+    def test_nor_for_having_more_than_one_write_may_ask(self, quantity):
+        """Two adds of the most one may ask for make such a line."""
+        product, other = _product(stock=5000), _product()
+        cart = _cart((product, 1998))
+
+        response = _set(_guest(cart), _line(product, quantity), _line(other))
+
+        assert response.status_code == status.HTTP_200_OK, response.json()
+        assert _units(cart) == {product.pk: quantity, other.pk: 1}
+
+    def test_raised_above_what_one_write_may_ask_it_is_refused(self):
+        product = _product(stock=5000)
+        cart = _cart((product, 1998))
+
+        response = _set(_guest(cart), _line(product, 1999))
+
+        assert response.json()["code"] == "quantity_too_large"
+        assert _units(cart) == {product.pk: 1998}
+
+    def test_raised_it_is_refused_when_the_product_is_not_sold(self):
+        product = _product()
+        cart = _cart((product, 1))
+        Product.objects.filter(pk=product.pk).update(active=False)
+
+        response = _set(_guest(cart), _line(product, 2))
+
+        assert response.status_code == status.HTTP_400_BAD_REQUEST
+        [why] = response.json()["fields"]["items"]["0"]["product"]
+        assert why["code"] == "product_unavailable"
+        assert _units(cart) == {product.pk: 1}
+
     def test_raised_it_is_judged_by_its_whole_quantity(self):
         product = _product(stock=4)
         cart = _cart((product, 3))
@@ -547,6 +605,25 @@ class TestWhoseCart:
         assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert _rows(cart) == before
         assert Cart.objects.count() == 1
+
+    def test_a_member_of_the_stores_staff_is_a_visitor(self):
+        """Signed in with the browser's session, as in the admin: the list
+        goes to a visitor's cart, for they own no rows on the store."""
+        tenant = store_tenant("staff_list")
+        staff = store_staff(tenant)
+        client = APIClient(headers={"Accept-Language": "en"})
+        client.force_login(staff, backend=PLATFORM_STAFF_BACKEND_PATH)
+        product = _product()
+        previous = bind_store_tenant(tenant)
+        try:
+            response = _set(client, _line(product, 2))
+        finally:
+            unbind_store_tenant(previous)
+
+        assert response.status_code == status.HTTP_200_OK, response.json()
+        cart = Cart.objects.get(uuid=response.json()["uuid"])
+        assert cart.user is None
+        assert _units(cart) == {product.pk: 2}
 
     @pytest.mark.parametrize("signed_in", [True, False])
     def test_a_customers_cart_is_not_a_strangers_by_its_id(self, signed_in):
@@ -677,9 +754,65 @@ def test_two_lists_at_once_never_mix(monkeypatch):
 
     assert not failures, failures
     assert answer.status_code == status.HTTP_200_OK
-    assert [line["product"]["id"] for line in answer.json()["items"]] == [
-        first.pk
-    ]
+    # Drawn once the second may write: one whole list, whichever it is.
+    assert [line["product"]["id"] for line in answer.json()["items"]] in (
+        [first.pk],
+        [second.pk],
+    )
     assert waited == [True]
     assert [answer.status_code for answer in answers] == [status.HTTP_200_OK]
     assert _units(cart) == {second.pk: 2}
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_answer_is_drawn_when_the_locks_are_gone(monkeypatch):
+    """Drawing a long cart takes longer than writing it, and the products of
+    its new lines are locked against every other shopper's checkout."""
+    held: list[bool] = []
+    load = CartService.load_for_detail
+
+    def watched(cart):
+        held.append(connection.in_atomic_block)
+        return load(cart)
+
+    monkeypatch.setattr(CartService, "load_for_detail", staticmethod(watched))
+
+    response = _set(_guest(_cart()), _line(_product()))
+
+    assert response.status_code == status.HTTP_200_OK
+    assert held == [False]
+
+
+def test_a_cart_gone_before_its_answer_is_drawn_is_not_found(monkeypatch):
+    """A merge or a paid order can take it once the locks are gone."""
+    cart = _cart()
+    load = CartService.load_for_detail
+
+    def taken_first(cart):
+        Cart.objects.filter(pk=cart.pk).delete()
+        return load(cart)
+
+    monkeypatch.setattr(
+        CartService, "load_for_detail", staticmethod(taken_first)
+    )
+
+    response = _set(_guest(cart), _line(_product()))
+
+    assert response.status_code == status.HTTP_404_NOT_FOUND
+    assert response.json()["code"] == "cart_not_found"
+
+
+@pytest.mark.parametrize("signal", [pre_save, post_save], ids=["pre", "post"])
+def test_nothing_listens_for_a_cart_line(signal):
+    """A whole list is written in bulk, which sends no signals. A receiver of
+    a line's save would miss it: write the lines another way before adding
+    one."""
+
+    def receivers(sender: type) -> set[object]:
+        return {
+            receiver
+            for kind in signal._live_receivers(sender)
+            for receiver in kind
+        }
+
+    assert receivers(CartItem) == receivers(object)

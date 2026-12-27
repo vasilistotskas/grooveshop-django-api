@@ -142,7 +142,7 @@ to a cart that already held products.
 ## A cart's whole list
 
 `PUT /cart/item` takes `{"items": [{"product": 12, "quantity": 2}, ...]}` and
-makes it the cart's lines, or changes nothing and answers 400. One answer names
+makes it the cart's lines, or changes no line and answers 400. One answer names
 every refused line, under its place in the list, counted from `0`:
 
 ```json
@@ -160,17 +160,23 @@ every refused line, under its place in the list, counted from `0`:
 | Under | Code | The line |
 |---|---|---|
 | `product` | `does_not_exist` | names no product |
-| `product` | `product_unavailable` | adds a product the store does not sell now |
+| `product` | `product_unavailable` | asks for units of a product the store does not sell now |
 | `product` | `duplicate_product` | names a product an earlier line named |
-| `quantity` | `quantity_not_positive`, `quantity_too_large` | asks for none, or more than `CART_MAX_LINE_QUANTITY` |
+| `quantity` | `quantity_not_positive` | asks for none: a list removes a product by leaving it out |
+| `quantity` | `quantity_too_large` | asks for more than `CART_MAX_LINE_QUANTITY` |
 | `quantity` | `insufficient_stock` | asks for units the shopper cannot have |
 
 They are the codes a single add or change is refused with, from the same rules
 (`CartLines`, `src/cart/lines.py`). A line that keeps or lowers what the cart
-already holds is never refused for its product or its stock. A line of the
-wrong shape (no `product`, a quantity that is no number) is refused before
-these are asked, in the same place and with DRF's own code (`required`,
-`invalid`).
+already holds is never refused for its product, its stock or its size: two adds
+can make a line longer than one write may ask for. A line of the wrong shape is
+refused before these are asked, in the same place and with DRF's own code: no
+`product` (`required`), a quantity that is no number (`invalid`), an id no
+product can have (`min_value`, `max_value`).
+
+A refusal undoes what the list did, and not what every request of a shopper
+does first: the cart's last activity is noted, and a signed-in shopper's
+request that names a guest cart has joined it to theirs.
 
 ## Responses a view builds itself
 

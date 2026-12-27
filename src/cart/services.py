@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.http import HttpRequest
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from rest_framework.exceptions import NotFound
 from rest_framework.request import Request
 
 from b2b.services import B2BPricingService
@@ -656,8 +657,14 @@ class CartService:
         SAME row, or it would silently fall back to retail prices, the
         preview != charge desync the binding design prevents. Same
         request, same user, same row: the context is reused as-is.
+
+        A caller that no longer holds the cart's lock can find it gone, merged
+        or bought meanwhile: refused, as a write to such a cart is.
         """
-        reloaded = Cart.objects.for_detail().get(pk=cart.pk)
+        try:
+            reloaded = Cart.objects.for_detail().get(pk=cart.pk)
+        except Cart.DoesNotExist:
+            raise NotFound(_("Cart not found"), code="cart_not_found") from None
         context = getattr(cart, "_b2b_pricing", None)
         if context is not None:
             reloaded._b2b_pricing = context

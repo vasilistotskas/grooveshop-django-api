@@ -329,8 +329,9 @@ and the withdrawal admin both run are `return_refund.py`.
 ### `cart/`
 
 `Cart`, `CartItem`, `CartAttribution` and `CheckoutVisit` (`src/cart/models/`),
-`src/cart/services.py`, the one writer of a cart's lines and its rules
-(`src/cart/lines.py`), the guest and customer cart API under
+`src/cart/services.py`, what `cart/item` writes a cart's lines with and its
+rules (`src/cart/lines.py`; the merge, "order again", a paid order and staff
+write lines by rules of their own), the guest and customer cart API under
 `src/cart/views/`, the agent's cart token (`src/cart/agent_token.py`) and
 the guest-cart cleanup tasks (`src/cart/tasks.py`). Who is reminded of a
 checkout they left, and when, is `src/cart/checkout_reminder.py`; the email that

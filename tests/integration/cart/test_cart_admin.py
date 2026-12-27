@@ -701,3 +701,52 @@ class TestALineIsSavedInTheOrderOfTheOtherWriters:
             {first.pk, second.pk} if moved else {second.pk}
         )
         assert 'FROM "cart_cartitem"' in locks[1]
+
+    @pytest.mark.parametrize(
+        ("page", "post", "units"),
+        [
+            ("delete", {"post": "yes"}, None),
+            ("changelist", {"action": "delete_selected", "post": "yes"}, None),
+            ("changelist", {"action": "remove_from_cart"}, None),
+            ("changelist", {"action": "increase_quantity"}, 4),
+            ("changelist", {"action": "decrease_quantity"}, 2),
+        ],
+        ids=lambda value: (
+            value.get("action", "") if isinstance(value, dict) else None
+        ),
+    )
+    def test_its_cart_is_locked_before_staff_write_it(self, page, post, units):
+        line = CartItemFactory(
+            cart=CartFactory(user=UserAccountFactory(), num_cart_items=0),
+            product=ProductFactory(),
+            quantity=3,
+        )
+        client = Client()
+        client.force_login(
+            UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+        )
+        address = reverse(
+            f"admin:cart_cartitem_{page}",
+            args=[line.pk] if page == "delete" else [],
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = client.post(
+                address, {**post, "_selected_action": [line.pk]}
+            )
+
+        assert response.status_code == 302
+        left = CartItem.objects.filter(pk=line.pk).values_list(
+            "quantity", flat=True
+        )
+        assert list(left) == ([] if units is None else [units])
+        taken = [
+            sql
+            for sql in (query["sql"] for query in queries)
+            if " FOR UPDATE" in sql
+            or sql.startswith(
+                ('UPDATE "cart_cartitem"', 'DELETE FROM "cart_cartitem"')
+            )
+        ]
+        assert len(taken) == 2, taken
+        assert f'"cart_cart"."id" IN ({line.cart_id})' in taken[0], taken

@@ -119,7 +119,7 @@ def test_a_removal_waits_for_the_merge_that_counted_the_line(
             "checkout_fingerprint": {"lines": {str(product.pk): 1}},
         },
     )
-    removed: list[bool] = []
+    removed: list[int] = []
     failures: list[BaseException] = []
     removals = []
     judged = CartService.orders_awaiting_on
@@ -128,7 +128,7 @@ def test_a_removal_waits_for_the_merge_that_counted_the_line(
         removals.append(
             in_thread(
                 lambda: removed.append(
-                    CartLines(guest_cart).remove(guest_line)
+                    CartLines.remove(CartItem.objects.filter(pk=guest_line.pk))
                 ),
                 failures,
             )
@@ -145,5 +145,5 @@ def test_a_removal_waits_for_the_merge_that_counted_the_line(
     removals[0].finish(timeout=30)
 
     assert not failures, failures
-    assert removed == [False]
+    assert removed == [0]
     assert CartItem.objects.get(product=product).quantity == 3

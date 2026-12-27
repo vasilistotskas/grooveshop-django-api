@@ -244,7 +244,7 @@ REVIEW_REQUEST_CATCH_UP_DAYS = int(getenv("REVIEW_REQUEST_CATCH_UP_DAYS", "3"))
 
 # Distinct products, across all stores. Quantities are checked separately.
 CART_MAX_LINES = 100
-# The units one add or change may ask of one product.
+# The units one write may ask of one product: an add, a line raised to more.
 CART_MAX_LINE_QUANTITY = 999
 
 # The checkout reminders (``order.tasks.send_checkout_abandonment_emails``)

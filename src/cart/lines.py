@@ -1,21 +1,28 @@
-"""The one place a shopper's request writes a cart's lines, and the rules it
-writes them by: an add, a change of quantity, a removal and a whole new list
+"""What ``cart/item`` writes a cart's lines with, and the rules it writes them
+by: an add, a change of quantity, a removal and a whole new list
 (``cart.views.item``).
 
 Each write checks before it writes and refuses with a DRF ``ValidationError``,
-so no caller can write a line it did not check. The two other writers have
-rules of their own: a merge and "order again" put in what fits instead of
-refusing (``CartService.merge_carts``, ``order.lifecycle.reorder``).
+so no caller can write a line it did not check. The other writers have rules
+of their own. A merge and "order again" put in what fits instead of refusing
+(``CartService.merge_carts``, ``order.lifecycle.reorder``), a paid order takes
+its units out (``Cart.take_lines``), and staff set what they are asked to
+(``cart.admin``); staff remove a line with :meth:`CartLines.remove` too.
+
+A whole list is written with one insert and one update for all its lines,
+which send no signals. Nothing listens for a line's
+(``test_nothing_listens_for_a_cart_line``) and none has a history.
 """
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterable, Mapping, Sequence
+from collections.abc import Collection, Mapping, Sequence
 from typing import NamedTuple
 from uuid import UUID
 
 from django.db import transaction
-from django.db.models import F
+from django.db.models import F, QuerySet
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from rest_framework import serializers
 from rest_framework.exceptions import ErrorDetail
@@ -73,7 +80,7 @@ class CartLines:
     """Writes the lines of *cart*.
 
     The caller holds the cart's row lock through the write
-    (``CartService.lock_cart``); :meth:`remove` takes it itself.
+    (``CartService.lock_cart``); :meth:`remove` takes its lines' carts itself.
     """
 
     def __init__(self, cart: Cart) -> None:
@@ -137,8 +144,10 @@ class CartLines:
     ) -> CartItem:
         """Set the units of *line*, one of this cart's."""
         # Keeping or lowering a quantity asks for no unit the line did not
-        # already have, so it is never refused for stock.
+        # already have, so it is never refused for its product or its stock.
         if quantity > line.quantity:
+            if why := _unavailable(line.product):
+                raise _refuse(why)
             self._require_stock(line.product, quantity)
         line.quantity = quantity
         # A quantity bump that came from a strip carries its impression
@@ -149,21 +158,21 @@ class CartLines:
         line.save()
         return line
 
-    def remove(self, line: CartItem) -> bool:
-        """Remove *line*, read from this cart, under the cart's row lock.
-        Returns whether it was there to remove.
+    @staticmethod
+    def remove(lines: QuerySet[CartItem]) -> int:
+        """Remove *lines*, whichever carts hold them, under those carts' row
+        locks. Returns how many were there to remove.
 
-        A merge (``CartService.merge_carts``) reads this cart's lines more
-        than once and holds the same lock, so a removal comes before all of
-        it or after. After it, a line that moved keeps its row and is
-        removed from the joined cart; one added to a line the joined cart
-        already had is gone, its units part of that line: ``False``, for the
-        caller to say so rather than report a product removed that is still
-        there.
+        A merge (``CartService.merge_carts``) reads its carts' lines more than
+        once and holds the same locks, so a removal comes before all of it or
+        after. After it, a line that moved keeps its row and is removed from
+        the joined cart; one added to a line the joined cart already had is
+        gone, its units part of that line, and is not counted: the caller says
+        so rather than report a product removed that is still there.
         """
         with transaction.atomic():
-            self.cart.lock_row()
-            return bool(self._delete([line.pk]))
+            Cart.lock_carts_of(lines)
+            return CartLines._delete(lines)
 
     def replace(
         self, wanted: Sequence[WantedLine], *, touch: ClassifiedAttribution
@@ -209,33 +218,44 @@ class CartLines:
         if quantities:
             CartAttributionService.capture(self.cart, touch)
         self._delete(
-            line.pk
-            for line in held.values()
-            if line.product_id not in quantities
+            CartItem.objects.filter(
+                pk__in=[
+                    line.pk
+                    for line in held.values()
+                    if line.product_id not in quantities
+                ]
+            )
         )
+        now = timezone.now()
+        changed = []
         for product_id, line in held.items():
             if quantities.get(product_id, line.quantity) != line.quantity:
                 line.quantity = quantities[product_id]
-                line.save(update_fields=["quantity", "updated_at"])
-        # In product order: each insert takes a lock on its product's row for
-        # its foreign key, and a checkout locks the same rows in that order.
+                # ``bulk_update`` writes what it is given: no ``auto_now``.
+                line.updated_at = now
+                changed.append(line)
+        CartItem.objects.bulk_update(changed, ["quantity", "updated_at"])
+        # In product order: the foreign keys lock their products' rows in the
+        # order of the lines, and a checkout locks the same rows in that order.
         added = [
             products[product_id]
             for product_id in sorted(quantities.keys() - held.keys())
         ]
         prices = self.cart.unit_prices_of(added)
-        for product in added:
-            CartItem.objects.create(
+        CartItem.objects.bulk_create(
+            CartItem(
                 cart=self.cart,
                 product=product,
                 quantity=quantities[product.pk],
                 price_at_add=prices[product.pk],
             )
+            for product in added
+        )
 
     @staticmethod
-    def _delete(pks: Iterable[int]) -> int:
-        deleted, _per_model = CartItem.objects.filter(pk__in=list(pks)).delete()
-        return deleted
+    def _delete(lines: QuerySet[CartItem]) -> int:
+        _all, per_model = lines.delete()
+        return per_model.get(CartItem._meta.label, 0)
 
     def _refusals(
         self,
@@ -261,13 +281,15 @@ class CartLines:
                         )
                     ]
                 }
-            elif why := quantity_refusal(quantity):
+            elif why := quantity_refusal(
+                quantity, held=line.quantity if line else 0
+            ):
                 refused[place] = {"quantity": [why]}
             elif line is not None and quantity <= line.quantity:
                 pass  # Kept or lowered: no unit it did not already have.
             elif product is None:
                 refused[place] = {"product": [_unknown_product(product_id)]}
-            elif line is None and (why := _unavailable(product)):
+            elif why := _unavailable(product):
                 refused[place] = {"product": [why]}
             else:
                 asking[place] = (product, quantity)

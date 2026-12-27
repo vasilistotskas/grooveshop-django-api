@@ -551,6 +551,51 @@ class TestAKilledWorker:
         assert email.notes() == 1
 
 
+class TestAnotherDocument:
+    """The sale was put back while the email of its first receipt was on its
+    way, so the email is about the new one (``OrderMark.start_over``)."""
+
+    @pytest.fixture
+    def receipt(self, db) -> Email:
+        email = _receipt()
+        mail.outbox.clear()
+        OrderHistory.objects.filter(order=email.order).delete()
+        return email
+
+    @staticmethod
+    def _starts_over_before(email: Email, step: str):
+        def start_over() -> None:
+            with transaction.atomic():
+                order = Order.objects.select_for_update().get(pk=email.order.pk)
+                email.mark.start_over(order)
+
+        return TestTheOrderChangesMeanwhile._before(step, start_over)
+
+    def test_the_one_before_does_not_settle_it(self, receipt):
+        with self._starts_over_before(receipt, "_mark_sent"):
+            assert receipt.run() is True
+        assert receipt.state() is None
+        assert receipt.notes() == 1
+
+        assert receipt.run(OTHER) is True
+
+        assert _sent_to() == [ADDRESS, ADDRESS]
+        assert receipt.state() is SENT
+        assert receipt.notes() == 2
+
+    def test_nor_when_the_store_had_turned_the_email_off(self, receipt):
+        switch_store_settings(MYDATA_ENABLED=False)
+        with self._starts_over_before(receipt, "_mark_turned_off"):
+            receipt.run()
+        assert _sent_to() == []
+        assert receipt.state() is None
+
+        switch_store_settings(MYDATA_ENABLED=True)
+        assert receipt.run(OTHER) is True
+
+        assert _sent_to() == [ADDRESS]
+
+
 class TestAnotherTask:
     def test_while_one_is_sending_the_other_stands_down(self, email):
         email.set_state(OTHER)

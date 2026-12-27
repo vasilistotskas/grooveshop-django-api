@@ -118,6 +118,11 @@ class EmailMark(ABC):
         """Whether the email was ``SENT`` before the task that has it now."""
         return bool((order.metadata or {}).get(self.sent_before_key))
 
+    def round(self, order: Order) -> int:
+        """How many times the email started over, about another document
+        (:meth:`OrderMark.start_over`)."""
+        return 0
+
     def hand_to(self, order: Order, task_id: str) -> None:
         """Give the email to the task staff queue for it, and keep whether it
         was sent already."""
@@ -180,6 +185,7 @@ class OrderMark(EmailMark):
         super().__init__(Order.objects.filter(**lookup), name=key)
         self.key = key
         self.time_key = f"{key}_at"
+        self.round_key = f"{key}_round"
 
     @override
     def read(self, order: Order) -> MarkState:
@@ -201,10 +207,18 @@ class OrderMark(EmailMark):
     def taken_at(self, order: Order) -> datetime:
         return datetime.fromisoformat((order.metadata or {})[self.time_key])
 
+    @override
+    def round(self, order: Order) -> int:
+        return (order.metadata or {}).get(self.round_key, 0)
+
     def start_over(self, order: Order) -> None:
         """The email is about another document from now on, which nobody was
-        sent. *order* is locked by the caller."""
-        (order.metadata or {}).pop(self.sent_before_key, None)
+        sent. A task still sending the one before it no longer has the mark
+        (:meth:`EmailClaim.settle`). *order* is locked by the caller."""
+        metadata = dict(order.metadata or {})
+        metadata.pop(self.sent_before_key, None)
+        metadata[self.round_key] = self.round(order) + 1
+        order.metadata = metadata
         self.write(order, None)
 
 
@@ -330,6 +344,8 @@ class EmailClaim:
         # A task called as a function has no id, and no other copy.
         self.task_id: str = task.request.id or str(uuid.uuid4())
         self.sent = False
+        #: The round of the mark this try took (:meth:`EmailMark.round`).
+        self.round = 0
         #: What the pipeline answered, once it did (:meth:`settle`).
         self.delivery: email_send.Delivery | None = None
         #: The order's address as this try took the email.
@@ -362,6 +378,7 @@ class EmailClaim:
             # On every try: the time of the last one says whether the task is
             # still there (:meth:`EmailMark.is_abandoned`).
             self.mark.write(order, self.task_id)
+            self.round = self.mark.round(order)
             self.address = order.email
         return order
 
@@ -508,16 +525,25 @@ class EmailClaim:
     def _mark_sent(self, said: Callable[[str], str]) -> bool:
         with transaction.atomic():
             order = self._locked().first()
-            if order is None or self.mark.read(order) is SENT:
+            if order is None:
                 return False
-            self.mark.write(order, SENT)
+            # Of a mark that started over only the history is this task's: it
+            # told of the document before.
+            if self.mark.round(order) == self.round:
+                if self.mark.read(order) is SENT:
+                    return False
+                self.mark.write(order, SENT)
             self._log(order, said, status=Status.SENT)
         return True
 
     def _mark_turned_off(self, unsent: str | None) -> None:
         with transaction.atomic():
             order = self._locked().first()
-            if order is not None and self.mark.read(order) is not SENT:
+            if (
+                order is not None
+                and self.mark.round(order) == self.round
+                and self.mark.read(order) is not SENT
+            ):
                 self.mark.write(order, SENT)
                 self._log_unsent(order, unsent)
 

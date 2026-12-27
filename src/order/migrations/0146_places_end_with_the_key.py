@@ -6,7 +6,7 @@ from django.db import migrations
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('order', '0144_refund_notification_sending_task'),
+        ('order', '0145_collections_named_by_their_parcel'),
     ]
 
     operations = [

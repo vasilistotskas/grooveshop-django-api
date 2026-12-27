@@ -15,7 +15,10 @@ may), `receipt_render.py` (the PDF), `src/order/accounting/movement.py`,
 **retail** documents only, over the ERP `SendInvoices` channel, with the
 tenant's own credentials (`tenant.credentials.mydata_credentials()`):
 
-- **11.1 retail receipt** (ΕΛΠ art. 12(1)): the order's `Invoice` row.
+- **11.1 retail receipt** (ΕΛΠ art. 12(1)): the order's `Invoice` row in force
+  (`Order.invoice`, `InvoiceQuerySet.in_force`). An order whose sale was put back
+  after its receipt had been credited or canceled keeps that one too, with
+  `superseded_at` ([kept goods](kept-goods.md)).
 - **11.4 retail credit document** (art. 12(4)): a `RetailCredit` row. AADE
   forbids `correlatedInvoices` on 11.4 (error 205, confirmed against the dev
   API on 2026-10-12), so the payload names no receipt and

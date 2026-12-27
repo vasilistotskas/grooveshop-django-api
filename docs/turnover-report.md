@@ -129,8 +129,13 @@ Money that went back, in the month it went back:
 | `PaymentTransaction` kind `CHARGEBACK` with a `ChargebackDecision` `goods_returned` | `decided_at` | + |
 | A shipped order that closed unpaid (`closed_unpaid_at`), whole | `closed_unpaid_at` | + |
 | Of that, the `REFUND_CREDIT` rows and the lost disputes decided as goods returned, from before it closed | `closed_unpaid_at` | - |
+| The sale of such an order put back, because its customer had kept the goods (`docs/order/kept-goods.md`), whole | `sale_restored_at` | - |
+| Of that, everything that had gone back until then | `sale_restored_at` | + |
 
-The first four count for an order that closed unpaid only up to that moment.
+The first four count for an order that closed unpaid only up to that moment, and
+again from the moment its sale was put back. An order canceled before it left
+had no sale to reverse: once put back it counts as shipped from then
+(`Order.shipped_at`), so its sale comes in there and the close takes nothing off.
 
 These are the facts the myDATA credit documents are created from
 (`order.accounting.credit_documents.create_pending_credits`). A chargeback is a return only
@@ -226,6 +231,10 @@ document works the other way round: it lowers a total.
   February's `NOT_LEFT` and in March's `EARLIER_RECEIPT`: it is a difference in
   both, and over the whole range the two cancel out. Of a month the range cuts,
   only the days inside it are compared, although a list's name says "month".
+- **A sale put back** (`Order.sale_restored_at`): the receipt issued since is
+  compared with that moment, not with the day the parcel left, and so is a
+  credit document for what went back before it. The parcel itself is compared with
+  the receipt it left on, also when another took its place.
 - **The dates** are `Invoice.issue_date` and `RetailCredit.issue_date` (already
   dates), the local day of `Order.shipped_at`, and for a credit document the
   moment this report counts its return: the refund's `created_at`, the gift

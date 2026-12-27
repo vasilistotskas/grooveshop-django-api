@@ -1,0 +1,11 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/refunds-and-disputes
+el:
+  title: "Ο πελάτης κράτησε τα προϊόντα"
+  body: "Αν μια παραγγελία έκλεισε απλήρωτη και η αντικαταβολή της ήρθε αργότερα επειδή ο πελάτης κράτησε τα προϊόντα, πατήστε «Ο πελάτης κράτησε τα προϊόντα» στη σελίδα της. Η παραγγελία γίνεται πληρωμένη και η πώληση παίρνει νέα απόδειξη."
+en:
+  title: "The customer kept the goods"
+  body: "If an order closed unpaid and its cash on delivery came later because the customer kept the goods, press “The customer kept the goods” on its page. The order becomes paid and the sale gets a new receipt."

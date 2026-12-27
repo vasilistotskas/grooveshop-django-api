@@ -3,6 +3,42 @@
 
 
 
+## v3.381.0 (2026-12-27)
+
+### Bug fixes
+
+* fix(ci): the contract check reads GitHub's API, not its overloaded file host (#1497)
+
+Closes #1496.
+
+The API contract check and the deploy gate read every document from `raw.githubusercontent.com`, which answered `503 Backend.max_conn reached` for minutes at a time on 27 December and stopped green pull requests.
+
+- **The documents come from GitHub's Contents API**, with the run's token in Actions (1,000 reads an hour for this repository). The deploy gate in the cluster has none and reads anonymously: 60 an hour for one address, and one run reads about six. A 4xx is an answer and is not asked again; 5xx and silence are, after the pauses there were. The raw host is gone from the script.
+- **A gateway release from before its contract** is told by the contract itself, asked first; its levels file is no longer asked for four times when the host is down.
+- **The replay test needs no network**: the four released schemas it compares are in `api-contract/tests/releases/` (150 kB each, compressed), served by the same small server the fetching test uses.
+
+A 404 stays "the release has none", and no answer stays "no verdict".
+
+Checked here with Docker: `fetching.sh` (11 cases, 5 of them new), `replay.sh` (5), `compare.sh` (14).
+
+What's new: none ([`c10fb6e`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c10fb6ede061715cee5074e8f36a381e4a6a81d7))
+
+### Features
+
+* feat(builder): the checkout and the order confirmation can be saved as templates (#1498)
+
+Part of vasilistotskas/grooveshop-storefront-ui-node-nuxt#813.
+
+The checkout and the order confirmation can be saved as templates of the page builder: `template:checkout` (anchor `checkout_main`) and `template:checkout-success` (anchor `order_confirmation`).
+
+Django refuses a page it does not find in its copy of the storefront's block lists, so the copies follow storefront #978 (bc68d81605), by `.github/scripts/sync_upstream_sources.py`: the two anchors, the two pages, and the blocks each of them takes. The two addresses are reserved with them; no store has a page of its own there (asked in production and on staging with `builder_page_keys_taken`).
+
+Order of release: this one first, then the storefront of #978. Until then nothing draws the two templates, and the pages are the ones of today.
+
+The tests that name every page with an anchor, and every template no link can name, name the two.
+
+What's new: in grooveshop-storefront-ui-node-nuxt#978 ([`ce4ed27`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ce4ed274a588524023e065b517b23704ffaedf11))
+
 ## v3.380.2 (2026-12-27)
 
 ### Bug fixes

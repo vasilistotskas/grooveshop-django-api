@@ -28,6 +28,20 @@ brought back as ever. The refusal names each document that stops it
 `publish_version`, and so can these, to a version that holds only blocks the
 storefront has.
 
+**The order in which a block is retired:**
+
+1. No draft, published page, waiting publish or share link of any store holds
+   it.
+2. This service's release whose pinned block lists lack it is live **before**
+   the storefront without it. The pinned lists say which stored copies are asked
+   about, so that a rollback needs no storefront while nothing is suspected; a
+   storefront ahead of them would let an old version with the block be released.
+3. Nobody publishes while that storefront rolls out: until it serves, the older
+   one still offers the block, and for `BUILDER_CATALOGUE_REVALIDATE_SECONDS`
+   after that a process may still judge by its answer.
+4. Then look again as in step 1. A page that holds the block after all shows
+   nothing in its place, and is mended by publishing a version without it.
+
 **What the person reviewed is what goes out** (#856). `publish`,
 `schedule_publish` and `preview_links.create` take `revisions`, each named
 document's `draftRevision` as its person reviewed it, and check it under the

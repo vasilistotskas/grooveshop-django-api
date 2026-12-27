@@ -358,21 +358,7 @@ storefront's own answer (`services/review.py: stored_issues`).
 Where such a version also holds a block with a newer version,
 `persist_block_upgrades` leaves it as it is and says so, unless a release holds
 it or a publish waits for it; one with nothing to upgrade it passes over, like
-any other.
-
-**The order in which a block is retired:**
-
-1. No draft, published page, waiting publish or share link of any store holds
-   it.
-2. This service's release whose pinned block lists lack it is live **before**
-   the storefront without it. The pinned lists say which stored copies are asked
-   about, so that a rollback needs no storefront while nothing is suspected; a
-   storefront ahead of them would let an old version with the block be released.
-3. Nobody publishes while that storefront rolls out: until it serves, the older
-   one still offers the block, and for `BUILDER_CATALOGUE_REVALIDATE_SECONDS`
-   after that a process may still judge by its answer.
-4. Then look again as in step 1. A page that holds the block after all shows
-   nothing in its place, and is mended by publishing a version without it.
+any other. The order in which a block is retired: [publishing](publishing.md).
 
 A draft nobody opened since its block moved, or since its page got an anchor,
 would therefore be refused at publish, and a release written before a block took data settings records no

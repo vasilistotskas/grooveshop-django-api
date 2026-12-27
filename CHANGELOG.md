@@ -3,6 +3,14 @@
 
 
 
+## v3.379.1 (2026-12-27)
+
+### Bug fixes
+
+* fix(admin): an order page left open while its courier changed can be saved (#1477)
+
+An order's page left open while its courier or its myDATA receipt changed can be saved. The admin compares the sections a page was opened with to those it has now, once for every page: one that appeared is not asked for, one that went is no reason to refuse unless something was typed in it, and then the message says what. Closes #1438. ([`e1f8d34`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e1f8d3461836a5a690a133b5127e62b9fbc1eb7b))
+
 ## v3.379.0 (2026-12-27)
 
 ### Features

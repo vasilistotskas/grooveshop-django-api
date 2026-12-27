@@ -15,7 +15,8 @@ register = template.Library()
 @register.simple_tag(takes_context=True)
 def shown_by_the_page(context: template.Context) -> list[tuple[str, str]]:
     """The hidden boxes of the page: their names and values. None where the
-    page only shows its row and saves nothing."""
+    page only shows its row and saves nothing, nor for a section that only
+    shows its rows."""
     if not context["has_change_permission"]:
         return []
     return [
@@ -30,4 +31,5 @@ def _forms(context: template.Context) -> Iterator[Any]:
     yield main
     # The history's page has none.
     for inline in context.get("inline_admin_formsets") or ():
-        yield from inline.formset.initial_forms
+        if inline.has_change_permission or inline.has_delete_permission:
+            yield from inline.formset.initial_forms

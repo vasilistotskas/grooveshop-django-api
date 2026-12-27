@@ -36,6 +36,7 @@ from tenant.celery import dispatch_on_commit
 from tenant.legal_identity import SELLER_SETTING_KEYS
 from vat.models import Vat
 lazy from product import tasks as product_tasks
+lazy from product.pricing import service as pricing
 
 logger = logging.getLogger(__name__)
 
@@ -536,6 +537,15 @@ def reindex_products_of_deleted_category(sender, instance, **kwargs):
             category__in=instance.get_descendants(include_self=True)
         ).values_list("pk", flat=True)
     )
+
+
+@receiver(
+    pre_delete,
+    sender=ProductCategory,
+    dispatch_uid="product.pricing.end_prices_with_deleted_category",
+)
+def end_prices_with_deleted_category(sender, instance, **kwargs):
+    pricing.end_prices_with_category(instance)
 
 
 _SELLER_SETTINGS = frozenset(SELLER_SETTING_KEYS.values())

@@ -379,9 +379,6 @@ the oldest row left, as above: a product whose oldest row has no stock has its
 whole earlier record marked as not offered. A spell already marked off sale
 stays so.
 
-The lower offered prices have a command of their own
-([`offered-prices.md`](offered-prices.md), "The backfill").
-
 ## API
 
 | Field | Where | Meaning |

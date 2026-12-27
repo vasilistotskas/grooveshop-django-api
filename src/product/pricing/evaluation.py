@@ -152,8 +152,7 @@ def _chain_holds(
     Only the prices they were offered are compared. A price the product had
     off sale changes nothing: the one it returns at decides. The *offers*
     are judged once, as the page's price drops: an unchanged reduction keeps
-    its reference whatever ends beside it, and what is recorded later about
-    the past (``product.pricing.offer_backfill``) moves none in force.
+    its reference whatever ends beside it.
     """
     current = spells[-1]
     if (

@@ -15,17 +15,24 @@ from django.db import connection
 from core.models import SweepCursor
 
 
-def sweep_start(name: str, now: datetime, first_window: timedelta) -> datetime:
-    """Where sweep ``name`` of the current store resumes: its last
-    position, or ``first_window`` before ``now`` on its very first run."""
+def sweep_position(name: str) -> datetime | None:
+    """How far sweep ``name`` of the current store has got, or ``None``
+    before its very first run."""
 
-    position = (
+    return (
         SweepCursor.objects.filter(
             schema_name=connection.schema_name, name=name
         )
         .values_list("position", flat=True)
         .first()
     )
+
+
+def sweep_start(name: str, now: datetime, first_window: timedelta) -> datetime:
+    """Where sweep ``name`` of the current store resumes: its last
+    position, or ``first_window`` before ``now`` on its very first run."""
+
+    position = sweep_position(name)
     return position if position is not None else now - first_window
 
 

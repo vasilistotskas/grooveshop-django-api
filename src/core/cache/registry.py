@@ -1,11 +1,13 @@
 from __future__ import annotations
 
 import threading
-from collections.abc import Callable, Iterable
+from collections.abc import Iterable
 from dataclasses import dataclass
 from typing import Any
 
 from django.utils.translation import gettext_lazy as _
+
+lazy from core.cache.queue import PurgeQueue
 
 # ``label`` and ``description`` accept lazy-translated strings via
 # ``gettext_lazy``. ty does not narrow ``_StrPromise`` to ``str``, and
@@ -22,17 +24,6 @@ GROUP_LABELS: dict[str, LazyStr] = {
     "config": _("Configuration"),
     "general": _("General"),
 }
-
-
-@dataclass(frozen=True)
-class DocumentQueue:
-    """Storefront documents a surface purges by name, from a queue the
-    surface's app keeps: ``claim`` takes what is pending, in batches the
-    storefront accepts, and ``settle`` drops a batch once the storefront
-    purged it, so a batch whose request failed is claimed again."""
-
-    claim: Callable[[], list[list[str]]]
-    settle: Callable[[list[str]], None]
 
 
 @dataclass(frozen=True)
@@ -62,7 +53,11 @@ class CacheSurface:
     # on, queued by the builder app (``builder.cache_surfaces``). They are
     # sent to the storefront as ``builderDocuments``, which maps a
     # document to its own routes; no pattern describes them.
-    builder_documents: DocumentQueue | None = None
+    builder_documents: PurgeQueue | None = None
+    # The storefront pages, by address, that a surface purges beside its
+    # patterns, queued by its app when it knows which pages show a changed
+    # row (``blog.page_purge``).
+    pages: PurgeQueue | None = None
     # Purging this surface follows a change to data the storefront reads
     # from /tenant/resolve (features, settings), so the storefront must
     # re-resolve the store and re-key its rendered pages. Sent to the

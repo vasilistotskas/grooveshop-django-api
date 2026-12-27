@@ -22,14 +22,12 @@ facet of a list, and a facet is matched in the record's old and new values.
 
 from __future__ import annotations
 
-import logging
 import threading
 from collections.abc import Iterable
 
 from django import db
 from django.apps import apps
 from django.conf import settings
-from django.core.cache import cache
 from django.db import transaction
 from django.db.models import Q
 from django.db.models.signals import post_delete, post_save, pre_save
@@ -38,19 +36,14 @@ from django_tenants import utils as tenant_utils
 
 from builder.data_sources import ANY
 from builder.models import BuilderReference, ReferenceKind
-from core.cache import invalidation
+from core.cache.queue import PurgeQueue
 from core.publication import went_live
 from product.availability import availability_flipped, stored_category_id
 from product.models.category import ProductCategory
 from promotion.offer_sync import listing_changed
 
-logger = logging.getLogger(__name__)
-
-#: The cache surface the purge rides.
-SURFACE = "builder_documents"
-KEY = "builder-data:documents"
-#: The storefront takes at most this many document keys in one purge.
-BATCH = 64
+#: The documents to purge, and the cache surface the purge rides.
+QUEUE = PurgeQueue("builder-data:documents", surface="builder_documents")
 
 #: Saves that change nothing a page shows (the same rule as the product
 #: surface: ``src/order/inventory/stock.py`` saves ``stock`` on every sale).
@@ -82,40 +75,7 @@ def documents_for(
 
 def record(documents: Iterable[str]) -> None:
     """Hand ``documents`` to the next batched purge."""
-    ordered = sorted(set(documents))
-    if not ordered:
-        return
-    try:
-        cache.add_to_set(
-            KEY, ordered, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS
-        )
-        invalidation.mark_surface_stale(SURFACE)
-    except Exception:
-        logger.exception(
-            "Builder documents %s could not be queued for a purge; their "
-            "cached pages stay until the TTL",
-            ordered,
-        )
-
-
-def claim() -> list[str]:
-    """The documents queued for a purge, claimed, with any an earlier purge
-    left in flight; :func:`settle` drops the ones that were purged."""
-    return sorted(
-        cache.claim_set(KEY, timeout=settings.DEFERRED_WORK_SET_TTL_SECONDS)
-    )
-
-
-def settle(documents: list[str]) -> None:
-    """``documents`` were purged: drop them from the claim."""
-    cache.settle_claim(KEY, documents)
-
-
-def batches(documents: list[str]) -> list[list[str]]:
-    return [
-        documents[start : start + BATCH]
-        for start in range(0, len(documents), BATCH)
-    ]
+    QUEUE.add(documents)
 
 
 # --- what each record means for the pages --------------------------------

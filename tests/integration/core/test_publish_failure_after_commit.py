@@ -145,9 +145,9 @@ def test_an_offer_refresh_replayed_after_a_long_outage_keeps_its_marks():
 def test_a_builder_purge_replayed_after_a_long_outage_keeps_its_documents():
     data_purge.record(["page:1", "page:2"])
 
-    _outage_lasts(_longest_wait(), data_purge.KEY)
+    _outage_lasts(_longest_wait(), data_purge.QUEUE.key)
 
-    assert data_purge.claim() == ["page:1", "page:2"]
+    assert data_purge.QUEUE.claim() == [["page:1", "page:2"]]
 
 
 def test_an_edge_purge_is_kept_when_the_broker_is_down():

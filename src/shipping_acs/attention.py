@@ -14,9 +14,6 @@ from datetime import datetime, timedelta
 from django.conf import settings
 from django.db.models import (
     Exists,
-    F,
-    Func,
-    JSONField,
     OuterRef,
     Q,
     QuerySet,
@@ -96,22 +93,10 @@ def stale_shipment_q(
             created_at__lt=now - STRANDED_MINT_AFTER,
         )
         & ~awaiting_online_payment_q("order__")
-        & may_request_q(_canceled_number_q())
+        & may_request_q()
         & ~voucher_request_unknown_q()
     )
     return stale_tracking | stranded_mint
-
-
-def _canceled_number_q() -> Q:
-    """The order's number is of a voucher canceled before this shipment was
-    reset for a new one (``AcsVoucherRepairs.reset_shipment_for_remint``)."""
-    return Q(
-        metadata__previous_vouchers__contains=Func(
-            F("order__tracking_number"),
-            function="to_jsonb",
-            output_field=JSONField(),
-        )
-    )
 
 
 def voucher_request_unknown_q() -> Q:

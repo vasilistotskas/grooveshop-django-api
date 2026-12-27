@@ -25,7 +25,7 @@ from __future__ import annotations
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
@@ -154,17 +154,19 @@ def end_parcel_here(order: Order) -> None:
                 drop_parcel_here(shipment)
 
 
-def may_request_q(canceled_number: Q) -> Q:
-    """:func:`may_request` as a ``Q`` on a carrier's shipment.
-    *canceled_number*: the order's number is of a voucher of the shipment that
-    was canceled, which each carrier keeps in its own way."""
+def may_request_q() -> Q:
+    """:func:`may_request` as a ``Q`` on a carrier's shipment."""
+    without_a_parcel = Order._base_manager.filter(
+        Q(tracking_number="") | ShippingService.canceled_number_q(),
+        pk=OuterRef("order_id"),
+    )
     return (
         ~Q(order__status__in=DISPATCHED_STATUSES)
         | Q(
             order__status=OrderStatus.SHIPPED,
             metadata__has_key=PARCEL_HERE_KEY,
         )
-    ) & (Q(order__tracking_number="") | canceled_number)
+    ) & Q(Exists(without_a_parcel))
 
 
 def voucher_notice(shipment: Any) -> StrOrPromise:

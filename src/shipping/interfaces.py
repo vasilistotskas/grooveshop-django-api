@@ -425,6 +425,14 @@ class ShippingCarrierInterface(ABC):
         Default: none, for a carrier that issues no vouchers."""
         return frozenset()
 
+    def canceled_number_q(self) -> Q | None:
+        """Orders whose number (``Order.tracking_number``) is one of the
+        :meth:`canceled_numbers` of their shipment with this carrier and not
+        of its voucher that is live now, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel
         goes to, or ``None`` when it goes to the buyer's own address.

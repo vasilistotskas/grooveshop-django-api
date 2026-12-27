@@ -19,7 +19,7 @@ from typing import Any
 
 from django import db
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
 from shipping.interfaces import (
@@ -421,6 +421,20 @@ class ShippingService:
         )
 
     @classmethod
+    def canceled_number_q(cls) -> Q:
+        """:meth:`is_canceled_number` of the number and the courier an order
+        holds, as a ``Q`` on ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.canceled_number_q` OR-ed)."""
+
+        def rule_of(adapter: ShippingCarrierInterface) -> Q | None:
+            rule = adapter.canceled_number_q()
+            if rule is None:
+                return None
+            return rule & cls._names_carrier_q(adapter)
+
+        return cls._any_carrier(rule_of)
+
+    @classmethod
     def was_loaded_with_a_canceled_number(cls, order: Order) -> bool:
         """:meth:`is_canceled_number` of the number *order* holds, by the
         shipments it was loaded with: for an answer that shows them too."""
@@ -459,6 +473,18 @@ class ShippingService:
                 code=adapter.code
             ).values_list("name", flat=True)
         }
+
+    @staticmethod
+    def _names_carrier_q(adapter: ShippingCarrierInterface) -> Q:
+        """:meth:`names_carrier` of ``Order.shipping_carrier``, as a ``Q`` on
+        ``Order``."""
+        return Q(shipping_carrier__iexact=adapter.code) | Q(
+            Exists(
+                ShippingProvider.objects.filter(
+                    code=adapter.code, name__iexact=OuterRef("shipping_carrier")
+                )
+            )
+        )
 
     @classmethod
     def shipment_has_live_voucher(cls, shipment: Any) -> bool:

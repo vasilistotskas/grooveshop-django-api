@@ -32,6 +32,7 @@ from order.serializers.order_detail import (
     OrderDetailSerializer,
     OrderTrackingSerializer,
 )
+from shipping.models import ShippingProvider
 from shipping.services import ShippingService
 from shipping.voucher_requests import (
     ALREADY_ARRIVED,
@@ -62,6 +63,7 @@ from shipping_boxnow.exceptions import (
     BoxNowRetryableError,
     BoxNowUnresolvedParcelError,
 )
+from shipping_boxnow.factories import BoxNowShipmentFactory
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from shipping_boxnow.tasks import create_boxnow_shipment_for_order
 from tests.utils.orders import admin_change_form, staff_client, tracking_of
@@ -646,6 +648,8 @@ class TestStaffSayTheParcelIsStillHere:
             ({"tracking_number": "EL1", "shipping_carrier": "ELTA"}, False),
             # Of the voucher canceled before the reset: no parcel's.
             ({"tracking_number": "OLD-1", "shipping_carrier": "acs"}, True),
+            # The same number, of a parcel staff sent with another courier.
+            ({"tracking_number": "OLD-1", "shipping_carrier": "ELTA"}, False),
             ({"status": OrderStatus.DELIVERED}, False),
         ],
     )
@@ -664,6 +668,63 @@ class TestStaffSayTheParcelIsStillHere:
 
         assert _is_stranded(order) is counted
         assert may_request(acs.shipment(order)) is counted
+
+    @pytest.mark.parametrize("courier_named", ["boxnow", "Box Now Lockers"])
+    @pytest.mark.parametrize(
+        ("boxnow", "counted"),
+        [
+            ({"parcel_id": "BN-1", "parcel_state": "canceled"}, True),
+            ({"parcel_id": "BN-1", "parcel_state": "new"}, False),
+            ({"metadata": {"previous_parcels": [{"parcel_id": "BN-1"}]}}, True),
+            # Reset, then taken over again: a parcel travels under it.
+            (
+                {
+                    "parcel_id": "BN-1",
+                    "parcel_state": "new",
+                    "metadata": {"previous_parcels": [{"parcel_id": "BN-1"}]},
+                },
+                False,
+            ),
+            (
+                {
+                    "metadata": {
+                        "minted_after_cancel": [
+                            {"parcel_id": "BN-0", "canceled_at_boxnow": "now"},
+                            {"parcel_id": "BN-1"},
+                        ]
+                    }
+                },
+                False,
+            ),
+            (
+                {
+                    "metadata": {
+                        "minted_after_cancel": [
+                            {"parcel_id": "BN-1", "canceled_at_boxnow": "now"}
+                        ]
+                    }
+                },
+                True,
+            ),
+            ({"parcel_id": "BN-2", "parcel_state": "canceled"}, False),
+        ],
+    )
+    def test_they_agree_on_a_number_of_the_courier_it_had_before(
+        self, courier_of, boxnow, counted, courier_named
+    ):
+        """The cancel at BOX NOW let staff give the order to ACS, and left the
+        number and its courier on it."""
+        ShippingProvider.objects.filter(code="boxnow").update(
+            name="BOX NOW Lockers"
+        )
+        acs = courier_of("acs")
+        order = acs.order(
+            tracking_number="BN-1", shipping_carrier=courier_named
+        )
+        BoxNowShipmentFactory(order=order, **boxnow)
+
+        assert may_request(acs.shipment(order)) is counted
+        assert _is_stranded(order) is counted
 
     def test_a_canceled_vouchers_successor_that_never_came_is_too(
         self, courier_of

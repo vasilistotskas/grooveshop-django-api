@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, Func, JSONField, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -249,6 +249,20 @@ class AcsCarrier(ShippingCarrierInterface):
         ):
             numbers.add(shipment.voucher_no)
         return frozenset(numbers)
+
+    def canceled_number_q(self) -> Q:
+        number = OuterRef("tracking_number")
+        canceled = Q(shipment_state=AcsShipmentState.CANCELED)
+        shipments = AcsShipment.objects.filter(
+            (Q(voucher_no=number) & canceled)
+            | Q(
+                metadata__previous_vouchers__contains=Func(
+                    number, function="to_jsonb", output_field=JSONField()
+                )
+            ),
+            order=OuterRef("pk"),
+        )
+        return Q(Exists(shipments.exclude(Q(voucher_no=number) & ~canceled)))
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The station's address, only from the catalogue row of the exact

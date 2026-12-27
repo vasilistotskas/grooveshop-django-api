@@ -186,13 +186,16 @@ def _refusal_of_a_return(sent: SimpleNamespace) -> bytes | None:
 def _doc(xml_bytes: bytes) -> SimpleNamespace:
     root = fromstring(xml_bytes)
     invoice = root.find(f"{AADE_NS}invoice")
+    assert invoice is not None
     header = invoice.find(f"{AADE_NS}invoiceHeader")
+    assert header is not None
 
     def text(parent, tag):
         el = parent.find(f"{AADE_NS}{tag}")
         return None if el is None else el.text
 
     summary = invoice.find(f"{AADE_NS}invoiceSummary")
+    assert summary is not None
     return SimpleNamespace(
         xml=xml_bytes,
         issue_date=date.fromisoformat(text(header, "issueDate")),

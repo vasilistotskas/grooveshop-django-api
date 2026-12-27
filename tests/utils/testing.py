@@ -1,3 +1,5 @@
+from typing import Any, cast
+
 from rest_framework import serializers
 
 
@@ -10,7 +12,7 @@ class TestURLFixerMixin:
 
     @classmethod
     def setUpClass(cls):
-        super().setUpClass()
+        cast(Any, super()).setUpClass()
         cls._orig_url_field_to_representation = (
             serializers.HyperlinkedRelatedField.to_representation
         )
@@ -45,4 +47,4 @@ class TestURLFixerMixin:
         serializers.ImageField.to_representation = (
             cls._orig_image_field_to_representation
         )
-        super().tearDownClass()
+        cast(Any, super()).tearDownClass()

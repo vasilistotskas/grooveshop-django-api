@@ -14,6 +14,7 @@ random line costs a full product graph.
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any, cast
 
 from django import forms
 from django.contrib import admin
@@ -185,13 +186,12 @@ def shipment_change_form(shipment: Model, **changes) -> forms.ModelForm:
 def shipment_inline_form(shipment: Model, **changes) -> forms.ModelForm:
     """The form of the carrier shipment's inline on the order's change page,
     posted with what it shows and ``changes``."""
+    order: Order = cast(Any, shipment).order
     order_admin = registered_admin(Order)
     (inline,) = (
         candidate
-        for candidate in order_admin.get_inline_instances(
-            _request(), shipment.order
-        )
+        for candidate in order_admin.get_inline_instances(_request(), order)
         if candidate.model is type(shipment)
     )
-    form_class = inline.get_formset(_request(), shipment.order).form
+    form_class = inline.get_formset(_request(), order).form
     return posted_form(form_class, shipment, **changes)

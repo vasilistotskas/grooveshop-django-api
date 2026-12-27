@@ -93,9 +93,12 @@ def mocks_in_first_party_modules() -> list[tuple[str, str, int]]:
 
 def _live_wide_fixtures(item: pytest.Item) -> frozenset[FixtureDef]:
     """The fixtures of a scope wider than the test that are set up now."""
+    fixtureinfo = getattr(item, "_fixtureinfo", None)
+    if fixtureinfo is None:
+        return frozenset()
     return frozenset(
         chain[-1]
-        for chain in item._fixtureinfo.name2fixturedefs.values()
+        for chain in fixtureinfo.name2fixturedefs.values()
         if chain[-1].scope != "function" and chain[-1].cached_result is not None
     )
 

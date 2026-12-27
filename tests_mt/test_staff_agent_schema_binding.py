@@ -556,7 +556,9 @@ def test_a_refresh_without_a_resource_keeps_its_grants_store(
     assert refreshed.status_code == 200, refreshed.content
     access_token = refreshed.json()["access_token"]
     with schema_context(get_public_schema_name()):
-        issued = Token.objects.lookup(Token.Type.ACCESS_TOKEN, access_token)
+        issued = Token.objects.all().lookup(
+            Token.Type.ACCESS_TOKEN, access_token
+        )
         assert issued is not None
         assert issued.get_resources() == [_resource(mt_tenant)]
     orders = _get(mt_tenant, "agent-staff-orders", access_token)

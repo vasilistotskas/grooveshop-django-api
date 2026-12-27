@@ -3,6 +3,7 @@ import logging
 import os
 import sys
 from types import SimpleNamespace
+from typing import Any, cast
 from unittest.mock import MagicMock
 
 import meilisearch
@@ -906,7 +907,7 @@ def _retry_meili_connection_errors(attempts: int = 3) -> None:
                     raise
         raise AssertionError("unreachable")  # pragma: no cover
 
-    send_request._retry_wrapped = True  # type: ignore[attr-defined]
+    cast(Any, send_request)._retry_wrapped = True
     _httprequests.HttpRequests.send_request = send_request
 
 

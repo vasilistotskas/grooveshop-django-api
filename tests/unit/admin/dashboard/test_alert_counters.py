@@ -290,6 +290,28 @@ class TestCanceledStillPaid:
 
         assert _counts()["canceled_still_paid"] == 2
 
+    def test_cash_that_came_after_a_return_is_counted_here_alone(self):
+        self._order(
+            status=OrderStatus.RETURNED,
+            payment_status=PaymentStatus.CANCELED,
+            closed_unpaid_at=timezone.now(),
+            overcharged_at=timezone.now(),
+        )
+        self._order(
+            status=OrderStatus.RETURNED,
+            payment_status=PaymentStatus.CANCELED,
+            closed_unpaid_at=timezone.now(),
+        )
+        paid_twice = self._order(
+            status=OrderStatus.RETURNED,
+            payment_status=PaymentStatus.COMPLETED,
+            overcharged_at=timezone.now(),
+        )
+
+        assert _counts()["canceled_still_paid"] == 1
+        assert _counts()["overcharged_orders"] == 1
+        assert list(Order.objects.overcharged()) == [paid_twice]
+
     def test_a_payment_after_cancel_is_counted_until_it_is_refunded(self):
         order = self._order(
             status=OrderStatus.CANCELED, payment_status=PaymentStatus.CANCELED
@@ -301,7 +323,7 @@ class TestCanceledStillPaid:
             order, payment_id="pi_late", payment_method="stripe"
         )
 
-        assert [m for m in mail.outbox if "canceled order" in m.subject] == []
+        assert [m for m in mail.outbox if "closed order" in m.subject] == []
         assert _counts()["canceled_still_paid"] == 1
 
         Order.objects.filter(pk=order.pk).update(
@@ -382,7 +404,7 @@ class TestDashboardRows:
         assert rows["ACS payouts matching no shipment"]["href"].endswith(
             "unattributed=yes"
         )
-        assert rows["Canceled orders to refund"]["href"].endswith(
+        assert rows["Closed orders to refund"]["href"].endswith(
             "refund_owed=yes"
         )
         assert rows["Payments to review"]["href"].endswith("payment_review=yes")
@@ -394,7 +416,7 @@ class TestDashboardRows:
             "Stale ACS shipments",
             "COD cash ACS has not paid out",
             "ACS payouts matching no shipment",
-            "Canceled orders to refund",
+            "Closed orders to refund",
             "Payments to review",
         }
 

@@ -35,6 +35,7 @@ from tests.integration.order.test_return_receipt import (
     _shipped_acs,
     _shipped_boxnow,
 )
+from tests.utils.mydata import mydata_enabled
 from tests.utils.receipt_movement import (
     order_notes,
     registered_cod_receipt,
@@ -354,3 +355,58 @@ class TestACanceledParcel:
 
         [sent] = aade.returns
         assert sent.connected == str(invoice.mydata_mark)
+
+
+class TestAParcelTheOrderDoesNotFollow:
+    """The receipt declared the movement of the first parcel. What the order
+    says since staff sent another is of that one (#1479)."""
+
+    @pytest.fixture
+    def replaced(self, aade, django_capture_on_commit_callbacks):
+        order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
+        Order.objects.filter(pk=order.pk).update(
+            tracking_number="EL-B", shipping_carrier="ELTA"
+        )
+        return order, invoice
+
+    @pytest.mark.parametrize(
+        "status", [None, OrderStatus.DELIVERED, OrderStatus.RETURNED]
+    )
+    def test_its_return_is_receipted_whatever_the_order_says(
+        self, aade, commit, replaced, status
+    ):
+        order, invoice = replaced
+        with commit():
+            if status:
+                _mark(order, status)
+        # On the road still, whatever became of the other one.
+        assert aade.returns == []
+        assert not orders_owing_return_receipt().exists()
+
+        with commit():
+            assert _acs_batch(returned=True) == {"dispatched": 1}
+
+        [sent] = aade.returns
+        assert sent.connected == str(invoice.mydata_mark)
+
+    @pytest.mark.parametrize("status", [None, OrderStatus.DELIVERED])
+    def test_a_store_that_issues_by_hand_finds_it_owed(
+        self, commit, replaced, status
+    ):
+        order, _invoice = replaced
+        with mydata_enabled(auto_submit=False), commit():
+            if status:
+                _mark(order, status)
+            _acs_batch(returned=True)
+
+        assert list(orders_owing_return_receipt()) == [order]
+
+    def test_its_delivery_owes_none(self, aade, commit, replaced):
+        order, _invoice = replaced
+
+        with commit():
+            _mark(order, OrderStatus.RETURNED)
+            _acs_batch(returned=False)
+
+        assert aade.returns == []
+        assert not orders_owing_return_receipt().exists()

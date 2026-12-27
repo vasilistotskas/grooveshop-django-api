@@ -12,7 +12,7 @@ import uuid
 from datetime import timedelta
 from io import StringIO
 from itertools import count
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from django.core import mail
@@ -37,6 +37,11 @@ from order.payments.offline_settlement import (
 from order.refunds.service import RefundService
 from order.signals import order_paid, order_parcel_returned
 from shipping.enum import ParcelOutcome
+from shipping.followed_parcel import (
+    follows_another_parcel,
+    follows_another_parcel_q,
+    order_follows,
+)
 from shipping.models import ShippingProvider
 from shipping.parcel_reports import (
     CASH_AFTER_CLOSE,
@@ -46,12 +51,14 @@ from shipping.parcel_reports import (
 )
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsPickupListFactory
-from shipping_acs.models import AcsShipment
+from shipping_acs.models import AcsCodPayout, AcsShipment
 from shipping_acs.services.cod import AcsCod
 from shipping_acs.services.order_status import AcsOrderStatus
 from shipping_acs.services.tracking import AcsTracking
+from shipping_acs.tasks.tracking import poll_acs_tracking_batch
 from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.services.tracking import BoxNowTracking
+from shipping_boxnow.tasks import poll_boxnow_tracking_batch
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.orders import carrier_terminal_pay_way, courier_cash_pay_way
 from tests.utils.voucher_states import add_shipment, order_with_voucher
@@ -94,6 +101,38 @@ class Parcel:
 
     def reports(self, what: str) -> None:
         {"acs": self._polled, "boxnow": self._webhook}[self.code](what)
+
+    def is_asked_about(self) -> bool:
+        """Whether its courier's batch asks about it now."""
+        asked: list[int] = []
+        app = f"shipping_{self.code}"
+        type(self.row).objects.update(
+            last_polled_at=None,
+            **({"next_poll_at": None} if self.code == "acs" else {}),
+        )
+        tasks, batch, one, unconfigured = {
+            "acs": (
+                f"{app}.tasks.tracking",
+                poll_acs_tracking_batch,
+                "poll_acs_tracking_one",
+                "common.skip_if_acs_unconfigured",
+            ),
+            "boxnow": (
+                f"{app}.tasks",
+                poll_boxnow_tracking_batch,
+                "poll_boxnow_tracking_one",
+                "_skip_if_boxnow_unconfigured",
+            ),
+        }[self.code]
+        with (
+            patch(f"{tasks}.{unconfigured}", return_value=False),
+            patch(
+                f"{tasks}.{one}.apply_async",
+                side_effect=lambda args, **_options: asked.extend(args),
+            ),
+        ):
+            batch()
+        return self.row.pk in asked
 
     def _polled(self, what: str) -> None:
         client = MagicMock()
@@ -185,7 +224,9 @@ def parcel_of(monkeypatch):
         parcel = Parcel(code, order, monkeypatch)
         number, courier = follows or (parcel.number, code)
         Order.objects.filter(pk=order.pk).update(
-            tracking_number=number, shipping_carrier=courier
+            tracking_number=number,
+            shipping_carrier=courier,
+            closed_unpaid_at=timezone.now() if payment == UNPAID else None,
         )
         mail.outbox.clear()
         Notification.objects.all().delete()
@@ -232,6 +273,24 @@ def _collections(parcel: Parcel) -> list[tuple[str, Money]]:
 
 def _customer_heard_nothing() -> bool:
     return not mail.outbox and not Notification.objects.exists()
+
+
+@pytest.fixture
+def staff_alerts(monkeypatch):
+    """The alerts staff got of money that came after an order closed."""
+    asked = MagicMock()
+    monkeypatch.setattr(
+        "order.tasks.email.PaymentReviewService.alert_payment_after_cancel",
+        asked,
+    )
+    return lambda: [
+        {"order_id": call.args[0], **call.kwargs}
+        for call in asked.call_args_list
+    ]
+
+
+def _to_refund() -> list[Order]:
+    return list(Order.objects.refund_owed())
 
 
 GONE = [
@@ -383,6 +442,52 @@ class TestWhileTheOrderFollowsAnother:
         assert _notes(parcel) == []
 
 
+OVER = [DELIVERED, COMPLETED, RETURNED]
+
+
+class TestItsCourierIsAskedUntilItEnds:
+    """Through the batches themselves: a report nobody asks for never comes."""
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    @pytest.mark.parametrize("status", [SHIPPED, *OVER])
+    @pytest.mark.parametrize("end", ["delivered", "back"])
+    def test_whatever_became_of_the_order(
+        self, parcel_of, carrier, status, end
+    ):
+        parcel = parcel_of(carrier, status, cash=False)
+
+        for what in ("on_its_way", "arriving"):
+            assert parcel.is_asked_about()
+            parcel.reports(what)
+        assert parcel.is_asked_about()
+        parcel.reports(end)
+
+        assert not parcel.is_asked_about()
+        assert _stands(parcel) == (status, PAID)
+        [note] = _notes(parcel)
+        assert parcel.number in note
+
+    @pytest.mark.parametrize("status", OVER)
+    @pytest.mark.parametrize("what", [None, "coming_back"])
+    def test_not_for_ever(self, parcel_of, settings, status, what):
+        parcel = parcel_of("acs", status, cash=False)
+        if what:
+            parcel.reports(what)
+        days = settings.RETURNED_PARCEL_WATCH_DAYS
+        for said, asked in ((days - 1, True), (days + 1, False)):
+            when = timezone.now() - timedelta(days=said)
+            AcsShipment.objects.update(
+                last_event_at=when if what else None, created_at=when
+            )
+            assert parcel.is_asked_about() is asked
+
+    @pytest.mark.parametrize("status", OVER)
+    def test_not_one_its_finished_order_follows(self, parcel_of, status):
+        parcel = parcel_of("acs", status, cash=False, follows=None)
+
+        assert not parcel.is_asked_about()
+
+
 class TestTheCashOfTheFirstParcel:
     @pytest.mark.parametrize("carrier", CARRIERS)
     def test_row_11_pays_the_order_it_waited_for(self, parcel_of, carrier):
@@ -407,7 +512,7 @@ class TestTheCashOfTheFirstParcel:
     @pytest.mark.parametrize("status", [RETURNED, OrderStatus.CANCELED])
     @pytest.mark.parametrize("follows", [B, None])
     def test_row_12_after_the_order_closed(
-        self, parcel_of, carrier, status, follows
+        self, parcel_of, staff_alerts, carrier, status, follows
     ):
         parcel = parcel_of(carrier, status, follows=follows, payment=UNPAID)
         paid: list[int] = []
@@ -425,12 +530,71 @@ class TestTheCashOfTheFirstParcel:
         assert _collections(parcel) == [(parcel.number, AMOUNT)]
         assert _said(parcel, CASH_AFTER_CLOSE)[0] in _notes(parcel)
         assert paid == []
+        # Staff are told, once, and find it among the orders to refund.
+        assert staff_alerts() == [
+            {
+                "order_id": parcel.order.pk,
+                "payment_id": parcel.number,
+                "payment_method": f"{carrier}_cod",
+            }
+        ]
+        assert _to_refund() == [parcel.order]
+        assert not Order.objects.overcharged().exists()
 
         RefundService.refund_order(
-            Order.objects.get(pk=parcel.order.pk), repayment_reference="TRX-1"
+            Order.objects.get(pk=parcel.order.pk),
+            amount=Money(5, "EUR"),
+            repayment_reference="TRX-1",
+        )
+        assert _to_refund() == [parcel.order]
+        RefundService.refund_order(
+            Order.objects.get(pk=parcel.order.pk), repayment_reference="TRX-2"
         )
 
         assert _stands(parcel) == (status, PaymentStatus.REFUNDED)
+        assert _to_refund() == []
+        assert len(staff_alerts()) == 1
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    @pytest.mark.parametrize(
+        ("status", "payment"), [(RETURNED, UNPAID), (DELIVERED, PENDING)]
+    )
+    def test_the_cash_and_what_follows_it_are_one_step(
+        self, parcel_of, staff_alerts, monkeypatch, carrier, status, payment
+    ):
+        """A note that fails leaves nothing booked, so the next proof books
+        and says all of it."""
+        parcel = parcel_of(carrier, status, payment=payment)
+        with monkeypatch.context() as broken:
+            broken.setattr(
+                "shipping.parcel_reports.OrderHistory.log_note",
+                MagicMock(side_effect=RuntimeError("the worker stopped")),
+            )
+            with pytest.raises(RuntimeError):
+                parcel.pays_out()
+        assert _stands(parcel) == (status, payment)
+        assert _collections(parcel) == []
+        assert staff_alerts() == []
+
+        parcel.pays_out()
+
+        said = (
+            CASH_AFTER_CLOSE if payment == UNPAID else CASH_OF_REPLACED_PARCEL
+        )
+        assert _collections(parcel) == [(parcel.number, AMOUNT)]
+        assert _notes(parcel).count(_said(parcel, said)[0]) == 1
+
+    def test_no_cash_is_nothing_to_say(self, parcel_of, staff_alerts):
+        parcel = parcel_of("boxnow", RETURNED, payment=UNPAID)
+        BoxNowShipment.objects.update(amount_to_be_collected=Money(0, "EUR"))
+
+        parcel.pays_out()
+
+        assert _collections(parcel) == []
+        assert _notes(parcel) == _said(
+            parcel, REPLACED_PARCEL_NOTES[ParcelOutcome.DELIVERED]
+        )
+        assert staff_alerts() == []
 
     @pytest.mark.parametrize("carrier", CARRIERS)
     def test_row_13_after_another_parcels_cash(self, parcel_of, carrier):
@@ -568,6 +732,104 @@ class TestWhileTheOrderFollowsIt:
 
         assert _stands(parcel) == (SHIPPED, PENDING)
 
+    @pytest.mark.parametrize(
+        ("carrier", "number"),
+        [*NUMBERS, *((carrier, "another") for carrier in CARRIERS)],
+    )
+    def test_the_rule_and_its_query_agree(self, parcel_of, carrier, number):
+        parcel = parcel_of(carrier, SHIPPED)
+        if number != "another":
+            self._follow(parcel, number)
+        order = Order.objects.get(pk=parcel.order.pk)
+        another = number == "another"
+
+        assert order_follows(parcel.row) is not another
+        assert follows_another_parcel(order) is another
+        assert (
+            Order.objects.filter(follows_another_parcel_q()).exists() is another
+        )
+
+    def test_a_canceled_voucher_is_no_parcel_of_the_order(self, parcel_of):
+        parcel = parcel_of("acs", SHIPPED)
+        AcsShipment.objects.update(shipment_state=AcsShipmentState.CANCELED)
+
+        assert not follows_another_parcel(Order.objects.get(pk=parcel.order.pk))
+        assert not Order.objects.filter(follows_another_parcel_q()).exists()
+
+
+class TestItsNumberIsWrittenAgain:
+    """Row 20: the order follows it once more, and its courier has nothing
+    more to say."""
+
+    @staticmethod
+    def _write(parcel: Parcel, number: str, courier: str) -> None:
+        order = Order.objects.get(pk=parcel.order.pk)
+        order.tracking_number, order.shipping_carrier = number, courier
+        order.save(update_fields=["tracking_number", "shipping_carrier"])
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    @pytest.mark.parametrize("number", ["own", "none"])
+    @pytest.mark.parametrize(
+        ("what", "cash", "stands"),
+        [
+            ("on_its_way", True, (SHIPPED, PENDING)),
+            ("delivered", False, (COMPLETED, PAID)),
+            ("coming_back", True, (RETURNED, UNPAID)),
+            ("back", True, (RETURNED, UNPAID)),
+        ],
+    )
+    @pytest.mark.parametrize("status", [PROCESSING, SHIPPED])
+    def test_row_20_its_last_report_counts_now(
+        self, parcel_of, carrier, number, what, cash, stands, status
+    ):
+        parcel = parcel_of(carrier, status, cash=cash)
+        parcel.reports(what)
+        assert _stands(parcel)[0] == status
+
+        own = (parcel.number, carrier) if number == "own" else ("", "")
+        self._write(parcel, *own)
+
+        assert _stands(parcel) == stands
+
+    def test_row_20_boxnow_scanned_on_its_way_back(self, parcel_of):
+        parcel = parcel_of("boxnow", SHIPPED)
+        parcel.reports("coming_back")
+        parcel.reports("in-depot")
+
+        self._write(parcel, parcel.number, "boxnow")
+
+        assert _stands(parcel) == (RETURNED, UNPAID)
+
+    def test_row_20_with_the_cash_it_brought(self, parcel_of):
+        parcel = parcel_of("boxnow", SHIPPED)
+        parcel.reports("delivered")
+
+        self._write(parcel, parcel.number, "boxnow")
+
+        assert _stands(parcel) == (COMPLETED, PAID)
+        assert _collections(parcel) == [(parcel.number, AMOUNT)]
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    def test_not_while_another_number_is_written(self, parcel_of, carrier):
+        parcel = parcel_of(carrier, SHIPPED)
+        parcel.reports("back")
+
+        self._write(parcel, "EL-C", "ELTA")
+
+        assert _stands(parcel) == (SHIPPED, PENDING)
+
+    @pytest.mark.parametrize("status", [PROCESSING, SHIPPED])
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    def test_not_of_a_canceled_voucher(self, parcel_of, carrier, status):
+        parcel = parcel_of(carrier, status)
+        parcel.reports("canceled") if carrier == "boxnow" else (
+            AcsShipment.objects.update(shipment_state=AcsShipmentState.CANCELED)
+        )
+
+        self._write(parcel, parcel.number, carrier)
+
+        assert _stands(parcel) == (status, PENDING)
+
 
 class TestTheNewParcelsOwnReports:
     @pytest.mark.parametrize(
@@ -618,6 +880,79 @@ def test_the_replay_leaves_the_order_to_the_parcel_it_follows(parcel_of):
         f"order {parcel.order.pk}: SHIPPED, left alone: it follows {B[0]}, "
         f"not shipment {parcel.number} (lost)."
     ) in said.getvalue()
+
+
+class TestTheCashThatWasDropped:
+    """``book_collected_cash``: what the releases before #1481 left out."""
+
+    @staticmethod
+    def _run(*args: str) -> str:
+        said = StringIO()
+        call_command("book_collected_cash", "--all-tenants", *args, stdout=said)
+        return said.getvalue()
+
+    @staticmethod
+    def _proven(parcel: Parcel) -> None:
+        """The courier's proof is on the shipment, and nothing booked."""
+        if parcel.code == "boxnow":
+            BoxNowShipment.objects.filter(pk=parcel.row.pk).update(
+                parcel_state="delivered"
+            )
+            return
+        AcsCodPayout.objects.create(
+            shipment=parcel.row,
+            voucher_no=parcel.number,
+            cod_payment_date=timezone.localdate(),
+            cod_amount_total=AMOUNT,
+        )
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    @pytest.mark.parametrize(
+        ("status", "payment", "stands"),
+        [
+            (RETURNED, UNPAID, (RETURNED, UNPAID)),
+            (DELIVERED, PENDING, (COMPLETED, PAID)),
+        ],
+    )
+    def test_it_is_listed_then_booked_once(
+        self, parcel_of, staff_alerts, carrier, status, payment, stands
+    ):
+        parcel = parcel_of(carrier, status, payment=payment, follows=None)
+        self._proven(parcel)
+
+        listed = self._run()
+
+        line = (
+            f"order {parcel.order.pk}: {status}, payment {payment}, "
+            f"parcel {parcel.number} ({carrier})"
+        )
+        assert line in listed
+        assert "1 collection(s) to book (dry run)." in listed
+        assert _collections(parcel) == []
+
+        assert "1 collection(s) booked." in self._run("--apply")
+        assert _stands(parcel) == stands
+        assert _collections(parcel) == [(parcel.number, AMOUNT)]
+        assert len(staff_alerts()) == int(payment == UNPAID)
+        assert _customer_heard_nothing()
+        assert "0 collection(s) booked." in self._run("--apply")
+
+    def test_acs_cash_received_another_way(self, parcel_of):
+        parcel = parcel_of("acs", RETURNED, payment=UNPAID)
+        AcsShipment.objects.update(cod_received_outside_acs_at=timezone.now())
+
+        self._run("--apply")
+
+        assert _collections(parcel) == [(parcel.number, AMOUNT)]
+
+    @pytest.mark.parametrize("carrier", CARRIERS)
+    def test_what_is_right_is_left_alone(self, parcel_of, carrier):
+        """An order paid before the ledger, one with no proof, no cash."""
+        self._proven(parcel_of(carrier, COMPLETED, payment=PAID))
+        parcel_of(carrier, DELIVERED)
+        self._proven(parcel_of(carrier, RETURNED, cash=False, payment=UNPAID))
+
+        assert "0 collection(s) to book (dry run)." in self._run()
 
 
 @pytest.mark.parametrize("carrier", CARRIERS)

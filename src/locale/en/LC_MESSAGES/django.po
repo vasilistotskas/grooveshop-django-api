@@ -24926,8 +24926,8 @@ msgstr "What This Means"
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
 
-msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the two fields about it out: the response is the same for everybody."
-msgstr "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the two fields about it out: the response is the same for everybody."
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+msgstr "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
 
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."

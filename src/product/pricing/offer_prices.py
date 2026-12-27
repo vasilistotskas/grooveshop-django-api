@@ -29,6 +29,7 @@ from product.pricing.evaluation import (
     announced_discount_percent,
     prior_price_of_offer,
 )
+from product.pricing.per_unit import PricePerUnit
 from product.pricing.service import load_histories
 from promotion.engine.evaluation import PromotionEngine
 from promotion.offer_periods import offered_since
@@ -43,6 +44,9 @@ class OfferPrice:
     #: ``None`` when no reduction may be announced beside it, or nobody saw
     #: the offer begin.
     prior_price: Decimal | None
+    #: Both for one kilogram, litre and so on, where the pack says what it
+    #: holds.
+    per_unit: PricePerUnit | None
 
     @property
     def announced_discount_percent(self) -> int | None:
@@ -94,8 +98,7 @@ def prices_with_offers(product: Product) -> dict[int, OfferPrice]:
         since = began.get(promotion_id)
         if since is not None and in_its_category is not None:
             since = max(since, in_its_category)
-        prices[promotion_id] = OfferPrice(
-            price,
+        prior_price = (
             None
             if since is None
             else prior_price_of_offer(
@@ -104,7 +107,10 @@ def prices_with_offers(product: Product) -> dict[int, OfferPrice]:
                 price=price,
                 since=since,
                 now=now,
-            ),
+            )
+        )
+        prices[promotion_id] = OfferPrice(
+            price, prior_price, product.price_per_unit_at(price, prior_price)
         )
     return prices
 

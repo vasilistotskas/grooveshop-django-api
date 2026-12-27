@@ -55627,7 +55627,7 @@ components:
             ενός τεμαχίου: έχει όρο που δεν καλύπτει το τεμάχιο, μια άλλη προσφορά
             αξίζει περισσότερο ή το προϊόν δεν μπορεί να αγοραστεί τώρα. Μια εφαρμογή
             που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα
-            δύο πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους.'
+            τρία πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους.'
         priorPrice:
           type: number
           format: double
@@ -55647,6 +55647,11 @@ components:
           nullable: true
           description: Ακέραιο ποσοστό ανάμεσα στο ``priorPrice`` και το ``price``,
             στρογγυλεμένο προς τα κάτω. Null όποτε είναι null το ``priorPrice``.
+        pricePerUnit:
+          allOf:
+          - $ref: '#/components/schemas/PricePerUnit'
+          readOnly: true
+          nullable: true
       required:
       - announcedDiscountPercent
       - benefitType
@@ -55668,6 +55673,7 @@ components:
       - minSubtotal
       - name
       - price
+      - pricePerUnit
       - priorPrice
       - relation
       - rewardProducts

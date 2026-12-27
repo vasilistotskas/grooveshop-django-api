@@ -150,7 +150,7 @@ moves into the page's price: everybody could pay that price the day before.
 
 "Offers for this product" announces each offer (`GET /api/v1/promotion/product/{id}`),
 and one that asks for nothing more is a reduction of that product's price. So its row
-says three things (`src/product/pricing/offer_prices.py`):
+says four things (`src/product/pricing/offer_prices.py`):
 
 - `price`: one piece in a cart of its own with the offer, by the cart's own engine. Null
   when the offer is no price of one piece: it has a condition the piece does not meet, the
@@ -158,7 +158,9 @@ says three things (`src/product/pricing/offer_prices.py`):
 - `priorPrice`: the lowest price everybody could pay in the 30 days on sale before the
   offer began. Null when nothing may be announced, and the row then says neither a
   percentage nor an amount off;
-- `announcedDiscountPercent`: whole percent between the two, rounded down.
+- `announcedDiscountPercent`: whole percent between the two, rounded down;
+- `pricePerUnit`: both for one kilogram, litre and so on, for a product whose pack says
+  what it holds ([`price-per-unit.md`](price-per-unit.md): it stands beside every price).
 
 `/offers`, a newsletter and the checkout's list announce an offer in general and say no
 price: the notice, 2.2, asks for the earlier price of each product "at the point of
@@ -180,7 +182,7 @@ and the `OfferPeriod` rows of a promotion that is offered are kept. So the answe
 what it was, and a store with an offer on the whole order needs no row for each product.
 
 **A wholesale customer** gets the same answer: the route is public and the storefront
-caches it for everybody, so the three are the consumer's, whom article 6a protects. The
+caches it for everybody, so the four are the consumer's, whom article 6a protects. The
 storefront leaves them out for a shopper it shows a wholesale price of that product
 (`GET /b2b/prices` answered one), whether or not the store lets promotions combine with
 wholesale prices: the offer then comes off another price.

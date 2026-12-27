@@ -601,7 +601,7 @@ def test_an_offer_that_ran_before_the_rows_has_no_earlier_price(shop):
     assert _run() == _dated(promotion, renamed)
 
     assert list(prices_with_offers(product).values()) == [
-        OfferPrice(Decimal("9.92"), None)
+        OfferPrice(Decimal("9.92"), None, None)
     ]
 
 
@@ -616,7 +616,7 @@ def test_one_whose_window_opens_after_its_date_has_it(shop):
 
     product = Product.objects.get(pk=shop.pk)
     assert list(prices_with_offers(product).values()) == [
-        OfferPrice(Decimal("9.92"), Decimal("12.40"))
+        OfferPrice(Decimal("9.92"), Decimal("12.40"), None)
     ]
 
 

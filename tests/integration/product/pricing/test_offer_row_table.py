@@ -26,8 +26,9 @@ from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
 from b2b.factories import PriceListItemFactory
+from product.enum.unit import NetQuantityUnit
 from product.factories.category import ProductCategoryFactory
-from product.models import ProductOfferSpell
+from product.models import Product, ProductOfferSpell
 from promotion import offer_sync
 from promotion.enum import PromotionTrigger
 from promotion.factories.promotion import PromotionCodeFactory
@@ -520,6 +521,39 @@ def test_an_offer_no_record_has_announces_nothing(shop):
     ProductOfferSpell.objects.all().delete()
 
     assert _row(shop, promotion) == ("9.92", "none", "none")
+
+
+def test_the_price_per_unit_stands_beside_both_prices(shop):
+    promotion = shop.code(20).promotion
+    shop.days(10)
+    assert _answer(shop)[0]["pricePerUnit"] is None
+    Product.objects.filter(pk=shop.pk).update(
+        net_quantity=Decimal(500), net_quantity_unit=NetQuantityUnit.MILLILITRE
+    )
+
+    [row] = _answer(shop)
+
+    assert (row["id"], row["pricePerUnit"]) == (
+        promotion.pk,
+        {
+            "amount": 19.84,
+            "priorAmount": 24.8,
+            "per": "l",
+            "quantity": 500.0,
+            "unit": "ml",
+        },
+    )
+
+
+def test_an_offer_that_is_no_price_has_none_per_unit(shop):
+    Product.objects.filter(pk=shop.pk).update(
+        net_quantity=Decimal(500), net_quantity_unit=NetQuantityUnit.MILLILITRE
+    )
+    shop.code(20, min_quantity=2)
+
+    [row] = _answer(shop)
+
+    assert (row["price"], row["pricePerUnit"]) == (None, None)
 
 
 def test_more_offers_cost_no_more_queries(shop):

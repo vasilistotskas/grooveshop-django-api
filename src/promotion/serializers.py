@@ -37,6 +37,7 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from product.serializers.per_unit import PricePerUnitSerializer
 from promotion.enum import ProductPromotionRelation, PromotionTrigger
 from promotion.models import Promotion, PromotionCode
 
@@ -300,7 +301,7 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
             "one piece: it has a condition the piece does not meet, another "
             "offer is worth more, or the product cannot be bought now. A "
             "client that shows a shopper a wholesale price leaves this price "
-            "and the two fields about it out: the response is the same for "
+            "and the three fields about it out: the response is the same for "
             "everybody."
         ),
     )
@@ -327,6 +328,9 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
             "down. Null whenever ``priorPrice`` is."
         ),
     )
+    price_per_unit = PricePerUnitSerializer(
+        source="_offer_price.per_unit", allow_null=True, read_only=True
+    )
 
     class Meta(PublicPromotionSerializer.Meta):
         fields = (
@@ -335,6 +339,7 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
             "price",
             "prior_price",
             "announced_discount_percent",
+            "price_per_unit",
         )
         read_only_fields = fields
 

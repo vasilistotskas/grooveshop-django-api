@@ -24931,8 +24931,8 @@ msgstr "Τι Σημαίνει Αυτό"
 msgid "What You'll Receive"
 msgstr "Τι θα λαμβάνετε"
 
-msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the two fields about it out: the response is the same for everybody."
-msgstr "Τι πληρώνει ένας καταναλωτής για ένα τεμάχιο μόνο του στο καλάθι με αυτή την προσφορά, με ΦΠΑ. Null όταν η προσφορά δεν είναι τιμή ενός τεμαχίου: έχει όρο που δεν καλύπτει το τεμάχιο, μια άλλη προσφορά αξίζει περισσότερο ή το προϊόν δεν μπορεί να αγοραστεί τώρα. Μια εφαρμογή που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα δύο πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους."
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+msgstr "Τι πληρώνει ένας καταναλωτής για ένα τεμάχιο μόνο του στο καλάθι με αυτή την προσφορά, με ΦΠΑ. Null όταν η προσφορά δεν είναι τιμή ενός τεμαχίου: έχει όρο που δεν καλύπτει το τεμάχιο, μια άλλη προσφορά αξίζει περισσότερο ή το προϊόν δεν μπορεί να αγοραστεί τώρα. Μια εφαρμογή που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα τρία πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους."
 
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "Τι πλήρωνε ο πελάτης όταν το προϊόν βγήκε από την πώληση, μαζί με τις προσφορές. Κενό όσο πωλείται."

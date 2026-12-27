@@ -59,7 +59,8 @@ for how the services fit together. The developer docs are behind basic auth.
 
 ## Getting started
 
-Prerequisites: Python 3.15, [uv](https://docs.astral.sh/uv/) and Docker.
+Prerequisites: Python 3.15, [uv](https://docs.astral.sh/uv/), Docker, and
+Node.js for the admin's stylesheet.
 
 ```bash
 # Backing services: PostgreSQL, Redis, RabbitMQ, Meilisearch, Mailpit,
@@ -69,6 +70,13 @@ docker compose -f infra.compose.yml up -d
 cp .env.example .env            # then fill in the values
 uv sync --locked --all-extras --dev
 uv run python manage.py migrate # django-tenants: migrates every schema
+```
+
+The admin's stylesheet is built, not committed. With Node.js installed:
+
+```bash
+npm ci
+npm run build   # after a pull too; `npm run dev` rebuilds it while you edit
 ```
 
 Every request needs a tenant, resolved from its host. Create the platform row
@@ -94,7 +102,8 @@ uv run celery --app core beat --loglevel=info
 `manage.py runserver` is not the dev server: it serves no WebSocket; use
 `PYTHONPATH=src uv run uvicorn asgi:application --reload`.
 `docker compose up -d --build` runs the whole stack in containers instead
-(`docker-compose.yml` includes `infra.compose.yml` and `app.compose.yml`).
+(`docker-compose.yml` includes `infra.compose.yml` and `app.compose.yml`), and
+builds the stylesheet each time it starts.
 
 Fill the search indexes for a store with
 `uv run python manage.py meilisearch_sync_all_indexes --tenant local`. Every

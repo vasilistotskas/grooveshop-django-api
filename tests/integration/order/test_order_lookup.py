@@ -194,8 +194,8 @@ class TestQueries:
         self, django_assert_num_queries
     ):
         # The lines' snapshot is all a lookup reads of them: their
-        # products, the customer, the history, the invoice and a carrier's
-        # shipments stay unread, however many lines the order has.
+        # products, the customer, the history and the invoice stay unread,
+        # however many lines the order has.
         order = OrderFactory(
             user=None,
             email="guest@example.com",

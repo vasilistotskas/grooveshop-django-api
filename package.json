@@ -2,8 +2,9 @@
   "name": "django-deps",
   "private": true,
   "scripts": {
-    "build": "npx @tailwindcss/cli -i ./tailwind/input.css -o ./src/static/css/styles.css --minify",
-    "dev": "npx @tailwindcss/cli -i ./tailwind/input.css -o ./src/static/css/styles.css --watch"
+    "stylesheet": "tailwindcss --input tailwind/input.css --minify",
+    "build": "npm run --silent stylesheet -- --output src/static/css/styles.css",
+    "dev": "npm run build -- --watch"
   },
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.5",

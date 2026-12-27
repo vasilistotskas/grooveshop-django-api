@@ -91,7 +91,7 @@ caller:
   plan. `Order.calculate_order_total_amount()` still decides what is
   stored, and `_require_quoted_total` refuses (rolls back) an order whose
   own sum is not the quote's `amount_due`: a charge added to one and not
-  the other, or a cart line changed between the quote and the line lock,
+  the other, or a cart line changed between the quote and order creation,
   fails the creation instead of producing an order no payment matches.
 - **The expected total.** `POST /api/v1/order` requires
   `expectedTotal` `{amount, currency}`: the amount due in minor units
@@ -317,7 +317,7 @@ caller:
 - **Lock order**: the cart row, then the signed-in buyer's account when they
   refuse marketing email (`marketingOptOut`; its address is read there), then
   what the quote locks (§3.0: promotions, the customer's row when points are
-  redeemed, the gift cards), then the unpaid orders it replaces ([§3.2](creation-repeats.md)), then the cart lines,
+  redeemed, the gift cards), then the unpaid orders it replaces ([§3.2](creation-repeats.md)),
   then the products in pk order before any `OrderItem` insert (below), and last
   the opt-outs. The account comes before every order because the proof of an
   address holds it while it claims the guest orders, and is taken `FOR NO KEY
@@ -327,7 +327,7 @@ caller:
   and the orders in this order too.
 - **Product locks are taken in ascending pk order, all in one statement, before
   the first row that references a product is inserted.** The cart-item query
-  locks only the cart lines (`of=("self",)`, not the joined products), then
+  takes no row locks (the cart row lock already guards its lines), then
   `CheckoutStockConsumption._lock_order_products` → `StockManager.lock_products` locks
   every product the order touches (cart lines, the cart session's reservations,
   free-gift products, what the orders it replaces put back) once, `ORDER BY` pk, so two carts holding the same

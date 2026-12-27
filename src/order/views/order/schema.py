@@ -166,11 +166,16 @@ serializers_config: SerializersConfig = {
     "update_status": ActionConfig(
         request=UpdateStatusSerializer,
         response=OrderDetailSerializer,
+        responses={409: ErrorResponseSerializer},
         operation_id="updateOrderStatus",
         summary=_("Update the status of an order"),
         description=_(
             "Update the status of an existing order. CANCELED is refused: "
-            "cancel an order through its cancel action."
+            "cancel an order through its cancel action. 409 "
+            "refund_outstanding: refund its payment first. 409 "
+            "voucher_request_waiting: the order's courier voucher is still to "
+            "come, and none is requested once it is shipped; wait for it, or "
+            "send dropVoucherRequest."
         ),
         tags=["Orders"],
     ),

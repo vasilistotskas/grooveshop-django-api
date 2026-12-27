@@ -160,13 +160,20 @@ shipment:
   number gets the same refusal. Saves the voucher, fetches multipart
   children, never calls `ACS_Create_Voucher`.
 - **No voucher at ACS: request again** (a note on how you checked): clears
-  the state and queues the mint once.
+  the state and queues the mint once. For an order that is SHIPPED with no
+  number to follow it asks whether the parcel is still here.
 - **No voucher needed: close** (a note): for a shipment that is retired
-  (CANCELED) or whose order is canceled or refunded. Adopt and request
-  again refuse those; the shipment stays counted (ACS may hold a billed
-  voucher) until closed. Nothing is sent to ACS; delete a lost voucher in
-  the ACS portal or from "ACS vouchers matching no order", and say so in
-  the note.
+  (CANCELED), or whose order is canceled, refunded, shipped, or has another
+  tracking number (`shipping.voucher_requests.requested_by_itself`). Request
+  again refuses all of those but the one just named, and adopt the canceled and
+  the refunded: a sent parcel may have left under the lost voucher. The
+  shipment stays counted (ACS may hold a billed voucher) until closed.
+  Nothing is sent to ACS. A lost voucher is deleted in one of two ways: in the
+  ACS portal, before you close, and the note says so; or, when ACS named it, from
+  "ACS vouchers matching no order", after you close. That list deletes nothing
+  while an order that may own the voucher is unresolved
+  (`shipping_acs.attention.voucher_requests_waiting`), and a shipped order, or
+  one with another tracking number, is such an order until its check is closed.
 
 A late answer settles it too: when a worker's request outlives the claim's
 TTL, another worker records the outcome as unknown, and the first one's

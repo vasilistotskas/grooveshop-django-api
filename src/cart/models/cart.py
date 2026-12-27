@@ -16,6 +16,7 @@ from djmoney.money import Money
 from cart.managers.cart import CartManager
 from cart.models.checkout_visit import CheckoutVisit
 from cart.models.item import CartItem
+from core.db.row_locks import lock_parents
 from core.models import TimeStampMixinModel, UUIDModel
 from order.accounting.taxation import split_gross
 from shipping.utils import compute_total_weight_grams
@@ -88,11 +89,11 @@ class Cart(TimeStampMixinModel, UUIDModel):
         """Lock this cart's row until the caller's transaction ends. Returns
         whether the cart is still there.
 
-        Whatever writes a shopper's cart lines calls this before it takes any
-        line: a merge (``CartService.merge_carts``) and checkout lock the
-        cart, then its lines, so a write that took a line first deadlocks
-        with them, and one that never took the cart changes a line they have
-        already counted.
+        Every writer and deleter of a cart's lines takes the cart's row
+        first: a merge (``CartService.merge_carts``), checkout and settlement
+        (``Cart.take_lines``) guard the lines through the cart's lock alone,
+        so a write that skipped the cart would race them and change a line
+        they have already counted.
         """
         return bool(self.lock_rows(self.pk))
 
@@ -129,22 +130,18 @@ class Cart(TimeStampMixinModel, UUIDModel):
         this began, by their ids. *lines* read again could hold one added
         since, in a cart that is not locked.
 
-        A merge can move a line while this waits for it. Two carts are only
-        ever locked together, in one order, so the locks it has are given back
-        (a rollback to the savepoint releases them) and all are taken anew.
+        A merge can move a line while this waits for it: ``lock_parents`` then
+        takes every cart anew.
         """
         named = CartItem.objects.filter(
             pk__in=list(lines.values_list("pk", flat=True))
         )
-        holding = named.order_by().values_list("cart_id", flat=True)
-        while True:
-            carts = set(holding.all())
-            before = transaction.savepoint_create()
-            Cart.lock_rows(*carts, *others)
-            if carts.issuperset(holding.all()):
-                transaction.savepoint_commit(before)
-                return named
-            transaction.savepoint_rollback(before)
+        lock_parents(
+            Cart.objects.all(),
+            named.order_by().values_list("cart_id", flat=True),
+            *others,
+        )
+        return named
 
     def delete(self, *args: Any, **kwargs: Any) -> tuple[int, dict[str, int]]:
         # The lines go before the cart: its row is taken first (``lock_row``).
@@ -165,11 +162,7 @@ class Cart(TimeStampMixinModel, UUIDModel):
         """
         lines = CartItem.objects.filter(cart=self)
         if quantities:
-            for item in (
-                lines.select_for_update(of=("self",))
-                .filter(product_id__in=quantities)
-                .order_by("pk")
-            ):
+            for item in lines.filter(product_id__in=quantities).order_by("pk"):
                 take = quantities[item.product_id]
                 if item.quantity > take:
                     item.quantity -= take
@@ -276,15 +269,9 @@ class Cart(TimeStampMixinModel, UUIDModel):
 
     @property
     def total_items(self) -> int:
-        """
-        Return the total quantity of all items in the cart.
-
-        Uses annotated value if available (from optimized queryset),
-        otherwise calculates from items.
-        """
-        if hasattr(self, "_total_quantity"):
-            return cast(int, self._total_quantity) or 0
-        # Use prefetched items if available
+        """The units of all lines."""
+        # Of the lines already read where they are, as every total: a count
+        # read apart from them could be of another moment.
         items = (
             self.items.all()
             if "items" in getattr(self, "_prefetched_objects_cache", {})
@@ -294,14 +281,8 @@ class Cart(TimeStampMixinModel, UUIDModel):
 
     @property
     def total_items_unique(self) -> int:
-        """
-        Return the number of unique items in the cart.
-
-        Uses annotated value if available (from optimized queryset),
-        otherwise queries the database.
-        """
-        if hasattr(self, "_items_count"):
-            return cast(int, self._items_count) or 0
+        """The number of lines, each a product of its own."""
+        # Of the lines already read, too: Django counts a prefetch itself.
         return self.items.count()
 
     @property

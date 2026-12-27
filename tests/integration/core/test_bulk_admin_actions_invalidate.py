@@ -42,7 +42,9 @@ pytestmark = pytest.mark.django_db
 
 
 @pytest.fixture(autouse=True)
-def _connected():
+def _connected(settings):
+    # A post's save queues its own pages, which a disabled cache skips.
+    settings.DISABLE_CACHE = False
     _pending_codes(connection.schema_name).clear()
     connect_surface_invalidation(force=True)
     yield
@@ -123,7 +125,7 @@ class TestBulkActionsMarkTheSurfaceStale:
             BlogPostAdmin, BlogPost, action, BlogPost.objects.filter(pk=post.pk)
         )
 
-        assert "blog" in purged()
+        assert "blog_posts" in purged()
         assert getattr(BlogPost.objects.get(pk=post.pk), field) is value
 
     def test_unpublishing_and_unfeaturing_posts(self, purged):
@@ -135,7 +137,7 @@ class TestBulkActionsMarkTheSurfaceStale:
         _run(BlogPostAdmin, BlogPost, "unpublish_posts", queryset)
         _run(BlogPostAdmin, BlogPost, "unmark_as_featured", queryset)
 
-        assert "blog" in purged()
+        assert "blog_posts" in purged()
         post.refresh_from_db()
         assert not post.is_published
         assert not post.featured

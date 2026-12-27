@@ -5,9 +5,7 @@ repos:
     hooks:
       - id: check-yaml
       - id: end-of-file-fixer
-        # Generated, written without a final newline by the Tailwind
-        # build, never edited by hand.
-        exclude: ^src/static/css/styles\.css$|^tests/integration/emails/golden/
+        exclude: ^tests/integration/emails/golden/
       - id: trailing-whitespace
         # The golden email fixtures are the render's own bytes
         # (tests/utils/golden.py writes them with write_bytes), so the

@@ -149,7 +149,7 @@ class TestModeration:
             BlogComment.objects.filter(pk=comment.pk),
         )
 
-        assert "blog" in purged()
+        assert "blog_posts" in purged()
         comment.refresh_from_db()
         assert comment.approved is (not start)
 

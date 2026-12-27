@@ -395,7 +395,10 @@ class TestARequestOwnsItsClaim:
                 "shipping_acs.tasks.vouchers.create_acs_voucher_for_order.apply_async"
             ):
                 AcsMintClaims.request_voucher_again(
-                    fresh, user=None, note="Checked the ACS portal: none."
+                    fresh,
+                    user=None,
+                    note="Checked the ACS portal: none.",
+                    parcel_here=False,
                 )
             later["result"] = create_acs_voucher_for_order.run(
                 shipment.order_id

@@ -270,7 +270,9 @@ class TestAnOrderThatNoLongerNeedsAVoucher:
             ) as dispatched,
             pytest.raises(AcsVoucherResolutionError),
         ):
-            AcsMintClaims.request_voucher_again(dead, user=None, note="x")
+            AcsMintClaims.request_voucher_again(
+                dead, user=None, note="x", parcel_here=False
+            )
 
         dispatched.assert_not_called()
 

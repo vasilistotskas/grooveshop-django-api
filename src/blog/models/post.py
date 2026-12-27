@@ -10,18 +10,20 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from django_stubs_ext.db.models.manager import RelatedManager
 from parler.fields import TranslationsForeignKey
-from parler.models import TranslatableModel, TranslatedFieldsModel
+from parler.models import TranslatedFieldsModel
 
 from blog.enum import BlogPostLevel
 from blog.managers.post import BlogPostManager
 from blog.models.series import BlogSeries
 from blog.validators import validate_blog_slot_marker
+from core.db.row_locks import lock_parents
 from core.fields.image import ImageAndSvgField, ImageSizeModelMixin
 from core.fields.rich_text import RichTextField
 from core.models import (
     PublishableModel,
     SeoTranslationModel,
     TimeStampMixinModel,
+    TranslatableModel,
     UUIDModel,
 )
 from core.utils.files import UniqueUploadTo
@@ -237,16 +239,12 @@ class BlogPost(
         series' page saves the series and then its posts, and
         :meth:`place_in_series` locks the series of the post it saves. Taken
         the other way round, two saves at once would wait for each other."""
-        series = (
+        lock_parents(
+            BlogSeries.objects.all(),
             BlogPost.objects.filter(pk=pk, series__isnull=False)
             .order_by()
-            .values("series_id")
-        )
-        list(
-            BlogSeries.objects.select_for_update()
-            .filter(models.Q(pk__in=series) | models.Q(pk__in=joining))
-            .order_by("pk")
-            .values_list("pk", flat=True)
+            .values_list("series_id", flat=True),
+            *joining,
         )
 
     def place_in_series(self) -> None:

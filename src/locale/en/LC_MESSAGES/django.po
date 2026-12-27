@@ -1168,8 +1168,14 @@ msgstr "1 when the product is in the store, 0 when it is hidden."
 msgid "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher)."
 msgstr "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher)."
 
+msgid "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher); null before there is one and once it is canceled."
+msgstr "10-digit ACS voucher (Voucher_No from ACS_Create_Voucher); null before there is one and once it is canceled."
+
 msgid "10-digit BoxNow voucher number"
 msgstr "10-digit BoxNow voucher number"
+
+msgid "10-digit BoxNow voucher number; null before there is one and once it is canceled."
+msgstr "10-digit BoxNow voucher number; null before there is one and once it is canceled."
 
 msgid "10-digit BoxNow voucher/parcel number"
 msgstr "10-digit BoxNow voucher/parcel number"
@@ -1313,6 +1319,9 @@ msgstr "A credit document with no return date reverses something this report nev
 
 msgid "A customer can review only a product they bought. Off, every signed-in customer can; a buyer's review keeps its verified purchase mark either way."
 msgstr "A customer can review only a product they bought. Off, every signed-in customer can; a buyer's review keeps its verified purchase mark either way."
+
+msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
+msgstr "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -2293,8 +2302,14 @@ msgstr "Add synonyms, products or content for these."
 msgid "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
 msgstr "Add the store's ACS credentials, then press “Issue ACS voucher now” on the order's ACS shipment."
 
+msgid "Add the store's ACS credentials."
+msgstr "Add the store's ACS credentials."
+
 msgid "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
 msgstr "Add the store's BoxNow credentials, then press “Create BoxNow parcel now” on the order's BoxNow shipment."
+
+msgid "Add the store's BoxNow credentials."
+msgstr "Add the store's BoxNow credentials."
 
 msgid "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
 msgstr "Add the street number after the street name, for example Ermou 12, or enter it in the street number field."
@@ -3615,6 +3630,9 @@ msgstr "Blog post list"
 msgid "Blog post list/detail, related posts, comments, categories, tags, and authors."
 msgstr "Blog post list/detail, related posts, comments, categories, tags, and authors."
 
+msgid "Blog posts that changed"
+msgstr "Blog posts that changed"
+
 msgid "Body"
 msgstr "Body"
 
@@ -4665,6 +4683,9 @@ msgstr "Check the file"
 msgid "Check the health status of database, Redis, and Celery"
 msgstr "Check the health status of database, Redis, and Celery"
 
+msgid "Check the order's parcels with BoxNow, and cancel there any that is not used."
+msgstr "Check the order's parcels with BoxNow, and cancel there any that is not used."
+
 msgid "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
 msgstr "Check the order's parcels with BoxNow, and press “Create BoxNow parcel now” on the order's BoxNow shipment only if BoxNow holds none for it."
 
@@ -4685,6 +4706,9 @@ msgstr "Check which comments from a list are liked by the current user."
 
 msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
 msgstr "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment and “Create BoxNow parcel now”."
+
+msgid "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment."
+msgstr "Check with BOX NOW for the parcel, cancel it there, then press “Release the order's delivery lock” on the BoxNow shipment."
 
 msgid "Check your email"
 msgstr "Check your email"
@@ -9923,6 +9947,9 @@ msgstr "How many times the one request sent first also lost its answer. Each one
 msgid "How many units of it the cart is to hold."
 msgstr "How many units of it the cart is to hold."
 
+msgid "How many units of the product this cart can have. The checkout refuses a line that asks for more. Units that other carts hold are left out. What the cart's own unpaid order holds is counted when the line needs it. Zero for a product that is not sold."
+msgstr "How many units of the product this cart can have. The checkout refuses a line that asks for more. Units that other carts hold are left out. What the cart's own unpaid order holds is counted when the line needs it. Zero for a product that is not sold."
+
 msgid "How many welcome points"
 msgstr "How many welcome points"
 
@@ -10647,6 +10674,9 @@ msgstr "Issues today's ACS pickup list now, without waiting for the daily run. A
 msgid "Issuing receipts through myDATA"
 msgstr "Issuing receipts through myDATA"
 
+msgid "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
+msgstr "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
+
 msgid "It changed while you were being asked."
 msgstr "It changed while you were being asked."
 
@@ -10688,6 +10718,9 @@ msgstr "It is in use: %(what)s."
 #, python-format
 msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
 msgstr "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
+
+msgid "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
+msgstr "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
 
 msgid "It is not sent at its time, and you can edit it again."
 msgstr "It is not sent at its time, and you can edit it again."
@@ -11856,6 +11889,9 @@ msgstr "Mark the withdrawal as refunded"
 msgid "Mark these orders as returned?"
 msgstr "Mark these orders as returned?"
 
+msgid "Mark these orders as shipped?"
+msgstr "Mark these orders as shipped?"
+
 msgid "Mark this voucher as checked"
 msgstr "Mark this voucher as checked"
 
@@ -12911,8 +12947,8 @@ msgid "No voucher at ACS: request again"
 msgstr "No voucher at ACS: request again"
 
 #, python-format
-msgid "No voucher available for order #%(order_id)s — the %(carrier)s shipment is in state '%(state)s'. The carrier has not yet assigned a voucher number."
-msgstr "No voucher available for order #%(order_id)s — the %(carrier)s shipment is in state '%(state)s'. The carrier has not yet assigned a voucher number."
+msgid "No voucher available for order #%(order_id)s — the %(carrier)s shipment is in state '%(state)s'."
+msgstr "No voucher available for order #%(order_id)s — the %(carrier)s shipment is in state '%(state)s'."
 
 #, python-format
 msgid "No voucher available — shipment is in state '%(state)s'. The BoxNow delivery-request task has not yet assigned a parcel ID for this order."
@@ -15630,9 +15666,6 @@ msgstr "Product ids must be positive."
 msgid "Product ids, for the specific-products scope."
 msgstr "Product ids, for the specific-products scope."
 
-msgid "Product in cart no longer exists"
-msgstr "Product in cart no longer exists"
-
 msgid "Product is already in favorites"
 msgstr "Product is already in favorites"
 
@@ -16770,11 +16803,11 @@ msgstr "Relations"
 msgid "Relationship"
 msgstr "Relationship"
 
-msgid "Relative URL to download the parcel label PDF via the Django proxy endpoint"
-msgstr "Relative URL to download the parcel label PDF via the Django proxy endpoint"
+msgid "Relative URL to download the parcel label PDF via the Django proxy endpoint; null before there is a parcel and once it is canceled."
+msgstr "Relative URL to download the parcel label PDF via the Django proxy endpoint; null before there is a parcel and once it is canceled."
 
-msgid "Relative URL to download the voucher PDF via the Django proxy."
-msgstr "Relative URL to download the voucher PDF via the Django proxy."
+msgid "Relative URL to download the voucher PDF via the Django proxy; null before there is a voucher and once it is canceled."
+msgstr "Relative URL to download the voucher PDF via the Django proxy; null before there is a voucher and once it is canceled."
 
 #, python-brace-format
 msgid "Relative media path (``media/{schema}/uploads/shipping/…``) of the operator-uploaded brand logo, resolved per (provider, kind) so the home-delivery row and the pickup-point row of the same carrier can show different images; the storefront renders it through media-stream at the size it shows. Null when no logo is uploaded — the storefront then falls back to its bundled default."
@@ -18391,6 +18424,9 @@ msgstr "Shared text"
 
 msgid "Ship"
 msgstr "Ship"
+
+msgid "Ship the order although its courier voucher is still to come: none is requested for it afterwards."
+msgstr "Ship the order although its courier voucher is still to come: none is requested for it afterwards."
 
 msgid "Ship this order"
 msgstr "Ship this order"
@@ -20525,6 +20561,9 @@ msgstr "The coupon that earned the entry; null for an automatic promotion."
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "The courier cannot be reached right now. Try again in a moment."
 
+msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
+msgstr "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
+
 msgid "The courier's name"
 msgstr "The courier's name"
 
@@ -21131,6 +21170,10 @@ msgid "The last digit of this GTIN does not match the others."
 msgstr "The last digit of this GTIN does not match the others."
 
 #, python-format
+msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
+msgstr "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
+
+#, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order no longer needs a voucher. If ACS holds one, delete it there, then use “No voucher needed: close” on the shipment."
 msgstr "The last voucher request for order #%(order)s may have reached ACS without an answer, and the order no longer needs a voucher. If ACS holds one, delete it there, then use “No voucher needed: close” on the shipment."
 
@@ -21208,6 +21251,9 @@ msgstr "The list of the store's redirects that the storefront keeps. Purges itse
 
 msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
+
+msgid "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
+msgstr "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
 
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
@@ -21394,6 +21440,9 @@ msgstr "The old pictures of a product go once all its new ones are stored."
 msgid "The online feature asks for purchase number %(number)s and the email address of this receipt."
 msgstr "The online feature asks for purchase number %(number)s and the email address of this receipt."
 
+msgid "The order already has a tracking number, so no voucher is requested for it. If that number is wrong and the parcel is still here, clear the number on the order, then ask for the voucher on the order's courier shipment."
+msgstr "The order already has a tracking number, so no voucher is requested for it. If that number is wrong and the parcel is still here, clear the number on the order, then ask for the voucher on the order's courier shipment."
+
 msgid "The order carries no GA4 client context"
 msgstr "The order carries no GA4 client context"
 
@@ -21407,15 +21456,30 @@ msgstr "The order costs {due}; confirm exactly that amount."
 msgid "The order could not be created."
 msgstr "The order could not be created."
 
+msgid "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
+msgstr "The order has a courier voucher, so it takes no other tracking number. If the parcel goes another way, cancel the voucher first."
+
 msgid "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 msgstr "The order has a courier voucher, so its delivery can't change: the address, the carrier and the delivery method. Cancel the voucher first (or contact the courier), then change it."
 
 msgid "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 msgstr "The order has a withdrawal statement this can be for. Choose it when these units are the ones it asked for, so they are not counted twice; otherwise choose that it is not for one."
 
+msgid "The order has gone past shipping, so no voucher is requested for it. If the courier holds one that is not used, cancel it there."
+msgstr "The order has gone past shipping, so no voucher is requested for it. If the courier holds one that is not used, cancel it there."
+
+msgid "The order has no voucher from its courier yet, and none is requested once it is shipped. If the parcel goes with that courier, wait for the voucher first."
+msgstr "The order has no voucher from its courier yet, and none is requested once it is shipped. If the parcel goes with that courier, wait for the voucher first."
+
 #, python-format
 msgid "The order has this number meanwhile: %(carrier)s, %(number)s."
 msgstr "The order has this number meanwhile: %(carrier)s, %(number)s."
+
+msgid "The order is marked as shipped and has no tracking number to follow, so its voucher is not requested automatically. If the parcel is still here, ask for the voucher on the order's courier shipment."
+msgstr "The order is marked as shipped and has no tracking number to follow, so its voucher is not requested automatically. If the parcel is still here, ask for the voucher on the order's courier shipment."
+
+msgid "The order is marked as shipped and has no tracking number to follow. Confirm only if no courier has taken its parcel: the number of the new voucher then goes on the order."
+msgstr "The order is marked as shipped and has no tracking number to follow. Confirm only if no courier has taken its parcel: the number of the new voucher then goes on the order."
 
 msgid "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
 msgstr "The order line whose returned units this restock put back (empty for every other stock operation). The profit report reverses a line's cost by it."
@@ -21502,6 +21566,9 @@ msgstr "The parcel creation had an uncertain outcome, and BoxNow lists parcels f
 #, python-brace-format
 msgid "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
 msgstr "The parcel creation had an uncertain outcome, and BoxNow refused the lookup of the order's parcels: {error}"
+
+msgid "The parcel is still here"
+msgstr "The parcel is still here"
 
 #, python-format
 msgid "The parcel of order #%(order_id)s came back before %(date)s, when myDATA started to take its receipt."
@@ -22943,9 +23010,6 @@ msgstr "This number is too large."
 msgid "This order changed while the payment was being prepared. Reload it and try again."
 msgstr "This order changed while the payment was being prepared. Reload it and try again."
 
-msgid "This order has a courier voucher from this store, so its tracking number is already there."
-msgstr "This order has a courier voucher from this store, so its tracking number is already there."
-
 msgid "This order has already been paid."
 msgstr "This order has already been paid."
 
@@ -24053,8 +24117,8 @@ msgstr "Update on your business account application"
 msgid "Update order metadata or status manually if you accept the dispute."
 msgstr "Update order metadata or status manually if you accept the dispute."
 
-msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
-msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
+msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action. 409 refund_outstanding: refund its payment first. 409 voucher_request_waiting: the order's courier voucher is still to come, and none is requested once it is shipped; wait for it, or send dropVoucherRequest."
+msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action. 409 refund_outstanding: refund its payment first. 409 voucher_request_waiting: the order's courier voucher is still to come, and none is requested once it is shipped; wait for it, or send dropVoucherRequest."
 
 msgid "Update the status of an order"
 msgstr "Update the status of an order"
@@ -24113,8 +24177,8 @@ msgstr "Use an address on the same domain as From Email."
 msgid "Use another account"
 msgstr "Use another account"
 
-msgid "Use it when the order no longer needs a voucher (the order or its shipment is canceled). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
-msgstr "Use it when the order no longer needs a voucher (the order or its shipment is canceled). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
+msgid "Use it when the order no longer needs a voucher (the order or its shipment is canceled, or the order was sent another way). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
+msgstr "Use it when the order no longer needs a voucher (the order or its shipment is canceled, or the order was sent another way). Nothing is sent to ACS. If ACS holds the lost voucher, delete it there and say so."
 
 msgid "Use it when you know ACS answers again and do not want to wait. One held voucher request is sent first; the others follow only after ACS answers it. If that answer is lost too, that one order has to be checked at the ACS portal and the rest keep waiting."
 msgstr "Use it when you know ACS answers again and do not want to wait. One held voucher request is sent first; the others follow only after ACS answers it. If that answer is lost too, that one order has to be checked at the ACS portal and the rest keep waiting."
@@ -24639,6 +24703,9 @@ msgstr "Voucher creation task dispatched."
 
 msgid "Voucher number"
 msgstr "Voucher number"
+
+msgid "Voucher request"
+msgstr "Voucher request"
 
 msgid "Voucher request held since"
 msgstr "Voucher request held since"
@@ -25353,6 +25420,9 @@ msgstr "Whether the store delivers to this address at home today (its shipping z
 msgid "Whether the store has a default newsletter topic the form can subscribe to."
 msgstr "Whether the store has a default newsletter topic the form can subscribe to."
 
+msgid "Whether the store still sells the product. The checkout refuses a cart that holds one it does not."
+msgstr "Whether the store still sells the product. The checkout refuses a cart that holds one it does not."
+
 msgid "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
 msgstr "Whether the withdrawal form asks for an order or a gift card purchase: gift cards are on, or the store has a paid gift card purchase from when they were."
 
@@ -25851,6 +25921,12 @@ msgid "Yes, mark %(count)d order as returned"
 msgid_plural "Yes, mark %(count)d orders as returned"
 msgstr[0] "Yes, mark %(count)d order as returned"
 msgstr[1] "Yes, mark %(count)d orders as returned"
+
+#, python-format
+msgid "Yes, mark %(count)d order as shipped"
+msgid_plural "Yes, mark %(count)d orders as shipped"
+msgstr[0] "Yes, mark %(count)d order as shipped"
+msgstr[1] "Yes, mark %(count)d orders as shipped"
 
 msgid "Yes, permanently destroy"
 msgstr "Yes, permanently destroy"
@@ -27038,6 +27114,10 @@ msgstr "without voucher"
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"
 msgstr "{carrier} shipment creation failed: {error}. {remedy}"
+
+#, python-brace-format
+msgid "{carrier} was not asked for a voucher. {why}"
+msgstr "{carrier} was not asked for a voucher. {why}"
 
 msgid "{column: value} of the row as it was before the run."
 msgstr "{column: value} of the row as it was before the run."
@@ -28449,6 +28529,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Update the status of an existing order"
 #~ msgstr "Update the status of an existing order"
+
+#~ msgid "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
+#~ msgstr "Update the status of an existing order. CANCELED is refused: cancel an order through its cancel action."
 
 #~ msgid "Upload a valid image. The file you uploaded was either not an image or a corrupted image."
 #~ msgstr "Upload a valid image. The file you uploaded was either not an image or a corrupted image."

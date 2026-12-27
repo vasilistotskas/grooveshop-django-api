@@ -1,6 +1,7 @@
 /* What a person cannot read on the page as it is now, and what of a chart has
-   the colours of the other theme, one line of text for each fault (tests/utils/contrast.py runs it). axe leaves a text undecided
-   where something lies over it, where it is one letter long, and where it is
+   the colours of the other theme, one line of text for each fault
+   (tests/utils/contrast.py runs it). axe leaves a text undecided where
+   something lies over it, where it is one letter long, and where it is
    hidden; this reads every one of them, the menus and dialogs that are closed
    included, against the backgrounds it lies on.
 

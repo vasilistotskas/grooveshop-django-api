@@ -40,7 +40,11 @@ def _someone_elses_order_path():
         ("post", "/api/v1/order/999999/cancel", status.HTTP_404_NOT_FOUND),
         ("put", "/api/v1/order/999999", status.HTTP_404_NOT_FOUND),
         ("patch", "/api/v1/order/999999", status.HTTP_404_NOT_FOUND),
-        ("delete", "/api/v1/order/999999", status.HTTP_403_FORBIDDEN),
+        (
+            "post",
+            "/api/v1/order/999999/add_tracking",
+            status.HTTP_403_FORBIDDEN,
+        ),
         ("get", _someone_elses_order_path, status.HTTP_403_FORBIDDEN),
     ],
     ids=[
@@ -48,7 +52,7 @@ def _someone_elses_order_path():
         "cancel-missing",
         "put-missing",
         "patch-missing",
-        "delete-not-staff",
+        "tracking-not-staff",
         "not-owner",
     ],
 )

@@ -101,15 +101,12 @@ class StockReservation(TimeStampMixinModel):
         ]
 
     def __str__(self) -> str:
-        product_name = self.product.safe_translation_getter(
-            "name", any_language=True
-        )
         status = gettext("Consumed") if self.consumed else gettext("Active")
         return gettext(
             "Reservation %(id)s - %(product)s × %(quantity)s (%(status)s)"
         ) % {
             "id": self.id,
-            "product": product_name,
+            "product": self.product,
             "quantity": self.quantity,
             "status": status,
         }

@@ -4,6 +4,7 @@ import io
 import logging
 from io import BytesIO
 
+from django.db import transaction
 from django.http import FileResponse
 from django.utils.translation import gettext_lazy as _
 from rest_framework import status
@@ -25,15 +26,14 @@ from order.enum.status import (
     OrderStatus,
 )
 from order.exceptions import (
-    CanceledVoucherNumberError,
     InvalidStatusTransitionError,
     RefundOutstandingError,
+    TrackingRefusedError,
 )
+from order.lifecycle.next_steps import next_statuses
 from order.lifecycle.service import OrderLifecycleService
-from order.lifecycle.tracking import (
-    CANCELED_VOUCHER_NUMBER,
-    add_tracking_info,
-)
+from order.lifecycle.tracking import add_tracking_info
+from order.models.order import Order
 from order.serializers.invoice import InvoiceDownloadResponseSerializer
 from order.throttles import (
     OrderSpecimenThrottle,
@@ -44,6 +44,7 @@ from shipping.exceptions import (
     CarrierUnavailableError,
 )
 from shipping.services import ShippingService
+from shipping.voucher_requests import REQUEST_WILL_BE_DROPPED, drops_a_request
 from tenant.membership import is_store_staff
 
 logger = logging.getLogger(__name__)
@@ -56,6 +57,16 @@ class RefundOutstanding(APIException):
     status_code = status.HTTP_409_CONFLICT
     default_detail = _("Refund this order's payment first.")
     default_code = "refund_outstanding"
+
+
+class VoucherRequestWaiting(APIException):
+    """409: shipping the order now would end the request for its courier
+    voucher, which is still to come; staff confirm it first
+    (``dropVoucherRequest``)."""
+
+    status_code = status.HTTP_409_CONFLICT
+    default_detail = REQUEST_WILL_BE_DROPPED
+    default_code = "voucher_request_waiting"
 
 
 # See OrderCreateMixin: a comment, not a docstring.
@@ -166,10 +177,10 @@ class OrderFulfilmentMixin(BaseModelViewSet):
                 shipping_carrier=shipping_carrier,
                 auto_update_status=True,
             )
-        except CanceledVoucherNumberError as exc:
+        except TrackingRefusedError as exc:
             raise ValidationError(
-                {"tracking_number": [CANCELED_VOUCHER_NUMBER]},
-                code="canceled_voucher_number",
+                {"tracking_number": [exc.refusal.message]},
+                code=exc.refusal.code,
             ) from exc
 
         response_serializer_class = self.get_response_serializer()
@@ -197,7 +208,16 @@ class OrderFulfilmentMixin(BaseModelViewSet):
         status_value = validated_data["status"]
 
         try:
-            OrderLifecycleService.update_order_status(order, status_value)
+            with transaction.atomic():
+                order = Order.objects.select_for_update().get(pk=order.pk)
+                if (
+                    status_value == OrderStatus.SHIPPED
+                    and not validated_data["drop_voucher_request"]
+                    and status_value in next_statuses(order)
+                    and drops_a_request(order)
+                ):
+                    raise VoucherRequestWaiting()
+                OrderLifecycleService.update_order_status(order, status_value)
 
             order = OrderLifecycleService.get_order_by_id(order.id)
 

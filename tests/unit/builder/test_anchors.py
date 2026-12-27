@@ -679,6 +679,8 @@ class TestTheCatalogue:
             "blog-category": "blog_listing",
             "blog-post": "article",
             "cart": "cart_main",
+            "checkout": "checkout_main",
+            "checkout-success": "order_confirmation",
             "contact": "contact_form",
             "content-page": "content_text",
             "feedback": "feedback_form",

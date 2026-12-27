@@ -77,10 +77,10 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
   late online payment. The close credited the whole receipt, so the refund, and
   a gift card given back with it, owes no credit of its own
   ([VAT split](fiscal-credit-vat-split.md)).
-- **When the customer kept A, the sale did happen** and needs a new receipt,
-  which the platform does not issue yet. The note tells staff not to refund it.
-  To keep it from coming to this, the question before "Returned" names the
-  parcel its courier delivered.
+- **When the customer kept A, the sale did happen.** The note tells staff not
+  to refund it and names the step that puts the sale back, with a new receipt
+  ([§7.4, kept goods](kept-goods.md)). To keep it from coming to this, the
+  question before "Returned" names the parcel its courier delivered.
 - **The booking, the note and the alert are one transaction**
   (`record_collected_cash`): a collection is booked once, so what follows it
   could not be made up for.
@@ -93,10 +93,12 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - **Row 21** should not happen: a number is one parcel's, and one parcel's cash
   pays one order. Which of the two orders it belongs to is a person's call, so it is
   refused (`CashSettlement.ANOTHER_ORDERS`), also when the other order's row arrives
-  between the look and the insert. In the nightly run ACS's payout then waits among
-  those that match no shipment, with their email, and "Record COD received outside
-  ACS" says so on the screen and records nothing. BOX NOW's leaves the note and an
-  ERROR for the platform, no email and no list.
+  between the look and the insert. The note on the order says so for either courier.
+  ACS's payout then waits among those that match no shipment, whether the nightly
+  run or `book_collected_cash` met it (the nightly run also sends their email), and
+  "Record COD received outside ACS" says so on the screen and records nothing. BOX
+  NOW has no payouts to list: besides the note, the platform's log gets an ERROR
+  line; no email is sent, and no list has the order.
 - An amount of zero is no money: no row, no note.
 - BOX NOW's proof is the delivery, so it counts also when staff pressed
   "Delivered" before BOX NOW reported it.

@@ -56,6 +56,10 @@ asked for after it had gone goes back to sent, so no event sends it a second tim
 | The worker is killed | keeps the task's id: the message is delivered again under the same id, and goes on |
 | The hard time limit (`CELERY_TASK_TIME_LIMIT`, 30 minutes) ends it | keeps the task's id, and nothing delivers the message again: the task's failure is on record and the email is not sent |
 
+An email that is about another document from now on starts over (`OrderMark.start_over`:
+the receipt of a sale that was put back). A task still sending the one before it writes
+its line in the history and leaves the mark alone, so the new document is emailed too.
+
 A worker killed after the mail server took the message and before
 `emails.log.mark_sent` wrote it down makes the email go out **twice** over
 SMTP (Resend drops the repeat by its idempotency key). That is chosen over the

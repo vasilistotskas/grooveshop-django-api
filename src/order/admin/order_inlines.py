@@ -275,7 +275,7 @@ class PaymentTransactionInline(TabularInline):
 
 
 class InvoiceInline(FeatureInline, TabularInline):
-    """Single-row inline surfacing the order's retail receipt (if any).
+    """The order's retail receipt, if any, and the one it took the place of.
 
     Archival-only — the receipt itself is immutable once rendered
     (Greek tax law: no gaps, no edits). Admins regenerate or issue it
@@ -297,15 +297,10 @@ class InvoiceInline(FeatureInline, TabularInline):
         "issue_date",
         "total_display",
         "currency",
+        "superseded_at",
         "document_status",
     )
-    readonly_fields = (
-        "invoice_number",
-        "issue_date",
-        "total_display",
-        "currency",
-        "document_status",
-    )
+    readonly_fields = fields
 
     def has_add_permission(self, request, obj=None):
         return False

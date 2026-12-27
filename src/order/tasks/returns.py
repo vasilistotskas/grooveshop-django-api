@@ -10,11 +10,11 @@ from django.conf import settings
 from django.core import cache as django_cache
 from django.db import transaction
 from django.utils import timezone
-from redis.exceptions import LockError
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
+from order.accounting import cancel_claim, open_cancel
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
     MyDataAuthError,
@@ -25,20 +25,17 @@ from order.accounting.mydata import config as mydata_config
 from order.accounting.mydata import lookup as mydata_lookup
 from order.accounting.mydata.delivery_return import confirm_delivery_return
 from order.accounting.mydata.types import (
-    ERROR_DUPLICATE_UID,
     ERROR_ISSUE_DATE_NOT_TODAY,
     ERROR_MOVEMENT_COMPLETED,
     ERROR_NO_ANSWER,
     ERROR_RECEIPT_CANCELED,
     ERRORS_COURIER_HAS_NOT_DECLARED,
-    MarkLookup,
 )
 from order.accounting.return_documents import create_return_receipt
 from order.models.history import OrderHistory
 from order.models.invoice import MyDataStatus
 from order.models.return_receipt import ReturnReceipt
 from tenant import celery as tenant_celery
-lazy from order.tasks import credit_receipts as credit_tasks
 lazy from order.tasks import mydata as mydata_tasks
 
 logger = logging.getLogger(__name__)
@@ -89,7 +86,8 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
     Closing waits for the registration, so a refused return receipt leaves
     the movement open in myDATA, where the goods still are on their way for
     all AADE knows. One whose retail receipt was canceled in myDATA
-    meanwhile is withdrawn instead (:func:`_withdraw`).
+    meanwhile is withdrawn instead (``withdraw_of_a_canceled_receipt``), and one
+    whose retail receipt has an open cancel waits (``open_cancel``).
 
     The claim of the retail receipt's cancel is held from the read of the
     rows across the send, so AADE never gets the two at once: whichever runs
@@ -106,31 +104,32 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
             receipt_id,
         )
         return False
-    claim = django_cache.cache.lock(
-        credit_tasks.receipt_claim_key(order_id),
-        timeout=settings.MYDATA_SETTLE_CLAIM_SECONDS,
-    )
-    if not claim.acquire():
+    claim = cancel_claim.receipt_claim(order_id)
+    if not cancel_claim.take(claim, order_id):
         if self.request.retries < self.max_retries:
             raise self.retry()
         return False
     try:
         return _send_return_receipt(self, receipt_id)
     finally:
-        try:
-            claim.release()
-        except LockError:
-            logger.warning(
-                "Sending return receipt #%s outlasted its claim", receipt_id
-            )
+        cancel_claim.give_up(claim)
 
 
 def _send_return_receipt(task: Any, receipt_id: int) -> bool:
     receipt = ReturnReceipt.objects.select_related("order", "invoice").get(
         pk=receipt_id
     )
+    if receipt.mydata_status == MyDataStatus.CANCELED:
+        # Withdrawn or canceled since this was queued.
+        return False
+    if open_cancel.why_wait(receipt.invoice) is not None:
+        logger.info(
+            "Return receipt %s waits: a cancel of its receipt is open",
+            receipt.return_number,
+        )
+        return False
     if receipt.mydata_mark is None and not _receipt_stands(receipt):
-        if not _withdraw(receipt):
+        if not mydata_tasks.withdraw_of_a_canceled_receipt(receipt):
             return False
     elif receipt.mydata_mark is None:
         response = mydata_tasks.submit_document_to_mydata(
@@ -183,14 +182,7 @@ def close_returned_movement(receipt_id: int) -> str:
     try:
         return _close_returned_movement(receipt_id)
     finally:
-        try:
-            claim.release()
-        except LockError:
-            logger.warning(
-                "Closing the movement of return receipt #%s outlasted its "
-                "claim",
-                receipt_id,
-            )
+        cancel_claim.give_up(claim)
 
 
 def _close_returned_movement(receipt_id: int) -> str:
@@ -206,6 +198,11 @@ def _close_returned_movement(receipt_id: int) -> str:
     if not config.is_ready():
         return "mydata_not_ready"
     number = receipt.invoice.invoice_number
+    if open_cancel.why_wait(receipt, receipt.invoice) is not None:
+        logger.info(
+            "The movement of receipt %s stays open: a cancel is", number
+        )
+        return "cancel_open"
     if not _receipt_stands(receipt):
         return _record_refusal(
             receipt,
@@ -248,68 +245,6 @@ def _close_returned_movement(receipt_id: int) -> str:
 def _receipt_stands(receipt: ReturnReceipt) -> bool:
     """Whether AADE still holds the retail receipt that *receipt* names."""
     return receipt.invoice.mydata_status == MyDataStatus.CONFIRMED
-
-
-def _withdraw(receipt: ReturnReceipt) -> bool:
-    """The retail receipt *receipt* names was canceled in myDATA before this
-    one was registered: it is never sent, and is closed as canceled, its
-    number used. Returns whether AADE holds it after all.
-
-    A send of it that AADE did not answer may have registered it, so its MARK
-    is looked up first. Found, it stands until staff cancel it (closing its
-    movement says so); not decided yet, the sweep asks again. One AADE says
-    it holds (228) is never withdrawn on a lookup that finds nothing."""
-    if ReturnReceipt.objects.held_by_aade().filter(pk=receipt.pk).exists():
-        asked_at = timezone.now()
-        try:
-            verdict = mydata_lookup.look_up_mark(receipt)
-        except MyDataAuthError:
-            verdict = MarkLookup.UNKNOWN
-        if verdict is MarkLookup.FOUND:
-            return True
-        deadline = receipt.mydata_send_deadline
-        if (
-            verdict is MarkLookup.UNKNOWN
-            or receipt.mydata_error_code == ERROR_DUPLICATE_UID
-            or (deadline is not None and asked_at < deadline)
-        ):
-            # To the back of the sweep.
-            receipt.save(update_fields=["updated_at"])
-            return False
-    number = receipt.invoice.invoice_number
-    with transaction.atomic():
-        locked = (
-            ReturnReceipt.objects.live()
-            .select_for_update()
-            .filter(pk=receipt.pk, mydata_mark__isnull=True)
-            .first()
-        )
-        if locked is None:
-            return False
-        locked.mydata_status = MyDataStatus.CANCELED
-        locked.mydata_error_code = ERROR_RECEIPT_CANCELED
-        locked.mydata_error_message = (
-            f"Never sent: receipt {number} was canceled in myDATA first."
-        )
-        locked.mydata_unanswered_since = None
-        locked.save(
-            update_fields=[
-                "mydata_status",
-                "mydata_error_code",
-                "mydata_error_message",
-                "mydata_unanswered_since",
-                "updated_at",
-            ]
-        )
-        OrderHistory.log_note(
-            order=receipt.order,
-            note=(
-                f"Return receipt {receipt.return_number} was not sent to "
-                f"myDATA: receipt {number}, whose parcel it returns, was "
-                "canceled there first."
-            ),
-        )
-    return False
 
 
 def _record_refusal(
@@ -430,9 +365,14 @@ def queue_unfinished_returns(*, untouched_since: datetime, batch: int) -> int:
     refused for its issue date alone (238: built before midnight and read
     after, or sent with the date of an earlier send): it is dated anew. A
     movement still open is asked about again
-    (``ReturnReceiptQuerySet.close_to_ask``).
+    (``ReturnReceiptQuerySet.close_to_ask``). Neither while a cancel of it, or
+    of the receipt it names, is open.
     """
-    untouched = ReturnReceipt.objects.filter(updated_at__lte=untouched_since)
+    answered = ReturnReceipt.objects.filter(
+        mydata_cancel_unanswered_at__isnull=True,
+        invoice__mydata_cancel_unanswered_at__isnull=True,
+    )
+    untouched = answered.filter(updated_at__lte=untouched_since)
     to_send = list(
         (
             sends_without_an_answer(untouched)
@@ -446,7 +386,7 @@ def queue_unfinished_returns(*, untouched_since: datetime, batch: int) -> int:
         .values_list("pk", flat=True)[:batch]
     )
     to_close = list(
-        ReturnReceipt.objects.close_to_ask(at=timezone.now())
+        answered.close_to_ask(at=timezone.now())
         .order_by("updated_at", "id")
         .values_list("pk", flat=True)[:batch]
     )

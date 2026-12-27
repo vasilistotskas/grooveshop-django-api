@@ -15,18 +15,17 @@ from order.accounting.receipt_rules import (
     ReceiptNotIssuable,
     receipt_blockers,
     receipt_refusal,
+    receipt_to_issue,
 )
 from order.accounting.return_documents import (
     return_receipt_refusal,
     return_receipt_to_cancel_first,
 )
 from order.admin.order_helpers import OrderAdminHelpers
-from order.models.invoice import Invoice
 from order.models.order import Order
 from order.models.return_receipt import ReturnReceipt
 from order.tasks.credit_receipts import (
-    credit_receipt_held_for_staff,
-    issue_pending_credits,
+    issue_credits_for_staff,
 )
 from order.tasks.mydata import cancel_mydata_invoice, send_invoice_to_mydata
 from order.tasks.receipts import generate_order_invoice, set_receipt_deferred
@@ -82,7 +81,7 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        existing = Invoice.objects.filter(order=order).first()
+        existing = receipt_to_issue(order)
         blockers = ""
         why = receipt_refusal(order, existing)
         if why is None and existing is None:
@@ -130,7 +129,9 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             description=_(
                 "Issues the retail credit documents this order owes and sends to "
                 "AADE any that it has not registered. Nothing is issued before the "
-                "receipt is registered."
+                "receipt is registered. If the order's history says that it is not "
+                "known whether a document of it is canceled in myDATA, this says "
+                "that it stands: check with your accountant first."
             ),
         ),
     )
@@ -142,10 +143,10 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
 
         Automatic while ``MYDATA_AUTO_SUBMIT`` is on (one per refund, once
         the receipt is registered); this is for a store that issues by
-        hand and for a credit that was refused or never answered, and it
-        releases a canceled order's receipt myDATA could not see, held for
-        staff (``order.tasks.credit_receipts.credit_receipt_held_for_staff``), to the
-        credit path.
+        hand and for a credit that was refused or never answered. Of a
+        document that was left to staff because nobody could learn whether
+        myDATA canceled it, it says that it stands
+        (``order.tasks.credit_receipts.issue_credits_for_staff``).
         """
 
         try:
@@ -154,10 +155,9 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        # A receipt myDATA could not see, held for staff, is released to
-        # the credit path, which issues them itself.
-        if not credit_receipt_held_for_staff(order):
-            issue_pending_credits.delay(order.id)
+        if (why := issue_credits_for_staff(order)) is not None:
+            messages.warning(request, why)
+            return hx_redirect(self._order_change_url(object_id))
         messages.success(
             request,
             _(
@@ -197,19 +197,22 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         dealt with.
         """
         try:
-            order = Order.objects.select_related("invoice").get(pk=object_id)
+            order = Order.objects.get(pk=object_id)
         except Order.DoesNotExist:
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         existing = ReturnReceipt.objects.live().filter(order=order).first()
         if existing is None:
             refusal = return_receipt_refusal(order, invoice, by_staff=True)
             if refusal is not None:
                 messages.warning(request, refusal)
                 return hx_redirect(self._order_change_url(object_id))
-        elif existing.movement_closed_at is not None:
+        elif (
+            existing.movement_closed_at is not None
+            and existing.cancel_held_for_staff_at is None
+        ):
             messages.info(
                 request,
                 _(
@@ -312,12 +315,12 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         admin's ``myDATA`` column within seconds.
         """
         try:
-            order = Order.objects.select_related("invoice").get(pk=object_id)
+            order = Order.objects.get(pk=object_id)
         except Order.DoesNotExist:
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         if invoice is None or not invoice.has_document():
             messages.warning(
                 request,
@@ -365,12 +368,12 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
         document, never by cancelling the receipt.
         """
         try:
-            order = Order.objects.select_related("invoice").get(pk=object_id)
+            order = Order.objects.get(pk=object_id)
         except Order.DoesNotExist:
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        invoice = getattr(order, "invoice", None)
+        invoice = order.invoice
         if invoice is None or not invoice.mydata_mark:
             messages.warning(
                 request,

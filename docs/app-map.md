@@ -285,6 +285,9 @@ after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),
 `src/order/lifecycle/next_steps.py` (an order's next step forward and what it
 sets off, for the order's page and an AI app),
+`src/order/lifecycle/kept_goods.py` (the sale of an order that closed unpaid put
+back, `docs/order/kept-goods.md`; `src/order/accounting/cancel_claim.py` keeps it
+and a cancel in myDATA apart),
 `src/order/lifecycle/service.py` (`OrderLifecycleService`: the status
 machine, its `ALLOWED_TRANSITIONS`, the confirmation and the lookups; beside
 it `cancel.py` (`OrderCancellation`), `shipment_cancel.py`

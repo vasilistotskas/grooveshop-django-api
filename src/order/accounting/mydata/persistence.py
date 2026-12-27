@@ -6,7 +6,7 @@ silence, and its cancellation. Every write re-reads the row under its lock.
 from __future__ import annotations
 
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from enum import Enum
 from typing import Any
 
@@ -27,6 +27,7 @@ from order.accounting.mydata.types import (
     MarkLookup,
 )
 from order.models.invoice import MyDataStatus
+from order.models.order import Order
 
 
 def persist_send_error(invoice: Any, *, code: str, message: str) -> None:
@@ -498,10 +499,92 @@ def persist_error_only(invoice: Any, *, code: str, message: str) -> None:
     invoice.mydata_error_message = message or ""
 
 
-def record_cancellation(invoice: Any, *, cancellation_mark: int) -> None:
+def persist_withdrawn(document: Any, *, code: str, message: str) -> bool:
+    """Close *document*, which AADE does not hold, as canceled: it is never
+    sent, and its number is used. *code* and *message* say why. Returns
+    ``False``, with nothing written, when it was registered or closed
+    meanwhile."""
+    with transaction.atomic():
+        locked = (
+            type(document)
+            ._default_manager.select_for_update()
+            .exclude(mydata_status=MyDataStatus.CANCELED)
+            .filter(pk=document.pk, mydata_mark__isnull=True)
+            .first()
+        )
+        if locked is None:
+            return False
+        locked.mydata_status = MyDataStatus.CANCELED
+        locked.mydata_error_code = code
+        locked.mydata_error_message = message
+        locked.mydata_unanswered_since = None
+        locked.save(
+            update_fields=[
+                "mydata_status",
+                "mydata_error_code",
+                "mydata_error_message",
+                "mydata_unanswered_since",
+                "updated_at",
+            ]
+        )
+    return True
+
+
+def persist_cancel_intent(document: Any) -> datetime | None:
+    """A cancel of *document* is about to be sent: AADE may hold it canceled
+    from now on (``mydata_cancel_unanswered_at``), whatever becomes of the
+    answer, or of this process; and the platform asks about it again, if it had
+    stopped (``cancel_held_for_staff_at``). Returns when the cancel before it
+    was sent, if nothing decided that one.
+
+    Written under the order's row: an act on the document that asked first
+    (``order.accounting.open_cancel``) has committed, and a later one finds
+    this."""
+    earlier = document.mydata_cancel_unanswered_at
+    document.cancel_held_for_staff_at = None
+    with transaction.atomic():
+        Order.objects.select_for_update().get(pk=document.order_id)
+        _write_cancel_unanswered(document, timezone.now())
+    return earlier
+
+
+def persist_cancel_refused(document: Any, *, earlier: datetime | None) -> None:
+    """AADE answered the cancel just sent, and did not make it: only one sent
+    *earlier* may still have been made."""
+    _write_cancel_unanswered(document, earlier)
+
+
+def persist_not_canceled(document: Any) -> None:
+    """AADE lists *document* and no cancellation of it, and no cancel of it can
+    still land."""
+    _write_cancel_unanswered(document, None)
+
+
+def persist_cancel_question_answered(document: Any) -> None:
+    """AADE listed *document*: the questions about its cancel no longer fail
+    (``cancel_asks_failed_since``)."""
+    if document.cancel_asks_failed_since is None:
+        return
+    document.cancel_asks_failed_since = None
+    document.save(update_fields=["cancel_asks_failed_since", "updated_at"])
+
+
+def _write_cancel_unanswered(document: Any, at: datetime | None) -> None:
+    """The caller holds the document's claim (``cancel_claim``), so nobody
+    else sends or decides a cancel of it meanwhile."""
+    document.mydata_cancel_unanswered_at = at
+    type(document)._default_manager.filter(pk=document.pk).update(
+        mydata_cancel_unanswered_at=at,
+        cancel_held_for_staff_at=document.cancel_held_for_staff_at,
+        updated_at=timezone.now(),
+    )
+
+
+def record_cancellation(invoice: Any, *, cancellation_mark: int | None) -> None:
     """Record that AADE holds a cancellation of *invoice*: the answer to
     the cancel just sent, or one whose answer was lost, found by
-    :func:`find_cancellation_mark`."""
+    :func:`find_cancellation_mark`; ``None`` when AADE said that it holds one
+    and never listed its MARK."""
 
     with transaction.atomic():
         locked = (
@@ -511,15 +594,21 @@ def record_cancellation(invoice: Any, *, cancellation_mark: int) -> None:
         )
         locked.mydata_status = MyDataStatus.CANCELED
         locked.mydata_cancellation_mark = cancellation_mark
+        locked.mydata_cancel_unanswered_at = None
+        locked.cancel_asks_failed_since = None
         locked.save(
             update_fields=[
                 "mydata_status",
                 "mydata_cancellation_mark",
+                "mydata_cancel_unanswered_at",
+                "cancel_asks_failed_since",
                 "updated_at",
             ]
         )
     invoice.mydata_status = MyDataStatus.CANCELED
     invoice.mydata_cancellation_mark = cancellation_mark
+    invoice.mydata_cancel_unanswered_at = None
+    invoice.cancel_asks_failed_since = None
 
 
 def persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:

@@ -16,6 +16,7 @@ from admin.displays import (
     money,
 )
 from admin.responses import hx_redirect
+from order.accounting.cancel_claim import replaced_receipt
 from order.admin.document_urls import _credit_download_url
 from order.admin.order import OrderAdmin
 from order.admin.variants import MYDATA_STATUS_VARIANT
@@ -237,6 +238,21 @@ class RetailCreditAdmin(BaseModelAdmin):
                 request,
                 _("Credit document %(number)s is already canceled in myDATA.")
                 % {"number": credit.credit_number},
+            )
+            return hx_redirect(change_url)
+
+        if (replaced := replaced_receipt(credit)) is not None:
+            messages.warning(
+                request,
+                _(
+                    "Credit document %(number)s cannot be canceled: the sale "
+                    "of receipt %(receipt)s was put back with a new receipt, "
+                    "and the two would then be in force together."
+                )
+                % {
+                    "number": credit.credit_number,
+                    "receipt": replaced.invoice_number,
+                },
             )
             return hx_redirect(change_url)
 

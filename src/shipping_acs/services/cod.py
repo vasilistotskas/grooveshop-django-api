@@ -288,7 +288,7 @@ class AcsCod:
                 )
                 continue
 
-            payout, _created = AcsCodPayout.objects.update_or_create(
+            AcsCodPayout.objects.update_or_create(
                 voucher_no=voucher_no,
                 cod_payment_date=payment_date_only,
                 defaults=defaults,
@@ -306,11 +306,8 @@ class AcsCod:
                     silent_for_customer=silent_for_customer,
                 )
                 if settled is CashSettlement.ANOTHER_ORDERS:
-                    # Money no order was given: it lands in staff review with
-                    # the other payouts no shipment explains.
+                    # Released by :meth:`release_payout`.
                     unmatched += 1
-                    payout.shipment = None
-                    payout.save(update_fields=["shipment", "updated_at"])
                 else:
                     linked += 1
             else:
@@ -595,6 +592,14 @@ class AcsCod:
             shipment,
             cls.collected_cash(shipment, voucher_no=voucher_no),
             silent_for_customer=silent_for_customer,
+        )
+
+    @staticmethod
+    def release_payout(voucher_no: str) -> None:
+        """Money no order was given: the payouts of *voucher_no* wait for staff
+        with the others no shipment explains (``unattributed_payout_q``)."""
+        AcsCodPayout.objects.filter(voucher_no=voucher_no).update(
+            shipment=None, updated_at=timezone.now()
         )
 
     @staticmethod

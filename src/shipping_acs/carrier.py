@@ -286,6 +286,9 @@ class AcsCarrier(ShippingCarrierInterface):
     def collected_cash(self, shipment: Any) -> CollectedCash:
         return AcsCod.collected_cash(shipment, voucher_no=shipment.voucher_no)
 
+    def disown_cash(self, cash: CollectedCash) -> None:
+        AcsCod.release_payout(cash.reference)
+
     def awaits_voucher(self, shipment: Any) -> bool:
         return (
             shipment.shipment_state == AcsShipmentState.PENDING_CREATION

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
-from typing import Any, ClassVar, Self
+from typing import Any, ClassVar, Self, override
 
 from django.conf import settings
 from django.contrib.postgres.indexes import BTreeIndex
@@ -40,6 +40,11 @@ from order.enum.status import OrderStatus
 from tenant.storage import (
     TenantPrivateFileSystemStorage,
 )
+lazy from order.accounting.mydata.types import (
+    ERROR_DUPLICATE_UID,
+    ERROR_NO_ANSWER,
+)
+lazy from order.models.order import Order
 
 INVOICE_NUMBER_FORMAT = "INV-{year}-{number:06d}"
 
@@ -55,8 +60,9 @@ class MyDataStatus(models.TextChoices):
     - ``REJECTED``: AADE returned a terminal ``ValidationError`` /
       ``XMLSyntaxError`` — customer PDF is still the pre-transmission
       version and ops must intervene (fix master data, regenerate).
-    - ``CANCELED``: a ``CancelInvoice`` succeeded; ``mydata_cancellation_mark``
-      holds the 9-series MARK from AADE.
+    - ``CANCELED``: AADE holds it canceled, with the 9-series MARK of that in
+      ``mydata_cancellation_mark`` unless AADE only said so and never listed one
+      (error 251); or AADE never had it, and it was withdrawn (no MARK at all).
     """
 
     NOT_SENT = "NOT_SENT", _("Not sent")
@@ -136,6 +142,32 @@ class InvoiceCounter(models.Model):
             counter.next_number = number + 1
             counter.save(update_fields=["next_number"])
         return INVOICE_NUMBER_FORMAT.format(year=year, number=number)
+
+
+def held_by_aade_q() -> models.Q:
+    """The documents (:class:`MyDataRegistration`) AADE registered, or may
+    have: a send of theirs has no answer that decides it, or AADE answered that
+    it holds the uid (228) and its MARK was not found. The canceled ones are
+    the caller's to leave out."""
+    return (
+        models.Q(mydata_mark__isnull=False)
+        | models.Q(mydata_unanswered_since__isnull=False)
+        | models.Q(
+            mydata_status=MyDataStatus.SUBMITTED,
+            mydata_error_code__in=["", ERROR_NO_ANSWER],
+        )
+        | models.Q(mydata_error_code=ERROR_DUPLICATE_UID)
+    )
+
+
+def open_cancel_index(name: str) -> BTreeIndex:
+    """What the sweep reads every few minutes of a kind of document: the few
+    whose cancel has no answer."""
+    return BTreeIndex(
+        fields=["updated_at"],
+        condition=models.Q(mydata_cancel_unanswered_at__isnull=False),
+        name=name,
+    )
 
 
 class MyDataRegistration(models.Model):
@@ -302,6 +334,38 @@ class MyDataRegistration(models.Model):
             "lookup finds the document or finds nothing."
         ),
     )
+    mydata_cancel_unanswered_at = models.DateTimeField(
+        _("myDATA Cancel Unanswered At"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the latest cancel of this document was sent of which it is "
+            "not known what became: AADE may hold it canceled. Cleared when "
+            "AADE answers a cancel, a lookup finds the cancellation or finds "
+            "none, or staff say that the document stands."
+        ),
+    )
+    cancel_held_for_staff_at = models.DateTimeField(
+        _("Cancel Held For Staff At"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the platform stopped asking myDATA about a cancel of this "
+            "document: myDATA does not show it to the store, so its state "
+            "there is unknown. The order's history tells staff what to do."
+        ),
+    )
+    cancel_asks_failed_since = models.DateTimeField(
+        _("Cancel Asks Failed Since"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the first question to myDATA about a cancel of this "
+            "document failed: myDATA refused the store's credentials, or did "
+            "not list the document. Cleared when myDATA answers one, or the "
+            "document is left to staff."
+        ),
+    )
     mydata_confirmed_at = models.DateTimeField(
         _("myDATA Confirmed At"),
         null=True,
@@ -312,6 +376,11 @@ class MyDataRegistration(models.Model):
     class Meta(TypedModelMeta):
         abstract = True
 
+    def has_open_cancel(self) -> bool:
+        """Whether a cancel of it was sent and what became of it is not known.
+        Nothing acts on it meanwhile (``order.accounting.open_cancel``)."""
+        return self.mydata_cancel_unanswered_at is not None
+
     def has_mydata_mark(self) -> bool:
         """True when AADE has assigned a MARK — i.e. the invoice is
         legally registered and the PDF should embed MARK + QR."""
@@ -319,6 +388,15 @@ class MyDataRegistration(models.Model):
 
 
 class InvoiceQuerySet(models.QuerySet["Invoice"]):
+    def in_force(self) -> Self:
+        """The one receipt of each order that its documents go by
+        (``Order.invoice``): no other took its place."""
+        return self.filter(superseded_at__isnull=True)
+
+    def of(self, order: Order) -> Invoice | None:
+        """The receipt of *order* in force, read now, or ``None``."""
+        return self.in_force().filter(order=order).first()
+
     def declaring_a_movement(self) -> Self:
         """The receipts AADE holds as movement documents in force: registered
         with movement indication, and neither canceled nor set aside to be
@@ -357,6 +435,12 @@ class InvoiceQuerySet(models.QuerySet["Invoice"]):
 class InvoiceManager(models.Manager["Invoice", InvoiceQuerySet]):
     _queryset_class = InvoiceQuerySet
 
+    def in_force(self) -> InvoiceQuerySet:
+        return self.get_queryset().in_force()
+
+    def of(self, order: Order) -> Invoice | None:
+        return self.get_queryset().of(order)
+
     def declaring_a_movement(self) -> InvoiceQuerySet:
         return self.get_queryset().declaring_a_movement()
 
@@ -368,7 +452,12 @@ class InvoiceManager(models.Manager["Invoice", InvoiceQuerySet]):
 
 
 class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
-    """The order's retail receipt (myDATA 11.1), linked 1:1 to an Order.
+    """A retail receipt (myDATA 11.1) of an order.
+
+    An order has one in force (:meth:`InvoiceQuerySet.in_force`,
+    ``Order.invoice``), and the one before it when its sale was put back
+    after the receipt had been credited or canceled
+    (``order.lifecycle.kept_goods``). That one stays as AADE holds it.
 
     The class keeps its name from when it also carried B2B invoices; the
     platform no longer issues those (``order.accounting.mydata.types``).
@@ -378,9 +467,9 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
     which breaks sequential numbering and must be done deliberately.
     """
 
-    order = models.OneToOneField(
+    order = models.ForeignKey(
         "order.Order",
-        related_name="invoice",
+        related_name="receipts",
         on_delete=models.PROTECT,
         verbose_name=_("Order"),
     )
@@ -519,15 +608,15 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             "the parcel."
         ),
     )
-    cancel_held_for_staff_at = models.DateTimeField(
-        _("Cancel Held For Staff At"),
+    superseded_at = models.DateTimeField(
+        _("Replaced by another receipt at"),
         null=True,
         blank=True,
+        editable=False,
         help_text=_(
-            "When the cancel of this receipt stopped for staff: myDATA "
-            "shows it neither to the cancel (error 301) nor in the list of "
-            "the store's documents, so its state there is unknown. Staff "
-            "cancel it in myDATA or issue its credit documents."
+            "When this receipt, credited or canceled as the order closed, "
+            "stopped being the order's: the customer had kept the goods, and "
+            "the sale got a new one. Empty for the receipt in force."
         ),
     )
     currency = models.CharField(
@@ -551,6 +640,14 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             BTreeIndex(
                 fields=["mydata_status"], name="invoice_mydata_status_ix"
             ),
+            open_cancel_index("invoice_open_cancel_ix"),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(superseded_at__isnull=True),
+                name="invoice_one_in_force_per_order",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -567,6 +664,15 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
     def has_document(self) -> bool:
         """True when the PDF has been generated and stored."""
         return bool(self.document_file and self.document_file.name)
+
+    @override
+    def has_open_cancel(self) -> bool:
+        """Or it was set aside to be canceled, and was not yet
+        (``receipt_rules.hold_receipt_for_cancel``)."""
+        return super().has_open_cancel() or (
+            self.cancel_requested_at is not None
+            and self.mydata_status != MyDataStatus.CANCELED
+        )
 
     def awaits_the_parcel(self) -> bool:
         """True for a receipt that is not handed to the customer yet
@@ -590,13 +696,15 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
 
     def is_deliverable(self) -> bool:
         """True when the receipt may reach the customer: AADE registered it
-        (CONFIRMED, with its MARK), its PDF is stored, and the parcel it
-        moves with has left (:meth:`awaits_the_parcel`). A receipt that is
-        pending, rejected or cancelled is not a valid tax document, so it
-        is never offered for download."""
+        (CONFIRMED, with its MARK), no cancel of it is open, its PDF is
+        stored, and the parcel it moves with has left
+        (:meth:`awaits_the_parcel`). A receipt that is pending, rejected or
+        cancelled is not a valid tax document, so it is never offered for
+        download."""
         return (
             self.mydata_status == MyDataStatus.CONFIRMED
             and self.mydata_mark is not None
+            and not self.has_open_cancel()
             and self.has_document()
             and not self.awaits_the_parcel()
         )

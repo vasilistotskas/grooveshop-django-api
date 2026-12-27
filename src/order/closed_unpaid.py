@@ -22,9 +22,16 @@ def had_closed_unpaid(order: Order, by: datetime | None = None) -> bool:
     close (``CreditReason.SETTLEMENT``) and its sale is out of the turnover.
     So money that comes later is owed back, and giving it, or a gift card,
     back owes no credit of its own.
+
+    Not one whose customer kept the goods (``Order.sale_restored_at``): it is
+    for its sale again, and whatever went back meanwhile was of that sale.
     """
     closed = order.closed_unpaid_at
-    return closed is not None and (by is None or closed <= by)
+    return (
+        closed is not None
+        and order.sale_restored_at is None
+        and (by is None or closed <= by)
+    )
 
 
 def closed_unpaid_q(prefix: str = "") -> Q:

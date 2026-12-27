@@ -54,9 +54,11 @@ transaction:
   transaction is open (the PreSync `migrate_schemas` job) and a plain
   `CREATE INDEX` inside one (a brand-new, empty tenant schema). It also
   lifts `statement_timeout` for the build, drops an INVALID leftover first,
-  and uses `IF NOT EXISTS`, so a re-run is safe. It emits a plain column
-  list, with no `USING` method, so an index of another type (GIN, ...)
-  needs its own operation.
+  and uses `IF NOT EXISTS`, so a re-run is safe. The statement is Django's own
+  (`Index.create_sql`), so every part the index declares is built: order,
+  condition, `INCLUDE`, operator classes, method, expressions. An index that
+  exists under the name is kept as it is, so a wrong one needs a migration
+  that drops it first.
 
 Plain `AddIndex` stays fine on new or small tables.
 

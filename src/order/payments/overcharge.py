@@ -96,11 +96,14 @@ class Overcharge:
         back is a person's call. *trigger* is the row that made the change,
         named in the alert.
 
-        The flag, and when the order closed, are read again here: the caller
+        The flag, and when the order closed and its sale was put back
+        (``had_closed_unpaid``), are read again here: the caller
         holds the order's lock, but may have loaded *order* before it, and
         another payment or refund moved them since.
         """
-        order.refresh_from_db(fields=["overcharged_at", "closed_unpaid_at"])
+        order.refresh_from_db(
+            fields=["overcharged_at", "closed_unpaid_at", "sale_restored_at"]
+        )
         excess = cls.overcharge_held(order)
         over = excess > 0
         if over == (order.overcharged_at is not None):

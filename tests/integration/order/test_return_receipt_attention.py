@@ -13,6 +13,7 @@ from celery.exceptions import Retry
 from django.contrib.admin.sites import AdminSite
 from django.utils import timezone
 
+from order.accounting.cancel_claim import document_claim
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
     MyDataTransportError,
@@ -26,8 +27,8 @@ from order.admin.order_filters import ReturnReceiptOwedFilter
 from order.enum.status import OrderStatus
 from order.models import Invoice, Order, ReturnReceipt
 from order.models.invoice import MyDataStatus
+from order.models.retail_credit import RetailCredit
 from order.tasks.mydata import (
-    _cancel_claim_key,
     cancel_mydata_invoice,
     retry_receipts_with_mydata,
 )
@@ -118,8 +119,8 @@ class TestItsRetailReceiptIsCanceled:
         assert receipt.mydata_error_code == "RECEIPT"
         assert (
             f"Return receipt {receipt.return_number} was not sent to myDATA: "
-            f"receipt {invoice.invoice_number}, whose parcel it returns, was "
-            "canceled there first."
+            f"receipt {invoice.invoice_number}, which it names, was canceled "
+            "there first."
         ) in order_notes(order)
         assert not ReturnReceipt.objects.to_check().exists()
         _a_while_ago(receipt, hours=48)
@@ -344,7 +345,9 @@ class TestCancelingAReturnReceipt:
         aade.lose_cancel_answers = True
         with patch.object(cancel_mydata_return, "max_retries", 0):
             assert cancel_mydata_return(receipt.pk) is False
-        assert any("Cancel it again" in note for note in order_notes(order))
+        assert any(
+            "asks myDATA by itself" in note for note in order_notes(order)
+        )
         aade.lose_cancel_answers = False
 
         assert cancel_mydata_return(receipt.pk) is True
@@ -356,10 +359,11 @@ class TestCancelingAReturnReceipt:
 
     def test_its_claim_is_not_a_credit_documents(self, returned):
         """The two have ids of their own, which can be the same number."""
-        order, _invoice, receipt = returned
+        _order, _invoice, receipt = returned
 
-        assert _cancel_claim_key(order, receipt) == (
-            f"mydata:cancel:returnreceipt:{receipt.pk}"
+        assert (
+            document_claim(receipt).name
+            != document_claim(RetailCredit(pk=receipt.pk)).name
         )
 
     def test_only_staff_issue_another(self, aade, commit, returned):

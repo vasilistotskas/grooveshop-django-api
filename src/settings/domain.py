@@ -202,6 +202,12 @@ MYDATA_RETRY_SWEEP_BATCH = int(getenv("MYDATA_RETRY_SWEEP_BATCH", "100"))
 MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES = int(
     getenv("MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES", "10")
 )
+# How long the platform asks AADE by itself about a cancel that got no answer
+# (``order.tasks.decide_unanswered_cancel``). One whose document AADE does not
+# show the store is held for staff that long after the first question that
+# failed, and one that AADE answered 251 for ("already cancelled") counts as
+# canceled without its mark that long after the cancel was sent.
+MYDATA_CANCEL_ASK_HOURS = int(getenv("MYDATA_CANCEL_ASK_HOURS", "24"))
 # How long a claim that keeps two AADE calls about one document apart is
 # held: the settle of a canceled order's receipt, the staff cancel of any
 # document, the send of a return receipt and closing its movement. Each makes

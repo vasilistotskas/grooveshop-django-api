@@ -276,7 +276,8 @@ def receipt_movement(
 ) -> ReceiptMovement | None:
     """The movement block of *invoice*'s receipt, or ``None`` for a plain
     receipt: the order does not move through a carrier (the merchant's own
-    delivery), or the store has not set its dispatch point.
+    delivery), the store has not set its dispatch point, or the receipt was
+    issued because the sale was put back, when the goods had arrived.
 
     A block already sent is the document as issued and is sent again as it
     is, its dispatch date included, unless AADE refused it for its content
@@ -331,6 +332,14 @@ def receipt_movement(
             )
         return issued
     order = invoice.order
+    if (
+        order.sale_restored_at is not None
+        and invoice.created_at >= order.sale_restored_at
+    ):
+        # The customer had the goods before the sale was put back
+        # (``order.lifecycle.kept_goods``): nothing moves now. The goods did
+        # leave under the first receipt, which still has to say so.
+        return None
     loading = loading_address()
     if loading is None:
         return None
@@ -525,7 +534,8 @@ def parcel_left_unregistered(order_id: int) -> bool:
 
     with transaction.atomic():
         receipt = (
-            Invoice.objects.select_for_update()
+            Invoice.objects.in_force()
+            .select_for_update()
             .filter(order_id=order_id)
             .first()
         )
@@ -582,7 +592,8 @@ def flag_a_movement_the_receipt_does_not_cover(order: Any) -> None:
     """
 
     invoice = (
-        Invoice.objects.filter(order_id=order.pk)
+        Invoice.objects.in_force()
+        .filter(order_id=order.pk)
         .exclude(movement={})
         .exclude(mydata_status=MyDataStatus.CANCELED)
         .first()

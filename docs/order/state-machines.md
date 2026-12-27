@@ -72,6 +72,11 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     the reason and nothing to press.
   - The list's bulk actions stay. They move one status at a time and leave an
     order that ships nothing as it is, with the same reason.
+- **Back from RETURNED or CANCELED** leads one step alone, outside
+  `ALLOWED_TRANSITIONS`: staff say that the customer of an order that closed
+  unpaid kept the goods and paid
+  (`order.lifecycle.kept_goods.customer_kept_the_goods`), and the order is
+  DELIVERED and paid ([§7.4](kept-goods.md)).
 - `→ REFUNDED` is refused (`RefundOutstandingError`, in `update_order_status`,
   so the admin "Mark as refunded" action and every other caller) while
   `PaymentLedger.refund_open(order)` (refundable money, or a paid provider

@@ -28,6 +28,7 @@ from django.utils import timezone
 from admin.dashboard.cache import dashboard_query
 from b2b.enum import BusinessProfileStatus
 from emails import figures
+from order.accounting.receipt_rules import put_back_without_receipt
 from order.accounting.return_documents import orders_owing_return_receipt
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.invoice import MyDataStatus
@@ -424,7 +425,7 @@ def recent_orders() -> list[dict[str, Any]]:
 
 
 @dashboard_query(
-    "store:attention:v7",
+    "store:attention:v8",
     ttl=60,
     depends_on=(
         "order.Order",
@@ -515,6 +516,9 @@ def attention_counts() -> dict[str, int]:
         # And the parcels that came back with no return receipt at all: a
         # store that issues by hand has these to do.
         "returns_owed": orders_owing_return_receipt().count(),
+        # Sales put back whose new receipt nobody issued: the same, for a
+        # store that issues by hand.
+        "sales_without_receipt": put_back_without_receipt().count(),
     }
     # The operational alert emails (``ops.*`` email types) as work: a store
     # may switch an email off, so each kind that carries money or a stuck

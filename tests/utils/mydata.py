@@ -27,6 +27,7 @@ from extra_settings.models import Setting
 
 from order.accounting.mydata.config import MyDataConfig
 from order.accounting.mydata.exceptions import MyDataTransportError
+from order.accounting.mydata.types import ERROR_ALREADY_CANCELED
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.models.invoice import MyDataStatus
@@ -255,6 +256,8 @@ class FakeAade:
         #: listed by ``RequestTransmittedDocs``.
         self.registered: dict[str, int] = {}
         self.lose_cancel_answers = lose_cancel_answers
+        #: Whether the listing shows the cancellations yet.
+        self.lists_cancellations = True
         #: The QR addresses ``ConfirmDeliveryReturn`` was asked about, and
         #: the ones whose movement it closed.
         self.close_asked: list[str] = []
@@ -327,7 +330,8 @@ class FakeAade:
                 '<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
                 "<index>1</index><statusCode>ValidationError</statusCode>"
                 "<errors><error><message>Invoice with MARK "
-                f"{mark} cannot be cancelled</message><code>279</code>"
+                f"{mark} cannot be cancelled because of being already "
+                f"cancelled</message><code>{ERROR_ALREADY_CANCELED}</code>"
                 "</error></errors></response></ResponseDoc>"
             ).encode()
         self.cancelled.append(mark)
@@ -367,12 +371,13 @@ class FakeAade:
         ).encode()
 
     def _transmitted(self, *, after_mark: int = 0, **_query) -> bytes:
+        cancellations = self.cancellations if self.lists_cancellations else {}
         rows = "".join(
             f"<cancelledInvoice><invoiceMark>{mark}</invoiceMark>"
             f"<cancellationMark>{cancellation}</cancellationMark>"
             "<cancellationDate>2026-11-18</cancellationDate>"
             "</cancelledInvoice>"
-            for mark, cancellation in self.cancellations.items()
+            for mark, cancellation in cancellations.items()
             if mark > after_mark
         )
         listed = {
@@ -392,8 +397,8 @@ class FakeAade:
                 else ""
             )
             + (
-                f"<cancelledByMark>{self.cancellations[mark]}</cancelledByMark>"
-                if mark in self.cancellations
+                f"<cancelledByMark>{cancellations[mark]}</cancelledByMark>"
+                if mark in cancellations
                 else ""
             )
             + "</invoice>"

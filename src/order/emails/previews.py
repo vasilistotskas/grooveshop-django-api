@@ -189,7 +189,7 @@ def _refund_of(order: Order) -> PaymentTransaction:
 
 
 def _invoice_of(order: Order) -> Any:
-    invoice = getattr(order, "invoice", None)
+    invoice = order.invoice
     if invoice is None:
         raise NothingToPreview(_("This order has no receipt to send."))
     return invoice

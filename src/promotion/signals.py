@@ -33,6 +33,9 @@ of its branch.
 
 from __future__ import annotations
 
+from functools import partial
+
+from django.db import transaction
 from django.db.models import Count
 from django.db.models.signals import (
     m2m_changed,
@@ -45,7 +48,7 @@ from django.dispatch import receiver
 from django.utils import timezone
 
 from order.closed_unpaid import closed_unpaid_q
-from order.signals import order_canceled
+from order.signals import order_canceled, order_sale_restored
 from product.models.category import ProductCategory
 from product.models.product import Product
 from promotion.enum import TargetScope
@@ -351,18 +354,43 @@ def reindex_offer_on_redemption(sender, instance, created, raw=False, **kwargs):
         return
     # Made under the promotion's row lock: the use that reaches the limit
     # sees itself do it.
-    total = _limit_and_uses(instance.promotion_id)
-    total_reached = total is not None and total[1] >= total[0]
-    if total_reached:
-        queue_limit_refresh(instance.promotion_id)
-    code_reached = False
-    if not total_reached:
-        code = _code_limit_and_uses(instance.code_id)
-        code_reached = code is not None and code[1] >= code[0]
-    if code_reached:
-        queue_code_refresh([instance.promotion_id], code_ids=[instance.code_id])
-    if total_reached or code_reached:
-        announce_listing_change([instance.promotion_id])
+    _refresh_if_reached(instance.promotion_id, instance.code_id)
+
+
+def _refresh_if_reached(promotion_id: int, code_id: int | None) -> None:
+    """A use of the promotion counts from now on: refresh what shows the offer
+    when it, or its code, is at its limit."""
+    total = _limit_and_uses(promotion_id)
+    if total is not None and total[1] >= total[0]:
+        queue_limit_refresh(promotion_id)
+    elif (
+        code_id is not None
+        and (code := _code_limit_and_uses(code_id)) is not None
+        and code[1] >= code[0]
+    ):
+        queue_code_refresh([promotion_id], code_ids=[code_id])
+    else:
+        return
+    announce_listing_change([promotion_id])
+
+
+@receiver(
+    order_sale_restored,
+    dispatch_uid="promotion.reindex_offer_on_order_sale_restored",
+)
+def reindex_offer_on_order_sale_restored(sender, order, **kwargs):
+    """The uses a canceled order had given back count again, now that its
+    customer turned out to have kept the goods. Counted after the commit: of
+    two sales put back at once neither sees the other's use before it, and the
+    one that commits last sees both. The promotion's row lock, which the
+    checkout counts under, would be taken here after the products', the other
+    way round."""
+    for promotion_id, code_id in PromotionRedemption.objects.filter(
+        order=order
+    ).values_list("promotion_id", "code_id"):
+        transaction.on_commit(
+            partial(_refresh_if_reached, promotion_id, code_id), robust=True
+        )
 
 
 @receiver(

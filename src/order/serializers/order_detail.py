@@ -313,7 +313,7 @@ class OrderDetailSerializer(OrderSerializer):
 
     @extend_schema_field({"type": "boolean"})
     def get_has_invoice(self, obj: Order) -> bool:
-        invoice = getattr(obj, "invoice", None)
+        invoice = obj.invoice
         return bool(invoice and invoice.is_deliverable())
 
     @extend_schema_field({"type": "boolean"})

@@ -58,6 +58,12 @@ def awaiting_online_payment_q(prefix: str = "") -> Q:
     )
 
 
+def for_nothing_q() -> Q:
+    """Orders that closed unpaid and are for nothing since, as a ``Q``:
+    ``order.closed_unpaid.had_closed_unpaid``, now."""
+    return Q(closed_unpaid_at__isnull=False, sale_restored_at__isnull=True)
+
+
 def ships_nothing_q(prefix: str = "") -> Q:
     """Orders no parcel is to leave for: canceled, or refunded as an order
     (``ORDER_STATUSES_SHIPPING_NOTHING``), or paid online and the store
@@ -214,7 +220,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
                     PaymentStatus.PARTIALLY_REFUNDED,
                 ),
             )
-            | Q(closed_unpaid_at__isnull=False, overcharged_at__isnull=False)
+            | (for_nothing_q() & Q(overcharged_at__isnull=False))
         )
 
     def overcharged(self) -> Self:
@@ -222,9 +228,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         kept by ``Overcharge.sync_overcharge``): the worklist for
         refunding the excess, and the filter behind it. One that closed unpaid
         and holds money is :meth:`refund_owed`'s."""
-        return self.filter(
-            overcharged_at__isnull=False, closed_unpaid_at__isnull=True
-        )
+        return self.filter(~for_nothing_q(), overcharged_at__isnull=False)
 
     def receipt_deferred(self) -> Self:
         """Shipped orders whose receipt waits for a refund claim to resolve
@@ -435,7 +439,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
                     ).order_by("created_at"),
                 ),
                 *order_detail_prefetches(),
-                "invoice",
+                "receipts",
             )
         )
 

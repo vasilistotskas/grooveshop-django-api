@@ -70,10 +70,7 @@ def decide_chargebacks(
             hasattr(row, "decision") and row.decision.goods_returned
             for row in rows
         )
-        if (
-            flips_a_returned_decision
-            and Invoice.objects.filter(order=order).exists()
-        ):
+        if flips_a_returned_decision and Invoice.objects.of(order) is not None:
             raise ChargebackDecisionError(
                 gettext(
                     "Order #%(order_id)s already has a receipt, so the "

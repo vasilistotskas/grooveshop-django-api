@@ -77,9 +77,9 @@ CASH_AFTER_CLOSE = _(
     "{carrier} collected {amount} with parcel {number}, and the proof came "
     "after the order closed unpaid. The money is recorded and the order stays "
     "closed, so the amount is owed back: refund it from the order's page, as a "
-    "goodwill amount. If the customer kept the goods, do not refund it: the "
-    "sale was taken back when the order closed, and the new receipt it needs "
-    "cannot be issued from here yet."
+    "goodwill amount. If the customer kept the goods, do not refund it: press "
+    "“The customer kept the goods” there, and the sale is put back with a new "
+    "receipt."
 )
 
 
@@ -204,7 +204,8 @@ def record_collected_cash(
     that closed unpaid stays closed and owes the money back, as after a late
     online payment: the same alert, and the same worklist
     (``OrderQuerySet.refund_owed``). Cash the ledger holds for another order
-    is refused, and a note says so.
+    is refused, a note says so, and its carrier takes its proof off the
+    shipment (``disown_cash``).
 
     One transaction: a collection is booked once, so what follows it would
     never be made up for.
@@ -232,6 +233,7 @@ def record_collected_cash(
             amount=cash.amount,
             other=OfflineSettlementService.collection_owner(cash),
         )
+        ShippingService.carrier_of(shipment).disown_cash(cash)
     if settled is not CashSettlement.PAID:
         return settled
     logger.info(

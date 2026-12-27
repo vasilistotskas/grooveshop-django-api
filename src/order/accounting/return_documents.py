@@ -63,11 +63,14 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
+from order.accounting import open_cancel
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata.persistence import persist_withdrawn
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
+from order.models.retail_credit import RetailCredit
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
 from shipping.enum import ParcelOutcome
 from shipping.followed_parcel import own_parcel_replaced_q
@@ -145,6 +148,11 @@ def return_receipt_refusal(
         return _(
             "myDATA takes the receipt of a returned parcel from %(date)s."
         ) % {"date": date_format(starts)}
+    if (
+        invoice is not None
+        and (why := open_cancel.why_wait(invoice)) is not None
+    ):
+        return why
     if not _declares_a_movement(invoice):
         return _(
             "Order #%(order_id)s has no receipt with movement of goods "
@@ -195,12 +203,15 @@ def create_return_receipt(
     one when it is owed, ``None`` when it is not
     (:func:`return_receipt_refusal`). Decided and written under the order's
     lock, so concurrent callers get the same row and the number sequence
-    keeps no gap."""
+    keeps no gap. Staff who ask again for one that was left to them say that it
+    stands (``open_cancel.staff_say_it_stands``)."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         existing = ReturnReceipt.objects.live().filter(invoice=invoice).first()
         if existing is not None:
+            if by_staff:
+                open_cancel.staff_say_it_stands(existing)
             return existing
         refusal = return_receipt_refusal(order, invoice, by_staff=by_staff)
         if refusal is not None:
@@ -217,14 +228,39 @@ def create_return_receipt(
         )
 
 
+@transaction.atomic
+def withdraw_unsent(
+    document: ReturnReceipt | RetailCredit, *, code: str, because: str
+) -> None:
+    """Close *document*, which names a receipt and which AADE does not hold, as
+    canceled (``persist_withdrawn``). *code* and *because* say why, on the row
+    and in the order's history. Nothing when it was registered or closed
+    meanwhile."""
+    if persist_withdrawn(
+        document, code=code, message=f"Never sent to myDATA: {because}."
+    ):
+        kind = (
+            "Return receipt"
+            if isinstance(document, ReturnReceipt)
+            else "Credit document"
+        )
+        OrderHistory.log_note(
+            order=document.order,
+            note=(
+                f"{kind} {document.document_number} was not sent to myDATA: "
+                f"{because}."
+            ),
+        )
+
+
 def request_return_receipt(order_id: int) -> None:
     """Issue the order's return receipt after the commit, when one is owed
     and the platform issues the store's retail documents by itself
     (``MYDATA_AUTO_SUBMIT``). Idempotent, for every trigger to call."""
     if not mydata_config.load_config().issues_automatically():
         return
-    order = Order.objects.select_related("invoice").get(pk=order_id)
-    invoice = getattr(order, "invoice", None)
+    order = Order.objects.get(pk=order_id)
+    invoice = order.invoice
     if return_receipt_refusal(order, invoice) is None:
         tenant_celery.dispatch_on_commit(
             return_tasks.issue_return_receipt, [order_id]
@@ -331,7 +367,7 @@ def _owes_an_explanation(order: Order) -> bool:
     return (
         timezone.localdate() >= settings.MYDATA_RETURN_RECEIPTS_FROM
         and mydata_config.load_config().is_ready()
-        and _declares_a_movement(Invoice.objects.filter(order=order).first())
+        and _declares_a_movement(Invoice.objects.of(order))
     )
 
 

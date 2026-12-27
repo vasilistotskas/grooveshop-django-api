@@ -103,7 +103,8 @@ never flags. An order that closed unpaid is for nothing from then on
 (`order.closed_unpaid.had_closed_unpaid`), so any money it holds, its last cent
 included (there is no capture to round against), sets the flag:
 that is `ops.payment_after_cancel`'s case and the "Closed orders to refund"
-list's, never this alert's or this list's. Staff see it as the "Orders paid twice" dashboard
+list's, never this alert's or this list's, until its sale is put back
+([kept goods](kept-goods.md)) and it is for its goods again. Staff see it as the "Orders paid twice" dashboard
 row, the order list filter `?overcharged=yes` and the read-only
 `Overcharged at` field. `payment_intent.succeeded` finds the order by
 `payment_id`; an intent the order does not name (a second payment, made

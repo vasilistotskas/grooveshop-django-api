@@ -63,6 +63,7 @@ from django.db import transaction
 from django.utils import timezone
 from djmoney.money import Money
 
+from order.accounting import open_cancel
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import records as credit_records
 from order.accounting.credit_allocation import reversals as credit_reversals
@@ -277,19 +278,20 @@ def create_pending_credits(order_id: int) -> list[int]:
     are skipped, so a second call (a retried task, a second trigger)
     creates nothing. Nothing is created until the receipt is registered
     with AADE (it has a MARK and was not canceled): a credit is linked to
-    that MARK, and the receipt's own success calls this again.
+    that MARK, and the receipt's own success calls this again. Nor while a
+    cancel of the receipt is open (``open_cancel``): its answer calls this
+    again. A credit whose own cancel is open counts as in force: what it is for
+    is credited by it, or staff decided against it.
     """
     created: list[int] = []
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order_id)
-        invoice = Invoice.objects.filter(order=order).first()
+        invoice = Invoice.objects.of(order)
         if (
             invoice is None
             or not invoice.mydata_mark
             or invoice.mydata_status != MyDataStatus.CONFIRMED
-            # Set aside to be canceled in myDATA: the order was canceled
-            # before its parcel left (``receipt_rules.hold_receipt_for_cancel``).
-            or invoice.cancel_requested_at is not None
+            or open_cancel.why_wait(invoice) is not None
         ):
             return created
 
@@ -419,7 +421,7 @@ def create_pending_credits(order_id: int) -> list[int]:
             ).exists()
             and not (
                 RetailCredit.objects.filter(
-                    order=order, reason=CreditReason.SETTLEMENT
+                    invoice=invoice, reason=CreditReason.SETTLEMENT
                 ).exists()
             )
         ):

@@ -174,7 +174,7 @@ class OfflineSettlementService:
         """
         locked = (
             Order.objects.select_for_update()
-            .only("payment_status", "closed_unpaid_at")
+            .only("payment_status", "closed_unpaid_at", "sale_restored_at")
             .get(pk=order.pk)
         )
         [settlement] = cls.cash_settlements(

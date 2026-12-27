@@ -172,7 +172,7 @@ start with `[after]`:
 
 | Step | Command | When it fails |
 |---|---|---|
-| 0 | `record_serving_migrations` | the deploy stops: the next one is judged from this record |
+| 0 | `record_serving_migrations` | the sync fails, though the release already serves: the next deploy is judged from this record, so make it first |
 | 1 | `rebuild_page_text --all-tenants --stale` | said, and the deploy goes on ([`docs/builder/brain.md`](builder/brain.md)) |
 
 A new step belongs here only when it needs the new release to serve, and is a

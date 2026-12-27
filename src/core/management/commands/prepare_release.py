@@ -19,6 +19,7 @@ class Command(ReleaseStepsCommand):
         "marker."
     )
     label = "prepare"
+    stopped = "The deploy stops."
     steps = (
         Step("migration_preflight", "deploy safety"),
         Step("migrate_schemas", "tenant-aware"),

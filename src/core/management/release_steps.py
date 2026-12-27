@@ -52,9 +52,11 @@ def _start_as_a_new_process_would() -> None:
 
 
 class ReleaseStepsCommand(BaseCommand):
-    """Runs ``steps``; each line of its own output starts with ``label``."""
+    """Runs ``steps``; each line of its own output starts with ``label``, and
+    ``stopped`` says what it means that a gate failed."""
 
     label: ClassVar[str]
+    stopped: ClassVar[str]
     steps: ClassVar[tuple[Step, ...]]
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -81,7 +83,7 @@ class ReleaseStepsCommand(BaseCommand):
                 if step.gate:
                     # A new line first: a step can fail with one unfinished.
                     self.stderr.write(
-                        f"\n{label} FAILED: {step.command}. The deploy stops."
+                        f"\n{label} FAILED: {step.command}. {self.stopped}"
                     )
                     raise
                 self._report(label, step, error)

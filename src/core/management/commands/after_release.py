@@ -22,6 +22,9 @@ class Command(ReleaseStepsCommand):
         "record of its migrations, the page texts of the store search."
     )
     label = "after"
+    stopped = (
+        "The sync fails; the release serves. Record it before the next deploy."
+    )
     steps = (
         Step("record_serving_migrations", "what the next deploy is judged by"),
         Step(

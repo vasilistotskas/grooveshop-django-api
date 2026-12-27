@@ -278,10 +278,7 @@ What it misses:
 - the end of an offer on a category that is deleted. It ends with the category, but the
   product is no longer in it when the run comes, so its price is recorded until that run,
   seconds later unless the workers are down. The record is then too low for that time,
-  never too high, so it can only lower a later earlier price;
-- after a release that served and was rolled back, what began and ended between two runs
-  while the release before served: that one keeps no row. The next deploy that keeps them
-  begins them all anew ("The first rows").
+  never too high, so it can only lower a later earlier price.
 
 **How long the rows are kept.** The replay reads what ended after the records of every
 product were last complete, and the rows of a promotion that is offered now say since when
@@ -296,47 +293,3 @@ After an offer on the whole order began and ended twice since the last run it ta
 ms, so 9 minutes, in slices as before: each beginning or end is 0.07 ms a product, once.
 A save of one product takes 23 to 29 ms with its queries whether or not an offer moved,
 two of them for the replay: the last run's moment and the rows since it.
-
-## The first rows
-
-`OfferPeriod` says since when an offer runs, and offers were running when it came. So
-`manage.py start_offer_periods --all-tenants`, a step of the deploy
-(`manage.py prepare_release`, [`migrations.md`](migrations.md)), writes the first rows
-after the migrations and before a pod of the release that keeps them serves
-(`src/promotion/first_offer_periods.py`). A store it fails for stops the deploy.
-
-A row is legal evidence, so one begins at the latest of the moments the store's own rows
-prove, and one that nothing dates begins with the release. The deploy's log has a line
-for each promotion, with its date or the reason there is none:
-
-| What | Proven since | No date when |
-|---|---|---|
-| promotions were on | the last save of the store's switch in the admin (its log), or the plan's coming on (its history), the later one | the log has no save of it, or the history no moment |
-| what the promotion offered, and on which products | its row was last saved. A change of one of its lists dates it too (`src/promotion/signals.py`) | it was changed while the step ran |
-| its code was published, where it needs one | the oldest last save of a code that is published now | |
-| uses were left | always, when all its uses together, given back or not, are fewer than the limit | they reach it, the promotion's or that of each code |
-| the categories it covers | the last save of one of them, or of one above it. With a category it leaves out, of any category | |
-
-A later date than the true one is the safe side: a save that moved no price dates a
-promotion too.
-
-**The release may not serve after the step.** A later step can stop the deploy, its pods
-may never come up, or it is rolled back. The release before goes on and keeps no row, so
-the next deploy begins them all anew, until every release that may have served since is
-one that keeps them (the record and the markers in `public`, `core.db.serving_migrations`:
-a rollback leaves the marker of the older release even when its PostSync hook fails). Then
-the step changes nothing. A row begun anew is never too early, and only what had ended and
-waited for a run is lost.
-
-A row begun anew can be later than its offer, so the prices from before the step are not
-worked out with them. Those after it are, from the first run on.
-
-**What is changed while the pods roll** is noted by the first change or run after them. So
-the step leaves each store a run over every product, due 15 minutes later
-(`first_offer_periods.queue_price_run`), one however many times the deploy is tried.
-
-**A store made later needs none of this**: its first promotion finds the record being
-kept. The step goes once production has run it (#1474).
-
-**What leaves no row cannot be known:** a use staff deleted, a category deleted that a
-promotion left out, and a row changed by hand in the database.

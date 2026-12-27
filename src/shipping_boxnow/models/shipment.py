@@ -263,6 +263,15 @@ class BoxNowShipment(UUIDModel, TimeStampMixinModel):
         return bool(self.delivery_request_id or self.parcel_id)
 
     @property
+    def standing_number(self) -> str | None:
+        """The number of the parcel this shipment travels under: ``None``
+        before there is one, and once it is canceled. A cancel leaves
+        ``parcel_id`` on the row, where staff find it."""
+        if self.parcel_state == BoxNowParcelState.CANCELED:
+            return None
+        return self.parcel_id or None
+
+    @property
     def is_active(self) -> bool:
         """Return True if the shipment has not reached a terminal state."""
         return self.parcel_state not in TERMINAL_STATES

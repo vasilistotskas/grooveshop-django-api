@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Το voucher ακολουθεί το δέμα που φεύγει
+  body: Αν στείλετε μια παραγγελία με άλλη μεταφορική πριν βγει το voucher της ACS ή της BOX NOW, δεν ζητείται πια voucher μετά και μένει ο αριθμός που γράψατε. Αν το δέμα είναι ακόμη στο κατάστημα, το ζητάτε από την αποστολή. Ο πελάτης δεν βλέπει τον αριθμό ενός voucher που ακυρώθηκε.
+en:
+  title: The voucher follows the parcel that leaves
+  body: If you ship an order with another courier before its ACS or BOX NOW voucher is made, no voucher is requested afterwards and the number you wrote stays. If the parcel is still in the store, you ask for it from the shipment. Customers do not see the number of a canceled voucher.

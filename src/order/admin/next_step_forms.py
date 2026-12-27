@@ -19,6 +19,7 @@ from unfold.widgets import UnfoldAdminSelectWidget, UnfoldAdminTextInputWidget
 from core.forms.choices import BLANK_CHOICE_LABEL
 from order.admin.bulk_question import as_shown
 from order.couriers import linked_couriers
+from order.edit_rules import tracking_refusal, voucher_keeping_its_number
 from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
     dispute_note,
@@ -27,12 +28,12 @@ from order.lifecycle.next_steps import (
     staff_steps,
     step_effects,
 )
-from order.lifecycle.tracking import CANCELED_VOUCHER_NUMBER
 from order.models.order import Order
 from order.tasks.shipping_email import (
     has_tracking_to_send,
 )
 from shipping.services import ShippingService
+from shipping.voucher_requests import drops_a_request
 
 #: The choice for a courier the storefront has no tracking page of.
 ANOTHER_COURIER = "another"
@@ -100,8 +101,10 @@ class CompletedForm(NextStepForm):
 
 
 class ShipOrderForm(NextStepForm):
-    """ "Ship". The number of an order with a live voucher is its carrier's,
-    so the dialog shows it and asks for none."""
+    """ "Ship". While a voucher keeps other numbers off the order
+    (``order.edit_rules.voucher_keeping_its_number``) the dialog shows it and
+    asks for none. A voucher that cannot be canceled any more is offered: its
+    number stands unless another parcel's is written over it."""
 
     step = OrderStatus.SHIPPED
 
@@ -135,8 +138,11 @@ class ShipOrderForm(NextStepForm):
 
     def __init__(self, request, object_id=None, *args, **kwargs):
         super().__init__(request, object_id, *args, **kwargs)
-        self.live = ShippingService.live_voucher(self.order)
-        if self.live is not None or not self.offered:
+        self.keeping = voucher_keeping_its_number(self.order)
+        self.live = self.keeping or next(
+            iter(ShippingService.live_vouchers(self.order)), None
+        )
+        if self.keeping is not None or not self.offered:
             for name in ("courier", "courier_name", "tracking_number"):
                 del self.fields[name]
         else:
@@ -151,16 +157,22 @@ class ShipOrderForm(NextStepForm):
             *couriers,
             (ANOTHER_COURIER, _("Another courier")),
         ]
-        if self._holds_a_canceled_number():
-            return
-        recorded = self.order.shipping_carrier
+        number, recorded = (
+            self.order.tracking_number,
+            self.order.shipping_carrier,
+        )
+        if not number or self._holds_a_canceled_number():
+            if self.live is not None:
+                number, recorded = self.live.voucher.number, self.live.carrier
+            elif number:
+                return
         known = {name.lower(): name for name, _label in couriers}
         if recorded.lower() in known:
             courier.initial = known[recorded.lower()]
         elif recorded:
             courier.initial = ANOTHER_COURIER
             self.fields["courier_name"].initial = recorded
-        self.fields["tracking_number"].initial = self.order.tracking_number
+        self.fields["tracking_number"].initial = number
 
     def _holds_a_canceled_number(self) -> bool:
         return ShippingService.is_canceled_number(
@@ -169,16 +181,19 @@ class ShipOrderForm(NextStepForm):
 
     @staticmethod
     def state_of(order: Order) -> str:
-        live = ShippingService.live_voucher(order)
         return json.dumps(
             [
                 NextStepForm.state_of(order),
-                live
-                and [
-                    live.carrier,
-                    live.voucher.state.value,
-                    live.voucher.number,
+                [
+                    [
+                        live.carrier,
+                        live.voucher.state.value,
+                        live.voucher.number,
+                    ]
+                    for live in ShippingService.live_vouchers(order)
                 ],
+                voucher_keeping_its_number(order) is not None,
+                drops_a_request(order),
                 order.shipping_carrier,
                 order.tracking_number,
             ]
@@ -190,8 +205,8 @@ class ShipOrderForm(NextStepForm):
             self.step,
             # Asked for here, and may be left empty.
             tracked=None
-            if self.live is None
-            else bool(self.live.voucher.number)
+            if self.keeping is None
+            else bool(self.keeping.voucher.number)
             or has_tracking_to_send(self.order),
         )
 
@@ -214,6 +229,7 @@ class ShipOrderForm(NextStepForm):
             context |= {
                 "voucher": self.live.voucher,
                 "voucher_state": self.live.voucher.state.value,
+                "voucher_replaceable": self.keeping is None,
                 "voucher_carrier": names.get(
                     self.live.carrier, self.live.carrier
                 ),
@@ -243,12 +259,10 @@ class ShipOrderForm(NextStepForm):
                 )
                 return cleaned
         number = self.cleaned_data.get("tracking_number", "")
-        if ShippingService.is_canceled_number(self.order, number, courier):
+        if refusal := tracking_refusal(self.order, number, courier):
             self.add_error(
                 "tracking_number",
-                ValidationError(
-                    CANCELED_VOUCHER_NUMBER, code="canceled_voucher_number"
-                ),
+                ValidationError(refusal.message, code=refusal.code),
             )
         if self.errors or bool(courier) == bool(number):
             return cleaned
@@ -276,10 +290,11 @@ class ShipOrderForm(NextStepForm):
     def tracking(self) -> tuple[str, str] | None:
         """The number and the courier to put on the order (both empty for
         none), or ``None`` to leave it as it is: its carrier still has to give
-        them. An issued voucher's are the shipment's own, as the dialog said."""
-        if self.live is not None:
-            number = self.live.voucher.number
-            return (number, self.live.carrier) if number else None
+        them. A voucher that can be canceled gives the shipment's own, as the
+        dialog said."""
+        if self.keeping is not None:
+            number = self.keeping.voucher.number
+            return (number, self.keeping.carrier) if number else None
         courier = self.cleaned_data["courier"]
         if courier == ANOTHER_COURIER:
             courier = self.cleaned_data["courier_name"]

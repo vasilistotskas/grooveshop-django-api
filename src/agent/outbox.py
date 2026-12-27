@@ -34,6 +34,7 @@ from agent.models import (
 )
 from core.retry import is_permanent_http_status
 from core.utils.sizes import parse_size
+from order.couriers import parcel_number
 from order.enum.attribution import OrderSourceType
 from order.models.attribution import OrderAttribution
 from order.models.order import Order
@@ -298,17 +299,16 @@ def _order_state(order_id: int) -> dict | None:
     fails at once, like one whose order was deleted for good between the
     claim and this read (a deleted order otherwise takes its events with
     it)."""
-    return (
-        Order.objects.filter(pk=order_id)
-        .values(
-            "uuid",
-            "status",
-            "payment_status",
-            "tracking_number",
-            "agent_checkout",
-        )
-        .first()
-    )
+    order = Order.objects.filter(pk=order_id).first()
+    if order is None:
+        return None
+    return {
+        "uuid": order.uuid,
+        "status": order.status,
+        "payment_status": order.payment_status,
+        "tracking_number": parcel_number(order),
+        "agent_checkout": order.agent_checkout,
+    }
 
 
 def _retry_after(headers: Mapping[str, str]) -> timedelta | None:
@@ -347,7 +347,7 @@ def _body(event: AgentOrderEvent, order: dict) -> dict[str, str]:
         "orderUuid": str(order["uuid"]),
         "status": order["status"],
         "paymentStatus": order["payment_status"],
-        "trackingNumber": order["tracking_number"] or "",
+        "trackingNumber": order["tracking_number"],
         # The checkout that placed the order; empty when it is NULL: an
         # order whose creation named no checkout, every order placed
         # before orders carried it included.

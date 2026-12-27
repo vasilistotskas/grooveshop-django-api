@@ -19,6 +19,7 @@ from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger
 from order.tasks.shipping_email import shipping_email_settled
+from shipping.voucher_requests import REQUEST_WILL_BE_DROPPED, drops_a_request
 
 FORWARD_STATUSES: tuple[OrderStatus, ...] = (
     OrderStatus.PROCESSING,
@@ -168,6 +169,11 @@ def shipping_email(order: Order, *, tracked: bool | None) -> StrOrPromise:
     )
 
 
+def dropped_request(order: Order) -> list[StrOrPromise]:
+    """The voucher still to be requested, which shipping *order* now ends."""
+    return [REQUEST_WILL_BE_DROPPED] if drops_a_request(order) else []
+
+
 def step_effects(
     order: Order, target: str, *, tracked: bool | None
 ) -> list[StrOrPromise]:
@@ -179,6 +185,7 @@ def step_effects(
     if target == OrderStatus.SHIPPED:
         return [
             shipping_email(order, tracked=tracked),
+            *dropped_request(order),
             *account_message(order),
             *shipping_receipt(order),
         ]

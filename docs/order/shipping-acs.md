@@ -116,8 +116,9 @@ and says which file holds each § number used here.
     the order can no longer be sent: its request cannot be built, or the
     mint refuses it because the shopper owes the money online again
     (`ShipmentAwaitingPaymentError`; the payment that settles it
-    dispatches the mint again) or because the order ships nothing
-    (`ShipmentNotNeededError`). A request that was let through and never
+    dispatches the mint again), because the order ships nothing
+    (`ShipmentNotNeededError`) or because its parcel goes another way
+    (`VoucherNotRequestedError`). A request that was let through and never
     reached ACS (a connection never made, the request cap, 403/406), or
     that something other than ACS answered while a hold is in force (an
     HTTP 4xx outside ACS's envelope, `AcsUndocumentedHttpError`), keeps
@@ -481,7 +482,10 @@ and says which file holds each § number used here.
 - The stale digest's "stranded mint" class (`pending_creation` > 24 h)
   excludes shipments whose voucher request has an unknown outcome (their
   own alert and counter; its remedy, "Issue ACS voucher now", is what they
-  must not get) and orders awaiting their online payment: the auto-cancel owns
+  must not get), orders whose voucher is not requested
+  (`shipping.voucher_requests.may_request_q`: another parcel's number, or
+  shipped without one and staff did not ask since), and orders awaiting their
+  online payment: the auto-cancel owns
   those, and "Issue ACS voucher now" must not be offered for unpaid
   goods. The exclusion is `awaiting_online_payment_q("order__")`, the
   same rule as `OrderQuerySet.awaiting_online_payment()` and the

@@ -26,7 +26,9 @@ from order.tasks.shipping_email import (
 )
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
+from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory
+from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from tests.utils.mydata import mydata_enabled
 from tests.utils.real_actions import RealActionsTestCase
 from tests.utils.store_settings import switch_store_settings
@@ -222,6 +224,36 @@ class StatusTests(OrderActionTestCase):
 
                 self.assertEqual(raised.exception.get_codes(), "proposal_stale")
                 self.assertEqual(self._status(order), OrderStatus.PROCESSING)
+
+    def test_a_voucher_asked_for_since_refuses_the_move(self) -> None:
+        """Shipping would end a request the person was not told of."""
+        for name, body in (
+            ("set_order_status", {"status": "SHIPPED"}),
+            (
+                "add_tracking",
+                {"trackingNumber": "TRK-1", "shippingCarrier": "ELTA"},
+            ),
+        ):
+            with self.subTest(name=name):
+                order = self._order(
+                    OrderStatus.PROCESSING,
+                    tracking_number="",
+                    shipping_provider=ShippingProvider.objects.get(code="acs"),
+                )
+                shipment = AcsShipmentFactory(
+                    order=order,
+                    voucher_no="9000000001",
+                    shipment_state="canceled",
+                )
+                change = self._proposal(name, {"order": order.pk, **body})
+                AcsVoucherRepairs.reset_shipment_for_remint(shipment)
+
+                with self.assertRaises(APIException) as raised:
+                    proposals.apply(change.pk, self.approver)
+
+                self.assertEqual(raised.exception.get_codes(), "proposal_stale")
+                self.assertEqual(self._status(order), OrderStatus.PROCESSING)
+                shipment.delete()
 
     def test_an_online_order_paid_back_in_full_does_not_ship(self) -> None:
         for current in (OrderStatus.PENDING, OrderStatus.PROCESSING):

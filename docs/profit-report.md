@@ -45,7 +45,8 @@ earned when the order leaves the store (`Order.shipped_at`).
   (`order.lifecycle.kept_goods`) cost again in the period the sale was put back
   (`Order.sale_restored_at`): the restocked units of the line less the ones that
   did come back (`OrderItem.refunded_quantity`), whatever the shelf still held to
-  take off.
+  take off. Never less than none: a restock from before `StockLog.order_item` was
+  kept took no cost off, so it brings none back.
 - A line sold with **no recorded cost** (`unit_cost` is null) adds nothing and
   is reported as `goods_uncosted`. A cost of zero is a recorded cost.
 

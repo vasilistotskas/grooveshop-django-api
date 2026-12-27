@@ -69,6 +69,7 @@ from django.db.models import (
     Sum,
     Value,
 )
+from django.db.models.functions import Greatest
 
 from order.accounting.taxation import ChargeKind
 from order.enum.expense import DELIVERY_EXPENSE_CATEGORIES, ExpenseCategory
@@ -270,7 +271,9 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
     }
     # Restocked, and sold after all: the customer had kept them, and the sale
     # was put back (``order.lifecycle.kept_goods``). Counted by the line, not
-    # by what was left on the shelf to take off it.
+    # by what was left on the shelf to take off it. A restock from before its
+    # line was kept took no cost off, so it brings none back: without the zero
+    # it would be taken off here once a later restock names the line.
     put_back = StockLog.objects.filter(
         order_item=OuterRef("pk"),
         operation_type=StockLog.OPERATION_INCREMENT,
@@ -282,13 +285,16 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
                 order__sale_restored_at__gte=first,
                 order__sale_restored_at__lt=last,
             ).annotate(
-                units=Subquery(
-                    put_back.order_by()
-                    .values("order_item")
-                    .annotate(units=Sum("quantity_delta"))
-                    .values("units")
+                units=Greatest(
+                    Subquery(
+                        put_back.order_by()
+                        .values("order_item")
+                        .annotate(units=Sum("quantity_delta"))
+                        .values("units")
+                    )
+                    - F("refunded_quantity"),
+                    0,
                 )
-                - F("refunded_quantity")
             ),
             "order__sale_restored_at",
             bucket,

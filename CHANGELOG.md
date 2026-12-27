@@ -3,6 +3,57 @@
 
 
 
+## v3.380.2 (2026-12-27)
+
+### Bug fixes
+
+* fix(order): nothing deletes an order (#1493)
+
+Closes #1484.
+
+What's new: none
+
+`DELETE /order/{id}` goes. Nothing deletes an order any more.
+
+## Why
+
+The route hid the order and did nothing else. The stock it took stayed taken and the sweep that would release it no longer saw the order, its payment was not refunded, and its courier voucher stayed open and billed. A voucher that came back just after the deletion was lost, which is how #1484 was found.
+
+Nothing calls it: no storefront route, no gateway request, no page of the admin, which never offered a delete. No order in production was ever deleted. And an order is a fiscal record. One that is not to go on is canceled, which does all of the above. So the door goes, instead of a rule that guards it (#1487).
+
+## The change
+
+- The route has no `DELETE`, and `schema.yml` no `destroyOrder`. The method answers 405 to everyone. DRF asks the permissions first, which answered 401 to a guest and 403 to the order's owner, as if somebody else could; `OrderViewSet.get_permissions` lets a method that the route does not have through to its 405.
+- The rule for `destroy` in the permissions goes with it.
+- Docs: "Nothing deletes an order" in `docs/order/creation-records.md` §3.7 and the invariants, and the sentences that spoke of a deleted order. The docs site: vasilistotskas/grooveshop-docs#359.
+
+The columns `is_deleted` and `deleted_at` stay for now: removing them takes two releases and is its own issue.
+
+## API contract
+
+The storefront's generated document still names the operation, so the check reports "API removed without deprecation". It is the README's case "A route nothing calls": one dated line in `api-contract/ignore.txt`, until storefront v3.450.0, which has to be generated from this schema by then. With the line the check passes against production and staging (storefront v3.446.0, gateway v1.75.2).
+
+## Checks
+
+- One test: a `DELETE` by the owner, by a guest with the order's uuid and by staff answers 405, and the row is unchanged. Without the new branch in the permissions the owner gets 403 and the guest 401.
+- 302 tests in the closest files and the guards of `tests/unit/test_*.py` passed here on the pushed head.
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check` and the API contract check are clean.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Documentation**
+  * Clarified that orders are retained during data erasure and cannot be deleted through the API or admin; cancellation is the alternative for orders that should not proceed.
+  * Updated guidance on which orders are included in erasure, export, and repeat-order checks.
+* **Bug Fixes**
+  * Order deletion requests are no longer available and return HTTP 405; the order remains unchanged.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`cb8856c`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cb8856c04250ee861f0d3ecb6a7ab9af70ba16bc))
+
 ## v3.380.1 (2026-12-27)
 
 ### Bug fixes

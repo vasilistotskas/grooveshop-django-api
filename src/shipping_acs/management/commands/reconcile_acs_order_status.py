@@ -40,8 +40,8 @@ from django.core.management.base import BaseCommand
 from django.db import connection, transaction
 
 from core.management.tenant_mixin import TenantCommandMixin
+from shipping.followed_parcel import order_follows
 from shipping.locks import lock_with_order
-from shipping.parcel_reports import order_follows
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
 from shipping_acs.services.order_status import AcsOrderStatus

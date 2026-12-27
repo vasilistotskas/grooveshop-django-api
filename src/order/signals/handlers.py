@@ -79,6 +79,7 @@ from order.tasks.shipping_email import (
     send_shipping_notification_email,
 )
 from order.withdrawals.service import WithdrawalService
+from shipping.tasks import catch_up_order_with_its_parcel
 from shipping.voucher_requests import end_parcel_here
 from tenant.celery import dispatch_on_commit
 
@@ -162,6 +163,7 @@ def handle_order_post_save(
         # In the save's own transaction: whoever writes the number holds the
         # order locked, as whoever asks for its voucher does.
         end_parcel_here(instance)
+        dispatch_on_commit(catch_up_order_with_its_parcel, [instance.pk])
 
     # Fires, both fields set, whenever the order's tracking becomes a value
     # it did not have (set for the first time, or replaced: another number

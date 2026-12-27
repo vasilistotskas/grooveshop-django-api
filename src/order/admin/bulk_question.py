@@ -40,6 +40,7 @@ from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.payment_ledger import PaymentLedger, is_cash_collection
 from order.payments.stored_value import StoredValues
+from shipping.services import ShippingService
 
 #: Posted once per order the page said would change, as :func:`as_shown`.
 CONFIRMED = "_confirmed"
@@ -173,6 +174,19 @@ def _money_still_held(order: Order) -> list[str]:
     ]
 
 
+def _a_return_takes_back(order: Order) -> list[str]:
+    """The parcels their courier delivered, whatever number the order follows
+    now, before the money."""
+    return [
+        _(
+            "%(carrier)s delivered parcel %(number)s. If the customer kept "
+            "it, do not mark the order as returned: that takes the sale back."
+        )
+        % {"carrier": carrier, "number": number}
+        for carrier, number in ShippingService.delivered_parcels(order)
+    ] + _money_still_held(order)
+
+
 CANCEL = Question(
     action="mark_as_canceled",
     title=gettext_lazy("Cancel these orders?"),
@@ -201,7 +215,7 @@ RETURN = Question(
         "count",
     ),
     stays=_stays_unreturned,
-    gets=_money_still_held,
+    gets=_a_return_takes_back,
 )
 REFUND = Question(
     action="mark_as_refunded",

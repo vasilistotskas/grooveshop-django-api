@@ -26,7 +26,7 @@ from decimal import Decimal
 from typing import Any, ClassVar
 
 from django.contrib.admin.options import InlineModelAdmin
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.dispatch import Signal
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
@@ -418,7 +418,7 @@ class ShippingCarrierInterface(ABC):
     def parcel_numbers(self, shipment: Any) -> frozenset[str]:
         """Every number the parcels of *shipment* travel under: its own, and
         those of the other boxes of one shipment. An order that names one of
-        them follows *shipment* (``shipping.parcel_reports.order_follows``)."""
+        them follows *shipment* (``shipping.followed_parcel.order_follows``)."""
         number = self.shipment_number(shipment)
         return frozenset({number} if number else ())
 
@@ -438,6 +438,37 @@ class ShippingCarrierInterface(ABC):
 
         Default: none, for a carrier that issues no vouchers."""
         return frozenset()
+
+    def holds_another_parcel_q(self) -> Q | None:
+        """Orders whose shipment with this carrier has a voucher or parcel
+        nobody canceled, and whose number (``Order.tracking_number``) is none
+        of its :meth:`parcel_numbers`, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
+    def apply_last_report(self, shipment: Any) -> None:
+        """Do to the order of *shipment*, locked with it by the caller and
+        following its parcel again, what the carrier last reported on that
+        parcel, as if it came now (``shipping.parcel_reports``).
+
+        Default: nothing, for a carrier that reports nothing."""
+
+    def unbooked_collections(self) -> QuerySet[Any] | None:
+        """The shipments whose cash this carrier proved that it collected and
+        that is missing from their orders' ledger, though it belongs there
+        (``OfflineSettlementService.is_unbooked_q``).
+
+        Default: ``None``, for a carrier that collects no cash."""
+        return None
+
+    def book_collection(self, shipment: Any) -> None:
+        """Book the cash this carrier collected with the parcel of
+        *shipment*, locked with its order by the caller
+        (``shipping.parcel_reports.record_collected_cash``), without telling
+        the customer.
+
+        Default: nothing, for a carrier that collects no cash."""
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel

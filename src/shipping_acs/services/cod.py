@@ -11,6 +11,7 @@ from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.translation import gettext
@@ -18,6 +19,7 @@ from djmoney.money import Money
 
 from core.utils.ids import parse_id
 from emails import send
+from order.payments.offline_settlement import OfflineSettlementService
 from shipping.locks import lock_with_order
 from shipping.parcel_reports import record_collected_cash
 from shipping_acs import client as acs_client
@@ -578,4 +580,21 @@ class AcsCod:
             provider=_COD_PAYMENT_METHOD,
             reference=voucher_no,
             silent_for_customer=silent_for_customer,
+        )
+
+    @staticmethod
+    def unbooked_collections() -> QuerySet[AcsShipment]:
+        """The shipments whose cash ACS paid out, or staff recorded as
+        received outside ACS, and that :meth:`_record_collection` would still
+        book."""
+        paid_out = AcsCodPayout.objects.filter(
+            shipment=OuterRef("pk"), voucher_no=OuterRef("voucher_no")
+        )
+        return AcsShipment.objects.filter(
+            Q(Exists(paid_out)) | Q(cod_received_outside_acs_at__isnull=False),
+            OfflineSettlementService.is_unbooked_q(
+                _COD_PAYMENT_METHOD, "voucher_no"
+            ),
+            voucher_no__isnull=False,
+            cod_amount__gt=0,
         )

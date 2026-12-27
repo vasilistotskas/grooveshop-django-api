@@ -14,8 +14,9 @@ from django.utils.dateparse import parse_datetime
 from order.enum.status import OrderStatus
 from order.models.order import Order
 from order.signals import order_parcel_returned
+from shipping.followed_parcel import order_follows
 from shipping.locks import lock_with_order
-from shipping.parcel_reports import note_replaced_parcel, order_follows
+from shipping.parcel_reports import note_replaced_parcel
 from shipping_acs import client as acs_client
 from shipping_acs import poll_schedule
 from shipping_acs.enum.shipment_state import AcsShipmentState

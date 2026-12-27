@@ -54,16 +54,6 @@ SHIPPED_STATES: frozenset[AcsShipmentState] = frozenset(
 )
 
 
-PRE_SHIPPED_ORDER_STATUSES: frozenset[str] = frozenset(
-    {"PENDING", "PROCESSING"}
-)
-
-
-TERMINAL_ORDER_STATUSES: frozenset[str] = frozenset(
-    {"DELIVERED", "COMPLETED", "CANCELED", "RETURNED", "REFUNDED"}
-)
-
-
 # Subset of ACS_Create_Voucher params we mirror onto ``shipment.metadata
 # ['create_request']`` so a future "did X actually leave us?" question
 # (notes, COD amount, locker id, weight, …) can be answered from the

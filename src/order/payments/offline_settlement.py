@@ -9,9 +9,11 @@ from __future__ import annotations
 from enum import Enum
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 
+from order.closed_unpaid import had_closed_unpaid
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
@@ -32,8 +34,7 @@ class CashSettlement(Enum):
 
     #: The order was waiting for this money, and is paid.
     PAID = "paid"
-    #: The order had closed unpaid: the money is on its ledger, for staff to
-    #: decide.
+    #: The order had closed unpaid: the money is on its ledger, owed back.
     AFTER_CLOSE = "after_close"
     #: Another collection had paid it: booked beside it, an overcharge.
     SECOND = "second"
@@ -157,19 +158,21 @@ class OfflineSettlementService:
 
         An order that closed unpaid stays closed, its payment too: what
         closing it undid (its sale in the turnover, a coupon's use) is not
-        redone by money that comes later, as for a late online payment. The
-        ledger holds the money, which is what a refund acts on. One that
-        another collection paid gets the second row, which raises the
-        overcharge alert. An order paid with no collection on its ledger
-        (from before the ledger) is left as it is: this may be the very money
-        that paid it.
+        redone by money that comes later. The ledger holds the money, which is
+        what a refund acts on. One that another collection paid gets the second
+        row, which raises the overcharge alert. An order paid with no
+        collection on its ledger (from before the ledger) is left as it is:
+        this may be the very money that paid it. :meth:`is_unbooked_q` is this
+        rule for a list.
         """
-        payment_status = (
+        locked = (
             Order.objects.select_for_update()
-            .values_list("payment_status", flat=True)
+            .values("payment_status", "closed_unpaid_at")
             .get(pk=order.pk)
         )
-        if payment_status == PaymentStatus.PENDING:
+        # What the ledger judges the money by (``had_closed_unpaid``).
+        order.closed_unpaid_at = locked["closed_unpaid_at"]
+        if locked["payment_status"] == PaymentStatus.PENDING:
             LedgerEntries.record_cod_collection(
                 order, amount=amount, provider=provider, reference=reference
             )
@@ -178,11 +181,14 @@ class OfflineSettlementService:
         collections = PaymentTransaction.objects.filter(
             order=order, kind=PaymentTransactionKind.COD_COLLECTION
         )
-        if collections.filter(
-            provider=provider, provider_reference=reference
-        ).exists():
+        if (
+            amount.amount <= 0
+            or collections.filter(
+                provider=provider, provider_reference=reference
+            ).exists()
+        ):
             return CashSettlement.KNOWN
-        if payment_status == PaymentStatus.CANCELED:
+        if had_closed_unpaid(order):
             outcome = CashSettlement.AFTER_CLOSE
         elif collections.exists():
             outcome = CashSettlement.SECOND
@@ -192,3 +198,24 @@ class OfflineSettlementService:
             order, amount=amount, provider=provider, reference=reference
         )
         return outcome
+
+    @staticmethod
+    def is_unbooked_q(provider: str, number_field: str) -> Q:
+        """Shipments whose cash, which *provider* collected under the number in
+        their *number_field*, :meth:`settle_cod_payment` would book, as a ``Q``
+        on a carrier's shipment."""
+        collections = PaymentTransaction.objects.filter(
+            order=OuterRef("order"), kind=PaymentTransactionKind.COD_COLLECTION
+        )
+        return ~Q(
+            Exists(
+                collections.filter(
+                    provider=provider,
+                    provider_reference=OuterRef(number_field),
+                )
+            )
+        ) & (
+            Q(order__payment_status=PaymentStatus.PENDING)
+            | Q(order__closed_unpaid_at__isnull=False)
+            | Q(Exists(collections))
+        )

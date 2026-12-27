@@ -317,6 +317,22 @@ class ShippingService:
         return next((o for o in standing if o is not None), None)
 
     @classmethod
+    def delivered_parcels(cls, order: Order) -> list[tuple[str, str]]:
+        """The parcels of *order* their carrier reports delivered: the
+        carrier's name, as the store shows it, and the number."""
+        found = [
+            (adapter.code, adapter.shipment_number(shipment))
+            for adapter, shipment in cls._stored_shipments(order)
+            if adapter.parcel_outcome(shipment) is ParcelOutcome.DELIVERED
+        ]
+        names = dict(
+            ShippingProvider.objects.filter(
+                code__in=[code for code, _number in found]
+            ).values_list("code", "name")
+        )
+        return [(names[code], number) for code, number in found]
+
+    @classmethod
     def parcel_outcome_q(cls, *outcomes: ParcelOutcome) -> Q:
         """Orders a carrier reports one of *outcomes* for, as a ``Q`` on
         ``Order`` (every carrier's
@@ -388,6 +404,23 @@ class ShippingService:
             found,
             key=lambda each: each.voucher.state is not VoucherState.ISSUED,
         )
+
+    @classmethod
+    def holds_another_parcel(cls, order: Order, number: str) -> bool:
+        """Whether a carrier issued a voucher or parcel for *order* that
+        nobody canceled and that does not travel under *number*."""
+        return any(
+            live.voucher.state is VoucherState.ISSUED
+            and number not in cls.parcel_numbers(live.shipment)
+            for live in cls.live_vouchers(order)
+        )
+
+    @classmethod
+    def holds_another_parcel_q(cls) -> Q:
+        """:meth:`holds_another_parcel` of the number an order holds, as a
+        ``Q`` on ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.holds_another_parcel_q` OR-ed)."""
+        return cls._any_carrier(lambda a: a.holds_another_parcel_q())
 
     @classmethod
     def awaits_voucher(cls, order: Order) -> bool:

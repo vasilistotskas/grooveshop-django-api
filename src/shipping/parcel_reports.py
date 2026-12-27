@@ -2,7 +2,7 @@
 every courier.
 
 A report moves the order only while the order follows that parcel
-(:func:`order_follows`). Once staff wrote another parcel's number on it, the
+(``shipping.followed_parcel``). Once staff wrote another parcel's number on it, the
 first one stays its shipment's business, and staff read of it in a note. Money
 is not a report on a parcel: cash a courier collected paid for the order,
 whichever parcel it came with (:func:`record_collected_cash`).
@@ -15,14 +15,14 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.db import transaction
 from django.utils import translation
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
 from core.utils.i18n import store_language
-from order.couriers import parcel_number
-from order.enum.status import OrderStatus
+from order.enum.status import NOT_SHIPPED_STATUSES, OrderStatus
 from order.exceptions import InvalidStatusTransitionError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
@@ -31,8 +31,11 @@ from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
 )
-from order.signals import order_paid
-from shipping.enum import ParcelOutcome
+from order.signals import order_paid, payment_after_cancel_recorded
+from shipping.enum import ParcelOutcome, VoucherState
+from shipping.followed_parcel import order_follows
+from shipping.interfaces import get_provider
+from shipping.locks import lock_with_order
 from shipping.models import ShippingProvider
 from shipping.services import ShippingService
 
@@ -67,19 +70,11 @@ CASH_OF_REPLACED_PARCEL = _(
 )
 CASH_AFTER_CLOSE = _(
     "{carrier} collected {amount} with parcel {number}, and the proof came "
-    "after the order closed unpaid. The money is recorded, and the order stays "
-    "closed. If the customer did not keep the goods, refund it from the "
-    "order's page. If they did, tell your accountant: a closed order counts as "
-    "no sale."
+    "after the order closed unpaid. The money is recorded and the order stays "
+    "closed, so the amount is owed back: refund it from the order's page. If "
+    "the customer kept the goods, do not refund it: the sale was taken back "
+    "when the order closed, and it needs a new receipt."
 )
-
-
-def order_follows(shipment: Any) -> bool:
-    """Whether the order of *shipment*, read under its lock, follows the
-    parcel of *shipment*: its number is one of the shipment's, or it has none
-    to follow (``order.couriers.parcel_number``)."""
-    number = parcel_number(shipment.order)
-    return not number or number in ShippingService.parcel_numbers(shipment)
 
 
 def move_order(
@@ -107,7 +102,7 @@ def move_order(
     steps = [new_status]
     if (
         new_status in (OrderStatus.DELIVERED, OrderStatus.RETURNED)
-        and order.status in _NOT_SHIPPED_YET
+        and order.status in NOT_SHIPPED_STATUSES
     ):
         steps.insert(0, OrderStatus.SHIPPED)
     for step in steps:
@@ -139,10 +134,61 @@ def move_order(
         )
 
 
-#: An order here has not left the store, as far as it says.
-_NOT_SHIPPED_YET = frozenset({OrderStatus.PENDING, OrderStatus.PROCESSING})
+def catch_up_with_the_parcel(order_id: int) -> None:
+    """The number of order *order_id* was written: do to it what the couriers
+    last reported on the parcel it follows now.
+
+    A parcel the order did not follow may have ended meanwhile, and its
+    courier says so once. Only a voucher or parcel that nobody canceled: a
+    canceled one says nothing of where the goods are. Applying a report the
+    order has had already changes nothing.
+    """
+    order = Order.objects.filter(pk=order_id).first()
+    if order is None:
+        return
+    for found in ShippingService.live_vouchers(order):
+        adapter = get_provider(found.carrier)
+        with transaction.atomic():
+            shipment = lock_with_order(
+                type(found.shipment)._default_manager.filter(
+                    pk=found.shipment.pk
+                )
+            )
+            voucher = adapter.voucher(shipment)
+            if (
+                voucher is not None
+                and voucher.state is VoucherState.ISSUED
+                and order_follows(shipment)
+            ):
+                adapter.apply_last_report(shipment)
 
 
+def start_processing(order: Order) -> None:
+    """The courier issued the voucher of *order*, so one that is still PENDING
+    is PROCESSING: nothing else moves an order paid on delivery or by bank
+    transfer, and its customer would read "Pending" until the parcel leaves.
+    One paid online got there with its payment.
+
+    The status is read fresh: the caller's order may be older than the row.
+    """
+    current = (
+        Order.objects.filter(pk=order.pk)
+        .values_list("status", flat=True)
+        .first()
+    )
+    if current != OrderStatus.PENDING:
+        return
+    try:
+        OrderLifecycleService.update_order_status(order, OrderStatus.PROCESSING)
+    except InvalidStatusTransitionError as exc:
+        logger.warning(
+            "Voucher issued: order=%s cannot move PENDING -> PROCESSING: %s",
+            order.pk,
+            exc,
+        )
+
+
+@transaction.atomic
 def record_collected_cash(
     shipment: Any,
     *,
@@ -156,8 +202,13 @@ def record_collected_cash(
 
     Whatever the order follows and wherever it stands
     (``OfflineSettlementService.settle_cod_payment``). ``order_paid`` and the
-    step to COMPLETED only for an order that was waiting for the money; one
-    that closed unpaid stays closed, for staff to decide.
+    step to COMPLETED only for an order that was waiting for the money. One
+    that closed unpaid stays closed and owes the money back, as after a late
+    online payment: the same alert, and the same worklist
+    (``OrderQuerySet.refund_owed``).
+
+    One transaction: a collection is booked once, so what follows it would
+    never be made up for.
     """
     order: Order = shipment.order
     settled = OfflineSettlementService.settle_cod_payment(
@@ -165,6 +216,12 @@ def record_collected_cash(
     )
     if settled is CashSettlement.AFTER_CLOSE:
         _note_once(shipment, "cash", CASH_AFTER_CLOSE, amount=amount)
+        payment_after_cancel_recorded.send(
+            sender=Order,
+            order_id=order.pk,
+            payment_id=reference,
+            payment_method=provider,
+        )
     if settled is not CashSettlement.PAID:
         return
     logger.info(

@@ -1,11 +1,11 @@
 {% extends "emails/base/email_base.html" %}
 {% load i18n %}
 
-{% block email_title %}{% trans "Payment received for a canceled order" %} - {{ SITE_NAME }}{% endblock %}
+{% block email_title %}{% trans "Payment received for a closed order" %} - {{ SITE_NAME }}{% endblock %}
 
 {% block email_content %}
-<h1>{% blocktrans %}Payment received for canceled order #{{ order_id }}{% endblocktrans %}</h1>
-<p>{% blocktrans %}A confirmed {{ provider }} payment arrived for order #{{ order_id }}, which was already canceled. Nothing will ship.{% endblocktrans %}</p>
+<h1>{% blocktrans %}Payment received for closed order #{{ order_id }}{% endblocktrans %}</h1>
+<p>{% blocktrans %}A confirmed {{ provider }} payment arrived for order #{{ order_id }}, which had already closed. The order stays closed and nothing more ships for it.{% endblocktrans %}</p>
 
 <div class="email-card" style="border-left: 4px solid #dc2626;">
     <p><strong>{% trans "Order" %}:</strong> #{{ order_id }}</p>
@@ -13,5 +13,5 @@
     <p><strong>{% trans "Payment reference" %}:</strong> <code>{{ payment_id }}</code></p>
 </div>
 
-<p class="mt-3">{% blocktrans %}Refund the customer in the {{ provider }} dashboard; the provider's refund webhook records it on the order.{% endblocktrans %}</p>
+<p class="mt-3">{% blocktrans %}The customer is owed this money: refund it from the order's page. The order's history says more.{% endblocktrans %}</p>
 {% endblock %}

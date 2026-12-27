@@ -12,7 +12,7 @@ from collections.abc import Collection, Iterable, Mapping
 from datetime import datetime
 from typing import Any, ClassVar
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -57,6 +57,7 @@ from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.tracking import BoxNowTracking
 from tenant import celery as tenant_celery
 lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
@@ -271,6 +272,26 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     def shipment_number(self, shipment: Any) -> str:
         return shipment.parcel_id or ""
+
+    def holds_another_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    order=OuterRef("pk"), parcel_id__isnull=False
+                )
+                .exclude(parcel_state=BoxNowParcelState.CANCELED)
+                .exclude(parcel_id=OuterRef("tracking_number"))
+            )
+        )
+
+    def apply_last_report(self, shipment: Any) -> None:
+        BoxNowTracking.apply_last_report(shipment)
+
+    def unbooked_collections(self) -> QuerySet[BoxNowShipment]:
+        return BoxNowTracking.unbooked_collections()
+
+    def book_collection(self, shipment: Any) -> None:
+        BoxNowTracking._record_collection(shipment)
 
     def awaits_voucher(self, shipment: Any) -> bool:
         return (

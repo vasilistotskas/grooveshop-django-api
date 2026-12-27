@@ -19,7 +19,8 @@ from tenant.credentials import tenant_site_name
 
 @dataclass(frozen=True, slots=True)
 class PaymentAfterCancel:
-    """A confirmed payment that arrived for an order already canceled."""
+    """A confirmed payment that arrived for an order already closed: canceled,
+    or returned with its payment never collected."""
 
     order_id: int
     payment_id: str
@@ -127,14 +128,14 @@ OPS_TEMPLATE_DIR = "emails/ops"
 staff_email(
     "ops.payment_after_cancel",
     area="ops",
-    title=_("Payment received for a canceled order"),
+    title=_("Payment received for a closed order"),
     description=_(
         "Tells the store's staff that a payment arrived for an order that "
-        "was already canceled, so the customer must be refunded."
+        "had already closed, so the customer must be refunded."
     ),
     templates=f"{OPS_TEMPLATE_DIR}/payment_after_cancel",
     subject=gettext_noop(
-        "[{site}] Payment received for canceled order {order_id}"
+        "[{site}] Payment received for closed order {order_id}"
     ),
     build_context=_payment_after_cancel,
     sample=lambda env: PaymentAfterCancel(

@@ -2,23 +2,17 @@
 
 from __future__ import annotations
 
-import logging
-
-from order.enum.status import OrderStatus
-from order.exceptions import InvalidStatusTransitionError
+from order.enum.status import (
+    NOT_SHIPPED_STATUSES,
+    STATUSES_NO_REPORT_MOVES,
+    OrderStatus,
+)
 from order.lifecycle.cancel import OrderCancellation
-from order.lifecycle.service import OrderLifecycleService
-from order.models.order import Order
-from shipping.parcel_reports import move_order, order_follows
+from shipping.followed_parcel import order_follows
+from shipping.parcel_reports import move_order
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
-from shipping_acs.services.common import (
-    PRE_SHIPPED_ORDER_STATUSES,
-    SHIPPED_STATES,
-    TERMINAL_ORDER_STATUSES,
-)
-
-logger = logging.getLogger(__name__)
+from shipping_acs.services.common import SHIPPED_STATES
 
 
 class AcsOrderStatus:
@@ -46,12 +40,12 @@ class AcsOrderStatus:
         the replay re-derive "returned means RETURNED" for itself is
         exactly how the two would drift apart.
         """
-        if current_status in TERMINAL_ORDER_STATUSES:
+        if current_status in STATUSES_NO_REPORT_MOVES:
             return None
 
         new_status: OrderStatus | None = None
         if mapped_state in SHIPPED_STATES:
-            if current_status in PRE_SHIPPED_ORDER_STATUSES:
+            if current_status in NOT_SHIPPED_STATUSES:
                 new_status = OrderStatus.SHIPPED
         elif mapped_state == AcsShipmentState.DELIVERED:
             new_status = OrderStatus.DELIVERED
@@ -62,7 +56,7 @@ class AcsOrderStatus:
             new_status = OrderStatus.RETURNED
         elif (
             mapped_state == AcsShipmentState.CANCELED
-            and current_status in PRE_SHIPPED_ORDER_STATUSES
+            and current_status in NOT_SHIPPED_STATUSES
         ):
             new_status = OrderStatus.CANCELED
 
@@ -84,7 +78,7 @@ class AcsOrderStatus:
         """
         return (
             mapped_state == AcsShipmentState.CANCELED
-            and current_status not in TERMINAL_ORDER_STATUSES
+            and current_status not in STATUSES_NO_REPORT_MOVES
             and cls.order_status_for_shipment_state(
                 mapped_state, current_status
             )
@@ -122,36 +116,3 @@ class AcsOrderStatus:
         move_order(
             shipment, new_status, silent_for_customer=silent_for_customer
         )
-
-    @classmethod
-    def _advance_pending_order_to_processing(cls, order: Order) -> None:
-        """Bump a PENDING order to PROCESSING after voucher mint.
-
-        For COD / offline-paid orders the order sits at PENDING through
-        the entire create_order_from_cart flow because nothing
-        else advances payment_status either; without this nudge the
-        shopper sees "Εκκρεμεί" forever even after the voucher is live
-        at ACS and the courier has been engaged. Online-paid orders
-        already reach PROCESSING via PaymentSettlementService.handle_payment_
-        succeeded — the guard below makes that path a no-op rather
-        than tripping the state-machine validator.
-
-        Status is read with a fresh single-column query: the caller's
-        order may be older than the row.
-        """
-        current_status = (
-            Order.objects.filter(pk=order.pk)
-            .values_list("status", flat=True)
-            .first()
-        )
-        if current_status != "PENDING":
-            return
-        try:
-            OrderLifecycleService.update_order_status(order, "PROCESSING")
-        except InvalidStatusTransitionError as exc:
-            logger.warning(
-                "ACS voucher mint: could not advance order=%s PENDING -> "
-                "PROCESSING: %s",
-                order.id,
-                exc,
-            )

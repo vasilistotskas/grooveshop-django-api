@@ -8,7 +8,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -19,18 +19,20 @@ from notification.enum import (
     NotificationTypeEnum,
 )
 from notification.services import create_user_notification
-from order.enum.status import OrderStatus
-from order.exceptions import InvalidStatusTransitionError
-from order.lifecycle.service import OrderLifecycleService
+from order.enum.status import (
+    NOT_SHIPPED_STATUSES,
+    STATUSES_NO_REPORT_MOVES,
+    OrderStatus,
+)
 from order.models.order import Order
+from order.payments.offline_settlement import OfflineSettlementService
 from order.signals import order_parcel_returned
 from order.storefront_links import account_order_path
+from shipping.enum import ParcelOutcome
+from shipping.followed_parcel import order_follows
 from shipping.locks import lock_with_order
-from shipping.parcel_reports import (
-    move_order,
-    order_follows,
-    record_collected_cash,
-)
+from shipping.parcel_reports import move_order, record_collected_cash
+from shipping.services import ShippingService
 from shipping_boxnow import client as boxnow_client
 from shipping_boxnow.enum import (
     BoxNowParcelState,
@@ -70,17 +72,6 @@ _RETURNED_EVENTS: frozenset[str] = frozenset(
         BoxNowParcelState.LOST,
         BoxNowParcelState.ACCEPTED_FOR_RETURN,
     }
-)
-
-
-# Order statuses that are "earlier" than SHIPPED — the only ones from which
-# we are allowed to advance forward to SHIPPED.
-_PRE_SHIPPED_STATUSES: frozenset[str] = frozenset({"PENDING", "PROCESSING"})
-
-
-# Terminal Order statuses — never move backwards from these.
-_TERMINAL_ORDER_STATUSES: frozenset[str] = frozenset(
-    {"DELIVERED", "COMPLETED", "CANCELED", "RETURNED", "REFUNDED"}
 )
 
 
@@ -655,6 +646,36 @@ class BoxNowTracking:
         ):
             cls._record_collection(shipment)
 
+    @classmethod
+    def apply_last_report(cls, shipment: BoxNowShipment) -> None:
+        """Do to the order of *shipment*, locked with it by the caller, what
+        BoxNow last reported on its parcel. One that turned around may have
+        been scanned on its way back since, and the scan alone does not say
+        so (``BoxNowCarrier.parcel_outcome``)."""
+        turned_around = (
+            ShippingService.shipment_outcome(shipment) is ParcelOutcome.NOT_BACK
+        )
+        cls._apply_order_status_transition(
+            shipment,
+            BoxNowParcelState.EXPIRED
+            if turned_around
+            else shipment.parcel_state,
+        )
+
+    @staticmethod
+    def unbooked_collections() -> QuerySet[BoxNowShipment]:
+        """The shipments delivered for cash whose collection
+        :meth:`_record_collection` would still book."""
+        return BoxNowShipment.objects.filter(
+            OfflineSettlementService.is_unbooked_q(
+                _COD_PAYMENT_METHOD, "parcel_id"
+            ),
+            parcel_id__isnull=False,
+            parcel_state=BoxNowParcelState.DELIVERED,
+            payment_mode=BoxNowPaymentMode.COD,
+            amount_to_be_collected__gt=0,
+        )
+
     @staticmethod
     def _order_status_for(
         mapped_state: BoxNowParcelState | str, current_status: str
@@ -663,12 +684,12 @@ class BoxNowTracking:
         *current_status*, or ``None``: it is final there already, or the
         event says nothing about the order (new, in-depot, canceled, an
         unknown one, a scan of an order that is SHIPPED)."""
-        if current_status in _TERMINAL_ORDER_STATUSES:
+        if current_status in STATUSES_NO_REPORT_MOVES:
             return None
         if mapped_state in _SHIPPED_EVENTS:
             return (
                 OrderStatus.SHIPPED
-                if current_status in _PRE_SHIPPED_STATUSES
+                if current_status in NOT_SHIPPED_STATUSES
                 else None
             )
         if mapped_state == BoxNowParcelState.DELIVERED:
@@ -699,28 +720,3 @@ class BoxNowTracking:
             reference=parcel_id,
             silent_for_customer=True,
         )
-
-    @classmethod
-    def _advance_pending_order_to_processing(cls, order: Order) -> None:
-        """Bump a PENDING order to PROCESSING after voucher mint.
-
-        See AcsOrderStatus._advance_pending_order_to_processing for the
-        rationale — same UX guarantee for COD shoppers on the BoxNow
-        path.
-        """
-        current_status = (
-            Order.objects.filter(pk=order.pk)
-            .values_list("status", flat=True)
-            .first()
-        )
-        if current_status != "PENDING":
-            return
-        try:
-            OrderLifecycleService.update_order_status(order, "PROCESSING")
-        except InvalidStatusTransitionError as exc:
-            logger.warning(
-                "BoxNow voucher mint: could not advance order=%s PENDING -> "
-                "PROCESSING: %s",
-                order.id,
-                exc,
-            )

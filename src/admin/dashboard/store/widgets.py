@@ -354,8 +354,10 @@ class StoreAttention(DashboardWidget):
                 "canceled_still_paid",
                 "currency_exchange",
                 "danger",
-                _("Canceled orders to refund"),
-                _("Paid, then canceled: the customer is owed money"),
+                _("Closed orders to refund"),
+                _(
+                    "Canceled or returned, and still holding the customer's money"
+                ),
                 "order.Order",
                 urlencode({"refund_owed": "yes"}),
             ),

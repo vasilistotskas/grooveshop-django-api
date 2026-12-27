@@ -70,6 +70,10 @@ from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
 from shipping.enum import ParcelOutcome
+from shipping.followed_parcel import (
+    follows_another_parcel,
+    follows_another_parcel_q,
+)
 from shipping.services import ShippingService
 from tenant import celery as tenant_celery
 lazy from order.tasks import returns as return_tasks
@@ -96,10 +100,14 @@ class _Parcel(Enum):
 
 
 def _where_is_the_parcel(order: Order) -> _Parcel:
+    """By its carrier, and by the order's own status unless that is about
+    another parcel (``shipping.followed_parcel``): the receipt declared the
+    movement of the one its carrier holds."""
     outcome = ShippingService.parcel_outcome(order)
-    if (
-        outcome is ParcelOutcome.DELIVERED
-        or OrderHistory.objects.deliveries().filter(order=order).exists()
+    replaced = follows_another_parcel(order)
+    if outcome is ParcelOutcome.DELIVERED or (
+        not replaced
+        and OrderHistory.objects.deliveries().filter(order=order).exists()
     ):
         return _Parcel.WAS_DELIVERED
     match outcome:
@@ -111,7 +119,7 @@ def _where_is_the_parcel(order: Order) -> _Parcel:
             return _Parcel.NEVER_LEFT
         case ParcelOutcome.UNCLEAR:
             return _Parcel.UNCLEAR
-    if order.status in _RETURNED_STATUSES:
+    if order.status in _RETURNED_STATUSES and not replaced:
         return _Parcel.BACK
     return _Parcel.NOT_RETURNED
 
@@ -334,7 +342,7 @@ def _duty_started_at() -> datetime:
 def _came_back_under_the_duty_q() -> Q:
     """Orders whose parcel came back since the duty started: by its carrier's
     last event, or by when the order became RETURNED, unless its carrier says
-    that the parcel ended elsewhere."""
+    that the parcel ended elsewhere, or the order follows another one."""
     since = _duty_started_at()
     marked_returned = Q(status__in=_RETURNED_STATUSES) & Exists(
         OrderHistory.objects.status_changes().filter(
@@ -350,6 +358,7 @@ def _came_back_under_the_duty_q() -> Q:
             ParcelOutcome.NEVER_LEFT,
             ParcelOutcome.UNCLEAR,
         )
+        & ~follows_another_parcel_q()
     )
 
 
@@ -382,7 +391,8 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
     return Order.objects.filter(
         _came_back_under_the_duty_q() | _overdue_on_the_way_back_q(),
         ~ShippingService.parcel_outcome_q(ParcelOutcome.DELIVERED),
-        ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk"))),
+        ~Exists(OrderHistory.objects.deliveries().filter(order=OuterRef("pk")))
+        | follows_another_parcel_q(),
         ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),
         pk__in=Invoice.objects.declaring_a_movement().values("order"),
     )

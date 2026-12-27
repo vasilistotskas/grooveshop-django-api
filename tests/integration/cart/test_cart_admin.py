@@ -1,10 +1,13 @@
+import re
 from datetime import timedelta
 from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.admin.sites import AdminSite
 from django.contrib.auth import get_user_model
+from django.db import connection
 from django.test import Client, RequestFactory
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
@@ -660,3 +663,41 @@ class TestCartItemAdmin:
 
         assert not CartItem.objects.filter(id=item_id).exists()
         mock_message_user.assert_called_once()
+
+
+@pytest.mark.django_db
+class TestALineIsSavedInTheOrderOfTheOtherWriters:
+    """A shopper's request locks the cart, then the line; the page took them
+    the other way round, and each waited for the other."""
+
+    @pytest.mark.parametrize("moved", [False, True])
+    def test_its_carts_are_locked_before_it(self, moved):
+        first, second = (
+            CartFactory(user=UserAccountFactory(), num_cart_items=0),
+            CartFactory(user=UserAccountFactory(), num_cart_items=0),
+        )
+        assert first != second
+        line = CartItemFactory(cart=second, product=ProductFactory(stock=9))
+        client = Client()
+        client.force_login(
+            UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
+        )
+
+        with CaptureQueriesContext(connection) as queries:
+            response = submit_change_page(
+                client,
+                reverse("admin:cart_cartitem_change", args=[line.pk]),
+                cart=(first if moved else second).pk,
+            )
+
+        assert response.status_code == 302, response.context_data["errors"]
+        line.refresh_from_db()
+        assert line.cart == (first if moved else second)
+        locks = [q["sql"] for q in queries if " FOR " in q["sql"]]
+        assert 'FROM "cart_cart"' in locks[0]
+        assert "ORDER BY 1 ASC" in locks[0], locks
+        asked = re.search(r"IN \(([\d, ]+)\)", locks[0])[1]
+        assert {int(pk) for pk in asked.split(",")} == (
+            {first.pk, second.pk} if moved else {second.pk}
+        )
+        assert 'FROM "cart_cartitem"' in locks[1]

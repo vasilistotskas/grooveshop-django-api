@@ -61,9 +61,3 @@ A worker killed after the mail server took the message and before
 SMTP (Resend drops the repeat by its idempotency key). That is chosen over the
 other way out, a customer who is never told. Killed after that write, the
 pipeline finds the delivery sent and sends nothing.
-
-The release before this rule marked an email `true` (a refund's row without a
-task; not a confirmation, marked once it was sent) as it took it. Such a mark
-counts as sent, except to a retry that release had queued: it lacks the header
-`MARKS_NAME_THEIR_TASK`, the mark is its own, and it goes on. That exception
-goes with the next release.

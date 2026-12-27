@@ -220,11 +220,8 @@ class AcsOrderStatus:
         succeeded — the guard below makes that path a no-op rather
         than tripping the state-machine validator.
 
-        Status is read with a fresh single-column query rather than
-        ``order.refresh_from_db(fields=["status"])``; the latter leaves
-        other fields deferred, and ``Order.__init__`` lazy-loads them
-        when it snapshots ``_original_tracking_number`` etc., which
-        recurses through the manager.
+        Status is read with a fresh single-column query: the caller's
+        order may be older than the row.
         """
         current_status = (
             Order.objects.filter(pk=order.pk)
@@ -233,7 +230,6 @@ class AcsOrderStatus:
         )
         if current_status != "PENDING":
             return
-        order.status = current_status
         try:
             OrderLifecycleService.update_order_status(order, "PROCESSING")
         except InvalidStatusTransitionError as exc:

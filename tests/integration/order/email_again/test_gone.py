@@ -170,20 +170,6 @@ class TestATaskThatIsGone:
 
         assert sent_to() == [ADDRESS]
 
-    def test_one_taken_by_a_release_that_wrote_no_time(self):
-        """Taking it saved the order, so it is no newer than that."""
-        order = a_shipped_order(
-            metadata={"shipping_notification_email_sent": OTHER}
-        )
-        for hours, being_sent in ((0.5, True), (1, False)):
-            Order.objects.filter(pk=order.pk).update(
-                updated_at=timezone.now() - timedelta(hours=hours)
-            )
-            [due] = [
-                e for e in offered_by(order) if e.type_key == "order.shipped"
-            ]
-            assert due.being_sent is being_sent
-
 
 @pytest.mark.django_db
 class TestTheOrderMovedOnBeforeTheTaskRan:

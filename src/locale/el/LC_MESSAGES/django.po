@@ -17534,8 +17534,8 @@ msgstr "Δεν επιτρέπονται αρχεία SVG που περιέχου
 msgid "SVG files with javascript: or data: URLs are not allowed for security reasons."
 msgstr "Δεν επιτρέπονται αρχεία SVG με URL javascript: ή data:, για λόγους ασφαλείας."
 
-msgid "Said once, by the first answer with the cart after another cart was added to it (at sign-in, or by a claim) and not all of its products fit: the message to show the shopper, in the request's language. Null in every other answer, the next one included."
-msgstr "Λέγεται μία φορά, από την πρώτη απάντηση με το καλάθι αφού προστέθηκε σε αυτό ένα άλλο (στη σύνδεση ή από σύνδεσμο) και δεν χώρεσαν όλα τα προϊόντα του: το μήνυμα που θα δει ο πελάτης, στη γλώσσα του αιτήματος. Null σε κάθε άλλη απάντηση, και στην αμέσως επόμενη."
+msgid "Said once, after another cart was added to this one (at sign-in, or by a claim) and not all of its products fit, by the first answer that shows the shopper the cart; a read with a cart token does not count. The message to show the shopper, in the request's language. Null in every other answer, the next one included."
+msgstr "Λέγεται μία φορά, αφού ένα άλλο καλάθι προστέθηκε σε αυτό (στη σύνδεση ή από σύνδεσμο) και δεν χώρεσαν όλα του τα προϊόντα, από την πρώτη απάντηση που δείχνει στον πελάτη το καλάθι· ανάγνωση με token καλαθιού δεν μετράει. Το μήνυμα που θα δει ο πελάτης, στη γλώσσα του αιτήματος. Null σε κάθε άλλη απάντηση, και στην επόμενη."
 
 msgctxt "purpose of movement"
 msgid "Sale"

@@ -59,16 +59,13 @@ MAX_PRODUCT_OFFERS = 8
 
 
 def _language_context(request) -> dict[str, str | None]:
-    """The locale the caller asked for, for the serializers to read.
+    """The language the caller named, for the serializers to read.
 
-    These two views are plain ``APIView``s, so they get none of
-    ``TranslationsModelViewSet``'s context — which is why every offer
-    was rendered in the store's default language whatever locale the
-    shopper was reading. ``CamelCaseMiddleWare`` underscoreizes query
-    parameters, so the storefront's ``?languageCode=en`` arrives here as
-    ``language_code``.
-
-    ``None`` when unset, which keeps parler's own default behaviour.
+    These two views are plain ``APIView``s; ``TranslationsModelViewSet`` puts
+    the same in its own context, by the same rule: ``?languageCode=`` when it
+    is given (``CamelCaseMiddleWare`` makes it ``language_code``), and else
+    ``None``, which leaves the offers in the request's language
+    (``RequestLanguageMiddleware``).
     """
     return {"language_code": request.query_params.get("language_code") or None}
 

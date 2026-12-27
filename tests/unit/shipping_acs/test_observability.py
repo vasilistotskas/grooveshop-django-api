@@ -146,6 +146,24 @@ class TestLogLine:
             (
                 lambda c: setattr(
                     c._session.post,
+                    "return_value",
+                    _response(
+                        200,
+                        {
+                            "ACSExecution_HasError": True,
+                            "ACSExecutionErrorMessage": (
+                                "ACS:Error Creating Client Connection"
+                            ),
+                        },
+                    ),
+                ),
+                AcsRetryableError,
+                "retryable",
+                logging.WARNING,
+            ),
+            (
+                lambda c: setattr(
+                    c._session.post,
                     "side_effect",
                     requests.ConnectionError("boom"),
                 ),

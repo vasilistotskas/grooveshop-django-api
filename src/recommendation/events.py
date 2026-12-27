@@ -136,8 +136,6 @@ def record_attach_events(order_id: int) -> int:
     Idempotent: the unique constraint on (order, product, impression)
     makes a retried task a no-op. Returns the number of rows written.
     """
-    # A full row, not ``.only()``: ``Order.__init__`` reads ``status`` to
-    # track transitions, and a deferred field there re-fetches.
     order = Order.objects.filter(pk=order_id).first()
     if order is None:
         logger.warning("Attach skipped: order %s does not exist", order_id)

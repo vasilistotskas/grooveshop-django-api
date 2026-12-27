@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from unfold.decorators import action
 
 from admin.base import BaseModelAdmin
+from admin.mixins import ReadOnlyRecordMixin
 from builder import scheduling
 from builder.models import (
     BrandGuide,
@@ -26,13 +27,7 @@ from builder.models import (
 from builder.services.access import PUBLISH_PERMISSION
 
 
-class ReadOnlyAdmin(BaseModelAdmin):
-    def has_add_permission(self, request):  # type: ignore[override]
-        return False
-
-    def has_change_permission(self, request, obj=None):  # type: ignore[override]
-        return False
-
+class ReadOnlyAdmin(ReadOnlyRecordMixin, BaseModelAdmin):
     def has_delete_permission(self, request, obj=None):  # type: ignore[override]
         return False
 

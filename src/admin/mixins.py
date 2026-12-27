@@ -131,6 +131,22 @@ class RowLockedOnSaveAdmin(DjangoModelAdmin):
             )
 
 
+class NotAddedByHandMixin(DjangoModelAdmin):
+    """The code writes these rows: what happened, what was computed, what
+    another service answered. A row typed into a form has none of that behind
+    it, and where every field is read-only its save could only fail."""
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+
+class ReadOnlyRecordMixin(NotAddedByHandMixin):
+    """Rows that staff read and never write."""
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+
 class RetentionNoticeMixin(DjangoModelAdmin):
     """Say, above the list, how long the store keeps these rows, so the page
     that holds the personal data states when it goes."""

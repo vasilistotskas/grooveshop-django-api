@@ -393,12 +393,7 @@ class CartService:
         # Both rows, in the order every merge takes them. One that went
         # meanwhile (ordered, or merged by the same click sent twice) is
         # not merged into.
-        there = set(
-            Cart.objects.select_for_update()
-            .filter(pk__in=[cart.pk for cart in (claimed, own) if cart])
-            .order_by("pk")
-            .values_list("pk", flat=True)
-        )
+        there = Cart.lock_rows(*[cart.pk for cart in (claimed, own) if cart])
         if claimed.pk not in there:
             return self._own_cart_with_lines()
         if own is not None and own.pk not in there:

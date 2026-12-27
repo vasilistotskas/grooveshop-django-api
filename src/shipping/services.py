@@ -19,7 +19,7 @@ from typing import Any
 
 from django import db
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
 from shipping.interfaces import (
@@ -349,17 +349,27 @@ class ShippingService:
         ]
         return reduce(operator.or_, rules, Q(pk__in=[]))
 
+    @staticmethod
+    def _loaded_shipments(
+        order: Order,
+    ) -> list[tuple[ShippingCarrierInterface, Any]]:
+        """Every registered carrier's shipment of the order, as the order holds
+        it, not only the one its provider names now: a voucher binds the order
+        whoever the provider is."""
+        return [
+            (adapter, shipment)
+            for adapter in registered_providers()
+            if (shipment := adapter.shipment_for_order(order)) is not None
+        ]
+
     @classmethod
     def _stored_shipments(
         cls, order: Order
     ) -> list[tuple[ShippingCarrierInterface, Any]]:
-        """Every registered carrier's shipment of the order, as stored, not
-        only the one its provider names now: a voucher binds the order whoever
-        the provider is."""
+        """:meth:`_loaded_shipments`, each read again as stored now."""
         return [
             (adapter, type(shipment)._default_manager.get(pk=shipment.pk))
-            for adapter in registered_providers()
-            if (shipment := adapter.shipment_for_order(order)) is not None
+            for adapter, shipment in cls._loaded_shipments(order)
         ]
 
     @classmethod
@@ -374,20 +384,29 @@ class ShippingService:
         )
 
     @classmethod
-    def live_voucher(cls, order: Order) -> LiveVoucher | None:
-        """The voucher behind :meth:`has_live_voucher`, with its carrier and
-        shipment; an issued one before a request for another."""
+    def live_vouchers(cls, order: Order) -> list[LiveVoucher]:
+        """The vouchers behind :meth:`has_live_voucher`, each with its carrier
+        and shipment; the issued ones before the requests for another."""
         found = [
             LiveVoucher(adapter.code, shipment, voucher)
             for adapter, shipment in cls._stored_shipments(order)
             if adapter.has_live_voucher(shipment)
             and (voucher := adapter.voucher(shipment)) is not None
         ]
-        return min(
+        return sorted(
             found,
             key=lambda each: each.voucher.state is not VoucherState.ISSUED,
-            default=None,
         )
+
+    @classmethod
+    def awaits_voucher(cls, order: Order) -> bool:
+        """Whether the order's carrier is still to be asked for its voucher
+        (:meth:`ShippingCarrierInterface.awaits_voucher`)."""
+        stored = cls._stored_shipment(order)
+        if stored is None:
+            return False
+        adapter, shipment = stored
+        return adapter.awaits_voucher(shipment)
 
     @classmethod
     def is_canceled_number(
@@ -397,19 +416,54 @@ class ShippingService:
         it) is of a voucher of the order that was canceled: no parcel travels
         under it. Not one that is live now, which a carrier may issue again or
         staff adopt after a cancel, nor the same number of another courier."""
+        return cls._is_canceled_among(
+            cls._stored_shipments(order), number, courier
+        )
+
+    @classmethod
+    def canceled_number_q(cls) -> Q:
+        """:meth:`is_canceled_number` of the number and the courier an order
+        holds, as a ``Q`` on ``Order`` (every carrier's
+        :meth:`ShippingCarrierInterface.canceled_number_q` OR-ed)."""
+
+        def rule_of(adapter: ShippingCarrierInterface) -> Q | None:
+            rule = adapter.canceled_number_q()
+            if rule is None:
+                return None
+            return rule & cls._names_carrier_q(adapter)
+
+        return cls._any_carrier(rule_of)
+
+    @classmethod
+    def was_loaded_with_a_canceled_number(cls, order: Order) -> bool:
+        """:meth:`is_canceled_number` of the number *order* holds, by the
+        shipments it was loaded with: for an answer that shows them too."""
+        return cls._is_canceled_among(
+            cls._loaded_shipments(order),
+            order.tracking_number,
+            order.shipping_carrier,
+        )
+
+    @classmethod
+    def _is_canceled_among(
+        cls,
+        shipments: list[tuple[ShippingCarrierInterface, Any]],
+        number: str,
+        courier: str,
+    ) -> bool:
         return any(
             number in adapter.canceled_numbers(shipment)
-            and cls._names_carrier(courier, adapter)
+            and cls.names_carrier(courier, adapter)
             and not (
                 adapter.has_live_voucher(shipment)
                 and (voucher := adapter.voucher(shipment)) is not None
                 and voucher.number == number
             )
-            for adapter, shipment in cls._stored_shipments(order)
+            for adapter, shipment in shipments
         )
 
     @staticmethod
-    def _names_carrier(courier: str, adapter: ShippingCarrierInterface) -> bool:
+    def names_carrier(courier: str, adapter: ShippingCarrierInterface) -> bool:
         """Whether *courier* is *adapter*'s: its code, as it records itself,
         or the name the store shows for it, as staff and AI apps write it."""
         name = courier.strip().casefold()
@@ -419,6 +473,18 @@ class ShippingService:
                 code=adapter.code
             ).values_list("name", flat=True)
         }
+
+    @staticmethod
+    def _names_carrier_q(adapter: ShippingCarrierInterface) -> Q:
+        """:meth:`names_carrier` of ``Order.shipping_carrier``, as a ``Q`` on
+        ``Order``."""
+        return Q(shipping_carrier__iexact=adapter.code) | Q(
+            Exists(
+                ShippingProvider.objects.filter(
+                    code=adapter.code, name__iexact=OuterRef("shipping_carrier")
+                )
+            )
+        )
 
     @classmethod
     def shipment_has_live_voucher(cls, shipment: Any) -> bool:

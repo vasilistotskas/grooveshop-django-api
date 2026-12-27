@@ -26,7 +26,7 @@ Exception Hierarchy:
     ├── OrderCartChangedError
     ├── OrderNotFoundError
     ├── InvalidStatusTransitionError
-    ├── CanceledVoucherNumberError
+    ├── TrackingRefusedError
     ├── OrderCancellationError
     │   └── OrderNotCancelableError
     │   └── ParcelWithCourierError
@@ -48,6 +48,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.translation import gettext as _
 
 from order.enum.payment_start import PaymentRefusal
+lazy from order.edit_rules import TrackingRefusal
 
 
 class OrderServiceError(Exception):
@@ -597,15 +598,13 @@ class InvalidStatusTransitionError(OrderServiceError):
         )
 
 
-class CanceledVoucherNumberError(OrderServiceError):
-    """The tracking number given for an order is of a voucher of its own that
-    was canceled: no parcel travels under it."""
+class TrackingRefusedError(OrderServiceError):
+    """The tracking number given for an order is not written on it, for the
+    reason *refusal* names (``order.edit_rules.tracking_refusal``)."""
 
-    def __init__(self, tracking_number: str):
-        self.tracking_number = tracking_number
-        super().__init__(
-            f"Tracking number {tracking_number} is of a canceled voucher"
-        )
+    def __init__(self, refusal: TrackingRefusal):
+        self.refusal = refusal
+        super().__init__(f"{refusal.code}: {refusal.message}")
 
 
 class OrderCancellationError(OrderServiceError):

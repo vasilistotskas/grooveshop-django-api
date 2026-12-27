@@ -443,7 +443,7 @@ class ProductAdmin(
         return kwargs
 
     def get_form(self, request, obj=None, change=False, **kwargs):
-        form = super().get_form(request, obj, **kwargs)
+        form = super().get_form(request, obj, change=change, **kwargs)
         form.base_fields["weight"].widget = MeasurementWidget(
             unit_choices=WeightUnits.CHOICES
         )

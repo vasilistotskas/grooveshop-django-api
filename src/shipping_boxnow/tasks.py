@@ -32,7 +32,9 @@ from shipping import alerts as shipping_alerts
 from shipping.exceptions import (
     ShipmentAwaitingPaymentError,
     ShipmentNotNeededError,
+    VoucherNotRequestedError,
 )
+from shipping.voucher_requests import remedy_with_a_button
 from shipping_boxnow import catalogue as boxnow_catalogue
 from shipping_boxnow import client as boxnow_client
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
@@ -159,6 +161,21 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             extra={"order_id": order_id},
         )
         return {"status": "not_needed", "order_id": order_id}
+    except VoucherNotRequestedError as exc:
+        # Not a failure: staff sent the order another way while the request
+        # waited. No retry and no alert, only a note on the order; and none
+        # of a request BoxNow may have taken, whose parcel can still come.
+        logger.warning(
+            "BoxNow shipment not created for order %s: %s",
+            order_id,
+            exc,
+            extra={"order_id": order_id},
+        )
+        if not exc.asked_before:
+            shipping_alerts.note_voucher_not_requested(
+                order_id, carrier="BoxNow", why=exc.why
+            )
+        return {"status": "not_requested", "order_id": order_id}
     except BoxNowConfigError as exc:
         # The tenant has no BoxNow credentials. BoxNowConfigError is a
         # SIBLING of BoxNowAPIError, not a subclass, so it matched
@@ -183,9 +200,13 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
                 _("BoxNow credentials missing for this store: {error}"),
                 error=exc,
             ),
-            remedy=_(
-                "Add the store's BoxNow credentials, then press “Create "
-                "BoxNow parcel now” on the order's BoxNow shipment."
+            remedy=remedy_with_a_button(
+                order_id,
+                _(
+                    "Add the store's BoxNow credentials, then press “Create "
+                    "BoxNow parcel now” on the order's BoxNow shipment."
+                ),
+                anyway=_("Add the store's BoxNow credentials."),
             ),
         )
         return {
@@ -207,10 +228,18 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
-            remedy=_(
-                "Check with BOX NOW for the parcel, cancel it there, then "
-                "press “Release the order's delivery lock” on the BoxNow "
-                "shipment and “Create BoxNow parcel now”."
+            remedy=remedy_with_a_button(
+                order_id,
+                _(
+                    "Check with BOX NOW for the parcel, cancel it there, then "
+                    "press “Release the order's delivery lock” on the BoxNow "
+                    "shipment and “Create BoxNow parcel now”."
+                ),
+                anyway=_(
+                    "Check with BOX NOW for the parcel, cancel it there, then "
+                    "press “Release the order's delivery lock” on the BoxNow "
+                    "shipment."
+                ),
             ),
         )
         BoxNowUncertainCreation.record_staff_alerted(order_id)
@@ -271,10 +300,13 @@ def create_boxnow_shipment_for_order(self, order_id: int) -> dict[str, Any]:
             order_id=order_id,
             carrier="BoxNow",
             error=str(exc),
-            remedy=_(
-                "Fix the locker on the BoxNow shipment or the contact "
-                "details on the order, then press “Create BoxNow parcel "
-                "now” on that shipment."
+            remedy=remedy_with_a_button(
+                order_id,
+                _(
+                    "Fix the locker on the BoxNow shipment or the contact "
+                    "details on the order, then press “Create BoxNow parcel "
+                    "now” on that shipment."
+                ),
             ),
         )
         # What the sweep reads before alerting about the same failure.

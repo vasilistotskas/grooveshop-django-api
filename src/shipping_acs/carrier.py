@@ -8,7 +8,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any, ClassVar
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Exists, Func, JSONField, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
@@ -54,7 +54,7 @@ from shipping_acs.services.stations import AcsStations
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
 from shipping_acs.tasks import vouchers as voucher_tasks
 from tenant import celery as tenant_celery
-lazy from shipping_acs.admin.shipment import AcsShipmentOrderInline
+lazy from shipping_acs.admin.inlines import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ class AcsCarrier(ShippingCarrierInterface):
         return AcsVoucherRepairs.can_cancel_voucher(shipment)
 
     def has_label(self, shipment: Any) -> bool:
-        return bool(shipment.voucher_no)
+        return shipment.standing_number is not None
 
     def fetch_label_bytes(
         self, shipment: Any, *, by_store_staff: bool
@@ -235,6 +235,12 @@ class AcsCarrier(ShippingCarrierInterface):
             return Voucher(VoucherState.CANCELED, shipment.voucher_no)
         return None
 
+    def awaits_voucher(self, shipment: Any) -> bool:
+        return (
+            shipment.shipment_state == AcsShipmentState.PENDING_CREATION
+            and self.voucher(shipment) is None
+        )
+
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         numbers = set((shipment.metadata or {}).get("previous_vouchers", []))
         if (
@@ -243,6 +249,20 @@ class AcsCarrier(ShippingCarrierInterface):
         ):
             numbers.add(shipment.voucher_no)
         return frozenset(numbers)
+
+    def canceled_number_q(self) -> Q:
+        number = OuterRef("tracking_number")
+        canceled = Q(shipment_state=AcsShipmentState.CANCELED)
+        shipments = AcsShipment.objects.filter(
+            (Q(voucher_no=number) & canceled)
+            | Q(
+                metadata__previous_vouchers__contains=Func(
+                    number, function="to_jsonb", output_field=JSONField()
+                )
+            ),
+            order=OuterRef("pk"),
+        )
+        return Q(Exists(shipments.exclude(Q(voucher_no=number) & ~canceled)))
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The station's address, only from the catalogue row of the exact

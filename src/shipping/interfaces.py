@@ -408,6 +408,14 @@ class ShippingCarrierInterface(ABC):
             voucher is not None and voucher.state is not VoucherState.CANCELED
         )
 
+    def awaits_voucher(self, shipment: Any) -> bool:
+        """Whether the voucher or parcel of *shipment* is still to be
+        requested: none came yet, none was canceled, and no request is out.
+        Read from the shipment row only, no carrier call.
+
+        Default: never, for a carrier that issues no vouchers."""
+        return False
+
     def canceled_numbers(self, shipment: Any) -> frozenset[str]:
         """The numbers of the vouchers or parcels of *shipment* that were
         canceled, the ones a new request replaced among them. The order can
@@ -416,6 +424,14 @@ class ShippingCarrierInterface(ABC):
 
         Default: none, for a carrier that issues no vouchers."""
         return frozenset()
+
+    def canceled_number_q(self) -> Q | None:
+        """Orders whose number (``Order.tracking_number``) is one of the
+        :meth:`canceled_numbers` of their shipment with this carrier and not
+        of its voucher that is live now, as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
 
     def pickup_point_address(self, shipment: Any) -> PostalAddress | None:
         """The address of the pickup point (a locker, a station) the parcel

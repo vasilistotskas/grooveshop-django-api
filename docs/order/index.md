@@ -39,6 +39,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 7.4, movement | [`fiscal-movement-receipts.md`](fiscal-movement-receipts.md) | a courier or locker sale's receipt: issued when the carrier holds the parcel, its movement block, an unanswered send, an order canceled before the pickup (canceled in myDATA, credited, or held for staff) |
 | 7.4, parcels back | [`fiscal-return-receipts.md`](fiscal-return-receipts.md) | a receipt's parcel that comes back undelivered: the return receipt (10.2), which returns owe one, closing the movement in myDATA |
 | 7.4, VAT split | [`fiscal-credit-vat-split.md`](fiscal-credit-vat-split.md) | how a credit document is split over VAT rates (`CreditAllocation`), decided and undecided claims |
+| 7.4, kept goods | [`kept-goods.md`](kept-goods.md) | an order that closed unpaid while its customer kept the goods and paid: the new receipt, the turnover, the order's way back, the table of cases and the law's words |
 | 7.5 | [`withdrawal.md`](withdrawal.md) | the EU withdrawal function: who may withdraw, until when, which units, the statement's API, emails and admin |
 | 8 | [`invariants.md`](invariants.md) | anything: the rules that must not be undone, each with where it is explained |
 | 9 | [`playbook.md`](playbook.md) | step lists: a new order email, a new status, a new API field, after a manual fix in production, a wrong email subject |

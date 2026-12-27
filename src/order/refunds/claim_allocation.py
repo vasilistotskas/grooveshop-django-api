@@ -16,6 +16,7 @@ from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.credit_allocation import pieces as credit_pieces
 from order.accounting.credit_allocation import records as credit_records
 from order.accounting.credit_allocation import room as credit_room
+from order.closed_unpaid import had_closed_unpaid
 from order.exceptions import (
     PaymentError,
 )
@@ -73,12 +74,16 @@ class RefundClaimAllocation:
             return
         # Points are a discount, not money returned: their share owes no
         # credit document and takes no room on the receipt. A gift card is
-        # payment the receipt holds.
+        # payment the receipt holds, until the order closes unpaid: the close
+        # credits the whole receipt.
         stored = StoredValues.stored_value(order)
+        closed = had_closed_unpaid(order)
         owed = [
-            StoredValues.split_stored_value(stored, a.amount.amount)[0]
-            if a.kind == RefundAttemptKind.STORED_VALUE
-            else a.amount.amount
+            a.amount.amount
+            if a.kind == RefundAttemptKind.PROVIDER
+            else Decimal(0)
+            if closed
+            else StoredValues.split_stored_value(stored, a.amount.amount)[0]
             for a in attempts
         ]
         # A duplicate payment is paid back first, and giving it back is not

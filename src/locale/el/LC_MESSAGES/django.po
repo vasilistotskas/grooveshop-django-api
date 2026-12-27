@@ -91,6 +91,10 @@ msgid "%(balance)d points"
 msgstr "%(balance)d πόντοι"
 
 #, python-format
+msgid "%(carrier)s delivered parcel %(number)s. If the customer kept it, do not mark the order as returned: that takes the sale back."
+msgstr "Η %(carrier)s παρέδωσε το δέμα %(number)s. Αν ο πελάτης το κράτησε, μην σημειώσετε την παραγγελία ως επιστραμμένη: έτσι αναιρείται η πώληση."
+
+#, python-format
 msgid "%(carrier)s: shipment creation failed"
 msgstr "%(carrier)s: αποτυχία δημιουργίας αποστολής"
 
@@ -1299,8 +1303,8 @@ msgid "A confirmed %(provider)s payment arrived and no order of the store carrie
 msgstr "Έφτασε επιβεβαιωμένη πληρωμή %(provider)s και καμία παραγγελία του καταστήματος δεν την περιλαμβάνει. Ο πελάτης έχει χρεωθεί και τίποτα δεν θα αποσταλεί."
 
 #, python-format
-msgid "A confirmed %(provider)s payment arrived for order #%(order_id)s, which was already canceled. Nothing will ship."
-msgstr "Επιβεβαιωμένη πληρωμή %(provider)s έφτασε για την παραγγελία #%(order_id)s, που είχε ήδη ακυρωθεί. Τίποτα δεν θα αποσταλεί."
+msgid "A confirmed %(provider)s payment arrived for order #%(order_id)s, which had already closed. The order stays closed and nothing more ships for it."
+msgstr "Έφτασε επιβεβαιωμένη πληρωμή %(provider)s για την παραγγελία #%(order_id)s, που είχε ήδη κλείσει. Η παραγγελία μένει κλειστή και δεν αποστέλλεται τίποτα άλλο."
 
 msgid "A content page with this slug already exists."
 msgstr "Υπάρχει ήδη σελίδα περιεχομένου με αυτό το slug."
@@ -1319,6 +1323,9 @@ msgstr "Ένα κουπόνι που δείχνει δεν ισχύει πια"
 
 msgid "A coupon promotion needs an active code before it is switched on."
 msgstr "Μια προσφορά με κουπόνι χρειάζεται ενεργό κωδικό πριν ενεργοποιηθεί."
+
+msgid "A courier collected this money, so the customer may have kept the goods. If the goods came back to you, refund the money from the order's page. If the customer kept them, do not refund it: they paid for what they have. The order's history says what to do then."
+msgstr "Αυτά τα χρήματα τα εισέπραξε courier, οπότε ο πελάτης μπορεί να κράτησε τα προϊόντα. Αν τα προϊόντα γύρισαν σε εσάς, επιστρέψτε τα χρήματα από τη σελίδα της παραγγελίας. Αν τα κράτησε ο πελάτης, μην τα επιστρέψετε: πλήρωσε για όσα έχει. Το ιστορικό της παραγγελίας λέει τι κάνετε τότε."
 
 msgid "A credit document with no return date reverses something this report never counted, such as an order that never left the store. Orders with a business invoice are not listed: your store issues those outside the platform."
 msgstr "Ένα πιστωτικό παραστατικό χωρίς ημερομηνία επιστροφής αναιρεί κάτι που αυτή η αναφορά δεν μέτρησε ποτέ, όπως μια παραγγελία που δεν έφυγε ποτέ από το κατάστημα. Οι παραγγελίες με τιμολόγιο δεν εμφανίζονται: το κατάστημά σας τα εκδίδει εκτός της πλατφόρμας."
@@ -4199,14 +4206,11 @@ msgstr "Ακυρώθηκε"
 msgid "Canceled in myDATA"
 msgstr "Ακυρώθηκε στο myDATA"
 
-msgid "Canceled orders to refund"
-msgstr "Ακυρωμένες παραγγελίες προς επιστροφή χρημάτων"
+msgid "Canceled or returned, and still holding the customer's money"
+msgstr "Ακυρώθηκαν ή επιστράφηκαν και κρατούν ακόμη χρήματα του πελάτη"
 
 msgid "Cancelled"
 msgstr "Ακυρώθηκε"
-
-msgid "Cancelled but still paid"
-msgstr "Ακυρωμένες αλλά πληρωμένες"
 
 msgid "Cancelled parcel reset — creating a new one."
 msgstr "Το ακυρωμένο δέμα επαναφέρθηκε — δημιουργείται νέο."
@@ -4983,8 +4987,14 @@ msgstr "Μοιάζει με «%(near)s». Είναι το ίδιο;"
 msgid "Closed"
 msgstr "Κλειστή"
 
+msgid "Closed but still paid"
+msgstr "Κλειστές αλλά πληρωμένες"
+
 msgid "Closed by"
 msgstr "Έκλεισε από"
+
+msgid "Closed orders to refund"
+msgstr "Κλειστές παραγγελίες προς επιστροφή χρημάτων"
 
 msgid "Closed unpaid at"
 msgstr "Έκλεισε απλήρωτη στις"
@@ -14460,9 +14470,6 @@ msgstr "Επιπλέον ποσό που πληρώθηκε"
 msgid "Paid until"
 msgstr "Πληρωμένο έως"
 
-msgid "Paid, then canceled: the customer is owed money"
-msgstr "Πληρώθηκαν και ακυρώθηκαν: ο πελάτης δικαιούται επιστροφή"
-
 msgid "Parcel"
 msgstr "Δέμα"
 
@@ -14793,12 +14800,12 @@ msgstr "Πάροχος πληρωμών"
 msgid "Payment rails"
 msgstr "Κανάλια πληρωμών"
 
-msgid "Payment received for a canceled order"
-msgstr "Πληρωμή για ακυρωμένη παραγγελία"
+msgid "Payment received for a closed order"
+msgstr "Πληρωμή για παραγγελία που έχει κλείσει"
 
 #, python-format
-msgid "Payment received for canceled order #%(order_id)s"
-msgstr "Πληρωμή για ακυρωμένη παραγγελία #%(order_id)s"
+msgid "Payment received for closed order #%(order_id)s"
+msgstr "Πληρωμή για την κλειστή παραγγελία #%(order_id)s"
 
 msgid "Payment reference"
 msgstr "Αναφορά πληρωμής"
@@ -16651,10 +16658,6 @@ msgstr "Αναφορά επιστροφής"
 msgid "Refund reversal"
 msgstr "Αντιστροφή επιστροφής"
 
-#, python-format
-msgid "Refund the customer in the %(provider)s dashboard; the provider's refund webhook records it on the order."
-msgstr "Επιστρέψτε τα χρήματα στον πελάτη από τον πίνακα του %(provider)s· το webhook επιστροφής του παρόχου την καταγράφει στην παραγγελία."
-
 msgid "Refund the excess from the order page. The alert clears once the refunds bring the total back to what the order is for."
 msgstr "Επιστρέψτε το επιπλέον ποσό από τη σελίδα της παραγγελίας. Η ειδοποίηση σβήνει όταν οι επιστροφές φέρουν το σύνολο πίσω στην αξία της παραγγελίας."
 
@@ -17795,8 +17798,8 @@ msgstr "Αναζήτηση με email, όνομα χρήστη ή όνομα."
 msgid "Search by email, username, name, phone, city, address, or bio."
 msgstr "Αναζήτηση με email, όνομα χρήστη, όνομα, τηλέφωνο, πόλη, διεύθυνση ή βιογραφικό."
 
-msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, or BoxNow voucher / locker ID."
-msgstr "Αναζήτηση με ID παραγγελίας, UUID, email/όνομα/τηλέφωνο πελάτη, πόλη, αριθμό παρακολούθησης (tracking), ID πληρωμής ή voucher / locker ID της BoxNow."
+msgid "Search by order ID, UUID, customer email/name/phone, city, tracking number, payment ID, ACS or BoxNow voucher, or locker ID."
+msgstr "Αναζήτηση με ID παραγγελίας, UUID, email/όνομα/τηλέφωνο πελάτη, πόλη, αριθμό παρακολούθησης (tracking), ID πληρωμής ή voucher ACS ή BoxNow, ή ID locker."
 
 msgid "Search by text, key or page, in any language"
 msgstr "Αναζήτηση με κείμενο, κλειδί ή σελίδα, σε οποιαδήποτε γλώσσα"
@@ -19541,6 +19544,9 @@ msgstr "Προτάσεις στο παράθυρο του καλαθιού"
 msgid "Summary"
 msgstr "Σύνοψη"
 
+msgid "Summary changed at"
+msgstr "Αλλαγή σύνοψης στις"
+
 msgid "Super Users"
 msgstr "Υπερχρήστες"
 
@@ -19837,8 +19843,8 @@ msgstr "Ενημερώνει το προσωπικό του καταστήματ
 msgid "Tells the store's staff that a page publish scheduled for a time could not go live, with the pages and the reasons."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια δημοσίευση σελίδων που είχε προγραμματιστεί για κάποια ώρα δεν μπόρεσε να γίνει, με τις σελίδες και τους λόγους."
 
-msgid "Tells the store's staff that a payment arrived for an order that was already canceled, so the customer must be refunded."
-msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έφτασε πληρωμή για παραγγελία που είχε ήδη ακυρωθεί, οπότε ο πελάτης πρέπει να πάρει πίσω τα χρήματά του."
+msgid "Tells the store's staff that a payment arrived for an order that had already closed: it goes back to the customer, unless a courier collected it and the customer kept the goods."
+msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι έφτασε πληρωμή για παραγγελία που είχε ήδη κλείσει: επιστρέφεται στον πελάτη, εκτός αν την εισέπραξε courier και ο πελάτης κράτησε τα προϊόντα."
 
 msgid "Tells the store's staff that a payment was disputed."
 msgstr "Ενημερώνει το προσωπικό του καταστήματος ότι μια πληρωμή αμφισβητήθηκε."
@@ -20468,6 +20474,9 @@ msgstr "Οι γραμμές του καλαθιού στις τιμές που �
 msgid "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 msgstr "Οι γραμμές του καλαθιού που τιμολόγησε η προσφορά τιμής, από την ίδια ανάγνωση με το itemsSubtotal και το cartDigest: ό,τι καλύπτει το digest από την καθεμία (προϊόν, ποσότητα, τιμή μονάδας, χρήματα προωθήσεων), με το όνομα και την εικόνα του προϊόντος."
 
+msgid "The cash of this voucher is already recorded on another order."
+msgstr "Η αντικαταβολή αυτού του voucher είναι ήδη καταγεγραμμένη σε άλλη παραγγελία."
+
 msgid "The category a listing page is about, which scopes the effective_price stats of sidebarFacets to its subtree. Unlike categories, it is not a filter of the results."
 msgstr "Η κατηγορία στην οποία αναφέρεται μια σελίδα καταλόγου· περιορίζει τα στατιστικά effective_price του sidebarFacets στις υποκατηγορίες της. Σε αντίθεση με το categories, δεν φιλτράρει τα αποτελέσματα."
 
@@ -20578,6 +20587,10 @@ msgstr "Το κουπόνι που έδωσε την εγγραφή· null γι�
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "Δεν είναι δυνατή η επικοινωνία με τον courier αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
 
+#, python-brace-format
+msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
+msgstr "Η μεταφορική έχει το voucher {number} για αυτή την παραγγελία. Γράψτε τον αριθμό του, ή τον αριθμό του δέματος που στέλνετε στη θέση του."
+
 msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 msgstr "Ζητήθηκε voucher από τη μεταφορική και δεν έχει απαντήσει ακόμη, οπότε δεν γράφεται άλλος αριθμός παρακολούθησης. Δοκιμάστε ξανά σε λίγα λεπτά: ο αριθμός του voucher μπαίνει στην παραγγελία μόλις έρθει."
 
@@ -20622,6 +20635,9 @@ msgstr "Ο πελάτης δεν λαμβάνει email για την αποστ
 
 msgid "The customer is not told of this step."
 msgstr "Ο πελάτης δεν ενημερώνεται για αυτό το βήμα."
+
+msgid "The customer is owed this money: refund it from the order's page. The order's history says more."
+msgstr "Τα χρήματα αυτά οφείλονται στον πελάτη: επιστρέψτε τα από τη σελίδα της παραγγελίας. Το ιστορικό της παραγγελίας λέει περισσότερα."
 
 msgid "The customer kept the product"
 msgstr "Ο πελάτης κράτησε το προϊόν"
@@ -25188,6 +25204,9 @@ msgstr "Πότε θα ρωτηθεί ξανά η ACS για αυτή την απ
 msgid "When ACS was last asked about this shipment."
 msgstr "Πότε ρωτήθηκε τελευταία φορά η ACS για αυτή την αποστολή."
 
+msgid "When ACS's tracking summary last said something new of the parcel, with or without a new event."
+msgstr "Πότε η σύνοψη παρακολούθησης της ACS είπε τελευταία φορά κάτι νέο για το δέμα, με ή χωρίς νέο συμβάν."
+
 msgid "When YouTube last answered about the video."
 msgstr "Πότε απάντησε τελευταία φορά το YouTube για το βίντεο."
 
@@ -26679,8 +26698,8 @@ msgid "[{site}] Payment does not match order {order_id}"
 msgstr "[{site}] Η πληρωμή δεν ταιριάζει με την παραγγελία {order_id}"
 
 #, python-brace-format
-msgid "[{site}] Payment received for canceled order {order_id}"
-msgstr "[{site}] Πληρωμή για ακυρωμένη παραγγελία {order_id}"
+msgid "[{site}] Payment received for closed order {order_id}"
+msgstr "[{site}] Πληρωμή για την κλειστή παραγγελία {order_id}"
 
 #, python-brace-format
 msgid "[{site}] Payment {payment_id} has no order"
@@ -27148,6 +27167,30 @@ msgstr "έντυπο-υπαναχώρησης-δωροκάρτα-%(purchase_id)s
 
 msgid "without voucher"
 msgstr "χωρίς voucher"
+
+#, python-brace-format
+msgid "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+msgstr "Η {carrier} έφερε το δέμα {number} πίσω στο κατάστημα. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded and the order stays closed, so the amount is owed back: refund it from the order's page, as a goodwill amount. If the customer kept the goods, do not refund it: the sale was taken back when the order closed, and the new receipt it needs cannot be issued from here yet."
+msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, και η απόδειξη ήρθε αφού η παραγγελία είχε κλείσει απλήρωτη. Τα χρήματα καταγράφηκαν και η παραγγελία μένει κλειστή, οπότε το ποσό οφείλεται πίσω: επιστρέψτε το από τη σελίδα της παραγγελίας, στο «Ποσό καλής θελήσεως». Αν ο πελάτης κράτησε τα προϊόντα, μην το επιστρέψετε: η πώληση αναιρέθηκε όταν έκλεισε η παραγγελία, και η νέα απόδειξη που χρειάζεται δεν εκδίδεται ακόμη από εδώ."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, but the cash of that parcel is already recorded on order {other}. Nothing was recorded here and this order was not marked as paid: find out which of the two orders the parcel belongs to."
+msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, όμως η αντικαταβολή αυτού του δέματος είναι ήδη καταγεγραμμένη στην παραγγελία {other}. Εδώ δεν καταγράφηκε τίποτα και η παραγγελία δεν σημειώθηκε ως πληρωμένη: βρείτε σε ποια από τις δύο παραγγελίες ανήκει το δέμα."
+
+#, python-brace-format
+msgid "{carrier} collected {amount} with parcel {number}, so the order is paid. Parcel {followed}, which it follows now, must collect nothing: tell its courier if it was sent with cash on delivery."
+msgstr "Η {carrier} εισέπραξε {amount} με το δέμα {number}, οπότε η παραγγελία είναι πληρωμένη. Το δέμα {followed}, που ακολουθεί τώρα, δεν πρέπει να εισπράξει τίποτα: ενημερώστε τη μεταφορική του αν στάλθηκε με αντικαταβολή."
+
+#, python-brace-format
+msgid "{carrier} delivered parcel {number}. The order follows {followed} now, so its status did not change. If {followed} is still on its way, its courier may have to bring it back."
+msgstr "Η {carrier} παρέδωσε το δέμα {number}. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε. Αν το {followed} είναι ακόμη καθ' οδόν, ίσως πρέπει να το φέρει πίσω η μεταφορική του."
+
+#, python-brace-format
+msgid "{carrier} did not deliver parcel {number}, and the store does not have it back. The order follows {followed} now, so its status did not change."
+msgstr "Η {carrier} δεν παρέδωσε το δέμα {number}, και δεν έχει επιστρέψει στο κατάστημα. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε."
 
 #, python-brace-format
 msgid "{carrier} shipment creation failed: {error}. {remedy}"
@@ -28545,6 +28588,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Paid back before the statement"
 #~ msgstr "Επιστροφές πριν από τη δήλωση"
 
+#~ msgid "Paid, then canceled: the customer is owed money"
+#~ msgstr "Πληρώθηκαν και ακυρώθηκαν: ο πελάτης δικαιούται επιστροφή"
+
 #~ msgid "Pair with ``shippingProviderCode`` to filter pay ways by the carrier's compatibility rules for that kind."
 #~ msgstr "Συνδυάστε με το ``shippingProviderCode`` για να φιλτράρετε τις μεθόδους πληρωμής βάσει των κανόνων συμβατότητας του μεταφορέα για αυτόν τον τύπο."
 
@@ -28774,6 +28820,10 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Refund an order payment"
 #~ msgstr "Επιστροφή πληρωμής παραγγελίας"
+
+#, python-format
+#~ msgid "Refund the customer in the %(provider)s dashboard; the provider's refund webhook records it on the order."
+#~ msgstr "Επιστρέψτε τα χρήματα στον πελάτη από τον πίνακα του %(provider)s· το webhook επιστροφής του παρόχου την καταγράφει στην παραγγελία."
 
 #~ msgid "Refunded before"
 #~ msgstr "Είχαν ήδη επιστραφεί"

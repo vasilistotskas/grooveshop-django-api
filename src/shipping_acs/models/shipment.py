@@ -284,6 +284,15 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
     last_event_at = models.DateTimeField(
         _("Last event at"), null=True, blank=True
     )
+    summary_changed_at = models.DateTimeField(
+        _("Summary changed at"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When ACS's tracking summary last said something new of the "
+            "parcel, with or without a new event."
+        ),
+    )
     cancel_requested_at = models.DateTimeField(
         _("Cancel requested at"), null=True, blank=True
     )
@@ -387,6 +396,7 @@ class AcsShipment(UUIDModel, TimeStampMixinModel):
             "last_polled_at",
             "next_poll_at",
             "tracking_unknown_since",
+            "summary_changed_at",
             "voucher_request_retried_at",
             "updated_at",
             "stale_alert_sent",

@@ -24,6 +24,7 @@ from order.emails.ops import (
     PaymentMismatch,
     PaymentWithoutOrder,
 )
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.history import OrderHistory
 from order.models.order import (
@@ -34,6 +35,7 @@ from order.models.order import (
     UNBOOKED_PAYMENTS_KEY,
     Order,
 )
+from order.models.payment_transaction import PaymentTransaction
 from order.payments.payment_binding import own_purpose
 from order.payments.stripe_provider import StripePaymentProvider
 from order.signals import (
@@ -352,6 +354,12 @@ class PaymentReviewService:
                 order_id=order_id,
                 payment_id=payment_id,
                 payment_method=payment_method,
+                by_courier=PaymentTransaction.objects.filter(
+                    order=order_id,
+                    kind=PaymentTransactionKind.COD_COLLECTION,
+                    provider=payment_method,
+                    provider_reference=payment_id,
+                ).exists(),
             ),
         )
 

@@ -16,7 +16,9 @@ The question before a bulk change of orders (``order.admin.bulk_question``).
         {% for order, shown, gets in changes %}
             <input type="hidden" name="{{ checkbox }}" value="{{ order.pk }}">
             <input type="hidden" name="{{ confirmed }}" value="{{ shown }}">
-            {% if gets %}<input type="hidden" name="{{ named }}" value="{{ order.pk }}">{% endif %}
+        {% endfor %}
+        {% for each in told %}
+            <input type="hidden" name="{{ named }}" value="{{ each }}">
         {% endfor %}
 
         {% component "unfold/components/card.html" with title=title %}

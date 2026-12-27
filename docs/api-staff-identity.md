@@ -395,8 +395,14 @@ username) and the password never checked. Otherwise an attacker could lift the
 limits by overloading Redis. Customer sign-in behaves the same, because
 allauth's limiter keys are strict too.
 
-The way in during a Redis incident is the cluster, not the admin: run
-`manage.py` with `kubectl --context grooveshop exec` in a backend pod.
+The way in during a Redis incident is the cluster, not the admin. At a terminal in
+a `grooveshop-infrastructure` checkout, a `manage.py` command runs in a pod of its
+own (`grooveshop-infrastructure/docs/deploying.md`, "Running `manage.py`"):
+
+```bash
+uv run -q scripts/manage-pod.py production changepassword <email>
+```
+
 `manage.py changepassword <email>` sets a staff password (it runs in the public
 schema, where staff identities live, and needs no cache). `manage.py
 reset_staff_mfa <email>` also clears the account's attempt counters, so it needs

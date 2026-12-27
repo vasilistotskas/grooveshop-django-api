@@ -24,8 +24,7 @@ from order.payments.payment_poll import PaymentPollService
 from order.signals import order_status_changed
 from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
-from shipping_acs.services.order_status import AcsOrderStatus
-from shipping_boxnow.services.tracking import BoxNowTracking
+from shipping.parcel_reports import start_processing
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from user.factories.account import UserAccountFactory
 
@@ -153,19 +152,12 @@ def test_a_status_the_row_has_already_is_not_announced(stale, transitions):
     assert transitions == []
 
 
-@pytest.mark.parametrize(
-    "advance",
-    [
-        AcsOrderStatus._advance_pending_order_to_processing,
-        BoxNowTracking._advance_pending_order_to_processing,
-    ],
-)
-def test_a_voucher_moves_an_order_put_back_to_pending(transitions, advance):
+def test_a_voucher_moves_an_order_put_back_to_pending(transitions):
     other = OrderFactory(num_order_items=0, status=OrderStatus.SHIPPED)
     read_before = Order.objects.get(pk=other.pk)
     Order.objects.filter(pk=other.pk).update(status=OrderStatus.PENDING)
 
-    advance(read_before)
+    start_processing(read_before)
 
     assert transitions == [(OrderStatus.PENDING, OrderStatus.PROCESSING)]
 

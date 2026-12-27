@@ -12,6 +12,8 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
@@ -20,6 +22,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from b2b.factories import BusinessProfileFactory, CustomerGroupFactory
+from b2b.models import PriceListItem
 from cart.factories import CartFactory, CartItemFactory
 from cart.models import Cart
 from country.models import Country
@@ -81,6 +84,53 @@ class TestCartReadBinding:
         assert data["b2b_pricing"]["below_minimum"] is False
         line = data["items"][0]
         assert line["final_price"] == Decimal("90.00")
+
+    def test_a_whole_list_adds_each_product_at_the_groups_price(
+        self, b2b_tenant, enable_wholesale
+    ):
+        user, _group = _wholesale_buyer(discount="10.00")
+        cart, _held = _cart_with_line(user, "50.00")
+        product = ProductFactory(
+            price=Money(Decimal("100.00"), "EUR"),
+            discount_percent=Decimal(0),
+            vat=VatFactory(value=0),
+            stock=10,
+            active=True,
+        )
+
+        response = _client(user).put(
+            reverse("cart-item-list"),
+            {"items": [{"product": product.pk, "quantity": 2}]},
+            format="json",
+        )
+
+        assert response.status_code == status.HTTP_200_OK, response.json()
+        assert response.data["total_price"] == Decimal("180.00")
+        [line] = cart.items.all()
+        assert line.price_at_add == Money("90.00", "EUR")
+
+    def test_a_whole_list_reads_the_groups_prices_once(
+        self, b2b_tenant, enable_wholesale
+    ):
+        def price_reads(count: int) -> int:
+            user, _group = _wholesale_buyer()
+            products = ProductFactory.create_batch(count, stock=10, active=True)
+            with CaptureQueriesContext(connection) as captured:
+                response = _client(user).put(
+                    reverse("cart-item-list"),
+                    {
+                        "items": [
+                            {"product": product.pk, "quantity": 1}
+                            for product in products
+                        ]
+                    },
+                    format="json",
+                )
+            assert response.status_code == status.HTTP_200_OK, response.json()
+            table = f'FROM "{PriceListItem._meta.db_table}"'
+            return sum(table in query["sql"] for query in captured)
+
+        assert price_reads(5) == price_reads(1)
 
     def test_get_cart_stays_retail_for_pending_profile(
         self, b2b_tenant, enable_wholesale

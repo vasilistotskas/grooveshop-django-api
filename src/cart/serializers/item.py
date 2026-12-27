@@ -1,58 +1,43 @@
-from django.db.models import F
+from collections.abc import Mapping
+from typing import Any
+
 from django.utils.translation import gettext_lazy as _
 from djmoney.contrib.django_rest_framework import MoneyField
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from rest_framework.request import Request
 
-from cart.limits import require_new_line
-from cart.models import Cart, CartItem
-from cart.services import CartAttributionService
+from cart.limits import quantity_refusal, require_list
+from cart.lines import CartLines
+from cart.models import CartItem
+from core.utils.ids import MAX_ID
+from order.checkout.attribution import ClassifiedAttribution
 from order.checkout.attribution_service import OrderAttributionService
-from order.inventory.reservations import StockReservations
-from order.payments.unpaid_orders import ReplaceableOrders
 from order.serializers.order_create import OrderAttributionInputSerializer
-from product.models.product import Product
 from product.serializers.per_unit import PricePerUnitSerializer
 from product.serializers.product import ProductSerializer
 
 
-def _refuse_beyond_stock(
-    cart: Cart | None, product: Product, quantity: int
-) -> None:
-    """Refuse a line of *quantity* units the shopper cannot have.
+def first_touch(
+    request: Request, validated_data: Mapping[str, Any]
+) -> ClassifiedAttribution:
+    """Where the shopper of a write that may fill an empty cart came from."""
+    return OrderAttributionService.classify_for_store(
+        OrderAttributionService.input_from_request(
+            request, validated_data.get("attribution")
+        )
+    )
 
-    What the cart's own unpaid orders took is the cart's again, by the
-    checkout's rule (``ReplaceableOrders``): the next checkout replaces
-    them. What other carts hold is not
-    (``CheckoutValidator.validate_cart_for_checkout``). Both are read only
-    when the stock alone does not suffice. Best-effort UX
-    gate; the authoritative oversell guard is
-    ``StockReservations.reserve_stock``.
-    """
-    if quantity <= product.stock:
-        return
-    unreserved = StockReservations.get_available_stock(
-        product.pk, exclude_session_id=None if cart is None else str(cart.uuid)
-    )
-    # Never less than the stock, up to which nothing is refused here.
-    available = max(
-        product.stock,
-        unreserved + ReplaceableOrders(cart).units.get(product.pk, 0),
-    )
-    if quantity <= available:
-        return
-    raise serializers.ValidationError(
-        _(
-            "Not enough stock for '{product_name}'. Available: {product_stock}, Requested: {quantity}"
-        ).format(
-            product_name=product.safe_translation_getter(
-                "name", any_language=True
-            ),
-            product_stock=available,
-            quantity=quantity,
-        ),
-        code="insufficient_stock",
-    )
+
+# A comment, for a docstring becomes the API description of what extends it.
+# The bounds of a line's ``quantity`` (``cart.limits``): an add's are of the
+# units it adds, a change's of the line it changes.
+class CartItemWriteSerializer(serializers.ModelSerializer[CartItem]):
+    def validate_quantity(self, value: int) -> int:
+        held = self.instance.quantity if self.instance else 0
+        if refused := quantity_refusal(value, held=held):
+            raise serializers.ValidationError(refused)
+        return value
 
 
 class CartItemSerializer(serializers.ModelSerializer[CartItem]):
@@ -153,7 +138,7 @@ class CartItemSerializer(serializers.ModelSerializer[CartItem]):
         )
 
 
-class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
+class CartItemCreateSerializer(CartItemWriteSerializer):
     # The storefront's first-touch capture, the same shape and rules as
     # on order create. Read by ``CartAttributionService.capture`` only
     # when this add takes the cart from no lines to some. Absent means
@@ -163,98 +148,19 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
         required=False, write_only=True
     )
 
-    def validate_quantity(self, value: int) -> int:
-        if value <= 0:
-            raise serializers.ValidationError(
-                _("Quantity must be greater than zero."),
-                code="quantity_not_positive",
-            )
-        if value > 999:
-            raise serializers.ValidationError(
-                _("Quantity cannot exceed 999."), code="quantity_too_large"
-            )
-        return value
-
     def validate(self, attrs: dict) -> dict:
-        product = attrs.get("product")
-        # Kept in the validated data: the stock check, the write and the
-        # view's add-to-cart report all read this one number.
-        quantity = attrs.setdefault("quantity", 1)
-
-        if product:
-            if not product.is_purchasable:
-                raise serializers.ValidationError(
-                    _("Product '{product_name}' is not available.").format(
-                        product_name=product.safe_translation_getter(
-                            "name", any_language=True
-                        ),
-                    ),
-                    code="product_unavailable",
-                )
-
-            # Adding to an existing line stacks onto the current quantity
-            # (create() does an F()-increment), so validate the RESULTING
-            # total against stock — not just the incoming delta. Otherwise
-            # a cart already holding N units silently exceeds available
-            # stock and the shopper only finds out at checkout.
-            cart = self.context.get("cart")
-            existing_quantity = 0
-            if cart is not None:
-                existing_quantity = (
-                    CartItem.objects.filter(cart=cart, product=product)
-                    .values_list("quantity", flat=True)
-                    .first()
-                )
-                if existing_quantity is None:
-                    require_new_line(cart)
-                    existing_quantity = 0
-            _refuse_beyond_stock(cart, product, existing_quantity + quantity)
+        # Kept in the validated data: the write and the view's add-to-cart
+        # report both read this one number.
+        attrs.setdefault("quantity", 1)
         return attrs
 
     def create(self, validated_data: dict) -> CartItem:
-        cart = self.context.get("cart") or validated_data.get("cart")
-        product = validated_data.get("product")
-        quantity = validated_data["quantity"]
-
-        if not cart:
-            raise serializers.ValidationError(
-                _("Cart is not provided."), code="cart_missing"
-            )
-
-        CartAttributionService.capture(
-            cart,
-            OrderAttributionService.classify_for_store(
-                OrderAttributionService.input_from_request(
-                    self.context["request"], validated_data.get("attribution")
-                )
-            ),
+        return CartLines(self.context["cart"]).add(
+            validated_data["product"],
+            validated_data["quantity"],
+            touch=first_touch(self.context["request"], validated_data),
+            impression_id=validated_data.get("recommendation_impression_id"),
         )
-
-        # Atomic upsert: the previous filter().first()→create() was a
-        # check-then-act race — two concurrent add-to-cart calls for the same
-        # product both saw "no row" and both INSERTed, so the second 500'd on
-        # the (cart, product) unique constraint. get_or_create absorbs that
-        # collision and the F() increment adds the quantity race-free (G0091).
-        # The strip impression this add came from, if any. The latest
-        # add wins on an existing line: it is the action that carried it.
-        impression_id = validated_data.get("recommendation_impression_id")
-        item, created = CartItem.objects.get_or_create(
-            cart=cart,
-            product=product,
-            defaults={
-                "quantity": quantity,
-                "recommendation_impression_id": impression_id,
-            },
-        )
-        if not created:
-            stacked: dict = {"quantity": F("quantity") + quantity}
-            if impression_id is not None:
-                stacked["recommendation_impression_id"] = impression_id
-            CartItem.objects.filter(pk=item.pk).update(**stacked)
-            item.refresh_from_db(
-                fields=["quantity", "recommendation_impression_id"]
-            )
-        return item
 
     class Meta:
         model = CartItem
@@ -266,40 +172,58 @@ class CartItemCreateSerializer(serializers.ModelSerializer[CartItem]):
         )
 
 
-class CartItemUpdateSerializer(serializers.ModelSerializer[CartItem]):
-    def validate_quantity(self, value: int) -> int:
-        if value <= 0:
-            raise serializers.ValidationError(
-                _("Quantity must be greater than zero."),
-                code="quantity_not_positive",
-            )
-        if value > 999:
-            raise serializers.ValidationError(
-                _("Quantity cannot exceed 999."), code="quantity_too_large"
-            )
-        return value
-
-    def validate(self, attrs: dict) -> dict:
-        line = self.instance
-        # Keeping or lowering a quantity asks for no unit the line did not
-        # already have, so it is never refused for stock.
-        if line is not None and attrs.get("quantity", 0) > line.quantity:
-            _refuse_beyond_stock(line.cart, line.product, attrs["quantity"])
-        return attrs
-
+class CartItemUpdateSerializer(CartItemWriteSerializer):
     def update(self, instance: CartItem, validated_data: dict) -> CartItem:
-        quantity = validated_data.get("quantity", instance.quantity)
-        instance.quantity = quantity
-        # A quantity bump that came from a strip carries its impression
-        # the same way an add does; an update without one leaves the
-        # line's attribution as it was.
-        if validated_data.get("recommendation_impression_id") is not None:
-            instance.recommendation_impression_id = validated_data[
-                "recommendation_impression_id"
-            ]
-        instance.save()
-        return instance
+        return CartLines(self.context["cart"]).change(
+            instance,
+            validated_data.get("quantity", instance.quantity),
+            impression_id=validated_data.get("recommendation_impression_id"),
+        )
 
     class Meta:
         model = CartItem
         fields = ("quantity", "recommendation_impression_id")
+
+
+class BoundedListSerializer(serializers.ListSerializer):
+    """The lines of a whole new list, refused by its length before any of
+    them is read."""
+
+    def to_internal_value(self, data: Any) -> list[dict]:
+        if isinstance(data, list):
+            require_list(len(data))
+        return super().to_internal_value(data)
+
+
+class CartListLineSerializer(serializers.Serializer):
+    """One line of the list. What the store refuses of it is judged for the
+    whole list at once (``CartLines.replace``), so that one answer names every
+    refused line."""
+
+    product = serializers.IntegerField(
+        min_value=1,
+        max_value=MAX_ID,
+        help_text=_("The product's id. Each product is in the list once."),
+    )
+    quantity = serializers.IntegerField(
+        help_text=_("How many units of it the cart is to hold.")
+    )
+
+    class Meta:
+        list_serializer_class = BoundedListSerializer
+
+
+class CartListSerializer(serializers.Serializer):
+    """The whole list of a cart (``PUT /cart/item``)."""
+
+    items = CartListLineSerializer(
+        many=True,
+        help_text=_(
+            "Every product the cart is to hold: one it holds that is not here "
+            "is removed. An empty list empties the cart."
+        ),
+    )
+    # As on an add, read only when the list fills an empty cart.
+    attribution = OrderAttributionInputSerializer(
+        required=False, write_only=True
+    )

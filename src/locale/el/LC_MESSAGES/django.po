@@ -4360,9 +4360,6 @@ msgstr "Το καλάθι είναι άδειο"
 msgid "Cart is empty. Please add items before checkout."
 msgstr "Το καλάθι είναι άδειο. Παρακαλούμε προσθέστε είδη πριν από την ολοκλήρωση αγοράς."
 
-msgid "Cart is not provided."
-msgstr "Δεν έχει παρασχεθεί καλάθι."
-
 #, python-format
 msgid "Cart item %(id)s in cart %(cart)s: %(product)s × %(quantity)s"
 msgstr "Είδος καλαθιού %(id)s στο καλάθι %(cart)s: %(product)s × %(quantity)s"
@@ -7044,6 +7041,9 @@ msgstr "Κάθε μέθοδος πληρωμής που προσφέρεται �
 
 msgid "Every period the product's consumer price (VAT included, promotions that need nothing from the basket applied) was constant, oldest first. The period in force has no end date."
 msgstr "Κάθε περίοδος κατά την οποία η τιμή του προϊόντος για τον καταναλωτή (με ΦΠΑ, με εκπτώσεις που δεν απαιτούν τίποτα από το καλάθι) ήταν σταθερή, από την παλαιότερη. Η ισχύουσα περίοδος δεν έχει ημερομηνία λήξης."
+
+msgid "Every product the cart is to hold: one it holds that is not here is removed. An empty list empties the cart."
+msgstr "Όλα τα προϊόντα που θα έχει το καλάθι: όποιο έχει και δεν είναι εδώ αφαιρείται. Μια άδεια λίστα αδειάζει το καλάθι."
 
 msgid "Every reminder has a link for stopping them. If you shop without an account, you can also untick the box at the checkout."
 msgstr "Κάθε υπενθύμιση έχει σύνδεσμο για να τις σταματήσετε. Αν αγοράζετε χωρίς λογαριασμό, μπορείτε επίσης να αποεπιλέξετε το πλαίσιο στην ολοκλήρωση αγοράς."
@@ -9927,6 +9927,9 @@ msgstr "Πόσες συνεχόμενες φορές η διεύθυνση το�
 msgid "How many times the one request sent first also lost its answer. Each one doubles the wait before ACS is asked again."
 msgstr "Πόσες φορές χάθηκε η απάντηση και στο ένα αίτημα που στάλθηκε πρώτο. Κάθε φορά διπλασιάζεται η αναμονή πριν ελεγχθεί ξανά η ACS."
 
+msgid "How many units of it the cart is to hold."
+msgstr "Πόσα τεμάχιά του θα έχει το καλάθι."
+
 msgid "How many welcome points"
 msgstr "Πόσοι πόντοι καλωσορίσματος"
 
@@ -11737,6 +11740,9 @@ msgstr "Mailpit"
 
 msgid "Main Image"
 msgstr "Κύρια εικόνα"
+
+msgid "Make the list the cart's products, or change nothing. A product the cart holds that is not in the list is removed, one in both keeps its line (its id and the price it was added at) and gets the list's quantity, and an empty list empties the cart. Answers the cart, as ``GET /cart`` does. When any line is refused, no line is written and the 400 names every refused line: ``fields.items`` holds, under the line's place in the list (from ``0``), its ``product`` or its ``quantity`` with the code an add or a change of quantity has: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``, ``quantity_not_positive``, ``quantity_too_large``; and ``duplicate_product`` for a product that is in the list already. A list longer than a cart may be is refused with ``cart_line_limit`` (``limit`` says how many). It counts as one change of the cart. For guest users, include X-Cart-Id header to maintain cart session."
+msgstr "Κάνει τη λίστα τα προϊόντα του καλαθιού ή δεν αλλάζει τίποτα. Ένα προϊόν του καλαθιού που δεν είναι στη λίστα αφαιρείται, ένα που είναι και στα δύο κρατά τη γραμμή του (το id και την τιμή με την οποία προστέθηκε) και παίρνει την ποσότητα της λίστας, και μια άδεια λίστα αδειάζει το καλάθι. Απαντά με το καλάθι, όπως το ``GET /cart``. Αν έστω μία γραμμή δεν γίνει δεκτή, δεν γράφεται καμία γραμμή και το 400 ονομάζει κάθε γραμμή που δεν έγινε δεκτή: το ``fields.items`` έχει, κάτω από τη θέση της γραμμής στη λίστα (από το ``0``), το ``product`` ή το ``quantity`` της με τον κωδικό που έχει μια προσθήκη ή μια αλλαγή ποσότητας: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``, ``quantity_not_positive``, ``quantity_too_large``· και ``duplicate_product`` για προϊόν που υπάρχει ήδη στη λίστα. Λίστα μεγαλύτερη από όσο επιτρέπεται να είναι ένα καλάθι δεν γίνεται δεκτή, με ``cart_line_limit`` (το ``limit`` λέει πόσα). Μετρά ως μία αλλαγή του καλαθιού. Για επισκέπτες, συμπεριλάβετε την κεφαλίδα X-Cart-Id για διατήρηση της συνεδρίας καλαθιού."
 
 msgid "Make the topic active again, with a newsletter or marketing category, or choose another one. Then send the campaign or schedule it again."
 msgstr "Κάντε ξανά ενεργή τη θεματική, με κατηγορία newsletter ή marketing, ή διαλέξτε άλλη. Μετά στείλτε ή προγραμματίστε ξανά την καμπάνια."
@@ -15972,8 +15978,9 @@ msgstr "Μεταβολή ποσότητας"
 msgid "Quantity Delta"
 msgstr "Μεταβολή ποσότητας"
 
-msgid "Quantity cannot exceed 999."
-msgstr "Η ποσότητα δεν μπορεί να υπερβαίνει 999."
+#, python-format
+msgid "Quantity cannot exceed %(limit)s."
+msgstr "Η ποσότητα δεν μπορεί να υπερβαίνει τα %(limit)s."
 
 #, python-format
 msgid "Quantity decreased for %(count)d items."
@@ -18289,6 +18296,9 @@ msgstr "Ορίστε το ποσοστό ΦΠΑ (0.0% - 100.0%)"
 
 msgid "Set the dispatch point for courier receipts"
 msgstr "Ορίστε τον τόπο φόρτωσης για τις αποδείξεις courier"
+
+msgid "Set the whole list of the cart"
+msgstr "Ορισμός ολόκληρης της λίστας του καλαθιού"
 
 msgid "Set this address as the user's main address."
 msgstr "Ορισμός αυτής της διεύθυνσης ως κύριας διεύθυνσης του χρήστη."
@@ -21740,6 +21750,9 @@ msgstr "Το προϊόν είναι τώρα διαθέσιμο."
 msgid "The product is in no variant group. Write one in the variant_group column too."
 msgstr "Το προϊόν δεν είναι σε ομάδα παραλλαγών. Γράψτε μία και στη στήλη variant_group."
 
+msgid "The product is in the list more than once."
+msgstr "Το προϊόν υπάρχει στη λίστα πάνω από μία φορά."
+
 msgid "The product page's text, in HTML."
 msgstr "Το κείμενο της σελίδας του προϊόντος, σε HTML."
 
@@ -21790,6 +21803,9 @@ msgstr "Ο κωδικός του προϊόντος σε άλλο σύστημα
 
 msgid "The product's id in another system, used to match it when a catalogue file is imported. Leave empty if it has none."
 msgstr "Το αναγνωριστικό του προϊόντος σε άλλο σύστημα, που χρησιμοποιείται για την αντιστοίχισή του όταν εισάγεται αρχείο καταλόγου. Αφήστε το κενό αν δεν έχει."
+
+msgid "The product's id. Each product is in the list once."
+msgstr "Το id του προϊόντος. Κάθε προϊόν υπάρχει στη λίστα μία φορά."
 
 msgid "The product's name in the address of its page."
 msgstr "Το όνομα του προϊόντος στη διεύθυνση της σελίδας του."

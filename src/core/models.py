@@ -158,11 +158,10 @@ class SortableModel(models.Model):
     def save(
         self, *, update_fields: Iterable[str] | None = None, **kwargs: Any
     ) -> None:
-        """Save the row. A new one, or one given to another list, goes last in
-        its list. Only a new row that brings its own key can bring its place
-        too, as a seeded country does."""
+        """Save the row. A new one without a place, or one given to another
+        list, goes last in its list; a new one that brings a place keeps it."""
         if self._state.adding:
-            goes_last = self.pk is None or self.sort_order is None
+            goes_last = self.sort_order is None
         else:
             goes_last = (
                 update_fields is None

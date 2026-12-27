@@ -74,6 +74,11 @@ deploy "404 99 $SCHEMA"
 expect "a document the release does not have is no matter of time" 2 3 "$SCHEMA" \
   "Django's document does not exist, and it is required"
 
+for status in 403 429; do
+  deploy "$status 99 $CONTRACT"
+  expect "a $status refusal stops without retrying" 2 1 "$CONTRACT" "could not check (exit 2)"
+done
+
 deploy "404 99 $LEVELS"
 expect "a published contract needs its levels" 2 1 "$LEVELS" "could not check (exit 2)"
 

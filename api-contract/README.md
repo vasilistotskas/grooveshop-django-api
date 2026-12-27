@@ -91,8 +91,8 @@ with a personal token. A rate limit or unavailable API leaves the gate
 without a verdict and blocks the merge or deploy.
 
 The pauses between attempts are 5, 15, 30 and 60 seconds, shared across
-all files to fit the deploy gate's five-minute deadline. A 404 ends the
-attempts for that read. A gateway release without a contract is reported
+all files to fit the deploy gate's five-minute deadline. A 4xx ends the
+attempts for that read immediately. Only a 404 means the file is absent. A gateway release without a contract is reported
 as unchecked. The gate asks for its levels only after receiving the
 contract, and then requires them.
 

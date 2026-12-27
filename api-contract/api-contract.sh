@@ -104,7 +104,7 @@ NOT_CHECKED=3
 
 # fetch URL DESTINATION LABEL: every file that is not beside this script comes
 # through here, once a run. 0: it is at DESTINATION; MISSING: the server has
-# none (HTTP 404); 2: no answer after the last pause.
+# none (HTTP 404); 2: refused or no answer after the last pause.
 fetch() {
     url=$1 dest=$2 label=$3
     [ -s "$dest" ] && return 0
@@ -117,8 +117,11 @@ fetch() {
             [ -z "$token" ] || set -- "$@" --header "Authorization: Bearer $token" ;;
     esac
     until err=$(wget -q -T 30 -O "$dest.part" "$@" "$url" 2>&1) && [ -s "$dest.part" ]; do
-        case $err in *" 404 "*) return "$MISSING" ;; esac
-        pause=${FETCH_PAUSES%% *}
+        case $err in
+            *" 404 "*) return "$MISSING" ;;
+            *" 4"[0-9][0-9]" "*) pause="" ;;
+            *) pause=${FETCH_PAUSES%% *} ;;
+        esac
         [ -n "$pause" ] || {
             echo "   could not fetch $label: ${err:-an empty answer} ($url)" >&2
             return 2

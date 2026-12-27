@@ -425,7 +425,7 @@ def recent_orders() -> list[dict[str, Any]]:
 
 
 @dashboard_query(
-    "store:attention:v7",
+    "store:attention:v8",
     ttl=60,
     depends_on=(
         "order.Order",

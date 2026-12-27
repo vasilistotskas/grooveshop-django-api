@@ -95,10 +95,13 @@ def test_the_templates_no_link_can_name(design):
     found = catalogue(design)
 
     assert found.templates_without_address == {
+        "account",
+        "account-page",
         "blog-author",
         "blog-category",
         "blog-post",
         "blog-post-middle",
+        "cart",
         "content-page",
         "message",
         "not-found",

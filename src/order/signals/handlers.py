@@ -111,8 +111,11 @@ def handle_order_post_save(
         transaction.on_commit(send_created_signal)
         return
 
+    # A change this save did not write is told by the one that writes it.
+    written = Order.tracked_in(kwargs.get("update_fields"))
     status_changed = (
-        hasattr(instance, "_original_status")
+        "status" in written
+        and hasattr(instance, "_original_status")
         and instance._original_status != instance.status
     )
     if status_changed:
@@ -161,7 +164,8 @@ def handle_order_post_save(
         and (
             getattr(instance, "_tracking_recorded", False)
             or (
-                hasattr(instance, "_original_tracking_number")
+                not written.isdisjoint({"tracking_number", "shipping_carrier"})
+                and hasattr(instance, "_original_tracking_number")
                 and hasattr(instance, "_original_shipping_carrier")
                 and (
                     instance._original_tracking_number,
@@ -195,7 +199,8 @@ def handle_order_post_save(
     # when the event is sent, so one event covers a save that changed
     # several of them at once.
     payment_status_changed = (
-        hasattr(instance, "_original_payment_status")
+        "payment_status" in written
+        and hasattr(instance, "_original_payment_status")
         and instance._original_payment_status != instance.payment_status
     )
     # An order whose payment closed without a sale (a collect-on-delivery

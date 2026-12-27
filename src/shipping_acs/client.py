@@ -49,6 +49,11 @@ TRACKING_SUMMARY_ALIAS = "ACS_Trackingsummary"
 TRACKING_DETAILS_ALIAS = "ACS_TrackingDetails"
 TRACKING_ALIASES = (TRACKING_SUMMARY_ALIAS, TRACKING_DETAILS_ALIAS)
 
+# What ACS's web service says in its own envelope when it could not reach the
+# system behind it ("ACS:Error Creating Client Connection", to a station sync,
+# 27 December 2026). It passes, and it is no answer to what was asked.
+ACS_UNREACHABLE_BEHIND = "error creating client connection"
+
 # Every ACS call is a POST, so under the carriers' one retry rule
 # (``shipping.carrier_http.CARRIER_RETRY``) only a request that never
 # connected is sent again: no request was ever delivered, so no risk of
@@ -358,7 +363,14 @@ class AcsClient:
             error_message = payload.get("ACSExecutionErrorMessage") or (
                 "ACS reported an unspecified error."
             )
-            raise AcsAPIError(
+            # Not a refusal, and the manual does not say how far the call
+            # got: a read is repeated, a voucher request is not.
+            error = (
+                AcsOutcomeUnknownError
+                if ACS_UNREACHABLE_BEHIND in error_message.casefold()
+                else AcsAPIError
+            )
+            raise error(
                 alias=alias,
                 error_message=error_message,
                 http_status=response.status_code,

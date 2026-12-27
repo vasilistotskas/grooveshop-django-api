@@ -246,7 +246,11 @@ class CartViewSet(BaseModelViewSet):
     def get_serializer_context(self):
         context = super().get_serializer_context()
         context["cart"] = self.cart_service.cart
-        context["cart_service"] = self.cart_service
+        if self.action != "list":
+            # A list is staff's: the cart their browser names, among the rows,
+            # does not use up what the shopper is told once
+            # (``take_merge_warning``).
+            context["cart_service"] = self.cart_service
         return context
 
     def create(self, request, *args, **kwargs):

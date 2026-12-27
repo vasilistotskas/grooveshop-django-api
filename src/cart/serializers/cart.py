@@ -44,10 +44,12 @@ class CartWriteSerializer(serializers.ModelSerializer[Cart]):
 class CartSerializer(serializers.ModelSerializer[Cart]):
     merge_warning = serializers.SerializerMethodField(
         help_text=_(
-            "Said once, by the first answer with the cart after another cart "
-            "was added to it (at sign-in, or by a claim) and not all of its "
-            "products fit: the message to show the shopper, in the request's "
-            "language. Null in every other answer, the next one included."
+            "Said once, after another cart was added to this one (at sign-in, "
+            "or by a claim) and not all of its products fit, by the first "
+            "answer that shows the shopper the cart; a read with a cart token "
+            "does not count. The message to show the shopper, in the "
+            "request's language. Null in every other answer, the next one "
+            "included."
         ),
     )
     items = CartItemSerializer(many=True, read_only=True)

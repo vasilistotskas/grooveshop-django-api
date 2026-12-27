@@ -105,8 +105,6 @@ class EmailPreviewForm(forms.Form):
             # only: a real order carries a customer's name and address.
             del self.fields["order"]
             return
-        # values_list, not .only(): Order.__init__ reads deferred fields,
-        # and loading one builds another instance, which reads again.
         recent = Order.objects.order_by("-created_at").values_list(
             "pk", "first_name", "last_name"
         )[:RECENT_ORDERS]

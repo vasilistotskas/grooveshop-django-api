@@ -93,9 +93,16 @@ class Cart(TimeStampMixinModel, UUIDModel):
         with them, and one that never took the cart changes a line they have
         already counted.
         """
-        return bool(
+        return bool(self.lock_rows(self.pk))
+
+    @staticmethod
+    def lock_rows(*pks: int) -> list[int]:
+        """Lock the rows of these carts, always in one order. Returns those
+        that are there."""
+        return list(
             Cart.objects.select_for_update()
-            .filter(pk=self.pk)
+            .filter(pk__in=pks)
+            .order_by("pk")
             .values_list("pk", flat=True)
         )
 

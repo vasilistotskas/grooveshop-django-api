@@ -189,14 +189,6 @@ class Command(TenantCommandMixin, BaseCommand):
                     )
                 )
                 continue
-            # ``values_list``, never ``refresh_from_db(fields=["status"])``
-            # — the same trap ``OrderLifecycleService.maybe_advance_to_completed``
-            # documents. A partial refresh leaves the other columns
-            # DEFERRED, and ``Order.__init__`` reads them while it
-            # snapshots ``_original_status`` / ``_original_payment_status``
-            # / ``_original_tracking_number``, so each lazy load
-            # re-instantiates through the manager and recurses until the
-            # stack ends. Caught here by the tests below.
             after = (
                 AcsShipment.objects.filter(pk=shipment.pk)
                 .values_list("order__status", flat=True)

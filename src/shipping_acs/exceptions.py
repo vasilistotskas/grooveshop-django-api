@@ -12,7 +12,9 @@ ACS error semantics (per PDF):
   ACS answers 406 to overlapping calls from one account (bounded by
   ``shipping_acs.concurrency``), so Celery retries it. A *persistent*
   403/406 means a wrong AcsApiKey or a de-listed calling IP.
-* HTTP 5xx, a lost answer, a non-JSON 200       → outcome unknown
+* HTTP 5xx, a lost answer, a non-JSON 200, and a
+  business error that says ACS could not reach its
+  own system (``client.ACS_UNREACHABLE_BEHIND``)  → outcome unknown
   (:class:`AcsOutcomeUnknownError`): a read is retried, a voucher
   request is never sent again.
 * Other 4xx                                     → not ACS's documented
@@ -111,8 +113,9 @@ class AcsOutcomeUnknownError(AcsRetryableError):
     A read timeout, a connection dropped after the request was sent
     (urllib3's ``ProtocolError``, which ``requests`` re-raises as a plain
     ``ConnectionError``), any other transport failure not proven to have
-    happened before the connection was made, an HTTP 5xx, or a 200 whose
-    body is not JSON. The manual says the server answers 200, 403 or 406
+    happened before the connection was made, an HTTP 5xx, a 200 whose
+    body is not JSON, or one in which ACS says that its web service could not
+    reach the system behind it. The manual says the server answers 200, 403 or 406
     and says nothing of the rest (April 2026 edition, p. 1-2).
 
     Retrying a read is harmless, so this stays retryable. A write that is

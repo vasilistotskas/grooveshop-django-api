@@ -3,7 +3,6 @@ from django.contrib import admin
 from django.db import connection
 from django.db.models import Count
 from django.forms.models import BaseInlineFormSet
-from django.utils.datastructures import MultiValueDict
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext, pgettext_lazy
 from unfold.admin import TabularInline
@@ -99,9 +98,6 @@ class ShippingRateInlineFormSet(BaseInlineFormSet):
 
     def clean(self) -> None:
         super().clean()
-        data = self.data
-        assert isinstance(data, MultiValueDict)
-        has_regions = bool(data.getlist("covered_regions"))
         kinds = [
             form.cleaned_data["kind"]
             for form in self.forms
@@ -109,7 +105,9 @@ class ShippingRateInlineFormSet(BaseInlineFormSet):
             and not form.cleaned_data.get("DELETE")
             and form.cleaned_data.get("kind")
         ]
-        errors = rate_kind_errors(kinds, has_regions=has_regions)
+        errors = rate_kind_errors(
+            kinds, has_regions=bool(self.data.get("covered_regions"))
+        )
         if errors:
             raise forms.ValidationError(errors)
 

@@ -211,7 +211,10 @@ def test_a_sale_is_not_refused_for_a_clock_that_is_ahead(cup, order):
     StockManager.decrement_stock(cup.pk, 3, order.pk)
 
     sold_out = cup.price_spells.get(valid_to=None)
-    assert (sold_out.valid_from, sold_out.on_sale) == (ahead, False)
+    assert (sold_out.valid_from, sold_out.on_sale) == (
+        ahead + timedelta.resolution,
+        False,
+    )
 
 
 def test_a_hidden_product_that_sells_out_changes_nothing(cup, order):

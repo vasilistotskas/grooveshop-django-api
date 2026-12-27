@@ -116,19 +116,22 @@ products:
   reached (or freed). Marks are coalesced in the cache per tenant; one
   `reindex_offer_products_task` runs 15 seconds after the first, whatever the
   number of signals. Removed members are captured before the change, because
-  the change takes them out of the scope.
+  the change takes them out of the scope. A code that is published or withdrawn
+  marks its promotion too, for the price record alone: no document changes, so
+  only a product whose page shows another price is reindexed.
+- A category moved in the tree, or deleted, marks the products of its branch
+  when a promotion names or leaves out a category.
 - `reindex_offer_window_changes_task` (beat, every 5 minutes, fanned out per
   tenant by `fanout_reindex_offer_window_changes`) reindexes the products of
-  promotions whose `starts_at` / `ends_at` passed since the last run. The
+  promotions whose `starts_at` / `ends_at` passed since the last run (of a
+  promotion with a code, those whose page shows another price). The
   cursor is a `core.SweepCursor` row (`src/core/sweeps.py`, durable, unlike the
   cache, which fails open) and only moves after the reindex was dispatched; a
   store's very first run looks back one day.
 
 Flipping promotions off or on (the store's `PROMOTIONS_ENABLED` or the plan's
 `promotions_enabled`) queues the store's whole price sweep at once
-(`src/promotion/signals.py`), which reindexes every product it changes. Not
-signalled: the reverse side of the M2M (`product.promotions.add(...)`); the
-nightly `sync_meilisearch_indexes` repairs it.
+(`src/promotion/signals.py`), which reindexes every product it changes.
 
 Response is `ProductMeiliSearchResponse`: `queryId`, `relaxedQuery`, `limit`, `offset`, `estimatedTotalHits` and `results`, plus `facetDistribution` and `facetStats` when `facets` was requested.
 

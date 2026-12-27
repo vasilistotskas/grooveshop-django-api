@@ -10,6 +10,9 @@ order, each as ``manage.py`` would run it on its own:
 - any other step **reports** its failure and the run goes on: it brings
   something up to date that the release serves without.
 
+A step that finds no store has nothing to do, whichever it is: a fresh
+bring-up deploys before its first one is made.
+
 Between steps the database sessions are closed and the connection goes
 back to the public schema, so no step inherits another's session settings,
 locks, broken connection or active schema. ``docs/migrations.md``.
@@ -62,6 +65,11 @@ STEPS = (
         gate=False,
         advice="Run manage.py backfill_recommendation_slots again",
     ),
+    Step(
+        "backfill_offered_prices",
+        "offers from before their record",
+        {"all_tenants": True},
+    ),
     Step("mark_migrations_may_serve", "this release may serve from here on"),
 )
 
@@ -81,7 +89,8 @@ class Command(BaseCommand):
     help = (
         "Run every step that prepares a release before its pods roll: "
         "migration preflight, migrations, settings check, static files, "
-        "search settings, recommendation slots, serving marker."
+        "search settings, recommendation slots, record of offers, serving "
+        "marker."
     )
 
     def handle(self, *args: Any, **options: Any) -> None:
@@ -97,6 +106,14 @@ class Command(BaseCommand):
                 # deploy would go on without the steps after it.
                 if isinstance(error, SystemExit) and error.code in {None, 0}:
                     continue
+                if (
+                    isinstance(error, CommandError)
+                    and error.returncode == NO_ACTIVE_TENANTS_RETURNCODE
+                ):
+                    self.stdout.write(
+                        f"{label}: no active tenants yet - nothing to converge"
+                    )
+                    continue
                 if step.gate:
                     # A new line first: a step can fail with one unfinished.
                     self.stderr.write(
@@ -108,14 +125,6 @@ class Command(BaseCommand):
 
     def _report(self, label: str, step: Step, error: BaseException) -> None:
         """Say why a step that stops nothing did not finish."""
-        if (
-            isinstance(error, CommandError)
-            and error.returncode == NO_ACTIVE_TENANTS_RETURNCODE
-        ):
-            self.stdout.write(
-                f"{label}: no active tenants yet - nothing to converge"
-            )
-            return
         # Printed, not logged: the log alerts page on logged errors, and
         # this one is the operator's to act on from the deploy's log.
         if isinstance(error, CommandError):

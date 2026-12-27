@@ -40,6 +40,7 @@ from djmoney.money import Money
 
 from devtools.demo_catalogue import PRODUCTS
 from product.models import Product
+from product.models.offer_spell import ProductOfferSpell
 from product.models.price_spell import ProductPriceSpell
 from product.pricing import service
 from product.pricing.constants import (
@@ -90,11 +91,12 @@ def seed_price_history() -> dict[str, int]:
         started = now - reduction_offset(position)
         with transaction.atomic():
             ProductPriceSpell.objects.filter(product=product).delete()
+            # The made-up past has no offer in it.
+            ProductOfferSpell.objects.filter(product=product).delete()
             ProductPriceSpell.objects.create(
                 product=product,
                 price=full_price,
                 valid_from=started - REFERENCE_WINDOW - timedelta(days=1),
-                valid_to=started,
             )
             product.effective_price = None
             product.prior_price = None
@@ -104,8 +106,8 @@ def seed_price_history() -> dict[str, int]:
                 ["effective_price", "prior_price", "reduction_started_at"],
             )
             # Evaluated AS OF the reduction's start, which is when it
-            # began: the service records the reduction spell there and
-            # anchors the episode against the full-price spell before it.
+            # began: the service ends the full-price spell there, records
+            # the reduction's and anchors the episode against the first.
             service.sync_product_prices([product.pk], now=started)
         report["rebuilt"] = report.get("rebuilt", 0) + 1
     return report

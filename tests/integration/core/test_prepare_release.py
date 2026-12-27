@@ -25,14 +25,17 @@ STEPS = [
     ("collectstatic", {"interactive": False}),
     ("meilisearch_apply_settings", {"all_tenants": True}),
     ("backfill_recommendation_slots", {}),
+    ("backfill_offered_prices", {"all_tenants": True}),
     ("mark_migrations_may_serve", {}),
 ]
 NAMES = [name for name, _ in STEPS]
+OFFERS = "backfill_offered_prices"
 GATES = [
     "migration_preflight",
     "migrate_schemas",
     "check_store_settings",
     "collectstatic",
+    OFFERS,
     "mark_migrations_may_serve",
 ]
 MEILI = "meilisearch_apply_settings"
@@ -85,20 +88,24 @@ def test_every_step_runs_in_order_and_names_itself(steps):
     assert (code, err) == (0, "")
     assert steps.ran == STEPS
     assert out.splitlines() == [
-        "[prepare] step 0/6: migration_preflight (deploy safety)",
-        "[prepare] step 1/6: migrate_schemas (tenant-aware)",
+        "[prepare] step 0/7: migration_preflight (deploy safety)",
+        "[prepare] step 1/7: migrate_schemas (tenant-aware)",
         (
-            "[prepare] step 2/6: check_store_settings (stored settings pass "
+            "[prepare] step 2/7: check_store_settings (stored settings pass "
             "their validators)"
         ),
-        "[prepare] step 3/6: collectstatic (static files)",
-        "[prepare] step 4/6: meilisearch_apply_settings (index settings)",
+        "[prepare] step 3/7: collectstatic (static files)",
+        "[prepare] step 4/7: meilisearch_apply_settings (index settings)",
         (
-            "[prepare] step 5/6: backfill_recommendation_slots (missing "
+            "[prepare] step 5/7: backfill_recommendation_slots (missing "
             "recommendation slots)"
         ),
         (
-            "[prepare] step 6/6: mark_migrations_may_serve (this release may "
+            "[prepare] step 6/7: backfill_offered_prices (offers from before "
+            "their record)"
+        ),
+        (
+            "[prepare] step 7/7: mark_migrations_may_serve (this release may "
             "serve from here on)"
         ),
         "[prepare] all steps complete",
@@ -116,7 +123,7 @@ def test_a_failed_gate_stops_the_run_with_its_exit_status(steps, failing):
     number = NAMES.index(failing)
     assert err.splitlines() == [
         "",
-        f"[prepare] step {number}/6 FAILED: {failing}. The deploy stops.",
+        f"[prepare] step {number}/7 FAILED: {failing}. The deploy stops.",
         "CommandError: refused",
     ]
     assert "all steps complete" not in out
@@ -173,7 +180,7 @@ def test_a_gate_that_exits_stops_the_run_with_its_status(steps):
 
     assert code == 2
     assert steps.names == NAMES[:2]
-    assert "step 1/6 FAILED: migrate_schemas. The deploy stops." in err
+    assert "step 1/7 FAILED: migrate_schemas. The deploy stops." in err
     assert "all steps complete" not in out
 
 
@@ -184,7 +191,7 @@ def test_a_report_step_that_exits_is_said_and_the_run_goes_on(steps):
 
     assert code == 0
     assert steps.names == NAMES
-    assert f"step 5/6 FAILED: {BACKFILL}. The deploy CONTINUES." in err
+    assert f"step 5/7 FAILED: {BACKFILL}. The deploy CONTINUES." in err
     assert out.splitlines()[-1] == "[prepare] all steps complete"
 
 
@@ -242,15 +249,17 @@ def test_a_failed_report_step_is_said_and_the_run_goes_on(
     assert str(error) in err
     number = NAMES.index(failing)
     assert (
-        f"[prepare] step {number}/6 FAILED: {failing}. The deploy CONTINUES."
+        f"[prepare] step {number}/7 FAILED: {failing}. The deploy CONTINUES."
         in err
     )
     assert advice in err
     assert out.splitlines()[-1] == "[prepare] all steps complete"
 
 
-def test_no_active_tenants_is_not_a_failure(steps):
-    steps.failures[MEILI] = CommandError(
+@pytest.mark.parametrize("step", [MEILI, OFFERS])
+def test_no_active_tenants_is_not_a_failure(steps, step):
+    """A fresh bring-up deploys before its first store is made."""
+    steps.failures[step] = CommandError(
         "No stores found", returncode=NO_ACTIVE_TENANTS_RETURNCODE
     )
 
@@ -259,8 +268,9 @@ def test_no_active_tenants_is_not_a_failure(steps):
     assert (code, err) == (0, "")
     assert steps.names == NAMES
     assert (
-        "[prepare] step 4/6: no active tenants yet - nothing to converge" in out
-    )
+        f"[prepare] step {NAMES.index(step)}/7: no active tenants yet - "
+        "nothing to converge"
+    ) in out.splitlines()
 
 
 def _query(sql: str, params: list | None = None) -> Any:

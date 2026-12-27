@@ -8,9 +8,10 @@ from promotion.enum import TargetScope
 from promotion.models import Promotion
 
 
-def attach_category_scopes(promotions: list[Promotion]) -> None:
+def attach_scopes(promotions: list[Promotion]) -> None:
     """Expand every promotion's categories from ONE descendant query
-    and hang the result on the instance.
+    and hang the result on the instance, with the ids of the products it
+    names: a price run asks for them once per product of the catalogue.
 
     The Promotion objects are built fresh by the caller for a single
     evaluation, so the attributes cannot outlive it or cross a
@@ -30,6 +31,8 @@ def attach_category_scopes(promotions: list[Promotion]) -> None:
         promotion._excluded_category_ids = _expand(
             promotion.excluded_categories, index
         )
+        promotion._included_product_ids = _ids(promotion.products)
+        promotion._excluded_product_ids = _ids(promotion.excluded_products)
 
 
 def _descendant_index(root_ids: set[int]) -> dict[int, set[int]]:
@@ -91,6 +94,25 @@ def _category_ids(promotion: Promotion, side: str) -> set[int]:
     return _expand(source, _descendant_index(ids))
 
 
+def _product_ids(promotion: Promotion, side: str) -> set[int]:
+    """The product ids :func:`attach_scopes` attached, or read on the spot,
+    as :func:`_category_ids` does."""
+    cached = getattr(promotion, f"_{side}_product_ids", None)
+    if cached is not None:
+        return cached
+    return _ids(
+        promotion.products
+        if side == "included"
+        else promotion.excluded_products
+    )
+
+
+def _ids(products) -> set[int]:
+    # `.all()`, not `.values_list()`: values_list builds a new queryset and
+    # always queries, ignoring the prefetch.
+    return {product.pk for product in products.all()}
+
+
 def _expand(categories_qs, index: dict[int, set[int]]) -> set[int]:
     """Union the prefetched categories' descendants from the index."""
     ids = [category.id for category in categories_qs.all()]
@@ -111,9 +133,7 @@ def matching_items(promotion: Promotion, cart_items) -> list:
     consistently.
     """
     if promotion.target_scope == TargetScope.PRODUCTS:
-        # `.all()`, not `.values_list()`: values_list builds a
-        # new queryset and always queries, ignoring the prefetch.
-        include_ids = {p.id for p in promotion.products.all()}
+        include_ids = _product_ids(promotion, "included")
         items = [item for item in cart_items if item.product_id in include_ids]
     elif promotion.target_scope == TargetScope.CATEGORIES:
         include_categories = _category_ids(promotion, "included")
@@ -125,7 +145,7 @@ def matching_items(promotion: Promotion, cart_items) -> list:
     else:
         items = list(cart_items)
 
-    excluded_ids = {p.id for p in promotion.excluded_products.all()}
+    excluded_ids = _product_ids(promotion, "excluded")
     if excluded_ids:
         items = [item for item in items if item.product_id not in excluded_ids]
 

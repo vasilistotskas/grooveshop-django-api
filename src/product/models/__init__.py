@@ -15,6 +15,7 @@ from .favourite import ProductFavourite
 from .highlight import ProductHighlight
 from .image import ProductImage
 from .manufacturer import Manufacturer
+from .offer_spell import ProductOfferSpell
 from .price_spell import ProductPriceSpell
 from .product import Product
 from .product_attribute import ProductAttribute
@@ -43,6 +44,7 @@ __all__ = [
     "ProductFavourite",
     "ProductHighlight",
     "ProductImage",
+    "ProductOfferSpell",
     "ProductPriceSpell",
     "ProductRelation",
     "ProductReview",

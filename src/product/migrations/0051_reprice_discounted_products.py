@@ -106,6 +106,7 @@ def reprice(apps, schema_editor):
         )
         verdict = evaluate_reduction(
             spells=history,
+            offers=(),
             is_reduction=True,
             episode=episode,
             now=now,

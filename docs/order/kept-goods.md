@@ -210,6 +210,14 @@ Read on 27 December 2026.
 - **VAT.** The tax belongs to the day the parcel left (ν.5144/2024 art. 21 par. 1),
   and the first receipt declared it there. The credit took it off in its own month
   and the new receipt puts it back in its own. In one VAT period the two cancel out.
-  In two, the period of the credit was declared too low: **our reading** is that its
-  VAT return is amended, which the store does, so the order's note gives the number
-  and the day of the credit and says so.
+  In two, the tax is still due once, in the period the parcel left. **Our reading** is
+  that the store does two things, which the order's note says with the number and the
+  day of the credit:
+  1. it amends the VAT return of the credit's period, so that it does not take the
+     credit off;
+  2. it leaves the VAT of the new receipt out of the return of that receipt's own
+     period.
+
+  For a sale of 124 whose parcel left in January, credited in February and with its new
+  receipt in March, the documents say 24, -24 and 24. The returns say 24 in January and
+  nothing of this sale in February or March. The first step alone would declare 48.

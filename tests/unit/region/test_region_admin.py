@@ -246,7 +246,6 @@ class TestRegionAdmin(TestCase):
             "region_info",
             "country_display",
             "region_stats",
-            "sort_display",
             "completeness_badge",
             "created_display",
         ]
@@ -338,20 +337,6 @@ class TestRegionAdmin(TestCase):
         self.assertIn("2 chars", result)
         self.assertIn("Mixed", result)
 
-    def test_sort_display_with_order(self):
-        result = self.admin.sort_display(self.region)
-
-        self.assertEqual(result, 1)
-
-    def test_sort_display_no_order(self):
-        no_order_region = Region.objects.create(
-            alpha="TX", country=self.country, sort_order=None
-        )
-
-        result = self.admin.sort_display(no_order_region)
-
-        self.assertEqual(result, "No order")
-
     def test_completeness_badge_complete(self):
         result = self.admin.completeness_badge(self.region)
 
@@ -396,7 +381,6 @@ class TestRegionAdmin(TestCase):
         self.assertIn("Name length", result)
         self.assertIn("Code length", result)
         self.assertIn("Has name", result)
-        self.assertIn("Sort position", result)
 
         self.assertIn("10 chars", result)
         self.assertIn("2 chars", result)
@@ -410,9 +394,6 @@ class TestRegionAdmin(TestCase):
         )
         self.assertEqual(
             self.admin.region_stats.short_description, _("Code Pattern")
-        )
-        self.assertEqual(
-            self.admin.sort_display.short_description, _("Sort Order")
         )
         self.assertEqual(
             self.admin.completeness_badge.short_description, _("Completeness")
@@ -448,7 +429,6 @@ class TestRegionAdminIntegration(TestCase):
             "region_info",
             "country_display",
             "region_stats",
-            "sort_display",
             "completeness_badge",
             "created_display",
             "region_analytics",
@@ -525,7 +505,6 @@ class TestRegionAdminEdgeCases(TestCase):
             self.admin.region_info(region_with_nones)
             self.admin.country_display(region_with_nones)
             self.admin.region_stats(region_with_nones)
-            self.admin.sort_display(region_with_nones)
             self.admin.completeness_badge(region_with_nones)
             self.admin.created_display(region_with_nones)
             self.admin.region_analytics(region_with_nones)

@@ -130,7 +130,7 @@ class TagAdmin(BaseTranslatableAdmin):
     hide_ordering_field = True
     readonly_fields = ("id", "uuid", "created_at", "updated_at")
     list_per_page = 50
-    ordering = ["sort_order", "-id"]
+    ordering = ["sort_order", "pk"]
     actions = [
         "activate_tags",
         "deactivate_tags",

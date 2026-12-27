@@ -27,6 +27,7 @@ from extra_settings.models import Setting
 
 from order.accounting.mydata.config import MyDataConfig
 from order.accounting.mydata.exceptions import MyDataTransportError
+from order.accounting.mydata.types import ERROR_ALREADY_CANCELED
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.models.invoice import MyDataStatus
@@ -327,7 +328,8 @@ class FakeAade:
                 '<?xml version="1.0" encoding="UTF-8"?><ResponseDoc><response>'
                 "<index>1</index><statusCode>ValidationError</statusCode>"
                 "<errors><error><message>Invoice with MARK "
-                f"{mark} cannot be cancelled</message><code>279</code>"
+                f"{mark} cannot be cancelled because of being already "
+                f"cancelled</message><code>{ERROR_ALREADY_CANCELED}</code>"
                 "</error></errors></response></ResponseDoc>"
             ).encode()
         self.cancelled.append(mark)

@@ -64,6 +64,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata.persistence import persist_withdrawn
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
@@ -221,38 +222,20 @@ def create_return_receipt(
 def withdraw_return_receipt(
     receipt: ReturnReceipt, *, code: str, because: str
 ) -> None:
-    """Close *receipt*, which AADE does not hold, as canceled: it is never
-    sent, and its number is used. *code* and *because* say why, on the row and
-    in the order's history. Nothing when it was registered or closed
+    """Close *receipt*, which AADE does not hold, as canceled
+    (``persist_withdrawn``). *code* and *because* say why, on the row and in
+    the order's history. Nothing when it was registered or closed
     meanwhile."""
-    locked = (
-        ReturnReceipt.objects.live()
-        .select_for_update()
-        .filter(pk=receipt.pk, mydata_mark__isnull=True)
-        .first()
-    )
-    if locked is None:
-        return
-    locked.mydata_status = MyDataStatus.CANCELED
-    locked.mydata_error_code = code
-    locked.mydata_error_message = f"Never sent to myDATA: {because}."
-    locked.mydata_unanswered_since = None
-    locked.save(
-        update_fields=[
-            "mydata_status",
-            "mydata_error_code",
-            "mydata_error_message",
-            "mydata_unanswered_since",
-            "updated_at",
-        ]
-    )
-    OrderHistory.log_note(
-        order=locked.order,
-        note=(
-            f"Return receipt {locked.return_number} was not sent to myDATA: "
-            f"{because}."
-        ),
-    )
+    if persist_withdrawn(
+        receipt, code=code, message=f"Never sent to myDATA: {because}."
+    ):
+        OrderHistory.log_note(
+            order=receipt.order,
+            note=(
+                f"Return receipt {receipt.return_number} was not sent to "
+                f"myDATA: {because}."
+            ),
+        )
 
 
 def request_return_receipt(order_id: int) -> None:

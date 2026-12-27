@@ -17,7 +17,7 @@ from unfold.widgets import (
     UnfoldBooleanSwitchWidget,
 )
 
-from admin.base import BaseModelAdmin
+from admin.base import AlreadyGone, BaseModelAdmin
 from redirects import services
 from redirects.addresses import read_source, read_target, store_hosts
 from redirects.models import Redirect
@@ -193,7 +193,8 @@ class RedirectAdmin(BaseModelAdmin):
         return deletable, counts, needed, [*protected, *refused]
 
     def delete_model(self, request, obj):
-        services.delete_redirects([obj.pk])
+        if not services.delete_redirects([obj.pk]):
+            raise AlreadyGone
 
     def delete_queryset(self, request, queryset):
         services.delete_redirects(list(queryset.values_list("pk", flat=True)))

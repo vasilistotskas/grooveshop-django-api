@@ -1,6 +1,6 @@
 """An order may have a second receipt, and a second settlement credit.
 
-Only loosens: the stricter rules of ``0147`` and ``0148`` are in place. A pod
+Only loosens: the stricter rules of ``0148`` and ``0149`` are in place. A pod
 of the release before reads an order's one receipt as it did; the second one is
 written by this release alone, when staff put a sale back.
 """
@@ -11,7 +11,7 @@ from django.db import migrations, models
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("order", "0148_credit_one_settlement_per_receipt"),
+        ("order", "0149_credit_one_settlement_per_receipt"),
     ]
 
     operations = [

@@ -55,6 +55,7 @@ from order.accounting.mydata.exceptions import (
 from order.accounting.mydata.lookup import recover_mark_for_document
 from order.accounting.mydata.service import (
     cancel_document,
+    decide_cancel,
     submit_document,
 )
 
@@ -67,6 +68,7 @@ __all__ = [
     "MyDataTransportError",
     "MyDataValidationError",
     "cancel_document",
+    "decide_cancel",
     "recover_mark_for_document",
     "submit_document",
 ]

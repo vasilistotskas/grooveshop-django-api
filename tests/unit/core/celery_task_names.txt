@@ -108,6 +108,7 @@ order.tasks.cancel_mydata_return
 order.tasks.cleanup_expired_stock_reservations
 order.tasks.close_returned_movement
 order.tasks.complete_paid_delivered_orders
+order.tasks.decide_unanswered_cancel
 order.tasks.finish_pending_shipment_cancels
 order.tasks.generate_order_invoice
 order.tasks.issue_pending_credits

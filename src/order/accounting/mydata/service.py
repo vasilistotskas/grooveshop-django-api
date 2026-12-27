@@ -54,6 +54,7 @@ from order.accounting.mydata.exceptions import (
     MyDataValidationError,
 )
 from order.accounting.mydata.lookup import (
+    find_cancellation_mark,
     held_under_its_uid,
     look_up_before_sending,
     recover_mark_for_document,
@@ -62,14 +63,18 @@ from order.accounting.mydata.parser import ResponseRow, parse_response_doc
 from order.accounting.mydata.persistence import (
     SendClaim,
     in_flight_error,
+    persist_cancel_intent,
+    persist_cancel_refused,
     persist_error_only,
     persist_failure,
+    persist_not_canceled,
     persist_send_error,
     persist_submission_intent,
     persist_success,
     record_cancellation,
 )
 from order.accounting.mydata.types import (
+    ERROR_ALREADY_CANCELED,
     ERROR_DUPLICATE_UID,
     ERROR_MARK_NOT_FOUND,
     ERROR_NO_ANSWER,
@@ -324,6 +329,12 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     Only valid when the invoice has an ``mydata_mark`` — we don't
     support cancelling a document that was never transmitted. Returns
     ``None`` when myDATA is off; raises on AADE failure.
+
+    That it was sent is on the row before it leaves
+    (``mydata_cancel_unanswered_at``), and stays there while no answer decided
+    it: a timeout, a gateway fault, a process that stopped, and error 251,
+    which says that an earlier cancel was made. :func:`decide_cancel` finds
+    out. The caller holds the document's claim (``cancel_claim``).
     """
     if not invoice.mydata_mark:
         raise MyDataValidationError(
@@ -336,7 +347,13 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
         return None
 
     client = MyDataClient(config)
-    response_bytes = client.cancel_invoice(invoice.mydata_mark)
+    earlier = persist_cancel_intent(invoice)
+    try:
+        response_bytes = client.cancel_invoice(invoice.mydata_mark)
+    except MyDataAuthError:
+        # Refused at the door: the cancel was not taken in.
+        persist_cancel_refused(invoice, earlier=earlier)
+        raise
     response = parse_response_doc(response_bytes)
     row = response.first()
 
@@ -345,6 +362,8 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
         return row
 
     code, message = row.refusal
+    if row.status_code != "TechnicalError" and code != ERROR_ALREADY_CANCELED:
+        persist_cancel_refused(invoice, earlier=earlier)
 
     if row.status_code == "TechnicalError" or (
         code == ERROR_MARK_NOT_FOUND and _registered_moments_ago(invoice)
@@ -360,6 +379,25 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     # attempt failed. Record the error without touching mydata_status (G0262).
     persist_error_only(invoice, code=code, message=message)
     raise MyDataValidationError(message, code=code)
+
+
+def decide_cancel(document: Any) -> int | None:
+    """Ask AADE what became of the cancels of *document* and record it: the
+    MARK of the cancellation it holds, or ``None`` when it holds none. A cancel
+    sent within ``MyDataConfig.send_window`` can still land, so nothing found
+    then leaves it undecided. Raises as :func:`find_cancellation_mark`, with
+    nothing decided. The caller holds the document's claim."""
+    sent_at = document.mydata_cancel_unanswered_at
+    asked_at = timezone.now()
+    cancellation_mark = find_cancellation_mark(document)
+    if cancellation_mark is not None:
+        record_cancellation(document, cancellation_mark=cancellation_mark)
+    elif (
+        sent_at is not None
+        and asked_at - sent_at > mydata_config.load_config().send_window
+    ):
+        persist_not_canceled(document)
+    return cancellation_mark
 
 
 def _registered_moments_ago(document: Any) -> bool:

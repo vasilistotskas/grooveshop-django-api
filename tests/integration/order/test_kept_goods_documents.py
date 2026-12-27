@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import timedelta
 from decimal import Decimal
 from html import unescape
-from unittest.mock import patch
+from unittest.mock import call, patch
 
 import pytest
 from django.contrib.messages import get_messages
@@ -17,16 +17,23 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.translation import gettext
 
 from admin.dashboard.store import queries
 from core.utils.i18n import store_language
+from loyalty.enum import TransactionType
+from loyalty.factories.transaction import PointsTransactionFactory
 from order.accounting import cancel_claim
 from order.accounting.cancel_claim import document_claim, receipt_claim
 from order.accounting.credit_documents import create_pending_credits
 from order.accounting.movement import receipt_movement
+from order.accounting.mydata import MyDataAuthError, MyDataNotListedError
 from order.accounting.mydata.types import ERROR_GOODS_KEPT
-from order.accounting.receipt_rules import put_back_without_receipt
-from order.enum.status import OrderStatus
+from order.accounting.receipt_rules import (
+    put_back_without_receipt,
+    receipt_refusal,
+)
+from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import (
     Document,
@@ -39,6 +46,8 @@ from order.models.retail_credit import CreditReason
 from order.tasks.mydata import (
     cancel_mydata_credit,
     cancel_registered_document,
+    decide_unanswered_cancel,
+    retry_receipts_with_mydata,
     send_credit_to_mydata,
 )
 from order.tasks.receipts import generate_order_invoice
@@ -64,6 +73,7 @@ from tests.integration.order.test_kept_goods import (
 )
 from tests.integration.shipping.test_replaced_parcel import Parcel
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import eur
 from user.factories.account import UserAccountFactory
 
 pytestmark = [
@@ -109,42 +119,302 @@ def _refused(order: Order, why: str) -> None:
     assert (_now(order).status, _receipts(order), _notes(order)) == before
 
 
-class TestR6TheCreditIsNotRegistered:
+def _unregistered(order: Order, reason: CreditReason, **registration):
+    """The credit of *order* for *reason*, as AADE left it; its MARK."""
+    credit = RetailCredit.objects.filter(order=order, reason=reason)
+    mark = credit.get().mydata_mark
+    credit.update(mydata_mark=None, **registration)
+    return credit, mark
+
+
+REFUSED_BY_AADE = {
+    "mydata_status": MyDataStatus.REJECTED,
+    "mydata_error_code": "203",
+}
+
+
+class TestR6AadeMayHoldTheCredit:
     @pytest.mark.parametrize(
-        "answered",
+        "registration",
         [
+            {"mydata_status": MyDataStatus.SUBMITTED},
             {
                 "mydata_status": MyDataStatus.REJECTED,
-                "mydata_error_code": "203",
+                "mydata_error_code": "228",
             },
-            {"mydata_status": MyDataStatus.SUBMITTED},
-            {"mydata_status": MyDataStatus.NOT_SENT},
+            # Refused later, but an earlier send of it was never answered.
+            REFUSED_BY_AADE | {"mydata_unanswered_since": timezone.now()},
         ],
     )
-    def test_refused_until_it_is(self, aade, answered):
+    def test_refused_until_it_is_known(self, aade, registration):
         order = _closed()
-        credit = RetailCredit.objects.filter(pk=_credit(order).pk)
-        mark = credit.get().mydata_mark
-        credit.update(mydata_mark=None, **answered)
+        credit, mark = _unregistered(
+            order, CreditReason.SETTLEMENT, **registration
+        )
 
-        _refused(order, "not registered in myDATA yet")
+        _refused(order, "The platform asks again by itself")
 
-        credit.update(mydata_mark=mark, mydata_status=CONFIRMED)
+        credit.update(
+            mydata_mark=mark,
+            mydata_status=CONFIRMED,
+            mydata_error_code="",
+            mydata_unanswered_since=None,
+        )
         customer_kept_the_goods(order)
         assert _receipts(order) == [
             (TOTAL, False, CONFIRMED),
             (TOTAL, True, CONFIRMED),
         ]
 
-    def test_d2_any_credit_of_the_receipt(self, aade):
-        """The credit of a refund before the close is refused, the settlement
-        of the rest is not."""
-        order = _closed(gift=GIFT)
-        RetailCredit.objects.filter(
-            order=order, reason=CreditReason.REFUND
-        ).update(mydata_mark=None, mydata_status=MyDataStatus.REJECTED)
+    def test_a_store_that_switched_mydata_off_reads_how_to_find_out(self, aade):
+        order = _closed()
+        _unregistered(
+            order,
+            CreditReason.SETTLEMENT,
+            mydata_status=MyDataStatus.SUBMITTED,
+        )
+        with mydata_enabled(ready=False):
+            _refused(order, "only while myDATA is on in the store settings")
 
-        _refused(order, "not registered in myDATA yet")
+    def test_d2_the_credit_of_a_refund(self, aade):
+        """The close's is registered, the one of the refund before it is not:
+        the button sends it again. A store without the button goes on, and the
+        20 stay owed as they were."""
+        order = _closed(gift=GIFT)
+        _unregistered(order, CreditReason.REFUND, **REFUSED_BY_AADE)
+
+        _refused(order, "Issue credit documents")
+
+        with mydata_enabled(ready=False):
+            customer_kept_the_goods(order)
+        assert _now(order).sale_restored_at is not None
+
+
+class TestD8AadeNeverHadTheCredit:
+    @pytest.mark.parametrize("ready", [True, False])
+    @pytest.mark.parametrize(
+        "registration",
+        [REFUSED_BY_AADE, {"mydata_status": MyDataStatus.NOT_SENT}],
+    )
+    def test_it_is_withdrawn_and_the_first_receipt_stands(
+        self, aade, ready, registration
+    ):
+        order = _closed()
+        credit, _mark = _unregistered(
+            order, CreditReason.SETTLEMENT, **registration
+        )
+        sent = len(aade.credits)
+        assert kept_goods.describe(_now(order)).document is Document.FIRST
+
+        with mydata_enabled(ready=ready):
+            customer_kept_the_goods(order)
+
+        assert _receipts(order) == [(TOTAL, True, CONFIRMED)]
+        assert (credit.get().mydata_status, credit.get().mydata_error_code) == (
+            MyDataStatus.CANCELED,
+            ERROR_GOODS_KEPT,
+        )
+        with translation.override(store_language()):
+            assert gettext(
+                "Credit document %(credit)s was never registered in "
+                "myDATA, so it is withdrawn and receipt %(receipt)s "
+                "stands."
+            ) % {
+                "credit": credit.get().credit_number,
+                "receipt": _now(order).invoice.invoice_number,
+            } in _notes(order)
+        # Not by a send that was queued before it, nor by the staff's button.
+        assert send_credit_to_mydata(credit.get().pk) is False
+        create_pending_credits(order.pk)
+        assert len(aade.credits) == sent
+        assert RetailCredit.objects.filter(order=order).count() == 1
+
+    def test_a_refund_after_it_is_credited_on_that_receipt(self, aade):
+        order = _closed()
+        _unregistered(order, CreditReason.SETTLEMENT, **REFUSED_BY_AADE)
+        customer_kept_the_goods(order)
+
+        _refund(order, "TRX-1", "24.00")
+
+        credit = RetailCredit.objects.get(
+            order=order, reason=CreditReason.REFUND
+        )
+        assert (credit.total.amount, credit.mydata_status) == (24, CONFIRMED)
+        assert credit.invoice == _now(order).invoice
+
+
+class TestR9ACancelWithoutAnAnswer:
+    """Staff cancel the close's credit and AADE's answer is lost: whether the
+    first receipt stands again is not known."""
+
+    @pytest.fixture
+    def lost(self, aade):
+        """AADE canceled it; the retries are spent."""
+        order = _closed()
+        aade.lose_cancel_answers = True
+        with patch.object(cancel_mydata_credit, "max_retries", 0):
+            assert cancel_mydata_credit(_credit(order).pk) is False
+        aade.lose_cancel_answers = False
+        assert _credit(order).mydata_status == CONFIRMED
+        return order
+
+    @staticmethod
+    def _long_ago(order: Order) -> None:
+        RetailCredit.objects.filter(order=order).update(
+            mydata_cancel_unanswered_at=timezone.now() - timedelta(days=1),
+            updated_at=timezone.now() - timedelta(days=1),
+        )
+
+    def test_the_step_waits_and_the_sweep_finds_out(self, aade, lost):
+        _refused(lost, "whether it canceled CRD-")
+        credit = _credit(lost)
+        with mydata_enabled(ready=False):
+            _refused(lost, "only while myDATA is on in the store settings")
+
+        self._long_ago(lost)
+        with patch(
+            "order.tasks.mydata.tenant_celery.dispatch_on_commit"
+        ) as queued:
+            retry_receipts_with_mydata()
+        assert queued.call_args_list == [
+            call(decide_unanswered_cancel, ["order.retailcredit", credit.pk])
+        ]
+        assert (
+            decide_unanswered_cancel("order.retailcredit", credit.pk)
+            == "canceled"
+        )
+
+        credit = _credit(lost)
+        assert credit.mydata_status == MyDataStatus.CANCELED
+        assert (
+            credit.mydata_cancellation_mark
+            == aade.cancellations[credit.mydata_mark]
+        )
+        assert f"{credit.credit_number} cancelled in myDATA" in _notes(lost)
+        # D3: AADE has the first receipt in force, and it is the sale's.
+        customer_kept_the_goods(lost)
+        assert _receipts(lost) == [(TOTAL, True, CONFIRMED)]
+        assert len(aade.cancelled) == 1
+
+    def test_one_that_never_arrived(self, aade, lost):
+        """AADE holds no cancellation. Until no cancel can still land, that
+        says nothing."""
+        aade.cancellations.clear()
+        credit = _credit(lost)
+        assert (
+            decide_unanswered_cancel("order.retailcredit", credit.pk)
+            == "too_early"
+        )
+        _refused(lost, "whether it canceled")
+
+        self._long_ago(lost)
+        assert (
+            decide_unanswered_cancel("order.retailcredit", credit.pk)
+            == "stands"
+        )
+
+        assert "was never made, and the document stands" in _notes(lost)
+        customer_kept_the_goods(lost)
+        assert _receipts(lost) == [
+            (TOTAL, False, CONFIRMED),
+            (TOTAL, True, CONFIRMED),
+        ]
+        assert (
+            decide_unanswered_cancel("order.retailcredit", credit.pk)
+            == "decided_already"
+        )
+
+    def test_a_second_cancel_records_the_first(self, aade, lost):
+        """AADE answers it with error 251, already canceled."""
+        assert cancel_mydata_credit(_credit(lost).pk) is True
+
+        credit = _credit(lost)
+        assert (credit.mydata_status, credit.mydata_cancel_unanswered_at) == (
+            MyDataStatus.CANCELED,
+            None,
+        )
+
+    def test_of_the_receipt_too(self, aade, lost):
+        """A cancel of the receipt itself, staff's "issued in error"."""
+        aade.cancellations.clear()
+        self._long_ago(lost)
+        decide_unanswered_cancel("order.retailcredit", _credit(lost).pk)
+        Invoice.objects.filter(order=lost).update(
+            mydata_cancel_unanswered_at=timezone.now()
+        )
+        _refused(lost, "whether it canceled INV-")
+
+    def test_a_process_that_stopped_in_the_call(self, aade):
+        order = _closed()
+        with (
+            patch(
+                "order.accounting.mydata.client.MyDataClient.cancel_invoice",
+                side_effect=SystemExit,
+            ),
+            pytest.raises(SystemExit),
+        ):
+            cancel_mydata_credit(_credit(order).pk)
+
+        _refused(order, "whether it canceled")
+
+    @pytest.mark.parametrize("before", [None, timezone.now()])
+    @pytest.mark.parametrize(
+        "answer",
+        [
+            MyDataAuthError("no", code="401"),
+            (
+                b"<ResponseDoc><response><index>1</index>"
+                b"<statusCode>ValidationError</statusCode><errors><error>"
+                b"<message>not now</message><code>255</code></error></errors>"
+                b"</response></ResponseDoc>"
+            ),
+        ],
+        ids=["credentials", "refused"],
+    )
+    def test_an_answer_decides_its_own_cancel_only(self, aade, answer, before):
+        """The one before it, which had none, is still not decided."""
+        order = _closed()
+        RetailCredit.objects.filter(order=order).update(
+            mydata_cancel_unanswered_at=before
+        )
+        with patch(
+            "order.accounting.mydata.client.MyDataClient.cancel_invoice",
+            side_effect=[answer],
+        ):
+            assert cancel_mydata_credit(_credit(order).pk) is False
+
+        assert _credit(order).mydata_cancel_unanswered_at == before
+
+    def test_already_canceled_is_no_refusal(self, aade):
+        """Error 251 to a cancel that is the first we know of: it was canceled
+        in AADE's own page. Until the listing shows the mark it is not known
+        here either."""
+        order = _closed()
+        credit = _credit(order)
+        aade.cancellations[credit.mydata_mark] = 1
+        with patch(
+            "order.accounting.mydata.service.find_cancellation_mark",
+            side_effect=MyDataNotListedError("not listed"),
+        ):
+            assert cancel_mydata_credit(credit.pk) is False
+
+        assert _credit(order).mydata_cancel_unanswered_at is not None
+        _refused(order, "whether it canceled")
+
+    def test_it_is_left_while_aade_cannot_tell(self, aade, lost):
+        self._long_ago(lost)
+        credit = _credit(lost)
+        with patch(
+            "order.accounting.mydata.service.find_cancellation_mark",
+            side_effect=MyDataNotListedError("not listed"),
+        ):
+            assert (
+                decide_unanswered_cancel("order.retailcredit", credit.pk)
+                == "not_known"
+            )
+        assert _credit(lost).mydata_cancel_unanswered_at is not None
+        # To the back of the sweep.
+        assert _credit(lost).updated_at > credit.updated_at
 
 
 class TestTheCreditIsNotCanceledAfterIt:
@@ -403,6 +673,33 @@ class TestAStoreThatIssuesByHand:
             mydata_status=MyDataStatus.CANCELED
         )
         assert found() == (1, True)
+
+    def test_one_whose_cash_all_went_back_is_not_listed(self, by_hand):
+        """Its receipt is refused as refunded in full, though the points the
+        customer paid with are still the store's."""
+        order = _order(user=UserAccountFactory())
+        order.items.update(discount_allocation=eur("10.00"))
+        Order.objects.filter(pk=order.pk).update(
+            loyalty_discount=eur("10.00"), amount_due=eur("114.00")
+        )
+        PointsTransactionFactory(
+            user=order.user,
+            points=-100,
+            transaction_type=TransactionType.REDEEM,
+            reference_order=order,
+        )
+        order = _now(order)
+        _shipped(order, receipt=False)
+        _closes(order)
+        _collected(order)
+        customer_kept_the_goods(order)
+        assert put_back_without_receipt().exists()
+
+        _refund(order, "TRX-1", "114.00")
+
+        assert _now(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
+        assert "refunded in full" in str(receipt_refusal(_now(order)))
+        assert not put_back_without_receipt().exists()
 
     def test_what_owes_none_is_not_listed(self, order):
         customer_kept_the_goods(order)

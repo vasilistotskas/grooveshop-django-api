@@ -29,6 +29,7 @@ from giftcard.models import GiftCardTransaction, GiftCardTransactionKind
 from order.accounting import cancel_claim, return_documents
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata.persistence import persist_withdrawn
 from order.accounting.mydata.types import ERROR_GOODS_KEPT
 from order.closed_unpaid import had_closed_unpaid
 from order.enum.document_type import OrderDocumentTypeEnum
@@ -38,7 +39,7 @@ from order.inventory.stock import StockManager
 from order.lifecycle.service import OrderLifecycleService
 from order.models.credit_allocation import CreditAllocation
 from order.models.history import OrderHistory
-from order.models.invoice import Invoice, MyDataStatus
+from order.models.invoice import Invoice, MyDataStatus, held_by_aade_q
 from order.models.item import OrderItem
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
@@ -56,8 +57,6 @@ from order.payments.payment_ledger import PaymentLedger
 from order.payments.stored_value import StoredValues
 from order.refunds.refund_lines import (
     NO_UNITS,
-    PaidUnits,
-    held_shipping,
     paid_units,
 )
 from order.signals import order_paid, order_sale_restored
@@ -95,8 +94,11 @@ class RestockedLine:
     restocked: int
     #: Those that certainly came back: a refund by lines paid for as many.
     came_back: int
-    #: Whether somebody has to say how many of the rest did.
-    asked: bool
+
+    @property
+    def asked(self) -> bool:
+        """Whether somebody has to say how many of the rest did."""
+        return self.came_back < self.restocked
 
 
 @dataclass(frozen=True)
@@ -109,10 +111,11 @@ class KeptSale:
     #: What went back onto gift cards: the customer has it and the goods.
     gift_card_returned: Money
     points_returned: int
-    #: Units on the shelf again that the customer kept: taken off it.
+    #: Units the cancel put on the shelf again, which are taken off it.
     units_back: int
-    #: The lines of which nothing says how many units came back:
-    #: :func:`customer_kept_the_goods` must be told (``came_back``).
+    #: The lines staff restocked beyond what a refund by lines paid for:
+    #: :func:`customer_kept_the_goods` must be told how many units came back
+    #: (``came_back``).
     unclear: tuple[RestockedLine, ...]
     document: Document
 
@@ -163,9 +166,8 @@ def refusal(order: Order) -> StrOrPromise | None:
         order.pk, _credits_in_force(Invoice.objects.of(order))
     ):
         return _(
-            "A document of this order is being canceled in myDATA, or its "
-            "return receipt is being sent, at this moment. Try again in a few "
-            "minutes."
+            "A document of this order is being sent to myDATA or canceled "
+            "there at this moment. Try again in a few minutes."
         )
     if ReturnReceipt.objects.held_by_aade().filter(order=order).exists():
         return _(
@@ -183,17 +185,54 @@ def refusal(order: Order) -> StrOrPromise | None:
             "The receipt of this order waits to be canceled in myDATA. The "
             "order's history says what it waits for: try again after it."
         )
+    if receipt is None:
+        return None
     credits_in_force = _credits_in_force(receipt)
-    if _credit_of_the_close(credits_in_force) is not None and any(
-        credit.mydata_mark is None for credit in credits_in_force
-    ):
+    ready = mydata_config.load_config().is_ready()
+    undecided = [
+        document.document_number
+        for document in (receipt, *credits_in_force)
+        if document.mydata_cancel_unanswered_at is not None
+    ]
+    if undecided:
         return _(
-            "A credit document of this order's receipt is not registered in "
-            "myDATA yet, so the receipt still stands there, and a new one "
-            "would stand beside it. Press “%(action)s”, correct what myDATA "
-            "refuses, and try again."
+            "myDATA has not answered whether it canceled %(documents)s, so it "
+            "is not known what stands there. %(asks)s"
+        ) % {"documents": ", ".join(undecided), "asks": _who_asks(ready)}
+    settlement = _credit_of_the_close(credits_in_force)
+    if settlement is None:
+        return None
+    if settlement.mydata_mark is None:
+        if _may_be_held(settlement):
+            return _(
+                "myDATA has not answered whether it holds credit document "
+                "%(credit)s, so it is not known whether the receipt still "
+                "stands there. %(asks)s"
+            ) % {"credit": settlement.credit_number, "asks": _who_asks(ready)}
+        # Certainly not held: withdrawn by the step, and the receipt stands.
+        return None
+    if ready and any(credit.mydata_mark is None for credit in credits_in_force):
+        return _(
+            "The credit document of a refund of this order is not registered "
+            "in myDATA yet, so the first receipt still stands there for that "
+            "amount. Press “%(action)s”, correct what myDATA refuses, and try "
+            "again."
         ) % {"action": _("Issue credit documents (myDATA)")}
     return None
+
+
+def _who_asks(ready: bool) -> StrOrPromise:
+    """What becomes of a question to AADE that has no answer."""
+    if ready:
+        return _("The platform asks again by itself: try again in a while.")
+    return _(
+        "The platform can ask only while myDATA is on in the store settings: "
+        "switch it on, and try again once this order's history has the answer."
+    )
+
+
+def _may_be_held(credit: RetailCredit) -> bool:
+    return RetailCredit.objects.filter(held_by_aade_q(), pk=credit.pk).exists()
 
 
 def describe(order: Order) -> KeptSale:
@@ -204,10 +243,7 @@ def describe(order: Order) -> KeptSale:
         held=Money(_cash_held(order), currency),
         gift_card_returned=Money(stored.gift_card_returned, currency),
         points_returned=stored.points_restored,
-        units_back=_put_back_by_the_cancel(order).total()
-        + sum(
-            line.restocked - line.came_back for line in lines if not line.asked
-        ),
+        units_back=_put_back_by_the_cancel(order).total(),
         unclear=tuple(line for line in lines if line.asked),
         document=_document_of(order),
     )
@@ -269,11 +305,11 @@ def _credit_of_the_close(
 
 
 def _is_undone(receipt: Invoice) -> bool:
-    """Whether *receipt* documents no sale any more: the close credited it, or
-    it was canceled in myDATA."""
-    return (
-        receipt.mydata_status == MyDataStatus.CANCELED
-        or _credit_of_the_close(_credits_in_force(receipt)) is not None
+    """Whether *receipt* documents no sale any more: the close credited it
+    with a document that AADE holds, or it was canceled in myDATA."""
+    credit = _credit_of_the_close(_credits_in_force(receipt))
+    return receipt.mydata_status == MyDataStatus.CANCELED or (
+        credit is not None and credit.mydata_mark is not None
     )
 
 
@@ -298,6 +334,8 @@ def customer_kept_the_goods(
         raise KeptGoodsRefused(str(why))
     lines = _restocked_lines(order)
     stayed = _what_came_back(lines, came_back or {})
+    # By the status it has now, which the step changes.
+    kept = _put_back_by_the_cancel(order)
     closed_at = order.closed_unpaid_at
     order.sale_restored_at = timezone.now()
 
@@ -308,6 +346,7 @@ def customer_kept_the_goods(
             code=ERROR_GOODS_KEPT,
             because="the customer kept the goods, so no parcel came back",
         )
+    withdrawn = _withdraw_the_credit_aade_never_had(order)
     undone = _supersede_the_receipt(order)
     # What went back since the close owed no credit, because the close had
     # credited it all. It was of a sale after all: decided again, now that no
@@ -343,9 +382,9 @@ def customer_kept_the_goods(
     )
     credit_allocation.allocate_order(order)
     Overcharge.sync_overcharge(order, collection)
-    _take_the_kept_units_off(order, lines, stayed, user)
+    _take_the_kept_units_off(order, kept, lines, stayed, user)
 
-    _note(order, was=was, undone=undone)
+    _note(order, was=was, undone=undone, withdrawn=withdrawn)
     order_sale_restored.send(sender=Order, order=order)
     order_paid.send(sender=Order, order=order)
     logger.info(
@@ -354,6 +393,22 @@ def customer_kept_the_goods(
     return OrderLifecycleService.maybe_advance_to_completed(
         order, silent_for_customer=True
     )
+
+
+def _withdraw_the_credit_aade_never_had(order: Order) -> RetailCredit | None:
+    """The close's credit that AADE does not hold (it refused it, or was never
+    sent it) credited nothing: it is withdrawn and returned, and the receipt it
+    was for stands. The customer never had it: only a registered credit is
+    emailed."""
+    credit = _credit_of_the_close(_credits_in_force(Invoice.objects.of(order)))
+    if credit is None or credit.mydata_mark is not None:
+        return None
+    persist_withdrawn(
+        credit,
+        code=ERROR_GOODS_KEPT,
+        message="Never sent to myDATA: the customer kept the goods.",
+    )
+    return credit
 
 
 def _supersede_the_receipt(order: Order) -> Invoice | None:
@@ -390,8 +445,13 @@ def _name_what_the_cancel_gave_back(order: Order) -> None:
 
 
 def _put_back_by_the_cancel(order: Order) -> Counter[int]:
-    """Product pk to the units a cancel of *order* put back into stock. It
-    puts back all of them, before any parcel returns, and names no line."""
+    """Product pk to the units a cancel of *order* put back into stock: all of
+    them, before any parcel returns, and naming no line. Only of an order that
+    is CANCELED. A restock from before ``StockLog.order_item`` was kept names
+    no line either, and is counted by its line (``refunded_quantity``); no line
+    of a canceled order can be restocked, so the two never meet."""
+    if order.status != OrderStatus.CANCELED:
+        return Counter()
     return Counter(
         dict(
             StockLog.objects.filter(
@@ -408,10 +468,11 @@ def _put_back_by_the_cancel(order: Order) -> Counter[int]:
 
 def _restocked_lines(order: Order) -> list[RestockedLine]:
     """The lines staff put units of back on the shelf, and what is known of
-    them. A refund by lines says which units it paid for. A bare amount says
-    of none, and then only a person knows whether the others came back."""
+    them. A refund by lines says that the units it paid for came back. Of any
+    other only a person knows: the goods come first and the refund follows
+    (``refund_lines.statement_refund_room``), so one with no refund yet may
+    have come back as well."""
     paid = paid_units(order)
-    by_amount = _went_back_by_amount(order, paid)
     lines = []
     for item in OrderItem.objects.filter(
         order=order, refunded_quantity__gt=0
@@ -427,24 +488,9 @@ def _restocked_lines(order: Order) -> list[RestockedLine]:
                 quantity=item.quantity,
                 restocked=item.refunded_quantity,
                 came_back=came_back,
-                asked=by_amount and came_back < item.refunded_quantity,
             )
         )
     return lines
-
-
-def _went_back_by_amount(order: Order, paid: Mapping[int, PaidUnits]) -> bool:
-    """Whether anything of what paid for *order* went back in another way than
-    by a refund of chosen lines."""
-    by_lines = sum((line.held for line in paid.values()), Decimal(0)) + sum(
-        held_shipping(order).values(), Decimal(0)
-    )
-    return (
-        PaymentLedger.refunded(order)
-        + PaymentLedger.charged_back(order)
-        + StoredValues.stored_value(order).returned
-        > by_lines
-    )
 
 
 def _what_came_back(
@@ -459,7 +505,7 @@ def _what_came_back(
             raise KeptGoodsRefused(
                 gettext(
                     "Say how many of the %(restocked)d restocked units of "
-                    "“%(product)s” came back to you: nothing recorded says it."
+                    "“%(product)s” came back to you: no refund names them."
                 )
                 % {"restocked": line.restocked, "product": line.name}
             )
@@ -468,9 +514,13 @@ def _what_came_back(
 
 
 def _take_the_kept_units_off(
-    order: Order, lines: list[RestockedLine], stayed: dict[int, int], user: Any
+    order: Order,
+    kept: Counter[int],
+    lines: list[RestockedLine],
+    stayed: dict[int, int],
+    user: Any,
 ) -> None:
-    kept = _put_back_by_the_cancel(order)
+    """*kept*: what the cancel had put back, by product."""
     for line in lines:
         units = stayed[line.pk]
         if units == line.restocked:
@@ -512,6 +562,7 @@ def _note(
     *,
     was: str,
     undone: Invoice | None,
+    withdrawn: RetailCredit | None,
 ) -> None:
     """What was done and what is left for the store to do, in its history."""
     credit = _credit_of_the_close(_credits_in_force(undone))
@@ -556,6 +607,18 @@ def _note(
                         "none can be issued after it."
                     )
                 )
+        if withdrawn is not None:
+            said.append(
+                gettext(
+                    "Credit document %(credit)s was never registered in "
+                    "myDATA, so it is withdrawn and receipt %(receipt)s "
+                    "stands."
+                )
+                % {
+                    "credit": withdrawn.credit_number,
+                    "receipt": withdrawn.invoice.invoice_number,
+                }
+            )
         if (left := left_to_do(order)) is not None:
             said.append(str(left))
     OrderHistory.log_note(order=order, note=" ".join(said))

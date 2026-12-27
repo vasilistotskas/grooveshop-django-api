@@ -105,7 +105,7 @@ class TestProductCategoryImageViewSetSerializers(TestCase):
         )
 
     def test_default_ordering(self):
-        expected_ordering = ["sort_order", "-created_at"]
+        expected_ordering = ["sort_order"]
         self.assertEqual(self.viewset.ordering, expected_ordering)
 
     def test_queryset_optimization(self):

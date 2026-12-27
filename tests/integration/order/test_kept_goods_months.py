@@ -358,7 +358,7 @@ class TestTheCostOfTheGoods:
         item.refund(1, performed_by=None)
         # Another order took the unit meanwhile, or did not.
         Product.objects.filter(pk=item.product_id).update(stock=on_the_shelf)
-        customer_kept_the_goods(order)
+        customer_kept_the_goods(order, came_back={item.pk: 0})
         _at(order, shipped=OCTOBER, closed=NOVEMBER, restored=DECEMBER)
         StockLog.objects.filter(order=order).update(created_at=NOVEMBER)
 

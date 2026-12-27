@@ -7,14 +7,15 @@ A receipt, a credit document and a return receipt are all sent through
 """
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 from django.conf import settings
 from django.utils import timezone
-from redis.exceptions import LockError
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
+from core.retry import TRANSIENT_ERRORS
 from order.accounting import cancel_claim, mydata, return_documents
 from order.accounting.invoicing import generate_invoice
 from order.accounting.movement import sends_without_an_answer
@@ -29,14 +30,13 @@ from order.accounting.mydata import (
     submit_document,
 )
 from order.accounting.mydata import config as mydata_config
-from order.accounting.mydata.lookup import find_cancellation_mark
-from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import (
     ERROR_ISSUE_DATE_NOT_TODAY,
     ERROR_PICKUP_POINT_UNKNOWN,
 )
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
+from order.models.return_receipt import ReturnReceipt
 from order.tasks import credit_receipts as credit_tasks
 from order.tasks import receipts as receipt_tasks
 from order.tasks.returns import queue_unfinished_returns
@@ -262,6 +262,9 @@ def retry_receipts_with_mydata() -> int:
       left (``Invoice.cancel_requested_at``) is settled
       (``settle_canceled_receipt``): its courier may have answered since, or
       myDATA may answer again.
+    - A document whose cancel AADE did not answer
+      (``mydata_cancel_unanswered_at``) is asked about
+      (``decide_unanswered_cancel``).
     - The return receipt of a parcel that came back (``ReturnReceipt``) is
       sent again by the same rule, and its movement, still open in myDATA,
       is asked about again (``returns.queue_unfinished_returns``).
@@ -346,18 +349,107 @@ def retry_receipts_with_mydata() -> int:
     )
     for credit_id in credits_to_send:
         tenant_celery.dispatch_on_commit(send_credit_to_mydata, [credit_id])
+    undecided = _queue_undecided_cancels(untouched_since=cutoff, batch=batch)
     returns = queue_unfinished_returns(untouched_since=cutoff, batch=batch)
-    if to_send or to_cancel or credits_to_send or returns:
+    if to_send or to_cancel or credits_to_send or undecided or returns:
         logger.warning(
             "Queued %s receipt(s) and %s credit document(s) myDATA did not "
-            "answer for, %s receipt(s) of canceled orders and %s unfinished "
-            "return(s)",
+            "answer for, %s receipt(s) of canceled orders, %s cancel(s) "
+            "without an answer and %s unfinished return(s)",
             len(to_send),
             len(credits_to_send),
             len(to_cancel),
+            undecided,
             returns,
         )
-    return len(to_send) + len(to_cancel) + len(credits_to_send) + returns
+    return (
+        len(to_send)
+        + len(to_cancel)
+        + len(credits_to_send)
+        + undecided
+        + returns
+    )
+
+
+#: The documents a cancel can be sent for, by the name a task carries.
+_CANCELABLE: dict[str, type[Any]] = {
+    document._meta.label_lower: document
+    for document in (Invoice, RetailCredit, ReturnReceipt)
+}
+
+
+def _queue_undecided_cancels(*, untouched_since: datetime, batch: int) -> int:
+    """Queue the documents whose cancel AADE has not answered, for the sweep;
+    how many were queued. A receipt set aside because its order was canceled
+    is settled instead, which asks as well."""
+    queued = 0
+    for kind, document in _CANCELABLE.items():
+        waiting = document.objects.filter(
+            mydata_cancel_unanswered_at__isnull=False,
+            updated_at__lte=untouched_since,
+        )
+        if document is Invoice:
+            waiting = waiting.filter(cancel_requested_at__isnull=True)
+        for document_id in waiting.order_by("updated_at", "id").values_list(
+            "pk", flat=True
+        )[:batch]:
+            tenant_celery.dispatch_on_commit(
+                decide_unanswered_cancel, [kind, document_id]
+            )
+            queued += 1
+    return queued
+
+
+@celery_app.task(
+    name="order.tasks.decide_unanswered_cancel",
+    base=MonitoredTask,
+    autoretry_for=TRANSIENT_ERRORS,
+    max_retries=3,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def decide_unanswered_cancel(kind: str, document_id: int) -> str:
+    """Ask AADE whether it canceled a document whose cancel it did not answer
+    (``mydata.decide_cancel``), and tell staff in the order's history. It only
+    asks: nothing is canceled here. Returns what became of it."""
+    model = _CANCELABLE[kind]
+    document = model.objects.select_related("order").get(pk=document_id)
+    claim = cancel_claim.document_claim(document)
+    if not cancel_claim.take(claim, document.order_id):
+        return "busy"
+    try:
+        document.refresh_from_db()
+        if document.mydata_cancel_unanswered_at is None:
+            return "decided_already"
+        try:
+            cancellation_mark = mydata.decide_cancel(document)
+        except (MyDataNotListedError, MyDataAuthError) as exc:
+            # To the back of the sweep: the store's credentials do not reach
+            # it, or not now.
+            document.save(update_fields=["updated_at"])
+            logger.error(
+                "Could not find out whether myDATA canceled %s: %s",
+                document.document_number,
+                exc,
+            )
+            return "not_known"
+        if document.mydata_cancel_unanswered_at is not None:
+            return "too_early"
+        OrderHistory.log_note(
+            order=document.order,
+            note=(
+                f"{document.document_number} cancelled in myDATA "
+                f"(cancellation MARK={cancellation_mark}). Its answer had "
+                "been lost."
+                if cancellation_mark is not None
+                else f"myDATA did not cancel {document.document_number}: the "
+                "cancellation that got no answer was never made, and the "
+                "document stands. If it was issued in error, cancel it again."
+            ),
+        )
+        return "canceled" if cancellation_mark is not None else "stands"
+    finally:
+        cancel_claim.give_up(claim)
 
 
 @celery_app.task(
@@ -372,6 +464,11 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
 
     Linked to the MARK of the receipt it credits. On success the PDF is
     rendered and emailed. Staff resubmit a refused one with this task.
+
+    The credit's claim is held from the read of the row across the send, so a
+    sale put back meanwhile (``order.lifecycle.kept_goods``) either sees the
+    send or has withdrawn the credit. While another act holds it this is
+    retried, then left to the sweep.
     """
 
     credit = (
@@ -387,6 +484,23 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
             credit_id,
         )
         return False
+    claim = cancel_claim.document_claim(credit)
+    if not cancel_claim.take(claim, credit.order_id):
+        if self.request.retries < self.max_retries:
+            raise self.retry()
+        return False
+    try:
+        # As the holder before us left it.
+        credit.refresh_from_db()
+        return _send_credit(self, credit)
+    finally:
+        cancel_claim.give_up(claim)
+
+
+def _send_credit(task: Any, credit: RetailCredit) -> bool:
+    if credit.mydata_status == MyDataStatus.CANCELED:
+        # Withdrawn since this was queued, or canceled.
+        return False
     if credit.mydata_mark:
         return True
     if not credit.invoice.mydata_mark:
@@ -398,7 +512,7 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
         return False
 
     order = credit.order
-    response = submit_document_to_mydata(self, order, credit)
+    response = submit_document_to_mydata(task, order, credit)
     if response is None:
         return False
 
@@ -409,7 +523,7 @@ def send_credit_to_mydata(self, credit_id: int) -> bool:
         f"{credit.invoice.invoice_number})",
     )
     tenant_celery.dispatch_on_commit(
-        credit_tasks.send_credit_email, [credit_id]
+        credit_tasks.send_credit_email, [credit.pk]
     )
     return True
 
@@ -441,14 +555,7 @@ def cancel_registered_document(task, order: Order, document) -> bool:
         document = type(document).objects.get(pk=document.pk)
         return _send_cancellation(task, order, document)
     finally:
-        try:
-            claim.release()
-        except LockError:
-            logger.warning(
-                "myDATA cancellation of %s (order #%s) outlasted its claim",
-                document.document_number,
-                order.id,
-            )
+        cancel_claim.give_up(claim)
 
 
 def _send_cancellation(task, order: Order, document) -> bool:
@@ -521,8 +628,8 @@ def _send_cancellation(task, order: Order, document) -> bool:
             order=order,
             note=(
                 f"myDATA did not answer the cancellation of "
-                f"{document.document_number}. Cancel it again: if myDATA "
-                "canceled it already, that is recorded then."
+                f"{document.document_number}. The platform asks myDATA by "
+                "itself whether it canceled it, and notes the answer here."
             ),
         )
         return False
@@ -558,20 +665,19 @@ def _cancel_at_aade(document) -> int | None:
     """Cancel *document* at AADE and record it; the cancellation's MARK, or
     ``None`` when myDATA is off.
 
-    A refusal may be AADE's answer to a second cancel, the first one's answer
-    having been lost: the cancellation it holds is looked up and recorded,
-    or the row would stay registered for good. The refusal is raised when it
-    holds none, or does not list the document."""
+    A refusal may be AADE's answer to a second cancel (error 251), the first
+    one's answer having been lost: the cancellation it holds is looked up and
+    recorded, or the row would stay registered for good. The refusal is raised
+    when it holds none, or does not list the document."""
     try:
         response = mydata.cancel_document(document)
     except MyDataValidationError as refusal:
         try:
-            cancellation_mark = find_cancellation_mark(document)
+            cancellation_mark = mydata.decide_cancel(document)
         except MyDataNotListedError:
             raise refusal from None
         if cancellation_mark is None:
             raise
-        record_cancellation(document, cancellation_mark=cancellation_mark)
         return cancellation_mark
     return None if response is None else response.cancellation_mark
 

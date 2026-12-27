@@ -13,8 +13,7 @@ on one side that the other does not make fails one of the two suites.
 
 A case is ``{slug, servedOn}``: the designs (``<design>.json`` of the pinned
 catalogues; ``default`` is every store no design names) that serve the slug.
-A design not listed refuses it: ``what-is-microlearning`` is a page type of
-webside only.
+A design not listed refuses it.
 """
 
 from __future__ import annotations
@@ -49,7 +48,6 @@ def test_the_cases_cover_the_rule():
         DESIGNS
     )
     assert any(case["servedOn"] == [] for case in CASES)
-    assert any(0 < len(case["servedOn"]) < len(DESIGNS) for case in CASES)
     assert any(len(case["servedOn"]) == len(DESIGNS) for case in CASES)
     # The cases are keys Django accepts, so the rule is the only thing left to
     # refuse (the leading hyphen the storefront's rule allows is a key

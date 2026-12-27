@@ -10,7 +10,6 @@ from django.conf import settings
 from django.core import cache as django_cache
 from django.db import transaction
 from django.utils import timezone
-from redis.exceptions import LockError
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -117,12 +116,7 @@ def send_return_receipt_to_mydata(self, receipt_id: int) -> bool:
     try:
         return _send_return_receipt(self, receipt_id)
     finally:
-        try:
-            claim.release()
-        except LockError:
-            logger.warning(
-                "Sending return receipt #%s outlasted its claim", receipt_id
-            )
+        cancel_claim.give_up(claim)
 
 
 def _send_return_receipt(task: Any, receipt_id: int) -> bool:
@@ -186,14 +180,7 @@ def close_returned_movement(receipt_id: int) -> str:
     try:
         return _close_returned_movement(receipt_id)
     finally:
-        try:
-            claim.release()
-        except LockError:
-            logger.warning(
-                "Closing the movement of return receipt #%s outlasted its "
-                "claim",
-                receipt_id,
-            )
+        cancel_claim.give_up(claim)
 
 
 def _close_returned_movement(receipt_id: int) -> str:

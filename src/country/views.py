@@ -92,7 +92,7 @@ class CountryViewSet(BaseModelViewSet):
         "sort_order",
         "translations__name",
     ]
-    ordering = ["sort_order", "translations__name"]
+    ordering = ["sort_order"]
     search_fields = [
         "alpha_2",
         "alpha_3",

@@ -28,7 +28,7 @@ from unfold.contrib.filters.admin import (
 from unfold.decorators import action, display
 from unfold.enums import ActionVariant
 
-from admin.base import BaseModelAdmin
+from admin.base import AlreadyGone, BaseModelAdmin
 from admin.displays import (
     ORDER_SOURCE_TYPE_VARIANT,
     format_dt,
@@ -440,7 +440,8 @@ class CartItemAdmin(BaseModelAdmin):
         )
 
     def delete_model(self, request, obj) -> None:
-        self.delete_queryset(request, CartItem.objects.filter(pk=obj.pk))
+        if not CartLines.remove(CartItem.objects.filter(pk=obj.pk)):
+            raise AlreadyGone
 
     def delete_queryset(self, request, queryset) -> None:
         CartLines.remove(queryset)

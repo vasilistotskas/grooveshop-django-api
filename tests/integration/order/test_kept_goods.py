@@ -527,9 +527,8 @@ class TestTheOrder:
         item.refund(1, performed_by=None)
         product.refresh_from_db()
         assert product.stock == 5
-        assert kept_goods.describe(_now(order)).units_back == 1
 
-        customer_kept_the_goods(order)
+        customer_kept_the_goods(order, came_back={item.pk: 0})
 
         product.refresh_from_db()
         item.refresh_from_db()

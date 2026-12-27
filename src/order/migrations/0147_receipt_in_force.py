@@ -1,12 +1,20 @@
 """An order's sale put back after it closed unpaid
-(``order.lifecycle.kept_goods``): the moment, and which receipt it left."""
+(``order.lifecycle.kept_goods``): the moment, and which receipt it left. And of
+each myDATA document, that a cancel of it was sent and not answered."""
 
 from django.db import migrations, models
+
+CANCEL_UNANSWERED_AT = {
+    "blank": True,
+    "help_text": "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none.",
+    "null": True,
+    "verbose_name": "myDATA Cancel Unanswered At",
+}
 
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("order", "0145_collections_named_by_their_parcel"),
+        ("order", "0146_places_end_with_the_key"),
     ]
 
     operations = [
@@ -31,5 +39,13 @@ class Migration(migrations.Migration):
                 null=True,
                 verbose_name="Sale put back at",
             ),
+        ),
+        *(
+            migrations.AddField(
+                model_name=document,
+                name="mydata_cancel_unanswered_at",
+                field=models.DateTimeField(**CANCEL_UNANSWERED_AT),
+            )
+            for document in ("invoice", "retailcredit", "returnreceipt")
         ),
     ]

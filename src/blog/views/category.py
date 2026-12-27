@@ -110,7 +110,9 @@ serializers_config: SerializersConfig = {
         operation_id="reorderBlogCategories",
         summary=_("Reorder categories"),
         description=_(
-            "Batch reorder categories by updating their sort_order values."
+            "Put categories in order: of those that share a parent, the one "
+            "with the lowest sort_order comes first. The categories left out "
+            "keep their spots."
         ),
     ),
 }
@@ -187,7 +189,7 @@ class BlogCategoryViewSet(BaseModelViewSet):
         "tree_id",
         "name",
     ]
-    ordering = ["sort_order", "lft", "-created_at"]
+    ordering = ["sort_order"]
     # ``posts`` lists BlogPost rows, so it sorts by the post contract —
     # the tree fields above would be wrong columns for that queryset.
     action_ordering = {"posts": BLOG_POST_ORDERING}
@@ -302,19 +304,19 @@ class BlogCategoryViewSet(BaseModelViewSet):
         serializer.is_valid(raise_exception=True)
 
         categories_data = serializer.validated_data["categories"]
-        updated_count = 0
-
-        for category_data in categories_data:
-            try:
-                category = BlogCategory.objects.get(id=category_data["id"])
-                category.sort_order = category_data["sort_order"]
-                category.save(update_fields=["sort_order"])
-                updated_count += 1
-            except BlogCategory.DoesNotExist:
-                continue
+        places = BlogCategory.put_in_order(
+            [
+                category["id"]
+                for category in sorted(
+                    categories_data, key=lambda each: each["sort_order"]
+                )
+            ]
+        )
 
         response_data = {
-            "updated_count": updated_count,
+            "updated_count": sum(
+                category["id"] in places for category in categories_data
+            ),
             "message": _("Categories reordered successfully."),
         }
 

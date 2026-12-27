@@ -4,7 +4,6 @@ from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 from mptt.fields import TreeForeignKey
-from mptt.models import MPTTModel
 from parler.models import TranslatedFields
 
 from blog.managers.category import BlogCategoryManager
@@ -16,6 +15,7 @@ from core.models import (
     SortableModel,
     TimeStampMixinModel,
     TranslatableModel,
+    TreeModel,
     UUIDModel,
 )
 from core.utils.files import UniqueUploadTo
@@ -30,8 +30,10 @@ class BlogCategory(
     TimeStampMixinModel,
     SortableModel,
     UUIDModel,
-    MPTTModel,
+    TreeModel,
 ):
+    ordering_scope = ("parent",)
+
     id = models.BigAutoField(primary_key=True)
     slug = models.SlugField(_("Slug"), max_length=255, unique=True)
     image = ImageAndSvgField(
@@ -106,7 +108,7 @@ class BlogCategory(
     class Meta(TypedModelMeta):
         verbose_name = _("Blog Category")
         verbose_name_plural = _("Blog Categories")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -115,7 +117,7 @@ class BlogCategory(
         ]
 
     class MPTTMeta:
-        order_insertion_by = ["sort_order"]
+        order_insertion_by = ["sort_order", "id"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -147,11 +149,6 @@ class BlogCategory(
         """The category page's path on the storefront, without a locale
         prefix — ``core.utils.tenant_urls`` adds the host and prefix."""
         return f"/blog/category/{self.id}/{self.slug}"
-
-    def get_ordering_queryset(self):
-        return BlogCategory.objects.filter(parent=self.parent).get_descendants(
-            include_self=True
-        )
 
     @property
     def recursive_post_count(self) -> int:

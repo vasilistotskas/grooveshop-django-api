@@ -74,9 +74,8 @@ class KeptGoodsForm(BaseDialogForm):
                 max_value=line.restocked,
                 widget=UnfoldAdminIntegerFieldWidget,
                 help_text=_(
-                    "%(restocked)d were put back into stock, and money went "
-                    "back for the order that names no product. The ones that "
-                    "did not come back are taken off the stock again."
+                    "%(restocked)d were put back into stock. The ones that "
+                    "did not come back are taken off it again."
                 )
                 % {"restocked": line.restocked},
             )

@@ -33,24 +33,6 @@ class TagModelTestCase(TestCase):
             f"{tag_label} ({'active' if self.tag.active else 'inactive'})",
         )
 
-    def test_get_ordering_queryset(self):
-        Tag.objects.all().delete()
-
-        tags = [
-            TagFactory(sort_order=1, active=True),
-            TagFactory(sort_order=2, active=True),
-            TagFactory(sort_order=3, active=True),
-        ]
-
-        for tag in tags:
-            tag.save()
-
-        ordered_tags = Tag.objects.all().order_by("sort_order")
-
-        ordered_sort_orders = [tag.sort_order for tag in ordered_tags]
-
-        self.assertEqual(ordered_sort_orders, [0, 1, 2])
-
     def test_get_usage_count(self):
         self.assertEqual(self.tag.get_usage_count(), 0)
 

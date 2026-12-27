@@ -199,12 +199,12 @@ def test_a_node_at_its_current_version_is_left_alone():
 
 
 def test_a_version_nothing_reaches_is_refused_rather_than_guessed_at():
-    block = catalogue(about_content=2)
+    block = catalogue(rich_card=2)
 
-    with pytest.raises(NoUpgradePath, match="no upgrade from about_content@1"):
+    with pytest.raises(NoUpgradePath, match="no upgrade from rich_card@1"):
         upgrade_node(
-            {"type": "about_content@1", "settings": {}},
-            block.get("about_content"),
+            {"type": "rich_card@1", "settings": {}},
+            block.get("rich_card"),
             "n",
             block,
         )

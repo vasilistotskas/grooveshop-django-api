@@ -30,6 +30,8 @@ class ProductImage(
     SortableModel,
     UUIDModel,
 ):
+    ordering_scope = ("product",)
+
     id = models.BigAutoField(primary_key=True)
     product = models.ForeignKey(
         "product.Product",
@@ -82,7 +84,7 @@ class ProductImage(
     class Meta(TypedModelMeta):
         verbose_name = _("Product Image")
         verbose_name_plural = _("Product Images")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -107,9 +109,6 @@ class ProductImage(
         return gettext("%(product)s image (secondary)") % {
             "product": self.product
         }
-
-    def get_ordering_queryset(self):
-        return self.product.images.all()
 
     def _forget_another_source(self) -> None:
         """A file that someone put in the place of the fetched one is not from

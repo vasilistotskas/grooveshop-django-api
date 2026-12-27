@@ -1,5 +1,5 @@
 """The units of an order whose sale is put back (#1488): only what the customer
-kept leaves the shelf. The rows are U1 to U4 of ``docs/order/kept-goods.md``."""
+kept leaves the shelf. The rows are U1 to U3 of ``docs/order/kept-goods.md``."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from order.lifecycle.kept_goods import (
     KeptGoodsRefused,
     customer_kept_the_goods,
 )
-from order.models import Order, OrderItem
+from order.models import Order, OrderItem, StockLog
 from order.models.withdrawal import OrderWithdrawalItem
 from order.refunds.service import RefundService
 from order.withdrawals.service import WithdrawalService
@@ -113,7 +113,27 @@ def test_u2_what_a_refund_by_lines_paid_for_stays():
     assert _now(order).invoice.total.amount == Decimal(62)
 
 
-def test_u2_u3_the_rest_of_the_line_is_taken_off():
+def test_u1_not_a_restock_from_before_its_line_was_kept():
+    """Releases before ``StockLog.order_item`` wrote none on a restock. It is
+    the line's, as ``refunded_quantity`` says, and no cancel's."""
+    order, item = _of(1)
+    _closes(order)
+    item.refund(1, performed_by=None)
+    StockLog.objects.filter(order=order).update(order_item=None)
+    _collected(order)
+    assert _shelf(item) == (1, 1, True)
+    sale = kept_goods.describe(_now(order))
+    assert (sale.units_back, [line.pk for line in sale.unclear]) == (
+        0,
+        [item.pk],
+    )
+
+    customer_kept_the_goods(order, came_back={item.pk: 0})
+
+    assert _shelf(item) == (0, 0, False)
+
+
+def test_u2_u3_the_rest_of_the_line_is_asked_about():
     order, item = _of(2, gift=Decimal(62))
     RefundService.refund_order(
         delivered_to_the_customer(order),
@@ -124,18 +144,22 @@ def test_u2_u3_the_rest_of_the_line_is_taken_off():
     item.refund(2, performed_by=None)
     _collected(order)
     assert _shelf(item) == (2, 2, True)
-    sale = kept_goods.describe(_now(order))
-    assert (sale.units_back, sale.unclear) == (1, ())
+    [line] = kept_goods.describe(_now(order)).unclear
+    assert (line.came_back, line.restocked) == (1, 2)
+    # The one that was refunded did come back, whatever staff say.
+    with pytest.raises(KeptGoodsRefused, match="Say how many of the 2"):
+        customer_kept_the_goods(order, came_back={item.pk: 0})
 
-    customer_kept_the_goods(order)
+    customer_kept_the_goods(order, came_back={item.pk: 1})
 
     assert _shelf(item) == (1, 1, False)
 
 
-class TestU4WhenNothingSaysIt:
-    @pytest.fixture(params=["cash", "gift card"])
+class TestU3WhenNoRefundNamesThem:
+    @pytest.fixture(params=["nothing yet", "cash", "gift card"])
     def unclear(self, request):
-        """V2 and V4: three units restocked, and an amount went back."""
+        """Three units restocked: the goods came first and no refund followed
+        yet, or an amount went back (V2 and V4)."""
         by_card = request.param == "gift card"
         order, item = _of(3, gift=GIFT if by_card else Decimal(0))
         _closes(order)
@@ -143,7 +167,7 @@ class TestU4WhenNothingSaysIt:
         if by_card:
             _gives_the_card_back(order)
         _collected(order)
-        if not by_card:
+        if request.param == "cash":
             _refund(order, "TRX-1", "41.33")
         return order, item
 

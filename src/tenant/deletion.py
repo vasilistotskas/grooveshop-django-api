@@ -35,6 +35,7 @@ from django.urls import NoReverseMatch, reverse
 from django.utils.html import format_html
 from django.utils.text import capfirst
 
+from admin.base import AlreadyGone
 from tenant.app_labels import tenant_only_app_labels
 from tenant.reference_guard import references_to
 
@@ -120,7 +121,11 @@ class PublicSchemaDeletionMixin(admin.ModelAdmin):
     tenant-only tables."""
 
     def delete_model(self, request, obj):
-        delete_public(type(obj)._base_manager.filter(pk=obj.pk))
+        deleted, _each = delete_public(
+            type(obj)._base_manager.filter(pk=obj.pk)
+        )
+        if not deleted:
+            raise AlreadyGone
 
     def delete_queryset(self, request, queryset):
         delete_public(queryset)

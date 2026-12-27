@@ -456,9 +456,9 @@ class ShippingCarrierInterface(ABC):
         return None
 
     def apply_last_report(self, shipment: Any) -> None:
-        """Do to the order of *shipment*, locked with it by the caller and
-        following its parcel again, what the carrier last reported on that
-        parcel, as if it came now (``shipping.parcel_reports``).
+        """Do to the order of *shipment*, locked with it by the caller, what
+        the carrier last reported on its parcel, as if it came now
+        (``shipping.parcel_reports``).
 
         Default: nothing, for a carrier that reports nothing."""
 

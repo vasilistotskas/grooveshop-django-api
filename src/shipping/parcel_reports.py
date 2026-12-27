@@ -137,12 +137,13 @@ def move_order(
 
 def catch_up_with_the_parcel(order_id: int) -> None:
     """The number of order *order_id* was written: do to it what the couriers
-    last reported on the parcel it follows now.
+    last reported on its parcels.
 
     A parcel the order did not follow may have ended meanwhile, and its
-    courier says so once. Only a voucher or parcel that nobody canceled: a
-    canceled one says nothing of where the goods are. Applying a report the
-    order has had already changes nothing.
+    courier says so once; :func:`move_order` asks which one it follows now.
+    Only of a voucher or parcel that nobody canceled: a canceled one says
+    nothing of where the goods are. A report the order has had already changes
+    nothing.
     """
     order = Order.objects.filter(pk=order_id).first()
     if order is None:
@@ -156,11 +157,7 @@ def catch_up_with_the_parcel(order_id: int) -> None:
                 )
             )
             voucher = adapter.voucher(shipment)
-            if (
-                voucher is not None
-                and voucher.state is VoucherState.ISSUED
-                and order_follows(shipment)
-            ):
+            if voucher is not None and voucher.state is VoucherState.ISSUED:
                 adapter.apply_last_report(shipment)
 
 

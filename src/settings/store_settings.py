@@ -582,7 +582,8 @@ EXTRA_SETTINGS_DEFAULTS = [
             "After how many days without delivery an order is marked for "
             "follow-up, on the dashboard and in the order list. Unpaid "
             "online orders are left out. With 0 no order is marked for its "
-            "days; one whose BOX NOW parcel was canceled is always marked."
+            "days; one whose BOX NOW parcel was canceled, not collected in "
+            "time or cannot be found is always marked."
         ),
         "unit": "days",
         "none": _("Off"),

@@ -370,6 +370,11 @@ def _status_update(order: Order, env: RenderEnv, status: str) -> dict[str, Any]:
             "items": order_lines(order),
             "status": status,
             "status_display": OrderStatus(status).label,
+            "came_back_undelivered": status == OrderStatus.RETURNED
+            and not is_sample(order)
+            and not OrderHistory.objects.deliveries()
+            .filter(order=order)
+            .exists(),
             "review_links": (
                 _review_links(order, env.language)
                 if status in REVIEW_INVITING_STATUSES

@@ -352,10 +352,25 @@ class TestCustomerOrderEmails:
     )
     def test_status_update(self, language, status):
         order = build_order(language, status=status)
+        OrderHistory.log_status_change(
+            order=order,
+            previous_status=OrderStatus.SHIPPED,
+            new_status=OrderStatus.DELIVERED,
+        )
 
         assert send_order_status_update_email.run(order.id, status) is True
 
         assert_sent(f"order_{status.lower()}", language)
+
+    def test_returned_undelivered(self, language):
+        order = build_order(language, status=OrderStatus.RETURNED)
+
+        assert (
+            send_order_status_update_email.run(order.id, OrderStatus.RETURNED)
+            is True
+        )
+
+        assert_sent("order_returned_undelivered", language)
 
     def test_review_request(self, language, settings):
         # A marketing mail: its unsubscribe headers carry a signed token,

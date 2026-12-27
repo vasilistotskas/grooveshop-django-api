@@ -13,6 +13,7 @@ The cases, one by one: ``docs/order/replaced-parcel.md``.
 from __future__ import annotations
 
 import logging
+from collections.abc import Mapping
 from typing import Any
 
 from django.db import transaction
@@ -22,7 +23,11 @@ from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
 from core.utils.i18n import store_language
-from order.enum.status import NOT_SHIPPED_STATUSES, OrderStatus
+from order.enum.status import (
+    NOT_SHIPPED_STATUSES,
+    STATUSES_NO_REPORT_MOVES,
+    OrderStatus,
+)
 from order.exceptions import InvalidStatusTransitionError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
@@ -45,6 +50,32 @@ logger = logging.getLogger(__name__)
 #: said once for a parcel.
 NOTE_KEY = "replaced_parcel"
 
+#: The one rule of which reports end a parcel's way to the customer, and what
+#: status its order has then. Any other leaves the order as it is: the parcel
+#: is on its way, or may still arrive (``shipping.enum.MAY_STILL_ARRIVE``).
+ORDER_STATUS_OF_OUTCOME: dict[ParcelOutcome, OrderStatus] = {
+    ParcelOutcome.DELIVERED: OrderStatus.DELIVERED,
+    ParcelOutcome.COMING_BACK: OrderStatus.RETURNED,
+    ParcelOutcome.RETURNED: OrderStatus.RETURNED,
+}
+
+#: What staff read of the parcel the order follows while it has not arrived
+#: and still may. Its order is in the follow-up list meanwhile.
+MAY_STILL_ARRIVE_NOTES: dict[ParcelOutcome, StrOrPromise] = {
+    ParcelOutcome.UNCOLLECTED: _(
+        "Parcel {number} was not collected in time, {carrier} says. The "
+        "customer may still collect it for a short while; if not, it comes "
+        "back. The order changes once {carrier} reports which. If the "
+        "customer still wants it, tell them to collect it now."
+    ),
+    ParcelOutcome.LOOKED_FOR: _(
+        "{carrier} cannot find parcel {number} and is looking for it. It may "
+        "still be delivered, so the order stays as it is. Check that it left "
+        "the store. If it is not found, send another parcel, or mark the "
+        "order as returned and give back what was paid."
+    ),
+}
+
 #: What staff read of a parcel the order does not follow any more, by how it
 #: ended. A canceled one is staff's own doing.
 REPLACED_PARCEL_NOTES: dict[ParcelOutcome, StrOrPromise] = {
@@ -53,7 +84,7 @@ REPLACED_PARCEL_NOTES: dict[ParcelOutcome, StrOrPromise] = {
         "now, so its status did not change. If {followed} is still on its "
         "way, its courier may have to bring it back."
     ),
-    ParcelOutcome.NOT_BACK: _(
+    ParcelOutcome.COMING_BACK: _(
         "{carrier} did not deliver parcel {number}, and the store does not "
         "have it back. The order follows {followed} now, so its status did "
         "not change."
@@ -86,7 +117,8 @@ def move_order(
 ) -> None:
     """Take the order of *shipment*, locked with it by the caller, to
     *new_status*, what the courier's report means for an order in its status
-    (``None``: nothing).
+    (:data:`ORDER_STATUS_OF_OUTCOME`; ``None``: nothing). Staff read a note
+    while the parcel is late and may still arrive.
 
     An order that has not shipped yet goes through SHIPPED on its way to
     DELIVERED or RETURNED: a courier can jump there between two polls, and the
@@ -97,9 +129,11 @@ def move_order(
     if not order_follows(shipment):
         note_replaced_parcel(shipment)
         return
+    order: Order = shipment.order
+    if order.status not in STATUSES_NO_REPORT_MOVES:
+        _note_outcome(shipment, MAY_STILL_ARRIVE_NOTES)
     if new_status is None:
         return
-    order: Order = shipment.order
     steps = [new_status]
     if (
         new_status in (OrderStatus.DELIVERED, OrderStatus.RETURNED)
@@ -241,8 +275,16 @@ def record_collected_cash(
 def note_replaced_parcel(shipment: Any) -> None:
     """Say on the order how the parcel of *shipment*, which it does not follow
     any more, ended; nothing while it has not."""
+    _note_outcome(shipment, REPLACED_PARCEL_NOTES)
+
+
+def _note_outcome(
+    shipment: Any, notes: Mapping[ParcelOutcome, StrOrPromise]
+) -> None:
+    """Say which of *notes* the courier's last report on *shipment* calls
+    for."""
     outcome = ShippingService.shipment_outcome(shipment)
-    if outcome is not None and (note := REPLACED_PARCEL_NOTES.get(outcome)):
+    if outcome is not None and (note := notes.get(outcome)):
         _note_once(shipment, outcome.value, note)
 
 

@@ -69,7 +69,7 @@ from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
-from shipping.enum import ParcelOutcome
+from shipping.enum import NOT_WITH_THE_STORE, ParcelOutcome
 from shipping.followed_parcel import (
     follows_another_parcel,
     follows_another_parcel_q,
@@ -113,7 +113,7 @@ def _where_is_the_parcel(order: Order) -> _Parcel:
     match outcome:
         case ParcelOutcome.RETURNED:
             return _Parcel.BACK
-        case ParcelOutcome.NOT_BACK:
+        case outcome if outcome in NOT_WITH_THE_STORE:
             return _Parcel.NOT_WITH_THE_STORE
         case ParcelOutcome.NEVER_LEFT:
             return _Parcel.NEVER_LEFT
@@ -354,7 +354,7 @@ def _came_back_under_the_duty_q() -> Q:
     return ShippingService.parcel_returned_q(since) | (
         marked_returned
         & ~ShippingService.parcel_outcome_q(
-            ParcelOutcome.NOT_BACK,
+            *NOT_WITH_THE_STORE,
             ParcelOutcome.NEVER_LEFT,
             ParcelOutcome.UNCLEAR,
         )

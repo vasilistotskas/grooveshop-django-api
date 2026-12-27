@@ -68,6 +68,8 @@
             {% trans "Your order has been completed successfully. Thank you for shopping with us!" %}
         {% elif status == "CANCELED" %}
             {% trans "Your order has been canceled. If you didn't request this, please contact us." %}
+        {% elif came_back_undelivered %}
+            {% trans "Your parcel was not delivered, so it goes back to the store. If you still want what you ordered, please contact us." %}
         {% elif status == "RETURNED" %}
             {% trans "Your return has been received and is being processed." %}
         {% elif status == "REFUNDED" %}

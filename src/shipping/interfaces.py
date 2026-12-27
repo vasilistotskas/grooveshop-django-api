@@ -470,6 +470,14 @@ class ShippingCarrierInterface(ABC):
         Default: ``None``, for a carrier that collects no cash."""
         return None
 
+    def early_returns(self) -> QuerySet[Any] | None:
+        """The shipments delivered after a report that did not end their way
+        (``shipping.enum.MAY_STILL_ARRIVE``), whose orders were returned by it
+        and still are, though never delivered before.
+
+        Default: ``None``, for a carrier that gives no such report."""
+        return None
+
     def book_collection(self, shipment: Any) -> None:
         """Book the cash this carrier collected with the parcel of
         *shipment*, locked with its order by the caller

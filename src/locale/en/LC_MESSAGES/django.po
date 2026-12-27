@@ -2485,8 +2485,8 @@ msgstr "After how many days without a change an empty guest cart is deleted, at 
 msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1. While checkout reminders are on, your privacy policy states this number."
 msgstr "After how many days without a change the cart of a visitor without an account is deleted. At least 1. While checkout reminders are on, your privacy policy states this number."
 
-msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
-msgstr "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
+msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled, not collected in time or cannot be found is always marked."
+msgstr "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled, not collected in time or cannot be found is always marked."
 
 msgid "After how many days without signing in a customer who has bought from you gets the “We miss you” email. A lower number writes to more customers; the email itself is turned off in Emails."
 msgstr "After how many days without signing in a customer who has bought from you gets the “We miss you” email. A lower number writes to more customers; the email itself is turned off in Emails."
@@ -12416,8 +12416,14 @@ msgstr "Needs follow-up"
 msgid "Needs follow-up since"
 msgstr "Needs follow-up since"
 
+msgid "Needs follow-up: the carrier cannot find the parcel and is looking for it."
+msgstr "Needs follow-up: the carrier cannot find the parcel and is looking for it."
+
 msgid "Needs follow-up: the parcel was canceled while the order is still open. Create a new parcel or cancel the order."
 msgstr "Needs follow-up: the parcel was canceled while the order is still open. Create a new parcel or cancel the order."
+
+msgid "Needs follow-up: the parcel was not collected in time. The customer may still collect it for a short while."
+msgstr "Needs follow-up: the parcel was not collected in time. The customer may still collect it for a short while."
 
 msgid "Neither"
 msgstr "Neither"
@@ -14484,6 +14490,10 @@ msgstr "Parcel receiver"
 
 msgid "Parcel sender"
 msgstr "Parcel sender"
+
+#, python-brace-format
+msgid "Parcel {number} was not collected in time, {carrier} says. The customer may still collect it for a short while; if not, it comes back. The order changes once {carrier} reports which. If the customer still wants it, tell them to collect it now."
+msgstr "Parcel {number} was not collected in time, {carrier} says. The customer may still collect it for a short while; if not, it comes back. The order changes once {carrier} reports which. If the customer still wants it, tell them to collect it now."
 
 msgid "Parcel_COD_Amount from ACS."
 msgstr "Parcel_COD_Amount from ACS."
@@ -26355,6 +26365,9 @@ msgstr "Your parcel is on its way"
 msgid "Your parcel is on its way!"
 msgstr "Your parcel is on its way!"
 
+msgid "Your parcel was not delivered, so it goes back to the store. If you still want what you ordered, please contact us."
+msgstr "Your parcel was not delivered, so it goes back to the store. If you still want what you ordered, please contact us."
+
 msgid "Your password has been changed."
 msgstr "Your password has been changed."
 
@@ -27112,6 +27125,10 @@ msgstr "without voucher"
 #, python-brace-format
 msgid "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
 msgstr "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
+
+#, python-brace-format
+msgid "{carrier} cannot find parcel {number} and is looking for it. It may still be delivered, so the order stays as it is. Check that it left the store. If it is not found, send another parcel, or mark the order as returned and give back what was paid."
+msgstr "{carrier} cannot find parcel {number} and is looking for it. It may still be delivered, so the order stays as it is. Check that it left the store. If it is not found, send another parcel, or mark the order as returned and give back what was paid."
 
 #, python-brace-format
 msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded and the order stays closed, so the amount is owed back: refund it from the order's page, as a goodwill amount. If the customer kept the goods, do not refund it: the sale was taken back when the order closed, and the new receipt it needs cannot be issued from here yet."

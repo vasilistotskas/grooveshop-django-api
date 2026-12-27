@@ -241,16 +241,22 @@ class TestTheCarrierBringsTheParcelBack:
         assert sent.connected == str(invoice.mydata_mark)
         assert aade.closed == [invoice.mydata_qr_url]
 
-    @pytest.mark.parametrize("event", ["expired", "missing", "lost"])
+    @pytest.mark.parametrize("event", ["accepted-for-return", "lost"])
     def test_a_parcel_that_is_not_in_the_store_is_only_noted(
         self, aade, commit, django_capture_on_commit_callbacks, event
     ):
-        """BOX NOW marks the order as returned when nobody collected the
-        parcel in time, days before the store has it."""
+        """The order is returned when its parcel turns around, days before the
+        store has it, or by staff who gave up on a lost one."""
         shipment, _invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
 
         with commit():
             _boxnow_webhook(shipment, event)
+        if event == "lost":
+            with commit():
+                _mark(
+                    Order.objects.get(pk=shipment.order_id),
+                    OrderStatus.RETURNED,
+                )
 
         order = Order.objects.get(pk=shipment.order_id)
         assert order.status == OrderStatus.RETURNED

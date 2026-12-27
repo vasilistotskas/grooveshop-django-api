@@ -45,7 +45,8 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
 |---|---|---|
 | ACS `returned` with `returned_flag=1` and `delivery_flag=1`, BOX NOW `returned` | `RETURNED` | issued, whatever the order's status |
 | ACS or BOX NOW `delivered` | `DELIVERED` | none |
-| ACS `returned` with `returned_flag=1` alone, ACS `lost`; BOX NOW `expired`, `accepted_for_return`, `missing`, `lost`, and any scan after one of them that is not a final state | `NOT_BACK` | none yet, and an order note says so |
+| ACS `returned` with `returned_flag=1` alone; BOX NOW `accepted_for_return`, a depot scan after `expired`, and any scan after either | `COMING_BACK` | none yet, and an order note says so |
+| BOX NOW `expired` (`UNCOLLECTED`); BOX NOW `missing` and `lost` (`LOOKED_FOR`) | the parcel may still arrive ([§5.6](replaced-parcel.md)) | none yet, and an order note says so if staff marked the order as returned |
 | BOX NOW `canceled` | `NEVER_LEFT` | none, and staff cannot issue one: BOX NOW cancels a parcel only before the pickup |
 | ACS `canceled` | `UNCLEAR` | none by itself: a voucher can be retired before the pickup or on the road, so an order note asks staff to decide |
 | anything else | not said | issued when staff mark the order as returned, unless it follows another parcel |
@@ -62,11 +63,11 @@ platform issues for (`MyDataConfig.is_ready`), whose parcel came back
   staff sent in its place. The receipt declared the movement of the first, whose
   carrier alone decides, and the ACS poll follows it for that
   (`watched_replaced_q`).
-- **RETURNED does not mean the parcel is back.** BOX NOW's `expired` makes the
-  order RETURNED when nobody collected it in time. The receipt waits for
-  `returned`, by webhook or by the poll, which asks about an expired parcel
-  every `RETURNING_PARCEL_POLL_HOURS` (6) until `RETURNED_PARCEL_WATCH_DAYS` after
-  its last event. Staff issue it from the order if it never comes.
+- **RETURNED does not mean the parcel is back.** The order is RETURNED once BOX
+  NOW has the parcel on its way to the store ([§5.6](replaced-parcel.md)), days
+  before it hands it over. The receipt waits for `returned`, by webhook or by
+  the poll ([§5.2](shipping-boxnow.md)). Staff issue it from the order if it
+  never comes.
 - **ACS says `returned` when the parcel turns around**, not when the store has
   it. Its REST manual (April 2026, tracking summary): first `shipment_status` 6,
   «προς επιστροφή», and at the end 7, «όταν παραδοθεί στον αποστολέα μαζί με

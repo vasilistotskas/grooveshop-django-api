@@ -4,7 +4,9 @@ The store owner's purpose is customer service. A shopper who ordered N
 calendar days ago and has no parcel is about to write in; counting from
 placement catches both an order nobody shipped and a parcel stuck in
 transit, and a reason says which. An open order whose parcel the carrier
-canceled ships nothing until staff decide, so it is flagged at once.
+canceled ships nothing until staff decide, so it is flagged at once. So is one
+whose parcel is late at its carrier and may still arrive: the customer may
+need a call.
 
 The rule is one queryset (``OrderQuerySet.needing_follow_up``); the
 admin badge, its filter and the dashboard counter all read it, so they
@@ -23,7 +25,11 @@ chase) and EITHER:
 * its status is PENDING or PROCESSING and its carrier shipment is canceled
   (``ShippingService.canceled_shipment_q``: a BoxNow parcel canceled while
   the order stayed open), whatever its age: staff create a new parcel or
-  cancel the order.
+  cancel the order; OR
+* its status is PENDING, PROCESSING or SHIPPED and its carrier says that the
+  parcel was not collected in time, or that it is looking for it
+  (``shipping.enum.MAY_STILL_ARRIVE``), unless the order follows another
+  parcel by now.
 """
 
 from __future__ import annotations
@@ -41,6 +47,8 @@ from core import store_settings
 from order.enum.status import OrderStatus
 from order.managers.order import awaiting_online_payment_q
 from order.models.order import Order
+from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
+from shipping.followed_parcel import follows_another_parcel_q
 from shipping.interfaces import registered_providers
 from shipping.services import ShippingService
 
@@ -96,16 +104,23 @@ def canceled_shipment_q() -> Q | None:
     return Q(status__in=needs_processing) & canceled
 
 
-def follow_up_q(now: datetime | None = None) -> Q | None:
-    """The rule as a ``Q`` on ``Order``; ``None`` when it can flag
-    nothing."""
+def late_parcel_q() -> Q:
+    """An open order whose parcel is late at its carrier and may still
+    arrive."""
+    return (
+        Q(status__in=follow_up_statuses())
+        & ShippingService.parcel_outcome_q(*MAY_STILL_ARRIVE)
+        & ~follows_another_parcel_q()
+    )
+
+
+def follow_up_q(now: datetime | None = None) -> Q:
+    """The rule as a ``Q`` on ``Order``."""
     rules = [
         rule
-        for rule in (_waited_q(now), canceled_shipment_q())
+        for rule in (_waited_q(now), canceled_shipment_q(), late_parcel_q())
         if rule is not None
     ]
-    if not rules:
-        return None
     return reduce(operator.or_, rules) & ~awaiting_online_payment_q()
 
 
@@ -116,6 +131,14 @@ def has_canceled_shipment(order: Order) -> bool:
         rule is not None
         and type(order).objects.filter(rule, pk=order.pk).exists()
     )
+
+
+def late_parcel(order: Order) -> ParcelOutcome | None:
+    """What its carrier says of the parcel of ``order``, when the order is
+    flagged for it."""
+    if not type(order).objects.filter(late_parcel_q(), pk=order.pk).exists():
+        return None
+    return ShippingService.parcel_outcome(order)
 
 
 def follow_up_reason(order: Order) -> StrPromise | None:

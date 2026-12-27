@@ -67,33 +67,12 @@ from shipping_boxnow.services.claims import BoxNowMintClaims
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.labels import BoxNowLabels
 from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.outcomes import outcome_of, outcome_q
 from shipping_boxnow.services.tracking import BoxNowTracking
 from tenant import celery as tenant_celery
 lazy from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 
 logger = logging.getLogger(__name__)
-
-# How each final state left the goods. EXPIRED (not collected in time) and
-# ACCEPTED_FOR_RETURN are parcels still to be brought back: BOX NOW reports
-# RETURNED once the store has them. BOX NOW cancels a parcel only while it is
-# ``new``, so a canceled one never left the store.
-PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
-    BoxNowParcelState.DELIVERED: ParcelOutcome.DELIVERED,
-    BoxNowParcelState.RETURNED: ParcelOutcome.RETURNED,
-    BoxNowParcelState.EXPIRED: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.ACCEPTED_FOR_RETURN: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.MISSING: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.LOST: ParcelOutcome.NOT_BACK,
-    BoxNowParcelState.CANCELED: ParcelOutcome.NEVER_LEFT,
-}
-
-# The states that say a parcel is not with the store. Whatever scan follows one
-# of them, the parcel is still on its way back until BOX NOW says otherwise.
-NOT_BACK_STATES = [
-    state
-    for state, outcome in PARCEL_OUTCOME.items()
-    if outcome is ParcelOutcome.NOT_BACK
-]
 
 # The jsonpath of whether a shipment's metadata names parcel ``$number`` as
 # canceled, by the rule of ``BoxNowCarrier.canceled_numbers``.
@@ -195,30 +174,18 @@ class BoxNowCarrier(ShippingCarrierInterface):
         return shipment.last_event_at
 
     def parcel_outcome(self, shipment: Any) -> ParcelOutcome | None:
-        outcome = PARCEL_OUTCOME.get(shipment.parcel_state)
-        if (
-            outcome is None
-            and shipment.events.filter(event_type__in=NOT_BACK_STATES).exists()
-        ):
-            return ParcelOutcome.NOT_BACK
-        return outcome
+        return outcome_of(shipment, shipment.parcel_state)
 
     def parcel_outcome_q(self, outcomes: Collection[ParcelOutcome]) -> Q:
-        states = [
-            state
-            for state, outcome in PARCEL_OUTCOME.items()
-            if outcome in outcomes
-        ]
         # Never a condition across the join: an order without a shipment of
         # ours would read NULL, and drop out of a negation.
-        shipments = BoxNowShipment.objects.filter(order=OuterRef("pk"))
-        rule = Q(Exists(shipments.filter(parcel_state__in=states)))
-        if ParcelOutcome.NOT_BACK not in outcomes:
-            return rule
-        turned_around = shipments.filter(
-            events__event_type__in=NOT_BACK_STATES
-        ).exclude(parcel_state__in=PARCEL_OUTCOME)
-        return rule | Q(Exists(turned_around))
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    outcome_q(outcomes), order=OuterRef("pk")
+                )
+            )
+        )
 
     def parcel_returned_q(self, since: datetime) -> Q:
         return Q(
@@ -232,20 +199,19 @@ class BoxNowCarrier(ShippingCarrierInterface):
         )
 
     def parcel_coming_back_q(self, first: datetime, last: datetime) -> Q:
-        shipments = BoxNowShipment.objects.filter(
-            order=OuterRef("pk"), last_event_at__range=(first, last)
+        # One out of time that nothing more was heard of is on its way too:
+        # the locker keeps it for a day longer, no more.
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    outcome_q(
+                        {ParcelOutcome.UNCOLLECTED, ParcelOutcome.COMING_BACK}
+                    ),
+                    order=OuterRef("pk"),
+                    last_event_at__range=(first, last),
+                )
+            )
         )
-        turned_around = shipments.filter(
-            parcel_state__in=[
-                BoxNowParcelState.EXPIRED,
-                BoxNowParcelState.ACCEPTED_FOR_RETURN,
-            ]
-        )
-        # A scan on the way back followed one of those.
-        scanned_since = shipments.filter(
-            events__event_type__in=NOT_BACK_STATES
-        ).exclude(parcel_state__in=PARCEL_OUTCOME)
-        return Q(Exists(turned_around)) | Q(Exists(scanned_since))
 
     def holds_the_parcel(self, shipment: Any) -> bool:
         """BOX NOW holds a parcel for the shipment (created, or taken over
@@ -309,6 +275,9 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     def unbooked_collections(self) -> QuerySet[BoxNowShipment]:
         return BoxNowTracking.unbooked_collections()
+
+    def early_returns(self) -> QuerySet[BoxNowShipment]:
+        return BoxNowTracking.early_returns()
 
     def book_collection(self, shipment: Any) -> None:
         BoxNowTracking._record_collection(shipment)

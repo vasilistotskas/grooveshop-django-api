@@ -63,7 +63,7 @@ class BlogTagViewSet(BaseModelViewSet):
         "posts_count",
         "total_likes",
     ]
-    ordering = ["sort_order", "-created_at"]
+    ordering = ["sort_order"]
     search_fields = ["translations__name"]
 
     def get_queryset(self):

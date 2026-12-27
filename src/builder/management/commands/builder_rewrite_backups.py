@@ -47,11 +47,12 @@ from django.db import connection, transaction
 from django.db.models import Count
 from django.utils.translation import gettext_lazy as _
 
+from builder.anchors import anchor_issues
 from builder.document_rewrite import RunNotRestorable, restore_run
 from builder.errors import StorefrontUnavailableError
 from builder.models import BuilderRewriteBackup, BuilderRewriteRun
 from builder.services.publishing import release_again
-from builder.services.review import anchor_catalogue, anchor_refusals
+from builder.services.review import stored_catalogue, stored_refusals
 from core.management.tenant_mixin import TenantCommandMixin
 from core.retention import delete_in_batches
 
@@ -185,14 +186,16 @@ class Command(TenantCommandMixin, BaseCommand):
             return []
         self._held = True
         # Read before the release lock, and needed only if a page put back
-        # turns out to lack its working part: ``anchor_refusals`` says so.
+        # turns out to lack its working part: ``stored_refusals`` says so.
         catalogue = None
         with suppress(StorefrontUnavailableError):
-            catalogue = anchor_catalogue(self._originals(run))
+            catalogue = stored_catalogue(self._originals(run), anchor_issues)
         try:
             with transaction.atomic():
                 result = restore_run(run, leave_changed=leave_changed)
-                refused = anchor_refusals(result.put_back, catalogue)
+                refused = stored_refusals(
+                    result.put_back, catalogue, anchor_issues
+                )
                 if result.changed and not refused:
                     release_again(RELEASE_NOTE)
                 if dry_run or refused:

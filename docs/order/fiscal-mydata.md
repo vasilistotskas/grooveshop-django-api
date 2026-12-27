@@ -316,8 +316,22 @@ and the automatic settle exclude each other): a second click, or a cancel racing
 the settle, sends nothing, and one that finds the document already canceled
 sends nothing and writes no note. When AADE refuses a cancel, the cancellation
 it may hold already (one whose answer was lost) is looked up and recorded
-(`find_cancellation_mark`). A real refusal, or no answer after the retries,
-leaves an order note.
+(`service.decide_cancel`). A real refusal leaves an order note.
+
+**A cancel without an answer.** AADE may have made it: a cancel is an act with a mark
+of its own, «Σε περίπτωση επιτυχίας η ακύρωση ως πράξη λαμβάνει το δικό της mark το
+οποίο επιστρέφεται στον χρήστη και το παραστατικό θεωρείται ακυρωμένο» (REST API
+v2.0.2, September 2026, §4.2.5,
+[text](https://www.aade.gr/sites/default/files/2026-09/myDATA%20API%20Documentation%20v2.0.2_official_erp_1.pdf)).
+A second one does not repeat it. It is refused with error 251, «Το τιμολόγιο με MARK
+{mark} δεν μπορεί να ακυρωθεί επειδή έχει ήδη ακυρωθεί» (§7), which does not say the
+first one's mark; `RequestTransmittedDocs` lists it. So each document keeps when a
+cancel of it was sent that AADE has not answered (`mydata_cancel_unanswered_at`),
+written before the call, so a process that stops in it counts too. An answer decides
+the cancel it is about, not an earlier one. `decide_cancel` asks for the rest, and
+nothing found counts only once no cancel can still land (`MyDataConfig.send_window`).
+The five-minute sweep asks by itself (`order.tasks.decide_unanswered_cancel`) and
+writes what it found in the order's history: canceled with its mark, or never made.
 
 **Invoices (B2B) are not issued by the platform.** From 2.11.2026 AADE decision
 Α.1128/2025 art. 1(2) requires 1.1 and 5.1 documents to come from a licensed

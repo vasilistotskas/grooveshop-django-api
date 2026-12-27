@@ -36,7 +36,7 @@ from order.payments.offline_settlement import (
     OfflineSettlementService,
 )
 from order.signals import order_paid, payment_after_cancel_recorded
-from shipping.enum import ParcelOutcome, VoucherState
+from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome, VoucherState
 from shipping.followed_parcel import order_follows
 from shipping.interfaces import CollectedCash, get_provider
 from shipping.locks import lock_with_order
@@ -128,8 +128,10 @@ def move_order(
     An order that has not shipped yet goes through SHIPPED on its way to
     DELIVERED or RETURNED: a courier can jump there between two polls, and the
     state machine allows no such jump. The parcel did leave, so the hop is
-    true; before a return the customer is not told of it. A refused transition
-    is logged and changes nothing, so it cannot undo the recorded report.
+    true; before a return the customer is not told of it. Nor is one told that
+    a parcel left which is late already: the first report heard of it can be
+    that its time is over. A refused transition is logged and changes nothing,
+    so it cannot undo the recorded report.
     """
     if not order_follows(shipment):
         note_replaced_parcel(shipment)
@@ -139,6 +141,7 @@ def move_order(
         _note_outcome(shipment, MAY_STILL_ARRIVE_NOTES)
     if new_status is None:
         return
+    late = ShippingService.shipment_outcome(shipment) in MAY_STILL_ARRIVE
     steps = [new_status]
     if (
         new_status in (OrderStatus.DELIVERED, OrderStatus.RETURNED)
@@ -152,6 +155,7 @@ def move_order(
                 order,
                 step,
                 silent_for_customer=silent_for_customer
+                or late
                 or (step != new_status and new_status == OrderStatus.RETURNED),
             )
         except InvalidStatusTransitionError as exc:
@@ -309,7 +313,7 @@ def _note_once(
     shipment: Any, about: str, note: StrOrPromise, **details: Any
 ) -> None:
     """A note about the parcel of *shipment* on its order, once for *about*:
-    several reports can say one thing (expired, accepted for return)."""
+    several reports can say one thing (missing, lost)."""
     order: Order = shipment.order
     adapter = ShippingService.carrier_of(shipment)
     number = adapter.shipment_number(shipment)

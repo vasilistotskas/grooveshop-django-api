@@ -23,7 +23,6 @@ class TagTranslationFactory(ModelFactory[TranslatedFieldsModel]):
 
 class TagFactory(ModelFactory[Tag]):
     active = factory.Faker("boolean")
-    sort_order = factory.Faker("random_int", min=1, max=100)
 
     class Meta:
         model = Tag

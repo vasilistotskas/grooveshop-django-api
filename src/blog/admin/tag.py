@@ -29,7 +29,7 @@ class BlogTagAdmin(BaseTranslatableAdmin):
     list_filter = ("active", PostsCountFilter)
     list_editable = ("active",)
     search_fields = ("translations__name",)
-    ordering = ("sort_order",)
+    ordering = ("sort_order", "pk")
     ordering_field = "sort_order"
     hide_ordering_field = True
 

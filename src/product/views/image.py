@@ -67,7 +67,7 @@ class ProductImageViewSet(BaseModelViewSet):
         "is_main",
         "sort_order",
     ]
-    ordering = ["-is_main", "sort_order", "-created_at"]
+    ordering = ["-is_main", "sort_order"]
 
     def get_queryset(self):
         if self.action == "list":

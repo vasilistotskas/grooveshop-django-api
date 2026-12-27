@@ -42,6 +42,8 @@ def product_name_for(product, language_code: str) -> str:
 
 
 class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
+    ordering_scope = ("order",)
+
     id = models.BigAutoField(primary_key=True)
     order = models.ForeignKey(
         "order.Order",
@@ -165,7 +167,7 @@ class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Order Item")
         verbose_name_plural = _("Order Items")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -378,6 +380,3 @@ class OrderItem(TimeStampMixinModel, SortableModel, UUIDModel):
             amount=self.price.amount * Decimal(refund_qty),
             currency=self.price.currency,
         )
-
-    def get_ordering_queryset(self):
-        return self.order.items.all()

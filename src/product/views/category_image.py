@@ -84,7 +84,7 @@ class ProductCategoryImageViewSet(BaseModelViewSet):
     serializers_config = serializers_config
     filterset_fields = ["id", "category", "image_type", "active"]
     ordering_fields = ["created_at", "image_type", "sort_order"]
-    ordering = ["sort_order", "-created_at"]
+    ordering = ["sort_order"]
     search_fields = ["translations__alt_text"]
 
     def get_permissions(self):

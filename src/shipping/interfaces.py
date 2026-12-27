@@ -491,7 +491,8 @@ class ShippingCarrierInterface(ABC):
     def early_returns(self) -> QuerySet[Any] | None:
         """The shipments delivered after a report that did not end their way
         (``shipping.enum.MAY_STILL_ARRIVE``), whose orders were returned by it
-        and still are, though never delivered before.
+        and still are, though never delivered before; not the demo store's
+        invented ones.
 
         Default: ``None``, for a carrier that gives no such report."""
         return None

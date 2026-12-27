@@ -345,7 +345,9 @@ class TestCancelingAReturnReceipt:
         aade.lose_cancel_answers = True
         with patch.object(cancel_mydata_return, "max_retries", 0):
             assert cancel_mydata_return(receipt.pk) is False
-        assert any("Cancel it again" in note for note in order_notes(order))
+        assert any(
+            "asks myDATA by itself" in note for note in order_notes(order)
+        )
         aade.lose_cancel_answers = False
 
         assert cancel_mydata_return(receipt.pk) is True

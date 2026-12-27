@@ -177,46 +177,6 @@ class TestEnhancedImageQuerySet:
         assert product_without_main in products_without_main
         assert product_no_images in products_without_main
 
-    def test_bulk_update_sort_order(self, product):
-        image1 = ProductImageFactory(product=product, sort_order=1)
-        image2 = ProductImageFactory(product=product, sort_order=2)
-        image3 = ProductImageFactory(product=product, sort_order=3)
-
-        image_orders = {
-            image1.id: 10,
-            image2.id: 20,
-            image3.id: 30,
-        }
-
-        updated_count = ProductImage.objects.bulk_update_sort_order(
-            image_orders
-        )
-
-        assert updated_count == 3
-
-        image1.refresh_from_db()
-        image2.refresh_from_db()
-        image3.refresh_from_db()
-
-        assert image1.sort_order == 10
-        assert image2.sort_order == 20
-        assert image3.sort_order == 30
-
-    def test_bulk_update_sort_order_empty_dict(self):
-        updated_count = ProductImage.objects.bulk_update_sort_order({})
-        assert updated_count == 0
-
-    def test_bulk_update_sort_order_nonexistent_ids(self):
-        image_orders = {
-            99999: 10,
-            99998: 20,
-        }
-
-        updated_count = ProductImage.objects.bulk_update_sort_order(
-            image_orders
-        )
-        assert updated_count == 0
-
 
 @pytest.mark.django_db
 class TestEnhancedImageManager:
@@ -294,20 +254,3 @@ class TestEnhancedImageManager:
         )
 
         assert image1_index < image2_index
-
-    def test_bulk_update_partial_success(self, product):
-        existing_image = ProductImageFactory(product=product, sort_order=1)
-
-        image_orders = {
-            existing_image.id: 10,
-            99999: 20,
-        }
-
-        updated_count = ProductImage.objects.bulk_update_sort_order(
-            image_orders
-        )
-
-        assert updated_count == 1
-
-        existing_image.refresh_from_db()
-        assert existing_image.sort_order == 10

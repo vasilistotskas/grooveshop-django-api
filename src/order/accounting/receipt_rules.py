@@ -22,7 +22,7 @@ from order.accounting.movement import movement_receipts_on
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.enum.document_type import OrderDocumentTypeEnum
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import OrderStatus
 from order.models import CreditAllocation
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
@@ -81,7 +81,8 @@ def put_back_without_receipt() -> QuerySet[Order]:
     have no receipt in force, though the platform issues the store's. A store
     that issues by hand finds them by this; in any other, one means that
     something was missed. A receipt that was created and not registered is
-    followed by its own rules, and a sale refunded in full since owes none.
+    followed by its own rules, and a sale that :func:`receipt_refusal` finds
+    refunded in full owes none.
 
     The store's settings are read only when there is such an order: the
     dashboard asks on every cold page, and hardly ever is there one."""
@@ -93,9 +94,12 @@ def put_back_without_receipt() -> QuerySet[Order]:
         ),
         sale_restored_at__isnull=False,
         document_type=OrderDocumentTypeEnum.RECEIPT,
-    ).exclude(payment_status=PaymentStatus.REFUNDED)
-    if orders.exists() and mydata_config.load_config().is_ready():
-        return orders
+    )
+    owing = [
+        order.pk for order in orders if not fully_refunded_before_receipt(order)
+    ]
+    if owing and mydata_config.load_config().is_ready():
+        return Order.objects.filter(pk__in=owing)
     return Order.objects.none()
 
 

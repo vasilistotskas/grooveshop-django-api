@@ -54,6 +54,9 @@ UNCOLLECTED, LOOKED_FOR, COMING_BACK = (
     ParcelOutcome.COMING_BACK,
 )
 
+#: What the customer of any other returned order reads.
+RETURN_RECEIVED = "Η επιστροφή σας έχει ληφθεί"
+
 #: What a courier reports of an order that is SHIPPED and paid on delivery, one
 #: after the other; what that says of the parcel; the order and its payment.
 SEQUENCES = [
@@ -118,6 +121,12 @@ def _heard() -> list[str]:
     return [str(message.subject) for message in mail.outbox] + [
         note.notification_type for note in Notification.objects.all()
     ]
+
+
+def _marked_returned(parcel: Parcel) -> None:
+    OrderLifecycleService.update_order_status(
+        Order.objects.get(pk=parcel.order.pk), RETURNED
+    )
 
 
 class TestWhichReportsEndIt:
@@ -290,13 +299,54 @@ class TestStaffSeeIt:
 
 class TestWhatTheCustomerReads:
     @pytest.mark.parametrize("what", ["expired", "missing", "lost"])
-    def test_nothing_while_it_may_still_arrive(self, parcel_of, commit, what):
-        parcel = parcel_of("boxnow", SHIPPED, follows=None)
+    @pytest.mark.parametrize("was", [PROCESSING, SHIPPED])
+    def test_nothing_while_it_may_still_arrive(
+        self, parcel_of, commit, was, what
+    ):
+        """Nor that it was sent, when this is the first report we hear."""
+        parcel = parcel_of("boxnow", was, follows=None)
 
         with commit():
             parcel.reports(what)
 
         assert _heard() == []
+
+    @pytest.mark.parametrize(
+        ("what", "reads"),
+        [
+            ("lost", "Ο courier δεν βρίσκει το δέμα σας"),
+            ("missing", "Ο courier δεν βρίσκει το δέμα σας"),
+            ("expired", "Το δέμα σας δεν παραλήφθηκε εγκαίρως"),
+        ],
+    )
+    def test_the_truth_when_staff_give_up_on_it(
+        self, parcel_of, commit, what, reads
+    ):
+        """The note tells staff to mark the order of a lost one as returned:
+        nothing goes back to the store then."""
+        parcel = parcel_of("boxnow", SHIPPED, follows=None)
+        parcel.reports(what)
+
+        with commit():
+            _marked_returned(parcel)
+
+        [message] = mail.outbox
+        assert reads in message.body
+        assert "επιστρέφει στο κατάστημα" not in message.body
+
+    def test_nothing_of_a_parcel_no_courier_speaks_of(self, parcel_of, commit):
+        """The first parcel was delivered; the order follows another, sent by
+        hand, and staff mark it as returned."""
+        parcel = parcel_of("boxnow", SHIPPED)
+        parcel.reports("delivered")
+        mail.outbox.clear()
+
+        with commit():
+            _marked_returned(parcel)
+
+        [message] = mail.outbox
+        assert "δεν παραδόθηκε" not in message.body
+        assert RETURN_RECEIVED in message.body
 
     @pytest.mark.parametrize("code", ["acs", "boxnow"])
     def test_that_it_was_not_delivered(self, parcel_of, commit, code):
@@ -307,7 +357,7 @@ class TestWhatTheCustomerReads:
 
         [message] = mail.outbox
         assert "δεν παραδόθηκε" in message.body
-        assert "Η επιστροφή σας παραλήφθηκε" not in message.body
+        assert RETURN_RECEIVED not in message.body
 
     def test_a_return_after_the_delivery_reads_as_one(self, parcel_of, commit):
         parcel = parcel_of("boxnow", SHIPPED, cash=False, follows=None)

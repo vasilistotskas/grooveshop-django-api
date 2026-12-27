@@ -101,7 +101,7 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     regions: RelatedManager[Region]
 
     class Meta(TypedModelMeta):
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         verbose_name = _("Country")
         verbose_name_plural = _("Countries")
         indexes = [
@@ -120,9 +120,6 @@ class Country(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         self.alpha_2 = self.alpha_2.upper()
         self.alpha_3 = self.alpha_3.upper()
         super().save(*args, **kwargs)
-
-    def get_ordering_queryset(self):
-        return Country.objects.all()
 
     @property
     def has_regions(self) -> bool:

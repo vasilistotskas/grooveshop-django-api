@@ -365,19 +365,23 @@ class ShippingService:
         outcome = (
             type(order)
             .objects.filter(pk=order.pk)
-            .values_list(
-                Case(
-                    *(
-                        When(cls.parcel_outcome_q(each), then=Value(each.value))
-                        for each in ParcelOutcome
-                    ),
-                    default=None,
-                    output_field=CharField(),
-                )
-            )
-            .get()[0]
+            .values_list(cls.outcome_case(cls.parcel_outcome_q), flat=True)
+            .get()
         )
         return None if outcome is None else ParcelOutcome(outcome)
+
+    @staticmethod
+    def outcome_case(rule_of: Callable[[ParcelOutcome], Q]) -> Case:
+        """The outcome whose rule an ``Order`` meets, by its value, for a
+        query; NULL when it meets none."""
+        return Case(
+            *(
+                When(rule_of(each), then=Value(each.value))
+                for each in ParcelOutcome
+            ),
+            default=None,
+            output_field=CharField(),
+        )
 
     @classmethod
     def delivered_parcels(cls, order: Order) -> list[tuple[str, str]]:

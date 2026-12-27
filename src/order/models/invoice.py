@@ -40,6 +40,10 @@ from order.enum.status import OrderStatus
 from tenant.storage import (
     TenantPrivateFileSystemStorage,
 )
+lazy from order.accounting.mydata.types import (
+    ERROR_DUPLICATE_UID,
+    ERROR_NO_ANSWER,
+)
 lazy from order.models.order import Order
 
 INVOICE_NUMBER_FORMAT = "INV-{year}-{number:06d}"
@@ -137,6 +141,22 @@ class InvoiceCounter(models.Model):
             counter.next_number = number + 1
             counter.save(update_fields=["next_number"])
         return INVOICE_NUMBER_FORMAT.format(year=year, number=number)
+
+
+def held_by_aade_q() -> models.Q:
+    """The documents (:class:`MyDataRegistration`) AADE registered, or may
+    have: a send of theirs has no answer that decides it, or AADE answered that
+    it holds the uid (228) and its MARK was not found. The canceled ones are
+    the caller's to leave out."""
+    return (
+        models.Q(mydata_mark__isnull=False)
+        | models.Q(mydata_unanswered_since__isnull=False)
+        | models.Q(
+            mydata_status=MyDataStatus.SUBMITTED,
+            mydata_error_code__in=["", ERROR_NO_ANSWER],
+        )
+        | models.Q(mydata_error_code=ERROR_DUPLICATE_UID)
+    )
 
 
 class MyDataRegistration(models.Model):
@@ -301,6 +321,17 @@ class MyDataRegistration(models.Model):
             "hold the document from then on. Kept through later errors, "
             "cleared when AADE answers a send (registered, or 228) or a "
             "lookup finds the document or finds nothing."
+        ),
+    )
+    mydata_cancel_unanswered_at = models.DateTimeField(
+        _("myDATA Cancel Unanswered At"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the latest cancel of this document was sent that AADE has "
+            "not answered: it may hold it canceled. Cleared when AADE "
+            "answers a cancel, or a lookup finds the cancellation or finds "
+            "none."
         ),
     )
     mydata_confirmed_at = models.DateTimeField(

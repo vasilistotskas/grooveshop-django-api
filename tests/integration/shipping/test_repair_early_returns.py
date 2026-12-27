@@ -24,8 +24,10 @@ from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.payments.offline_settlement import OfflineSettlementService
 from order.signals import order_completed
+from product.models import Product
 from shipping.interfaces import get_provider
 from shipping.management.commands import repair_early_returns
+from shipping.querysets import DEMO_SEED_KEY
 from shipping_boxnow.models import BoxNowParcelEvent, BoxNowShipment
 from tenant.models import Tenant
 from tests.integration.shipping.support import (
@@ -99,6 +101,17 @@ def _booked(order: Order, parcel: Parcel) -> None:
     )
 
 
+def _paid_back(parcel: Parcel, amount: Money) -> None:
+    PaymentTransaction.objects.create(
+        order=parcel.order,
+        kind=PaymentTransactionKind.REFUND,
+        provider="manual",
+        provider_reference="r-1",
+        amount=amount,
+        charge=PaymentTransaction.objects.get(order=parcel.order),
+    )
+
+
 def _listed(parcel: Parcel, payment: str = "CANCELED") -> str:
     return (
         f"  order {parcel.order.pk}: RETURNED, payment {payment}, parcel "
@@ -121,7 +134,7 @@ def _effects(*, cash: str = "put on the ledger", document: str) -> list[str]:
                 "turnover: the sale counts from today; the month the order closed "
                 "in stays as it is"
             ),
-            "stock: 0 unit(s) that had gone back are taken off again",
+            "stock: as it is, no unit that the customer kept had gone back",
             "points: as for any completed order",
             (
                 "customer: no email about the order; a request for a review as "
@@ -268,7 +281,7 @@ def test_what_the_sale_and_the_customer_have(
             held=AMOUNT,
             gift_card_returned=Money("5.00", "EUR"),
             points_returned=100,
-            units_back=2,
+            units_back=0,
             unclear=(),
             document=document,
         ),
@@ -277,9 +290,6 @@ def test_what_the_sale_and_the_customer_have(
     lines = _run()
 
     assert f"      document: {said}" in lines
-    assert (
-        "      stock: 2 unit(s) that had gone back are taken off again"
-    ) in lines
     assert (
         "      stays with the customer: 5.00 EUR on a gift card, 100 point(s)"
     ) in lines
@@ -315,14 +325,7 @@ class TestLeftAlone:
         """All of its cash was paid back."""
         parcel = returned_early()
         _booked(parcel.order, parcel)
-        PaymentTransaction.objects.create(
-            order=parcel.order,
-            kind=PaymentTransactionKind.REFUND,
-            provider="manual",
-            provider_reference="r-1",
-            amount=AMOUNT,
-            charge=PaymentTransaction.objects.get(order=parcel.order),
-        )
+        _paid_back(parcel, AMOUNT)
         why = kept_goods.refusal(Order.objects.get(pk=parcel.order.pk))
         assert why is not None
 
@@ -333,49 +336,70 @@ class TestLeftAlone:
         assert standing_of(parcel) == (RETURNED, UNPAID)
 
     @pytest.mark.parametrize("args", [(), ("--apply",)])
-    def test_one_whose_units_nobody_can_judge(self, returned_early, args):
-        """Restocked, and an amount went back that names no product."""
+    @pytest.mark.parametrize("went_back", ["nothing", "an amount"])
+    def test_one_whose_goods_staff_put_back(
+        self, returned_early, args, went_back
+    ):
+        """The courier's record proves the delivery, not that the goods
+        stayed: they may have been brought back, and the cash handed over."""
         parcel = returned_early()
         item = OrderItemFactory(
             order=parcel.order, price=Money(15, "EUR"), quantity=2
         )
         item.refund(2, performed_by=None)
-        _booked(parcel.order, parcel)
-        PaymentTransaction.objects.create(
-            order=parcel.order,
-            kind=PaymentTransactionKind.REFUND,
-            provider="manual",
-            provider_reference="r-1",
-            amount=Money(5, "EUR"),
-            charge=PaymentTransaction.objects.get(order=parcel.order),
-        )
+        if went_back == "an amount":
+            _booked(parcel.order, parcel)
+            _paid_back(parcel, Money(5, "EUR"))
         order = Order.objects.get(pk=parcel.order.pk)
-        assert kept_goods.refusal(order) is None
+        stock = Product.objects.get(pk=item.product_id).stock
 
         [line, tail] = _run(*args)[-2:]
 
         assert line == (
-            f"{_listed(parcel, order.payment_status)}; left alone: units went "
-            f"back into stock (2 of “{item.product_name}”) and an amount went "
-            "back to the customer, so nothing says which came back: staff say "
-            "it on the order's page, with “The customer kept the goods”"
+            f"{_listed(parcel, order.payment_status)}; left alone: staff put "
+            f"units back into stock (2 of “{item.product_name}”) that no "
+            "refund names, so the goods may have come back after the "
+            "delivery: if the customer kept them, press “The customer kept "
+            "the goods” on the order's page; if not, refund the cash there"
         )
         assert tail == _tail(0, 1, applied=bool(args))
         item.refresh_from_db()
         assert item.refunded_quantity == 2
-        assert Order.objects.get(pk=order.pk).sale_restored_at is None
+        assert Product.objects.get(pk=item.product_id).stock == stock
+        after = Order.objects.get(pk=order.pk)
+        assert (after.status, after.sale_restored_at) == (RETURNED, None)
 
-    def test_one_paid_online(self, returned_early):
-        """It never closed unpaid, so nothing of its sale was taken back."""
+    @pytest.mark.parametrize(
+        ("refunded", "said"),
+        [
+            (False, "it was paid before it was returned, so its payment, "),
+            (True, "it was paid before it was returned and has been refunded"),
+        ],
+    )
+    def test_one_paid_online(self, returned_early, refunded, said):
+        """It never closed unpaid, so nothing of its sale was taken back. It is
+        there at every run, with what to do."""
         parcel = returned_early(cash=False, late="missing")
+        payment = "REFUNDED" if refunded else "COMPLETED"
+        Order.objects.filter(pk=parcel.order.pk).update(payment_status=payment)
 
-        said = _run("--apply")
+        for _again in range(2):
+            line = _run("--apply")[-2]
+            assert line.startswith(
+                f"{_listed(parcel, payment)}; left alone: {said}"
+            )
 
-        assert said[-2].startswith(
-            f"{_listed(parcel, 'COMPLETED')}; left alone: "
-        )
-        assert standing_of(parcel) == (RETURNED, PAID)
+        assert standing_of(parcel) == (RETURNED, payment)
         assert cash_collections(parcel) == []
+
+
+def test_not_the_demo_stores_invented_ones(returned_early):
+    parcel = returned_early()
+    BoxNowShipment.objects.filter(pk=parcel.row.pk).update(
+        metadata={DEMO_SEED_KEY: True}
+    )
+
+    assert _run()[-1] == _tail(0, 0, applied=False)
 
 
 def test_a_return_after_a_delivery_is_no_early_one(returned_early):

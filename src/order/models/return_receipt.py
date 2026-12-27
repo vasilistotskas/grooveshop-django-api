@@ -26,9 +26,12 @@ from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
 
 from core.models import TimeStampMixinModel, UUIDModel
-from order.models.invoice import MyDataRegistration, MyDataStatus
+from order.models.invoice import (
+    MyDataRegistration,
+    MyDataStatus,
+    held_by_aade_q,
+)
 lazy from order.accounting.mydata.types import (
-    ERROR_DUPLICATE_UID,
     ERROR_NO_ANSWER,
     ERRORS_COURIER_HAS_NOT_DECLARED,
 )
@@ -72,18 +75,9 @@ class ReturnReceiptQuerySet(models.QuerySet["ReturnReceipt"]):
         return self.exclude(mydata_status=MyDataStatus.CANCELED)
 
     def held_by_aade(self) -> Self:
-        """The live ones AADE registered, or may have: a send of theirs has
-        no answer that decides it, or AADE answered that it holds the uid
-        (228) and its MARK was not found."""
-        return self.live().filter(
-            models.Q(mydata_mark__isnull=False)
-            | models.Q(mydata_unanswered_since__isnull=False)
-            | models.Q(
-                mydata_status=MyDataStatus.SUBMITTED,
-                mydata_error_code__in=["", ERROR_NO_ANSWER],
-            )
-            | models.Q(mydata_error_code=ERROR_DUPLICATE_UID)
-        )
+        """The live ones AADE registered, or may have
+        (:func:`~order.models.invoice.held_by_aade_q`)."""
+        return self.live().filter(held_by_aade_q())
 
     def movement_open(self) -> Self:
         """Registered with AADE, their movement not closed there yet."""

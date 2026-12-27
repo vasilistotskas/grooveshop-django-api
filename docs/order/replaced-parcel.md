@@ -23,7 +23,7 @@ goods" ([§7.4](kept-goods.md)).
 | BOX NOW `delivered`; ACS `delivery_flag` 1 without `returned_flag` | `DELIVERED` | yes | DELIVERED, COMPLETED once paid | nothing | the "delivered" email |
 | BOX NOW `returned`; ACS status 7, both flags | `RETURNED` | yes | RETURNED; a payment still PENDING becomes CANCELED | the return receipt ([§7.4](fiscal-return-receipts.md)) | the email below, unless an earlier report sent it |
 | BOX NOW `accepted-for-return`, a depot scan after `expired`, and any scan after either; ACS status 6 (`returned_flag` alone) | `COMING_BACK` | yes | as above | nothing | "Your parcel was not delivered, so it goes back to the store", once |
-| BOX NOW `expired`, and a scan after it that is not the depot's | `UNCOLLECTED` | **no** | as it was; one that had not shipped becomes SHIPPED | a note, and follow-up ([§2.3](state-machines.md)) | nothing from the store: BOX NOW reminds them |
+| BOX NOW `expired`, and a scan after it that is not the depot's | `UNCOLLECTED` | **no** | as it was; one that had not shipped becomes SHIPPED, and its customer is not told | a note, and follow-up ([§2.3](state-machines.md)) | nothing from the store: BOX NOW reminds them |
 | BOX NOW `missing`, `lost` | `LOOKED_FOR` | **no** | as it was | a note, and follow-up | nothing |
 | any scan after `missing` or `lost` | none: found | no | goes on | nothing | as of any parcel |
 | BOX NOW `canceled` | `NEVER_LEFT` | - | as it was ([§2.1](state-machines.md)) | follow-up | nothing |
@@ -51,6 +51,18 @@ it publishes; ACS's REST manual of April 2026):
   "delivery_flag": 1» (p. 20). It has no report of a parcel out of time that can
   still be collected, and none of a lost one.
 
+**What the customer of a returned order reads** goes by what the courier says of the
+parcel the order follows (`followed_parcel_outcome`, `_NOT_DELIVERED` in
+`src/order/emails/customer.py`), not by the status alone, because staff can mark an
+order as returned too:
+
+| The parcel | The email |
+|---|---|
+| on its way back, or back | it was not delivered, so it goes back to the store |
+| out of time (`UNCOLLECTED`), and staff gave up on it | it was not collected in time |
+| missing or lost (`LOOKED_FOR`), and staff gave up on it | the courier cannot find it, so it was not delivered |
+| delivered, or none that a courier of ours reports on | the status's own text: the return was received |
+
 A report that comes late counts for what it explains: `expired` that arrives
 after the depot scan that followed it returns the order.
 
@@ -63,13 +75,21 @@ person's word: the receipt, the turnover, the payment, the status and the stock
 are what that step makes them. The dry run says each of these for each order;
 `--apply` does them.
 
-- It leaves an order alone, and says why, when the step refuses it (an order
-  paid online never closed unpaid; cash that was paid back; a return receipt in
-  force), when the order follows another parcel by now, when the ledger has the
-  cash for another order, or when units were restocked and only an amount went back:
-  whether those units came back is a person's word, which the order's page asks for
-  (`KeptSale.unclear`). Nothing of it is booked then: that is for
-  `book_collected_cash`, with its note and its alert.
+- It leaves an order alone, and says why. Nothing of it is booked then: that is for
+  `book_collected_cash`, with its note and its alert. It is listed again at every
+  run, until a person settled it.
+  - **Staff put units back into stock that no refund by lines names**
+    (`KeptSale.unclear`). The courier's record proves the delivery, not that the goods
+    stayed: they may have been brought back, and the cash handed over outside the
+    platform. The order's page asks.
+  - **It was paid before it was returned**, online for one, so it never closed unpaid:
+    its payment, receipt, stock and turnover were never taken back. Only its status is
+    wrong, and nothing changes that one. It is not refunded for it, and the points it
+    would have earned are given by hand. If it was refunded in full meanwhile, the
+    customer has the goods and the money: ask for one of them.
+  - The step refuses it ([R1 to R9](kept-goods.md): cash that was paid back, a return
+    receipt in force), it follows another parcel by now, or the ledger has the cash for
+    another order.
 - **Run it before `book_collected_cash`**, which would book the same cash as owed
   back and ask staff to refund it. Run after it, it does the same.
 - An order that fails is left as it was, reported at the end, and keeps no other

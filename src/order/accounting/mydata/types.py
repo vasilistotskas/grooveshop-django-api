@@ -122,6 +122,16 @@ ERROR_DUPLICATE_UID = "228"  # uid already registered under another MARK
 # hold the MARK for the credentials asking (a VAT or credentials change,
 # sandbox against production), and it is a refusal like any other.
 ERROR_MARK_NOT_FOUND = "301"
+# A second CancelInvoice of one document. A cancel is an act with a mark of its
+# own (REST API v2.0.2, September 2026, §4.2.5: «Σε περίπτωση επιτυχίας η
+# ακύρωση ως πράξη λαμβάνει το δικό της mark το οποίο επιστρέφεται στον χρήστη
+# και το παραστατικό θεωρείται ακυρωμένο»), and it is not repeated: §7, error
+# 251, «Το τιμολόγιο με MARK {mark} δεν μπορεί να ακυρωθεί επειδή έχει ήδη
+# ακυρωθεί» ("cannot be cancelled because of being already cancelled"). The
+# refusal does not carry the first one's mark, which
+# ``RequestTransmittedDocs`` lists.
+# https://www.aade.gr/sites/default/files/2026-09/myDATA%20API%20Documentation%20v2.0.2_official_erp_1.pdf
+ERROR_ALREADY_CANCELED = "251"
 # "IssueDate is invalid, it must be equal with current date": a return receipt
 # (10.2) dated another day than the one AADE reads it on (its sandbox,
 # 2026-12-23). For a uid AADE holds it answers 228 first and this one second,

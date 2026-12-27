@@ -34,9 +34,15 @@ step nor is named as the courier's. Refused, with the reason said, while:
 | R3 | has a return receipt (10.2) that AADE holds, or may hold | the store declared to AADE that the goods came back. If that was wrong, cancel it in myDATA first |
 | R4 | has a receipt set aside to be canceled in myDATA (`Invoice.cancel_requested_at`) | AADE has not answered whether the receipt stands |
 | R5 | was put back already | done once: a second press changes nothing |
-| R6 | has a first receipt credited by a document that AADE has not registered: refused, or not answered | the first receipt still stands whole at AADE, and a new one would stand beside it. "Issue credit documents (myDATA)" sends the credit again |
-| R7 | has a document that is being canceled in myDATA, or a return receipt that is being sent, at this moment | what stands at AADE is not known until it answers |
-| R8 | has restocked units of which nothing says whether they came back, and nobody said (U4) | the shelf would be wrong either way |
+| R6 | has a close's credit that AADE may hold and has not answered for; or that one is registered and the credit of a refund before the close is not | what stands at AADE is not known: the platform asks again by itself. The refund's credit is sent again with "Issue credit documents (myDATA)"; a store without that button is not held up by it |
+| R7 | has a document that is being sent or canceled in myDATA at this moment | what stands at AADE is not known until it answers |
+| R8 | has units staff restocked that no refund by lines paid for, and nobody said how many came back (U3) | the shelf would be wrong either way |
+| R9 | has a receipt or a credit whose cancel AADE has not answered (`mydata_cancel_unanswered_at`) | AADE may hold it canceled. With the close's credit canceled the first receipt is in force again, and a new one would stand beside it |
+
+A question to AADE that has no answer is asked again by the platform while myDATA
+is on (`retry_receipts_with_mydata`). In a store that switched it off nobody asks, so
+the refusal of R6 and R9 says to switch it on until the order's history has the
+answer: only AADE knows it.
 
 A return receipt that AADE refused, and so never held, does not refuse the step
 (R3). The step closes it as canceled, never sent: its goods did not come back.
@@ -54,6 +60,7 @@ A return receipt that AADE refused, and so never held, does not refuse the step
 | D5 | canceled in myDATA: the order was canceled before the pickup, and the parcel left all the same | a new receipt without movement, for the whole sale | the new receipt | the new one |
 | D6 | none, in a store whose receipts the platform issues | a receipt without movement | the receipt | the new one |
 | D7 | none, because the store issues outside the platform, or the customer asked for an invoice | nothing: the note tells staff to issue the document themselves | what the store issues | none |
+| D8 | registered, and the close's credit never was: AADE refused it, or it was never sent | nothing: the credit is withdrawn (closed as canceled, its number used) | nothing: they have the receipt, and only a registered credit is emailed | the first |
 
 **A store that issues by hand** (`MYDATA_AUTO_SUBMIT` off) issues the new receipt
 of D1, D2, D5 and D6 itself (`Document.NEW_BY_HAND`). The window, the message
@@ -67,9 +74,11 @@ refused is counted with the other refused receipts.
 **The credit of a receipt that another took the place of is never canceled in
 myDATA**: the first receipt would stand again beside the new one. The button and
 the task both refuse and say why (`order.accounting.cancel_claim`). The two acts
-exclude each other through the document's claim: a cancel holds it across its
-call to AADE, and the step refuses while it is held (R7). A cancel that starts
-during the step waits for the order's row, and then finds the receipt replaced.
+exclude each other through the document's claim: a cancel, and the send of a
+credit, holds it across its call to AADE, and the step refuses while it is held
+(R7). A cancel that starts during the step waits for the order's row, and then finds
+the receipt replaced. What the claim cannot cover is an answer that never came: that
+stays on the document (R9, [CancelInvoice](fiscal-mydata.md)).
 
 ### What the new receipt is for
 
@@ -98,10 +107,13 @@ Only what the customer kept leaves the shelf. Per order line:
 
 | # | The units were put back | What the step does |
 |---|---|---|
-| U1 | by the cancel, which puts back all of them before any parcel returns | takes them all off |
+| U1 | by the cancel, which puts back all of them before any parcel returns | takes them all off. Only of an order that is CANCELED: a restock from before `StockLog.order_item` names no line either, and is counted by its line below |
 | U2 | by staff, and a refund by lines paid for as many of that line | leaves them: the customer sent those back, and got their price |
-| U3 | by staff, beyond what a refund by lines paid for, and no other money went back | takes them off: the store holds their price |
-| U4 | by staff, beyond that, and a bare amount went back (cash, gift card or points, naming no line) | asks: the window has one number per line, "how many of these came back to you?", empty until staff answer. The rest is taken off. A caller that gives no answer is refused (R8) |
+| U3 | by staff, beyond what a refund by lines paid for | asks: the window has one number per line, "how many of these came back to you?", empty until staff answer. The rest is taken off. A caller that gives no answer is refused (R8) |
+
+U3 asks whether or not money went back. The goods come first and the refund follows,
+so a unit with no refund yet may have come back as well, and a bare amount (cash, gift
+card or points) names no line.
 
 What came back stays the line's restocked count (`OrderItem.refunded_quantity`),
 and the line cannot be restocked for it a second time. A withdrawal statement that
@@ -142,7 +154,7 @@ credit document.
 |---|---|---|
 | Status | DELIVERED, then COMPLETED once nothing of the payment went back | the same, and it counts as shipped now |
 | Payment | COMPLETED, or PARTIALLY_REFUNDED (V2, V4, V5) | the same |
-| Stock | units staff had put back and the customer kept are taken off again (U2 to U4) | the units the cancel put back are taken off again (U1) |
+| Stock | units staff had put back and the customer kept are taken off again (U2, U3) | the units the cancel put back are taken off again (U1) |
 | Points | earned once it is COMPLETED, as for any order | the same |
 | Coupon | its use counted all along | its use counts again, and the shop's offer lists drop a coupon that reaches its limit with it |
 | Emails | the new receipt only: no "delivered", weeks late | the same |

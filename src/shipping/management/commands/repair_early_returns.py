@@ -9,9 +9,10 @@ Each gets the cash its courier collected on the ledger, unless it is there, and
 then the one way out of an order that closed unpaid: "The customer kept the
 goods" (``order.lifecycle.kept_goods``), which puts the sale, its receipt, the
 payment, the status and the stock back together. The courier's record is the
-word a staff member gives there. An order which that step refuses, whose cash
-is not its own, or of whose restocked units only a person knows whether they came
-back, is listed with the reason and nothing of it changes.
+word a staff member gives there that the parcel was delivered; that the goods
+stayed it cannot say. So an order with units that staff restocked is listed with
+the reason, and nothing of it changes; so is one which that step refuses, whose
+cash is not its own, or which never closed unpaid.
 
 The dry run books the cash too, judges by the same code, says what the step
 does, and takes the booking back: it lists what ``--apply`` does.
@@ -20,7 +21,8 @@ Run it before ``book_collected_cash``, which would book the same cash as owed
 back and ask staff to refund it. Run after it, it does the same.
 
 A command and not a task: it repairs what is past, and somebody should read
-the list first. A dry run unless ``--apply``; run again, it finds nothing.
+the list first. A dry run unless ``--apply``. Run again, it finds only what it
+left alone.
 """
 
 from collections.abc import Iterator
@@ -37,6 +39,7 @@ from django_stubs_ext import StrOrPromise
 
 from core.management.tenant_mixin import TenantCommandMixin
 from core.utils.i18n import store_language
+from order.enum.status import PaymentStatus
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import Document
 from order.models.history import OrderHistory
@@ -74,6 +77,8 @@ def _refusal(
     if booked is CashSettlement.ANOTHER_ORDERS:
         owner = OfflineSettlementService.collection_owner(cash)
         return f"the ledger has this cash for order {owner}"
+    if order.closed_unpaid_at is None:
+        return _never_closed_unpaid(order)
     if (why := kept_goods.refusal(order)) is not None:
         return why
     if unclear := kept_goods.describe(order).unclear:
@@ -81,11 +86,29 @@ def _refusal(
             f"{line.restocked} of “{line.name}”" for line in unclear
         )
         return (
-            f"units went back into stock ({lines}) and an amount went back to "
-            "the customer, so nothing says which came back: staff say it on "
-            "the order's page, with “The customer kept the goods”"
+            f"staff put units back into stock ({lines}) that no refund names, "
+            "so the goods may have come back after the delivery: if the "
+            "customer kept them, press “The customer kept the goods” on the "
+            "order's page; if not, refund the cash there"
         )
     return None
+
+
+def _never_closed_unpaid(order: Order) -> str:
+    """An order that was paid by then, online for one: returning it took
+    nothing of its sale back, so there is no sale to put back."""
+    if order.payment_status == PaymentStatus.REFUNDED:
+        return (
+            "it was paid before it was returned and has been refunded in full, "
+            "though its parcel was delivered: ask the customer for the goods "
+            "or the payment"
+        )
+    return (
+        "it was paid before it was returned, so its payment, receipt, stock "
+        "and turnover stand as they should. Only its status is wrong, and "
+        "nothing changes that: do not refund it for it, and give the points "
+        "it would have earned by hand"
+    )
 
 
 def _effects(
@@ -119,10 +142,7 @@ def _effects(
             "turnover: the sale counts from today; the month the order closed in "
             "stays as it is"
         ),
-        (
-            f"stock: {sale.units_back} unit(s) that had gone back are taken off "
-            "again"
-        ),
+        "stock: as it is, no unit that the customer kept had gone back",
         "points: as for any completed order",
         (
             "customer: no email about the order; a request for a review as after "

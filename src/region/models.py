@@ -15,6 +15,8 @@ from region.managers import RegionManager
 
 
 class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
+    ordering_scope = ("country",)
+
     alpha = models.CharField(
         _("Region Code"), max_length=10, primary_key=True, unique=True
     )
@@ -45,7 +47,7 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Region")
         verbose_name_plural = _("Regions")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -57,6 +59,3 @@ class Region(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         country_name = str(self.country)
         region_name = self.safe_translation_getter("name", any_language=True)
         return ", ".join(name for name in (region_name, country_name) if name)
-
-    def get_ordering_queryset(self):
-        return Region.objects.all()

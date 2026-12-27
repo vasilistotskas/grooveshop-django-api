@@ -151,13 +151,6 @@ class BlogCategoryAdmin(BaseTranslatableAdmin):
             },
         ),
         (
-            _("Organization"),
-            {
-                "fields": ("sort_order",),
-                "classes": ("collapse",),
-            },
-        ),
-        (
             _("Statistics"),
             {
                 "fields": ("posts_count_display", "recursive_posts_display"),

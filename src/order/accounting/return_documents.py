@@ -27,9 +27,10 @@ receipt still in force. A canceled order cannot be marked as returned.
 * A return after the delivery. An order that was ever delivered, by its
   history or by its carrier, moves goods back in a movement of its own, not
   the receipt's, and its money side is the credit document alone.
-* A parcel that is not with the store: on its way back, lost, missing, or
-  expired at its pickup point. The order is RETURNED by then,
-  so its notes say why no return receipt was issued. The carrier's report
+* A parcel that is not with the store. One on its way back has its order
+  RETURNED already. One out of time at its pickup point, missing or lost may
+  still be delivered, and its order is RETURNED only when staff mark it so. The
+  order's notes say why no return receipt was issued: the carrier's report
   that the parcel is back issues it, or staff do once they have it.
 * A parcel that never left: BOX NOW cancels one only before the pickup. For a
   canceled ACS voucher nobody can tell from its record, so the order's notes
@@ -64,6 +65,7 @@ from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from order.accounting.mydata import config as mydata_config
+from order.accounting.mydata.persistence import persist_withdrawn
 from order.enum.status import OrderStatus
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, MyDataStatus
@@ -221,38 +223,20 @@ def create_return_receipt(
 def withdraw_return_receipt(
     receipt: ReturnReceipt, *, code: str, because: str
 ) -> None:
-    """Close *receipt*, which AADE does not hold, as canceled: it is never
-    sent, and its number is used. *code* and *because* say why, on the row and
-    in the order's history. Nothing when it was registered or closed
+    """Close *receipt*, which AADE does not hold, as canceled
+    (``persist_withdrawn``). *code* and *because* say why, on the row and in
+    the order's history. Nothing when it was registered or closed
     meanwhile."""
-    locked = (
-        ReturnReceipt.objects.live()
-        .select_for_update()
-        .filter(pk=receipt.pk, mydata_mark__isnull=True)
-        .first()
-    )
-    if locked is None:
-        return
-    locked.mydata_status = MyDataStatus.CANCELED
-    locked.mydata_error_code = code
-    locked.mydata_error_message = f"Never sent to myDATA: {because}."
-    locked.mydata_unanswered_since = None
-    locked.save(
-        update_fields=[
-            "mydata_status",
-            "mydata_error_code",
-            "mydata_error_message",
-            "mydata_unanswered_since",
-            "updated_at",
-        ]
-    )
-    OrderHistory.log_note(
-        order=locked.order,
-        note=(
-            f"Return receipt {locked.return_number} was not sent to myDATA: "
-            f"{because}."
-        ),
-    )
+    if persist_withdrawn(
+        receipt, code=code, message=f"Never sent to myDATA: {because}."
+    ):
+        OrderHistory.log_note(
+            order=receipt.order,
+            note=(
+                f"Return receipt {receipt.return_number} was not sent to "
+                f"myDATA: {because}."
+            ),
+        )
 
 
 def request_return_receipt(order_id: int) -> None:

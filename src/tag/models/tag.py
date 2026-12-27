@@ -35,7 +35,7 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     class Meta(TypedModelMeta):
         verbose_name = _("Tag")
         verbose_name_plural = _("Tags")
-        ordering = ["sort_order"]
+        ordering = ["sort_order", "pk"]
         indexes = [
             *TimeStampMixinModel.Meta.indexes,
             *SortableModel.Meta.indexes,
@@ -50,9 +50,6 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
         if self.active:
             return gettext("%(name)s (active)") % {"name": tag_label}
         return gettext("%(name)s (inactive)") % {"name": tag_label}
-
-    def get_ordering_queryset(self):
-        return Tag.objects.all()
 
     def get_usage_count(self):
         """Get the number of times this tag is used; the list annotation

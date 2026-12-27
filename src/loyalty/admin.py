@@ -17,9 +17,6 @@ from loyalty.models.transaction import PointsTransaction
 
 @admin.register(LoyaltyTier)
 class LoyaltyTierAdmin(BaseTranslatableAdmin):
-    ordering_field = "sort_order"
-    hide_ordering_field = True
-
     list_display = (
         "name_display",
         "required_level",

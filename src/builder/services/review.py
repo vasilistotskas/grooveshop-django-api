@@ -1,15 +1,15 @@
 """The catalogue a document is validated against, and what that finds.
 
 Validation against the storefront's catalogue (refused when the storefront
-cannot answer), what a stored copy that nobody validates again must still hold
-(its page's working part), the catalogue as an AI app is offered it, and the
+cannot answer), what a stored copy that nobody validates again must still be (whole,
+and made of blocks the storefront has), the catalogue as an AI app is offered it, and the
 preview of unsaved working copies. Nothing here writes.
 """
 
 from __future__ import annotations
 
 import hashlib
-from collections.abc import Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from typing import Any
 
@@ -23,10 +23,11 @@ from builder.errors import (
     DocumentInvalid,
     Issue,
     StorefrontUnavailableError,
+    message_for,
 )
 from builder.models import BuilderDocument, BuilderVersion
 from builder.services.access import VIEW_PERMISSION, require_permission
-from builder.stored import Kept, block_types_of, kept_of
+from builder.stored import Kept, block_types_of, kept_of, node_types
 from core.storefront import StorefrontUnavailable
 from core.utils.i18n import available_language_codes
 from tenant import features
@@ -124,32 +125,63 @@ def validated_of(
     return validated
 
 
-def _pinned() -> storefront.Catalogue:
-    """The store's catalogue as this release of Django knows it. It decides,
-    with no request, whether a stored copy may lack its page's anchor. Whether
-    the page has one now is the storefront's to say: the one that serves may
-    still be older than the anchor, and would refuse it."""
-    return storefront.pinned_catalogue(db.connection.schema_name)
+#: What is wrong with a stored copy: its document key, its data, a catalogue.
+type Judge = Callable[[str, dict[str, Any], storefront.Catalogue], list[Issue]]
 
 
-def _lacking(
-    documents: Iterable[tuple[str, dict[str, Any]]],
-) -> list[tuple[str, dict[str, Any]]]:
-    pinned = _pinned()
-    return [
-        (key, data)
-        for key, data in documents
-        if anchor_issues(key, data, pinned)
+def retired_blocks(
+    data: dict[str, Any], catalogue: storefront.Catalogue
+) -> list[str]:
+    """The block types of a stored document the storefront has no more. It
+    draws nothing of them, and its editor does not open the document."""
+    return sorted(
+        {
+            name
+            for name in node_types(data).values()
+            if catalogue.get(name) is None
+        }
+    )
+
+
+def stored_issues(
+    key: str, data: dict[str, Any], catalogue: storefront.Catalogue
+) -> list[Issue]:
+    """Why a stored copy of *key* can be neither released nor put back as the
+    draft: its page's working part is missing, or it holds a block the
+    storefront has no more. Nothing else of it is judged again: the storefront
+    upgrades an older block when it renders."""
+    return anchor_issues(key, data, catalogue) + [
+        Issue(
+            path="/sections",
+            code="unknown_block_type",
+            message=message_for("unknown_block_type", {"type": name}, ""),
+            params={"type": name},
+        )
+        for name in retired_blocks(data, catalogue)
     ]
 
 
-def anchored_versions(
+def _pinned() -> storefront.Catalogue:
+    """The store's catalogue as this release of Django knows it. It decides,
+    with no request, whether a stored copy may be at fault. Whether it is, is
+    the storefront's to say: the one that serves may still be older than an
+    anchor, and would refuse it, or newer than a block."""
+    return storefront.pinned_catalogue(db.connection.schema_name)
+
+
+def _suspect(
+    documents: Iterable[tuple[str, dict[str, Any]]], judge: Judge
+) -> list[tuple[str, dict[str, Any]]]:
+    pinned = _pinned()
+    return [(key, data) for key, data in documents if judge(key, data, pinned)]
+
+
+def stored_versions(
     versions: Mapping[str, int],
 ) -> list[tuple[str, dict[str, Any]]]:
-    """``(document key, data)`` of those of *versions* (a release's map) whose
-    page has an anchor: what :func:`anchor_refusals` judges."""
-    pinned = _pinned()
-    keys = {pk: key for key, pk in versions.items() if pinned.anchor_of(key)}
+    """``(document key, data)`` of *versions* (a release's map): what
+    :func:`stored_refusals` judges."""
+    keys = {pk: key for key, pk in versions.items()}
     return [
         (keys[pk], data)
         for pk, data in BuilderVersion.objects.filter(pk__in=keys).values_list(
@@ -158,34 +190,34 @@ def anchored_versions(
     ]
 
 
-def anchor_catalogue(
-    documents: Iterable[tuple[str, dict[str, Any]]],
+def stored_catalogue(
+    documents: Iterable[tuple[str, dict[str, Any]]], judge: Judge
 ) -> storefront.Catalogue | None:
-    """The store's catalogue when one of *documents* lacks its page's anchor,
-    else ``None``: what :func:`anchor_refusals` judges them against. It asks
-    the storefront, so it is read before a transaction takes the release
-    lock, like ``references.catalogue_for``."""
-    return current_catalogue() if _lacking(documents) else None
+    """The store's catalogue when *judge* finds fault with one of *documents*
+    by the pinned one, else ``None``: what :func:`stored_refusals` judges them
+    against. It asks the storefront, so it is read before a transaction takes
+    the release lock, like ``references.catalogue_for``."""
+    return current_catalogue() if _suspect(documents, judge) else None
 
 
-def anchor_refusals(
+def stored_refusals(
     documents: Iterable[tuple[str, dict[str, Any]]],
     catalogue: storefront.Catalogue | None,
+    judge: Judge,
 ) -> list[Issue]:
-    """Why stored copies cannot be released as they are: a page would be
-    published without its working part. Nothing else of a stored version is
-    judged again. *catalogue* is :func:`anchor_catalogue` of the same
-    documents; with none, one that lacks its anchor cannot be judged and is
-    refused as ``storefront_unavailable``."""
-    lacking = _lacking(documents)
-    if not lacking:
+    """What *judge* (:func:`stored_issues` for a release) has against stored
+    copies as they are. *catalogue* is :func:`stored_catalogue` of the same
+    documents; with none, one at fault by the pinned catalogue cannot be judged
+    and is refused as ``storefront_unavailable``."""
+    suspect = _suspect(documents, judge)
+    if not suspect:
         return []
     if catalogue is None:
         raise StorefrontUnavailableError()
     return [
         replace(issue, document=key)
-        for key, data in lacking
-        for issue in anchor_issues(key, data, catalogue)
+        for key, data in suspect
+        for issue in judge(key, data, catalogue)
     ]
 
 
@@ -194,17 +226,18 @@ def whole(
 ) -> dict[str, Any]:
     """*data*, a stored copy (or the empty document) about to become the draft
     of *key*, with its page's anchor when it lacks one: a draft without it
-    could never be saved. The storefront is asked only then, unless the caller
-    has its *catalogue*. One that does not say where the anchor goes is refused
-    as ``storefront_unavailable``."""
-    if not _lacking([(key, data)]):
+    could never be saved. One with a block the storefront has no more is
+    refused: the editor could not open the page any more. The storefront is
+    asked only then, unless the caller has its *catalogue*. One that does not
+    say where the anchor goes is refused as ``storefront_unavailable``."""
+    if not _suspect([(key, data)], stored_issues):
         return data
     catalogue = catalogue or current_catalogue()
     try:
         data = with_anchor(key, data, catalogue)
     except AnchorPlaceUnknown as exc:
         raise StorefrontUnavailableError() from exc
-    if issues := anchor_issues(key, data, catalogue):
+    if issues := stored_issues(key, data, catalogue):
         raise DocumentInvalid(issues)
     return data
 

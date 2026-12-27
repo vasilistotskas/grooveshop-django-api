@@ -35,7 +35,6 @@ chase) and EITHER:
 from __future__ import annotations
 
 import operator
-from collections.abc import Collection
 from datetime import datetime, time, timedelta
 from functools import reduce
 
@@ -49,7 +48,10 @@ from order.enum.status import OrderStatus
 from order.managers.order import awaiting_online_payment_q
 from order.models.order import Order
 from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
-from shipping.followed_parcel import followed_parcel_outcome_q
+from shipping.followed_parcel import (
+    followed_parcel_outcome,
+    followed_parcel_outcome_q,
+)
 from shipping.interfaces import registered_providers
 from shipping.services import ShippingService
 
@@ -105,13 +107,11 @@ def canceled_shipment_q() -> Q | None:
     return Q(status__in=needs_processing) & canceled
 
 
-def late_parcel_q(
-    outcomes: Collection[ParcelOutcome] = MAY_STILL_ARRIVE,
-) -> Q:
+def late_parcel_q() -> Q:
     """An open order whose parcel, the one it follows, is late at its carrier
     and may still arrive."""
     return Q(status__in=follow_up_statuses()) & followed_parcel_outcome_q(
-        *outcomes
+        *MAY_STILL_ARRIVE
     )
 
 
@@ -137,16 +137,10 @@ def has_canceled_shipment(order: Order) -> bool:
 def late_parcel(order: Order) -> ParcelOutcome | None:
     """What its carrier says of the parcel of ``order``, when the order is
     flagged for it."""
-    itself = type(order).objects.filter(pk=order.pk)
-    return next(
-        (
-            each
-            for each in ParcelOutcome
-            if each in MAY_STILL_ARRIVE
-            and itself.filter(late_parcel_q([each])).exists()
-        ),
-        None,
-    )
+    if order.status not in follow_up_statuses():
+        return None
+    outcome = followed_parcel_outcome(order)
+    return outcome if outcome in MAY_STILL_ARRIVE else None
 
 
 def follow_up_reason(order: Order) -> StrPromise | None:

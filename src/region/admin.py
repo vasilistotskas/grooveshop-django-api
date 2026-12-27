@@ -64,7 +64,6 @@ class RegionAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
         "region_info",
         "country_display",
         "region_stats",
-        "sort_display",
         "completeness_badge",
         "created_display",
     )
@@ -91,7 +90,7 @@ class RegionAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
     )
     list_select_related = ["country"]
     list_per_page = 50
-    ordering = ["country__alpha_2", "sort_order", "alpha"]
+    ordering = ["country__alpha_2", "sort_order", "pk"]
 
     fieldsets = (
         (
@@ -151,12 +150,6 @@ class RegionAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
             "pattern": pattern,
         }
 
-    @display(description=_("Sort Order"), ordering="sort_order")
-    def sort_display(self, obj):
-        if obj.sort_order is not None:
-            return obj.sort_order
-        return str(_("No order"))
-
     @display(description=_("Completeness"))
     def completeness_badge(self, obj):
         total = 3
@@ -187,12 +180,9 @@ class RegionAdmin(PublicReferenceDataDeletionMixin, BaseTranslatableAdmin):
         name = obj.safe_translation_getter("name", any_language=True) or ""
         return _(
             "Name length: %(name_len)d chars — Code length: %(code_len)d "
-            "chars — Has name: %(has_name)s — Sort position: %(sort)s"
+            "chars — Has name: %(has_name)s"
         ) % {
             "name_len": len(name),
             "code_len": len(obj.alpha),
             "has_name": _("Yes") if name else _("No"),
-            "sort": obj.sort_order
-            if obj.sort_order is not None
-            else _("Not set"),
         }

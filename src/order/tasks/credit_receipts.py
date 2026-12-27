@@ -7,7 +7,6 @@ import logging
 
 from django.db import transaction
 from django.utils import timezone
-from redis.exceptions import LockError
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -24,8 +23,6 @@ from order.accounting.mydata import (
     MyDataNotListedError,
     MyDataValidationError,
 )
-from order.accounting.mydata.lookup import find_cancellation_mark
-from order.accounting.mydata.persistence import record_cancellation
 from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
 from order.accounting.receipt_render import render_credit_pdf
 from order.communications.due import registered_credits
@@ -83,7 +80,7 @@ def settle_canceled_receipt(order_id: int) -> str:
     ``CancelInvoice`` again and leaving AADE's "already canceled" error
     on the receipt. A claim that outlives a dead worker expires, and the
     run after it finds the cancellation AADE recorded
-    (``find_cancellation_mark``). Shipping never waits on any of it.
+    (``mydata.decide_cancel``). Shipping never waits on any of it.
     Returns what became of the receipt.
     """
     claim = cancel_claim.receipt_claim(order_id)
@@ -92,15 +89,7 @@ def settle_canceled_receipt(order_id: int) -> str:
     try:
         return _settle_canceled_receipt(order_id)
     finally:
-        try:
-            claim.release()
-        except LockError:
-            # The lease ran out and is another run's now; leaving it alone
-            # is the point of the token.
-            logger.warning(
-                "Settling the receipt of order #%s outlasted its claim",
-                order_id,
-            )
+        cancel_claim.give_up(claim)
 
 
 def _settle_canceled_receipt(order_id: int) -> str:
@@ -209,9 +198,8 @@ def _credit_receipt_instead(order: Order, invoice, reason: str) -> str:
     so the receipt stays set aside for a retry."""
 
     if invoice.mydata_mark:
-        cancellation_mark = find_cancellation_mark(invoice)
+        cancellation_mark = mydata.decide_cancel(invoice)
         if cancellation_mark is not None:
-            record_cancellation(invoice, cancellation_mark=cancellation_mark)
             OrderHistory.log_note(
                 order=order,
                 note=(
@@ -281,7 +269,7 @@ def _release_to_credit(order: Order, invoice, reason: str) -> str:
 def _hold_for_staff(order: Order, invoice) -> str:
     """Stop settling a receipt myDATA cannot see: it answered its cancel
     with 301 past ``MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES`` of the
-    registration, and does not list it either (``find_cancellation_mark``),
+    registration, and does not list it either (``mydata.decide_cancel``),
     so the store's current credentials do not reach it. It may be
     registered, or already canceled, under others: a credit could count a
     tax document twice, and asking again changes nothing. It stays set

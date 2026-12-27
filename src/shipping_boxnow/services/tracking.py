@@ -675,14 +675,15 @@ class BoxNowTracking:
     @staticmethod
     def early_returns() -> QuerySet[BoxNowShipment]:
         """The shipments delivered after BoxNow had said that they were out of
-        time, missing or lost, whose orders that report returned until #1482."""
+        time, missing or lost, whose orders that report returned until #1482;
+        not the demo store's invented ones."""
         late = BoxNowParcelEvent.objects.filter(
             shipment=OuterRef("pk"), event_type__in=MAY_STILL_ARRIVE_STATES
         )
         delivered = OrderHistory.objects.deliveries().filter(
             order=OuterRef("order")
         )
-        return BoxNowShipment.objects.filter(
+        return BoxNowShipment.objects.real().filter(
             Exists(late),
             ~Exists(delivered),
             parcel_state=BoxNowParcelState.DELIVERED,

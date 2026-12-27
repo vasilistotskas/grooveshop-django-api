@@ -3637,6 +3637,9 @@ msgstr "Blog post list"
 msgid "Blog post list/detail, related posts, comments, categories, tags, and authors."
 msgstr "Blog post list/detail, related posts, comments, categories, tags, and authors."
 
+msgid "Blog posts that changed"
+msgstr "Blog posts that changed"
+
 msgid "Body"
 msgstr "Body"
 
@@ -21264,6 +21267,9 @@ msgstr "The list of the store's redirects that the storefront keeps. Purges itse
 
 msgid "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
 msgstr "The list of who each newsletter went to (your address in a hashed form, the language, when it was sent, whether it was delivered and whether you unsubscribed through it) is kept as long, counted from the end of its sending."
+
+msgid "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
+msgstr "The lists of posts, and the pages of the posts that show a post that changed. Purges itself when a post, its quiz or a comment is saved. Purged by hand it clears the lists alone: to clear the pages of the posts too, purge Blog."
 
 msgid "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."
 msgstr "The locker compartment size the cart packs into (1 small, 2 medium, 3 large) on a BOX NOW pickup option; null elsewhere and when the cart fits none. Pass it as ``compartmentSize`` to list the lockers that take this cart."

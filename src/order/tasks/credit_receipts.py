@@ -70,13 +70,13 @@ def settle_canceled_receipt(order_id: int) -> str:
     the store's credentials do not reach it, and it is held for staff
     (``open_cancel.hold_for_staff``), with one note, out of the sweep.
     Credentials AADE refuses, or a listing without the receipt, keep it set
-    aside: the sweep asks for ``MYDATA_CANCEL_ASK_HOURS``, then it is held for
-    staff as well. No answer from AADE (``MyDataTransportError``, a
-    ``ConnectionError``) is retried here, then by
-    ``retry_receipts_with_mydata``. Before any
-    receipt goes the credit path AADE is asked whether it already holds a
-    cancellation (a cancel whose answer was lost), so a receipt is never
-    both canceled and credited. A receipt not registered yet waits for its
+    aside: the sweep asks for ``MYDATA_CANCEL_ASK_HOURS`` from the first
+    question that failed, then it is held for staff as well. No answer from
+    AADE (``MyDataTransportError``, a ``ConnectionError``) is retried here,
+    then by ``retry_receipts_with_mydata``. Before any receipt goes the
+    credit path AADE is asked whether it already holds a cancellation (a
+    cancel whose answer was lost), so a receipt is never both canceled and
+    credited. A receipt not registered yet waits for its
     MARK, whose arrival queues this again (``send_invoice_to_mydata``); one
     AADE refused waits for staff to correct and send it, and they are told.
 
@@ -110,11 +110,7 @@ def _settle_canceled_receipt(order_id: int) -> str:
             .exclude(mydata_status=MyDataStatus.CANCELED)
             .first()
         )
-        if (
-            order is None
-            or invoice is None
-            or (asked_for_at := invoice.cancel_requested_at) is None
-        ):
+        if order is None or invoice is None:
             return "nothing_to_settle"
         if invoice.cancel_held_for_staff_at is not None:
             # Its order's note told staff; they settle it.
@@ -180,12 +176,10 @@ def _settle_canceled_receipt(order_id: int) -> str:
                 )
             return outcome
     except MyDataNotListedError:
-        return open_cancel.ask_later_or_hold(
-            invoice, open_cancel.NOT_LISTED, since=asked_for_at
-        )
+        return open_cancel.ask_later_or_hold(invoice, open_cancel.NOT_LISTED)
     except MyDataAuthError:
         return open_cancel.ask_later_or_hold(
-            invoice, open_cancel.CREDENTIALS_REFUSED, since=asked_for_at
+            invoice, open_cancel.CREDENTIALS_REFUSED
         )
     if response is None:
         return "myDATA_not_ready"

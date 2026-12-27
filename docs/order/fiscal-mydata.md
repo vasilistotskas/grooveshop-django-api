@@ -340,9 +340,11 @@ order's history. `decide_cancel` has three answers, each a type of its own
 | `CancelNotKnown` | anything else: a cancel was sent moments ago, or AADE answered 251 and lists nothing yet | the cancel stays open: nothing acts on the document (below), and the sweep asks again |
 
 A document that AADE does not list for the store's credentials, or credentials that it
-refuses, say nothing. The platform asks for the same 24 hours in silence, then leaves
-the document to staff with one note (`cancel_held_for_staff_at`), out of the sweep.
-So is the receipt of a canceled order, counted from the order's cancel. Staff have two
+refuses, say nothing. The platform asks for `MYDATA_CANCEL_ASK_HOURS` in silence, counted
+from the first question that failed (`cancel_asks_failed_since`; an answer clears it, and
+one that got no answer at all is not counted), then leaves the document to staff with one
+note (`cancel_held_for_staff_at`), out of the sweep. So is the receipt of a canceled
+order: its hours do not count from the order's cancel. Staff have two
 ways out, and the note names both: press the cancel again once myDATA shows the
 document (one that is canceled already is recorded so), or say that it stands, by
 "Issue credit documents (myDATA)" on the order ("Record returned parcel (myDATA)" for a

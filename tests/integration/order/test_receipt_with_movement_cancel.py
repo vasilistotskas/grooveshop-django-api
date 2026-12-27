@@ -109,6 +109,16 @@ def _about(order, why: str) -> list[str]:
     return [note for note in order_notes(order) if why in note]
 
 
+def _failing_for(invoice, **how_long: int) -> None:
+    """The first question about its cancel failed *how_long* ago: the row the
+    sweep wrote then."""
+    invoice.refresh_from_db()
+    assert invoice.cancel_asks_failed_since is not None
+    Invoice.objects.filter(pk=invoice.pk).update(
+        cancel_asks_failed_since=timezone.now() - timedelta(**how_long)
+    )
+
+
 def _answer(answer):
     if isinstance(answer, Exception):
         raise answer
@@ -447,7 +457,9 @@ class TestCanceledBeforeThePickup:
         answers,
         why,
     ):
-        """One note and one line in the log, whatever the sweeps before it."""
+        """One note and one line in the log, whatever the sweeps before it. The
+        day counts from the first question that failed: the courier may have
+        answered long after the order was canceled."""
         with mydata_enabled(), FakeAade() as aade:
             order, invoice = registered_cod_receipt(
                 django_capture_on_commit_callbacks
@@ -457,6 +469,9 @@ class TestCanceledBeforeThePickup:
                 django_capture_on_commit_callbacks,
                 settle=False,
                 **courier,
+            )
+            Invoice.objects.filter(pk=invoice.pk).update(
+                cancel_requested_at=timezone.now() - timedelta(hours=30)
             )
             [(call, answer)] = answers.items()
             with (
@@ -471,11 +486,8 @@ class TestCanceledBeforeThePickup:
                 ] == ["not_known"] * 3
                 assert (_errors(caplog), _about(order, why)) == ([], [])
 
-                Invoice.objects.filter(pk=invoice.pk).update(
-                    cancel_requested_at=timezone.now()
-                    - timedelta(
-                        hours=settings.MYDATA_CANCEL_ASK_HOURS, minutes=1
-                    )
+                _failing_for(
+                    invoice, hours=settings.MYDATA_CANCEL_ASK_HOURS, minutes=1
                 )
                 assert [
                     settle_canceled_receipt(order.id) for _ in range(3)
@@ -484,6 +496,22 @@ class TestCanceledBeforeThePickup:
         assert len(_errors(caplog)) == 1
         assert len(_about(order, why)) == 1
         assert aade.credits == []
+
+    def test_an_answer_ends_the_failed_questions(
+        self, canceled_unseen, settings
+    ):
+        """The credentials were refused for a while, and work again: a refusal
+        after that is the first of its own."""
+        _aade, order, invoice = canceled_unseen
+        Invoice.objects.filter(pk=invoice.pk).update(
+            cancel_asks_failed_since=timezone.now()
+            - timedelta(hours=settings.MYDATA_CANCEL_ASK_HOURS - 1)
+        )
+
+        assert settle_canceled_receipt(order.id) == "cancel_not_known"
+
+        invoice.refresh_from_db()
+        assert invoice.cancel_asks_failed_since is None
 
     def test_one_left_to_staff_is_settled_when_its_order_is_canceled(
         self, django_capture_on_commit_callbacks

@@ -4171,6 +4171,9 @@ msgstr "Ακύρωση"
 msgid "Cancel ACS voucher"
 msgstr "Ακύρωση voucher ACS"
 
+msgid "Cancel Asks Failed Since"
+msgstr "Οι ερωτήσεις για την ακύρωση αποτυγχάνουν από"
+
 msgid "Cancel Held For Staff At"
 msgstr "Ημερομηνία αναμονής ακύρωσης για το προσωπικό"
 
@@ -25442,6 +25445,9 @@ msgstr "Όταν το αρχείο γράφει κάτι που δεν έχει 
 
 msgid "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
 msgstr "Πότε λήγει η πρώτη από τις προσφορές στις οποίες στηρίζεται αυτή η γραμμή, οπότε ένα αντίγραφό της δεν εμφανίζεται από εκεί και πέρα: η ίδια (``endsAt``) ή μια άλλη που παίρνει το καλάθι της, η οποία μπορεί να είναι ήδη στην τιμή του προϊόντος και να μην έχει γραμμή. Null όταν καμία δεν έχει λήξη."
+
+msgid "When the first question to myDATA about a cancel of this document failed: myDATA refused the store's credentials, or did not list the document. Cleared when myDATA answers one, or the document is left to staff."
+msgstr "Πότε απέτυχε η πρώτη ερώτηση στο myDATA για ακύρωση αυτού του παραστατικού: το myDATA αρνήθηκε τα διαπιστευτήρια του καταστήματος ή δεν έδειξε το παραστατικό. Αδειάζει όταν το myDATA απαντήσει σε κάποια, ή όταν το παραστατικό αφεθεί στο προσωπικό."
 
 msgid "When the guest ticked the box."
 msgstr "Πότε σημείωσε ο επισκέπτης το πλαίσιο."

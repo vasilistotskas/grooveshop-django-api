@@ -65,6 +65,7 @@ from order.accounting.mydata.persistence import (
     SendClaim,
     in_flight_error,
     persist_cancel_intent,
+    persist_cancel_question_answered,
     persist_cancel_refused,
     persist_error_only,
     persist_failure,
@@ -414,6 +415,8 @@ def decide_cancel(document: Any) -> CancelVerdict:
         if not (aade_said_canceled and asked_long_enough):
             raise
         cancellation_mark = None
+    else:
+        persist_cancel_question_answered(document)
     if cancellation_mark is not None or (
         aade_said_canceled and asked_long_enough
     ):

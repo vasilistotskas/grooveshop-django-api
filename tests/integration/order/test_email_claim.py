@@ -230,6 +230,7 @@ def _credit() -> Email:
         reason=CreditReason.SETTLEMENT,
         credit_number="CRD-2026-000001",
         issue_date=date(2026, 3, 20),
+        mydata_status=MyDataStatus.CONFIRMED,
         mydata_mark=400000000000002,
     )
     credit.document_file.save("credit.pdf", ContentFile(b"%PDF-1.4"))

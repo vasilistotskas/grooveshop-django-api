@@ -1,10 +1,11 @@
 """Two page types of the storefront become pages of the store.
 
 ``what-is-microlearning`` and ``why-microlearning`` were page types of one
-design. The storefront has them no more and serves both at the same addresses
-as pages the store made, so their documents are ``page:<name>``: under
-``template:<name>`` a visitor still gets them, and no save of them passes
-(``unknown_template``).
+design. The storefront drops them and serves both at the same addresses as
+pages the store made, so their documents are ``page:<name>``. Under
+``template:<name>`` a visitor would still get them, and no save of them would
+pass (``unknown_template``). This runs before that storefront is live: the one
+before it draws and edits a ``page:`` of a page type's name as well.
 
 The key is on the document, in every release (a rollback points at it again),
 in the publishes that wait, in the share links and in the current release's

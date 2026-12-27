@@ -35,7 +35,12 @@ from promotion.factories.promotion import (
     PromotionCodeFactory,
     PromotionFactory,
 )
-from promotion.models import Promotion, PromotionCode, PromotionRedemption
+from promotion.models import (
+    OfferPeriod,
+    Promotion,
+    PromotionCode,
+    PromotionRedemption,
+)
 from tenant.models import DeferredDispatch
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
@@ -128,6 +133,7 @@ class Shop:
 
     def forgets(self) -> None:
         ProductOfferSpell.objects.all().delete()
+        OfferPeriod.objects.all().delete()
 
     def recorded(self) -> list[tuple[Decimal, datetime, datetime | None]]:
         return [

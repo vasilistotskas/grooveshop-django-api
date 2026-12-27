@@ -19,7 +19,7 @@ from typing import Any
 from django.db import connection
 from django.db.models.signals import post_save, pre_save
 from django.utils.module_loading import import_string
-from django_tenants.utils import get_public_schema_name, schema_context
+from django_tenants import utils as tenant_utils
 
 from core.store_settings import declared_default
 from tenant.celery import dispatch_on_commit
@@ -57,7 +57,7 @@ def on_switch_change(
 
     def changed(schema_name: str, **options: Any) -> None:
         if noted_by is not None:
-            with schema_context(schema_name):
+            with tenant_utils.schema_context(schema_name):
                 noted_by()
         dispatch_on_commit(
             import_string(task), schema_name=schema_name, **options
@@ -96,7 +96,7 @@ def on_switch_change(
         # names the store; the platform's own row moves nothing.
         if raw or watched_key(instance) is None:
             return
-        if connection.schema_name == get_public_schema_name():
+        if connection.schema_name == tenant_utils.get_public_schema_name():
             return
         if kwargs.get("created"):
             # extra-settings seeds a missing row with ``get_or_create``,
@@ -146,7 +146,7 @@ def on_switch_change(
             before[flag] == getattr(instance, flag) for flag in saved
         ):
             return
-        if instance.schema_name == get_public_schema_name():
+        if instance.schema_name == tenant_utils.get_public_schema_name():
             return
         # Passed only when set, so every other switch queues the very
         # call it always did.

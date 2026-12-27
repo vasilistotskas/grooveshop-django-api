@@ -28,6 +28,7 @@ from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import Product
+from product.pricing.offer_prices import OfferPrice, prices_with_offers
 from product.tasks import reevaluate_price_episodes
 from promotion import first_offer_periods
 from promotion.engine.evaluation import PromotionEngine
@@ -461,6 +462,22 @@ def test_a_date_works_out_no_price_of_the_past(shop):
     assert list(
         ProductOfferSpell.objects.values_list("valid_from", "valid_to")
     ) == [(shop.now, None)]
+
+
+def test_the_row_of_a_dated_offer_has_its_earlier_price(shop):
+    """And one that nothing dates has none until it begins anew."""
+    promotion = shop.code()
+    shop.passes(days=10)
+    product = Product.objects.get(pk=shop.pk)
+
+    _run()
+    [dated] = prices_with_offers(product).values()
+    LogEntry.objects.all().delete()
+    assert _run() == _not_dated(promotion, SWITCH)
+    [undated] = prices_with_offers(product).values()
+
+    assert dated == OfferPrice(Decimal("9.92"), Decimal("12.40"))
+    assert undated == OfferPrice(Decimal("9.92"), None)
 
 
 class TestThePriceRun:

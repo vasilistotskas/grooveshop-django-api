@@ -184,8 +184,9 @@ storefront leaves them out for a shopper it shows a wholesale price of that prod
 (`GET /b2b/prices` answered one), whether or not the store lets promotions combine with
 wholesale prices: the offer then comes off another price.
 
-An offer that ran before `OfferPeriod` was kept has that release as its start, and so no
-earlier price until it begins anew.
+An offer that ran before `OfferPeriod` was kept begins where the store's rows prove it. One
+that nothing dates has that release as its start, and so no earlier price until it begins
+anew ("The first rows", below).
 
 In each case the product is **12.40** and was on sale for 60 days, and the offer runs for
 10 days unless the case says more (`tests/integration/product/pricing/test_offer_row_table.py`,

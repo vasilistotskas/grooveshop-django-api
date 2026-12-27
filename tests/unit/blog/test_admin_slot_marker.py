@@ -42,7 +42,7 @@ def _staff_request():
     return request
 
 
-def _widget_config(model, field_name: str) -> tuple[object, dict]:
+def _widget_config(model, field_name: str):
     model_admin = site._registry[model]
     form_class = model_admin.get_form(_staff_request())
     widget = form_class.base_fields[field_name].widget

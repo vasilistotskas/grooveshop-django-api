@@ -35,9 +35,9 @@ def _rule(css: str, selector: str) -> dict[str, str]:
 
 def _luminance(colour: str) -> float:
     """WCAG's relative luminance of an ``oklch()`` colour (CSS Color 4)."""
-    percent, chroma, hue = re.fullmatch(
-        r"oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)", colour
-    ).groups()
+    match = re.fullmatch(r"oklch\(([\d.]+)% ([\d.]+) ([\d.]+)\)", colour)
+    assert match is not None, colour
+    percent, chroma, hue = match.groups()
     light = float(percent) / 100
     a = float(chroma) * math.cos(math.radians(float(hue)))
     b = float(chroma) * math.sin(math.radians(float(hue)))
@@ -58,7 +58,9 @@ def _contrast(one: str, other: str) -> float:
 
 def _shade(value: str) -> str:
     """The colour ``var(--color-primary-400)`` is in this admin."""
-    name, step = re.fullmatch(r"var\(--color-(\w+)-(\d+)\)", value).groups()
+    match = re.fullmatch(r"var\(--color-(\w+)-(\d+)\)", value)
+    assert match is not None, value
+    name, step = match.groups()
     return settings.UNFOLD["COLORS"][name][step]
 
 

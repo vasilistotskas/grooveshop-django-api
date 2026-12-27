@@ -127,7 +127,9 @@ class TestStoreMarkUrl:
 
     def test_platform_storefront_gets_the_bundled_icon(self):
         tenant = _tenant(is_platform_storefront=True)
-        assert branding.store_mark_url(tenant).endswith("icon-light.svg")
+        url = branding.store_mark_url(tenant)
+        assert url is not None
+        assert url.endswith("icon-light.svg")
 
     def test_unbranded_store_has_none(self):
         assert branding.store_mark_url(_tenant()) is None

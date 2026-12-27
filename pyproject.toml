@@ -525,6 +525,17 @@ include = [
     "tests/unit/shipping/**",
     "tests/unit/shipping_acs/**",
     "tests/unit/shipping_boxnow/**",
+    "tests/unit/admin/**",
+    "tests/unit/agent/**",
+    "tests/unit/app/**",
+    "tests/unit/asgi/**",
+    "tests/unit/b2b/**",
+    "tests/unit/blog/**",
+    "tests/unit/cart/**",
+    "tests/unit/country/**",
+    "tests/unit/devtools/**",
+    "tests/unit/ga4_mp/**",
+    "tests/unit/google_ads_dm/**",
 ]
 
 [tool.ty.overrides.rules]

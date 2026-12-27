@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from typing import Any, cast
 
 import pytest
 from djmoney.money import Money
@@ -29,7 +30,7 @@ def _bound_cart(price="100.00", quantity=1, **group_kwargs):
         active=True,
     )
     CartItemFactory(cart=cart, product=product, quantity=quantity)
-    cart._b2b_pricing = B2BPricingContext(
+    cast(Any, cart)._b2b_pricing = B2BPricingContext(
         group=group,
         prices=B2BPricingService.resolve_map([product], group),
     )

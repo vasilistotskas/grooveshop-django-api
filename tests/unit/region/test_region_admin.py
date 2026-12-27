@@ -344,7 +344,7 @@ class TestRegionAdmin(TestCase):
         self.assertEqual(result, 1)
 
     def test_sort_display_no_order(self):
-        no_order_region = Region.objects.create(
+        no_order_region = Region(
             alpha="TX", country=self.country, sort_order=None
         )
 

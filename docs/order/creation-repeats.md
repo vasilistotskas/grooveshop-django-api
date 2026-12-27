@@ -171,11 +171,11 @@ and says which file holds each § number used here.
   - **Writes to the cart meanwhile.** Whatever writes a shopper's cart lines
     takes the cart's row before any line (`Cart.lock_row`), as the merge does,
     so it comes before the whole merge or after it: adding a line, changing
-    its quantity and emptying the cart through `CartService.lock_cart`,
-    removing a line through `Cart.remove_line`, and a delete of carts (the
+    its quantity, setting the whole list and emptying the cart through
+    `CartService.lock_cart`, removing a line through `CartLines.remove`, and a delete of carts (the
     sweeps' too) through `Cart.delete` and `CartQuerySet.delete`, which judges
     its filters again once it holds the rows. When a merge deleted the cart
-    meanwhile, an add, a change or an emptying goes on with the account's cart
+    meanwhile, an add, a change, a whole list or an emptying goes on with the account's cart
     if the request names the account, and otherwise writes nothing and is
     refused, 404 `cart_not_found`. A removed line the merge added to the other
     cart's is answered `cart_item_forbidden`, never 204.
@@ -189,7 +189,7 @@ and says which file holds each § number used here.
     stock movements by `StockManager.units_held_by`, which the cancel uses
     too), and the reserve holds what is free, up to the line's quantity. A
     resume releases the hold. The cart's own quantity check
-    (`src/cart/serializers/item.py`) counts them the same way, so a line can
+    (`CartLines`, `src/cart/lines.py`) counts them the same way, so a line can
     go up to the stock and those units, and lowering one is never refused for
     stock (#1212). The storefront still judges a line by the product's
     `stock`, which leaves them out, so it shows the line of a shopper whose

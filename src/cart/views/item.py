@@ -9,21 +9,26 @@ from drf_spectacular.utils import (
     extend_schema_view,
 )
 from rest_framework import status
+from rest_framework.decorators import action
 from rest_framework.exceptions import NotFound
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 
 from cart.agent_token import CART_TOKEN_PARAMETER
 from cart.filters.item import CartItemFilter
+from cart.lines import CartLines, WantedLine
 from cart.models import CartItem
 from cart.serializers.cart import (
     CartItemMutationResponseSerializer,
     CartLineLimitErrorSerializer,
+    CartSerializer,
 )
 from cart.serializers.item import (
     CartItemCreateSerializer,
     CartItemSerializer,
     CartItemUpdateSerializer,
+    CartListSerializer,
+    first_touch,
 )
 from cart.services import CartService
 from cart.throttles import CartMutationAnonThrottle, CartMutationThrottle
@@ -77,6 +82,35 @@ serializers_config: SerializersConfig = {
             "A cart takes a limited number of different products: a new one "
             "beyond it is refused with 400 (``cart_line_limit``, ``limit`` "
             "says how many). More units of a product already there are not."
+        ),
+        tags=["Cart Items"],
+        parameters=CART_TOKEN_HEADERS,
+    ),
+    "replace": ActionConfig(
+        request=CartListSerializer,
+        response=CartSerializer,
+        # The list is longer than a cart may be (``cart_line_limit``), beside
+        # what any 400 is.
+        responses={400: CartLineLimitErrorSerializer},
+        operation_id="replaceCartItems",
+        summary=_("Set the whole list of the cart"),
+        description=_(
+            "Make the list the cart's products, or change nothing. A product "
+            "the cart holds that is not in the list is removed, one in both "
+            "keeps its line (its id and the price it was added at) and gets "
+            "the list's quantity, and an empty list empties the cart. Answers "
+            "the cart, as ``GET /cart`` does. When any line is refused, "
+            "nothing is written and the 400 names every refused line: "
+            "``fields.items`` holds, under the line's place in the list "
+            "(from ``0``), its ``product`` or its ``quantity`` with the code "
+            "an add or a change of quantity has: ``product_unavailable``, "
+            "``does_not_exist``, ``insufficient_stock``, "
+            "``quantity_not_positive``, ``quantity_too_large``; and "
+            "``duplicate_product`` for a product that is in the list already. "
+            "A list longer than a cart may be is refused with "
+            "``cart_line_limit`` (``limit`` says how many). It counts as one "
+            "change of the cart. For guest users, include X-Cart-Id header to "
+            "maintain cart session."
         ),
         tags=["Cart Items"],
         parameters=CART_TOKEN_HEADERS,
@@ -159,7 +193,7 @@ class CartItemViewSet(BaseModelViewSet):
     cart_service: CartService
 
     _MUTATION_ACTIONS = frozenset(
-        {"create", "update", "partial_update", "destroy"}
+        {"create", "replace", "update", "partial_update", "destroy"}
     )
 
     def get_permissions(self):
@@ -313,7 +347,8 @@ class CartItemViewSet(BaseModelViewSet):
             self._report_add_to_cart(serializer.instance, added)
         serializer.instance = self._reload_line(serializer.instance)
 
-    def create(self, request, *args, **kwargs):
+    def _start_cart(self) -> None:
+        """Give a visitor who has no cart yet the one this request fills."""
         if not self.cart_service.cart:
             self.cart_service.cart = self.cart_service.get_or_create_cart()
             self.cart_service.cart_items = (
@@ -322,17 +357,45 @@ class CartItemViewSet(BaseModelViewSet):
                 else []
             )
 
+    def create(self, request, *args, **kwargs):
+        self._start_cart()
+
         # Before the stock check reads the line this adds to.
         with transaction.atomic():
             self._lock_cart()
             return super().create(request, *args, **kwargs)
+
+    @action(detail=False, methods=["put"])
+    def replace(self, request, *args, **kwargs):
+        """Set the whole list of the cart, or change nothing."""
+        request_serializer = self.get_request_serializer()(data=request.data)
+        request_serializer.is_valid(raise_exception=True)
+        data = request_serializer.validated_data
+        # A refusal leaves no new cart behind either.
+        with transaction.atomic():
+            self._start_cart()
+            self._lock_cart()
+            cart = self.cart_service.cart
+            assert cart is not None
+            CartLines(cart).replace(
+                [
+                    WantedLine(line["product"], line["quantity"])
+                    for line in data["items"]
+                ],
+                touch=first_touch(request, data),
+            )
+            response_serializer = self.get_response_serializer()(
+                CartService.load_for_detail(cart),
+                context=self.get_serializer_context(),
+            )
+            return Response(response_serializer.data)
 
     def update(self, request, *args, **kwargs):
         return super().update(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         assert self.cart_service.cart is not None
-        if not self.cart_service.cart.remove_line(instance):
+        if not CartLines(self.cart_service.cart).remove(instance):
             raise Http404(str(_("No CartItem matches the given query.")))
 
     def destroy(self, request, *args, **kwargs):

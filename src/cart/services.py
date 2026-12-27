@@ -84,8 +84,8 @@ class CartAttributionService:
 
     Every path that can take a cart from no lines to some goes through
     ``capture``, called BEFORE it writes the line: a new cart's first
-    add, a refill after the shopper emptied it, a reorder, and the
-    guest-to-account merge.
+    add, a refill after the shopper emptied it, a whole new list, a
+    reorder, and the guest-to-account merge.
     """
 
     @classmethod

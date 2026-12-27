@@ -20,6 +20,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from cart.factories import CartItemFactory
+from cart.lines import CartLines
 from cart.models import Cart, CartItem
 from cart.services import CartService
 from cart.views.item import CartItemViewSet
@@ -126,7 +127,9 @@ def test_a_removal_waits_for_the_merge_that_counted_the_line(
     def remove_meanwhile(cart):
         removals.append(
             in_thread(
-                lambda: removed.append(guest_cart.remove_line(guest_line)),
+                lambda: removed.append(
+                    CartLines(guest_cart).remove(guest_line)
+                ),
                 failures,
             )
         )

@@ -105,23 +105,6 @@ class Cart(TimeStampMixinModel, UUIDModel):
             self.lock_row()
             return super().delete(*args, **kwargs)
 
-    def remove_line(self, line: CartItem) -> bool:
-        """Remove *line*, read from this cart, under the cart's row lock.
-        Returns whether it was there to remove.
-
-        A merge (``CartService.merge_carts``) reads this cart's lines more
-        than once and holds the same lock, so a removal comes before all of
-        it or after. After it, a line that moved keeps its row and is
-        removed from the joined cart; one added to a line the joined cart
-        already had is gone, its units part of that line: ``False``, for the
-        caller to say so rather than report a product removed that is still
-        there.
-        """
-        with transaction.atomic():
-            self.lock_row()
-            deleted, _per_model = CartItem.objects.filter(pk=line.pk).delete()
-        return bool(deleted)
-
     def take_lines(self, quantities: Mapping[int, int]) -> bool:
         """Take *quantities* (product id -> units) out of this cart, and
         delete the cart if that empties it. Returns whether it was deleted.

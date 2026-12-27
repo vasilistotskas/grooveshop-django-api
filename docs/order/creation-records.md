@@ -72,20 +72,22 @@ Orders made outside checkout — the demo seed (`src/devtools/demo_account/seedi
   checked out ("checkout from Google, cart started from Instagram").
   `OrderAttribution` and `CartAttribution` share their columns through
   the abstract `AcquisitionSourceModel` (`src/order/models/attribution.py`).
-  `POST /cart/item` takes the same optional write-only `attribution`
+  `POST` and `PUT /cart/item` take the same optional write-only `attribution`
   object as order create (`OrderAttributionInputSerializer`, the same
   shape and rules, `agentProtocol` believed only with the gateway
   secret). `CartAttributionService.capture` (`src/cart/services.py`) is the
   one entry point, called BEFORE the line is written, by every path that
   can take a cart from no lines to some: the add itself (a new cart, or a
-  refill after the shopper emptied it), `OrderReorder.reorder_to_cart`
+  refill after the shopper emptied it), a whole new list (`CartLines.replace`,
+  before any line goes, so a cart whose every product the list changes keeps
+  its source; an empty list records none), `OrderReorder.reorder_to_cart`
   (the request's own signals: a reorder carries no capture) and the
   guest-to-account `merge_carts`. An empty cart takes the touch,
   replacing an earlier fill's; a cart holding lines keeps its own, so a
   second add never overwrites it; the merge carries the guest cart's
   touch over only when the guest contributes a line and its touch is
   earlier than the account cart's (or the account cart has none).
-  An add with no `attribution` object is
+  An add or a list with no `attribution` object is
   classified like an order with no signal: from the shopper's
   `User-Agent` (an in-app browser names itself there), else `direct`.
   So every cart filled since `0015_cartattribution` has a row, the agent

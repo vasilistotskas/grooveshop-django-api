@@ -272,7 +272,7 @@ class TestR9ACancelWithoutAnAnswer:
         )
 
     def test_the_step_waits_and_the_sweep_finds_out(self, aade, lost):
-        _refused(lost, "whether it canceled CRD-")
+        _refused(lost, "whether myDATA canceled CRD-")
         credit = _credit(lost)
         with mydata_enabled(ready=False):
             _refused(lost, "only while myDATA is on in the store settings")
@@ -311,7 +311,7 @@ class TestR9ACancelWithoutAnAnswer:
             decide_unanswered_cancel("order.retailcredit", credit.pk)
             == "not_known"
         )
-        _refused(lost, "whether it canceled")
+        _refused(lost, "whether myDATA canceled")
 
         self._asked(lost, hours_ago=1)
         assert (
@@ -348,7 +348,7 @@ class TestR9ACancelWithoutAnAnswer:
         Invoice.objects.filter(order=lost).update(
             mydata_cancel_unanswered_at=timezone.now()
         )
-        _refused(lost, "whether it canceled INV-")
+        _refused(lost, "whether myDATA canceled INV-")
 
     def test_a_process_that_stopped_in_the_call(self, aade):
         order = _closed()
@@ -361,7 +361,7 @@ class TestR9ACancelWithoutAnAnswer:
         ):
             cancel_mydata_credit(_credit(order).pk)
 
-        _refused(order, "whether it canceled")
+        _refused(order, "whether myDATA canceled")
 
     @pytest.mark.parametrize("before", [None, timezone.now()])
     @pytest.mark.parametrize(
@@ -417,13 +417,13 @@ class TestR9ACancelWithoutAnAnswer:
         ):
             assert cancel_mydata_credit(credit.pk) is False
             assert "myDATA refused to cancel" not in _notes(order)
-            _refused(order, "whether it canceled")
+            _refused(order, "whether myDATA canceled")
             self._asked(order, hours_ago=20)
             assert (
                 decide_unanswered_cancel("order.retailcredit", credit.pk)
                 == "not_known"
             )
-            _refused(order, "whether it canceled")
+            _refused(order, "whether myDATA canceled")
             self._asked(order, hours_ago=25)
             assert (
                 decide_unanswered_cancel("order.retailcredit", credit.pk)

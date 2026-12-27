@@ -1538,6 +1538,9 @@ msgstr "A preview can carry at most %(limit)s documents."
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 
+msgid "A price of one piece"
+msgstr "A price of one piece"
+
 msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 msgstr "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 
@@ -2850,6 +2853,9 @@ msgstr "Another courier"
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Another import is being checked or applied. Try again when it has ended."
 
+msgid "Another offer gives one piece as much or more"
+msgstr "Another offer gives one piece as much or more"
+
 #, python-format
 msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 msgstr "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
@@ -3452,6 +3458,9 @@ msgstr "Before this campaign can be sent"
 
 msgid "Before, by number"
 msgstr "Before, by number"
+
+msgid "Began after"
+msgstr "Began after"
 
 msgid "Benefit"
 msgstr "Benefit"
@@ -10725,8 +10734,8 @@ msgstr "Issued via admin"
 msgid "Issuer name shown in authenticator apps when the user scans the TOTP QR code (e.g. 'MyShop'). Empty uses the store name."
 msgstr "Issuer name shown in authenticator apps when the user scans the TOTP QR code (e.g. 'MyShop'). Empty uses the store name."
 
-msgid "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered."
-msgstr "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered."
+msgid "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered. If the order's history says that it is not known whether a document of it is canceled in myDATA, this says that it stands: check with your accountant first."
+msgstr "Issues the retail credit documents this order owes and sends to AADE any that it has not registered. Nothing is issued before the receipt is registered. If the order's history says that it is not known whether a document of it is canceled in myDATA, this says that it stands: check with your accountant first."
 
 msgid "Issues today's ACS pickup list now, without waiting for the daily run. ACS refuses it while a voucher on it is unprinted."
 msgstr "Issues today's ACS pickup list now, without waiting for the daily run. ACS refuses it while a voucher on it is unprinted."
@@ -10779,6 +10788,10 @@ msgstr "It is in use: %(what)s."
 msgid "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
 msgstr "It is not known whether %(voucher_carrier)s issued a voucher for this order, so no number can be written here. Settle it first on the shipment's page."
 
+#, python-format
+msgid "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
+msgstr "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
+
 msgid "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
 msgstr "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
 
@@ -10824,6 +10837,9 @@ msgstr "It stays hidden from shoppers until you approve it."
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "It stays hidden while a category above it is hidden."
+
+msgid "It takes nothing off one piece, or is no price"
+msgstr "It takes nothing off one piece, or is no price"
 
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
@@ -16323,6 +16339,10 @@ msgid "Receipt %(document_number)s for order #%(order_id)s is attached."
 msgstr "Receipt %(document_number)s for order #%(order_id)s is attached."
 
 #, python-format
+msgid "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
+msgstr "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
+
+#, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
 msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
 
@@ -21287,6 +21307,9 @@ msgstr "The last day to withdraw from a gift card purchase and what would be ref
 msgid "The last digit of this GTIN does not match the others."
 msgstr "The last digit of this GTIN does not match the others."
 
+msgid "The last moment it is known that nobody was offered this price. Empty when nothing says: no earlier price stands beside it then."
+msgstr "The last moment it is known that nobody was offered this price. Empty when nothing says: no earlier price stands beside it then."
+
 #, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
 msgstr "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
@@ -21393,6 +21416,9 @@ msgstr "The longest an unpaid online order can keep its stock, counted from when
 
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
+
+msgid "The lowest price everybody could pay in the 30 days on sale before the reduction began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+msgstr "The lowest price everybody could pay in the 30 days on sale before the reduction began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
@@ -21956,6 +21982,9 @@ msgstr "The price without VAT is kept to the cent, so shoppers will see %(shown)
 msgid "The prices in the file"
 msgstr "The prices in the file"
 
+msgid "The product cannot be bought now"
+msgstr "The product cannot be bought now"
+
 #, python-format
 msgid "The product has %(now)s here, and keeps it."
 msgstr "The product has %(now)s here, and keeps it."
@@ -22140,9 +22169,6 @@ msgstr "The receipt of this order holds only %(left)s more across its VAT rates,
 #, python-format
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
-
-msgid "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
-msgstr "The receipt of this order waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
@@ -25089,6 +25115,9 @@ msgstr "What This Means"
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
 
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null unless ``standing`` is PRICE. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+msgstr "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null unless ``standing`` is PRICE. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 
@@ -25214,6 +25243,9 @@ msgstr "What the gift cards settle of the total; they are payment, applied last.
 
 msgid "What the import would also create or rename"
 msgstr "What the import would also create or rename"
+
+msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
+msgstr "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
 
 msgid "What the owner can still withdraw from an order"
 msgstr "What the owner can still withdraw from an order"
@@ -25424,14 +25456,17 @@ msgstr "When the export can no longer be downloaded."
 msgid "When the file names one your store does not have. You see each of them before anything is created."
 msgstr "When the file names one your store does not have. You see each of them before anything is created."
 
+msgid "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
+msgstr "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
+
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."
 
 msgid "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 msgstr "When the label of this voucher was first printed. The bulk label printing sets it, and so does a staff member's download of one voucher, unless the store setting ACS_SINGLE_DOWNLOAD_MARKS_PRINTED is off. A customer's download never does. ACS refuses to issue the daily pickup list while any voucher on it is unprinted, so this shows which ones are left BEFORE the 16:30 manifest run. Advisory only: a label printed from ACS's own portal never reaches this code, so nothing gates on it."
 
-msgid "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none."
-msgstr "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none."
+msgid "When the latest cancel of this document was sent of which it is not known what became: AADE may hold it canceled. Cleared when AADE answers a cancel, a lookup finds the cancellation or finds none, or staff say that the document stands."
+msgstr "When the latest cancel of this document was sent of which it is not known what became: AADE may hold it canceled. Cleared when AADE answers a cancel, a lookup finds the cancellation or finds none, or staff say that the document stands."
 
 msgid "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
 msgstr "When the latest send to AADE began. A send with no answer on record still runs until this is older than the retry delay, whatever else touched the document since."
@@ -25690,6 +25725,9 @@ msgstr "Whoever unsubscribes before their turn does not get it. Once it is being
 
 msgid "Whole country"
 msgstr "Whole country"
+
+msgid "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
+msgstr "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
 
 msgid "Wholesale"
 msgstr "Wholesale"
@@ -27138,10 +27176,6 @@ msgstr "myDATA has no valid environment"
 
 msgid "myDATA has no valid request timeout"
 msgstr "myDATA has no valid request timeout"
-
-#, python-format
-msgid "myDATA has not answered whether it canceled %(documents)s, so it is not known what stands there. %(asks)s"
-msgstr "myDATA has not answered whether it canceled %(documents)s, so it is not known what stands there. %(asks)s"
 
 #, python-format
 msgid "myDATA has not answered whether it holds credit document %(credit)s, so it is not known whether the receipt still stands there. %(asks)s"

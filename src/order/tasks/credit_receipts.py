@@ -4,10 +4,9 @@ emailing its retail credit documents.
 """
 
 import logging
-from typing import assert_never
+from typing import Any, assert_never
 
 from django.db import transaction
-from django.utils import timezone
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -16,6 +15,7 @@ from order.accounting import (
     cancel_claim,
     credit_documents,
     mydata,
+    open_cancel,
     return_documents,
 )
 from order.accounting.movement import sends_without_an_answer
@@ -25,7 +25,6 @@ from order.accounting.mydata import (
     MyDataValidationError,
 )
 from order.accounting.mydata.types import (
-    ERROR_ALREADY_CANCELED,
     ERROR_MARK_NOT_FOUND,
     Canceled,
     CancelNotKnown,
@@ -69,10 +68,12 @@ def settle_canceled_receipt(order_id: int) -> str:
     receipt the credit path as well, with the reason in an order note;
     unless the refusal is a 301 and AADE does not list the receipt either:
     the store's credentials do not reach it, and it is held for staff
-    (``_hold_for_staff``), with one note, out of the sweep.
-    Credentials AADE refuses keep it set aside, with a note for staff; no
-    answer from AADE (``MyDataTransportError``, a ``ConnectionError``) is
-    retried here, then by ``retry_receipts_with_mydata``. Before any
+    (``open_cancel.hold_for_staff``), with one note, out of the sweep.
+    Credentials AADE refuses, or a listing without the receipt, keep it set
+    aside: the sweep asks for ``MYDATA_CANCEL_ASK_HOURS``, then it is held for
+    staff as well. No answer from AADE (``MyDataTransportError``, a
+    ``ConnectionError``) is retried here, then by
+    ``retry_receipts_with_mydata``. Before any
     receipt goes the credit path AADE is asked whether it already holds a
     cancellation (a cancel whose answer was lost), so a receipt is never
     both canceled and credited. A receipt not registered yet waits for its
@@ -109,10 +110,14 @@ def _settle_canceled_receipt(order_id: int) -> str:
             .exclude(mydata_status=MyDataStatus.CANCELED)
             .first()
         )
-        if order is None or invoice is None:
+        if (
+            order is None
+            or invoice is None
+            or (asked_for_at := invoice.cancel_requested_at) is None
+        ):
             return "nothing_to_settle"
         if invoice.cancel_held_for_staff_at is not None:
-            # Its order's note told staff; they settle it (``_hold_for_staff``).
+            # Its order's note told staff; they settle it.
             return "held_for_staff"
         answer = ((order.metadata or {}).get("cancellation") or {}).get(
             "shipment_cancel"
@@ -151,18 +156,8 @@ def _settle_canceled_receipt(order_id: int) -> str:
         try:
             response = mydata.cancel_document(invoice)
         except MyDataValidationError as exc:
-            # 251 is no refusal: an earlier cancel was made.
-            logger.log(
-                logging.INFO
-                if exc.code == ERROR_ALREADY_CANCELED
-                else logging.ERROR,
-                "myDATA refused to cancel receipt %s of canceled order #%s: %s",
-                invoice.invoice_number,
-                order_id,
-                exc,
-            )
             try:
-                return _credit_receipt_instead(
+                outcome = _credit_receipt_instead(
                     order,
                     invoice,
                     f"myDATA refused to cancel it: {exc.code} {exc.message}",
@@ -170,24 +165,28 @@ def _settle_canceled_receipt(order_id: int) -> str:
             except MyDataNotListedError:
                 if exc.code != ERROR_MARK_NOT_FOUND:
                     raise
-                return _hold_for_staff(order, invoice)
-    except MyDataAuthError as exc:
-        logger.error(
-            "myDATA refused the store's credentials while settling receipt "
-            "%s of canceled order #%s: %s",
-            invoice.invoice_number,
-            order_id,
-            exc,
+                return open_cancel.hold_for_staff(
+                    invoice,
+                    "myDATA answers it with 301 (not found) and does not list "
+                    "the receipt for the store's current credentials",
+                )
+            if outcome == "credited":
+                logger.error(
+                    "myDATA refused to cancel receipt %s of canceled order "
+                    "#%s: %s",
+                    invoice.invoice_number,
+                    order_id,
+                    exc,
+                )
+            return outcome
+    except MyDataNotListedError:
+        return open_cancel.ask_later_or_hold(
+            invoice, open_cancel.NOT_LISTED, since=asked_for_at
         )
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"myDATA refused the store's credentials ({exc.message}): "
-                f"receipt {invoice.invoice_number} of the canceled order "
-                "stays set aside and is settled once they work."
-            ),
+    except MyDataAuthError:
+        return open_cancel.ask_later_or_hold(
+            invoice, open_cancel.CREDENTIALS_REFUSED, since=asked_for_at
         )
-        return "credentials_refused"
     if response is None:
         return "myDATA_not_ready"
     OrderHistory.log_note(
@@ -285,67 +284,57 @@ def _release_to_credit(order: Order, invoice, reason: str) -> str:
     return "credited"
 
 
-def _hold_for_staff(order: Order, invoice) -> str:
-    """Stop settling a receipt myDATA cannot see: it answered its cancel
-    with 301 past ``MYDATA_CANCEL_NOT_FOUND_RETRY_MINUTES`` of the
-    registration, and does not list it either (``mydata.decide_cancel``),
-    so the store's current credentials do not reach it. It may be
-    registered, or already canceled, under others: a credit could count a
-    tax document twice, and asking again changes nothing. It stays set
-    aside (counted on the dashboard), out of the sweep, and one order note
-    tells staff, who cancel it in myDATA or issue its credit documents
-    (:func:`credit_receipt_held_for_staff`)."""
-
-    now = timezone.now()
-    with transaction.atomic():
-        held = Invoice.objects.filter(
-            pk=invoice.pk,
-            cancel_requested_at__isnull=False,
-            cancel_held_for_staff_at__isnull=True,
-        ).update(cancel_held_for_staff_at=now, updated_at=now)
-        if held:
-            OrderHistory.log_note(
-                order=order,
-                note=(
-                    f"myDATA cannot see receipt {invoice.invoice_number} "
-                    "with the store's current myDATA credentials: it "
-                    "answers its cancel with 301 (not found) and does not "
-                    "list it. Check with your accountant whether it was "
-                    "registered or canceled under other credentials, then "
-                    'press "Cancel receipt in myDATA (issued in error)" or '
-                    '"Issue credit documents (myDATA)". It is not settled '
-                    "automatically."
-                ),
+def go_on_with(document: Any) -> None:
+    """A cancel of *document* ended, and it is known what stands: what waited
+    for that goes on (``order.accounting.open_cancel``). Each asks for itself
+    whether it is owed, so nothing is done twice. The sweep takes up what was
+    created and not sent: it is sent, or withdrawn with its receipt."""
+    document = type(document)._default_manager.get(pk=document.pk)
+    if document.has_open_cancel():
+        return
+    stands = document.mydata_status == MyDataStatus.CONFIRMED
+    match document:
+        case RetailCredit() if stands:
+            tenant_celery.dispatch_on_commit(send_credit_email, [document.pk])
+        case Invoice() if stands:
+            credit_documents.request_credit_documents(document.order_id)
+            return_documents.request_return_receipt(document.order_id)
+            tenant_celery.dispatch_on_commit(
+                receipt_tasks.send_invoice_email, [document.order_id]
             )
-    return "held_for_staff"
 
 
-def credit_receipt_held_for_staff(order: Order) -> bool:
-    """Staff's way to credit a receipt held for them
-    (:func:`_hold_for_staff`): it stands, and goes the credit path like
-    any other canceled order's receipt that was not canceled in myDATA.
-    Returns ``False`` when the order has no receipt held for staff."""
-
-    invoice = (
-        Invoice.objects.filter(
-            order=order,
-            cancel_requested_at__isnull=False,
-            cancel_held_for_staff_at__isnull=False,
-        )
-        .exclude(mydata_status=MyDataStatus.CANCELED)
-        .first()
-    )
-    if invoice is None:
-        return False
-    return (
-        _release_to_credit(
-            order,
-            invoice,
-            "myDATA could not see it with the store's credentials, and "
-            "staff issued its credit documents",
-        )
-        == "credited"
-    )
+def issue_credits_for_staff(order: Order) -> str | None:
+    """Staff press "Issue credit documents" on *order*. Of a receipt or a credit
+    that was left to them (``open_cancel.hold_for_staff``) that says it stands,
+    and a receipt set aside for its cancel is released. Returns why nothing is
+    issued now, or ``None``."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        receipt = Invoice.objects.of(order)
+        if receipt is not None:
+            documents = [
+                receipt,
+                *RetailCredit.objects.filter(invoice=receipt),
+            ]
+            stand = [
+                document
+                for document in documents
+                if open_cancel.staff_say_it_stands(document)
+            ]
+            if receipt in stand and receipt.cancel_requested_at is not None:
+                _release_to_credit(
+                    order,
+                    receipt,
+                    "it could not be learned what stands there, and staff "
+                    "issued its credit documents",
+                )
+            if (why := open_cancel.why_wait(receipt)) is not None:
+                return why
+            for document in stand:
+                go_on_with(document)
+        tenant_celery.dispatch_on_commit(issue_pending_credits, [order.pk])
+    return None
 
 
 @celery_app.task(
@@ -407,14 +396,22 @@ def send_credit_email(self, credit_id: int, asked_for: str = "") -> bool:
         email_type="order.credit_issued",
         about=f"email of credit #{credit_id}",
         asked_for=asked_for,
-        due=lambda order: registered_credits().filter(pk=credit_id).exists(),
+        # Judged below: the first send too, which the claim does not judge.
+        due=lambda order: True,
     )
     try:
         credit = RetailCredit.objects.select_related("invoice").get(
             pk=credit_id
         )
         claim.which = credit.credit_number
-        order = claim.take()
+        with transaction.atomic():
+            Order.objects.select_for_update().get(pk=credit.order_id)
+            if not registered_credits().filter(pk=credit_id).exists():
+                # Canceled in myDATA since this was queued, or a cancel of it
+                # is open: queued again if it stands (:func:`go_on_with`).
+                claim.not_due()
+                return False
+            order = claim.take()
         if order is None:
             return True
         credit.order = order

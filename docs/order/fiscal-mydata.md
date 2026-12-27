@@ -337,13 +337,60 @@ order's history. `decide_cancel` has three answers, each a type of its own
 |---|---|---|
 | `Canceled` | the listing shows the cancellation; or AADE answered 251 and has listed no mark for `MYDATA_CANCEL_ASK_HOURS` (24): its word is enough, and the row has no cancellation mark | recorded, with the proof in the note |
 | `NotCanceled` | the document is listed with no cancellation, no 251 was given, and no cancel can still land (`MyDataConfig.send_window`) | it stands |
-| `CancelNotKnown` | anything else: a cancel was sent moments ago, or AADE answered 251 and lists nothing yet | nobody acts on it. A canceled order's receipt stays set aside, neither credited nor emailed, and the sweep asks again |
+| `CancelNotKnown` | anything else: a cancel was sent moments ago, or AADE answered 251 and lists nothing yet | the cancel stays open: nothing acts on the document (below), and the sweep asks again |
 
 A document that AADE does not list for the store's credentials, or credentials that it
 refuses, say nothing. The platform asks for the same 24 hours in silence, then leaves
 the document to staff with one note (`cancel_held_for_staff_at`), out of the sweep.
-Once myDATA shows it again they press the cancel again: one that is canceled already
-is recorded so. A new cancel is always asked about anew.
+So is the receipt of a canceled order, counted from the order's cancel. Staff have two
+ways out, and the note names both: press the cancel again once myDATA shows the
+document (one that is canceled already is recorded so), or say that it stands, by
+"Issue credit documents (myDATA)" on the order ("Record returned parcel (myDATA)" for a
+return receipt), which ends the open cancel. A new cancel is always asked about anew.
+
+### Who asks before acting
+
+A cancel is **open** while its document is to be canceled or it is not known what became
+of a cancel that was sent (`has_open_cancel`). One question goes before every act,
+`open_cancel.why_wait` (`src/order/accounting/open_cancel.py`): `is_deliverable` and
+`registered_credits` are the same rule for what a customer may have. Whoever writes
+asks under the order's row, and a cancel is written there before it is sent, so an act
+either committed first or finds it. When the cancel ends, what waited goes on by itself
+(`credit_receipts.go_on_with`): at once where the store issues automatically, by the
+sweep for a document that was created and not sent.
+
+`tests/integration/order/test_open_cancel_places.py` reads these two tables and finds the
+functions of the code that act on a document or judge by its state: one that is in
+neither table fails it, and so does one of the first that acts while a cancel is open.
+
+| Place | Called by | While a cancel is open |
+|---|---|---|
+| `credit_documents.create_pending_credits` | every refund, chargeback and close, the registration, the sale put back, `credit_allocation_backfill`, staff's button | no credit is created |
+| `mydata._send_credit` | the above, the sweep | a credit that exists is not sent. Withdrawn when its receipt turns out canceled |
+| `return_documents.return_receipt_refusal` | the carrier's report, the order's status, staff's button | no return receipt is issued, and staff read why |
+| `returns._send_return_receipt` | the above, the sweep | not sent. Withdrawn when its receipt turns out canceled |
+| `returns._close_returned_movement` | the above, the sweep | the movement stays open at AADE |
+| `receipts.send_invoice_email` | the registration, SHIPPED, "send again" | the receipt is not emailed |
+| `credit_receipts.send_credit_email` | the registration, "send again" | the credit is not emailed |
+| `send_again._due` | the order's page | neither email is offered |
+| `order_detail.get_has_invoice`, `fulfilment.invoice`, `fulfilment.invoice_download` | the customer | the receipt is not offered for download |
+| `kept_goods.refusal` | staff's button, a command that repairs orders | the sale is not put back, so no receipt is replaced or issued again and no credit is withdrawn; a credit's open cancel counts as well |
+
+| Place | Why it does not ask |
+|---|---|
+| `credit_receipts._settle_canceled_receipt`, `credit_receipts._credit_receipt_instead`, `credit_receipts._release_to_credit`, `mydata.decide_unanswered_cancel`, `mydata._send_cancellation`, `mydata._cancel_at_aade`, `credit_receipts.go_on_with` | they are how a cancel ends: they send it, ask what became of it (`decide_cancel`) and act on the answer |
+| `receipt_rules.hold_receipt_for_cancel`, `handlers.settle_receipt_of_canceled_order` | they open one |
+| `credit_receipts.issue_pending_credits`, `returns.issue_return_receipt`, `mydata.retry_receipts_with_mydata`, `returns.queue_unfinished_returns`, `handlers.handle_order_shipped` | they queue places of the first table |
+| `credit_documents._create_credit`, `return_documents.create_return_receipt`, `kept_goods._credits_in_force`, `kept_goods._is_undone`, `kept_goods._withdraw_the_credit_aade_never_had`, `kept_goods._supersede_the_receipt` | behind a place of the first table |
+| `mydata.submit_document_to_mydata`, `receipts.generate_order_invoice`, `receipt_rules.receipt_refusal`, `receipt_rules.refuse_if_fully_refunded`, `movement.refused_for_its_content`, `movement.receipt_movement`, `movement.sends_without_an_answer`, `movement.send_in_flight`, `return_documents.withdraw_unsent` | about a document that AADE has not registered. Only a registered one is canceled |
+| `invoicing._persist_invoice_row` | a new receipt only where the order has none in force |
+| `credit_documents._credited_total`, `room.headroom` | a credit whose cancel is open counts as in force, so a receipt is never credited beyond its total |
+| `cancel_claim.replaced_receipt` | about a receipt whose sale was put back, which asked |
+| `invoicing._rendered_from`, `invoicing.render_specimen_pdf`, `receipt_render.build_context`, `receipt_render.render_credit_pdf` | they print a document and give it to nobody |
+| `reversals.reversed_credits`, `reversals.free_reversed`, `receipt_rules.put_back_without_receipt`, `movement.flag_a_movement_the_receipt_does_not_cover`, `due.registered_credits`, `returns._receipt_stands` | they only read: a list or a note for staff, or the rule itself |
+
+The models, the AADE channel (`src/order/accounting/mydata/`), the reports, the dashboard
+and the admin's own pages define, transport or show the state as it is recorded.
 
 **Invoices (B2B) are not issued by the platform.** From 2.11.2026 AADE decision
 Α.1128/2025 art. 1(2) requires 1.1 and 5.1 documents to come from a licensed

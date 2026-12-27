@@ -23,6 +23,7 @@ from core.models import TimeStampMixinModel, UUIDModel
 from order.models.invoice import (
     MyDataRegistration,
     _private_invoice_storage,
+    open_cancel_index,
 )
 
 CREDIT_NUMBER_FORMAT = "CRD-{year}-{number:06d}"
@@ -189,6 +190,7 @@ class RetailCredit(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             BTreeIndex(
                 fields=["mydata_status"], name="credit_mydata_status_ix"
             ),
+            open_cancel_index("credit_open_cancel_ix"),
         ]
         constraints = [
             models.UniqueConstraint(

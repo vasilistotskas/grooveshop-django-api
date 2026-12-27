@@ -119,8 +119,8 @@ class TestItsRetailReceiptIsCanceled:
         assert receipt.mydata_error_code == "RECEIPT"
         assert (
             f"Return receipt {receipt.return_number} was not sent to myDATA: "
-            f"receipt {invoice.invoice_number}, whose parcel it returns, was "
-            "canceled there first."
+            f"receipt {invoice.invoice_number}, which it names, was canceled "
+            "there first."
         ) in order_notes(order)
         assert not ReturnReceipt.objects.to_check().exists()
         _a_while_ago(receipt, hours=48)

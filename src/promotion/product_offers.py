@@ -4,15 +4,19 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from django.db.models import Prefetch
-
+from product.pricing.offer_prices import OfferOfOnePiece, offers_of_one_piece
 from promotion.engine.benefits import gift_entitlement
 from promotion.engine.evaluation import PromotionEngine
-from promotion.engine.scope import attach_scopes
 from promotion.enum import BenefitType, ProductPromotionRelation, TargetScope
-from promotion.models import Promotion, PromotionCode
-from promotion.offers import load_price_reducing_promotions
+from promotion.models import Promotion
+from promotion.offers import load_listed_promotions
 lazy from order.payments.unpaid_orders import ReplaceableOrders
+
+#: The product panel is a sidebar, not a listing: past a handful of rows it
+#: stops helping the purchase decision and starts burying the add-to-cart
+#: button. The most specific come first, so the rows that stay are the ones
+#: about this product, and only they are priced.
+MAX_PRODUCT_OFFERS = 8
 
 
 @dataclass
@@ -22,6 +26,8 @@ class ProductOffer:
 
     promotion: Promotion
     relation: ProductPromotionRelation
+    #: What it is for one piece in a cart of its own.
+    piece: OfferOfOnePiece
 
 
 class ProductPromotionService:
@@ -58,32 +64,13 @@ class ProductPromotionService:
 
     @classmethod
     def for_product(cls, product) -> list[ProductOffer]:
-        """Publicly advertisable live offers touching ``product``."""
-        if not PromotionEngine.is_enabled():
-            return []
-
-        promotions = list(
-            Promotion.objects.live()
-            .publicly_listable()
-            .for_list()
-            .with_scope_relations()
-            .prefetch_related(
-                Prefetch(
-                    "codes",
-                    queryset=PromotionCode.objects.publishable().order_by(
-                        "created_at", "pk"
-                    ),
-                    to_attr="publishable_codes",
-                ),
-                "products__translations",
-                "get_products__translations",
-                "categories__translations",
-            )
-            .order_by("priority", "id")
-        )
-        attach_scopes(promotions)
+        """Publicly advertisable live offers touching ``product``, the most
+        specific first, :data:`MAX_PRODUCT_OFFERS` at most."""
+        live = load_listed_promotions()
         reducing = PromotionEngine.single_unit_promotions(
-            load_price_reducing_promotions(), product, product.final_price
+            [promotion for promotion in live if promotion.is_shown],
+            product,
+            product.final_price,
         )
         # The price follows a promotion that starts within minutes
         # (``promotion.offer_sync``). Until it does, the offer is shown.
@@ -92,20 +79,27 @@ class ProductPromotionService:
         )
         in_price = {entry.promotion.pk for entry in reducing} if shown else ()
 
-        offers = [
-            ProductOffer(promotion, relation)
-            for promotion in promotions
+        listed = [
+            (relation, promotion)
+            for promotion in live
             if promotion.pk not in in_price
             and (relation := cls._relation(promotion, product)) is not None
         ]
-        offers.sort(
-            key=lambda offer: (
-                cls._RELATION_RANK[offer.relation],
-                offer.promotion.priority,
-                offer.promotion.id,
+        listed.sort(
+            key=lambda row: (
+                cls._RELATION_RANK[row[0]],
+                row[1].priority,
+                row[1].pk,
             )
         )
-        return offers
+        del listed[MAX_PRODUCT_OFFERS:]
+        pieces = offers_of_one_piece(
+            product, [promotion for _relation, promotion in listed], live=live
+        )
+        return [
+            ProductOffer(promotion, relation, pieces[promotion.pk])
+            for relation, promotion in listed
+        ]
 
     @classmethod
     def _relation(

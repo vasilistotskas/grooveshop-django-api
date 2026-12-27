@@ -334,6 +334,26 @@ class TestWhatTheCustomerReads:
         assert reads in message.body
         assert "επιστρέφει στο κατάστημα" not in message.body
 
+    def test_a_return_with_the_same_parcel_after_its_delivery(
+        self, parcel_of, commit
+    ):
+        """The customer sends it back by the parcel it came with: BOX NOW
+        reports that one as coming back, and it was delivered all the same."""
+        parcel = parcel_of("boxnow", SHIPPED, follows=None)
+        parcel.reports("delivered")
+        parcel.reports("coming_back")
+        assert ShippingService.shipment_outcome(parcel.row) is COMING_BACK
+        # Part of its payment went back, so it was never completed.
+        Order.objects.filter(pk=parcel.order.pk).update(status=DELIVERED)
+        mail.outbox.clear()
+
+        with commit():
+            _marked_returned(parcel)
+
+        [message] = mail.outbox
+        assert "δεν παραδόθηκε" not in message.body
+        assert RETURN_RECEIVED in message.body
+
     def test_nothing_of_a_parcel_no_courier_speaks_of(self, parcel_of, commit):
         """The first parcel was delivered; the order follows another, sent by
         hand, and staff mark it as returned."""

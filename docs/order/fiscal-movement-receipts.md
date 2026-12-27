@@ -364,7 +364,9 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     `cancelledInvoicesDoc`; a document AADE does not list concludes
     nothing, `MyDataNotListedError`, and keeps it set aside), so a cancel
     whose answer was lost is recorded as such and never ends as a
-    cancellation and a credit. A receipt still unregistered (its sends went
+    cancellation and a credit. While it is not known (`CancelNotKnown`: AADE
+    answered 251, already canceled, and lists nothing yet) the receipt stays
+    set aside and the sweep settles it again ([CancelInvoice](fiscal-mydata.md)). A receipt still unregistered (its sends went
     unanswered) is sent first, and its registration queues the cancel.
   - **A receipt myDATA cannot see is held for staff.** A 301 refusal of the
     cancel (past the window above) and a listing without the receipt mean

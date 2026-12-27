@@ -8,7 +8,7 @@ A receipt, a credit document and a return receipt are all sent through
 
 import logging
 from datetime import datetime, timedelta
-from typing import Any
+from typing import Any, assert_never
 
 from django.conf import settings
 from django.utils import timezone
@@ -31,8 +31,12 @@ from order.accounting.mydata import (
 )
 from order.accounting.mydata import config as mydata_config
 from order.accounting.mydata.types import (
+    ERROR_ALREADY_CANCELED,
     ERROR_ISSUE_DATE_NOT_TODAY,
     ERROR_PICKUP_POINT_UNKNOWN,
+    Canceled,
+    CancelNotKnown,
+    NotCanceled,
 )
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
@@ -386,6 +390,7 @@ def _queue_undecided_cancels(*, untouched_since: datetime, batch: int) -> int:
     for kind, document in _CANCELABLE.items():
         waiting = document.objects.filter(
             mydata_cancel_unanswered_at__isnull=False,
+            cancel_held_for_staff_at__isnull=True,
             updated_at__lte=untouched_since,
         )
         if document is Invoice:
@@ -421,35 +426,84 @@ def decide_unanswered_cancel(kind: str, document_id: int) -> str:
         document.refresh_from_db()
         if document.mydata_cancel_unanswered_at is None:
             return "decided_already"
+        if document.cancel_held_for_staff_at is not None:
+            return "held_for_staff"
         try:
-            cancellation_mark = mydata.decide_cancel(document)
-        except (MyDataNotListedError, MyDataAuthError) as exc:
-            # To the back of the sweep: the store's credentials do not reach
-            # it, or not now.
-            document.save(update_fields=["updated_at"])
-            logger.error(
-                "Could not find out whether myDATA canceled %s: %s",
-                document.document_number,
-                exc,
+            verdict = mydata.decide_cancel(document)
+        except MyDataNotListedError:
+            return _ask_later_or_hold(
+                document,
+                "myDATA does not list it for the store's current credentials",
             )
-            return "not_known"
-        if document.mydata_cancel_unanswered_at is not None:
-            return "too_early"
-        OrderHistory.log_note(
-            order=document.order,
-            note=(
-                f"{document.document_number} cancelled in myDATA "
-                f"(cancellation MARK={cancellation_mark}). Its answer had "
-                "been lost."
-                if cancellation_mark is not None
-                else f"myDATA did not cancel {document.document_number}: the "
-                "cancellation that got no answer was never made, and the "
-                "document stands. If it was issued in error, cancel it again."
-            ),
-        )
-        return "canceled" if cancellation_mark is not None else "stands"
+        except MyDataAuthError:
+            return _ask_later_or_hold(
+                document, "myDATA refuses the store's current credentials"
+            )
+        match verdict:
+            case CancelNotKnown():
+                # To the back of the sweep.
+                document.save(update_fields=["updated_at"])
+                return "not_known"
+            case Canceled():
+                note = (
+                    f"{document.document_number} cancelled in myDATA "
+                    f"({verdict.proof}). The first answer had been lost."
+                )
+                outcome = "canceled"
+            case NotCanceled():
+                note = (
+                    f"myDATA did not cancel {document.document_number}: the "
+                    "cancellation that got no answer was never made, and the "
+                    "document stands. If it was issued in error, cancel it "
+                    "again."
+                )
+                outcome = "stands"
+            case _:
+                assert_never(verdict)
+        OrderHistory.log_note(order=document.order, note=note)
+        return outcome
     finally:
         cancel_claim.give_up(claim)
+
+
+def _ask_later_or_hold(document: Any, why: str) -> str:
+    """AADE could not say what became of a cancel of *document*. Asked again by
+    the sweep for ``MYDATA_CANCEL_ASK_HOURS``; then left to staff with one
+    note, for asking again changes nothing. A new cancel, which they press once
+    myDATA shows the document again, takes it up anew
+    (``persist_cancel_intent``)."""
+    now = timezone.now()
+    if now - document.mydata_cancel_unanswered_at <= timedelta(
+        hours=settings.MYDATA_CANCEL_ASK_HOURS
+    ):
+        document.save(update_fields=["updated_at"])
+        return "not_known"
+    document.cancel_held_for_staff_at = now
+    document.save(update_fields=["cancel_held_for_staff_at", "updated_at"])
+    logger.error(
+        "Whether myDATA canceled %s (order #%s) is left to staff: %s",
+        document.document_number,
+        document.order_id,
+        why,
+    )
+    button = (
+        '"Cancel receipt in myDATA (issued in error)" on the order'
+        if isinstance(document, Invoice)
+        else '"Cancel in myDATA (issued in error)" on its page'
+    )
+    OrderHistory.log_note(
+        order=document.order,
+        note=(
+            f"It is not known whether myDATA canceled "
+            f"{document.document_number}: its cancellation got no answer, and "
+            f"{why}. The platform does not ask again by itself. Check with "
+            "your accountant what stands in myDATA. Once myDATA shows the "
+            f"document to the store again, press {button}: one that is "
+            "canceled already is recorded so, and one that stands is canceled "
+            "then."
+        ),
+    )
+    return "held_for_staff"
 
 
 @celery_app.task(
@@ -615,7 +669,7 @@ def _send_cancellation(task, order: Order, document) -> bool:
         return False
 
     try:
-        cancellation_mark = _cancel_at_aade(document)
+        canceled = _cancel_at_aade(document)
     except MyDataTransportError as exc:
         if task.request.retries < task.max_retries:
             raise task.retry(exc=exc) from exc
@@ -648,7 +702,7 @@ def _send_cancellation(task, order: Order, document) -> bool:
         )
         return False
 
-    if cancellation_mark is None:
+    if canceled is None:
         # Integration disabled — treat as no-op success so the admin
         # action doesn't loop on retries.
         return True
@@ -656,30 +710,40 @@ def _send_cancellation(task, order: Order, document) -> bool:
     OrderHistory.log_note(
         order=order,
         note=f"{document.document_number} cancelled in myDATA "
-        f"(cancellation MARK={cancellation_mark})",
+        f"({canceled.proof})",
     )
     return True
 
 
-def _cancel_at_aade(document) -> int | None:
-    """Cancel *document* at AADE and record it; the cancellation's MARK, or
-    ``None`` when myDATA is off.
+def _cancel_at_aade(document) -> Canceled | None:
+    """Cancel *document* at AADE and record it; ``None`` when myDATA is off.
 
     A refusal may be AADE's answer to a second cancel (error 251), the first
     one's answer having been lost: the cancellation it holds is looked up and
     recorded, or the row would stay registered for good. The refusal is raised
-    when it holds none, or does not list the document."""
+    only when AADE holds none. While that is not known it is no answer
+    (``MyDataTransportError``)."""
     try:
         response = mydata.cancel_document(document)
     except MyDataValidationError as refusal:
         try:
-            cancellation_mark = mydata.decide_cancel(document)
+            verdict = mydata.decide_cancel(document)
         except MyDataNotListedError:
+            if refusal.code == ERROR_ALREADY_CANCELED:
+                raise
             raise refusal from None
-        if cancellation_mark is None:
-            raise
-        return cancellation_mark
-    return None if response is None else response.cancellation_mark
+        match verdict:
+            case Canceled():
+                return verdict
+            case NotCanceled():
+                raise
+            case CancelNotKnown():
+                raise MyDataTransportError(
+                    refusal.message, code=refusal.code
+                ) from refusal
+            case _:
+                assert_never(verdict)
+    return None if response is None else Canceled(response.cancellation_mark)
 
 
 @celery_app.task(

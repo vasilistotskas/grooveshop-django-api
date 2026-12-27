@@ -3,6 +3,67 @@
 
 
 
+## v3.382.0 (2026-12-27)
+
+### Features
+
+* feat(builder): a retired block comes back from no stored version (#1486)
+
+Django's half of vasilistotskas/grooveshop-storefront-ui-node-nuxt#600. The storefront's half (vasilistotskas/grooveshop-storefront-ui-node-nuxt#983) drops four blocks and two page types of one store's design.
+
+**Order: merge vasilistotskas/grooveshop-storefront-ui-node-nuxt#983 without promoting it, then this, released and live, then promote that storefront.** Its text has every step, with the check right before the last one that nothing holds a retired block any more.
+
+Closes vasilistotskas/grooveshop-storefront-ui-node-nuxt#600
+
+## What it does
+- **`what-is-microlearning` and `why-microlearning` become the store's own pages.** A migration moves their key from `template:` to `page:` wherever it is stored: the document, every release (so a rollback finds the page), publishes that wait, share links, the reference index, and answers to a form on the page. It holds the store's release sequence meanwhile, so no publish carries the old key over. No store has a page of that name; were there one, the run would stop and move nothing. The page texts follow with the rebuild after the release.
+- **A block the storefront no longer has comes back from no stored version.** History keeps every version for ever, so the old ones still hold the retired blocks, and one of them would draw an empty page. Restoring it, releasing it alone, rolling back to it and a publish that waits with it are refused with `unknown_block_type`. It is judged as a missing working part is: suspected by the pinned block list, decided by the storefront that serves.
+- **The stored upgrade is not stopped by such a version.** `persist_block_upgrades` leaves one that also holds an outdated block, and that no release and no waiting publish holds, as it is, and says so. A single one would have stopped the store's upgrades for good.
+- **The block lists** are the storefront's, without the four blocks and the two page types, which IndexNow no longer names either.
+
+## Why Django is live first
+A save is checked against the block list of the storefront that serves. Tried in all four combinations, with a save and a publish of one of the pages:
+
+| Storefront that serves | Documents renamed | A save and a publish |
+|---|---|---|
+| The one before | Yes (this is live first) | Pass |
+| The one before | No (today) | Pass |
+| The storefront's half | Yes | Pass |
+| The storefront's half | No (that storefront first) | **Refused**, `unknown_template` |
+
+So with this first there is no moment in which the pages cannot be edited. Visitors see both in every case. The contract gate passes in either order: a shorter block list is one the live Django reads, and the API does not change.
+
+## Going back
+- **Django alone, before the new storefront is live:** back to the release before this one. The migration is not reversed and need not be: the two pages are valid under their new key in that release too, and visitors are served by name.
+- **After it is live:** the storefront goes back first, then Django if it must.
+- **A whole rollback is refused when a version it would bring back holds a retired block**, because that page would be served empty. An older release without one is brought back as ever. Only the API offers a rollback; the editor has none. The way that is left is each document's own version, one at a time (`publish_version`), where it holds only blocks the storefront has.
+
+## After the storefront is live
+Nobody publishes while it rolls out, and a minute after it is on every pod the check that nothing holds a retired block runs once more: until then the older storefront still offers the blocks, and a Django process keeps its answer for 60 seconds. `docs/builder/publishing.md` has the order in which a block is retired.
+
+## Checks
+- On this head: the migration, the retired blocks and the kept blocks, 26 passed; the builder's integration tests, 840 passed; the guards at the top of `tests/unit` and the builder's unit tests pass. One search test needs a Meilisearch key and did not run here.
+- Before that merge, also the admin's tests and the forms'. Each new rule taken out fails its own tests.
+- `ruff`, `ty`, `lint-imports` and `makemigrations --check` pass, and the schema is unchanged.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Bug Fixes**
+  * Publishing, restoring, rolling back, and scheduled publishing now refuse stored pages that use blocks no longer supported by the storefront. Refusals identify affected pages, and saved versions with retired blocks remain unchanged during block upgrades.
+
+* **Changes**
+  * The two microlearning template pages are now store pages. Their former templates and related storefront blocks are no longer available.
+  * Updated guidance on page trails and on rollback refusals for unsupported blocks.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`98dbcc0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/98dbcc04250fdcb07bf6efb5ee8ff10e39451f72))
+
 ## v3.381.5 (2026-12-27)
 
 ### Bug fixes

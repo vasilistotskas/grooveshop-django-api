@@ -5,6 +5,7 @@ cannot see the receipt.
 
 from __future__ import annotations
 
+import logging
 from datetime import timedelta
 from unittest.mock import patch
 
@@ -287,6 +288,93 @@ class TestCanceledBeforeThePickup:
             == aade.cancellations[invoice.mydata_mark]
         )
         assert aade.credits == []
+
+    @pytest.fixture
+    def canceled_unseen(self, django_capture_on_commit_callbacks):
+        """AADE canceled it, the answer was lost, and its listing does not show
+        the cancellation yet; the retry got error 251, already canceled."""
+        with mydata_enabled(), FakeAade() as aade:
+            order, invoice = registered_cod_receipt(
+                django_capture_on_commit_callbacks
+            )
+            aade.lose_cancel_answers = True
+            aade.lists_cancellations = False
+            staff_cancel(
+                order,
+                django_capture_on_commit_callbacks,
+                settle=False,
+                return_value=True,
+            )
+            with pytest.raises(MyDataTransportError):
+                settle_canceled_receipt(order.id)
+            with django_capture_on_commit_callbacks(execute=True):
+                assert settle_canceled_receipt(order.id) == "cancel_not_known"
+            yield aade, order, invoice
+
+    def test_not_known_yet_is_not_that_it_stands(
+        self, canceled_unseen, django_capture_on_commit_callbacks, mailoutbox
+    ):
+        """It stays set aside, and the next sweep finds the cancellation: one
+        canceled receipt, no credit, and nothing to the customer."""
+        aade, order, invoice = canceled_unseen
+        invoice.refresh_from_db()
+        assert invoice.cancel_requested_at is not None
+        assert invoice.mydata_status == MyDataStatus.CONFIRMED
+        asked_at = invoice.mydata_cancel_unanswered_at
+
+        untouched_for_a_while(invoice)
+        aade.lists_cancellations = True
+        with django_capture_on_commit_callbacks(execute=True):
+            assert retry_receipts_with_mydata() == 1
+
+        invoice.refresh_from_db()
+        assert asked_at is not None
+        assert (
+            invoice.mydata_status,
+            invoice.mydata_cancellation_mark,
+            invoice.mydata_cancel_unanswered_at,
+        ) == (
+            MyDataStatus.CANCELED,
+            aade.cancellations[invoice.mydata_mark],
+            None,
+        )
+        assert aade.cancelled == [invoice.mydata_mark]
+        assert not RetailCredit.objects.filter(order=order).exists()
+        assert not emailed(mailoutbox, invoice)
+
+    def test_aades_word_is_enough_after_a_day(
+        self,
+        canceled_unseen,
+        django_capture_on_commit_callbacks,
+        settings,
+        caplog,
+    ):
+        """It said twice that the receipt is canceled and never lists the
+        mark. However often it is asked, the day counts from the first 251."""
+        aade, order, invoice = canceled_unseen
+        first_asked = Invoice.objects.get(
+            pk=invoice.pk
+        ).mydata_cancel_unanswered_at
+        with caplog.at_level(logging.ERROR):
+            assert settle_canceled_receipt(order.id) == "cancel_not_known"
+        assert caplog.records == []
+        invoice.refresh_from_db()
+        assert invoice.mydata_cancel_unanswered_at == first_asked
+
+        Invoice.objects.filter(pk=invoice.pk).update(
+            mydata_cancel_unanswered_at=timezone.now()
+            - timedelta(hours=settings.MYDATA_CANCEL_ASK_HOURS, minutes=1)
+        )
+        with django_capture_on_commit_callbacks(execute=True):
+            assert settle_canceled_receipt(order.id) == "canceled"
+
+        invoice.refresh_from_db()
+        assert (invoice.mydata_status, invoice.mydata_cancellation_mark) == (
+            MyDataStatus.CANCELED,
+            None,
+        )
+        assert aade.credits == []
+        assert any("error 251" in note for note in order_notes(order))
 
     def test_credentials_aade_refuses_keep_it_set_aside_and_tell_staff(
         self, django_capture_on_commit_callbacks

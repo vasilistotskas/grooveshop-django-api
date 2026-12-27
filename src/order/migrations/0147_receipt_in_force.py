@@ -1,6 +1,7 @@
 """An order's sale put back after it closed unpaid
 (``order.lifecycle.kept_goods``): the moment, and which receipt it left. And of
-each myDATA document, that a cancel of it was sent and not answered."""
+each myDATA document, that a cancel of it was sent and not answered, and that
+it was left to staff (which the receipt had)."""
 
 from django.db import migrations, models
 
@@ -9,6 +10,13 @@ CANCEL_UNANSWERED_AT = {
     "help_text": "When the latest cancel of this document was sent that AADE has not answered: it may hold it canceled. Cleared when AADE answers a cancel, or a lookup finds the cancellation or finds none.",
     "null": True,
     "verbose_name": "myDATA Cancel Unanswered At",
+}
+
+HELD_FOR_STAFF_AT = {
+    "blank": True,
+    "help_text": "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do.",
+    "null": True,
+    "verbose_name": "Cancel Held For Staff At",
 }
 
 
@@ -47,5 +55,18 @@ class Migration(migrations.Migration):
                 field=models.DateTimeField(**CANCEL_UNANSWERED_AT),
             )
             for document in ("invoice", "retailcredit", "returnreceipt")
+        ),
+        *(
+            migrations.AddField(
+                model_name=document,
+                name="cancel_held_for_staff_at",
+                field=models.DateTimeField(**HELD_FOR_STAFF_AT),
+            )
+            for document in ("retailcredit", "returnreceipt")
+        ),
+        migrations.AlterField(
+            model_name="invoice",
+            name="cancel_held_for_staff_at",
+            field=models.DateTimeField(**HELD_FOR_STAFF_AT),
         ),
     ]

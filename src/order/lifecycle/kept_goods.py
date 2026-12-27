@@ -190,15 +190,26 @@ def refusal(order: Order) -> StrOrPromise | None:
     credits_in_force = _credits_in_force(receipt)
     ready = mydata_config.load_config().is_ready()
     undecided = [
-        document.document_number
+        document
         for document in (receipt, *credits_in_force)
         if document.mydata_cancel_unanswered_at is not None
     ]
     if undecided:
+        held = any(each.cancel_held_for_staff_at for each in undecided)
         return _(
             "myDATA has not answered whether it canceled %(documents)s, so it "
             "is not known what stands there. %(asks)s"
-        ) % {"documents": ", ".join(undecided), "asks": _who_asks(ready)}
+        ) % {
+            "documents": ", ".join(
+                document.document_number for document in undecided
+            ),
+            "asks": _(
+                "The platform cannot find out by itself: the order's history "
+                "says what to do."
+            )
+            if held
+            else _who_asks(ready),
+        }
     settlement = _credit_of_the_close(credits_in_force)
     if settlement is None:
         return None
@@ -238,7 +249,7 @@ def _may_be_held(credit: RetailCredit) -> bool:
 def describe(order: Order) -> KeptSale:
     stored = StoredValues.stored_value(order)
     currency = order.amount_due.currency
-    lines = _restocked_lines(order)
+    lines = restocked_lines(order)
     return KeptSale(
         held=Money(_cash_held(order), currency),
         gift_card_returned=Money(stored.gift_card_returned, currency),
@@ -332,7 +343,7 @@ def customer_kept_the_goods(
     order = Order.objects.select_for_update().get(pk=order.pk)
     if (why := refusal(order)) is not None:
         raise KeptGoodsRefused(str(why))
-    lines = _restocked_lines(order)
+    lines = restocked_lines(order)
     stayed = _what_came_back(lines, came_back or {})
     # By the status it has now, which the step changes.
     kept = _put_back_by_the_cancel(order)
@@ -466,7 +477,7 @@ def _put_back_by_the_cancel(order: Order) -> Counter[int]:
     )
 
 
-def _restocked_lines(order: Order) -> list[RestockedLine]:
+def restocked_lines(order: Order) -> list[RestockedLine]:
     """The lines staff put units of back on the shelf, and what is known of
     them. A refund by lines says that the units it paid for came back. Of any
     other only a person knows: the goods come first and the refund follows

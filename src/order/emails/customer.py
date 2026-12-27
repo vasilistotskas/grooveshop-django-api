@@ -370,7 +370,12 @@ _NOT_DELIVERED: dict[ParcelOutcome, StrOrPromise] = {
 
 
 def _not_delivered(order: Order, status: str) -> StrOrPromise:
-    if status != OrderStatus.RETURNED or is_sample(order):
+    if (
+        status != OrderStatus.RETURNED
+        or is_sample(order)
+        # Delivered once: what comes back now is the customer's own return.
+        or OrderHistory.objects.deliveries().filter(order=order).exists()
+    ):
         return ""
     outcome = followed_parcel_outcome(order)
     return "" if outcome is None else _NOT_DELIVERED.get(outcome, "")

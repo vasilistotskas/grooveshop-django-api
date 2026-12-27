@@ -25,7 +25,8 @@ the list first. A dry run unless ``--apply``. Run again, it finds only what it
 left alone.
 """
 
-from collections.abc import Iterator
+from collections.abc import Iterable, Iterator
+from datetime import datetime
 from typing import Any
 
 from django import db
@@ -36,20 +37,24 @@ from django.utils import timezone, translation
 from django.utils.formats import date_format
 from django.utils.translation import gettext
 from django_stubs_ext import StrOrPromise
+from djmoney.money import Money
 
 from core.management.tenant_mixin import TenantCommandMixin
 from core.utils.i18n import store_language
-from order.enum.status import PaymentStatus
+from order.communications import due
+from order.communications.email_claim import SENT
+from order.enum.status import OrderStatus
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import Document
 from order.models.history import OrderHistory
-from order.models.order import Order
+from order.models.order import Order, status_update_reservation_key
 from order.payments.offline_settlement import (
     CashSettlement,
     CollectedCash,
     OfflineSettlementService,
 )
 from order.payments.payment_ledger import PaymentLedger
+from order.payments.stored_value import StoredValues
 from shipping.followed_parcel import order_follows
 from shipping.interfaces import (
     ShippingCarrierInterface,
@@ -78,36 +83,80 @@ def _refusal(
         owner = OfflineSettlementService.collection_owner(cash)
         return f"the ledger has this cash for order {owner}"
     if order.closed_unpaid_at is None:
-        return _never_closed_unpaid(order)
+        return _paid_before_its_return(order)
     if (why := kept_goods.refusal(order)) is not None:
         return why
     if unclear := kept_goods.describe(order).unclear:
-        lines = ", ".join(
-            f"{line.restocked} of “{line.name}”" for line in unclear
+        # The page offers the step and the refund by what the ledger holds, and
+        # this run takes its booking back.
+        first = (
+            ""
+            if booked is CashSettlement.KNOWN
+            else "its page offers neither yet: book the cash first with "
+            "“book_collected_cash --apply”. Then, "
         )
         return (
-            f"staff put units back into stock ({lines}) that no refund names, "
-            "so the goods may have come back after the delivery: if the "
-            "customer kept them, press “The customer kept the goods” on the "
-            "order's page; if not, refund the cash there"
+            f"staff put units back into stock ({_named(unclear)}) that no "
+            f"refund names, so the goods may have come back after the "
+            f"delivery. {first}if the customer kept them, press “The customer "
+            "kept the goods” on the order's page; if not, refund the cash there"
         )
     return None
 
 
-def _never_closed_unpaid(order: Order) -> str:
+def _named(lines: Iterable[kept_goods.RestockedLine]) -> str:
+    return ", ".join(f"{line.restocked} of “{line.name}”" for line in lines)
+
+
+def _paid_before_its_return(order: Order) -> str:
     """An order that was paid by then, online for one: returning it took
-    nothing of its sale back, so there is no sale to put back."""
-    if order.payment_status == PaymentStatus.REFUNDED:
+    nothing of its sale back, so there is no sale to put back. What staff did
+    to it since is theirs to finish."""
+    restocked = kept_goods.restocked_lines(order)
+    given_back = Money(
+        PaymentLedger.refunded(order)
+        + StoredValues.stored_value(order).returned,
+        order.amount_due.currency,
+    )
+    if not restocked and not given_back:
         return (
-            "it was paid before it was returned and has been refunded in full, "
-            "though its parcel was delivered: ask the customer for the goods "
-            "or the payment"
+            "it was paid before it was returned, and nothing went back since: "
+            "its payment, receipt, stock and turnover stand as they should. "
+            "Only its status is wrong, and nothing changes that: do not refund "
+            "it for it, and give the points it would have earned by hand"
         )
+    facts = [
+        f"staff put units back into stock ({_named(restocked)})"
+        if restocked
+        else "no unit is back in stock",
+        f"{given_back.amount} {given_back.currency} went back to the customer"
+        if given_back
+        else "no money went back to the customer",
+    ]
     return (
-        "it was paid before it was returned, so its payment, receipt, stock "
-        "and turnover stand as they should. Only its status is wrong, and "
-        "nothing changes that: do not refund it for it, and give the points "
-        "it would have earned by hand"
+        "it was paid before it was returned, and its parcel was delivered. "
+        f"Since then {' and '.join(facts)}. Find out from the customer whether "
+        "they have the goods, and refund or restock the rest on the order's "
+        "page, or leave it"
+    )
+
+
+def _told_at(order: Order) -> datetime | None:
+    """When the customer of the returned *order* was told that it is;
+    ``None`` when they were not: the email did not go out (its mark), or the
+    status was kept from them (``due.told_status``)."""
+    mark = status_update_reservation_key(order.pk, OrderStatus.RETURNED)
+    if (order.metadata or {}).get(mark) is not SENT or (
+        due.told_status(order) != OrderStatus.RETURNED
+    ):
+        return None
+    return (
+        OrderHistory.objects.for_order(order)
+        .status_changes()
+        .filter(new_value__status=OrderStatus.RETURNED)
+        .order_by("-pk")
+        .values_list("created_at", flat=True)
+        .first()
     )
 
 
@@ -149,6 +198,12 @@ def _effects(
             "any delivery, if the store sends them"
         ),
     ]
+    if (told_at := _told_at(order)) is not None:
+        effects.append(
+            f"tell them: on {timezone.localtime(told_at):%Y-%m-%d} the "
+            "customer was told that the order was returned, and nobody has "
+            "told them otherwise. The order's history says so to staff"
+        )
     if sale.gift_card_returned or sale.points_returned:
         effects.append(
             f"stays with the customer: {sale.gift_card_returned.amount} "
@@ -156,6 +211,36 @@ def _effects(
             f"{sale.points_returned} point(s)"
         )
     return effects
+
+
+def _note(order: Order, number: str, delivered_at: datetime) -> str:
+    """What staff read in the history of *order*."""
+    with translation.override(store_language()):
+        said = [
+            gettext(
+                "The order was marked as returned while parcel %(number)s "
+                "could still be delivered. On %(date)s the carrier delivered "
+                "it."
+            )
+            % {
+                "number": number,
+                "date": date_format(delivered_at, "SHORT_DATETIME_FORMAT"),
+            }
+        ]
+        if (told_at := _told_at(order)) is not None:
+            said.append(
+                gettext(
+                    "On %(date)s the customer was told that the order was "
+                    "returned, and nobody has told them otherwise. You may "
+                    "want to write to them."
+                )
+                % {
+                    "date": date_format(
+                        timezone.localtime(told_at), "SHORT_DATE_FORMAT"
+                    )
+                }
+            )
+    return " ".join(said)
 
 
 class Command(TenantCommandMixin, BaseCommand):
@@ -259,18 +344,9 @@ class Command(TenantCommandMixin, BaseCommand):
             else:
                 lines[0] += f"; left alone: {refused}"
             if refused is None and apply_changes:
-                with translation.override(store_language()):
-                    note = gettext(
-                        "The order was marked as returned while parcel "
-                        "%(number)s could still be delivered. The carrier "
-                        "delivered it on %(date)s."
-                    ) % {
-                        "number": number,
-                        "date": date_format(
-                            delivered_at, "SHORT_DATETIME_FORMAT"
-                        ),
-                    }
-                OrderHistory.log_note(order=order, note=note)
+                OrderHistory.log_note(
+                    order=order, note=_note(order, number, delivered_at)
+                )
                 kept_goods.customer_kept_the_goods(order)
             else:
                 # The booking was made to be judged. Left for

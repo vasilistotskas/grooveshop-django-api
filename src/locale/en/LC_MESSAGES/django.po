@@ -13470,6 +13470,10 @@ msgid "On"
 msgstr "On"
 
 #, python-format
+msgid "On %(date)s the customer was told that the order was returned, and nobody has told them otherwise. You may want to write to them."
+msgstr "On %(date)s the customer was told that the order was returned, and nobody has told them otherwise. You may want to write to them."
+
+#, python-format
 msgid "On %(when)s the campaign starts by itself."
 msgstr "On %(when)s the campaign starts by itself."
 
@@ -21630,8 +21634,8 @@ msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "The order total is below this wholesale tier's minimum of {minimum}."
 
 #, python-format
-msgid "The order was marked as returned while parcel %(number)s could still be delivered. The carrier delivered it on %(date)s."
-msgstr "The order was marked as returned while parcel %(number)s could still be delivered. The carrier delivered it on %(date)s."
+msgid "The order was marked as returned while parcel %(number)s could still be delivered. On %(date)s the carrier delivered it."
+msgstr "The order was marked as returned while parcel %(number)s could still be delivered. On %(date)s the carrier delivered it."
 
 msgid "The order was refunded or charged back"
 msgstr "The order was refunded or charged back"
@@ -21849,6 +21853,9 @@ msgstr "The platform asks again by itself: try again in a while."
 
 msgid "The platform can ask only while myDATA is on in the store settings: switch it on, and try again once this order's history has the answer."
 msgstr "The platform can ask only while myDATA is on in the store settings: switch it on, and try again once this order's history has the answer."
+
+msgid "The platform cannot find out by itself: the order's history says what to do."
+msgstr "The platform cannot find out by itself: the order's history says what to do."
 
 msgid "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile."
 msgstr "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile."
@@ -25393,9 +25400,6 @@ msgstr "When the automatic lookup last asked the payment provider about this ref
 msgid "When the buyer's personal data was erased (GDPR). Carrier data that arrives later is erased too."
 msgstr "When the buyer's personal data was erased (GDPR). Carrier data that arrives later is erased too."
 
-msgid "When the cancel of this receipt stopped for staff: myDATA shows it neither to the cancel (error 301) nor in the list of the store's documents, so its state there is unknown. Staff cancel it in myDATA or issue its credit documents."
-msgstr "When the cancel of this receipt stopped for staff: myDATA shows it neither to the cancel (error 301) nor in the list of the store's documents, so its state there is unknown. Staff cancel it in myDATA or issue its credit documents."
-
 msgid "When the current confirmation link was issued. The link expires a week later."
 msgstr "When the current confirmation link was issued. The link expires a week later."
 
@@ -25452,6 +25456,9 @@ msgstr "When the parcel left while the receipt, which carries a movement indicat
 
 msgid "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 msgstr "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
+
+msgid "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do."
+msgstr "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do."
 
 msgid "When the points were taken back because the order was refunded in full."
 msgstr "When the points were taken back because the order was refunded in full."
@@ -28871,6 +28878,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "What Is Microlearning"
 #~ msgstr "What Is Microlearning"
+
+#~ msgid "When the cancel of this receipt stopped for staff: myDATA shows it neither to the cancel (error 301) nor in the list of the store's documents, so its state there is unknown. Staff cancel it in myDATA or issue its credit documents."
+#~ msgstr "When the cancel of this receipt stopped for staff: myDATA shows it neither to the cancel (error 301) nor in the list of the store's documents, so its state there is unknown. Staff cancel it in myDATA or issue its credit documents."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "When the download link stops working."

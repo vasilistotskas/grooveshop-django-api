@@ -42,7 +42,9 @@ step nor is named as the courier's. Refused, with the reason said, while:
 A question to AADE that has no answer is asked again by the platform while myDATA
 is on (`retry_receipts_with_mydata`). In a store that switched it off nobody asks, so
 the refusal of R6 and R9 says to switch it on until the order's history has the
-answer: only AADE knows it.
+answer: only AADE knows it. A cancel that myDATA does not show to the store for a
+day is left to staff with a note, and the refusal of R9 points to it: pressing the
+cancel again, once myDATA shows the document, decides it.
 
 A return receipt that AADE refused, and so never held, does not refuse the step
 (R3). The step closes it as canceled, never sent: its goods did not come back.

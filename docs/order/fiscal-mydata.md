@@ -328,10 +328,22 @@ A second one does not repeat it. It is refused with error 251, «Το τιμολ
 first one's mark; `RequestTransmittedDocs` lists it. So each document keeps when a
 cancel of it was sent that AADE has not answered (`mydata_cancel_unanswered_at`),
 written before the call, so a process that stops in it counts too. An answer decides
-the cancel it is about, not an earlier one. `decide_cancel` asks for the rest, and
-nothing found counts only once no cancel can still land (`MyDataConfig.send_window`).
-The five-minute sweep asks by itself (`order.tasks.decide_unanswered_cancel`) and
-writes what it found in the order's history: canceled with its mark, or never made.
+the cancel it is about, not an earlier one. The five-minute sweep asks for the rest by
+itself (`order.tasks.decide_unanswered_cancel`) and writes what it found in the
+order's history. `decide_cancel` has three answers, each a type of its own
+(`CancelVerdict`), so no caller can take one for another:
+
+| Answer | When | What follows |
+|---|---|---|
+| `Canceled` | the listing shows the cancellation; or AADE answered 251 and has listed no mark for `MYDATA_CANCEL_ASK_HOURS` (24): its word is enough, and the row has no cancellation mark | recorded, with the proof in the note |
+| `NotCanceled` | the document is listed with no cancellation, no 251 was given, and no cancel can still land (`MyDataConfig.send_window`) | it stands |
+| `CancelNotKnown` | anything else: a cancel was sent moments ago, or AADE answered 251 and lists nothing yet | nobody acts on it. A canceled order's receipt stays set aside, neither credited nor emailed, and the sweep asks again |
+
+A document that AADE does not list for the store's credentials, or credentials that it
+refuses, say nothing. The platform asks for the same 24 hours in silence, then leaves
+the document to staff with one note (`cancel_held_for_staff_at`), out of the sweep.
+Once myDATA shows it again they press the cancel again: one that is canceled already
+is recorded so. A new cancel is always asked about anew.
 
 **Invoices (B2B) are not issued by the platform.** From 2.11.2026 AADE decision
 Α.1128/2025 art. 1(2) requires 1.1 and 5.1 documents to come from a licensed

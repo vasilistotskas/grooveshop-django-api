@@ -49,6 +49,7 @@ from order.accounting.mydata.config import resolve_issuer_vat
 from order.accounting.mydata.exceptions import (
     MyDataAuthError,
     MyDataDuplicateError,
+    MyDataNotListedError,
     MyDataSendInFlight,
     MyDataTransportError,
     MyDataValidationError,
@@ -79,7 +80,11 @@ from order.accounting.mydata.types import (
     ERROR_MARK_NOT_FOUND,
     ERROR_NO_ANSWER,
     ERROR_PICKUP_POINT_UNKNOWN,
+    Canceled,
+    CancelNotKnown,
+    CancelVerdict,
     MarkLookup,
+    NotCanceled,
 )
 from order.accounting.mydata.validator import validate_invoice_doc
 from order.models.invoice import Invoice, MyDataStatus
@@ -345,6 +350,11 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     config = mydata_config.load_config()
     if not config.is_ready():
         return None
+    if _aade_said_canceled(invoice):
+        # It would say it again, and when it was first asked would be lost.
+        raise MyDataValidationError(
+            invoice.mydata_error_message, code=ERROR_ALREADY_CANCELED
+        )
 
     client = MyDataClient(config)
     earlier = persist_cancel_intent(invoice)
@@ -381,23 +391,52 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     raise MyDataValidationError(message, code=code)
 
 
-def decide_cancel(document: Any) -> int | None:
-    """Ask AADE what became of the cancels of *document* and record it: the
-    MARK of the cancellation it holds, or ``None`` when it holds none. A cancel
-    sent within ``MyDataConfig.send_window`` can still land, so nothing found
-    then leaves it undecided. Raises as :func:`find_cancellation_mark`, with
-    nothing decided. The caller holds the document's claim."""
+def decide_cancel(document: Any) -> CancelVerdict:
+    """Ask AADE what became of the cancels of *document*, record it, and say
+    it. Not known, with nothing recorded, while
+
+    - a cancel was sent within ``MyDataConfig.send_window``: it can still land;
+    - AADE answered that the document is canceled already (error 251) and lists
+      no cancellation: it comes later. After ``MYDATA_CANCEL_ASK_HOURS`` its
+      word is enough.
+
+    Raises as :func:`find_cancellation_mark`, with nothing decided. The caller
+    holds the document's claim."""
     sent_at = document.mydata_cancel_unanswered_at
     asked_at = timezone.now()
-    cancellation_mark = find_cancellation_mark(document)
-    if cancellation_mark is not None:
-        record_cancellation(document, cancellation_mark=cancellation_mark)
-    elif (
-        sent_at is not None
-        and asked_at - sent_at > mydata_config.load_config().send_window
+    aade_said_canceled = _aade_said_canceled(document)
+    asked_long_enough = sent_at is not None and asked_at - sent_at > timedelta(
+        hours=settings.MYDATA_CANCEL_ASK_HOURS
+    )
+    try:
+        cancellation_mark = find_cancellation_mark(document)
+    except MyDataNotListedError:
+        if not (aade_said_canceled and asked_long_enough):
+            raise
+        cancellation_mark = None
+    if cancellation_mark is not None or (
+        aade_said_canceled and asked_long_enough
     ):
-        persist_not_canceled(document)
-    return cancellation_mark
+        record_cancellation(document, cancellation_mark=cancellation_mark)
+        return Canceled(cancellation_mark)
+    if sent_at is None:
+        return NotCanceled()
+    if (
+        aade_said_canceled
+        or asked_at - sent_at <= mydata_config.load_config().send_window
+    ):
+        return CancelNotKnown()
+    persist_not_canceled(document)
+    return NotCanceled()
+
+
+def _aade_said_canceled(document: Any) -> bool:
+    """Whether AADE's last word on a cancel of *document* was that it is
+    canceled already, with its MARK still to be found."""
+    return (
+        document.mydata_cancel_unanswered_at is not None
+        and document.mydata_error_code == ERROR_ALREADY_CANCELED
+    )
 
 
 def _registered_moments_ago(document: Any) -> bool:

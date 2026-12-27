@@ -532,9 +532,11 @@ def persist_withdrawn(document: Any, *, code: str, message: str) -> bool:
 def persist_cancel_intent(document: Any) -> datetime | None:
     """A cancel of *document* is about to be sent: AADE may hold it canceled
     from now on (``mydata_cancel_unanswered_at``), whatever becomes of the
-    answer, or of this process. Returns when the cancel before it was sent, if
-    nothing decided that one."""
+    answer, or of this process; and the platform asks about it again, if it had
+    stopped (``cancel_held_for_staff_at``). Returns when the cancel before it
+    was sent, if nothing decided that one."""
     earlier = document.mydata_cancel_unanswered_at
+    document.cancel_held_for_staff_at = None
     _write_cancel_unanswered(document, timezone.now())
     return earlier
 
@@ -556,14 +558,17 @@ def _write_cancel_unanswered(document: Any, at: datetime | None) -> None:
     else sends or decides a cancel of it meanwhile."""
     document.mydata_cancel_unanswered_at = at
     type(document)._default_manager.filter(pk=document.pk).update(
-        mydata_cancel_unanswered_at=at, updated_at=timezone.now()
+        mydata_cancel_unanswered_at=at,
+        cancel_held_for_staff_at=document.cancel_held_for_staff_at,
+        updated_at=timezone.now(),
     )
 
 
-def record_cancellation(invoice: Any, *, cancellation_mark: int) -> None:
+def record_cancellation(invoice: Any, *, cancellation_mark: int | None) -> None:
     """Record that AADE holds a cancellation of *invoice*: the answer to
     the cancel just sent, or one whose answer was lost, found by
-    :func:`find_cancellation_mark`."""
+    :func:`find_cancellation_mark`; ``None`` when AADE said that it holds one
+    and never listed its MARK."""
 
     with transaction.atomic():
         locked = (

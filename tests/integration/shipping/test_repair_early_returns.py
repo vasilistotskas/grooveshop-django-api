@@ -7,21 +7,32 @@ What putting its sale back does, case by case, is
 
 from __future__ import annotations
 
+from contextlib import contextmanager
 from datetime import UTC, datetime
 from io import StringIO
 
 import pytest
+from django.core import mail
 from django.core.management import CommandError, call_command
+from django.utils import timezone, translation
+from django.utils.formats import date_format
+from django.utils.translation import gettext
 from djmoney.money import Money
 
+from core.utils.i18n import store_language
+from notification.models.notification import Notification
+from order.communications.email_claim import SENT
+from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.factories.item import OrderItemFactory
 from order.lifecycle import kept_goods
 from order.lifecycle.kept_goods import Document, KeptSale
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
-from order.models.order import Order
+from order.models.invoice import MyDataStatus
+from order.models.order import Order, status_update_reservation_key
 from order.models.payment_transaction import PaymentTransaction
+from order.payments.ledger_entries import LedgerEntries
 from order.payments.offline_settlement import OfflineSettlementService
 from order.signals import order_completed
 from product.models import Product
@@ -47,6 +58,7 @@ from tests.integration.shipping.support import (
 )
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import registered_receipt_of
+from tests.utils.receipt_movement import emailed
 
 pytestmark = pytest.mark.django_db
 
@@ -231,31 +243,155 @@ def test_after_the_cash_was_booked_as_owed_back(returned_early):
     assert to_refund() == []
 
 
-def test_a_credited_receipt_gets_a_new_one(parcel_of):
-    parcel = parcel_of("boxnow", SHIPPED, follows=None)
-    OrderItemFactory(order=parcel.order, price=Money(15, "EUR"), quantity=1)
-    Order.objects.filter(pk=parcel.order.pk).update(
-        shipping_price=Money(5, "EUR")
-    )
-    parcel.order.refresh_from_db()
-    with mydata_enabled(), FakeAade():
-        first = registered_receipt_of(parcel.order)
-        OrderLifecycleService.update_order_status(
-            Order.objects.get(pk=parcel.order.pk), RETURNED
+@pytest.fixture
+def collected_after_it_expired(
+    parcel_of, open_email_gates, django_capture_on_commit_callbacks
+):
+    """The whole way of an order with goods: sent, returned at ``expired`` (the
+    customer reads it), collected and paid hours later."""
+
+    @contextmanager
+    def way(*, mydata: bool):
+        parcel = parcel_of("boxnow", SHIPPED, follows=None)
+        OrderItemFactory(order=parcel.order, price=Money(15, "EUR"), quantity=1)
+        Order.objects.filter(pk=parcel.order.pk).update(
+            shipping_price=Money(5, "EUR"),
+            document_type=OrderDocumentTypeEnum.RECEIPT,
         )
-        _was_late_and_then_delivered(parcel, "expired")
+        parcel.order.refresh_from_db()
+        with mydata_enabled(ready=mydata), FakeAade():
+            if mydata:
+                registered_receipt_of(parcel.order)
+            with django_capture_on_commit_callbacks(execute=True):
+                OrderLifecycleService.update_order_status(
+                    Order.objects.get(pk=parcel.order.pk), RETURNED
+                )
+            _was_late_and_then_delivered(parcel, "expired")
+            assert SENT is Order.objects.get(pk=parcel.order.pk).metadata.get(
+                status_update_reservation_key(parcel.order.pk, RETURNED)
+            )
+            mail.outbox.clear()
+            Notification.objects.all().delete()
+            yield parcel
 
-        said = _run()
-        assert (
-            "      document: a new receipt, issued and emailed to the customer"
-        ) in said
-        assert Order.objects.get(pk=parcel.order.pk).invoice == first
+    return way
 
-        _run("--apply")
 
-        order = Order.objects.get(pk=parcel.order.pk)
-        assert order.invoice is not None
-        assert order.invoice != first
+@pytest.mark.usefixtures("no_weasyprint")
+class TestTheWholeWayOfAnOrderWithGoods:
+    @staticmethod
+    def _told(parcel: Parcel) -> None:
+        """Staff read that the customer believes it was returned."""
+        told = OrderHistory.objects.get(
+            order=parcel.order,
+            change_type="STATUS",
+            new_value__status=RETURNED,
+        ).created_at
+        with translation.override(store_language()):
+            said = gettext(
+                "On %(date)s the customer was told that the order was "
+                "returned, and nobody has told them otherwise. You may want "
+                "to write to them."
+            ) % {
+                "date": date_format(
+                    timezone.localtime(told), "SHORT_DATE_FORMAT"
+                )
+            }
+        assert OrderHistory.objects.filter(
+            order=parcel.order, new_value__note__icontains=said
+        ).exists()
+
+    @staticmethod
+    def _listed_as_told(lines: list[str]) -> bool:
+        return (
+            f"      tell them: on {timezone.localdate():%Y-%m-%d} the customer "
+            "was told that the order was returned, and nobody has told them "
+            "otherwise. The order's history says so to staff"
+        ) in lines
+
+    def test_with_mydata_on(
+        self, collected_after_it_expired, django_capture_on_commit_callbacks
+    ):
+        with collected_after_it_expired(mydata=True) as parcel:
+            first = Order.objects.get(pk=parcel.order.pk).invoice
+            dry = _run()
+            assert (
+                "      document: a new receipt, issued and emailed to the "
+                "customer"
+            ) in dry
+            assert self._listed_as_told(dry)
+            assert Order.objects.get(pk=parcel.order.pk).invoice == first
+
+            with django_capture_on_commit_callbacks(execute=True):
+                _run("--apply")
+
+            order = Order.objects.get(pk=parcel.order.pk)
+            assert order.invoice != first
+            assert (
+                order.invoice.total,
+                order.invoice.mydata_status,
+            ) == (AMOUNT, MyDataStatus.CONFIRMED)
+        assert standing_of(parcel) == (COMPLETED, PAID)
+        assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
+        # Its receipt, and nothing else.
+        [message] = mail.outbox
+        assert message.to == [order.email]
+        assert emailed(mail.outbox, order.invoice)
+        self._told(parcel)
+
+    def test_with_mydata_off(
+        self, collected_after_it_expired, django_capture_on_commit_callbacks
+    ):
+        with collected_after_it_expired(mydata=False) as parcel:
+            dry = _run()
+            assert f"      document: {NO_DOCUMENT}" in dry
+            assert self._listed_as_told(dry)
+
+            with django_capture_on_commit_callbacks(execute=True):
+                _run("--apply")
+
+            order = Order.objects.get(pk=parcel.order.pk)
+            assert order.invoice is None
+        assert standing_of(parcel) == (COMPLETED, PAID)
+        assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
+        assert customer_heard_nothing()
+        self._told(parcel)
+        with translation.override(store_language()):
+            assert OrderHistory.objects.filter(
+                order=order,
+                new_value__note__icontains=str(kept_goods.left_to_do(order)),
+            ).exists()
+
+    @pytest.mark.parametrize("why", ["email not sent", "kept from them"])
+    def test_not_of_a_customer_who_was_not_told(
+        self,
+        collected_after_it_expired,
+        django_capture_on_commit_callbacks,
+        why,
+    ):
+        with collected_after_it_expired(mydata=False) as parcel:
+            order = Order.objects.get(pk=parcel.order.pk)
+            if why == "email not sent":
+                order.metadata.pop(
+                    status_update_reservation_key(order.pk, RETURNED)
+                )
+                order.save(update_fields=["metadata"])
+            else:
+                OrderLifecycleService.suppress_customer_status_notifications(
+                    order, RETURNED
+                )
+            said = _run("--apply")
+
+        assert not [line for line in said if "tell them" in line]
+        with translation.override(store_language()):
+            assert not OrderHistory.objects.filter(
+                order=order,
+                new_value__note__icontains=gettext(
+                    "On %(date)s the customer was told that the order was "
+                    "returned, and nobody has told them otherwise. You may "
+                    "want to write to them."
+                ).split("%(date)s")[1],
+            ).exists()
 
 
 @pytest.mark.parametrize(
@@ -355,13 +491,31 @@ class TestLeftAlone:
 
         [line, tail] = _run(*args)[-2:]
 
+        first = (
+            "its page offers neither yet: book the cash first with "
+            "“book_collected_cash --apply”. Then, "
+            if went_back == "nothing"
+            else ""
+        )
         assert line == (
             f"{_listed(parcel, order.payment_status)}; left alone: staff put "
             f"units back into stock (2 of “{item.product_name}”) that no "
             "refund names, so the goods may have come back after the "
-            "delivery: if the customer kept them, press “The customer kept "
-            "the goods” on the order's page; if not, refund the cash there"
+            f"delivery. {first}if the customer kept them, press “The customer "
+            "kept the goods” on the order's page; if not, refund the cash "
+            "there"
         )
+        # What the page offers is what the line says.
+        if first:
+            assert not kept_goods.is_offered(order)
+            call_command(
+                "book_collected_cash",
+                "--all-tenants",
+                "--apply",
+                stdout=StringIO(),
+            )
+        assert kept_goods.is_offered(Order.objects.get(pk=order.pk))
+        assert first not in _run()[-2] or not first
         assert tail == _tail(0, 1, applied=bool(args))
         item.refresh_from_db()
         assert item.refunded_quantity == 2
@@ -369,23 +523,48 @@ class TestLeftAlone:
         after = Order.objects.get(pk=order.pk)
         assert (after.status, after.sale_restored_at) == (RETURNED, None)
 
-    @pytest.mark.parametrize(
-        ("refunded", "said"),
-        [
-            (False, "it was paid before it was returned, so its payment, "),
-            (True, "it was paid before it was returned and has been refunded"),
-        ],
-    )
-    def test_one_paid_online(self, returned_early, refunded, said):
+    @pytest.mark.parametrize("restocked", [False, True])
+    @pytest.mark.parametrize("given_back", [None, "5.00", "20.00"])
+    def test_one_paid_online(self, returned_early, restocked, given_back):
         """It never closed unpaid, so nothing of its sale was taken back. It is
-        there at every run, with what to do."""
+        there at every run, with what staff did since and what to do."""
         parcel = returned_early(cash=False, late="missing")
-        payment = "REFUNDED" if refunded else "COMPLETED"
-        Order.objects.filter(pk=parcel.order.pk).update(payment_status=payment)
+        LedgerEntries.record_charge(
+            parcel.order, amount=AMOUNT, provider="stripe", reference="pi_1"
+        )
+        item = OrderItemFactory(
+            order=parcel.order, price=Money(15, "EUR"), quantity=2
+        )
+        if restocked:
+            item.refund(2, performed_by=None)
+        if given_back:
+            _paid_back(parcel, Money(given_back, "EUR"))
+        payment = Order.objects.get(pk=parcel.order.pk).payment_status
+        if not restocked and not given_back:
+            said = (
+                "it was paid before it was returned, and nothing went back "
+                "since: its payment, receipt, stock and turnover stand as "
+                "they should. Only its status is wrong, and nothing changes "
+                "that: do not refund it for it, and give the points it would "
+                "have earned by hand"
+            )
+        else:
+            units = (
+                f"staff put units back into stock (2 of “{item.product_name}”)"
+                if restocked
+                else "no unit is back in stock"
+            )
+            money = f"{given_back} EUR" if given_back else "no money"
+            said = (
+                "it was paid before it was returned, and its parcel was "
+                f"delivered. Since then {units} and {money} went back to the "
+                "customer. Find out from the customer whether they have the "
+                "goods, and refund or restock the rest on the order's page, "
+                "or leave it"
+            )
 
         for _again in range(2):
-            line = _run("--apply")[-2]
-            assert line.startswith(
+            assert _run("--apply")[-2] == (
                 f"{_listed(parcel, payment)}; left alone: {said}"
             )
 

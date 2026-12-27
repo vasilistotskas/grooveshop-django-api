@@ -13479,6 +13479,10 @@ msgid "On"
 msgstr "Ενεργό"
 
 #, python-format
+msgid "On %(date)s the customer was told that the order was returned, and nobody has told them otherwise. You may want to write to them."
+msgstr "Στις %(date)s ο πελάτης ενημερώθηκε ότι η παραγγελία επιστράφηκε, και από τότε κανείς δεν του είπε κάτι άλλο. Ίσως θέλετε να του γράψετε."
+
+#, python-format
 msgid "On %(when)s the campaign starts by itself."
 msgstr "Στις %(when)s η καμπάνια ξεκινά μόνη της."
 
@@ -21635,8 +21639,8 @@ msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "Το σύνολο της παραγγελίας είναι κάτω από το ελάχιστο {minimum} αυτής της βαθμίδας χονδρικής."
 
 #, python-format
-msgid "The order was marked as returned while parcel %(number)s could still be delivered. The carrier delivered it on %(date)s."
-msgstr "Η παραγγελία σημειώθηκε ως επιστραμμένη ενώ το δέμα %(number)s μπορούσε ακόμη να παραδοθεί. Ο μεταφορέας το παρέδωσε στις %(date)s."
+msgid "The order was marked as returned while parcel %(number)s could still be delivered. On %(date)s the carrier delivered it."
+msgstr "Η παραγγελία σημειώθηκε ως επιστραμμένη ενώ το δέμα %(number)s μπορούσε ακόμη να παραδοθεί. Στις %(date)s ο μεταφορέας το παρέδωσε."
 
 msgid "The order was refunded or charged back"
 msgstr "Τα χρήματα της παραγγελίας επιστράφηκαν ή αντιλογίστηκαν από την τράπεζα"
@@ -21854,6 +21858,9 @@ msgstr "Η πλατφόρμα ξαναρωτάει μόνη της: δοκιμά
 
 msgid "The platform can ask only while myDATA is on in the store settings: switch it on, and try again once this order's history has the answer."
 msgstr "Η πλατφόρμα μπορεί να ρωτήσει μόνο όσο το myDATA είναι ενεργό στις ρυθμίσεις του καταστήματος: ενεργοποιήστε το και δοκιμάστε ξανά μόλις το ιστορικό της παραγγελίας έχει την απάντηση."
+
+msgid "The platform cannot find out by itself: the order's history says what to do."
+msgstr "Η πλατφόρμα δεν μπορεί να το μάθει μόνη της: το ιστορικό της παραγγελίας λέει τι να κάνετε."
 
 msgid "The platform has been told and unblocks the address at the email provider. Check that the mailbox exists and accepts mail, or change the address in the store profile. Once the address is unblocked, you can send it a test from the store profile."
 msgstr "Η πλατφόρμα έχει ενημερωθεί και ξεμπλοκάρει τη διεύθυνση στον πάροχο email. Ελέγξτε ότι το γραμματοκιβώτιο υπάρχει και δέχεται email ή αλλάξτε τη διεύθυνση στο προφίλ του καταστήματος. Μόλις η διεύθυνση ξεμπλοκαριστεί, μπορείτε να της στείλετε μια δοκιμή από το προφίλ του καταστήματος."
@@ -25398,9 +25405,6 @@ msgstr "Πότε η αυτόματη αναζήτηση ρώτησε τελευ�
 msgid "When the buyer's personal data was erased (GDPR). Carrier data that arrives later is erased too."
 msgstr "Πότε διαγράφηκαν τα προσωπικά δεδομένα του αγοραστή (GDPR). Διαγράφονται και όσα δεδομένα μεταφορέα φτάσουν αργότερα."
 
-msgid "When the cancel of this receipt stopped for staff: myDATA shows it neither to the cancel (error 301) nor in the list of the store's documents, so its state there is unknown. Staff cancel it in myDATA or issue its credit documents."
-msgstr "Πότε η ακύρωση αυτής της απόδειξης σταμάτησε για το προσωπικό: το myDATA δεν τη δείχνει ούτε στην ακύρωση (σφάλμα 301) ούτε στη λίστα των παραστατικών του καταστήματος, οπότε η κατάστασή της εκεί είναι άγνωστη. Το προσωπικό την ακυρώνει στο myDATA ή εκδίδει τα πιστωτικά της."
-
 msgid "When the current confirmation link was issued. The link expires a week later."
 msgstr "Πότε εκδόθηκε ο τρέχων σύνδεσμος επιβεβαίωσης. Λήγει μία εβδομάδα αργότερα."
 
@@ -25457,6 +25461,9 @@ msgstr "Πότε το δέμα έφυγε ενώ η απόδειξη, που φ�
 
 msgid "When the payment link or session last opened for this order stops being payable. The stock stays reserved until then (plus a short grace window), after which the order is canceled if still unpaid. Empty until a payment is opened."
 msgstr "Πότε παύει να ισχύει ο τελευταίος σύνδεσμος ή η τελευταία συνεδρία πληρωμής που άνοιξε για αυτή την παραγγελία. Το απόθεμα παραμένει δεσμευμένο μέχρι τότε (συν ένα σύντομο περιθώριο), και μετά η παραγγελία ακυρώνεται αν παραμένει απλήρωτη. Κενό μέχρι να ανοίξει πληρωμή."
+
+msgid "When the platform stopped asking myDATA about a cancel of this document: myDATA does not show it to the store, so its state there is unknown. The order's history tells staff what to do."
+msgstr "Πότε η πλατφόρμα σταμάτησε να ρωτάει το myDATA για ακύρωση αυτού του παραστατικού: το myDATA δεν το δείχνει στο κατάστημα, οπότε η κατάστασή του εκεί δεν είναι γνωστή. Το ιστορικό της παραγγελίας λέει στο προσωπικό τι να κάνει."
 
 msgid "When the points were taken back because the order was refunded in full."
 msgstr "Πότε ανακλήθηκαν οι πόντοι επειδή τα χρήματα της παραγγελίας επιστράφηκαν ολόκληρα."
@@ -29614,6 +29621,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "What Is Microlearning"
 #~ msgstr "Τι είναι η μικρομάθηση"
+
+#~ msgid "When the cancel of this receipt stopped for staff: myDATA shows it neither to the cancel (error 301) nor in the list of the store's documents, so its state there is unknown. Staff cancel it in myDATA or issue its credit documents."
+#~ msgstr "Πότε η ακύρωση αυτής της απόδειξης σταμάτησε για το προσωπικό: το myDATA δεν τη δείχνει ούτε στην ακύρωση (σφάλμα 301) ούτε στη λίστα των παραστατικών του καταστήματος, οπότε η κατάστασή της εκεί είναι άγνωστη. Το προσωπικό την ακυρώνει στο myDATA ή εκδίδει τα πιστωτικά της."
 
 #~ msgid "When the download link stops working."
 #~ msgstr "Πότε σταματά να λειτουργεί ο σύνδεσμος λήψης."

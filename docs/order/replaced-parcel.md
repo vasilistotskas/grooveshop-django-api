@@ -61,7 +61,7 @@ order as returned too:
 | on its way back, or back | it was not delivered, so it goes back to the store |
 | out of time (`UNCOLLECTED`), and staff gave up on it | it was not collected in time |
 | missing or lost (`LOOKED_FOR`), and staff gave up on it | the courier cannot find it, so it was not delivered |
-| delivered, or none that a courier of ours reports on | the status's own text: the return was received |
+| delivered, also once before (the customer sends it back by the same parcel), or none that a courier of ours reports on | the status's own text: the return was received |
 
 A report that comes late counts for what it explains: `expired` that arrives
 after the depot scan that followed it returns the order.
@@ -81,15 +81,22 @@ are what that step makes them. The dry run says each of these for each order;
   - **Staff put units back into stock that no refund by lines names**
     (`KeptSale.unclear`). The courier's record proves the delivery, not that the goods
     stayed: they may have been brought back, and the cash handed over outside the
-    platform. The order's page asks.
+    platform. The order's page asks, once the ledger holds the cash: until
+    `book_collected_cash --apply` it offers neither the step nor the refund, and the
+    line says so.
   - **It was paid before it was returned**, online for one, so it never closed unpaid:
     its payment, receipt, stock and turnover were never taken back. Only its status is
     wrong, and nothing changes that one. It is not refunded for it, and the points it
-    would have earned are given by hand. If it was refunded in full meanwhile, the
-    customer has the goods and the money: ask for one of them.
+    would have earned are given by hand. When staff restocked units or gave money back
+    since, the line names both: staff find out from the customer whether they have the
+    goods, and finish what is left.
   - The step refuses it ([R1 to R9](kept-goods.md): cash that was paid back, a return
     receipt in force), it follows another parcel by now, or the ledger has the cash for
     another order.
+- **The customer still believes the order was returned.** They were told so when it
+  closed, and the repair emails nothing but a new receipt. The order's note gives the
+  day and says that nobody has told them otherwise: the store may want to write to
+  them. An order whose customer got no such email has no such sentence.
 - **Run it before `book_collected_cash`**, which would book the same cash as owed
   back and ask staff to refund it. Run after it, it does the same.
 - An order that fails is left as it was, reported at the end, and keeps no other

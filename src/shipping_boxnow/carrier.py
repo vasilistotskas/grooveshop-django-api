@@ -253,6 +253,16 @@ class BoxNowCarrier(ShippingCarrierInterface):
         after a P410)."""
         return shipment.has_parcel
 
+    def holds_the_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    Q(delivery_request_id__gt="") | Q(parcel_id__gt=""),
+                    order=OuterRef("pk"),
+                )
+            )
+        )
+
     def voucher(self, shipment: Any) -> Voucher | None:
         """The parcel BoxNow holds that nobody canceled, else what is known
         of one it may hold.

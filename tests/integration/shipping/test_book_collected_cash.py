@@ -220,7 +220,7 @@ def test_the_dry_run_counts_what_the_line_before_settles(
     ]
 
 
-def test_an_order_is_booked_whole_or_not_at_all(parcel_of, monkeypatch):
+def test_an_error_undoes_the_whole_order(parcel_of, monkeypatch):
     parcels = _with_both_couriers(parcel_of, monkeypatch, DELIVERED, PENDING)
     works = book_collected_cash.record_collected_cash
 
@@ -268,6 +268,38 @@ def test_cash_of_another_order_fails(parcel_of, carrier, apply):
     assert cash_collections(parcel) == []
     owner.refresh_from_db()
     assert owner.order_id != parcel.order.pk
+
+
+@pytest.mark.parametrize("refused", CARRIERS)
+def test_a_refused_parcel_holds_no_other_of_its_order(
+    parcel_of, monkeypatch, refused
+):
+    """The answer is about that parcel: the other one's cash is this order's
+    all the same, as its courier's own report would book it."""
+    parcels = _with_both_couriers(parcel_of, monkeypatch, DELIVERED, PENDING)
+    PaymentTransactionFactory(
+        kind=PaymentTransactionKind.COD_COLLECTION,
+        provider=f"{refused}_cod",
+        provider_reference=parcels[refused].number,
+        amount=AMOUNT,
+    )
+    (booked,) = set(CARRIERS) - {refused}
+    lines = [
+        _line(
+            parcels[carrier],
+            DELIVERED,
+            PENDING,
+            ANOTHERS if carrier == refused else PAYS,
+        )
+        for carrier in (FIRST, THEN)
+    ]
+
+    assert _run() == (lines, _to_book(1))
+    assert _run("--apply") == (lines, _booked(1))
+    assert standing_of(parcels[booked]) == (COMPLETED, PAID)
+    assert cash_collections(parcels[booked]) == [
+        (parcels[booked].number, AMOUNT)
+    ]
 
 
 @pytest.mark.parametrize("fails", ["ledger", "after"])

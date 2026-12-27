@@ -76,11 +76,13 @@ def watched_replaced_q() -> Q:
     """Shipments to keep following although their order is over, as a ``Q`` on
     ``AcsShipment``: the order follows another parcel, so its status says
     nothing of where this one ended. Until ACS has said nothing new of it for
-    ``RETURNED_PARCEL_WATCH_DAYS``."""
+    ``RETURNED_PARCEL_WATCH_DAYS``: no event, and no change of its summary,
+    which can move without one."""
     since = timezone.now() - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS)
     return (
         Q(last_event_at__gte=since)
-        | Q(last_event_at__isnull=True, created_at__gte=since)
+        | Q(summary_changed_at__gte=since)
+        | Q(created_at__gte=since)
     ) & Q(
         Exists(
             Order.objects.filter(

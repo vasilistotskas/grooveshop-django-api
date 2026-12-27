@@ -397,6 +397,13 @@ class ShippingCarrierInterface(ABC):
         movement indication waits for (``order.accounting.receipt_rules.
         receipt_issuable``)."""
 
+    def holds_the_parcel_q(self) -> Q | None:
+        """Orders whose parcel this carrier has accepted
+        (:meth:`holds_the_parcel`), as a ``Q`` on ``Order``.
+
+        Default: ``None``, for a carrier that issues no vouchers."""
+        return None
+
     @abstractmethod
     def voucher(self, shipment: Any) -> Voucher | None:
         """What the carrier knows of the voucher or parcel of *shipment*, or

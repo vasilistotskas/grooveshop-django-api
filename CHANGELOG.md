@@ -3,6 +3,42 @@
 
 
 
+## v3.381.2 (2026-12-27)
+
+### Performance improvements
+
+* perf(blog): a save of a post purges the pages that show it, not the whole blog (#1495)
+
+A save of a blog post emptied every rendered page of the store's blog. It now drops only the pages that show the post.
+
+**Why** (measured 20 to 27 December, storefront #920). A store that publishes several posts a day lost its whole blog cache each time, and nothing fills it again before the next release. Every reader and crawler after that waits for a full render, and the renders share one thread per storefront pod.
+
+- Readers' first byte on blog pages: 29 ms median with the cache warm, 585 ms in the half hour after such a purge (over one second: 0.7% against 12.2%).
+- Replayed on the production build: 100 uncached posts at once take 6.5 s on one pod, 3.9 s on two and 3.0 s on three, and the same with an instant Django (6.6, 3.9, 2.9 s). It is the render thread, not Django. From the cache the same 100 take 0.09 s.
+
+**What changes**
+- `blog/page_purge.py`: a save of a post, its quiz or a comment purges the lists of posts, the post's own page, the pages of the posts it can be related to (its category's, those sharing a tag) and its series. A test asks the configured related-posts chain about every post and fails for a page the rule misses.
+- Whatever cannot be named so purges the whole blog, as before: a post moved to another category or series, a comment moved to another post, a tag taken off, a delete, a bulk write, a post going live at its date, a change to a category, author, tag or series, and a save whose pages could not be worked out.
+- The pages are looked up once per transaction, in one query.
+- `core/cache/queue.py`: the queue of names a purge sends, which the page builder's documents had to themselves (`DocumentQueue` and the queue functions of `builder.data_purge` are gone).
+
+**What can be older than before**, on the pages of other posts, until the page's own lifetime ends (ten minutes fresh, then once more to the next visitor while it renders again):
+- the number of posts a menu gives a category, as on every page outside the blog already;
+- the number of comments on the cards of a band of posts in the post template;
+- for a post of another category, which posts of its own category it relates first: a new title makes its words a little more or less rare in the whole store. They are live posts with the right titles all the same.
+
+A store whose post template holds a band that lists posts gains nothing: such a save purges every post page through the page builder's own purge, as before.
+
+On Cache Management the new entry, purged by hand, clears the lists alone; its text says to purge Blog for the posts' pages too.
+
+Nothing to deploy first: the storefront's purge endpoint takes these patterns today, and no API or schema changes.
+
+Docs: vasilistotskas/grooveshop-docs, branch `docs/blog-purge-names-posts` (merge after this).
+
+Closes vasilistotskas/grooveshop-storefront-ui-node-nuxt#920
+
+What's new: none ([`7d37c98`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7d37c98b689f021a1c4230ff0b00a01f8fcbb0f3))
+
 ## v3.381.1 (2026-12-27)
 
 ### Bug fixes

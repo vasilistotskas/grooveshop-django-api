@@ -5,6 +5,7 @@ mixins that hold its displays and actions (``order_displays``,
 ``order_click_id_export``, all but the last on ``order_helpers``)."""
 
 from django.contrib import admin
+from django.contrib.admin.options import InlineModelAdmin
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404
 from django.urls import path
@@ -521,6 +522,17 @@ class OrderAdmin(
         if inline is not None:
             inlines.append(inline)
         return inlines
+
+    def possible_inlines(self) -> list[type[InlineModelAdmin]]:
+        """The shipment inline of every carrier: the order's can change while
+        its page is open."""
+        shipments = (
+            carrier.admin_order_inline() for carrier in registered_providers()
+        )
+        return [
+            *super().possible_inlines(),
+            *(inline for inline in shipments if inline is not None),
+        ]
 
     def get_queryset(self, request):
         # ``with_total_amounts()`` annotates ``items_total`` which

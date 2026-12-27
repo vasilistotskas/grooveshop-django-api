@@ -97,7 +97,6 @@ def seed_price_history() -> dict[str, int]:
                 product=product,
                 price=full_price,
                 valid_from=started - REFERENCE_WINDOW - timedelta(days=1),
-                valid_to=started,
             )
             product.effective_price = None
             product.prior_price = None
@@ -107,8 +106,8 @@ def seed_price_history() -> dict[str, int]:
                 ["effective_price", "prior_price", "reduction_started_at"],
             )
             # Evaluated AS OF the reduction's start, which is when it
-            # began: the service records the reduction spell there and
-            # anchors the episode against the full-price spell before it.
+            # began: the service ends the full-price spell there, records
+            # the reduction's and anchors the episode against the first.
             service.sync_product_prices([product.pk], now=started)
         report["rebuilt"] = report.get("rebuilt", 0) + 1
     return report

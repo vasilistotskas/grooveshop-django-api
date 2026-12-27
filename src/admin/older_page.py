@@ -17,8 +17,11 @@ goes field by field:
 - one that moved to the value that was typed is saved: the second of two
   clicks on Save;
 - one the page did not show (a release added it since) keeps its value of now.
-  A whole section that appeared does the same. A section that went away
-  reports its edits on the parent form, where they can still be read.
+
+A whole section can come or go while the page is open. One that came was not
+on the page: nothing of it is asked for or saved, and a page that comes back
+refused shows it as it is now. What was entered in one that went is told on
+the page's own form (``admin.gone_sections``).
 
 A page that does not say what it showed was opened before the release that
 added this: any value of it that is not the one of now is refused.
@@ -42,12 +45,14 @@ import functools
 import json
 import re
 from collections.abc import Iterable, Iterator
-from typing import Any
+from typing import Any, NamedTuple
 
 from django import forms
 from django.contrib.admin.widgets import RelatedFieldWidgetWrapper
+from django.contrib.auth import get_permission_codename
 from django.core.exceptions import ValidationError
-from django.forms.formsets import DELETION_FIELD_NAME, TOTAL_FORM_COUNT
+from django.db import models
+from django.forms.formsets import DELETION_FIELD_NAME
 from django.forms.models import ModelChoiceIterator
 from django.forms.utils import ErrorDict
 from django.http import QueryDict
@@ -135,6 +140,23 @@ def for_older_pages[Form: forms.BaseModelForm](form: type[Form]) -> type[Form]:
     )
 
 
+def read_by[Form: OlderPageForm](form: type[Form], person: Any) -> type[Form]:
+    """*form* as *person* fills it in: a refusal names what they may see."""
+    return type(form)(
+        form.__name__,
+        (form,),
+        {"__module__": form.__module__, "person": person},
+    )
+
+
+class GoneSection(NamedTuple):
+    """A section with entries that is no longer on the page."""
+
+    #: What the names of its boxes begin with.
+    prefix: str
+    refusal: ValidationError
+
+
 class RefusedWholeForm(forms.BaseModelForm):
     """A form that can refuse an older page as a whole, for what no box of its
     own holds. It then says so alone: what was typed stays in its box, to copy
@@ -145,7 +167,11 @@ class RefusedWholeForm(forms.BaseModelForm):
 
 
 class OlderPageForm(forms.BaseModelForm):
-    section_errors: Iterable[ValidationError] = ()
+    #: Who fills the page in. A refusal names a row to somebody who may see
+    #: rows of its kind, so to nobody while this is not said.
+    person: Any = None
+    #: The sections with entries that left the page, on its main form.
+    gone_sections: tuple[GoneSection, ...] = ()
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -175,12 +201,18 @@ class OlderPageForm(forms.BaseModelForm):
             and self._says is not None
             and not self._has_a_row()
         )
-        self._edits_a_gone_row = self._is_gone and (
-            any(
-                self._is_edited(bound, self._typed(self._now(bound)))
-                for bound in self._boxes()
-            )
-            or self._brings_a_file()
+        #: What was edited in such a row.
+        self._edited_in_a_gone_row = (
+            [
+                *(
+                    bound.name
+                    for bound in self._boxes()
+                    if self._is_edited(bound, self._typed(self._now(bound)))
+                ),
+                *self._files_brought(),
+            ]
+            if self._is_gone
+            else []
         )
         if is_a_page and self._has_a_row():
             self._bring_up_to_date()
@@ -252,29 +284,61 @@ class OlderPageForm(forms.BaseModelForm):
         shown = self._says.get(bound.name)
         return shown is not None and shown != _digest(bound.field, typed)
 
-    def edits_of_gone_section(
-        self,
-    ) -> Iterator[tuple[forms.BoundField, Posted]]:
-        for bound in self._boxes():
-            # _bring_up_to_date has already replaced an untouched box
-            # with what a colleague wrote. Never quote that as our edit.
-            if bound.name in self._untouched:
-                continue
-            typed = self._typed(self._now(bound))
-            if self._says is None:
-                edited = bound.field.has_changed(bound.initial, bound.data)
-            else:
-                edited = self._is_edited(bound, typed)
-            if edited:
-                yield bound, typed
+    def entered(self) -> list[forms.BoundField]:
+        """The boxes and files that somebody edited here to what the row does
+        not hold: what is lost when the form is not saved."""
+        if self._is_gone:
+            names = [] if self._is_to_go() else self._edited_in_a_gone_row
+        elif self._was_to_fill_in():
+            names = self.changed_data
+        else:
+            names = []
+        return [self[name] for name in names if not self[name].is_hidden]
+
+    def _was_to_fill_in(self) -> bool:
+        """Whether the page had boxes for this form. A row that it only
+        showed says nothing of itself (``templatetags.older_page``) and
+        posts none, which is not the same as boxes that were emptied."""
+        return self._says is not None or any(
+            name in self.data
+            for bound in self._boxes()
+            for name in self._now(bound)
+        )
+
+    def entered_in_words(self, bound: forms.BoundField) -> str:
+        if isinstance(bound.field, forms.FileField):
+            if chosen := self.files.get(bound.html_name):
+                return chosen.name
+            # Django counts the box beside the file as an edit of it.
+            return str(bound.field.widget.clear_checkbox_label)
+        return _in_words(bound, self._typed(self._now(bound)))
+
+    def may_see(self, model: type[models.Model]) -> bool:
+        """Whether the person may see rows of *model*, as Django's admin asks
+        it: who may change them may see them."""
+        opts = model._meta
+        return self.person is not None and any(
+            self.person.has_perm(
+                f"{opts.app_label}.{get_permission_codename(action, opts)}"
+            )
+            for action in ("view", "change")
+        )
 
     def _has_moved(self, name: str, digest: str) -> bool:
         """Whether the row no longer holds what the page showed."""
         assert self._says is not None
         return self._says.get(name, digest) != digest
 
-    def _brings_a_file(self) -> bool:
-        return any(bound.html_name in self.files for bound in self._files())
+    def _files_brought(self) -> list[str]:
+        return [
+            bound.name
+            for bound in self._files()
+            if bound.html_name in self.files
+        ]
+
+    def _is_to_go(self) -> bool:
+        """Whether "Delete" is ticked beside the row."""
+        return bool(self.data.get(self.add_prefix(DELETION_FIELD_NAME)))
 
     def _groups(self) -> tuple[tuple[str, ...], ...]:
         """The names a form declares: what this class has stands before the
@@ -366,11 +430,9 @@ class OlderPageForm(forms.BaseModelForm):
             return
         self._errors = ErrorDict(renderer=self.renderer)
         self.cleaned_data = {}
-        if self._edits_a_gone_row and not self.data.get(
-            self.add_prefix(DELETION_FIELD_NAME)
-        ):
+        if self._edited_in_a_gone_row and not self._is_to_go():
             self.add_error(None, ValidationError(ROW_GONE, code="row_gone"))
-            if self._brings_a_file():
+            if self._files_brought():
                 self.add_error(
                     None, ValidationError(FILES_AGAIN, code="row_gone")
                 )
@@ -379,14 +441,21 @@ class OlderPageForm(forms.BaseModelForm):
         super()._clean_fields()
         if isinstance(self, RefusedWholeForm) and self.is_refused_whole():
             return
-        for error in self.section_errors:
-            self.add_error(None, error)
+        gone = tuple(f"{section.prefix}-" for section in self.gone_sections)
+        # One chosen in a section that went has no box to choose it again in.
+        files_too = any(not name.startswith(gone) for name in self.files)
+        for section in self.gone_sections:
+            self.add_error(None, section.refusal)
+        if self.gone_sections and files_too:
+            self.add_error(
+                None, ValidationError(FILES_AGAIN, code="section_gone")
+            )
+            files_too = False  # said once
         if self._moved and self.cleaned_data.get(DELETION_FIELD_NAME):
             self._ask_about_the_deletion()
             return
         for name in self._clears_another:
             self.add_error(name, ValidationError(FILE_MOVED, code="moved"))
-        files_too = bool(self.files)
         for names in self._to_judge():
             boxes = [self[name] for name in names]
             edited = [box for box in boxes if self._is_an_edit(box)]
@@ -462,9 +531,9 @@ class OlderPageForm(forms.BaseModelForm):
         holds = _all_in_words((box, self._now(box)) for box in boxes)
         messages: list[Any]
         if any(_is_rich(box.field) for box in boxes):
-            messages = [_to_copy(rich=sanitize_html(wrote))]
+            messages = [to_copy(TEXT_MOVED, rich=sanitize_html(wrote))]
         elif len(wrote) > QUOTED or len(holds) > QUOTED:
-            messages = [_to_copy(text=wrote)]
+            messages = [to_copy(TEXT_MOVED, text=wrote)]
         else:
             message = NOT_KNOWN if self._says is None else MOVED
             messages = [message % {"typed": wrote, "now": holds}]
@@ -473,50 +542,6 @@ class OlderPageForm(forms.BaseModelForm):
         return ValidationError(
             [ValidationError(message, code="moved") for message in messages]
         )
-
-
-def post_section(section, data: QueryDict) -> None:
-    """Bind the rows and management counts a page opened now would send."""
-    for form in (section.management_form, *section.forms):
-        for bound in form:
-            if not bound.field.disabled and not isinstance(
-                bound.field, forms.FileField
-            ):
-                for name, values in _posted(bound, bound.initial).items():
-                    data.setlist(name, values)
-        if isinstance(form, OlderPageForm) and (shown := form.shown()):
-            data[form.shown_name] = shown
-
-
-def section_edits(inline, request, obj) -> Iterator[ValidationError]:
-    """Read the old boxes for a message only. Never save a hidden section."""
-    inline.form = for_older_pages(inline.form)
-    formset = inline.get_formset(request, obj)
-    prefix = formset.get_default_prefix()
-    if f"{prefix}-{TOTAL_FORM_COUNT}" not in request.POST:
-        return
-    section = formset(
-        instance=obj,
-        data=request.POST.copy(),
-        prefix=prefix,
-        queryset=inline.get_queryset(request),
-    )
-    for form in section:
-        for bound, typed in form.edits_of_gone_section():
-            yield ValidationError(
-                _(
-                    "Nothing is saved yet. This section is no longer on "
-                    "the page: %(section)s. You entered “%(typed)s” for "
-                    "%(field)s. Check the page and save again without "
-                    "this change."
-                ),
-                code="section_gone",
-                params={
-                    "section": inline.verbose_name_plural,
-                    "field": bound.label,
-                    "typed": _in_words(bound, typed),
-                },
-            )
 
 
 def _file_of(bound: forms.BoundField) -> Posted:
@@ -633,7 +658,7 @@ def _in_words(bound: forms.BoundField, posted: Posted) -> str:
     if isinstance(field, forms.BooleanField):
         return gettext("Yes") if values else gettext("No")
     if isinstance(field, forms.ModelChoiceField):
-        values = _names(field, values)
+        values = _names(bound, values)
         return ", ".join(values) or gettext("empty")
     if isinstance(field, forms.ChoiceField):
         labels = {str(key): str(label) for key, label in _choices(field)}
@@ -648,9 +673,16 @@ def _choices(field: forms.ChoiceField) -> Iterable[tuple[Any, Any]]:
     return flatten_choices(field.choices)
 
 
-def _names(field: forms.ModelChoiceField, values: list[str]) -> list[str]:
+def _names(bound: forms.BoundField, values: list[str]) -> list[str]:
+    """The rows by their names, or by their keys to somebody who may not see
+    them: a key can be posted for a row the page never offered."""
+    field, form = bound.field, bound.form
+    assert isinstance(field, forms.ModelChoiceField)
+    assert isinstance(form, OlderPageForm)
     offered = field.queryset
     assert offered is not None
+    if not form.may_see(offered.model):
+        return values
     try:
         rows = offered.filter(**{f"{field.to_field_name or 'pk'}__in": values})
         return [str(row) for row in rows]
@@ -658,7 +690,9 @@ def _names(field: forms.ModelChoiceField, values: list[str]) -> list[str]:
         return values  # not a key: the form refuses it too
 
 
-def _to_copy(**wrote: str) -> str:
+def to_copy(message: Any, **wrote: str) -> str:
+    """*message*, with what somebody wrote below it: ``rich`` markup that is
+    sanitised, or plain ``text``."""
     return render_to_string(
-        "admin/older_page/you_wrote.html", {"message": TEXT_MOVED, **wrote}
+        "admin/older_page/you_wrote.html", {"message": message, **wrote}
     )

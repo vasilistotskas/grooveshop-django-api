@@ -14,20 +14,24 @@ from __future__ import annotations
 from unittest.mock import patch
 
 import pytest
+from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.auth import get_user_model
 from django.db import OperationalError, connection, transaction
 from django.test import RequestFactory
 from django.urls import reverse
+from django.utils.text import capfirst
 from django_tenants.utils import schema_context
 from djmoney.money import Money
 
+from admin import gone_sections
 from order.admin.order import OrderAdmin
 from order.factories.order import OrderFactory
 from order.models.invoice import Invoice
 from order.models.order import Order
 from shipping.factories import ShippingProviderFactory
+from shipping.interfaces import registered_providers
 from shipping.models import ShippingProvider
-from shipping_acs.admin.shipment import AcsShipmentAdmin
+from shipping_acs.admin.shipment import AcsShipmentAdmin, AcsShipmentOrderInline
 from shipping_acs.models import AcsShipment
 from shipping_boxnow.admin.inlines import BoxNowShipmentOrderInline
 from shipping_boxnow.admin.shipment import BoxNowShipmentAdmin
@@ -50,6 +54,18 @@ def _order_page(order):
         reverse("admin:order_order_change", args=[order.pk]),
         {"customer_notes": "Call before delivery"},
     )
+
+
+def _told(inline: type[InlineModelAdmin], **entered: str) -> str:
+    """The refusal of a courier's section that went with these entries."""
+    columns = inline.model._meta
+    return gone_sections.SECTION_GONE % {
+        "section": inline.verbose_name_plural or columns.verbose_name_plural,
+        "entered": ", ".join(
+            f"{capfirst(columns.get_field(name).verbose_name)}: {typed}"
+            for name, typed in entered.items()
+        ),
+    }
 
 
 def _acs_page(order):
@@ -373,7 +389,9 @@ def test_an_edit_of_a_section_that_went_away(staff_client, after):
     assert [error.code for error in form.non_field_errors().as_data()] == [
         "section_gone"
     ]
-    assert form.non_field_errors().as_data()[0].params["typed"] == "4321"
+    assert form.non_field_errors() == [
+        _told(AcsShipmentOrderInline, weight_grams="4321")
+    ]
     order.refresh_from_db()
     assert order.customer_notes != changes["customer_notes"]
     retry = browser_posts(refused)
@@ -483,8 +501,8 @@ def test_a_new_section_beside_a_courier_conflict(staff_client, old_page):
     assert [
         error.code for error in form.errors.as_data()["shipping_provider"]
     ] == ["moved"]
-    assert [e.params["typed"] for e in form.non_field_errors().as_data()] == [
-        "locker-4321"
+    assert form.non_field_errors() == [
+        _told(BoxNowShipmentOrderInline, locker_external_id="locker-4321")
     ]
     retry = browser_posts(refused)
     assert retry["shipping_provider"] == [str(other.pk)]
@@ -510,9 +528,12 @@ def test_a_gone_section_quotes_only_the_staff_edits(staff_client):
     )
     assert refused.status_code == 200
     form = refused.context["adminform"].form
-    assert [e.params["typed"] for e in form.non_field_errors().as_data()] == [
-        "<station>",
-        "42 EUR",
+    assert form.non_field_errors() == [
+        _told(
+            AcsShipmentOrderInline,
+            station_destination_external_id="<station>",
+            cod_amount="42 EUR",
+        )
     ]
     assert b"&lt;station&gt;" in refused.content
     assert b"<station>" not in refused.content
@@ -520,3 +541,55 @@ def test_a_gone_section_quotes_only_the_staff_edits(staff_client):
     shipment = model.objects.get(order=order)
     assert shipment.weight_grams == 876
     assert shipment.cod_amount == Money(10, "EUR")
+
+
+@pytest.mark.django_db
+def test_a_section_shown_to_read_goes_without_a_word(staff_client):
+    """Nobody could type in it: its boxes were not on the page."""
+    order = order_with_voucher("acs", None)
+    url, changes = _order_page(order)
+    with (
+        patch.object(
+            AcsShipmentOrderInline, "has_change_permission", return_value=False
+        ),
+        patch.object(
+            AcsShipmentOrderInline, "has_delete_permission", return_value=False
+        ),
+    ):
+        page = browser_posts(staff_client.get(url))
+        assert "acs_shipment-TOTAL_FORMS" in page
+        assert "acs_shipment-0-_shown" not in page
+    Order.objects.filter(pk=order.pk).update(shipping_provider=None)
+
+    assert staff_client.post(url, {**page, **changes}).status_code == 302
+    order.refresh_from_db()
+    assert order.customer_notes == changes["customer_notes"]
+
+
+@pytest.mark.django_db
+def test_every_section_an_order_can_show_is_a_possible_one(rf, admin_user):
+    request = rf.get("/")
+    request.user = admin_user
+    order_admin = registered_admin(Order)
+    possible = set(order_admin.possible_inlines())
+    couriers = [carrier.code for carrier in registered_providers()]
+    assert couriers
+    for code in couriers:
+        provider = ShippingProvider.objects.get(code=code)
+        order = OrderFactory(shipping_provider=provider, num_order_items=0)
+        assert set(order_admin.get_inlines(request, order)) <= possible
+
+
+@pytest.mark.django_db
+def test_a_gone_section_reads_a_number_as_the_page_did(staff_client):
+    """10,00 is the 10.00 that the shipment holds: nothing is lost."""
+    _model, order = _ten_euros("acs")
+    url, changes = _order_page(order)
+    page = browser_posts(staff_client.get(url))
+    Order.objects.filter(pk=order.pk).update(shipping_provider=None)
+
+    saved = staff_client.post(
+        url, {**page, **changes, "acs_shipment-0-cod_amount_0": "10,00"}
+    )
+
+    assert saved.status_code == 302

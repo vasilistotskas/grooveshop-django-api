@@ -16,10 +16,15 @@ Example:
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Iterator
+
+from django.contrib.admin.options import InlineModelAdmin
 from django.contrib.admin.utils import get_fields_from_path
 from django.contrib.postgres.fields import ArrayField
 from django.db import models
 from django.forms import MultiWidget
+from django.forms.formsets import INITIAL_FORM_COUNT, TOTAL_FORM_COUNT
+from django.http import HttpRequest
 from djmoney.models.fields import MoneyField
 from parler.admin import (
     TranslatableAdmin,
@@ -45,17 +50,19 @@ from unfold.fields import UnfoldAdminJSONSchemaField
 from unfold.widgets import UnfoldAdminJSONSchemaWidget, UnfoldAdminMoneyWidget
 
 from admin.filters import RelatedDropdownFilter
+from admin.gone_sections import read_gone_section
 from admin.mixins import (
     FeatureGatedModelAdmin,
+    FeatureInline,
     PostOnlyActionsModelAdmin,
     RowLockedOnSaveAdmin,
     WithheldOnTenantHostModelAdmin,
 )
 from admin.older_page import (
+    GoneSection,
     OlderPageForm,
     for_older_pages,
-    post_section,
-    section_edits,
+    read_by,
 )
 from core.fields.measurement import MeasurementField
 from core.forms.json_value import (
@@ -115,6 +122,19 @@ def unfold_filter_for(field: models.Field) -> type:
     if field.is_relation:
         return RelatedDropdownFilter
     return AllValuesCheckboxFilter
+
+
+def _came_since(request: HttpRequest, obj: models.Model, prefix: str) -> bool:
+    """Whether the section was not on the page that was posted: it has no box
+    of it. One posted in part still meets Django's own check."""
+    return (
+        request.method == "POST"
+        and not obj._state.adding
+        and not any(
+            name.startswith(f"{prefix}-")
+            for name in (*request.POST, *request.FILES)
+        )
+    )
 
 
 class BaseModelAdmin(
@@ -213,65 +233,83 @@ class BaseModelAdmin(
             f"{opts.app_label}_{opts.model_name}_changelist"
         )
 
-    def possible_inlines(self):
-        """Every section an older change page could have shown."""
+    def possible_inlines(self) -> Iterable[type[InlineModelAdmin]]:
+        """Every section a page of this model may show, for one that was
+        opened earlier (``admin.gone_sections``). An admin whose
+        ``get_inlines`` adds sections to ``inlines`` names them here too."""
         return self.inlines
 
-    def get_form(self, request, obj=None, *args, **kwargs):
-        form = super().get_form(request, obj, *args, **kwargs)
-        if (
-            kwargs.get("change")
-            and request.method == "POST"
-            and self.inlines
-            and issubclass(form, OlderPageForm)
-        ):
-            # Django makes a fresh form class for this request. A section
-            # that went away has no form of its own to report edits on.
-            current = {type(i) for i in self.get_inline_instances(request, obj)}
-            form.section_errors = [
-                error
-                for candidate in self.possible_inlines()
-                if candidate not in current
-                for error in section_edits(
-                    candidate(self.model, self.admin_site), request, obj
-                )
-            ]
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change=change, **kwargs)
+        if issubclass(form, OlderPageForm):
+            # The class is this request's own: Django makes it anew.
+            form.person = request.user
+            if change and request.method == "POST":
+                form.gone_sections = tuple(self._gone_sections(request, obj))
         return form
+
+    def _gone_sections(
+        self, request: HttpRequest, obj: models.Model
+    ) -> Iterator[GoneSection]:
+        shown = {type(i) for i in self.get_inline_instances(request, obj)}
+        for candidate in self.possible_inlines():
+            if candidate in shown:
+                continue
+            inline = candidate(self.model, self.admin_site)
+            if isinstance(inline, FeatureInline):
+                inline.apart_from_its_feature = True
+            self._prepare_inline(inline, request)
+            formset = inline.get_formset(request, obj)
+            prefix = formset.get_default_prefix()
+            if f"{prefix}-{TOTAL_FORM_COUNT}" not in request.POST:
+                continue
+            section = formset(
+                **self.get_formset_kwargs(request, obj, inline, prefix)
+            )
+            if gone := read_gone_section(section, inline, request, obj):
+                yield gone
 
     def get_formset_kwargs(self, request, obj, inline, prefix):
         kwargs = super().get_formset_kwargs(request, obj, inline, prefix)
-        if (
-            request.method == "POST"
-            and not obj._state.adding
-            and not any(key.startswith(f"{prefix}-") for key in request.POST)
-            and not any(key.startswith(f"{prefix}-") for key in request.FILES)
-        ):
-            # A partial submission still goes through Django's checks.
-            section = inline.get_formset(request, obj)(
-                instance=obj, prefix=prefix, queryset=kwargs["queryset"]
-            )
-            post_section(section, kwargs["data"])
+        if _came_since(request, obj, prefix):
+            # The page posted no row of it, so none is judged or saved.
+            for count in (TOTAL_FORM_COUNT, INITIAL_FORM_COUNT):
+                kwargs["data"][f"{prefix}-{count}"] = "0"
         return kwargs
 
     def get_inline_instances(self, request, obj=None):
         inlines = super().get_inline_instances(request, obj)
         for inline in inlines:
-            inline.form = for_older_pages(inline.form)
-            overrides = inline.formfield_overrides
-            assert isinstance(overrides, dict)
-            for db_field, override in NUMBER_OVERRIDES.items():
-                overrides[db_field] = {
-                    **overrides.get(db_field, {}),
-                    **override,
-                }
+            self._prepare_inline(inline, request)
         return inlines
+
+    def _prepare_inline(
+        self, inline: InlineModelAdmin, request: HttpRequest
+    ) -> None:
+        """What every section of a page is given, those that left it too."""
+        inline.form = read_by(for_older_pages(inline.form), request.user)
+        overrides = inline.formfield_overrides
+        assert isinstance(overrides, dict)
+        for db_field, override in NUMBER_OVERRIDES.items():
+            overrides[db_field] = {**overrides.get(db_field, {}), **override}
 
     def get_inline_formsets(
         self, request, formsets, inline_instances, obj=None
     ):
         """A page that comes back refused shows each row beside itself.
         Django pairs the rows that were posted with those there are now, and
-        leaves the last out when a colleague deleted one."""
+        leaves the last out when a colleague deleted one. A section that came
+        since is shown as a page opened now shows it."""
+        formsets = [
+            type(formset)(
+                instance=formset.instance,
+                prefix=formset.prefix,
+                queryset=formset.queryset,
+            )
+            if _came_since(request, formset.instance, formset.prefix)
+            else formset
+            for formset in formsets
+        ]
         for formset in formsets:
             if formset.is_bound:
                 formset._queryset = [
@@ -389,6 +427,10 @@ class TranslatableAdminMixin(TranslatableAdmin):
     (which places ``SimpleHistoryAdmin`` between parler and
     ``BaseModelAdmin``).
     """
+
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        # Django's signature, which parler's leaves ``change`` out of.
+        return super().get_form(request, obj, change=change, **kwargs)
 
     def get_language_tabs(
         self, request, obj, available_languages, css_class=None

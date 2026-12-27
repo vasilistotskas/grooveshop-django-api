@@ -65,8 +65,10 @@ are what that step makes them. The dry run says each of these for each order;
 
 - It leaves an order alone, and says why, when the step refuses it (an order
   paid online never closed unpaid; cash that was paid back; a return receipt in
-  force), when the order follows another parcel by now, or when the ledger has the
-  cash for another order. Nothing of it is booked then: that is for
+  force), when the order follows another parcel by now, when the ledger has the
+  cash for another order, or when units were restocked and only an amount went back:
+  whether those units came back is a person's word, which the order's page asks for
+  (`KeptSale.unclear`). Nothing of it is booked then: that is for
   `book_collected_cash`, with its note and its alert.
 - **Run it before `book_collected_cash`**, which would book the same cash as owed
   back and ask staff to refund it. Run after it, it does the same.

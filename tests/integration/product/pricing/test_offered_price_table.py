@@ -525,7 +525,7 @@ def _(shop):
         shop.percent(10)
     sync_product_prices([shop.pk])
     shop.passes(milliseconds=5)
-    record_offer_periods(as_it_changes=True)
+    record_offer_periods()
     shop.days(10)
 
 
@@ -865,7 +865,7 @@ def test_what_is_kept_of_the_offers_gives_the_same_prices(shop, name):
     """``OfferPeriod`` holds all the engine reads of a promotion: the prices
     worked out from it are the ones the live promotions give."""
     CASES[name](shop)
-    record_offer_periods(as_it_changes=True)
+    record_offer_periods()
 
     product = shop.product
     kept = load_offer_timeline().at(shop.now)

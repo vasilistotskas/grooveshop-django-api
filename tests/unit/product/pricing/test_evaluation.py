@@ -18,7 +18,7 @@ from product.pricing.evaluation import (
     ReductionEpisode,
     announced_discount_percent,
     evaluate_reduction,
-    prior_price_of_offer,
+    prior_price_with_offer,
 )
 
 NOW = datetime(2026, 6, 1, 12, 0, tzinfo=UTC)
@@ -40,9 +40,15 @@ def hidden(price: str, start: int, end: int | None = None) -> PriceSpell:
     return spell(price, start, end, on_sale=False)
 
 
-def offer(price: str, start: int, end: int | None = None) -> OfferSpell:
+def offer(
+    price: str, start: int, end: int | None = None, *, after: int | None = None
+) -> OfferSpell:
+    """One that began on its first day, or some day after *after*."""
     return OfferSpell(
-        Decimal(price), day(start), None if end is None else day(end)
+        Decimal(price),
+        day(start),
+        None if end is None else day(end),
+        day(start if after is None else after),
     )
 
 
@@ -637,21 +643,20 @@ class TestADeeperReductionAfterAnOffer:
 
 
 class TestTheEarlierPriceOfAnOffer:
-    """The page says 100; an offer at 80 runs since *since*."""
+    """The page says 100, and an offer gives the lowest price now."""
 
     PAGE = (spell("100", -200),)
 
-    def prior(self, *offers, since, spells=PAGE):
-        return prior_price_of_offer(
-            spells=spells,
-            offers=offers,
-            price=Decimal(80),
-            since=day(since),
-            now=NOW,
-        )
+    def prior(self, *offers, spells=PAGE):
+        return prior_price_with_offer(spells=spells, offers=offers, now=NOW)
 
     def test_is_the_page_s_when_nothing_was_cheaper(self):
-        assert self.prior(offer("80", -10), since=-10) == Decimal(100)
+        assert self.prior(offer("80", -10)) == Decimal(100)
+
+    def test_is_none_without_an_offer(self):
+        assert self.prior() is None
+        assert self.prior(offer("80", -10, -1)) is None
+        assert prior_price_with_offer(spells=[], offers=[], now=NOW) is None
 
     def test_is_the_lowest_of_the_30_days_before_it_began(self):
         spells = [
@@ -660,17 +665,59 @@ class TestTheEarlierPriceOfAnOffer:
             spell("100", -35),
         ]
 
-        assert self.prior(spells=spells, since=-10) == Decimal(90)
-        assert self.prior(spells=spells, since=-1) == Decimal(100)
+        assert self.prior(offer("80", -10), spells=spells) == Decimal(90)
+        assert self.prior(offer("80", -1), spells=spells) == Decimal(100)
 
-    def test_does_not_count_what_began_with_it(self):
-        assert self.prior(offer("80", -10), since=-10) == Decimal(100)
-        assert self.prior(offer("80", -11), since=-10) is None
+    def test_counts_from_the_last_moment_it_is_known_not_to_have_run(self):
+        """It began some day after the 10th before: the 90 of the 35th is in
+        the 30 days of one of them."""
+        spells = [
+            spell("100", -200, -45),
+            spell("90", -45, -35),
+            spell("100", -35),
+        ]
+
+        assert self.prior(offer("80", -1, after=-10), spells=spells) == Decimal(
+            90
+        )
+
+    def test_counts_every_price_since_that_moment(self):
+        spells = [
+            spell("100", -200, -5),
+            spell("85", -5, -4),
+            spell("100", -4),
+        ]
+
+        assert self.prior(offer("80", -1, after=-9), spells=spells) == Decimal(
+            85
+        )
+        assert (
+            self.prior(offer("80", -5, -4), offer("80", -1, after=-9)) is None
+        )
+
+    def test_is_none_when_nothing_says_since_when_it_runs(self):
+        unknown = OfferSpell(Decimal(80), day(-10), None, None)
+
+        assert self.prior(unknown) is None
+
+    def test_a_further_drop_does_not_say_it_either(self):
+        unknown = OfferSpell(Decimal(80), day(-10), day(-5), None)
+
+        assert self.prior(unknown, offer("70", -5)) is None
+
+    def test_a_further_drop_keeps_it(self):
+        assert self.prior(offer("90", -10, -5), offer("80", -5)) == Decimal(100)
+
+    def test_a_rise_begins_it_anew(self):
+        assert self.prior(offer("70", -10, -5), offer("80", -5)) is None
+
+    def test_a_day_without_an_offer_begins_it_anew(self):
+        assert self.prior(offer("90", -10, -6), offer("80", -5)) == Decimal(90)
 
     @pytest.mark.parametrize(("dropped", "earlier"), [(-40, 100), (-39, 90)])
     def test_a_drop_keeps_it_for_60_days(self, dropped, earlier):
         assert self.prior(
-            offer("90", -100, dropped), offer("80", dropped), since=-100
+            offer("90", -100, dropped), offer("80", dropped)
         ) == Decimal(earlier)
 
     @pytest.mark.parametrize(("back", "earlier"), [(-41, 100), (-40, None)])
@@ -682,7 +729,7 @@ class TestTheEarlierPriceOfAnOffer:
         ]
 
         found = self.prior(
-            offer("80", -90, -70), offer("80", back), since=-90, spells=spells
+            offer("80", -90, -70), offer("80", back), spells=spells
         )
 
         assert found == earlier
@@ -695,5 +742,20 @@ class TestTheEarlierPriceOfAnOffer:
         ]
 
         assert self.prior(
-            offer("90", -40, -20), offer("80", -15), since=-40, spells=spells
+            offer("90", -40, -20), offer("80", -15), spells=spells
         ) == Decimal(90)
+
+    def test_begins_as_shoppers_can_buy_at_it(self):
+        """Not on sale at any moment of the 30 days before."""
+        spells = [
+            spell("100", -200, -33),
+            hidden("100", -33, -2),
+            spell("100", -2),
+        ]
+
+        assert self.prior(offer("80", -2), spells=spells) is None
+
+    def test_the_page_s_own_drop_before_it_is_no_part_of_it(self):
+        spells = [spell("100", -200, -20), spell("90", -20)]
+
+        assert self.prior(offer("88", -10), spells=spells) == Decimal(90)

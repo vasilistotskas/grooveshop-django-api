@@ -29,7 +29,7 @@ from product.factories import ProductFactory
 from product.factories.category import ProductCategoryFactory
 from product.models import ProductCategory, ProductOfferSpell
 from product.models.product import Product
-from product.pricing.offer_prices import OfferPrice, prices_with_offers
+from product.pricing.service import LowestOffer, lowest_offer_now
 from product.tasks import reevaluate_price_episodes
 from promotion import first_offer_periods, offer_sync
 from promotion.engine.evaluation import PromotionEngine
@@ -45,6 +45,7 @@ from promotion.models import (
     PromotionRedemption,
 )
 from promotion.offer_periods import recorded_until
+from promotion.offers import load_price_promotions
 from tenant.models import DeferredDispatch
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
@@ -378,8 +379,8 @@ class TestNoDate:
         promotion = shop.code()
         step = shop.passes(days=10)
 
-        def record(*, as_it_changes: bool) -> set[int]:
-            noted = original(as_it_changes=as_it_changes)
+        def record() -> set[int]:
+            noted = original()
             shop.passes(seconds=1)
             Promotion.objects.filter(pk=promotion.pk).update(
                 updated_at=shop.now
@@ -582,6 +583,11 @@ def test_a_date_works_out_no_price_of_the_past(shop):
     ) == [(shop.now, None)]
 
 
+def _lowest_offer(shop: Shop) -> LowestOffer | None:
+    product = Product.objects.get(pk=shop.pk)
+    return lowest_offer_now(product, load_price_promotions())
+
+
 def test_an_offer_that_ran_before_the_rows_has_no_earlier_price(shop):
     """Its row says since when it runs at the least. This one began ten days
     before the rename that dates it, a month after the product was 9.92."""
@@ -600,24 +606,22 @@ def test_an_offer_that_ran_before_the_rows_has_no_earlier_price(shop):
 
     assert _run() == _dated(promotion, renamed)
 
-    assert list(prices_with_offers(product).values()) == [
-        OfferPrice(Decimal("9.92"), None, None)
-    ]
+    assert OfferPeriod.objects.get().began_after is None
+    assert _lowest_offer(shop) == LowestOffer(Decimal("9.92"), None)
+    shop.passes(minutes=15)
+    reevaluate_price_episodes()
+    assert _lowest_offer(shop) == LowestOffer(Decimal("9.92"), None)
 
 
-def test_one_whose_window_opens_after_its_date_has_it(shop):
-    """It was saved before it began, and its window is a part of the terms."""
-    promotion = shop.code(starts_at=shop.now + timedelta(days=5))
+def test_one_whose_window_opens_after_the_step_has_it(shop):
+    promotion = shop.code(starts_at=shop.now + timedelta(days=15))
     saved = shop.now
     shop.passes(days=10)
-    ProductOfferSpell.objects.all().delete()
 
     assert _run() == _dated(promotion, saved)
+    shop.passes(days=6)
 
-    product = Product.objects.get(pk=shop.pk)
-    assert list(prices_with_offers(product).values()) == [
-        OfferPrice(Decimal("9.92"), Decimal("12.40"), None)
-    ]
+    assert _lowest_offer(shop) == LowestOffer(Decimal("9.92"), Decimal("12.40"))
 
 
 class TestThePriceRun:

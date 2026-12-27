@@ -26,14 +26,18 @@ from extra_settings.models import Setting
 from rest_framework.test import APIClient
 
 from b2b.factories import PriceListItemFactory
+from cart.factories import CartFactory, CartItemFactory
 from product.enum.unit import NetQuantityUnit
 from product.factories.category import ProductCategoryFactory
 from product.models import Product, ProductOfferSpell
 from promotion import offer_sync
-from promotion.enum import PromotionTrigger
+from promotion.engine.evaluation import PromotionEngine
+from promotion.enum import BenefitType, PromotionTrigger
 from promotion.factories.promotion import PromotionCodeFactory
-from promotion.models import OfferPeriod, Promotion
+from promotion.models import CartPromotionCode, OfferPeriod, Promotion
+from promotion.product_offers import MAX_PRODUCT_OFFERS
 from tests.utils.offer_shop import Shop
+from vat.models import Vat
 
 pytestmark = pytest.mark.django_db
 
@@ -285,6 +289,7 @@ def _(shop):
 @case("beside-an-automatic-one-alone")
 def _(shop):
     shop.percent(10)
+    shop.passes(minutes=1)
     code = shop.code(20)
     shop.days(10)
     return code.promotion
@@ -293,6 +298,7 @@ def _(shop):
 @case("beside-an-automatic-one-together")
 def _(shop):
     shop.percent(10, stackable=True)
+    shop.passes(minutes=1)
     code = shop.code(20, stackable=True)
     shop.days(10)
     return code.promotion
@@ -378,6 +384,195 @@ def _(shop):
     return code.promotion
 
 
+def _no_worker_comes():
+    """The changes are noted, and no run records them."""
+    return patch.object(offer_sync, "_mark")
+
+
+@case("the-better-code-beside-it")
+def _(shop):
+    shop.code(10)
+    shop.days(5)
+    better = shop.code(20)
+    shop.days(5)
+    return better.promotion
+
+
+@case("begun-before-the-run")
+def _(shop):
+    with _no_worker_comes():
+        code = shop.code(20)
+    shop.passes(minutes=1)
+    return code.promotion
+
+
+@case("another-code-before-the-run")
+def _(shop):
+    with _no_worker_comes():
+        first = shop.code(20).promotion
+        shop.passes(minutes=1)
+        _saves(first, is_active=False)
+        shop.passes(minutes=1)
+        code = shop.code(10)
+    shop.passes(minutes=1)
+    return code.promotion
+
+
+@case("rate-rises-before-the-run")
+def _(shop):
+    code = shop.code(20)
+    shop.days(5)
+    Vat.objects.filter(value=Decimal(30)).delete()
+    with patch("product.tasks.sync_price_records.apply_async"):
+        shop.vat.value = Decimal(30)
+        shop.vat.save()
+    shop.passes(minutes=1)
+    return code.promotion
+
+
+@case("found-by-another-change")
+def _(shop):
+    other = shop.code(5, min_quantity=2).promotion
+    _cheaper_for_a_day_30_days_ago(shop)
+    with _the_process_dies_after_the_commit():
+        code = shop.code(20)
+    shop.passes(days=4)
+    _saves(other, priority=7)
+    return code.promotion
+
+
+@case("resumed-and-lost")
+def _(shop):
+    promotion = shop.code(20).promotion
+    shop.days(5)
+    _saves(promotion, is_active=False)
+    shop.passes(minutes=1)
+    with _the_process_dies_after_the_commit():
+        _saves(promotion, is_active=True)
+    shop.passes(minutes=1)
+    return promotion
+
+
+@case("earned-after-a-rise")
+def _(shop):
+    code = shop.code(20, min_subtotal=Money(13, "EUR"))
+    shop.save(price=Decimal("9.00"))
+    shop.days(5)
+    shop.save(price=Decimal("11.00"))
+    shop.days(5)
+    return code.promotion
+
+
+@case("not-on-a-markdown")
+def _(shop):
+    shop.save(discount_percent=Decimal(10))
+    code = shop.code(20, exclude_discounted_products=True)
+    shop.days(5)
+    shop.save(discount_percent=Decimal(0))
+    shop.days(5)
+    return code.promotion
+
+
+@case("dearer-beside-a-free-one")
+def _(shop):
+    code = shop.code(20)
+    shop.days(2)
+    shop.code(100)
+    shop.days(3)
+    shop.save(price=Decimal("11.00"))
+    shop.days(5)
+    return code.promotion
+
+
+def _begun_while_sold_out(shop: Shop, *, days_before: int) -> Promotion:
+    shop.save(stock=0)
+    shop.days(days_before)
+    code = shop.code(20)
+    shop.days(2)
+    shop.save(stock=5)
+    shop.days(3)
+    return code.promotion
+
+
+@case("begun-while-sold-out-for-long")
+def _(shop):
+    return _begun_while_sold_out(shop, days_before=29)
+
+
+@case("begun-while-sold-out")
+def _(shop):
+    return _begun_while_sold_out(shop, days_before=8)
+
+
+@case("tied-with-an-automatic-one")
+def _(shop):
+    shop.percent(20, priority=5)
+    code = shop.code(20, priority=1)
+    shop.days(10)
+    return code.promotion
+
+
+def _off_the_order(shop: Shop, value: int, **fields: Any) -> Promotion:
+    return shop.runs(
+        benefit_type=BenefitType.FIXED_AMOUNT,
+        benefit_value=Decimal(value),
+        **fields,
+    )
+
+
+@case("beside-an-amount-off-the-order")
+def _(shop):
+    _off_the_order(shop, 2, stackable=True)
+    code = shop.code(20, stackable=True)
+    shop.days(10)
+    return code.promotion
+
+
+@case("amount-off-the-order")
+def _(shop):
+    amount = _off_the_order(shop, 5)
+    shop.days(10)
+    return amount
+
+
+@case("free-shipping")
+def _(shop):
+    return shop.runs(
+        benefit_type=BenefitType.FREE_SHIPPING, benefit_value=Decimal(0)
+    )
+
+
+@case("amount-beaten-by-the-page")
+def _(shop):
+    shop.percent(20)
+    amount = shop.amount(1)
+    shop.days(10)
+    return amount
+
+
+@case("sold-out-from-two-pieces")
+def _(shop):
+    code = shop.code(20, min_quantity=2)
+    shop.save(stock=0)
+    return code.promotion
+
+
+@case("moved-to-another-category")
+def _(shop):
+    code = shop.code(20)
+    shop.days(5)
+    shop.save(category=ProductCategoryFactory())
+    shop.days(5)
+    return code.promotion
+
+
+@case("once-per-customer")
+def _(shop):
+    code = shop.code(20, usage_limit_per_customer=1)
+    shop.days(10)
+    return code.promotion
+
+
 @case("sold-out")
 def _(shop):
     code = shop.code(20)
@@ -441,14 +636,14 @@ def shop():
         yield shop
 
 
-def _table() -> dict[str, tuple[str, str, str]]:
+def _table() -> dict[str, tuple[str, ...]]:
     page = (settings.BASE_DIR / "docs" / "offered-prices.md").read_text()
     header = "| Case | What happens |"
     table = page.partition(header)[2].partition("\n\n")[0]
     return {
-        name: (price, earlier, percent)
-        for name, price, earlier, percent in re.findall(
-            r"^\| `([^`]+)` \|[^|]+\| ([^|]+) \| ([^|]+) \| ([^|]+) \|$",
+        name: tuple(answer)
+        for name, *answer in re.findall(
+            r"^\| `([^`]+)` \|[^|]+\| `([^`]+)` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$",
             table,
             re.MULTILINE,
         )
@@ -468,7 +663,7 @@ def _answer(shop: Shop) -> list[dict[str, Any]]:
     return response.json()
 
 
-def _row(shop: Shop, promotion: Promotion) -> tuple[str, str, str]:
+def _row(shop: Shop, promotion: Promotion) -> tuple[str, ...]:
     [row] = [row for row in _answer(shop) if row["id"] == promotion.pk]
 
     def amount(value: Any) -> str:
@@ -476,6 +671,7 @@ def _row(shop: Shop, promotion: Promotion) -> tuple[str, str, str]:
 
     percent = row["announcedDiscountPercent"]
     return (
+        row["standing"],
         amount(row["price"]),
         amount(row["priorPrice"]),
         "none" if percent is None else str(percent),
@@ -499,18 +695,9 @@ def test_the_price_is_the_lowest_one_recorded(shop):
     promotion = shop.code(20).promotion
     shop.days(10)
 
-    price, _earlier, _percent = _row(shop, promotion)
+    _standing, price, _earlier, _percent = _row(shop, promotion)
 
     assert price == str(shop.product.offer_spells.get().price.amount)
-
-
-def test_an_offer_the_records_do_not_have_yet_announces_nothing(shop):
-    """Nothing says since when it runs, and its own price is before it."""
-    promotion = shop.code(20).promotion
-    shop.days(10)
-    OfferPeriod.objects.all().delete()
-
-    assert _row(shop, promotion) == ("9.92", "none", "none")
 
 
 def test_an_offer_no_record_has_announces_nothing(shop):
@@ -520,7 +707,12 @@ def test_an_offer_no_record_has_announces_nothing(shop):
     OfferPeriod.objects.all().delete()
     ProductOfferSpell.objects.all().delete()
 
-    assert _row(shop, promotion) == ("9.92", "none", "none")
+    assert _row(shop, promotion) == (
+        "PRICE",
+        "9.92",
+        "none",
+        "none",
+    )
 
 
 def test_the_price_per_unit_stands_beside_both_prices(shop):
@@ -554,6 +746,57 @@ def test_an_offer_that_is_no_price_has_none_per_unit(shop):
     [row] = _answer(shop)
 
     assert (row["price"], row["pricePerUnit"]) == (None, None)
+
+
+def test_the_checkout_gives_what_the_rows_say(shop):
+    """Each code on a cart of one piece: what it pays, or that it is refused."""
+    shop.percent(10, stackable=True)
+    _off_the_order(shop, 2, stackable=True)
+    codes = {
+        code.promotion_id: code
+        for code in (
+            shop.code(20, stackable=True),
+            shop.code(5),
+            shop.code(50, max_discount_amount=Money(3, "EUR")),
+            shop.code(40),
+        )
+    }
+    shop.days(1)
+
+    for row in _answer(shop):
+        if row["id"] not in codes:
+            continue
+        cart = CartFactory(user=None)
+        cart.items.all().delete()
+        CartItemFactory(cart=cart, product=shop.product, quantity=1)
+        CartPromotionCode.objects.filter(cart=cart).delete()
+        CartPromotionCode.objects.create(cart=cart, code=codes[row["id"]])
+        result = PromotionEngine.evaluate(cart)
+        refused = [code for code, _reason in result.rejected]
+        pays = shop.product.final_price.amount - result.discount_total.amount
+
+        assert (row["standing"] == "OUTDONE") == bool(refused), row
+        if not refused:
+            assert Decimal(str(row["price"])) == pays
+
+
+def test_only_the_rows_there_are_are_priced(shop):
+    for value in range(1, MAX_PRODUCT_OFFERS + 4):
+        shop.code(value)
+    shop.days(1)
+
+    with patch.object(
+        PromotionEngine,
+        "single_unit_carts",
+        side_effect=PromotionEngine.single_unit_carts,
+    ) as carts:
+        rows = _answer(shop)
+
+    assert len(rows) == MAX_PRODUCT_OFFERS
+    [call] = carts.call_args_list
+    assert [promotion.pk for promotion, _code in call.args[0]] == [
+        row["id"] for row in rows
+    ]
 
 
 def test_more_offers_cost_no_more_queries(shop):

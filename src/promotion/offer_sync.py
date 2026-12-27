@@ -141,7 +141,7 @@ def note_offers() -> None:
             return
         schemas.discard(schema_name)
         with schema_context(schema_name):
-            record_offer_periods(as_it_changes=True)
+            record_offer_periods()
 
     transaction.on_commit(note, robust=True)
 
@@ -149,7 +149,7 @@ def note_offers() -> None:
 def _note_missed_offers() -> None:
     """Note what no change did, before a run. The run records it from now on,
     but what everybody was offered before is lost, so it is said."""
-    if missed := record_offer_periods(as_it_changes=False):
+    if missed := record_offer_periods():
         logger.warning(
             "Offers: a change of promotions %s was not noted when it was "
             "made; their prices are recorded from now on",
@@ -389,7 +389,6 @@ def record_prices(product_ids: Sequence[int]) -> int:
 def request_catalogue_run() -> None:
     """Have every product's price recorded again: now, or once the run under
     way ends, which may have passed products already."""
-    _note_missed_offers()
     _add_marks({_PENDING_CATALOGUE_KEY: [_catalogue_mark()]})
     start_catalogue_run()
 
@@ -405,7 +404,15 @@ def start_catalogue_run() -> bool:
         # Only the holder claims, so what is in flight is a killed run's.
         marks = _claim(_PENDING_CATALOGUE_KEY)
         if marks:
-            note_run_started()
+            # Compared before the moment that says so.
+            compared_at = timezone.now()
+            try:
+                _note_missed_offers()
+            except Exception:
+                # The marks stay claimed: the next sweep starts it again.
+                lease.release()
+                raise
+            note_run_started(compared_at)
             _queue_slice(token, sorted(marks), after=0)
             return True
         lease.release()

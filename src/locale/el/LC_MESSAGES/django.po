@@ -1514,6 +1514,9 @@ msgstr "Μια προεπισκόπηση μπορεί να περιέχει τ�
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "Τιμή %(price)s χωρίς ΦΠΑ σημαίνει %(expected)s για τον πελάτη με ΦΠΑ %(vat)s%% και την έκπτωση %(discount)s%% του προϊόντος, όχι %(final)s."
 
+msgid "A price of one piece"
+msgstr "Τιμή ενός τεμαχίου"
+
 msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 msgstr "Μια εξαγωγή προϊόντων του WooCommerce ανεβαίνει όπως είναι. Μετά σας ρωτάμε όσα δεν λέει, όπως αν οι τιμές της είναι με ΦΠΑ."
 
@@ -2814,6 +2817,9 @@ msgstr "Άλλη εταιρεία courier"
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Μια άλλη εισαγωγή ελέγχεται ή εφαρμόζεται. Δοκιμάστε ξανά όταν τελειώσει."
 
+msgid "Another offer gives one piece as much or more"
+msgstr "Μια άλλη προσφορά δίνει το ίδιο ή περισσότερο σε ένα τεμάχιο"
+
 #, python-format
 msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 msgstr "Ένα άλλο προϊόν έχει τον κωδικό %(code)s. Αν ένα υπολογιστικό φύλλο αφαίρεσε τα μηδενικά του, η γραμμή αφορά εκείνο."
@@ -3419,6 +3425,9 @@ msgstr "Πριν μπορέσει να σταλεί η καμπάνια"
 
 msgid "Before, by number"
 msgstr "Πριν, με τους αριθμούς"
+
+msgid "Began after"
+msgstr "Ξεκίνησε μετά από"
 
 msgid "Benefit"
 msgstr "Όφελος"
@@ -10681,6 +10690,9 @@ msgstr "Εκδίδει τώρα τη σημερινή λίστα παραλαβ�
 msgid "Issuing receipts through myDATA"
 msgstr "Έκδοση αποδείξεων μέσω myDATA"
 
+msgid "It asks for more than one piece, or is no price"
+msgstr "Ζητά περισσότερα από ένα τεμάχιο ή δεν είναι τιμή"
+
 msgid "It cannot be canceled any more. If you send another parcel in its place, write that parcel's courier and number."
 msgstr "Δεν ακυρώνεται πια. Αν στείλετε άλλο δέμα στη θέση του, γράψτε τη μεταφορική και τον αριθμό εκείνου του δέματος."
 
@@ -10837,9 +10849,6 @@ msgstr "Η γραμμή της δεν μπόρεσε να εφαρμοστεί."
 
 msgid "Its site does not answer, or wants fewer requests. Try the missing pictures again later."
 msgstr "Ο ιστότοπός της δεν απαντά, ή ζητά λιγότερα αιτήματα. Δοκιμάστε ξανά αργότερα τις εικόνες που λείπουν."
-
-msgid "Its start was seen"
-msgstr "Η έναρξή της καταγράφηκε τη στιγμή που έγινε"
 
 msgid "Its subcategories count too. Do not choose a category that reveals somebody's health, sex life or sexual orientation, religion or beliefs, political opinions, racial or ethnic origin, trade union membership, or genetic or biometric data: that needs their explicit consent."
 msgstr "Μετρούν και οι υποκατηγορίες της. Μην επιλέξετε κατηγορία που φανερώνει την υγεία κάποιου, τη σεξουαλική ζωή ή τον γενετήσιο προσανατολισμό του, τη θρησκεία ή τις πεποιθήσεις του, τα πολιτικά του φρονήματα, τη φυλετική ή εθνοτική καταγωγή του, τη συμμετοχή του σε συνδικάτο ή γενετικά και βιομετρικά του δεδομένα: χρειάζεται η ρητή συγκατάθεσή του."
@@ -21174,6 +21183,9 @@ msgstr "Η τελευταία ημέρα υπαναχώρησης από μια 
 msgid "The last digit of this GTIN does not match the others."
 msgstr "Το τελευταίο ψηφίο αυτού του GTIN δεν ταιριάζει με τα υπόλοιπα."
 
+msgid "The last moment it is known that nobody was offered this price. Empty when nothing says: no earlier price stands beside it then."
+msgstr "Η τελευταία στιγμή που είναι γνωστό ότι αυτή η τιμή δεν προσφερόταν σε κανέναν. Κενό όταν δεν προκύπτει από πουθενά: τότε δεν εμφανίζεται δίπλα της προηγούμενη τιμή."
+
 #, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
 msgstr "Το τελευταίο αίτημα voucher για την παραγγελία #%(order)s μπορεί να έφτασε στην ACS χωρίς απάντηση, και δεν ζητείται άλλο: η παραγγελία έχει αριθμό παρακολούθησης ή έχει περάσει το στάδιο της αποστολής. Αν το δέμα της έφυγε με voucher που έχει η ACS, χρησιμοποιήστε την ενέργεια «Υιοθέτηση voucher ACS» στην αποστολή. Αν όχι, διαγράψτε το voucher στην ACS και χρησιμοποιήστε την ενέργεια «Δεν χρειάζεται voucher: κλείσιμο»."
@@ -21278,8 +21290,8 @@ msgstr "Το μέγιστο διάστημα που μια απλήρωτη onli
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "Ο μικρότερος αριθμός είναι το πρώτο μέρος. Ένα άρθρο που μπαίνει σε σειρά πηγαίνει τελευταίο. Η σειρά αλλάζει σύροντας τα άρθρα στη σελίδα της σειράς."
 
-msgid "The lowest price everybody could pay in the 30 days on sale before this offer began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
-msgstr "Η χαμηλότερη τιμή που μπορούσαν να πληρώσουν όλοι στις 30 ημέρες πώλησης πριν ξεκινήσει η προσφορά (Οδηγία 98/6/ΕΚ, άρθρο 6α), για να εμφανιστεί διαγραμμένη δίπλα στο ``price``. Null όταν δεν επιτρέπεται να ανακοινωθεί μείωση: η γραμμή δεν λέει τότε ούτε ποσοστό ούτε ποσό έκπτωσης."
+msgid "The lowest price everybody could pay in the 30 days on sale before the reduction began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+msgstr "Η χαμηλότερη τιμή που μπορούσαν να πληρώσουν όλοι στις 30 ημέρες πώλησης πριν ξεκινήσει η μείωση (Οδηγία 98/6/ΕΚ, άρθρο 6α), για να εμφανιστεί διαγραμμένη δίπλα στο ``price``. Null όταν δεν επιτρέπεται να ανακοινωθεί μείωση: η γραμμή δεν λέει τότε ούτε ποσοστό ούτε ποσό έκπτωσης."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "Το χαμηλότερο υποσύνολο προϊόντων, μετά τις εκπτώσεις, από το οποίο μια μεταφορική που μπορεί να πάρει αυτό το προϊόν το αποστέλλει δωρεάν. Null όταν καμία δεν το κάνει ποτέ."
@@ -21814,6 +21826,9 @@ msgstr "Η τιμή χωρίς ΦΠΑ κρατιέται με δύο δεκαδ�
 
 msgid "The prices in the file"
 msgstr "Οι τιμές στο αρχείο"
+
+msgid "The product cannot be bought now"
+msgstr "Το προϊόν δεν μπορεί να αγοραστεί τώρα"
 
 #, python-format
 msgid "The product has %(now)s here, and keeps it."
@@ -24931,8 +24946,8 @@ msgstr "Τι Σημαίνει Αυτό"
 msgid "What You'll Receive"
 msgstr "Τι θα λαμβάνετε"
 
-msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null when the offer is not a price of one piece: it has a condition the piece does not meet, another offer is worth more, or the product cannot be bought now. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
-msgstr "Τι πληρώνει ένας καταναλωτής για ένα τεμάχιο μόνο του στο καλάθι με αυτή την προσφορά, με ΦΠΑ. Null όταν η προσφορά δεν είναι τιμή ενός τεμαχίου: έχει όρο που δεν καλύπτει το τεμάχιο, μια άλλη προσφορά αξίζει περισσότερο ή το προϊόν δεν μπορεί να αγοραστεί τώρα. Μια εφαρμογή που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα τρία πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους."
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null unless ``standing`` is PRICE. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+msgstr "Τι πληρώνει ένας καταναλωτής για ένα τεμάχιο μόνο του στο καλάθι με αυτή την προσφορά, με ΦΠΑ. Null εκτός αν το ``standing`` είναι PRICE. Μια εφαρμογή που δείχνει στον πελάτη τιμή χονδρικής παραλείπει αυτή την τιμή και τα τρία πεδία που τη συνοδεύουν: η απάντηση είναι ίδια για όλους."
 
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "Τι πλήρωνε ο πελάτης όταν το προϊόν βγήκε από την πώληση, μαζί με τις προσφορές. Κενό όσο πωλείται."
@@ -25059,6 +25074,9 @@ msgstr "Το μέρος του συνόλου που εξοφλούν οι δω�
 
 msgid "What the import would also create or rename"
 msgstr "Τι άλλο θα δημιουργούσε ή θα μετονόμαζε η εισαγωγή"
+
+msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
+msgstr "Τι είναι η προσφορά για ένα τεμάχιο αυτού του προϊόντος μόνο του στο καλάθι, και επομένως τι μπορεί να πει μια εφαρμογή για αυτήν. PRICE: το καλάθι την παίρνει και το ``price`` λέει πόσο κοστίζει το τεμάχιο. OUTDONE: μια άλλη προσφορά δίνει στο καλάθι το ίδιο ή περισσότερο και η ολοκλήρωση αγοράς απορρίπτει αυτή. UNAVAILABLE: το προϊόν δεν μπορεί να αγοραστεί τώρα. TERMS: ζητά περισσότερα από ένα τεμάχιο ή δεν είναι τιμή προϊόντος. Μόνο με TERMS μπορεί μια εφαρμογή να πει το ποσοστό, το ποσό ή το όνομα της ίδιας της προσφοράς, που μπορεί να δηλώνει μείωση."
 
 msgid "What the owner can still withdraw from an order"
 msgstr "Από τι μπορεί ακόμη να υπαναχωρήσει ο κάτοχος μιας παραγγελίας"

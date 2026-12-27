@@ -51,12 +51,6 @@ from tenant.permissions import IsPromotionsEnabled, IsPromotionsRuntimeEnabled
 # offer list would be worse than one that shows all of them.
 MAX_OFFERS = 60
 
-# The product panel is a sidebar, not a listing: past a handful of rows
-# it stops helping the purchase decision and starts burying the add-to-
-# cart button. ``ProductPromotionService`` sorts most-specific-first, so
-# the rows that survive the slice are the ones about THIS product.
-MAX_PRODUCT_OFFERS = 8
-
 
 def _language_context(request) -> dict[str, str | None]:
     """The language the caller named, for the serializers to read.
@@ -171,16 +165,14 @@ class ProductPromotionListView(APIView):
         product = get_object_or_404(
             Product.objects.filter(active=True), pk=product_id
         )
-        offers = ProductPromotionService.for_product(product)[
-            :MAX_PRODUCT_OFFERS
-        ]
-        # The relation and the price are properties of the (promotion,
+        offers = ProductPromotionService.for_product(product)
+        # The relation and what one piece costs are properties of the (promotion,
         # product) pair, not of the row, so they ride on the instance for
         # the serializer to read — the same trick the engine uses for
         # expanded category ids.
         for offer in offers:
             offer.promotion._product_relation = offer.relation
-            offer.promotion._offer_price = offer.price
+            offer.promotion._offer_of_one_piece = offer.piece
         serializer = ProductPromotionSerializer(
             [offer.promotion for offer in offers],
             many=True,

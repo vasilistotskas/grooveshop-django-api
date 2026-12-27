@@ -38,17 +38,15 @@ def test_the_store_switch_reprices_its_store(bind_tenant_and_schema):
 
 
 @pytest.fixture
-def noted(monkeypatch) -> list[tuple[str, bool]]:
-    """The stores whose offers were noted, and whether as they changed."""
-    notes: list[tuple[str, bool]] = []
+def noted(monkeypatch) -> list[str]:
+    """The stores whose offers were noted."""
+    schemas: list[str] = []
     monkeypatch.setattr(
         offer_sync,
         "record_offer_periods",
-        lambda *, as_it_changes: (
-            notes.append((connection.schema_name, as_it_changes)) or set()
-        ),
+        lambda: schemas.append(connection.schema_name) or set(),
     )
-    return notes
+    return schemas
 
 
 def test_the_store_switch_notes_the_moment(bind_tenant_and_schema, noted):
@@ -60,7 +58,7 @@ def test_the_store_switch_notes_the_moment(bind_tenant_and_schema, noted):
         switch_store_settings(PROMOTIONS_ENABLED=True)
         switch_store_settings(LOYALTY_ENABLED=True)
 
-    assert noted == [("shop_one", True)]
+    assert noted == ["shop_one"]
 
 
 def test_the_plan_flag_notes_the_moment_in_its_store(noted):
@@ -72,7 +70,7 @@ def test_the_plan_flag_notes_the_moment_in_its_store(noted):
         tenant.name = "Renamed"
         tenant.save()
 
-    assert noted == [("shop_two", True)]
+    assert noted == ["shop_two"]
 
 
 def test_another_store_setting_reprices_nothing(bind_tenant_and_schema):

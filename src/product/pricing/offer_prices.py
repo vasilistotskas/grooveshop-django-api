@@ -1,39 +1,26 @@
-"""What one piece of a product costs with each offer its page announces, and
-the earlier price that may stand beside it.
+"""What each offer listed on a product's page is for one piece of it: the price
+the checkout charges with it, and the earlier price that may stand beside that.
 
 An offer that asks for nothing more is a price reduction like the one of the
-page (``docs/offered-prices.md``), so its row says the price, and measures
-the reduction from the lowest price everybody could pay before it began.
-
-Worked out on read, for one product: when an offer began
-(``promotion.offer_periods``) and what everybody could pay before
-(``ProductPriceSpell``, ``ProductOfferSpell``) are records that are never
-changed while the offer runs, so the answer stays what it was and nothing is
-stored for each product and offer.
+page (``docs/offered-prices.md``, "The offer's row on the product's page"). A
+reduction is announced only for the lowest price everybody can pay now, as the
+two price records prove it (``product.pricing.service.lowest_offer_now``).
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
-from datetime import datetime
 from decimal import Decimal
 
-from django.apps import apps
-from django.conf import settings
-from django.db.models import Max, Min
-from django.utils import timezone
-from djmoney.money import Money
-
 from product.models.product import Product
-from product.pricing.evaluation import (
-    announced_discount_percent,
-    prior_price_of_offer,
-)
+from product.pricing.evaluation import announced_discount_percent
 from product.pricing.per_unit import PricePerUnit
-from product.pricing.service import load_histories
+from product.pricing.service import lowest_offer_now
 from promotion.engine.evaluation import PromotionEngine
-from promotion.offer_periods import offered_since
-from promotion.offers import load_price_promotions
+from promotion.enum import ProductOfferStanding, PromotionTrigger
+from promotion.models import Promotion
+from promotion.offers import PricePromotions
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,8 +28,7 @@ class OfferPrice:
     """One piece in a cart of its own, with the offer."""
 
     price: Decimal
-    #: ``None`` when no reduction may be announced beside it, or nobody saw
-    #: the offer begin.
+    #: ``None`` when no reduction may be announced beside it.
     prior_price: Decimal | None
     #: Both for one kilogram, litre and so on, where the pack says what it
     #: holds.
@@ -53,82 +39,78 @@ class OfferPrice:
         return announced_discount_percent(self.prior_price, self.price)
 
 
-def prices_with_offers(product: Product) -> dict[int, OfferPrice]:
-    """By promotion, for those that are a price of *product*: they ask for
-    nothing more, and the cart of one piece gets them. A product nobody can
-    buy has none."""
-    if not product.is_offered:
-        return {}
-    promotions = load_price_promotions()
-    reduced = {
-        promotion.pk: taken_off
-        for promotion in (*promotions.automatic, *promotions.codes)
-        if (
-            taken_off := PromotionEngine.single_unit_discount_with(
-                promotion,
-                beside=promotions.automatic,
-                product=product,
-                unit_price=product.final_price,
-            )
-        )
-    }
-    if not reduced:
-        return {}
-
-    now = timezone.now()
-    history = load_histories([product])[product.pk]
-    spells = history.prices.spells
-
-    def page_price(moment: datetime) -> Money:
-        shown = next(
-            (spell for spell in reversed(spells) if spell.valid_from <= moment),
-            None,
-        )
-        return (
-            product.final_price
-            if shown is None
-            else Money(shown.price, settings.DEFAULT_CURRENCY)
-        )
-
-    began = offered_since(reduced, product, page_price)
-    in_its_category = _in_its_category_since(product, now)
-    prices: dict[int, OfferPrice] = {}
-    for promotion_id, taken_off in reduced.items():
-        price = product.final_price.amount - taken_off
-        since = began.get(promotion_id)
-        if since is not None and in_its_category is not None:
-            since = max(since, in_its_category)
-        prior_price = (
-            None
-            if since is None
-            else prior_price_of_offer(
-                spells=spells,
-                offers=history.offers.spells,
-                price=price,
-                since=since,
-                now=now,
-            )
-        )
-        prices[promotion_id] = OfferPrice(
-            price, prior_price, product.price_per_unit_at(price, prior_price)
-        )
-    return prices
+@dataclass(frozen=True, slots=True)
+class OfferOfOnePiece:
+    standing: ProductOfferStanding
+    #: With ``PRICE`` alone.
+    price: OfferPrice | None = None
 
 
-def _in_its_category_since(product: Product, now: datetime) -> datetime | None:
-    """When *product* came into the category it has, or ``None`` when no
-    history row has it in another. An offer can cover the category for longer
-    than the product was in it."""
-    rows = apps.get_model("product", "HistoricalProduct").objects.filter(
-        id=product.pk
+def offers_of_one_piece(
+    product: Product, rows: Sequence[Promotion], *, live: Sequence[Promotion]
+) -> dict[int, OfferOfOnePiece]:
+    """By promotion, what each of *rows* is for one piece of *product*.
+
+    *live* are all a shopper may be told of now, *rows* among them, as
+    ``promotion.offers.load_listed_promotions`` reads them: the lowest price
+    and the cart are judged from them all."""
+    unit_price = product.final_price
+    reductions = PromotionEngine.earned_by_one(
+        (promotion for promotion in rows if promotion.offers_price),
+        product,
+        unit_price,
     )
-    left = rows.exclude(category_id=product.category_id).aggregate(
-        at=Max("history_date")
-    )["at"]
-    if left is None:
-        return None
-    came = rows.filter(
-        category_id=product.category_id, history_date__gte=left
-    ).aggregate(at=Min("history_date"))["at"]
-    # A category that is deleted empties its products' without a row.
-    return came or now
+    found = {
+        promotion.pk: OfferOfOnePiece(ProductOfferStanding.TERMS)
+        for promotion in rows
+    }
+    if not product.is_offered:
+        return found | {
+            promotion.pk: OfferOfOnePiece(ProductOfferStanding.UNAVAILABLE)
+            for promotion in reductions
+        }
+    if not reductions:
+        return found
+    taken_off = PromotionEngine.single_unit_carts(
+        [
+            (
+                promotion,
+                promotion.publishable_codes[0]
+                if promotion.trigger == PromotionTrigger.CODE
+                else None,
+            )
+            for promotion in reductions
+        ],
+        automatic=[
+            promotion
+            for promotion in live
+            if promotion.trigger == PromotionTrigger.AUTOMATIC
+        ],
+        product=product,
+        unit_price=unit_price,
+    )
+    lowest = lowest_offer_now(
+        product,
+        PricePromotions.of(
+            promotion for promotion in live if promotion.offers_price
+        ),
+    )
+    for promotion in reductions:
+        if promotion.pk not in taken_off:
+            found[promotion.pk] = OfferOfOnePiece(ProductOfferStanding.OUTDONE)
+            continue
+        price = unit_price.amount - taken_off[promotion.pk]
+        prior_price = (
+            lowest.prior_price
+            if lowest is not None and lowest.price == price
+            else None
+        )
+        found[promotion.pk] = OfferOfOnePiece(
+            ProductOfferStanding.PRICE,
+            OfferPrice(
+                price,
+                prior_price,
+                product.price_per_unit_at(price, prior_price),
+            ),
+        )
+    return found

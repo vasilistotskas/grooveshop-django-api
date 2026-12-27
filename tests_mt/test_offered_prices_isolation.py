@@ -261,7 +261,7 @@ def test_a_store_made_after_the_release_keeps_the_rows_it_has(two_stores):
     first, _second = two_stores
     _as_offered_for_days(first, 10)
     with tenant_context(first):
-        record_offer_periods(as_it_changes=True)
+        record_offer_periods()
     noted = _since(first)
     with transaction.atomic():
         with schema_context("public"):

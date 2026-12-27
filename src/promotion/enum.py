@@ -83,6 +83,16 @@ class CouponRejectionReason(models.TextChoices):
     )
 
 
+class ProductOfferStanding(models.TextChoices):
+    """What an offer is for one piece of the product whose page lists it, and
+    so what its row may say (``docs/offered-prices.md``)."""
+
+    PRICE = "PRICE", _("A price of one piece")
+    OUTDONE = "OUTDONE", _("Another offer gives one piece as much or more")
+    UNAVAILABLE = "UNAVAILABLE", _("The product cannot be bought now")
+    TERMS = "TERMS", _("It asks for more than one piece, or is no price")
+
+
 class ProductPromotionRelation(models.TextChoices):
     """Why a promotion is shown on a given product's page.
 

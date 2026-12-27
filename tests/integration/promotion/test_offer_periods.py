@@ -32,6 +32,7 @@ from promotion.models import OfferPeriod, Promotion
 from promotion.offer_periods import (
     forget_unread_periods,
     record_offer_periods,
+    run_started_at,
 )
 from promotion.tasks import reindex_offer_products_task
 from vat.models import Vat
@@ -401,7 +402,7 @@ class TestARecordedMomentIsNotWorkedOutAgain:
             shop.percent(10)
         sync_product_prices([shop.pk])
         shop.now += timedelta(milliseconds=5)
-        record_offer_periods(as_it_changes=True)
+        record_offer_periods()
         shop.passes(seconds=15)
 
         shop.run()
@@ -506,7 +507,7 @@ class TestARecordedMomentIsNotWorkedOutAgain:
             promotion = shop.percent(10)
         sync_product_prices([shop.pk])
         shop.passes(milliseconds=5)
-        record_offer_periods(as_it_changes=True)
+        record_offer_periods()
         ended = shop.passes(seconds=5)
         promotion.is_active = False
         promotion.save()
@@ -694,7 +695,8 @@ class TestWhenItIsNoted:
 
 class TestHowLongItIsKept:
     def test_what_nothing_reads_goes_as_a_run_ends(self, shop):
-        """Two ended: one before the last run that ended, one after it."""
+        """Three ended: one after the last run that ended, two before it, of
+        which one was of a promotion that goes on."""
         read, unread, offered = (shop.code(value) for value in (5, 10, 15))
         _withdraws(unread)
         shop.passes(minutes=1)
@@ -712,7 +714,6 @@ class TestHowLongItIsKept:
         ) == {
             (read.pk, shop.now),
             (offered.pk, None),
-            (offered.pk, OPENED + timedelta(days=60, minutes=1)),
         }
 
         shop.passes(days=1)
@@ -729,6 +730,51 @@ class TestHowLongItIsKept:
         forget_unread_periods()
 
         assert OfferPeriod.objects.count() == 1
+
+
+class TestSinceWhen:
+    """A period began after the last run that found no such offer."""
+
+    def _began_after(self, promotion: Promotion) -> datetime | None:
+        return OfferPeriod.objects.get(
+            promotion_id=promotion.pk, valid_to=None
+        ).began_after
+
+    def test_a_run_compared_all_that_is_offered(self, shop):
+        ran = shop.now
+        shop.passes(hours=5)
+
+        assert self._began_after(shop.code(20)) == ran
+
+    def test_one_a_run_found_began_after_the_run_before(self, shop):
+        ran = shop.now
+        shop.passes(hours=5)
+        with patch.object(offer_sync, "record_offer_periods"):
+            promotion = shop.code(20)
+        shop.passes(days=1)
+
+        shop.nightly()
+
+        assert self._began_after(promotion) == ran
+
+    def test_in_a_store_no_run_has_begun_in_nothing_says(self, clock, db):
+        assert self._began_after(clock.code(20)) is None
+
+    def test_a_run_that_cannot_compare_does_not_begin(self, shop):
+        ran = shop.now
+        shop.passes(days=1)
+        with (
+            patch.object(
+                offer_sync, "record_offer_periods", side_effect=ValueError
+            ),
+            pytest.raises(ValueError),
+        ):
+            offer_sync.request_catalogue_run()
+        assert run_started_at() == ran
+
+        offer_sync.start_catalogue_run()
+
+        assert run_started_at() == shop.now
 
 
 @pytest.mark.usefixtures("all_kept")
@@ -799,7 +845,7 @@ class TestWhatIsKept:
         shop.nightly()
 
         assert self._periods()[0][2] == found
-        record_offer_periods(as_it_changes=True)
+        record_offer_periods()
         assert len(self._periods()) == 1
 
 
@@ -832,9 +878,9 @@ class TestAChangeWhileItIsRead:
 
         number = promotion.pk
         with connection.execute_wrapper(commits_meanwhile):
-            record_offer_periods(as_it_changes=True)
+            record_offer_periods()
         noted = shop.passes(milliseconds=5)
-        record_offer_periods(as_it_changes=True)
+        record_offer_periods()
 
         rows = OfferPeriod.objects.filter(promotion_id=number)
         assert [

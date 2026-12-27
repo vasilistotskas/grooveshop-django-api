@@ -75,6 +75,9 @@ class OfferSpell:
     price: Decimal
     valid_from: datetime
     valid_to: datetime | None
+    #: The last moment it is known that nobody was offered it: it began then
+    #: or later, by ``valid_from`` at the latest. ``None`` when nothing says.
+    began_after: datetime | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -199,93 +202,128 @@ def _lowest_rose(
     without a rise.
     """
     lowest: Decimal | None = None
-    for _moment, price in _lowest_prices(spells, offers, since, now):
-        if price is None:
+    for _moment, page, offer in _on_sale_at(spells, offers, since, now):
+        if page is None:
             continue
+        price = page.price if offer is None else min(page.price, offer.price)
         if lowest is not None and price > lowest:
             return True
         lowest = price
     return False
 
 
-def _lowest_prices(
+def _on_sale_at(
     spells: Sequence[PriceSpell],
     offers: Sequence[OfferSpell],
     since: datetime,
     now: datetime,
-) -> Iterator[tuple[datetime, Decimal | None]]:
-    """The lowest price everybody could buy at, on the page or with an offer
-    beside it, at *since* and at each moment after it, up to *now*, that one
-    of them began or ended: ``None`` while the product was not on sale."""
+) -> Iterator[tuple[datetime, PriceSpell | None, OfferSpell | None]]:
+    """The price of the page, and the lower one offered beside it, at *since*
+    and at each moment after it, up to *now*, that one of them began or ended.
+    No page while the product was off sale. One pass over both records."""
     edges = {since} | {
         edge
         for period in (*spells, *offers)
         for edge in (period.valid_from, period.valid_to)
         if edge is not None and since < edge <= now
     }
+    page, offer = _Running(spells), _Running(offers)
     for moment in sorted(edges):
-        prices = [
-            period.price
-            for period in (*(s for s in spells if s.on_sale), *offers)
-            if period.valid_from <= moment
-            and (period.valid_to is None or period.valid_to > moment)
-        ]
-        yield moment, min(prices, default=None)
+        shown = page.at(moment)
+        yield (
+            moment,
+            shown if shown is not None and shown.on_sale else None,
+            offer.at(moment),
+        )
 
 
-def prior_price_of_offer(
+class _Running[Period: (PriceSpell, OfferSpell)]:
+    """Which of *periods*, chronological, runs at moments asked in order."""
+
+    def __init__(self, periods: Sequence[Period]) -> None:
+        self._periods = periods
+        self._next = 0
+
+    def at(self, moment: datetime) -> Period | None:
+        while (
+            self._next < len(self._periods)
+            and self._periods[self._next].valid_from <= moment
+        ):
+            self._next += 1
+        if self._next == 0:
+            return None
+        last = self._periods[self._next - 1]
+        ended = last.valid_to is not None and last.valid_to <= moment
+        return None if ended else last
+
+
+def prior_price_with_offer(
     *,
     spells: Sequence[PriceSpell],
     offers: Sequence[OfferSpell],
-    price: Decimal,
-    since: datetime,
     now: datetime,
 ) -> Decimal | None:
-    """The earlier price that may stand beside *price*, what one piece costs
-    with an offer that everybody has had since *since*, or ``None``.
+    """The earlier price that may stand beside the lowest price everybody can
+    pay at *now*, which an offer gives, or ``None``.
 
-    *spells* and *offers* are the product's whole records, the offer's own
-    price among them. The rule is the page's: the lowest price of the 30 days
-    on sale before the reduction began, and a further drop keeps it. What the
-    records do not say is whose price moved, so the reduction begins again,
-    at the latest of
+    The rule is the page's (:func:`evaluate_reduction`), asked of the lowest
+    price: the reduction begins as an offer first makes the piece cheaper than
+    its page while it is on sale. It begins anew at a rise, at a drop more than
+    60 days after its start or across time off sale, and at a return after 30
+    days off sale.
 
-    * *since*;
-    * a rise of the lowest price everybody could buy at;
-    * a drop of it more than 60 days after the start, or across time off
-      sale;
-    * a return after 30 days off sale or more.
-
-    A later start counts the offer's own price before it, so it can only
-    lower the earlier price or withhold it.
+    An offer can have begun before its record did. So the 30 days are counted
+    from the last moment it is known not to have run
+    (``OfferSpell.began_after``), and every price since is one of them: whenever
+    it began, the lowest price before it is among them. With no such moment
+    nothing is announced.
     """
-    start = since
-    seen: Decimal | None = None
+    if not spells:
+        return None
+    start: datetime | None = None
+    began_after: datetime | None = None
+    lowest: Decimal | None = None
     off_sale_since: datetime | None = None
-    for moment, lowest in _lowest_prices(spells, offers, since, now):
-        if lowest is None:
+    for moment, page, offer in _on_sale_at(
+        spells, offers, spells[0].valid_from, now
+    ):
+        if page is None:
             off_sale_since = off_sale_since or moment
             continue
-        returned = (
-            off_sale_since is not None
-            and moment - off_sale_since >= REFERENCE_WINDOW
-        )
-        rose = seen is not None and lowest > seen
-        dropped_anew = (
-            seen is not None
-            and lowest < seen
-            and (
+        if offer is None:
+            start, lowest, off_sale_since = None, page.price, None
+            continue
+        if (
+            start is None
+            or lowest is None
+            or offer.price > lowest
+            or (
                 off_sale_since is not None
-                or moment - start > PROGRESSIVE_REDUCTION_WINDOW
+                and moment - off_sale_since >= REFERENCE_WINDOW
             )
-        )
-        if returned or rose or dropped_anew:
-            start = moment
-        seen, off_sale_since = lowest, None
-    before = _offered_before(spells, offers, start)
-    if before is None or price >= min(before):
+            or (
+                offer.price < lowest
+                and (
+                    off_sale_since is not None
+                    or moment - start > PROGRESSIVE_REDUCTION_WINDOW
+                )
+            )
+        ):
+            start, began_after = moment, offer.began_after
+        lowest, off_sale_since = offer.price, None
+    if start is None or lowest is None or began_after is None:
         return None
-    return min(before)
+    before = _offered_before(spells, offers, began_after)
+    if before is None:
+        return None
+    since_then = (
+        period.price
+        for period in (*(s for s in spells if s.on_sale), *offers)
+        if period.valid_from < start
+        and (period.valid_to is None or period.valid_to > began_after)
+    )
+    reference = min((*before, *since_then))
+    return reference if lowest < reference else None
 
 
 def _as_announced(

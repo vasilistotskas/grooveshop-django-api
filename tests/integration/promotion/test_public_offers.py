@@ -395,7 +395,6 @@ class TestPayload:
 
         for leaked in (
             "usageLimitTotal",
-            "usageLimitPerCustomer",
             "assignedTo",
             "assignedToEmail",
             "priority",
@@ -413,6 +412,13 @@ class TestPayload:
         row = client.get(url).json()[0]
 
         assert Decimal(str(row["minSubtotal"])) == Decimal("80.00")
+
+    def test_says_how_often_a_customer_may_use_it(
+        self, client, url, promotions_on
+    ):
+        _automatic(usage_limit_per_customer=1)
+
+        assert client.get(url).json()[0]["usageLimitPerCustomer"] == 1
 
     def test_free_gift_exposes_the_actual_gift_product(
         self, client, url, promotions_on

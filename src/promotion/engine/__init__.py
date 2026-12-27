@@ -16,7 +16,8 @@ markdown; it discounts the already-marked-down cart line totals.
 One module per seam, each importing only the ones below it:
 
 - ``evaluation``: ``PromotionEngine``, the entry point (``evaluate``,
-  ``evaluate_single_unit``, ``single_unit_discount``) and the
+  ``evaluate_single_unit``, ``single_unit_carts``, ``single_unit_discount``)
+  and the
   classification every caller shares.
 - ``teasers``: near-miss entries and the cart a teaser's advice builds.
 - ``redemptions``: the redemption rows an order records.

@@ -4,7 +4,7 @@ the table arrives has offered what it does.
 A row says since when the terms of an offer run, and it is legal evidence. So
 the first ones begin where the store's own rows prove that it was offered, and
 one that nothing dates begins with the release. It may have begun earlier
-(``OfferPeriod.start_was_seen``). What proves it:
+(``OfferPeriod.began_after``). What proves it:
 
 * **promotions were on**: the admin's log of the store's switch, and the
   history of the plan's;
@@ -91,7 +91,7 @@ def start_offer_periods() -> FirstPeriods:
     The price records are worked out with them from this moment on. Of the
     time before, they can be told later than the truth."""
     OfferPeriod.objects.all().delete()
-    record_offer_periods(as_it_changes=False)
+    record_offer_periods()
     note_recorded_until(timezone.now())
     # The dates are read after the rows: a promotion changed in between has a
     # later one than its row.
@@ -106,7 +106,9 @@ def start_offer_periods() -> FirstPeriods:
             found.undated[row.promotion_id] = since
         else:
             found.since[row.promotion_id] = row.valid_from = since
-    OfferPeriod.objects.bulk_update(rows, ["valid_from"])
+        # Each can have run for longer, and nobody compared them meanwhile.
+        row.began_after = None
+    OfferPeriod.objects.bulk_update(rows, ["valid_from", "began_after"])
     return found
 
 

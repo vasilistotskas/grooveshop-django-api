@@ -271,10 +271,10 @@ class ProductShippingView(APIView):
     catalogue reads, for the ``max-age`` each answer states
     (:func:`product_shipping_max_age`): its delivery date moves with the
     clock, at the dispatch cutoff and at midnight. The ``shipping``,
-    ``products`` and ``promotions`` cache surfaces purge it: a rate, the
-    product (price, weight, size) and a promotion each move it, and the
-    ``settings`` surface, which a ``DISPATCH_CUTOFF`` edit marks stale,
-    purges ``shipping`` with it.
+    ``products``, ``promotions`` and ``categories`` cache surfaces purge it:
+    a rate, the product (price, weight, size), a promotion and the category
+    tree one covers each move it, and the ``settings`` surface, which a
+    ``DISPATCH_CUTOFF`` edit marks stale, purges ``shipping`` with it.
     """
 
     permission_classes = [AllowAny]

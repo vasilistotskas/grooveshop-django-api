@@ -9,8 +9,7 @@ categories they covered, and the run works out what each product cost then.
 ``promotion.offer_periods`` writes them right after the change commits.
 The only change of a row is closing the current one, and an ended one goes
 once nothing reads it (``forget_unread_periods``). A change that
-moves no price (a name, a description) begins no row, so the start of the
-current one says since when these terms run.
+moves no price (a name, a description) begins no row.
 """
 
 from __future__ import annotations
@@ -37,6 +36,10 @@ class OfferPeriod(models.Model):
     ends_at = models.DateTimeField(_("Ends At"), null=True, blank=True)
     valid_from = models.DateTimeField(_("Valid from"))
     valid_to = models.DateTimeField(_("Valid to"), null=True, blank=True)
+    #: The last run before it that compared all that is offered with these
+    #: rows, and did not find it: it began after that. ``None`` for one that
+    #: ran before they were kept.
+    began_after = models.DateTimeField(_("Began after"), null=True, blank=True)
 
     class Meta(TypedModelMeta):
         verbose_name = _("What a promotion offered")

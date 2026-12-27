@@ -1538,6 +1538,9 @@ msgstr "A preview can carry at most %(limit)s documents."
 msgid "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 msgstr "A price of %(price)s before VAT is %(expected)s to the shopper at %(vat)s%% VAT with the product's %(discount)s%% discount, not %(final)s."
 
+msgid "A price of one piece"
+msgstr "A price of one piece"
+
 msgid "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 msgstr "A product export of WooCommerce can be uploaded as it is. You are then asked what it does not say, such as whether its prices are with VAT."
 
@@ -2850,6 +2853,9 @@ msgstr "Another courier"
 msgid "Another import is being checked or applied. Try again when it has ended."
 msgstr "Another import is being checked or applied. Try again when it has ended."
 
+msgid "Another offer gives one piece as much or more"
+msgstr "Another offer gives one piece as much or more"
+
 #, python-format
 msgid "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
 msgstr "Another product has the code %(code)s. If a spreadsheet removed its zeros, this row is about that one."
@@ -3452,6 +3458,9 @@ msgstr "Before this campaign can be sent"
 
 msgid "Before, by number"
 msgstr "Before, by number"
+
+msgid "Began after"
+msgstr "Began after"
 
 msgid "Benefit"
 msgstr "Benefit"
@@ -10824,6 +10833,9 @@ msgstr "It stays hidden from shoppers until you approve it."
 
 msgid "It stays hidden while a category above it is hidden."
 msgstr "It stays hidden while a category above it is hidden."
+
+msgid "It takes nothing off one piece, or is no price"
+msgstr "It takes nothing off one piece, or is no price"
 
 #, python-format
 msgid "It was bought with gift card purchase number %(number)s."
@@ -21270,6 +21282,9 @@ msgstr "The last day to withdraw from a gift card purchase and what would be ref
 msgid "The last digit of this GTIN does not match the others."
 msgstr "The last digit of this GTIN does not match the others."
 
+msgid "The last moment it is known that nobody was offered this price. Empty when nothing says: no earlier price stands beside it then."
+msgstr "The last moment it is known that nobody was offered this price. Empty when nothing says: no earlier price stands beside it then."
+
 #, python-format
 msgid "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
 msgstr "The last voucher request for order #%(order)s may have reached ACS without an answer, and no other is requested: the order has a tracking number or has gone past shipping. If its parcel left under a voucher that ACS holds, use “Adopt ACS voucher” on the shipment. If not, delete the voucher at ACS and use “No voucher needed: close”."
@@ -21376,6 +21391,9 @@ msgstr "The longest an unpaid online order can keep its stock, counted from when
 
 msgid "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
 msgstr "The lowest number is the first part. A post new to a series goes last. Change the order by dragging the posts on the series page."
+
+msgid "The lowest price everybody could pay in the 30 days on sale before the reduction began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
+msgstr "The lowest price everybody could pay in the 30 days on sale before the reduction began (Directive 98/6/EC, art. 6a), to strike through beside ``price``. Null when no reduction may be announced: the row then says neither a percentage nor an amount off."
 
 msgid "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
 msgstr "The lowest products subtotal, after discounts, from which a carrier that can take this product ships free. Null when none ever does."
@@ -21934,6 +21952,9 @@ msgstr "The price without VAT is kept to the cent, so shoppers will see %(shown)
 
 msgid "The prices in the file"
 msgstr "The prices in the file"
+
+msgid "The product cannot be bought now"
+msgstr "The product cannot be bought now"
 
 #, python-format
 msgid "The product has %(now)s here, and keeps it."
@@ -25068,6 +25089,9 @@ msgstr "What This Means"
 msgid "What You'll Receive"
 msgstr "What You'll Receive"
 
+msgid "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null unless ``standing`` is PRICE. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+msgstr "What a consumer pays for one piece in a cart of its own with this offer, VAT included. Null unless ``standing`` is PRICE. A client that shows a shopper a wholesale price leaves this price and the three fields about it out: the response is the same for everybody."
+
 msgid "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 msgstr "What a customer paid as the product went off sale, promotions included. Empty while it is on sale."
 
@@ -25193,6 +25217,9 @@ msgstr "What the gift cards settle of the total; they are payment, applied last.
 
 msgid "What the import would also create or rename"
 msgstr "What the import would also create or rename"
+
+msgid "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
+msgstr "What the offer is for one piece of this product in a cart of its own, and so what a client may say of it. PRICE: that cart gets it, and ``price`` says what the piece costs. OUTDONE: another offer gives that cart as much or more, and the checkout refuses this one. UNAVAILABLE: the product cannot be bought now. TERMS: it asks for more than one piece, takes nothing off one, or is no price of a product. Only with TERMS may a client say the offer's own percentage, amount or name, which can claim one."
 
 msgid "What the owner can still withdraw from an order"
 msgstr "What the owner can still withdraw from an order"
@@ -25402,6 +25429,9 @@ msgstr "When the export can no longer be downloaded."
 
 msgid "When the file names one your store does not have. You see each of them before anything is created."
 msgstr "When the file names one your store does not have. You see each of them before anything is created."
+
+msgid "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
+msgstr "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
 
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."
@@ -25669,6 +25699,9 @@ msgstr "Whoever unsubscribes before their turn does not get it. Once it is being
 
 msgid "Whole country"
 msgstr "Whole country"
+
+msgid "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
+msgstr "Whole percent between ``priorPrice`` and ``price``, rounded down. Null whenever ``priorPrice`` is."
 
 msgid "Wholesale"
 msgstr "Wholesale"

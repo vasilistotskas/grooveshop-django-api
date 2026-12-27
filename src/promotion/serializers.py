@@ -6,9 +6,8 @@ publish what a shopper is allowed to know.
 
 What must never appear in this payload:
 
-* ``usage_limit_total`` / ``usage_limit_per_customer`` — publishing how
-  many redemptions are left invites a race and tells competitors the
-  budget of a campaign.
+* ``usage_limit_total`` — publishing how many redemptions are left
+  invites a race and tells competitors the budget of a campaign.
 * ``PromotionCode.assigned_to`` / ``assigned_to_email`` — a personal
   coupon's owner. ``PromotionQuerySet.publicly_listable`` already
   excludes personal codes; the filter in ``get_code`` is the second
@@ -21,7 +20,9 @@ What deliberately IS published, because withholding it would make the
 page misleading rather than safe: ``min_subtotal`` (the shopper cannot
 act on the offer without it), ``max_discount_amount`` (hiding the cap
 overstates the benefit), ``exclude_discounted_products`` and
-``min_quantity`` (ordinary retail fine print), and ``ends_at``.
+``min_quantity`` (ordinary retail fine print), ``usage_limit_per_customer``
+(the response is everybody's, so it cannot leave the offer out for who has
+used theirs, and the checkout refuses them), and ``ends_at``.
 
 Every ``SerializerMethodField`` carries an ``@extend_schema_field``:
 the Nuxt client generates its TypeScript types AND its Zod validators
@@ -37,7 +38,12 @@ from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
-from promotion.enum import ProductPromotionRelation, PromotionTrigger
+from product.serializers.per_unit import PricePerUnitSerializer
+from promotion.enum import (
+    ProductOfferStanding,
+    ProductPromotionRelation,
+    PromotionTrigger,
+)
 from promotion.models import Promotion, PromotionCode
 
 # A reward or eligibility pool bigger than this is a catalogue-wide
@@ -154,6 +160,7 @@ class PublicPromotionSerializer(serializers.ModelSerializer):
             "get_discount_percent",
             "exclude_discounted_products",
             "first_order_only",
+            "usage_limit_per_customer",
             "stackable",
             "ends_at",
             "reward_products",
@@ -288,9 +295,86 @@ class ProductPromotionSerializer(PublicPromotionSerializer):
     """
 
     relation = serializers.SerializerMethodField()
+    standing = serializers.ChoiceField(
+        source="_offer_of_one_piece.standing",
+        choices=ProductOfferStanding.choices,
+        read_only=True,
+        help_text=_(
+            "What the offer is for one piece of this product in a cart of "
+            "its own, and so what a client may say of it. PRICE: that cart "
+            "gets it, and ``price`` says what the piece costs. OUTDONE: "
+            "another offer gives that cart as much or more, and the checkout "
+            "refuses this one. UNAVAILABLE: the product cannot be bought now. "
+            "TERMS: it asks for more than one piece, takes nothing off one, or "
+            "is no price of a product. Only with TERMS may a client say the offer's own "
+            "percentage, amount or name, which can claim one."
+        ),
+    )
+    valid_until = serializers.DateTimeField(
+        source="_offer_of_one_piece.valid_until",
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "When the first of the promotions this row rests on ends, so a "
+            "copy of the row is not shown from then on: its own "
+            "(``endsAt``), or another one its cart gets, which may be in "
+            "the product's price and have no row. Null when none has an end."
+        ),
+    )
+    price = serializers.DecimalField(
+        source="_offer_of_one_piece.price.price",
+        max_digits=11,
+        decimal_places=2,
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "What a consumer pays for one piece in a cart of its own with "
+            "this offer, VAT included. Null unless ``standing`` is PRICE. A "
+            "client that shows a shopper a wholesale price leaves this price "
+            "and the three fields about it out: the response is the same for "
+            "everybody."
+        ),
+    )
+    prior_price = serializers.DecimalField(
+        source="_offer_of_one_piece.price.prior_price",
+        max_digits=11,
+        decimal_places=2,
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "The lowest price everybody could pay in the 30 days on sale "
+            "before the reduction began (Directive 98/6/EC, art. 6a), to strike "
+            "through beside ``price``. Null when no reduction may be "
+            "announced: the row then says neither a percentage nor an amount "
+            "off."
+        ),
+    )
+    announced_discount_percent = serializers.IntegerField(
+        source="_offer_of_one_piece.price.announced_discount_percent",
+        allow_null=True,
+        read_only=True,
+        help_text=_(
+            "Whole percent between ``priorPrice`` and ``price``, rounded "
+            "down. Null whenever ``priorPrice`` is."
+        ),
+    )
+    price_per_unit = PricePerUnitSerializer(
+        source="_offer_of_one_piece.price.per_unit",
+        allow_null=True,
+        read_only=True,
+    )
 
     class Meta(PublicPromotionSerializer.Meta):
-        fields = (*PublicPromotionSerializer.Meta.fields, "relation")
+        fields = (
+            *PublicPromotionSerializer.Meta.fields,
+            "relation",
+            "standing",
+            "valid_until",
+            "price",
+            "prior_price",
+            "announced_discount_percent",
+            "price_per_unit",
+        )
         read_only_fields = fields
 
     @extend_schema_field(

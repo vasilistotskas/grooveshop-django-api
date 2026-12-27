@@ -157,6 +157,16 @@ def refusal(order: Order) -> StrOrPromise | None:
             "A refund of this order has no result yet, or a dispute is open. "
             "Settle it first: the new receipt is for what the store keeps."
         )
+    # Before any document is read: an act that ends meanwhile has written what
+    # it did, and one that starts now waits for the order's row.
+    if cancel_claim.under_way(
+        order.pk, _credits_in_force(Invoice.objects.of(order))
+    ):
+        return _(
+            "A document of this order is being canceled in myDATA, or its "
+            "return receipt is being sent, at this moment. Try again in a few "
+            "minutes."
+        )
     if ReturnReceipt.objects.held_by_aade().filter(order=order).exists():
         return _(
             "A return receipt was issued for this order: the store declared "
@@ -174,12 +184,6 @@ def refusal(order: Order) -> StrOrPromise | None:
             "order's history says what it waits for: try again after it."
         )
     credits_in_force = _credits_in_force(receipt)
-    if cancel_claim.under_way(order.pk, credits_in_force):
-        return _(
-            "A document of this order is being canceled in myDATA, or its "
-            "return receipt is being sent, at this moment. Try again in a few "
-            "minutes."
-        )
     if _credit_of_the_close(credits_in_force) is not None and any(
         credit.mydata_mark is None for credit in credits_in_force
     ):

@@ -226,6 +226,32 @@ class TestR7OneActAtATime:
 
         assert aade.cancelled == []
 
+    @pytest.mark.parametrize("ended", ["credit canceled", "return registered"])
+    def test_what_ends_as_the_claims_are_asked_is_read(self, aade, ended):
+        """The act gives its claim up after it wrote what it did, so the
+        documents are read once no claim is taken."""
+        order = _closed()
+        returned = _return_receipt(order, mydata_status=MyDataStatus.REJECTED)
+
+        def just_ended(*_args) -> bool:
+            if ended == "credit canceled":
+                RetailCredit.objects.filter(order=order).update(
+                    mydata_status=MyDataStatus.CANCELED
+                )
+            else:
+                type(returned).objects.filter(pk=returned.pk).update(
+                    mydata_mark=1, mydata_status=CONFIRMED
+                )
+            return False
+
+        with patch.object(cancel_claim, "under_way", just_ended):
+            if ended == "return registered":
+                _refused(order, "return receipt was issued")
+                return
+            customer_kept_the_goods(order)
+
+        assert _receipts(order) == [(TOTAL, True, CONFIRMED)]
+
     def test_the_claim_waits_for_the_orders_row(self, aade):
         """Which the step holds until it commits."""
         order = _closed()

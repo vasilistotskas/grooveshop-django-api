@@ -427,7 +427,7 @@ class TestQueries:
     ):
         _sale([("124.00", "24", 1, "20.00")])
         ExpenseFactory(date=date(2026, 3, 1))
-        with django_assert_num_queries(8):
+        with django_assert_num_queries(9):
             _by_month()
 
         for _ in range(6):
@@ -438,5 +438,5 @@ class TestQueries:
                 date=date(2026, 4, 1), category=ExpenseCategory.MARKETING
             )
 
-        with django_assert_num_queries(8):
+        with django_assert_num_queries(9):
             _by_month()

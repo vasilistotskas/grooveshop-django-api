@@ -81,10 +81,11 @@ def put_back_without_receipt() -> QuerySet[Order]:
     have no receipt in force, though the platform issues the store's. A store
     that issues by hand finds them by this; in any other, one means that
     something was missed. A receipt that was created and not registered is
-    followed by its own rules, and a sale refunded in full since owes none."""
-    if not mydata_config.load_config().is_ready():
-        return Order.objects.none()
-    return Order.objects.filter(
+    followed by its own rules, and a sale refunded in full since owes none.
+
+    The store's settings are read only when there is such an order: the
+    dashboard asks on every cold page, and hardly ever is there one."""
+    orders = Order.objects.filter(
         ~Exists(
             Invoice.objects.in_force()
             .filter(order=OuterRef("pk"))
@@ -93,6 +94,9 @@ def put_back_without_receipt() -> QuerySet[Order]:
         sale_restored_at__isnull=False,
         document_type=OrderDocumentTypeEnum.RECEIPT,
     ).exclude(payment_status=PaymentStatus.REFUNDED)
+    if orders.exists() and mydata_config.load_config().is_ready():
+        return orders
+    return Order.objects.none()
 
 
 def hold_receipt_for_cancel(order: Order) -> bool:

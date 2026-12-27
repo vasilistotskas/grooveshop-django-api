@@ -63,7 +63,8 @@ def take(claim: Lock, order_id: int) -> bool:
 
 def under_way(order_id: int, credit_documents: Any) -> bool:
     """Whether one of the acts runs now on the receipt of order *order_id* or
-    on one of its *credit_documents*. The caller holds the order's row."""
+    on one of its *credit_documents*. The caller holds the order's row, and reads
+    the documents it decides by after this."""
     return receipt_claim(order_id).locked() or any(
         document_claim(credit).locked() for credit in credit_documents
     )

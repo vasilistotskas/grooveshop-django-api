@@ -355,7 +355,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
     reason in an order note: 801 once the courier registered the transfer
     (verified against the myDATA sandbox on 2026-12-23). Credentials AADE
     refuses keep it set aside, and the sweep asks for
-    `MYDATA_CANCEL_ASK_HOURS` (24); no answer is retried (`autoretry_for` the transient
+    `MYDATA_CANCEL_ASK_HOURS` (24) from the first refusal; no answer is retried (`autoretry_for` the transient
     network set, which `MyDataTransportError`, a `ConnectionError`, is in),
     then by the sweep. Before any receipt goes the credit path, AADE is
     asked whether it already holds a cancellation of it

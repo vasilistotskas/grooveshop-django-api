@@ -4164,6 +4164,9 @@ msgstr "Cancel"
 msgid "Cancel ACS voucher"
 msgstr "Cancel ACS voucher"
 
+msgid "Cancel Asks Failed Since"
+msgstr "Cancel Asks Failed Since"
+
 msgid "Cancel Held For Staff At"
 msgstr "Cancel Held For Staff At"
 
@@ -25458,6 +25461,9 @@ msgstr "When the file names one your store does not have. You see each of them b
 
 msgid "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
 msgstr "When the first of the promotions this row rests on ends, so a copy of the row is not shown from then on: its own (``endsAt``), or another one its cart gets, which may be in the product's price and have no row. Null when none has an end."
+
+msgid "When the first question to myDATA about a cancel of this document failed: myDATA refused the store's credentials, or did not list the document. Cleared when myDATA answers one, or the document is left to staff."
+msgstr "When the first question to myDATA about a cancel of this document failed: myDATA refused the store's credentials, or did not list the document. Cleared when myDATA answers one, or the document is left to staff."
 
 msgid "When the guest ticked the box."
 msgstr "When the guest ticked the box."

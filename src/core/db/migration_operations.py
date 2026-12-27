@@ -67,6 +67,10 @@ class AddIndexAdaptively(Operation):
     Postgres never repairs and no query will use), any such leftover is
     dropped first.
 
+    The statement is Django's own (``Index.create_sql``), so the index is the
+    one the model describes, whatever parts it has: order, condition,
+    ``INCLUDE``, operator classes, method, expressions.
+
     The migration using this MUST set ``atomic = False``, or the
     non-transactional branch can never be taken.
     """
@@ -99,20 +103,20 @@ class AddIndexAdaptively(Operation):
             )
             return
 
-        table = model._meta.db_table
         name = self.index.name
-        columns = ", ".join(f'"{f.lstrip("-")}"' for f in self.index.fields)
-        concurrently = "" if connection.in_atomic_block else "CONCURRENTLY"
+        sql = _adaptive_build(
+            connection,
+            name,
+            self.index.create_sql(model, schema_editor),
+            create="CREATE INDEX ",
+        )
 
         with connection.cursor() as cursor:
             previous = _lift_statement_timeout(cursor)
             try:
                 _drop_if_invalid(cursor, name)
                 with _patient_unless_in_transaction(connection, cursor):
-                    cursor.execute(
-                        f'CREATE INDEX {concurrently} IF NOT EXISTS "{name}" '
-                        f'ON "{table}" ({columns})'
-                    )
+                    cursor.execute(sql)
             finally:
                 _restore_statement_timeout(cursor, previous)
 
@@ -160,6 +164,21 @@ class AddIndexAdaptively(Operation):
     @property
     def migration_name_fragment(self):
         return f"{self.model_name.lower()}_{self.index.name.lower()}"
+
+
+def _adaptive_build(connection, name: str, statement, *, create: str) -> str:
+    """Django's own *statement* for the index *name*, with ``IF NOT EXISTS``,
+    and ``CONCURRENTLY`` when no transaction is open. Only the words after
+    *create* are added, so no part of the index can be left out. Refuses a
+    statement that does not begin with *create*."""
+    sql = str(statement)
+    if not sql.startswith(create):
+        raise ValueError(
+            f"{name}: expected Django to build a {create.strip()} statement; "
+            f"got {sql!r}"
+        )
+    concurrently = "" if connection.in_atomic_block else "CONCURRENTLY "
+    return f"{create}{concurrently}IF NOT EXISTS {sql.removeprefix(create)}"
 
 
 def _lift_statement_timeout(cursor) -> str:
@@ -455,22 +474,14 @@ class AddUniqueConstraintAdaptively(Operation):
             return
 
         name = self.constraint.name
-        statement = self.constraint.create_sql(model, schema_editor)
-        sql = str(statement)
-        create = "CREATE UNIQUE INDEX "
-        if not sql.startswith(create):
-            # A constraint Django builds as ALTER TABLE ... ADD CONSTRAINT
-            # (no condition, no INCLUDE) takes the unique index it would
-            # create out of our hands; this operation exists for the
-            # partial case.
-            raise ValueError(
-                f"{name}: expected Django to build a CREATE UNIQUE INDEX "
-                f"statement (give the constraint a condition); got {sql!r}"
-            )
-        concurrently = "" if connection.in_atomic_block else "CONCURRENTLY"
-        sql = (
-            f"CREATE UNIQUE INDEX {concurrently} IF NOT EXISTS "
-            f"{sql.removeprefix(create)}"
+        # A constraint Django builds as ALTER TABLE ... ADD CONSTRAINT (no
+        # condition, no INCLUDE) takes the unique index it would create out of
+        # our hands, and is refused: this operation is for the partial case.
+        sql = _adaptive_build(
+            connection,
+            name,
+            self.constraint.create_sql(model, schema_editor),
+            create="CREATE UNIQUE INDEX ",
         )
 
         with connection.cursor() as cursor:

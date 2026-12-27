@@ -18,7 +18,7 @@ nobody can learn the end of is left to staff, once (:func:`hold_for_staff`).
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
@@ -78,15 +78,17 @@ def who_asks() -> str:
     )
 
 
-def ask_later_or_hold(document: Any, why: str, *, since: datetime) -> str:
+def ask_later_or_hold(document: Any, why: str) -> str:
     """AADE cannot say what stands of *document*, and asking again may not
-    change it (*why*). The sweep asks for ``MYDATA_CANCEL_ASK_HOURS`` from
-    *since*, in silence; then it is left to staff."""
-    if timezone.now() - since <= timedelta(
-        hours=settings.MYDATA_CANCEL_ASK_HOURS
-    ):
-        # To the back of the sweep.
-        document.save(update_fields=["updated_at"])
+    change it (*why*). The sweep asks for ``MYDATA_CANCEL_ASK_HOURS`` from the
+    first question that failed (``cancel_asks_failed_since``), in silence;
+    then it is left to staff."""
+    now = timezone.now()
+    since = document.cancel_asks_failed_since or now
+    if now - since <= timedelta(hours=settings.MYDATA_CANCEL_ASK_HOURS):
+        document.cancel_asks_failed_since = since
+        # ``updated_at``: to the back of the sweep.
+        document.save(update_fields=["cancel_asks_failed_since", "updated_at"])
         return "not_known"
     return hold_for_staff(document, why)
 
@@ -97,7 +99,9 @@ def hold_for_staff(document: Any, why: str) -> str:
     stands (:func:`staff_say_it_stands`)."""
     now = timezone.now()
     type(document)._default_manager.filter(pk=document.pk).update(
-        cancel_held_for_staff_at=now, updated_at=now
+        cancel_held_for_staff_at=now,
+        cancel_asks_failed_since=None,
+        updated_at=now,
     )
     number = document.document_number
     logger.error(

@@ -464,14 +464,18 @@ class TestR9ACancelWithoutAnAnswer:
             ),
             caplog.at_level(logging.ERROR),
         ):
-            self._asked(lost, hours_ago=23)
+            # AADE did not answer at all for a day: no question failed yet.
+            self._asked(lost, hours_ago=25)
             assert [asks(), asks()] == ["not_known"] * 2
             # To the back of the sweep.
             assert _credit(lost).updated_at > credit.updated_at
             assert (caplog.records, why in _notes(lost)) == ([], False)
 
-            self._asked(lost, hours_ago=25)
+            RetailCredit.objects.filter(pk=credit.pk).update(
+                cancel_asks_failed_since=timezone.now() - timedelta(hours=25)
+            )
             assert [asks(), asks()] == ["held_for_staff"] * 2
+            assert _credit(lost).cancel_asks_failed_since is None
 
         assert len(caplog.records) == 1
         assert _notes(lost).count(why) == 1

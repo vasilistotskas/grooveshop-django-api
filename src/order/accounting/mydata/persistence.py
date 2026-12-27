@@ -560,6 +560,15 @@ def persist_not_canceled(document: Any) -> None:
     _write_cancel_unanswered(document, None)
 
 
+def persist_cancel_question_answered(document: Any) -> None:
+    """AADE listed *document*: the questions about its cancel no longer fail
+    (``cancel_asks_failed_since``)."""
+    if document.cancel_asks_failed_since is None:
+        return
+    document.cancel_asks_failed_since = None
+    document.save(update_fields=["cancel_asks_failed_since", "updated_at"])
+
+
 def _write_cancel_unanswered(document: Any, at: datetime | None) -> None:
     """The caller holds the document's claim (``cancel_claim``), so nobody
     else sends or decides a cancel of it meanwhile."""
@@ -586,17 +595,20 @@ def record_cancellation(invoice: Any, *, cancellation_mark: int | None) -> None:
         locked.mydata_status = MyDataStatus.CANCELED
         locked.mydata_cancellation_mark = cancellation_mark
         locked.mydata_cancel_unanswered_at = None
+        locked.cancel_asks_failed_since = None
         locked.save(
             update_fields=[
                 "mydata_status",
                 "mydata_cancellation_mark",
                 "mydata_cancel_unanswered_at",
+                "cancel_asks_failed_since",
                 "updated_at",
             ]
         )
     invoice.mydata_status = MyDataStatus.CANCELED
     invoice.mydata_cancellation_mark = cancellation_mark
     invoice.mydata_cancel_unanswered_at = None
+    invoice.cancel_asks_failed_since = None
 
 
 def persist_recovered_mark(invoice: Any, registered: TransmittedDoc) -> None:

@@ -355,6 +355,17 @@ class MyDataRegistration(models.Model):
             "there is unknown. The order's history tells staff what to do."
         ),
     )
+    cancel_asks_failed_since = models.DateTimeField(
+        _("Cancel Asks Failed Since"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the first question to myDATA about a cancel of this "
+            "document failed: myDATA refused the store's credentials, or did "
+            "not list the document. Cleared when myDATA answers one, or the "
+            "document is left to staff."
+        ),
+    )
     mydata_confirmed_at = models.DateTimeField(
         _("myDATA Confirmed At"),
         null=True,

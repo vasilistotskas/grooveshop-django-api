@@ -537,6 +537,55 @@ class TestStaffSayThatItStands:
             invoice.cancel_held_for_staff_at,
         ) == (None, None)
 
+    @pytest.mark.parametrize("receipt_ends", ["by AADE", "by staff"])
+    def test_a_credits_email_waits_for_its_receipt(
+        self, aade, mailoutbox, receipt_ends
+    ):
+        """Staff say that the credit stands while a cancel of its receipt is
+        open. Its email goes by itself when the receipt stands, once."""
+        order = paid_receipt_order()
+        invoice = registered_receipt_of(order)
+        RefundService.refund_order(order, amount=eur("30.00"))
+        credit = credits_of(order).get()
+        assert credit.mydata_status == MyDataStatus.CONFIRMED
+        # The cancel of each was sent before the customer got either.
+        Order.objects.filter(pk=order.pk).update(metadata={})
+        mailoutbox.clear()
+        _opened(credit, invoice)
+        RetailCredit.objects.filter(pk=credit.pk).update(
+            cancel_held_for_staff_at=timezone.now()
+        )
+
+        [said] = self._press(order)
+
+        assert f"whether myDATA canceled {invoice.invoice_number}" in said
+        credit.refresh_from_db()
+        assert credit.has_open_cancel() is False
+        assert mailoutbox == []
+
+        then = timezone.now() - timedelta(hours=1)
+        if receipt_ends == "by AADE":
+            Invoice.objects.filter(pk=invoice.pk).update(
+                mydata_cancel_unanswered_at=then, updated_at=then
+            )
+            assert retry_receipts_with_mydata() == 1
+        else:
+            Invoice.objects.filter(pk=invoice.pk).update(
+                cancel_held_for_staff_at=then
+            )
+            self._press(order)
+        self._press(order)
+
+        attached = [
+            attachment[0]
+            for message in mailoutbox
+            for attachment in message.attachments
+        ]
+        assert sorted(attached) == [
+            f"{credit.credit_number}.pdf",
+            f"{invoice.invoice_number}.pdf",
+        ]
+
     def test_the_movement_of_a_return_receipt_is_closed(
         self,
         aade,

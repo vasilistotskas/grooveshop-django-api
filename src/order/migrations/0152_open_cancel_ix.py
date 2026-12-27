@@ -12,7 +12,7 @@ class Migration(migrations.Migration):
     atomic = False
 
     dependencies = [
-        ("order", "0150_more_than_one_receipt_per_order"),
+        ("order", "0151_cancel_asks_failed_since"),
     ]
 
     operations = [

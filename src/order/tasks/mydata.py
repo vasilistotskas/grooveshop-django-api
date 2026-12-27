@@ -450,15 +450,11 @@ def decide_unanswered_cancel(kind: str, document_id: int) -> str:
             verdict = mydata.decide_cancel(document)
         except MyDataNotListedError:
             return open_cancel.ask_later_or_hold(
-                document,
-                open_cancel.NOT_LISTED,
-                since=document.mydata_cancel_unanswered_at,
+                document, open_cancel.NOT_LISTED
             )
         except MyDataAuthError:
             return open_cancel.ask_later_or_hold(
-                document,
-                open_cancel.CREDENTIALS_REFUSED,
-                since=document.mydata_cancel_unanswered_at,
+                document, open_cancel.CREDENTIALS_REFUSED
             )
         match verdict:
             case CancelNotKnown():

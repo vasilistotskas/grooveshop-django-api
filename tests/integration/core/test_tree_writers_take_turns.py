@@ -214,18 +214,18 @@ def test_a_post_s_page_takes_its_comments_tree_before_a_comment():
     """Staff approve one comment and delete another on the post's page, while
     a reader's reply to the first has the tree and writes its parent."""
     post = BlogPostFactory(num_comments=0)
-    approved, _deleted = (
-        BlogCommentFactory(post=post, approved=False) for _ in range(2)
-    )
+    for _ in range(2):
+        BlogCommentFactory(post=post, approved=False)
     client = Client()
     client.force_login(
         UserAccountFactory(admin=True), backend=PLATFORM_STAFF_BACKEND_PATH
     )
     url = reverse("admin:blog_blogpost_change", args=[post.pk])
     posts: dict[str, Any] = dict(browser_posts(client.get(url)))
-    for i in range(2):
-        first = posts[f"comments-{i}-id"] == [str(approved.pk)]
-        posts[f"comments-{i}-{'approved' if first else 'DELETE'}"] = "on"
+    # Django saves them in the order of the page: the row, then the tree.
+    posts["comments-0-approved"] = "on"
+    posts["comments-1-DELETE"] = "on"
+    approved = BlogComment.objects.get(pk=posts["comments-0-id"][0])
     schema = connection.schema_name
     failures: list[BaseException] = []
 
@@ -308,16 +308,15 @@ class TestAnUnloadedField:
         assert ProductCategory.objects.get(pk=pk).slug == "another"
 
     def test_a_parent_that_was_not_writes_the_tree(self):
-        pk = branch(ProductCategoryFactory)["child"].pk
-        category = ProductCategory.objects.only("slug").get(pk=pk)
-        category.slug = "another"
+        pk = branch(BlogCommentFactory)["child"].pk
+        comment = BlogComment.objects.only("approved").get(pk=pk)
         failures: list[BaseException] = []
 
         with transaction.atomic():
-            ProductCategory.lock_tree()
-            other = in_thread(category.save, failures)
-            waits_with_nothing(other, ProductCategory)
+            BlogComment.lock_tree()
+            other = in_thread(comment.save, failures)
+            waits_with_nothing(other, BlogComment)
         other.finish(WAIT)
 
         assert failures == []
-        assert_tree_is_whole(ProductCategory)
+        assert_tree_is_whole(BlogComment)

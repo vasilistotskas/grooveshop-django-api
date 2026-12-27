@@ -4,6 +4,7 @@ emailing its retail credit documents.
 """
 
 import logging
+from typing import assert_never
 
 from django.db import transaction
 from django.utils import timezone
@@ -23,7 +24,13 @@ from order.accounting.mydata import (
     MyDataNotListedError,
     MyDataValidationError,
 )
-from order.accounting.mydata.types import ERROR_MARK_NOT_FOUND
+from order.accounting.mydata.types import (
+    ERROR_ALREADY_CANCELED,
+    ERROR_MARK_NOT_FOUND,
+    Canceled,
+    CancelNotKnown,
+    NotCanceled,
+)
 from order.accounting.receipt_render import render_credit_pdf
 from order.communications.due import registered_credits
 from order.communications.email_claim import EmailClaim, OrderMark
@@ -144,7 +151,11 @@ def _settle_canceled_receipt(order_id: int) -> str:
         try:
             response = mydata.cancel_document(invoice)
         except MyDataValidationError as exc:
-            logger.error(
+            # 251 is no refusal: an earlier cancel was made.
+            logger.log(
+                logging.INFO
+                if exc.code == ERROR_ALREADY_CANCELED
+                else logging.ERROR,
                 "myDATA refused to cancel receipt %s of canceled order #%s: %s",
                 invoice.invoice_number,
                 order_id,
@@ -194,22 +205,30 @@ def _credit_receipt_instead(order: Order, invoice, reason: str) -> str:
     """The receipt of a canceled order stands after all: unless AADE holds
     a cancellation of it already (a cancel whose answer was lost), it is
     released to the credit path, handed to the customer, and staff are
-    told why. Raises ``MyDataTransportError`` when AADE cannot be asked,
-    so the receipt stays set aside for a retry."""
+    told why. While it is not known whether AADE made a cancel it stays set
+    aside, and the sweep settles it again. Raises ``MyDataTransportError``
+    when AADE cannot be asked, for a retry of the same."""
 
-    if invoice.mydata_mark:
-        cancellation_mark = mydata.decide_cancel(invoice)
-        if cancellation_mark is not None:
+    if not invoice.mydata_mark:
+        return _release_to_credit(order, invoice, reason)
+    verdict = mydata.decide_cancel(invoice)
+    match verdict:
+        case Canceled():
             OrderHistory.log_note(
                 order=order,
                 note=(
                     f"Receipt {invoice.invoice_number} was already canceled "
-                    "in myDATA (cancellation MARK="
-                    f"{cancellation_mark}); no credit document is issued."
+                    f"in myDATA ({verdict.proof}); no credit document is "
+                    "issued."
                 ),
             )
             return "canceled"
-    return _release_to_credit(order, invoice, reason)
+        case CancelNotKnown():
+            return "cancel_not_known"
+        case NotCanceled():
+            return _release_to_credit(order, invoice, reason)
+        case _:
+            assert_never(verdict)
 
 
 def _release_to_credit(order: Order, invoice, reason: str) -> str:

@@ -190,15 +190,26 @@ def refusal(order: Order) -> StrOrPromise | None:
     credits_in_force = _credits_in_force(receipt)
     ready = mydata_config.load_config().is_ready()
     undecided = [
-        document.document_number
+        document
         for document in (receipt, *credits_in_force)
         if document.mydata_cancel_unanswered_at is not None
     ]
     if undecided:
+        held = any(each.cancel_held_for_staff_at for each in undecided)
         return _(
             "myDATA has not answered whether it canceled %(documents)s, so it "
             "is not known what stands there. %(asks)s"
-        ) % {"documents": ", ".join(undecided), "asks": _who_asks(ready)}
+        ) % {
+            "documents": ", ".join(
+                document.document_number for document in undecided
+            ),
+            "asks": _(
+                "The platform cannot find out by itself: the order's history "
+                "says what to do."
+            )
+            if held
+            else _who_asks(ready),
+        }
     settlement = _credit_of_the_close(credits_in_force)
     if settlement is None:
         return None

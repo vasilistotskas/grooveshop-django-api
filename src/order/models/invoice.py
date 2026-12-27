@@ -334,6 +334,16 @@ class MyDataRegistration(models.Model):
             "none."
         ),
     )
+    cancel_held_for_staff_at = models.DateTimeField(
+        _("Cancel Held For Staff At"),
+        null=True,
+        blank=True,
+        help_text=_(
+            "When the platform stopped asking myDATA about a cancel of this "
+            "document: myDATA does not show it to the store, so its state "
+            "there is unknown. The order's history tells staff what to do."
+        ),
+    )
     mydata_confirmed_at = models.DateTimeField(
         _("myDATA Confirmed At"),
         null=True,
@@ -569,17 +579,6 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
             "the receipt, never handed to the customer, is canceled in "
             "myDATA instead of credited, unless the courier could not stop "
             "the parcel."
-        ),
-    )
-    cancel_held_for_staff_at = models.DateTimeField(
-        _("Cancel Held For Staff At"),
-        null=True,
-        blank=True,
-        help_text=_(
-            "When the cancel of this receipt stopped for staff: myDATA "
-            "shows it neither to the cancel (error 301) nor in the list of "
-            "the store's documents, so its state there is unknown. Staff "
-            "cancel it in myDATA or issue its credit documents."
         ),
     )
     superseded_at = models.DateTimeField(

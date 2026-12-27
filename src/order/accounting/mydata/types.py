@@ -9,6 +9,7 @@ Source: AADE myDATA API Documentation v1.0.12.
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from enum import Enum
 
 # ── invoiceType: the document-kind enum ──────────────────────────
@@ -132,6 +133,7 @@ ERROR_MARK_NOT_FOUND = "301"
 # ``RequestTransmittedDocs`` lists.
 # https://www.aade.gr/sites/default/files/2026-09/myDATA%20API%20Documentation%20v2.0.2_official_erp_1.pdf
 ERROR_ALREADY_CANCELED = "251"
+
 # "IssueDate is invalid, it must be equal with current date": a return receipt
 # (10.2) dated another day than the one AADE reads it on (its sandbox,
 # 2026-12-23). For a uid AADE holds it answers 228 first and this one second,
@@ -183,3 +185,38 @@ class MarkLookup(Enum):
     FOUND = "found"
     ABSENT = "absent"
     UNKNOWN = "unknown"
+
+
+@dataclass(frozen=True)
+class Canceled:
+    """AADE holds the document canceled. *mark* is the cancellation's own, or
+    ``None`` when AADE said so (error 251) and never listed it."""
+
+    mark: int | None
+
+    @property
+    def proof(self) -> str:
+        """For the order's history."""
+        return (
+            f"cancellation MARK={self.mark}"
+            if self.mark is not None
+            else "myDATA answered that it is canceled already, error "
+            f"{ERROR_ALREADY_CANCELED}, and lists no MARK for it"
+        )
+
+
+@dataclass(frozen=True)
+class NotCanceled:
+    """AADE holds the document and no cancellation of it, and none it was sent
+    can still land."""
+
+
+@dataclass(frozen=True)
+class CancelNotKnown:
+    """A cancel was sent and nothing decides it yet: nobody may take the
+    document for canceled, nor for standing."""
+
+
+#: What became of the cancels of a document. Three types and no ``None``, so a
+#: caller names the case it means (``match``, closed with ``assert_never``).
+type CancelVerdict = Canceled | NotCanceled | CancelNotKnown

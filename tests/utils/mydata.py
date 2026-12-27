@@ -256,6 +256,8 @@ class FakeAade:
         #: listed by ``RequestTransmittedDocs``.
         self.registered: dict[str, int] = {}
         self.lose_cancel_answers = lose_cancel_answers
+        #: Whether the listing shows the cancellations yet.
+        self.lists_cancellations = True
         #: The QR addresses ``ConfirmDeliveryReturn`` was asked about, and
         #: the ones whose movement it closed.
         self.close_asked: list[str] = []
@@ -369,12 +371,13 @@ class FakeAade:
         ).encode()
 
     def _transmitted(self, *, after_mark: int = 0, **_query) -> bytes:
+        cancellations = self.cancellations if self.lists_cancellations else {}
         rows = "".join(
             f"<cancelledInvoice><invoiceMark>{mark}</invoiceMark>"
             f"<cancellationMark>{cancellation}</cancellationMark>"
             "<cancellationDate>2026-11-18</cancellationDate>"
             "</cancelledInvoice>"
-            for mark, cancellation in self.cancellations.items()
+            for mark, cancellation in cancellations.items()
             if mark > after_mark
         )
         listed = {
@@ -394,8 +397,8 @@ class FakeAade:
                 else ""
             )
             + (
-                f"<cancelledByMark>{self.cancellations[mark]}</cancelledByMark>"
-                if mark in self.cancellations
+                f"<cancelledByMark>{cancellations[mark]}</cancelledByMark>"
+                if mark in cancellations
                 else ""
             )
             + "</invoice>"

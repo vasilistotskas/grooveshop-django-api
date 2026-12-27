@@ -1,0 +1,10 @@
+kind: fixed
+area: platform
+audience: staff
+feature: null
+el:
+  title: Οι διαγραφές δεν χαλούν τη σειρά
+  body: Όταν διαγράφετε πολλές κατηγορίες, ετικέτες ή φωτογραφίες μαζί από τη λίστα, οι υπόλοιπες κρατούν τη σωστή σειρά. Αν κάποιος άλλος έχει ήδη διαγράψει αυτό που διαγράφετε, η διαχείριση σας το λέει, αντί να δείξει σφάλμα.
+en:
+  title: Deleting no longer disturbs the order
+  body: When you delete several categories, tags or photos together from the list, the rest keep their correct order. If someone else has already deleted what you are deleting, the admin tells you so instead of showing an error.

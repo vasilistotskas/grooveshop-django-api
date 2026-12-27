@@ -22718,9 +22718,6 @@ msgstr "Δεν μπορεί να μείνει κενό."
 msgid "This cannot be published and is left out: %(markup)s."
 msgstr "Αυτό δεν μπορεί να δημοσιευτεί και μένει έξω: %(markup)s."
 
-msgid "This category has already been deleted."
-msgstr "Αυτή η κατηγορία έχει ήδη διαγραφεί."
-
 msgid "This change was already made."
 msgstr "Αυτή η αλλαγή έχει ήδη γίνει."
 

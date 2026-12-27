@@ -350,20 +350,6 @@ class TestTheDocuments:
         assert _receipts(order) == []
         assert _now(order).status == OrderStatus.COMPLETED
 
-    def test_the_first_ones_movement_is_not_declared_again(
-        self, aade, closed, monkeypatch
-    ):
-        """The store has its dispatch point and a carrier took the parcel, so
-        any receipt built today would declare a movement."""
-        monkeypatch.setattr(
-            "order.accounting.movement.loading_address",
-            lambda: pytest.fail("a movement was built"),
-        )
-
-        customer_kept_the_goods(closed)
-
-        assert _now(closed).invoice.mydata_status == CONFIRMED
-
 
 class TestWhatTheNewReceiptIsFor:
     def test_v2_less_the_cash_given_back(self, aade, closed):

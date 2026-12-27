@@ -212,7 +212,7 @@ class GenerateOrderInvoiceChainTestCase(TestCase):
         self.assertFalse(generate_order_invoice(order.id))
         mock_email.assert_not_called()
         mock_submit.assert_not_called()
-        self.assertFalse(hasattr(order, "invoice"))
+        self.assertIsNone(order.invoice)
 
     @patch(
         "order.accounting.receipt_render.render_pdf_bytes",

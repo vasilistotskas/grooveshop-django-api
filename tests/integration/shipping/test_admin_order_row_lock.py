@@ -438,7 +438,7 @@ def test_a_new_receipt_section(staff_client, reason):
     order = order_with_voucher(None, None)
     url, changes = _order_page(order)
     page = browser_posts(staff_client.get(url))
-    assert "invoice-TOTAL_FORMS" not in page
+    assert "receipts-TOTAL_FORMS" not in page
     if reason == "setting":
         switch_store_settings(MYDATA_ENABLED=True)
     else:
@@ -447,7 +447,7 @@ def test_a_new_receipt_section(staff_client, reason):
             invoice_number="INV-2026-000001",
             issue_date="2026-03-15",
         )
-    assert "invoice-TOTAL_FORMS" in browser_posts(staff_client.get(url))
+    assert "receipts-TOTAL_FORMS" in browser_posts(staff_client.get(url))
     assert staff_client.post(url, {**page, **changes}).status_code == 302
     order.refresh_from_db()
     assert order.customer_notes == changes["customer_notes"]

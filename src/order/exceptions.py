@@ -82,7 +82,8 @@ class InsufficientStockError(StockError):
 
     Attributes:
         product_id (int): The ID of the product with insufficient stock
-        available (int): The available stock quantity
+        available (int): The units that can be had, 0 when other carts hold
+            more than the stock
         requested (int): The requested stock quantity
 
     Example:
@@ -96,15 +97,16 @@ class InsufficientStockError(StockError):
 
         Args:
             product_id: The ID of the product with insufficient stock
-            available: The available stock quantity
+            available: The stock without what others hold, which is below
+                zero when a count or an import lowered the stock under holds
             requested: The requested stock quantity
         """
         self.product_id = product_id
-        self.available = available
+        self.available = max(0, available)
         self.requested = requested
         super().__init__(
             f"Product {product_id} has insufficient stock. "
-            f"Available: {available}, Requested: {requested}"
+            f"Available: {self.available}, Requested: {requested}"
         )
 
 

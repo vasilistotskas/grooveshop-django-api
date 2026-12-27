@@ -56,6 +56,10 @@ def _active(cart, **filters):
     )
 
 
+def _free(product) -> int:
+    return StockReservations.get_available_stocks([product.pk])[product.pk]
+
+
 @pytest.fixture
 def user():
     return UserAccountFactory(num_addresses=0)
@@ -113,8 +117,8 @@ class TestSameCartReservesAgain:
             assert response.status_code == status.HTTP_200_OK
 
         assert _active(cart).count() == 2
-        assert StockReservations.get_available_stock(first_product.id) == 8
-        assert StockReservations.get_available_stock(second_product.id) == 6
+        assert _free(first_product) == 8
+        assert _free(second_product) == 6
 
     def test_quantity_up_down_and_line_removed_between_attempts(
         self, user, cart
@@ -137,7 +141,7 @@ class TestSameCartReservesAgain:
         assert _reserve(client).status_code == status.HTTP_200_OK
         assert _active(cart, product=kept).get().quantity == 1
         assert not _active(cart, product=dropped).exists()
-        assert StockReservations.get_available_stock(dropped.id) == 5
+        assert _free(dropped) == 5
 
     def test_expired_hold_of_the_cart_is_replaced(self, user, cart):
         product = ProductFactory(stock=2)
@@ -216,7 +220,7 @@ class TestCompetingCarts:
         _reserve(_client_for(user))
 
         assert _active(other_cart).get().quantity == 5
-        assert StockReservations.get_available_stock(product.id) == 1
+        assert _free(product) == 1
 
 
 class TestOrderCreationAfterReReserve:
@@ -285,7 +289,7 @@ class TestReserveCartStock:
 
         assert [(h.product_id, h.quantity) for h in holds] == [(kept.id, 5)]
         assert [r.product_id for r in _active(cart)] == [kept.id]
-        assert StockReservations.get_available_stock(dropped.id) == 5
+        assert _free(dropped) == 5
 
     def test_reports_every_short_line_and_changes_nothing(self, user, cart):
         first = ProductFactory(stock=1)

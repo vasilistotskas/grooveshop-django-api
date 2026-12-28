@@ -332,13 +332,7 @@ def receipt_movement(
             )
         return issued
     order = invoice.order
-    if (
-        order.sale_restored_at is not None
-        and invoice.created_at >= order.sale_restored_at
-    ):
-        # The customer had the goods before the sale was put back
-        # (``order.lifecycle.kept_goods``): nothing moves now. The goods did
-        # leave under the first receipt, which still has to say so.
+    if _goods_left_under_another(invoice):
         return None
     loading = loading_address()
     if loading is None:
@@ -356,6 +350,28 @@ def receipt_movement(
             issuer=_issuer(loading),
             recipient=_recipient(order),
         ),
+    )
+
+
+def _goods_left_under_another(invoice: Any) -> bool:
+    """Whether the goods had moved before *invoice* took the place of the
+    receipt they left under, so that nothing moves with it: the customer had
+    them when the sale was put back (``order.lifecycle.kept_goods``), or the
+    parcel had left when staff asked for another receipt in place of one
+    canceled in myDATA (``order.tasks.receipts.issue_receipt_for_staff``). The
+    one they left under still has to say so itself, however late it is sent."""
+    order = invoice.order
+    if (
+        order.sale_restored_at is not None
+        and invoice.created_at >= order.sale_restored_at
+    ):
+        return True
+    return (
+        order.shipped_at is not None
+        and Invoice.objects.filter(
+            order=order, superseded_at__isnull=False
+        ).exists()
+        and invoice.created_at >= order.shipped_at
     )
 
 

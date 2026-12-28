@@ -981,6 +981,10 @@ msgstr[0] "%(query)s (%(type)s) - %(count)s result"
 msgstr[1] "%(query)s (%(type)s) - %(count)s results"
 
 #, python-format
+msgid "%(receipt)s was not canceled in myDATA. %(why)s"
+msgstr "%(receipt)s was not canceled in myDATA. %(why)s"
+
+#, python-format
 msgid "%(region)s is already in the zone %(zone)s."
 msgstr "%(region)s is already in the zone %(zone)s."
 
@@ -8976,8 +8980,8 @@ msgstr "General"
 msgid "Generate codes"
 msgstr "Generate codes"
 
-msgid "Generates the order's retail receipt, registers it with AADE and emails it to the customer. Only for an order that has shipped and has no receipt yet."
-msgstr "Generates the order's retail receipt, registers it with AADE and emails it to the customer. Only for an order that has shipped and has no receipt yet."
+msgid "Generates the order's retail receipt, registers it with AADE and emails it to the customer. Only for an order that has shipped and has no receipt yet, or whose receipt was canceled in myDATA: the new one is dated today, without what was paid back."
+msgstr "Generates the order's retail receipt, registers it with AADE and emails it to the customer. Only for an order that has shipped and has no receipt yet, or whose receipt was canceled in myDATA: the new one is dated today, without what was paid back."
 
 msgid "Generic Tag list/detail and the M2M-through TaggedItem cache. Tags are shared by Products and Blog posts so this surface lives outside both."
 msgstr "Generic Tag list/detail and the M2M-through TaggedItem cache. Tags are shared by Products and Blog posts so this surface lives outside both."
@@ -10388,6 +10392,10 @@ msgstr "In depot"
 msgid "In force"
 msgstr "In force"
 
+#, python-format
+msgid "In force in myDATA for the receipt: %(documents)s. Cancel that there first, from its own page."
+msgstr "In force in myDATA for the receipt: %(documents)s. Cancel that there first, from its own page."
+
 msgid "In kilograms, for example 0.25. 0 when it is not known."
 msgstr "In kilograms, for example 0.25. 0 when it is not known."
 
@@ -10798,6 +10806,10 @@ msgstr "It is not known whether %(voucher_carrier)s issued a voucher for this or
 #, python-format
 msgid "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
 msgstr "It is not known whether myDATA canceled %(documents)s, so nothing else is done with it. %(asks)s"
+
+#, python-format
+msgid "It is not known whether myDATA holds %(documents)s, issued for the receipt. %(asks)s"
+msgstr "It is not known whether myDATA holds %(documents)s, issued for the receipt. %(asks)s"
 
 msgid "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
 msgstr "It is not known whether the courier issued a voucher for this order, so it takes no other tracking number. Settle it first on the order's courier shipment."
@@ -12907,6 +12919,10 @@ msgstr "No orders in this period"
 msgid "No orders yet"
 msgstr "No orders yet"
 
+#, python-format
+msgid "No other receipt is issued. %(why)s"
+msgstr "No other receipt is issued. %(why)s"
+
 msgid "No outside account"
 msgstr "No outside account"
 
@@ -13297,6 +13313,13 @@ msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened
 
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Nothing was changed: the order is not as it was when you opened the window. Open it again."
+
+#, python-format
+msgid "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
+msgstr "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
+
+msgid "Nothing was done: the receipt that the window showed is no longer the order's. Open it again."
+msgstr "Nothing was done: the receipt that the window showed is no longer the order's. Open it again."
 
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Nothing was saved. Fix the marked texts."
@@ -13704,6 +13727,9 @@ msgstr "Only used when target scope is 'Specific categories'; subcategories are 
 msgid "Only used when target scope is 'Specific products'"
 msgstr "Only used when target scope is 'Specific products'"
 
+msgid "Only what the customer was never given may be canceled. If they were given the receipt or the credit, cancel neither: the credit already corrects the receipt."
+msgstr "Only what the customer was never given may be canceled. If they were given the receipt or the credit, cancel neither: the credit already corrects the receipt."
+
 msgid "Only when ACS spells the recipient differently from the voucher request: how you confirmed in the ACS portal that this is the order's parcel. Kept on the order."
 msgstr "Only when ACS spells the recipient differently from the voucher request: how you confirmed in the ACS portal that this is the order's parcel. Kept on the order."
 
@@ -13936,6 +13962,10 @@ msgid "Order #%(order_id)s already has a receipt, so the decision that the goods
 msgstr "Order #%(order_id)s already has a receipt, so the decision that the goods came back can no longer be changed."
 
 #, python-format
+msgid "Order #%(order_id)s closed unpaid, so there is no sale to document."
+msgstr "Order #%(order_id)s closed unpaid, so there is no sale to document."
+
+#, python-format
 msgid "Order #%(order_id)s has a refund waiting for another refund that is still being confirmed, so its receipt is issued once that is settled."
 msgstr "Order #%(order_id)s has a refund waiting for another refund that is still being confirmed, so its receipt is issued once that is settled."
 
@@ -13962,6 +13992,10 @@ msgstr "Order #%(order_id)s has no shipping carrier attached — nothing to down
 #, python-format
 msgid "Order #%(order_id)s has no specimen receipt."
 msgstr "Order #%(order_id)s has no specimen receipt."
+
+#, python-format
+msgid "Order #%(order_id)s has receipt %(receipt)s already, registered in myDATA."
+msgstr "Order #%(order_id)s has receipt %(receipt)s already, registered in myDATA."
 
 #, python-format
 msgid "Order #%(order_id)s was paid more than once"
@@ -16354,12 +16388,24 @@ msgid "Receipt %(number)s waits to be canceled in myDATA. The order's history sa
 msgstr "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 
 #, python-format
+msgid "Receipt %(number)s:"
+msgstr "Receipt %(number)s:"
+
+#, python-format
+msgid "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
+msgstr "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
+
+#, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
 msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new receipt."
 
 #, python-format
 msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
 msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
+
+#, python-format
+msgid "Receipt %(receipt)s, %(total)s."
+msgstr "Receipt %(receipt)s, %(total)s."
 
 msgid "Receipt Counter"
 msgstr "Receipt Counter"
@@ -17392,10 +17438,6 @@ msgstr "Return receipt %(number)s is already canceled in myDATA."
 #, python-format
 msgid "Return receipt %(number)s is registered in myDATA and its movement is closed. There is nothing left to do."
 msgstr "Return receipt %(number)s is registered in myDATA and its movement is closed. There is nothing left to do."
-
-#, python-format
-msgid "Return receipt %(number)s names this receipt. Cancel it in myDATA first, from its own page under Return Receipts, then cancel the receipt."
-msgstr "Return receipt %(number)s names this receipt. Cancel it in myDATA first, from its own page under Return Receipts, then cancel the receipt."
 
 msgid "Return receipt not found."
 msgstr "Return receipt not found."
@@ -20309,6 +20351,10 @@ msgstr "The Ocp-Apim-Subscription-Key from the myDATA developer portal. Secret. 
 msgid "The VAT is zero."
 msgstr "The VAT is zero."
 
+#, python-format
+msgid "The VAT of the sale is due for the period the parcel left (%(date)s). If the new receipt is in a later VAT period, leave its VAT out of the return of that period, and keep it in the return of the period the parcel left."
+msgstr "The VAT of the sale is due for the period the parcel left (%(date)s). If the new receipt is in a later VAT period, leave its VAT out of the return of that period, and keep it in the return of the period the parcel left."
+
 msgid "The VAT on the invoice, kept for your accountant."
 msgstr "The VAT on the invoice, kept for your accountant."
 
@@ -22180,6 +22226,10 @@ msgstr "The receipt is issued by itself when an order ships, or, for a courier o
 msgid "The receipt of order #%(order_id)s is deferred: it waits for %(blockers)s to be settled, and is issued by itself once it is."
 msgstr "The receipt of order #%(order_id)s is deferred: it waits for %(blockers)s to be settled, and is issued by itself once it is."
 
+#, python-format
+msgid "The receipt of order #%(order_id)s was canceled in myDATA. Only you can issue another."
+msgstr "The receipt of order #%(order_id)s was canceled in myDATA. Only you can issue another."
+
 msgid "The receipt of the order was never credited, so it stands."
 msgstr "The receipt of the order was never credited, so it stands."
 
@@ -22304,6 +22354,10 @@ msgstr "The run is recorded as a failure. Fix the component, then check the next
 #, python-format
 msgid "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
 msgstr "The sale ends on %(date)s in WooCommerce. A discount here has no dates: take it off yourself then."
+
+#, python-format
+msgid "The sale has no receipt now. If it took place, press “%(action)s”: the new receipt is for what the store keeps. What was paid back is taken off it, and needs no credit document."
+msgstr "The sale has no receipt now. If it took place, press “%(action)s”: the new receipt is for what the store keeps. What was paid back is taken off it, and needs no credit document."
 
 #, python-format
 msgid "The sale has no receipt yet: press “%(action)s”."
@@ -25399,6 +25453,9 @@ msgstr "When an order is canceled or refunded, all its points are taken back, ev
 msgid "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
 msgstr "When an order is left unfinished at the checkout, the store sends a reminder about the products left in the cart."
 
+msgid "When another receipt took the place of this one: it was canceled in myDATA, or credited as the order closed though the customer had kept the goods. Empty for the receipt in force."
+msgstr "When another receipt took the place of this one: it was canceled in myDATA, or credited as the order closed though the customer had kept the goods. Empty for the receipt in force."
+
 msgid "When enabled, customers can subscribe to a one-time email when this product's price drops below a target. Disabled by default — admins opt products in per SKU."
 msgstr "When enabled, customers can subscribe to a one-time email when this product's price drops below a target. Disabled by default — admins opt products in per SKU."
 
@@ -25548,9 +25605,6 @@ msgstr "When the team's latest event of this scope suppressed the address, by th
 
 msgid "When the visitor was last told, by email, that this confirmed subscription already exists. A resubmission of the newsletter form inside the resend cooldown sends nothing."
 msgstr "When the visitor was last told, by email, that this confirmed subscription already exists. A resubmission of the newsletter form inside the resend cooldown sends nothing."
-
-msgid "When this receipt, credited or canceled as the order closed, stopped being the order's: the customer had kept the goods, and the sale got a new one. Empty for the receipt in force."
-msgstr "When this receipt, credited or canceled as the order closed, stopped being the order's: the customer had kept the goods, and the sale got a new one. Empty for the receipt in force."
 
 msgid "When true, only products on offer: carrying a markdown (discount_percent > 0) or covered by a live automatic promotion on specific products or categories (free shipping, order-wide and coupon-code promotions do not count)."
 msgstr "When true, only products on offer: carrying a markdown (discount_percent > 0) or covered by a live automatic promotion on specific products or categories (free shipping, order-wide and coupon-code promotions do not count)."
@@ -27058,6 +27112,10 @@ msgstr "cart items"
 msgid "carts"
 msgstr "carts"
 
+#, python-format
+msgid "credit document %(number)s"
+msgstr "credit document %(number)s"
+
 msgid "data.eventLocation.displayName"
 msgstr "data.eventLocation.displayName"
 
@@ -27192,6 +27250,10 @@ msgstr "myDATA UID"
 msgid "myDATA Unanswered Since"
 msgstr "myDATA Unanswered Since"
 
+#, python-format
+msgid "myDATA answered that it holds %(number)s already (“%(said)s”), and does not show it to the store, so the platform could not record its MARK. Look for it in myDATA with your accountant: by the MARK, if the answer names one, or by series %(series)s, number %(aa)s. Once it is there, press “%(button)s” on the order, and the platform finds it. If it is not there, check the store's myDATA user ID and subscription key, and ask AADE about the uid %(uid)s. Until the platform has its MARK, neither it nor its receipt can be canceled."
+msgstr "myDATA answered that it holds %(number)s already (“%(said)s”), and does not show it to the store, so the platform could not record its MARK. Look for it in myDATA with your accountant: by the MARK, if the answer names one, or by series %(series)s, number %(aa)s. Once it is there, press “%(button)s” on the order, and the platform finds it. If it is not there, check the store's myDATA user ID and subscription key, and ask AADE about the uid %(uid)s. Until the platform has its MARK, neither it nor its receipt can be canceled."
+
 msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
 msgstr "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
 
@@ -27282,6 +27344,10 @@ msgstr "q must be between %(min)d and %(max)d characters."
 
 msgid "quantity units at unitPrice, before promotions."
 msgstr "quantity units at unitPrice, before promotions."
+
+#, python-format
+msgid "return receipt %(number)s"
+msgstr "return receipt %(number)s"
 
 msgid "sha256 of data+i18n"
 msgstr "sha256 of data+i18n"

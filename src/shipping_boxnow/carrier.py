@@ -33,15 +33,17 @@ from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
-from shipping.exceptions import ShippingParcelTooLargeError
+from shipping.exceptions import (
+    PickupPointSizeUnknown,
+    PickupPointTooSmall,
+    ShippingParcelTooLargeError,
+)
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
     CollectedCash,
     OrderShipmentField,
     PickupPointInAnotherCountry,
-    PickupPointSizeUnknown,
-    PickupPointTooSmall,
     PickupPointUnknown,
     PostalAddress,
     ShippingCarrierInterface,

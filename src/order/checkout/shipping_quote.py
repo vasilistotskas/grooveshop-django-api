@@ -31,13 +31,14 @@ from promotion.engine.teasers import teaser_cost
 from promotion.enum import BenefitType
 from shipping.enum import FreeShippingSource, ShippingKind, ShippingRefusal
 from shipping.exceptions import (
+    PickupPointUnfit,
     ShippingLivePriceUnresolvedError,
     ShippingParcelTooLargeError,
     ShippingRegionUnavailableError,
     ShippingUnavailableError,
     ShippingWeightExceededError,
 )
-from shipping.interfaces import PickupPointUnfit, get_provider
+from shipping.interfaces import get_provider
 from shipping.utils import compute_total_weight_grams
 lazy from shipping.policy import ShippingPolicy, threshold_of
 lazy from shipping.rates import ShippingCharge, ShippingRates

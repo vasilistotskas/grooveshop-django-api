@@ -10,7 +10,6 @@ from django.db.models.signals import post_save
 from django.utils import timezone
 
 from builder.factories import BuilderDocumentFactory
-from order.factories.order import OrderFactory
 from product.factories.product import ProductFactory
 from product.models.product import (
     OFF_SALE_FIELDS,
@@ -136,10 +135,8 @@ class TestSoftDeleteQuerySetMixin:
 
 @pytest.mark.django_db
 class TestBulkDeleteIsSoftForEverySoftDeleteModel:
-    """``Product.delete()`` marks the row; a bulk delete of products (the
-    admin's "Delete selected") removed it for good, while orders and
-    builder documents soft-delete in both forms. One queryset now does it
-    for all three."""
+    """Products and builder documents keep their rows on both instance
+    and bulk deletion, including the admin's "Delete selected" action."""
 
     def test_a_bulk_product_delete_keeps_the_row_flagged(self):
         product = ProductFactory(num_images=0, num_reviews=0)
@@ -168,9 +165,8 @@ class TestBulkDeleteIsSoftForEverySoftDeleteModel:
 
         A product on sale also saves what shoppers saw last, for its
         restore (``product.news``), and its price records, which say when it
-        left the sale; one already off sale keeps what it has,
-        and every other model saves the two columns of the deletion and
-        what its own ``save`` adds to any partial one."""
+        left the sale. A product already off sale and a builder document
+        save only the two deletion fields."""
         deletion = {"deleted_at", "is_deleted"}
         expected = {
             ProductFactory(num_images=0, num_reviews=0, active=True): {
@@ -179,7 +175,6 @@ class TestBulkDeleteIsSoftForEverySoftDeleteModel:
                 *PRICING_DERIVED_FIELDS,
             },
             ProductFactory(num_images=0, num_reviews=0, active=False): deletion,
-            OrderFactory(num_order_items=0): {*deletion, "updated_at"},
             BuilderDocumentFactory(): deletion,
         }
         saved = {}

@@ -60,7 +60,7 @@ def sale(mt_tenant):
         yield order
         expense.delete()
         order.items.all().delete()
-        order.delete()
+        type(order)._base_manager.filter(pk=order.pk).delete()
 
 
 def test_a_cost_and_an_expense_are_in_their_own_stores_figures(mt_tenant, sale):

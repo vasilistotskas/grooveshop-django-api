@@ -62,9 +62,7 @@ def lock_order_and_shipments(order_pk: object) -> None:
     ``transaction.atomic()``; nothing is locked for an order that does not
     exist.
     """
-    locked = Order._base_manager.select_for_update(no_key=True).filter(
-        pk=order_pk
-    )
+    locked = Order.objects.select_for_update(no_key=True).filter(pk=order_pk)
     if not list(locked.values_list("pk", flat=True)):
         return
     for relation in shipment_relations():

@@ -2,16 +2,35 @@
 
 ``--reset`` deletes the rows of every model that is not a system model,
 in foreign-key dependency order; ``--reset-apps`` deletes those of the
-named apps' models in the order the app config lists them."""
+named apps' models in the order the app config lists them. Either refuses,
+before deleting anything, a store with orders ``devtools.demo_orders`` may
+not remove."""
 
 from collections import defaultdict, deque
 
+from django import db
 from django.apps import AppConfig, apps
+from django.core.management.base import CommandError
 from django.db import (
     models,
     transaction,
 )
 from django.db.models import Model
+
+from devtools import demo_orders
+from order.models.order import Order
+
+
+def _reset_rows(model: type[Model]) -> int:
+    count = model._base_manager.count()
+    if not count:
+        return 0
+    if model is Order:
+        demo_orders.delete_demo_orders(Order.objects.all())
+    else:
+        # A soft-delete model's own queryset would only mark its rows.
+        model._base_manager.all().delete()
+    return count
 
 
 class ResetManager:
@@ -21,8 +40,22 @@ class ResetManager:
         self.stdout = stdout
         self.style = style
 
+    def _refuse_a_stores_own_orders(self) -> None:
+        """Refuse first: a reset that stops at the orders has already
+        emptied the apps before them."""
+        if demo_orders.has_orders_to_keep(Order.objects.all()):
+            raise CommandError(
+                f"Store {db.connection.schema_name!r} is not a demo store "
+                "(its is_demo setting is off) and has orders of its own, "
+                "which are tax records; nothing was deleted. Reset a demo "
+                "store instead, or, if this one takes no real orders, turn on "
+                "is_demo (Demo Store) on its page in the platform admin and "
+                "run the reset again."
+            )
+
     def reset_all_data(self) -> None:
         """Reset all seeded data with dependency-aware deletion order"""
+        self._refuse_a_stores_own_orders()
         self.stdout.write(
             self.style.WARNING(
                 "WARNING: This will delete ALL data. Are you sure? (yes/no): "
@@ -38,18 +71,15 @@ class ResetManager:
 
             for model in models_to_reset:
                 if self._should_reset_model(model):
-                    # ``_base_manager``: a reset removes every row for
-                    # good, soft-deleted ones included, and a soft-delete
-                    # model's own queryset would only mark them deleted.
-                    count = model._base_manager.count()
-                    if count > 0:
-                        model._base_manager.all().delete()
+                    count = _reset_rows(model)
+                    if count:
                         self.stdout.write(
                             f"  Deleted {count} {model.__name__} records"
                         )
 
     def reset_apps_data(self, app_names: list[str]) -> None:
         """Reset data for specific apps"""
+        self._refuse_a_stores_own_orders()
         for app_name in app_names:
             try:
                 app_config = apps.get_app_config(app_name)
@@ -64,8 +94,7 @@ class ResetManager:
         with transaction.atomic():
             for model in app_config.get_models():
                 if self._should_reset_model(model):
-                    count = model._base_manager.count()
-                    model._base_manager.all().delete()
+                    count = _reset_rows(model)
                     self.stdout.write(
                         f"  Deleted {count} {model.__name__} records from {app_config.name}"
                     )

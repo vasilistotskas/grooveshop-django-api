@@ -132,8 +132,6 @@ transaction that saves the account once the provider has answered.
   comparison (`order_email_search_ix` is a trigram index on `email` itself):
   the query reads the guest rows through `order_user_created_ix`
   (`user IS NULL`) and filters them. It runs once per address verified.
-  Soft-deleted orders move too, as the data export and the erasure read them
-  (`_subject_orders`).
 - **A link, nothing else.** One `UPDATE` (no `save()`, so no `post_save`) sets
   `user` and `updated_at`. It sends no email, writes no notification and earns
   no loyalty points for an order already placed. It also writes no promotion

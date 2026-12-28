@@ -261,9 +261,8 @@ class RefundMark(EmailMark):
     the email is sent."""
 
     def __init__(self, refund_id: int) -> None:
-        # The money of an order staff deleted is still the customer's.
         super().__init__(
-            Order.objects.all_with_deleted().filter(
+            Order.objects.filter(
                 pk__in=PaymentTransaction.objects.filter(pk=refund_id).values(
                     "order"
                 )

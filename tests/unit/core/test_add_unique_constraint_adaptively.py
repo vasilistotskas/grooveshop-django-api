@@ -273,8 +273,6 @@ def test_a_build_that_fails_after_the_count_leaves_no_index_behind():
 
         assert _index_state() == (True, True)
     finally:
-        Order.objects.all_with_deleted().filter(payment_id="pi_late").update(
-            payment_id=""
-        )
+        Order.objects.filter(payment_id="pi_late").update(payment_id="")
         if _index_state() is None:
             _run()

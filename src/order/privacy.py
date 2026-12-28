@@ -5,8 +5,6 @@ One definition, on the model: ``Order.PERSONAL_FIELDS`` and
 ``Order.PERSONAL_METADATA``, plus the order's withdrawal statements and each
 carrier's own records of the order
 (``ShippingCarrierInterface.erase_recipient_data`` / ``recipient_data``).
-Soft-deleted orders are the subject's too, so every query here reads
-``all_with_deleted``.
 """
 
 from __future__ import annotations
@@ -121,8 +119,7 @@ def erase_orders(
     # decision on it take: neither can write the buyer's values between
     # the read below and the erase.
     list(
-        Order.objects.all_with_deleted()
-        .select_for_update()
+        Order.objects.select_for_update()
         .filter(id__in=order_ids)
         .order_by("id")
         .values_list("id", flat=True)
@@ -143,7 +140,7 @@ def erase_orders(
         for field in Order.PERSONAL_FIELDS
         if field not in Order.BILLING_FIELDS
     }
-    orders = Order.objects.all_with_deleted().filter(id__in=order_ids)
+    orders = Order.objects.filter(id__in=order_ids)
     counts["orders_anonymised"] = orders.update(user=None, **erased)
     counts["withdrawals_anonymised"] = OrderWithdrawal.objects.filter(
         order_id__in=order_ids
@@ -158,15 +155,13 @@ def _clear_and_stamp(order_ids: list[int]) -> None:
     dropped, and the ``personal_data_erased_at`` stamp the daily sweep
     reads."""
 
-    orders = Order.objects.all_with_deleted().filter(id__in=order_ids)
+    orders = Order.objects.filter(id__in=order_ids)
     orders.exclude(keeps_billing()).update(
         **dict.fromkeys(Order.BILLING_FIELDS, "")
     )
     for order_id, metadata in orders.values_list("id", "metadata"):
         if drop_paths(metadata, Order.PERSONAL_METADATA):
-            Order.objects.all_with_deleted().filter(id=order_id).update(
-                metadata=metadata
-            )
+            Order.objects.filter(id=order_id).update(metadata=metadata)
     orders.update(personal_data_erased_at=timezone.now())
 
 
@@ -220,14 +215,13 @@ def erase_late_carrier_data() -> dict[str, int]:
     for carrier in registered_providers():
         written |= carrier.orders_written_since(since)
     swept = sorted(
-        Order.objects.all_with_deleted()
-        .filter(id__in=written, personal_data_erased_at__isnull=False)
-        .values_list("id", flat=True)
+        Order.objects.filter(
+            id__in=written, personal_data_erased_at__isnull=False
+        ).values_list("id", flat=True)
     )
     counts = erase_carrier_data(swept, buyer_values={})
     counts["billing_cleared"] = (
-        Order.objects.all_with_deleted()
-        .filter(personal_data_erased_at__isnull=False)
+        Order.objects.filter(personal_data_erased_at__isnull=False)
         .exclude(keeps_billing())
         .exclude(**dict.fromkeys(Order.BILLING_FIELDS, ""))
         .update(**dict.fromkeys(Order.BILLING_FIELDS, ""))
@@ -256,20 +250,14 @@ def finish_earlier_erasures() -> tuple[int, int]:
     batch runs: the batches page by id, so one that keeps failing cannot
     hold the others back. Returns the orders finished and those whose
     batch failed. Idempotent: a stamped order is never matched again. Found through the email's trigram index
-    (``order_email_search_ix``). A soft-deleted order that erasure skipped
-    was unlinked from its account with its data and cannot be told apart
-    from a guest's."""
+    (``order_email_search_ix``)."""
 
-    pending = (
-        Order.objects.all_with_deleted()
-        .filter(
-            user__isnull=True,
-            email__startswith="deleted-",
-            email__endswith="@deleted.invalid",
-            personal_data_erased_at__isnull=True,
-        )
-        .order_by("id")
-    )
+    pending = Order.objects.filter(
+        user__isnull=True,
+        email__startswith="deleted-",
+        email__endswith="@deleted.invalid",
+        personal_data_erased_at__isnull=True,
+    ).order_by("id")
     finished = failed = last_id = 0
     while batch := list(
         pending.filter(id__gt=last_id).values_list("id", flat=True)[
@@ -303,17 +291,15 @@ def _buyer_values(order_ids: list[int]) -> dict[int, list[str]]:
     found by."""
 
     found: dict[int, list[object]] = {}
-    for order_id, email, first, last, phone, reason in (
-        Order.objects.all_with_deleted()
-        .filter(id__in=order_ids)
-        .values_list(
-            "id",
-            "email",
-            "first_name",
-            "last_name",
-            "phone",
-            "metadata__cancellation__reason",
-        )
+    for order_id, email, first, last, phone, reason in Order.objects.filter(
+        id__in=order_ids
+    ).values_list(
+        "id",
+        "email",
+        "first_name",
+        "last_name",
+        "phone",
+        "metadata__cancellation__reason",
     ):
         found[order_id] = [
             reason if isinstance(reason, str) else "",

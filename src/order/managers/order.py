@@ -25,7 +25,6 @@ from django.db.models.functions import Cast, Coalesce, Concat, Least
 from djmoney.models.fields import MoneyField
 
 from core.managers import OptimizedManager, OptimizedQuerySet
-from core.mixins import SoftDeleteManagerMixin, SoftDeleteQuerySetMixin
 from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
@@ -35,6 +34,7 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
+from order.exceptions import OrderDeletionError
 from order.models.history import OrderHistory
 from pay_way.enum.settlement import PaySettlement
 from product.models.product import Product
@@ -93,13 +93,16 @@ def line_products() -> QuerySet[Product]:
     )
 
 
-class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
+class OrderQuerySet(OptimizedQuerySet):
     """
     Optimized QuerySet for Order model.
 
     Provides chainable methods for common operations and
     standardized `for_list()` and `for_detail()` methods.
     """
+
+    def delete(self):
+        raise OrderDeletionError
 
     def awaiting_online_payment(self) -> Self:
         """Online orders the shopper has not paid yet (see
@@ -390,8 +393,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         extra DB queries.
         """
         return (
-            self.exclude_deleted()
-            .with_user()
+            self.with_user()
             .with_payment_info()
             .with_attribution()
             .with_shipments()
@@ -418,8 +420,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         """
 
         return (
-            self.exclude_deleted()
-            .with_user()
+            self.with_user()
             .with_payment_info()
             .with_attribution()
             .with_items()
@@ -454,8 +455,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         off a read of the VAT lines.
         """
         return (
-            self.exclude_deleted()
-            .with_total_amounts()
+            self.with_total_amounts()
             .with_vat_total()
             .select_related(*shipment_relations())
             .prefetch_related("items")
@@ -487,7 +487,7 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
         return self.filter(status=OrderStatus.REFUNDED)
 
 
-class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
+class OrderManager(OptimizedManager):
     """
     Manager for Order model with optimized queryset methods.
 
@@ -513,7 +513,7 @@ class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
         return OrderQuerySet(self.model, using=self._db).for_tracking()
 
     def with_purchase_time(self) -> OrderQuerySet:
-        """The rows that are not soft-deleted, with their purchase time."""
+        """Orders with their purchase time."""
         queryset = self.get_queryset()
         assert isinstance(queryset, OrderQuerySet)
         return queryset.with_purchase_time()

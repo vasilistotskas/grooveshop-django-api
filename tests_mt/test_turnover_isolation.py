@@ -51,7 +51,7 @@ def sale(mt_tenant):
         snapshot_sale(order, datetime(YEAR, 3, 15, 12, tzinfo=UTC))
         yield order
         order.items.all().delete()
-        order.delete()
+        type(order)._base_manager.filter(pk=order.pk).delete()
 
 
 def test_a_sale_is_in_its_own_stores_figures(mt_tenant, sale):

@@ -30,7 +30,6 @@ from unittest.mock import patch
 import pytest
 from django.test import override_settings
 from django.urls import reverse
-from django.utils import timezone
 from djmoney.money import Money
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -131,7 +130,7 @@ class _Cart:
 
 def _set(order: Order, **fields) -> None:
     """Put *order* in a state without running what leads to it."""
-    Order.objects.all_with_deleted().filter(pk=order.pk).update(**fields)
+    Order.objects.filter(pk=order.pk).update(**fields)
 
 
 def _state(order: Order) -> tuple:
@@ -250,10 +249,6 @@ class TestAnAgentOrderGoesThrough:
             ),
             pytest.param(
                 {"payment_status": PaymentStatus.REFUNDED}, id="refunded"
-            ),
-            pytest.param(
-                {"is_deleted": True, "deleted_at": timezone.now()},
-                id="soft-deleted",
             ),
         ],
     )

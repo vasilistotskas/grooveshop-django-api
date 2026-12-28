@@ -234,19 +234,16 @@ class TestRefused:
             ReferralRefusal.EXISTING_CUSTOMER,
         )
 
-    @pytest.mark.parametrize("hidden", [False, True])
     def test_an_unclaimed_order_of_the_address_counts_too(
-        self, referral, friend, hidden
+        self, referral, friend
     ):
-        before = order_of(
+        order_of(
             None,
             number="3",
             email="friend@example.com",
             status=OrderStatus.DELIVERED,
             created_at=timezone.now() - timedelta(days=90),
         )
-        if hidden:
-            before.delete()
 
         self._refused(
             referral,

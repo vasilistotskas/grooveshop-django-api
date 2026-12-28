@@ -99,13 +99,11 @@ it has stored its order link, which it writes only once the order-creation
 response reaches it. The sweep's minute sets the real delay. Every attempt
 counts towards the maximum, whatever its answer.
 
-An event whose order is deleted, soft-deleted or deleted for good, fails at
-once, with `last_error` "order deleted" (`agent.outbox.ORDER_DELETED`) and no
-call: the gateway renders the event from its own read of the order
-(`GET /api/v1/agent/internal/order/{uuid}`), which finds no soft-deleted
-order, so the event could never be rendered. A deleted order otherwise takes
-its events with it; this covers one deleted between an attempt's claim and
-its read of the order.
+A demo reset removes an order along with its events. If it lands between
+an attempt's claim and its read of the order, the attempt fails at once
+with "order deleted" (`agent.outbox.ORDER_DELETED`) and makes no call.
+The gateway needs its own read of the order to render the event
+(`GET /api/v1/agent/internal/order/{uuid}`).
 
 The first attempt is queued when the change commits (`dispatch_on_commit`).
 Every attempt after it is the sweep's: `deliver-due-agent-order-events` runs

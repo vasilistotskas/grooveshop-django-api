@@ -44,14 +44,13 @@ def verified_email_match(user) -> Q | None:
 def subject_orders(user):
     """The subject's orders: those of the account, and the guest orders
     placed with one of its VERIFIED addresses (``verified_email_match``),
-    as every other guest record is. Soft-deleted ones included: deleting an
-    order in the admin only hides it, and the subject's data stays on it.
+    as every other guest record is.
     The export and the erasure read this one queryset."""
     subject = Q(user=user)
     verified = verified_email_match(user)
     if verified is not None:
         subject |= Q(user__isnull=True) & verified
-    return Order.objects.all_with_deleted().filter(subject)
+    return Order.objects.filter(subject)
 
 
 def guest_subscriptions(user):

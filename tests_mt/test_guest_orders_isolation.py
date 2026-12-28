@@ -26,7 +26,7 @@ def _cleanup(mt_tenant, mt_tenant_b):
     yield
     for schema in (mt_tenant.schema_name, mt_tenant_b.schema_name):
         with schema_context(schema):
-            Order.objects.all_with_deleted().delete()
+            Order._base_manager.all().delete()
             EmailAddress.objects.all().delete()
 
 

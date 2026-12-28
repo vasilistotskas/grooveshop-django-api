@@ -33,19 +33,51 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from django.db.models import QuerySet
 from djmoney.money import Money
 
+from devtools.demo_store import common
 from order.checkout.discounts import (
     add_line_discounts,
     order_discount_total,
     spread_by_remaining_value,
 )
 from order.enum.status import DISPATCHED_STATUSES
+from order.exceptions import OrderDeletionError
 from order.models.item import OrderItem, product_name_for
 from order.models.order import Order
 from order.vat_snapshot import write_vat_lines
 
 CENT = Decimal("0.01")
+
+#: The ``Order.metadata`` key of a reviewer's order, written by
+#: ``devtools.demo_reviews``; its value is the plan's key for the order.
+ORDER_MARKER = "demo_review_seed"
+
+
+def _removable(orders: QuerySet[Order]) -> QuerySet[Order]:
+    """Those of ``orders`` the demo tools may remove: every one in a demo
+    store, in any other only the ones carrying their marker."""
+    if common.current_tenant_is_demo():
+        return orders
+    return orders.filter(metadata__has_key=ORDER_MARKER)
+
+
+def has_orders_to_keep(orders: QuerySet[Order]) -> bool:
+    """Whether ``orders`` holds one the demo tools may not remove."""
+    return orders.exclude(pk__in=_removable(orders).values("pk")).exists()
+
+
+def delete_demo_orders(orders: QuerySet[Order]) -> int:
+    """Remove the demo tools' orders and their dependent rows.
+
+    All or nothing: one order that has to stay refuses the whole call.
+    """
+    if has_orders_to_keep(orders):
+        raise OrderDeletionError
+    # The delete names what it may take, so an order placed since the check
+    # stays.
+    return QuerySet.delete(_removable(orders))[0]
 
 
 @dataclass(frozen=True)

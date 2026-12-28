@@ -156,7 +156,7 @@ def end_parcel_here(order: Order) -> None:
 
 def may_request_q() -> Q:
     """:func:`may_request` as a ``Q`` on a carrier's shipment."""
-    without_a_parcel = Order._base_manager.filter(
+    without_a_parcel = Order.objects.filter(
         Q(tracking_number="") | ShippingService.canceled_number_q(),
         pk=OuterRef("order_id"),
     )
@@ -196,8 +196,8 @@ def remedy_with_a_button(
     *anyway*, what is theirs to do all the same, and why none is requested.
 
     The order as stored now, after the courier was asked: it may have been
-    shipped meanwhile, or deleted, and the failure is reported all the same."""
-    order = Order._base_manager.get(pk=order_id)
+    shipped meanwhile, and the failure is reported all the same."""
+    order = Order.objects.get(pk=order_id)
     if requested_by_staff(order):
         return by_button
     why = why_not_requested(order)

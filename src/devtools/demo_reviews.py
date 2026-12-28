@@ -41,13 +41,19 @@ from djmoney.money import Money
 
 from core.utils.translations import parler_options
 from country.models import Country
+from devtools import demo_orders
 from devtools.demo_catalogue import (
     PRODUCTS,
     ProductRow,
     arrival_days_ago,
     stable_number,
 )
-from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
+from devtools.demo_orders import (
+    ORDER_MARKER,
+    FixtureLine,
+    FixtureOrder,
+    create_orders,
+)
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
@@ -618,7 +624,6 @@ def build_plan(
 SHIPPING = Money(Decimal("3.50"), "EUR")
 #: A reviewer's order is COMPLETED this many days after it was placed.
 COMPLETION_DAYS = ORDER_TO_REVIEW_DAYS - 1
-ORDER_MARKER = "demo_review_seed"
 
 
 def _bump(report: dict[str, int], key: str, amount: int = 1) -> None:
@@ -712,9 +717,9 @@ def seed_reviews() -> dict[str, int]:
         }
         obsolete = [pk for key, pk in existing.items() if key not in wanted]
         if obsolete:
-            Order.objects.all_with_deleted().filter(
-                pk__in=obsolete
-            ).hard_delete()
+            demo_orders.delete_demo_orders(
+                Order.objects.filter(pk__in=obsolete)
+            )
             _bump(report, "orders_removed", len(obsolete))
 
         fixtures = []

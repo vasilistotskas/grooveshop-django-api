@@ -463,18 +463,18 @@ class TestStaffAreTold:
             ),
         ],
     )
-    def test_an_order_deleted_during_the_call_keeps_its_result_and_alert(
+    def test_an_order_shipped_during_the_call_keeps_its_result_and_alert(
         self, courier_of, monkeypatch, carrier, service, error, result
     ):
         courier = courier_of(carrier)
         order = courier.order()
 
-        def deleted_meanwhile(asked):
-            Order.objects.get(pk=asked.pk).delete()
+        def shipped_meanwhile(asked):
+            Order.objects.filter(pk=asked.pk).update(status=OrderStatus.SHIPPED)
             raise error
 
         monkeypatch.setattr(
-            f"{courier.task.__module__}.{service}", deleted_meanwhile
+            f"{courier.task.__module__}.{service}", shipped_meanwhile
         )
         alert = MagicMock()
         monkeypatch.setattr("shipping.alerts.send_email", alert)

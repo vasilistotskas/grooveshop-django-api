@@ -224,7 +224,6 @@ def _receipts_dated_in(days: _Range) -> _Found:
     )
     rows = (
         Invoice.objects.filter(
-            order__is_deleted=False,
             mydata_mark__isnull=False,
             issue_date__range=(days.start, days.end),
         )
@@ -595,7 +594,7 @@ def _credits_and_returns_in(days: _Range) -> _Found:
     returned_here = Q(returned_at__gte=days.first, returned_at__lt=days.last)
     dated_here = Q(issue_date__range=(days.start, days.end))
     rows = (
-        RetailCredit.objects.filter(_registered(), order__is_deleted=False)
+        RetailCredit.objects.filter(_registered())
         .annotate(returned_at=_return_moment())
         .annotate(
             issue_month=_month("issue_date"),
@@ -644,9 +643,7 @@ def month_edges(start: date, end: date) -> list[EdgeList] | None:
     days = _Range(start, end)
     # Only what myDATA registered shows that the platform issues the store's
     # receipts: a store that issues them elsewhere can hold rows never sent.
-    own = Invoice.objects.filter(
-        order__is_deleted=False, mydata_mark__isnull=False
-    ).aggregate(
+    own = Invoice.objects.filter(mydata_mark__isnull=False).aggregate(
         first=Min("issue_date"),
         last=Max("issue_date"),
         in_range=Count("pk", filter=Q(issue_date__range=(start, end))),

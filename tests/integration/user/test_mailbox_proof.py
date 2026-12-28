@@ -239,7 +239,7 @@ def _assert_earlier_ways_in_ended(
 
 
 def _owner_of(order: Order) -> int | None:
-    return Order.objects.all_with_deleted().get(pk=order.pk).user_id
+    return Order.objects.get(pk=order.pk).user_id
 
 
 class TestAnAccountWithNoVerifiedAddress:

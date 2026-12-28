@@ -512,22 +512,6 @@ class TestWhatIsCompared:
         with mydata_enabled():
             assert _listed(FEBRUARY) == {}
 
-    def test_an_order_removed_from_the_store_is_in_no_list(self):
-        _receipt(_order(LAST_OF_FEBRUARY), date(2026, 2, 1))
-        removed = _order(FIRST_OF_MARCH)
-        receipt = _receipt(removed, date(2026, 2, 27))
-        _credit(
-            receipt,
-            date(2026, 2, 28),
-            "10.00",
-            refund=_ledger(
-                removed, PaymentTransactionKind.REFUND, "10.00", FIRST_OF_MARCH
-            ),
-        )
-        Order.objects.filter(pk=removed.pk).update(is_deleted=True)
-
-        assert _listed(FEBRUARY) == {}
-
     def test_an_order_is_in_the_lists_of_both_its_months(self):
         order = _order(FIRST_OF_MARCH)
         _receipt(order, date(2026, 2, 27))

@@ -583,8 +583,7 @@ class WithdrawalService:
         """Lock the order, then the statement (the order every writer
         takes: a submit and an erasure lock the order first)."""
         order = (
-            Order.objects.all_with_deleted()
-            .select_for_update()
+            Order.objects.select_for_update()
             .filter(pk=withdrawal.order_id)
             .first()
         )

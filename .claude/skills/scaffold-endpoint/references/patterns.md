@@ -29,7 +29,7 @@ This file contains every pattern you need to scaffold a complete endpoint. Read 
 | `SortableModel` | `sort_order`, `ordering_scope` (the fields whose values a list shares), `put_in_order()` | Ordered items |
 | `PublishableModel` | `is_published`, `published_at` + `.published()` queryset | Time-sensitive content |
 | `MetaDataModel` | `metadata`, `private_metadata` (JSONField + GIN index) | Extensible entities |
-| `SoftDeleteModel` | `is_deleted`, `deleted_at` + `.all_with_deleted()` | Important entities (orders, products) |
+| `SoftDeleteModel` | `is_deleted`, `deleted_at` + `.all_with_deleted()` | Important entities (products, builder documents) |
 
 ### Standard Model Template
 

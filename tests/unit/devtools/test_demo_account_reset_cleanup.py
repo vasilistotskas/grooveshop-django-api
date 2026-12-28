@@ -88,11 +88,8 @@ class TestResetIsSilent:
         assert mail.outbox == []
         dispatched.assert_not_called()
 
-        orders = Order.objects.all_with_deleted().filter(
-            user__email=account_content.RETAIL_EMAIL
-        )
+        orders = Order.objects.filter(user__email=account_content.RETAIL_EMAIL)
         assert orders.count() == len(account_content.ORDERS)
-        assert not orders.filter(is_deleted=True).exists()
         # ``handle_order_created`` writes "Order created" into the
         # history; no row at all proves the signal never fired.
         assert not OrderHistory.objects.filter(order__in=orders).exists()
@@ -183,7 +180,7 @@ class TestGuestCheckoutsAreCleared:
 
         assert report["guest_orders"] == 1
         assert report["guest_stock_restored"] == 2
-        assert not Order.objects.all_with_deleted().filter(pk=order.pk).exists()
+        assert not Order.objects.filter(pk=order.pk).exists()
         product.refresh_from_db()
         assert product.stock == 10
         reservation.refresh_from_db()
@@ -195,6 +192,7 @@ class TestGuestCheckoutsAreCleared:
             user__email=account_content.RETAIL_EMAIL
         ).count() == len(account_content.ORDERS)
 
+    @pytest.mark.usefixtures("demo_tenant")
     def test_restocking_a_sold_out_product_emails_nobody(
         self, settings, django_capture_on_commit_callbacks
     ):
@@ -236,6 +234,7 @@ class TestGuestCheckoutsAreCleared:
             quantity_delta=2,
         ).exists()
 
+    @pytest.mark.usefixtures("demo_tenant")
     def test_a_guest_order_with_a_payment_ledger_is_cleared_too(self):
         """``PaymentTransaction.order`` is ``PROTECT``: a ledger the reset
         did not remove first would abort the nightly job."""
@@ -253,9 +252,10 @@ class TestGuestCheckoutsAreCleared:
             before=order.created_at + timedelta(seconds=1)
         )
 
-        assert not Order.objects.all_with_deleted().filter(pk=order.pk).exists()
+        assert not Order.objects.filter(pk=order.pk).exists()
         assert not PaymentTransaction.objects.filter(order_id=order.pk).exists()
 
+    @pytest.mark.usefixtures("demo_tenant")
     def test_a_refunded_guest_receipt_and_its_credit_are_cleared_too(self):
         """``RetailCredit`` is ``PROTECT`` towards the order, the receipt
         and the refund: prod demo CRD-2026-000001..3 aborted the nightly
@@ -283,11 +283,12 @@ class TestGuestCheckoutsAreCleared:
             before=order.created_at + timedelta(seconds=1)
         )
 
-        assert not Order.objects.all_with_deleted().filter(pk=order.pk).exists()
+        assert not Order.objects.filter(pk=order.pk).exists()
         assert not RetailCredit.objects.filter(order_id=order.pk).exists()
         assert not Invoice.objects.filter(order_id=order.pk).exists()
         assert not PaymentTransaction.objects.filter(order_id=order.pk).exists()
 
+    @pytest.mark.usefixtures("demo_tenant")
     def test_a_returned_parcel_s_receipt_is_cleared_too(self):
         """``ReturnReceipt`` is ``PROTECT`` towards the order and its
         receipt, like the credit document."""
@@ -304,7 +305,7 @@ class TestGuestCheckoutsAreCleared:
             before=order.created_at + timedelta(seconds=1)
         )
 
-        assert not Order.objects.all_with_deleted().filter(pk=order.pk).exists()
+        assert not Order.objects.filter(pk=order.pk).exists()
         assert not ReturnReceipt.objects.filter(order_id=order.pk).exists()
 
     def test_an_order_placed_after_the_run_began_is_kept(self):
@@ -414,12 +415,7 @@ class TestDemoGiftCardIsRestored:
             kind=GiftCardTransactionKind.REDEEM, order__isnull=True
         )
         assert redeem.amount == -Decimal("10.00")
-        assert (
-            not type(order)
-            .objects.all_with_deleted()
-            .filter(pk=order.pk)
-            .exists()
-        )
+        assert not Order.objects.filter(pk=order.pk).exists()
         adjust = card.transactions.get(kind=GiftCardTransactionKind.ADJUST)
         assert str(adjust.amount) == "10.00"
         assert mail.outbox == []
@@ -576,6 +572,7 @@ class TestStockRestoreReachesSearchAndCaches:
         assert sold_out.stock == row.stock
         self._assert_reached(seen, sold_out)
 
+    @pytest.mark.usefixtures("demo_tenant")
     def test_a_product_a_wiped_guest_order_sold_out_comes_back_everywhere(
         self, watched
     ):

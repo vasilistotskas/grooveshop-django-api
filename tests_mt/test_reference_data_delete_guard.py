@@ -65,8 +65,7 @@ def _make_exclusion(country, region):
 
 
 def _discard(row) -> None:
-    """Remove a row for real: a soft-deleted order still holds its FK, so
-    go through the plain base manager rather than ``row.delete()``."""
+    """Remove the fixture and its foreign key through the base manager."""
     type(row)._base_manager.filter(pk=row.pk).delete()
 
 

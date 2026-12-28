@@ -38,8 +38,8 @@ from order.accounting.mydata import (
 )
 from order.accounting.mydata.types import ERROR_GOODS_KEPT
 from order.accounting.receipt_rules import (
-    put_back_without_receipt,
     receipt_refusal,
+    sales_without_receipt,
 )
 from order.admin.order import OrderAdmin
 from order.enum.status import OrderStatus, PaymentStatus
@@ -788,7 +788,7 @@ class TestAStoreThatIssuesByHand:
     def test_it_finds_the_order_until_it_does(self, order, staff):
         def found() -> tuple[int, bool]:
             page = staff.get(
-                reverse("admin:order_order_changelist"), {"books": "put_back"}
+                reverse("admin:order_order_changelist"), {"books": "no_receipt"}
             )
             return (
                 queries.attention_counts.compute()["sales_without_receipt"],
@@ -830,7 +830,7 @@ class TestAStoreThatIssuesByHand:
             (TOTAL, True, CONFIRMED),
         ]
         assert pressed() == there
-        assert not put_back_without_receipt().exists()
+        assert not sales_without_receipt().exists()
         new = _now(order).invoice
         assert (new.movement, new.mydata_mark != canceled.mydata_mark) == (
             {},
@@ -878,7 +878,7 @@ class TestAStoreThatIssuesByHand:
             customer_kept_the_goods(order)
             _refund(order, f"TRX-{order.pk}")
             with CaptureQueriesContext(connection) as queries:
-                assert not put_back_without_receipt().exists()
+                assert not sales_without_receipt().exists()
             return len(queries)
 
         assert reads() == reads() == reads()
@@ -902,27 +902,27 @@ class TestAStoreThatIssuesByHand:
         _closes(order)
         _collected(order)
         customer_kept_the_goods(order)
-        assert put_back_without_receipt().exists()
+        assert sales_without_receipt().exists()
 
         _refund(order, "TRX-1", "114.00")
 
         assert _now(order).payment_status == PaymentStatus.PARTIALLY_REFUNDED
         assert "refunded in full" in str(receipt_refusal(_now(order)))
-        assert not put_back_without_receipt().exists()
+        assert not sales_without_receipt().exists()
 
     def test_what_owes_none_is_not_listed(self, order):
         customer_kept_the_goods(order)
-        assert put_back_without_receipt().exists()
+        assert sales_without_receipt().exists()
         with mydata_enabled(ready=False):
-            assert not put_back_without_receipt().exists()
+            assert not sales_without_receipt().exists()
 
         _refund(order, "TRX-1")
-        assert not put_back_without_receipt().exists()
+        assert not sales_without_receipt().exists()
 
     def test_one_it_issues_outside_is_not_listed(self, order):
         Order.objects.filter(pk=order.pk).update(document_type="INVOICE")
         customer_kept_the_goods(order)
-        assert not put_back_without_receipt().exists()
+        assert not sales_without_receipt().exists()
 
 
 def test_a_store_that_issues_by_itself_has_nothing_left_to_do(aade):
@@ -930,5 +930,5 @@ def test_a_store_that_issues_by_itself_has_nothing_left_to_do(aade):
     assert kept_goods.describe(_now(order)).document is Document.NEW
     customer_kept_the_goods(order)
     assert "has no receipt yet" not in _notes(order)
-    assert not put_back_without_receipt().exists()
+    assert not sales_without_receipt().exists()
     assert _now(order).status == OrderStatus.COMPLETED

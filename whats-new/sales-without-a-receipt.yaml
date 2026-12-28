@@ -1,0 +1,11 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/receipts
+el:
+  title: "Πωλήσεις χωρίς απόδειξη στον πίνακα ελέγχου"
+  body: "Αν ακυρώσατε απόδειξη στο myDATA και δεν εκδώσατε άλλη, ο πίνακας ελέγχου το δείχνει τώρα στη γραμμή «Πωλήσεις χωρίς απόδειξη». Από εκεί ανοίγετε κάθε παραγγελία και πατάτε «Έκδοση απόδειξης (myDATA)»."
+en:
+  title: "Sales without a receipt on the dashboard"
+  body: "If you canceled a receipt in myDATA and did not issue another, the dashboard now shows it in the line “Sales without a receipt”. Open each order from there and press “Issue receipt (myDATA)”."

@@ -76,7 +76,9 @@ def paid_receipt_order(
         )
     if paid_online:
         PaymentTransactionFactory(
-            order=order, amount=eur(str(total)), provider_reference=PI
+            order=order,
+            amount=eur(str(total)),
+            provider_reference=order.payment_id,
         )
     order.refresh_from_db()
     return order

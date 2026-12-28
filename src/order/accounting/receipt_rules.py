@@ -12,7 +12,7 @@ from decimal import Decimal
 from typing import Any
 
 from django.db import transaction
-from django.db.models import Exists, OuterRef, QuerySet, Sum
+from django.db.models import Exists, OuterRef, Q, QuerySet, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -25,6 +25,7 @@ from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.closed_unpaid import had_closed_unpaid
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
+from order.managers.order import for_nothing_q
 from order.models import CreditAllocation
 from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
@@ -78,28 +79,49 @@ def receipt_issuable(order: Order) -> bool:
     )
 
 
-def put_back_without_receipt() -> QuerySet[Order]:
-    """Orders whose sale was put back (``order.lifecycle.kept_goods``) and that
-    have no receipt in force, though the platform issues the store's. A store
-    that issues by hand finds them by this; in any other, one means that
-    something was missed. A receipt that was created and not registered is
-    followed by its own rules, and a sale that :func:`receipt_refusal` finds
-    refunded in full owes none.
+def sales_without_receipt() -> QuerySet[Order]:
+    """The sales that stand and have no receipt in force, though the platform
+    issues the store's: the receipt was canceled in myDATA and no other was
+    issued, or the sale was put back (``order.lifecycle.kept_goods``) in a
+    store that issues by hand. Nothing issues one by itself, so staff find them
+    by this. Every order here is one for which "Issue receipt" issues it: the
+    button asks the same (:func:`replacement_refusal`,
+    :func:`receipt_refusal`).
 
-    The store's settings are read only when there is such an order: the
-    dashboard asks on every cold page, and hardly ever is there one."""
+    From the moment the parcel left (:data:`RECEIPT_ISSUING_STATUSES`), when
+    the receipt is due, and also once the parcel came back: the sale is undone
+    by giving the money back, and until all of it is back the receipt is owed
+    for the rest.
+
+    Not here: an order whose canceled receipt still has a credit or a return
+    receipt in force, which is canceled first; one that waits for a refund to
+    be settled, which has a list of its own (``receipt_deferred``); and one
+    whose receipt was created and is not registered, which is followed by its
+    own rules.
+
+    The store's settings are read only when there is such an order, and the
+    queries are as many for one as for a hundred: the dashboard asks on every
+    cold page."""
+    replaceable = Invoice.objects.in_force().filter(
+        *(
+            ~Exists(documents.filter(invoice=OuterRef("pk")))
+            for documents in open_cancel.documents_in_force()
+        ),
+        mydata_status=MyDataStatus.CANCELED,
+    )
+    none_yet = Q(sale_restored_at__isnull=False) & ~Exists(
+        Invoice.objects.in_force().filter(order=OuterRef("pk"))
+    )
     orders = list(
         Order.objects.filter(
-            ~Exists(
-                Invoice.objects.in_force()
-                .filter(order=OuterRef("pk"))
-                .exclude(mydata_status=MyDataStatus.CANCELED)
-            ),
-            sale_restored_at__isnull=False,
+            none_yet | Q(pk__in=replaceable.values("order")),
+            ~for_nothing_q(),
+            ~Q(pk__in=Order.objects.receipt_deferred().values("pk")),
+            status__in=RECEIPT_ISSUING_STATUSES,
             document_type=OrderDocumentTypeEnum.RECEIPT,
         ).prefetch_related("items")
     )
-    if not orders:
+    if not orders or not mydata_config.load_config().is_ready():
         return Order.objects.none()
     returned = dict(
         _moved_back()
@@ -108,14 +130,16 @@ def put_back_without_receipt() -> QuerySet[Order]:
         .values_list("order")
         .annotate(total=Sum("amount"))
     )
-    owing = [
-        order.pk
-        for order in orders
-        if not _is_the_whole_sale(order, returned.get(order.pk, Decimal(0)))
-    ]
-    if owing and mydata_config.load_config().is_ready():
-        return Order.objects.filter(pk__in=owing)
-    return Order.objects.none()
+    return Order.objects.filter(
+        pk__in=[
+            order.pk
+            for order in orders
+            if _refusal(
+                order, returned.get(order.pk, Decimal(0)), platform_issues=True
+            )
+            is None
+        ]
+    )
 
 
 def canceled_receipt(order: Order) -> Invoice | None:
@@ -123,8 +147,8 @@ def canceled_receipt(order: Order) -> Invoice | None:
     documents nothing. A person canceled it, so only a person has another
     issued in its place (``order.tasks.receipts.issue_receipt_for_staff``):
     whatever asks for a receipt by itself is refused
-    (:func:`receipt_refusal`). A sale that was put back and still owes one is
-    on staff's list (:func:`put_back_without_receipt`)."""
+    (:func:`receipt_refusal`). While its sale stands it is on staff's list
+    (:func:`sales_without_receipt`)."""
     receipt = Invoice.objects.of(order)
     if receipt is None or receipt.mydata_status != MyDataStatus.CANCELED:
         return None
@@ -346,15 +370,37 @@ def receipt_refusal(
 ) -> str | None:
     """Why the platform will not issue a receipt for *order* now, or
     ``None`` when it will."""
+    if (
+        existing is not None
+        and existing.mydata_status == MyDataStatus.CANCELED
+        and receipt_issuable(order)
+    ):
+        return canceled_reason(order)
+    registered = existing is not None and existing.mydata_mark
+    return _refusal(
+        order,
+        Decimal(0)
+        if registered
+        else refunded_before_receipt(
+            order, before=existing.created_at if existing else None
+        ),
+        platform_issues=mydata_config.load_config().is_ready(),
+    )
+
+
+def _refusal(
+    order: Order, refunded: Decimal, *, platform_issues: bool
+) -> str | None:
+    """The one rule for a receipt that is not there yet, by what its caller
+    read: what was paid back before it (*refunded*), and whether the platform
+    issues the store's receipts (*platform_issues*). A press reads them for one order
+    (:func:`receipt_refusal`), the list for all of them at once
+    (:func:`sales_without_receipt`)."""
     if not receipt_issuable(order):
         return _not_issuable_reason(order)
-    if existing is not None and existing.mydata_status == MyDataStatus.CANCELED:
-        return canceled_reason(order)
-    if (existing is None or not existing.mydata_mark) and (
-        fully_refunded_before_receipt(order, existing)
-    ):
+    if _is_the_whole_sale(order, refunded):
         return _fully_refunded_reason(order)
-    if not mydata_config.load_config().is_ready():
+    if not platform_issues:
         return _(
             "This store issues its receipts outside the platform, "
             "so no receipt is created for order #%(order_id)s."

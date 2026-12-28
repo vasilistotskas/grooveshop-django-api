@@ -29,6 +29,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
+from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
@@ -77,6 +78,17 @@ def why_wait(*documents: Any) -> str | None:
     }
 
 
+def documents_in_force() -> list[QuerySet[Any]]:
+    """The credits and the return receipts that AADE holds or may hold, and
+    that are not canceled: :func:`in_force_of` for every receipt at once."""
+    return [
+        kind._default_manager.filter(held_by_aade_q()).exclude(
+            mydata_status=MyDataStatus.CANCELED
+        )
+        for kind in (RetailCredit, ReturnReceipt)
+    ]
+
+
 def in_force_of(receipt: Invoice) -> list[RetailCredit | ReturnReceipt]:
     """The documents that keep *receipt* from being canceled in myDATA, and a
     canceled one from being replaced: each names it, and AADE holds it or may.
@@ -84,12 +96,8 @@ def in_force_of(receipt: Invoice) -> list[RetailCredit | ReturnReceipt]:
     (``order.tasks.credit_receipts.go_on_with``)."""
     return [
         document
-        for kind in (RetailCredit, ReturnReceipt)
-        for document in kind._default_manager.filter(
-            held_by_aade_q(), invoice=receipt
-        )
-        .exclude(mydata_status=MyDataStatus.CANCELED)
-        .order_by("pk")
+        for documents in documents_in_force()
+        for document in documents.filter(invoice=receipt).order_by("pk")
     ]
 
 

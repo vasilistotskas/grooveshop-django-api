@@ -457,10 +457,10 @@ class StoreAttention(DashboardWidget):
                 "sales_without_receipt",
                 "receipt_long",
                 "danger",
-                _("Sales put back without a receipt"),
+                _("Sales without a receipt"),
                 _("Issue each one from its order"),
                 "order.Order",
-                urlencode({"books": "put_back"}),
+                urlencode({"books": "no_receipt"}),
             ),
             (
                 features.live("product_reviews"),

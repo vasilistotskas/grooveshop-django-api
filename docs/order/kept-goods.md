@@ -69,9 +69,10 @@ A return receipt that AADE refused, and so never held, does not refuse the step
 of D1, D2, D5 and D6 itself (`Document.NEW_BY_HAND`). The window, the message
 after it and the order's note tell staff to press "Issue receipt (myDATA)".
 Until a receipt is there the order is in the order list's "Refund books" filter,
-"Sale put back, no receipt yet", and the dashboard counts it among the things to
-do (`receipt_rules.put_back_without_receipt`). An order whose receipt should have
-gone out by itself and has no row is found the same way. One whose receipt AADE
+"Sale without a receipt", and the dashboard counts it among the things to
+do, with the sales whose receipt was canceled
+([which orders](fiscal-receipt-canceled.md)). A sale put back whose receipt should
+have gone out by itself and has no row is found the same way. One whose receipt AADE
 refused is counted with the other refused receipts.
 
 **A new receipt that is canceled in myDATA in its turn** (issued in error) leaves the

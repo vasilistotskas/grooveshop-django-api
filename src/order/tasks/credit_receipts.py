@@ -344,6 +344,11 @@ def another_receipt(
     window showed (*shown_id*), or ``None`` when it is."""
     if (receipt.pk if receipt is not None else None) == shown_id:
         return None
+    if receipt is not None and shown_id is None:
+        return _(
+            "Nothing was done: the order has receipt %(receipt)s now, and had "
+            "none when the window was opened. Open it again."
+        ) % {"receipt": receipt.invoice_number}
     if receipt is None:
         return _(
             "Nothing was done: the receipt that the window showed is no longer "

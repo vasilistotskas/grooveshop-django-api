@@ -18,10 +18,10 @@ for real has to remove its ledger first, as the demo reset does).
 | `order` | the order (`payment_transactions`) |
 | `kind` | `CHARGE` (a provider captured money), `REFUND` (a provider paid it back, or the merchant paid cash back themselves), `CHARGEBACK` (a lost dispute took the money back: written when it closes against the merchant, never when it opens; it is not a refund and moves no `payment_status`), `COD_COLLECTION` (a courier collected cash), `REFUND_REVERSAL` (a refund the ledger counted that the provider later reported FAILED: the money counts as held again, [§4.2](payments.md); it names the charge like a refund and is keyed on the provider's refund id). |
 | `amount` | always positive; the kind gives the direction |
-| `provider` | `stripe`, `viva_wallet`, or the courier's `acs_cod` / `boxnow_cod`; `manual` on a REFUND the merchant made themselves (cash on delivery paid back by bank transfer or in cash) |
+| `provider` | `stripe`, `viva_wallet`, the courier's `acs_cod` / `boxnow_cod`, or `other_courier` for a courier company we do not talk to; `manual` on a REFUND the merchant made themselves (cash on delivery paid back by bank transfer or in cash) |
 | `provider_reference` | the provider's own id: PaymentIntent, Viva transaction, refund id, voucher / parcel (a Stripe refund, whoever made it, is keyed on its refund id `re_...`) |
 | `charge` | on a REFUND or a CHARGEBACK, the CHARGE it reverses (an order paid twice is refunded payment by payment); null otherwise (a DB check enforces both) |
-| `description` | the reason given for a refund |
+| `description` | the reason given for a refund; who confirmed money staff recorded, and its payout |
 | `fee`, `fee_source` | what the provider charged for this movement, as the provider reported it, and which report (`PaymentFeeSource`: `STRIPE_BALANCE_TRANSACTION`, `VIVA_TRANSACTION_PRICE`). (continues under the table) |
 | `created_at` | when it was recorded |
 
@@ -37,6 +37,8 @@ writer: a delivery repeated by the provider records nothing the second time
 `PaymentSettlementService.handle_payment_succeeded`, `handle_stripe_checkout_completed`,
 `viva_settlement.handle_payment_created` (CHARGE); `OfflineSettlementService.settle_cod_payment`, reached
 from both carriers through `shipping.parcel_reports.record_collected_cash`
+and from staff's word through `confirm_offline_payment`
+([another courier's cash](other-couriers-cash.md))
 (COD_COLLECTION, written in the same atomic step as the payment status,
 [§4.4](payments.md));
 `RefundService.refund_order`, `handle_stripe_refund_made`,

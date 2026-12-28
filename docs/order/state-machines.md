@@ -40,7 +40,10 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     `next_step_forms.py`) shows the steps of `staff_steps` as its first buttons,
     the next one primary, and on a narrow screen also above the summary cards:
     "Start processing" and "Ship" (pending), "Ship" (processing), "Delivered"
-    (shipped), "Completed" (delivered). "Ship" from PENDING goes through
+    (shipped), "Completed" (delivered). Before "Completed" comes "Confirm payment
+    received", as the primary one, while the cash of a delivered order is for
+    staff to record (also on a completed one, which has no other step) (`cash_to_confirm`,
+    [another courier's cash](other-couriers-cash.md)). "Ship" from PENDING goes through
     PROCESSING in one act, with nothing said to the customer of it
     (`order.lifecycle.tracking.advance_to_shipped`).
   - "Ship" takes a courier and a tracking number, both or neither. The couriers

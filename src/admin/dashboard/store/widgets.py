@@ -373,6 +373,19 @@ class StoreAttention(DashboardWidget):
             ),
             (
                 True,
+                "cash_not_received",
+                "payments",
+                "danger",
+                _("Cash on delivery not received"),
+                _(
+                    "Delivered, and the courier's cash is not recorded: the list "
+                    "says what to do"
+                ),
+                "order.Order",
+                urlencode({"cash_on_delivery": "not_received"}),
+            ),
+            (
+                True,
                 "chargebacks_to_settle",
                 "gavel",
                 "danger",

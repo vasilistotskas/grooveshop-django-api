@@ -445,7 +445,7 @@ and says which file holds each § number used here.
   size** with 400 `pickup_point_too_small` on `boxnowLockerId`, and one
   whose sizes are not known with `pickup_point_size_unknown`
   (`ShippingCarrierInterface.assert_pickup_point_fits` raising a
-  `shipping.interfaces.PickupPointUnfit`, run in the locked quote; the
+  `shipping.exceptions.PickupPointUnfit`, run in the locked quote; the
   quote answers the same codes).
   A locker is unknown only until the catalogue names it: each store keeps
   the last catalogue it applied for `BOXNOW_LOCKER_CATALOGUE_KEEP_SECONDS`

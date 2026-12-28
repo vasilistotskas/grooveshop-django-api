@@ -16,7 +16,7 @@ from collections.abc import Callable
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from unfold.dataclasses import ActionDialog, UnfoldAction
@@ -34,7 +34,11 @@ from order.admin.next_step_forms import (
 )
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.status import OrderStatus
-from order.lifecycle.next_steps import staff_steps, why_not_sent
+from order.lifecycle.next_steps import (
+    cash_to_confirm,
+    staff_steps,
+    why_not_sent,
+)
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.tracking import add_tracking_info, advance_to_shipped
 from order.models.order import Order
@@ -47,6 +51,10 @@ STEP_ACTIONS: dict[OrderStatus, str] = {
     OrderStatus.DELIVERED: "record_delivered",
     OrderStatus.COMPLETED: "complete_order",
 }
+
+#: The button that records cash on delivery on staff's word
+#: (``OrderPaymentActionsMixin.confirm_offline_payment``).
+CONFIRM_PAYMENT_ACTION = "confirm_offline_payment"
 
 
 def step_action(step: OrderStatus):
@@ -65,18 +73,15 @@ def step_action(step: OrderStatus):
             )
             if step in staff_steps(order):
                 return view(self, request, *args, **kwargs)
-            return render(
+            return self._say_why_not(
                 request,
-                "admin/order/step_does_not_fit.html",
-                {
-                    "why": why_not_sent(order)
-                    or _(
-                        "This does not fit the order as it is now: “%(status)s”. "
-                        "Someone may have changed it while you had its page open."
-                    )
-                    % {"status": order.get_status_display()},
-                    "order_url": self._order_change_url(order.pk),
-                },
+                why_not_sent(order)
+                or _(
+                    "This does not fit the order as it is now: “%(status)s”. "
+                    "Someone may have changed it while you had its page open."
+                )
+                % {"status": order.get_status_display()},
+                order.pk,
             )
 
         return opened
@@ -225,10 +230,13 @@ class OrderNextStepMixin(OrderAdminHelpers):
         self, order: Order, actions: list[UnfoldAction]
     ) -> list[UnfoldAction]:
         """*actions* without the steps *order* does not take now; the next
-        one is the page's primary button."""
+        one is the page's primary button. Cash on delivery that only staff can
+        record comes before them all."""
         prefix = f"{self.model._meta.app_label}_{self.model._meta.model_name}_"
         steps = [prefix + STEP_ACTIONS[step] for step in staff_steps(order)]
         others = {prefix + name for name in STEP_ACTIONS.values()} - set(steps)
+        if cash_to_confirm(order):
+            steps.insert(0, prefix + CONFIRM_PAYMENT_ACTION)
         for each in actions:
             if each.action_name in steps[:1]:
                 each.variant = ActionVariant.PRIMARY
@@ -236,9 +244,9 @@ class OrderNextStepMixin(OrderAdminHelpers):
 
     @staticmethod
     def _steps_on_the_page(buttons: list[dict]) -> list[dict]:
-        """The steps among the page's *buttons*, to show on the page itself
-        where the buttons are behind "···" (a phone, a tablet). Each opens
-        its dialog as Unfold's own button does
+        """The steps among the page's *buttons*, the primary one whatever its
+        dialog, to show on the page itself where the buttons are behind "···"
+        (a phone, a tablet). Each opens its dialog as Unfold's own button does
         (``unfold/helpers/tab_action.html``)."""
         return [
             {
@@ -252,7 +260,10 @@ class OrderNextStepMixin(OrderAdminHelpers):
             }
             for button in buttons
             if (dialog := button.get("dialog"))
-            and issubclass(
-                dialog.get("form_class") or BaseDialogForm, NextStepForm
+            and (
+                button["variant"] is ActionVariant.PRIMARY
+                or issubclass(
+                    dialog.get("form_class") or BaseDialogForm, NextStepForm
+                )
             )
         ]

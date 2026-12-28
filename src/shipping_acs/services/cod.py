@@ -446,10 +446,7 @@ class AcsCod:
 
         with transaction.atomic():
             locked = lock_with_order(AcsShipment.objects.filter(pk=shipment.pk))
-            if (
-                locked.charge_type != AcsChargeType.COD
-                or locked.cod_amount.amount <= 0
-            ):
+            if not cls.collects_cash(locked):
                 raise AcsCodSettlementError(
                     gettext(
                         "Only a cash-on-delivery shipment with an amount due "
@@ -600,6 +597,14 @@ class AcsCod:
         with the others no shipment explains (``unattributed_payout_q``)."""
         AcsCodPayout.objects.filter(voucher_no=voucher_no).update(
             shipment=None, updated_at=timezone.now()
+        )
+
+    @staticmethod
+    def collects_cash(shipment: AcsShipment) -> bool:
+        """Whether ACS collects an amount for *shipment* on delivery."""
+        return (
+            shipment.charge_type == AcsChargeType.COD
+            and shipment.cod_amount.amount > 0
         )
 
     @staticmethod

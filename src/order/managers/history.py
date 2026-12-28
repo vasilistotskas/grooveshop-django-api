@@ -45,8 +45,9 @@ class OrderHistoryQuerySet(TranslatableOptimizedQuerySet):
     def settlements(self) -> Self:
         """The payment updates that say the order was paid. The first one
         is the payment; a refund the provider reported failed adds one
-        later (``order.webhooks.stripe.refunds``). Cash a courier collected
-        has none: its record is the ledger's ``COD_COLLECTION`` row."""
+        later (``order.webhooks.stripe.refunds``). Cash a courier of
+        ours collected has none: its record is the ledger's ``COD_COLLECTION``
+        row. Cash that staff recorded has both."""
         return self.payment_changes().filter(
             new_value__payment_status=PaymentStatus.COMPLETED
         )

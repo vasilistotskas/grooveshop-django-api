@@ -423,6 +423,12 @@ class ShippingService:
         return cls._any_carrier(rule)
 
     @classmethod
+    def cash_not_paid_out_q(cls, before: datetime) -> Q:
+        """Orders whose cash a carrier collected before *before* and has not
+        paid out, whichever parcel they follow, as a ``Q`` on ``Order``."""
+        return cls._any_carrier(lambda a: a.cash_not_paid_out_q(before))
+
+    @classmethod
     def parcel_returned_q(cls, since: datetime) -> Q:
         """Orders whose own parcel is reported back at the store, its last
         event at *since* or later, as a ``Q`` on ``Order``."""

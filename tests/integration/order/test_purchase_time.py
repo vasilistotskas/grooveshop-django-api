@@ -135,7 +135,7 @@ def test_a_confirmed_transfer_is_the_payment_of_an_order_placed_online():
     before = timezone.now()
 
     OfflineSettlementService.confirm_offline_payment(
-        order, amount=DUE, reference="RF-1", confirmed_by="staff"
+        order, amount=DUE, reference="RF-1", courier="", confirmed_by="staff"
     )
 
     assert before <= _purchase_time(order) <= timezone.now()

@@ -139,43 +139,6 @@ PICKUP_POINT_IN_ANOTHER_COUNTRY = _(
 )
 
 
-PICKUP_POINT_TOO_SMALL = _(
-    "This locker has no compartment for your order's size. Choose another one."
-)
-
-
-PICKUP_POINT_SIZE_UNKNOWN = _(
-    "We cannot confirm yet that this locker takes your order's size. "
-    "Choose another one."
-)
-
-
-class PickupPointUnfit(ValueError):
-    """The pickup point cannot be confirmed to take the order's parcel: no
-    order is sent there (``assert_pickup_point_fits``). ``code`` is the
-    stable code the API answers with, ``message`` what the shopper reads."""
-
-    code: str
-    message: Any
-
-
-class PickupPointTooSmall(PickupPointUnfit):
-    """The pickup point lists the compartment sizes it has, and not the
-    order's."""
-
-    code = "pickup_point_too_small"
-    message = PICKUP_POINT_TOO_SMALL
-
-
-class PickupPointSizeUnknown(PickupPointUnfit):
-    """The pickup point's compartment sizes are not known yet (a locker the
-    carrier's size list does not hold yet): whether it takes the order
-    cannot be told."""
-
-    code = "pickup_point_size_unknown"
-    message = PICKUP_POINT_SIZE_UNKNOWN
-
-
 class PickupPointInAnotherCountry(ValueError):
     """The pickup point is in another country than the order's: no order
     is sent there under the order's country (``deliverable_pickup_point``).
@@ -503,6 +466,22 @@ class ShippingCarrierInterface(ABC):
         Default: ``None``, for a carrier that gives no such report."""
         return None
 
+    def collects_cash(self, shipment: Any) -> bool:
+        """Whether the parcel of *shipment* is paid on delivery, with an
+        amount to collect, so that this carrier reports the cash itself.
+
+        Default: never, for a carrier that collects no cash."""
+        return False
+
+    def cash_not_paid_out_q(self, before: datetime) -> Q | None:
+        """Orders with a parcel that this carrier delivered for cash before
+        *before* and has not paid out, as a ``Q`` on ``Order``; not the demo
+        store's invented ones.
+
+        Default: ``None``, for a carrier whose proof of the cash is the
+        delivery, or that collects none."""
+        return None
+
     def collected_cash(self, shipment: Any) -> CollectedCash:
         """The cash this carrier collected with the parcel of *shipment*, one
         of :meth:`unbooked_collections`.
@@ -664,7 +643,7 @@ class ShippingCarrierInterface(ABC):
         *,
         items: Iterable[tuple[Any, int]],
     ) -> None:
-        """Raise :class:`PickupPointUnfit` when the pickup point
+        """Raise ``shipping.exceptions.PickupPointUnfit`` when the pickup point
         *location* names cannot take ``items`` packed as the carrier
         packs them. Called once the point is known to exist
         (:meth:`deliverable_pickup_point`). Default: every point fits."""

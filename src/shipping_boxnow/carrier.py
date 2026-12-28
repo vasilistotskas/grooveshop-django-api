@@ -33,15 +33,17 @@ from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from shipping.demo import ShipmentRow
 from shipping.enum import ParcelOutcome, ShippingKind, VoucherState
-from shipping.exceptions import ShippingParcelTooLargeError
+from shipping.exceptions import (
+    PickupPointSizeUnknown,
+    PickupPointTooSmall,
+    ShippingParcelTooLargeError,
+)
 from shipping.interfaces import (
     AdminPage,
     AdminPages,
     CollectedCash,
     OrderShipmentField,
     PickupPointInAnotherCountry,
-    PickupPointSizeUnknown,
-    PickupPointTooSmall,
     PickupPointUnknown,
     PostalAddress,
     ShippingCarrierInterface,
@@ -300,6 +302,12 @@ class BoxNowCarrier(ShippingCarrierInterface):
 
     def early_returns(self) -> QuerySet[BoxNowShipment]:
         return BoxNowTracking.early_returns()
+
+    def collects_cash(self, shipment: Any) -> bool:
+        return (
+            shipment.payment_mode == BoxNowPaymentMode.COD
+            and shipment.amount_to_be_collected.amount > 0
+        )
 
     def collected_cash(self, shipment: Any) -> CollectedCash:
         return BoxNowTracking.collected_cash(

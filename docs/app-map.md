@@ -280,6 +280,8 @@ settlement handlers and the one rule that settles a paid event),
 `src/order/payments/payment_poll.py` (`PaymentPollService`: polling the
 provider), `src/order/payments/offline_settlement.py`
 (`OfflineSettlementService`: cash-on-delivery and bank-transfer settlement),
+`src/order/payments/cash_not_received.py` (the orders whose cash on delivery is
+overdue, every courier's, `docs/order/other-couriers-cash.md`),
 `src/order/payments/payment_review.py` (`PaymentReviewService`: a payment
 after a cancel, of the wrong amount or with no order),
 `src/order/lifecycle/tracking.py` (`add_tracking_info`),

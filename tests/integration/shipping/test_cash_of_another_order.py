@@ -15,7 +15,6 @@ from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
 )
-from order.signals import order_paid
 from shipping.parcel_reports import CASH_OF_ANOTHER_ORDER
 from shipping_acs.attention import unattributed_payouts
 from shipping_acs.enum.charge_type import AcsChargeType
@@ -41,15 +40,6 @@ from tests.integration.shipping.support import (
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
-
-
-@pytest.fixture
-def paid_orders():
-    """The orders announced as paid."""
-    announced = MagicMock()
-    order_paid.connect(announced, weak=False)
-    yield lambda: [call.kwargs["order"] for call in announced.call_args_list]
-    order_paid.disconnect(announced)
 
 
 def _on_another_order(parcel: Parcel) -> PaymentTransaction:

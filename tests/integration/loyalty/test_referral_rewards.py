@@ -706,14 +706,15 @@ class TestTakenBack:
     def test_buying_again_pays_no_second_reward(
         self, referral, friend, referrer
     ):
-        """Bought, returned and bought again: decided once, for good."""
+        """Bought, returned and bought again: decided once, for good. To
+        another address, as the first one's would refuse it anyway."""
         order = order_of(friend, number="12")
         process_order_points(order.id)
         _refund_in_full(order)
         reverse_order_points(order.id)
         taken_back = (_ledger(friend), _ledger(referrer))
 
-        process_order_points(order_of(friend, number="12").id)
+        process_order_points(order_of(friend, number="40").id)
 
         assert (_ledger(friend), _ledger(referrer)) == taken_back
         balance = PointsTransaction.objects.get_balance

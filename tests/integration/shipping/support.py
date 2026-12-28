@@ -115,7 +115,7 @@ class Parcel:
         event = {
             "on_its_way": "accepted-to-locker",
             "arriving": "final-destination",
-            "coming_back": "expired",
+            "coming_back": "accepted-for-return",
             "back": "returned",
         }.get(what, what)
         moment = timezone.now() + timedelta(seconds=next(self.clock))

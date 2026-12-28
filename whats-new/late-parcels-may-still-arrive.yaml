@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Ένα δέμα που άργησε δεν επιστρέφει την παραγγελία
+  body: "Όταν ένα δέμα BOX NOW δεν παραληφθεί εγκαίρως ή αναζητείται, η παραγγελία μένει όπως είναι και σημειώνεται «Παρακολούθηση»: ο πελάτης ίσως το πάρει ακόμη. Γίνεται «Επιστράφηκε» μόλις το δέμα γυρίζει, και ο πελάτης το μαθαίνει με email."
+en:
+  title: A late parcel no longer returns its order
+  body: "When a BOX NOW parcel is not collected in time or is being looked for, the order stays as it is and is marked \"Follow up\": the customer may still get it. It becomes \"Returned\" once the parcel is on its way back, and the customer is told by email."

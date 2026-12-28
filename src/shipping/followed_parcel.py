@@ -13,6 +13,7 @@ from typing import Any
 from django.db.models import Q
 
 from order.couriers import parcel_number
+from shipping.enum import ParcelOutcome
 from shipping.services import ShippingService
 
 
@@ -22,6 +23,35 @@ def order_follows(shipment: Any) -> bool:
     to follow."""
     number = parcel_number(shipment.order)
     return not number or number in ShippingService.parcel_numbers(shipment)
+
+
+def followed_parcel_outcome_q(*outcomes: ParcelOutcome) -> Q:
+    """Orders for which a courier reports one of *outcomes* of the parcel they
+    follow (:func:`order_follows`), as a ``Q`` on ``Order``."""
+    return (
+        _has_a_number_q()
+        & ShippingService.any_parcel_outcome_q(*outcomes, under_its_number=True)
+    ) | (
+        ~_has_a_number_q()
+        & ShippingService.any_parcel_outcome_q(
+            *outcomes, under_its_number=False
+        )
+    )
+
+
+def followed_parcel_outcome(order: Any) -> ParcelOutcome | None:
+    """How its courier says the parcel that *order* follows stands, as stored:
+    :func:`followed_parcel_outcome_q` for one order; ``None`` while it has not
+    said, or none reports on it."""
+    outcome = (
+        type(order)
+        .objects.filter(pk=order.pk)
+        .values_list(
+            ShippingService.outcome_case(followed_parcel_outcome_q), flat=True
+        )
+        .get()
+    )
+    return None if outcome is None else ParcelOutcome(outcome)
 
 
 def follows_another_parcel_q() -> Q:

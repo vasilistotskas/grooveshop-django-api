@@ -1,9 +1,110 @@
-# Order system: an order whose parcel was replaced
+# Order system: what a report on a parcel does to its order
 
 > Part of [Order / Payment / Shipping / Notification System](index.md), which maps every topic to its file
 > and says which file holds each § number used here.
 
-## 5.6 What the parcel an order no longer follows does to it
+## 5.6 What a courier's report does to an order
+
+`shipping.parcel_reports` is the one path of both couriers. A report moves an
+order only when it ends the parcel's way to the customer (the first part), and
+only while the order follows that parcel (the second).
+
+### Which reports end a parcel's way
+
+Each courier says in its own words how a parcel stands; its adapter turns that
+into one `ParcelOutcome`, and `ORDER_STATUS_OF_OUTCOME` turns the outcome into
+the order's status. **An order is RETURNED only by a report after which its
+customer cannot get the parcel any more**: its payment is closed with it, and no
+later report takes it out of there. Only staff do, with "The customer kept the
+goods" ([§7.4](kept-goods.md)).
+
+| Report | Outcome | Ends its way | Order | Staff | Customer reads |
+|---|---|---|---|---|---|
+| BOX NOW `delivered`; ACS `delivery_flag` 1 without `returned_flag` | `DELIVERED` | yes | DELIVERED, COMPLETED once paid | nothing | the "delivered" email |
+| BOX NOW `returned`; ACS status 7, both flags | `RETURNED` | yes | RETURNED; a payment still PENDING becomes CANCELED | the return receipt ([§7.4](fiscal-return-receipts.md)) | the email below, unless an earlier report sent it |
+| BOX NOW `accepted-for-return`, a depot scan after `expired`, and any scan after either; ACS status 6 (`returned_flag` alone) | `COMING_BACK` | yes | as above | nothing | "Your parcel was not delivered, so it goes back to the store", once |
+| BOX NOW `expired`, and a scan after it that is not the depot's | `UNCOLLECTED` | **no** | as it was; one that had not shipped becomes SHIPPED, and its customer is not told | a note, and follow-up ([§2.3](state-machines.md)) | nothing from the store: BOX NOW reminds them |
+| BOX NOW `missing`, `lost` | `LOOKED_FOR` | **no** | as it was | a note, and follow-up | nothing |
+| any scan after `missing` or `lost` | none: found | no | goes on | nothing | as of any parcel |
+| BOX NOW `canceled` | `NEVER_LEFT` | - | as it was ([§2.1](state-machines.md)) | follow-up | nothing |
+| ACS voucher canceled | `UNCLEAR` | - | an open one is canceled ([§5.1](shipping-acs.md)) | - | the "canceled" email |
+
+What the couriers' own documents say (read on 2026-12-27: BOX NOW's
+Webhook-Based Parcel Tracking Guide v1.4.6 and API Manual v7.2, the latest
+it publishes; ACS's REST manual of April 2026):
+
+- **`expired`**: "Parcel has expired and will return to the sender". Not at once:
+  by BOX NOW's terms (boxnow.gr, `terms-of-use-for-shipping-services`) the time at
+  the locker is then renewed, «ο χρόνος παραμονής ανανεώνεται αυτομάτως για 24
+  ώρες», and only when that has passed does the parcel go to BOX NOW's premises
+  and back to the sender. So the customer may still collect it, and the scan of
+  the depot is the report that says they cannot.
+- **`missing`**: "BOX NOW pickup courier was unable to obtain the parcel".
+  **`lost`** and `missing` both read "To be found" («Προς εντοπισμό») on BOX NOW's
+  own tracking page: neither is an end. The order stays open until BOX NOW finds the parcel or staff decide.
+- **`accepted-for-return`**: "Parcel has been accepted from customer and will be
+  returned to the sender". **`returned`**: "Parcel has been returned to the
+  sender".
+- **ACS** turns a parcel around ten days after it could not be delivered:
+  «αρχικά θα υπάρχει shipment_status 6 – προς επιστροφή και στο τέλος
+  shipment_status 7 όταν παραδοθεί στον αποστολέα μαζί με "returned_flag": 1 και
+  "delivery_flag": 1» (p. 20). It has no report of a parcel out of time that can
+  still be collected, and none of a lost one.
+
+**What the customer of a returned order reads** goes by what the courier says of the
+parcel the order follows (`followed_parcel_outcome`, `_NOT_DELIVERED` in
+`src/order/emails/customer.py`), not by the status alone, because staff can mark an
+order as returned too:
+
+| The parcel | The email |
+|---|---|
+| on its way back, or back | it was not delivered, so it goes back to the store |
+| out of time (`UNCOLLECTED`), and staff gave up on it | it was not collected in time |
+| missing or lost (`LOOKED_FOR`), and staff gave up on it | the courier cannot find it, so it was not delivered |
+| delivered, also once before (the customer sends it back by the same parcel), or none that a courier of ours reports on | the status's own text: the return was received |
+
+A report that comes late counts for what it explains: `expired` that arrives
+after the depot scan that followed it returns the order.
+
+**Orders returned too early.** The releases before #1482 returned an order at
+`expired`, `missing` and `lost`. `manage.py repair_early_returns` finds those
+whose parcel was then delivered. It books the cash the courier collected, unless
+the ledger has it, and takes the one way out of an order that closed unpaid,
+["The customer kept the goods"](kept-goods.md), with the courier's record for a
+person's word: the receipt, the turnover, the payment, the status and the stock
+are what that step makes them. The dry run says each of these for each order;
+`--apply` does them.
+
+- It leaves an order alone, and says why. Nothing of it is booked then: that is for
+  `book_collected_cash`, with its note and its alert. It is listed again at every
+  run, until a person settled it.
+  - **Staff put units back into stock that no refund by lines names**
+    (`KeptSale.unclear`). The courier's record proves the delivery, not that the goods
+    stayed: they may have been brought back, and the cash handed over outside the
+    platform. The order's page asks, once the ledger holds the cash: until
+    `book_collected_cash --apply` it offers neither the step nor the refund, and the
+    line says so.
+  - **It was paid before it was returned**, online for one, so it never closed unpaid:
+    its payment, receipt, stock and turnover were never taken back. Only its status is
+    wrong, and nothing changes that one. It is not refunded for it, and the points it
+    would have earned are given by hand. When staff restocked units or gave money back
+    since, the line names both: staff find out from the customer whether they have the
+    goods, and finish what is left. One who has them and was refunded in full has the
+    payment too: staff ask for the goods or the payment.
+  - The step refuses it ([R1 to R9](kept-goods.md): cash that was paid back, a return
+    receipt in force), it follows another parcel by now, or the ledger has the cash for
+    another order.
+- **The customer still believes the order was returned.** They were told so when it
+  closed, and the repair emails nothing but a new receipt. The order's note gives the
+  day and says that nobody has told them otherwise: the store may want to write to
+  them. The log of the emails says it (`EmailLog`): an order whose email was skipped,
+  failed or bounced has no such sentence.
+- **Run it before `book_collected_cash`**, which would book the same cash as owed
+  back and ask staff to refund it. Run after it, it does the same.
+- An order that fails is left as it was, reported at the end, and keeps no other
+  order or store from its turn.
+
+### When the order follows another parcel
 
 A voucher its courier would not cancel any more (on ACS's pickup list, a BOX
 NOW parcel on its way or lost) can be replaced: staff write the number of
@@ -11,8 +112,7 @@ another parcel on the order ([§5](shipping.md)). The courier goes on reporting
 on the first one. Below, **A** is the parcel of the shipment and **B** the
 number the order follows instead.
 
-**The rule** (`shipping.parcel_reports`, the one path of both couriers): a
-report on a parcel moves its order only while the order follows that parcel
+**The rule**: a report on a parcel moves its order only while the order follows that parcel
 (`shipping.followed_parcel.order_follows`). It does when the order's number is one of the shipment's
 (ACS's children of a multipart voucher included), and when it has none to
 follow: empty, or of a canceled voucher (`order.couriers.parcel_number`).
@@ -27,7 +127,7 @@ of its summary (`AcsShipment.summary_changed_at`), for
 `RETURNED_PARCEL_WATCH_DAYS` (`watched_replaced_q`,
 `src/shipping_acs/tasks/tracking.py`). BOX NOW's poll never looked at the order.
 
-### A's reports, while the order follows B
+#### A's reports, while the order follows B
 
 The payment column is the payment status after the report. "As it was" is
 PENDING for cash on delivery and COMPLETED for an order paid online.
@@ -41,7 +141,8 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 | 5 | delivered, cash on delivery | BOX NOW | DELIVERED | COMPLETED | COMPLETED | delivered; cash | nothing |
 | 6 | its cash paid out | ACS | SHIPPED | SHIPPED | COMPLETED | cash | nothing |
 | 7 | its cash paid out | ACS | DELIVERED | COMPLETED | COMPLETED | cash | nothing |
-| 8 | on its way back or lost; at BOX NOW also expired or missing | both | SHIPPED, DELIVERED, COMPLETED | as it was | as it was | not delivered | nothing |
+| 8 | on its way back | both | SHIPPED, DELIVERED, COMPLETED | as it was | as it was | not delivered | nothing |
+| 8a | out of time, missing or lost | BOX NOW | SHIPPED, DELIVERED, COMPLETED | as it was | as it was | none: it may still arrive | nothing |
 | 9 | back in the store | both | SHIPPED, DELIVERED, COMPLETED | as it was | as it was | back | nothing |
 | 10 | canceled | both | PROCESSING, SHIPPED | as it was | as it was | none: staff did it | nothing |
 
@@ -58,7 +159,7 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
   its customer, and B sent, two units left the store and one was counted: staff
   take the second off by hand, on the product.
 
-### A's cash, whatever the order follows
+#### A's cash, whatever the order follows
 
 | # | The order when the courier's proof arrives | Payment | Ledger | Staff |
 |---|---|---|---|---|
@@ -103,7 +204,7 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 - BOX NOW's proof is the delivery, so it counts also when staff pressed
   "Delivered" before BOX NOW reported it.
 
-### A and B both have a shipment
+#### A and B both have a shipment
 
 A is the order's own parcel: of the courier its provider names, whose shipment the
 receipt was built from. The provider cannot change while a courier has a live voucher
@@ -119,34 +220,43 @@ issuer and for the dashboard's list (`ShippingService.parcel_outcome`,
 | 25 | on its way back | delivered | none until A is back |
 | 26 | canceled | back in the store | issued: the goods left with B, under the same receipt |
 
-### The order follows A, or no number
+The receipt goes by the order's own parcel; what the customer waits for is the one it
+follows. So the follow-up list and the note of a late parcel are about B
+(`followed_parcel.followed_parcel_outcome_q`, the form of `order_follows` for a list),
+and a late A that B replaced asks nobody.
+
+#### The order follows A, or no number
 
 | # | The order's number | A | Order | Payment |
 |---|---|---|---|---|
 | 15 | A's own, a child voucher of A's, none, or a canceled voucher's | delivered | DELIVERED (COMPLETED once paid) | as today |
-| 16 | the same | on its way back, expired, missing, lost | RETURNED | PENDING becomes CANCELED |
+| 16 | the same | on its way back, or back | RETURNED | PENDING becomes CANCELED |
+| 16a | the same | out of time, missing or lost | as it was | as it was |
 | 17 | the same | on its way | SHIPPED, from PENDING or PROCESSING | as it was |
 
-### A's number is written again
+#### A's number is written again
 
 | # | The order's number, until now B's, becomes | A, as last reported | Order | Payment |
 |---|---|---|---|---|
-| 20 | A's own, a child voucher of A's, none, or a canceled voucher's | delivered, on its way back, lost, back or on its way | as rows 15 to 17 say | as rows 15 to 17 say |
+| 20 | A's own, a child voucher of A's, none, or a canceled voucher's | delivered, on its way back, back, late or on its way | as rows 15 to 17 say | as rows 15 to 17 say |
 
 A courier reports an end once, so nothing more would come to move the order.
 Whoever writes the number queues `catch_up_order_with_its_parcel`, which applies
 A's last report as if it came now (`ShippingCarrierInterface.apply_last_report`).
 Not of a canceled voucher: it says nothing of where the goods are.
 
-### B's own reports
+#### B's own reports
 
 | # | B | What moves the order |
 |---|---|---|
 | 18 | a parcel of the store's other carrier, with a shipment of its own | its own reports, by the same rule (rows 15 to 17), whatever A did before |
 | 19 | any other number, written by hand | staff: no courier reports on it |
 
-Every row is a test in `tests/integration/shipping/test_replaced_parcel.py`,
-which names it; row 21 is `test_cash_of_another_order.py` beside it, and rows 22 to 26
+Every numbered row is a test in
+`tests/integration/shipping/test_replaced_parcel.py`, which names it. Beside it,
+row 21 is `test_cash_of_another_order.py`; rows 8a and 16a, and the table of
+the reports above, are `test_late_parcel.py`; the orders returned too early are
+`test_repair_early_returns.py`. Rows 22 to 26 are
 `tests/integration/order/test_return_receipt_tracking.py`.
 
 `manage.py book_collected_cash` books the cash that releases before #1481

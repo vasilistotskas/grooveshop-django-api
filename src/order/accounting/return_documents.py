@@ -27,9 +27,10 @@ receipt still in force. A canceled order cannot be marked as returned.
 * A return after the delivery. An order that was ever delivered, by its
   history or by its carrier, moves goods back in a movement of its own, not
   the receipt's, and its money side is the credit document alone.
-* A parcel that is not with the store: on its way back, lost, missing, or
-  expired at its pickup point. The order is RETURNED by then,
-  so its notes say why no return receipt was issued. The carrier's report
+* A parcel that is not with the store. One on its way back has its order
+  RETURNED already. One out of time at its pickup point, missing or lost may
+  still be delivered, and its order is RETURNED only when staff mark it so. The
+  order's notes say why no return receipt was issued: the carrier's report
   that the parcel is back issues it, or staff do once they have it.
 * A parcel that never left: BOX NOW cancels one only before the pickup. For a
   canceled ACS voucher nobody can tell from its record, so the order's notes
@@ -72,7 +73,7 @@ from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
 from order.models.retail_credit import RetailCredit
 from order.models.return_receipt import ReturnCounter, ReturnReceipt
-from shipping.enum import ParcelOutcome
+from shipping.enum import NOT_WITH_THE_STORE, ParcelOutcome
 from shipping.followed_parcel import own_parcel_replaced_q
 from shipping.services import ShippingService
 from tenant import celery as tenant_celery
@@ -115,7 +116,7 @@ def _where_is_the_parcel(order: Order) -> _Parcel:
     match outcome:
         case ParcelOutcome.RETURNED:
             return _Parcel.BACK
-        case ParcelOutcome.NOT_BACK:
+        case outcome if outcome in NOT_WITH_THE_STORE:
             return _Parcel.NOT_WITH_THE_STORE
         case ParcelOutcome.NEVER_LEFT:
             return _Parcel.NEVER_LEFT
@@ -392,7 +393,7 @@ def _came_back_under_the_duty_q() -> Q:
     return ShippingService.parcel_returned_q(since) | (
         marked_returned
         & ~ShippingService.parcel_outcome_q(
-            ParcelOutcome.NOT_BACK,
+            *NOT_WITH_THE_STORE,
             ParcelOutcome.NEVER_LEFT,
             ParcelOutcome.UNCLEAR,
         )

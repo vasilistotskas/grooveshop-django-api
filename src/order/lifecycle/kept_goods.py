@@ -215,7 +215,7 @@ def _may_be_held(credit: RetailCredit) -> bool:
 def describe(order: Order) -> KeptSale:
     stored = StoredValues.stored_value(order)
     currency = order.amount_due.currency
-    lines = _restocked_lines(order)
+    lines = restocked_lines(order)
     return KeptSale(
         held=Money(_cash_held(order), currency),
         gift_card_returned=Money(stored.gift_card_returned, currency),
@@ -309,7 +309,7 @@ def customer_kept_the_goods(
     order = Order.objects.select_for_update().get(pk=order.pk)
     if (why := refusal(order)) is not None:
         raise KeptGoodsRefused(str(why))
-    lines = _restocked_lines(order)
+    lines = restocked_lines(order)
     stayed = _what_came_back(lines, came_back or {})
     # By the status it has now, which the step changes.
     kept = _put_back_by_the_cancel(order)
@@ -443,7 +443,7 @@ def _put_back_by_the_cancel(order: Order) -> Counter[int]:
     )
 
 
-def _restocked_lines(order: Order) -> list[RestockedLine]:
+def restocked_lines(order: Order) -> list[RestockedLine]:
     """The lines staff put units of back on the shelf, and what is known of
     them. A refund by lines says that the units it paid for came back. Of any
     other only a person knows: the goods come first and the refund follows

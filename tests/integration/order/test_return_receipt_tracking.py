@@ -305,18 +305,23 @@ class TestABoxNowEventThatIsNotTheReturn:
     def test_nor_does_an_expiry_that_arrives_late(
         self, aade, commit, django_capture_on_commit_callbacks
     ):
-        """An older event leaves the parcel's state alone, but makes the
-        order RETURNED."""
+        """The older event leaves the parcel's state alone, and says that the
+        depot scan after it was on the way back."""
         shipment, _invoice = _shipped_boxnow(django_capture_on_commit_callbacks)
+        with commit():
+            _boxnow_webhook(shipment, "in-depot")
+        later = timezone.now() + timedelta(hours=1)
+        shipment.events.update(event_time=later)
         BoxNowShipment.objects.filter(pk=shipment.pk).update(
-            parcel_state=BoxNowParcelState.IN_DEPOT,
-            last_event_at=timezone.now() + timedelta(hours=1),
+            last_event_at=later
         )
+        order = Order.objects.get(pk=shipment.order_id)
+        assert order.status != OrderStatus.RETURNED
 
         with commit():
             _boxnow_webhook(shipment, "expired")
 
-        order = Order.objects.get(pk=shipment.order_id)
+        order.refresh_from_db()
         assert order.status == OrderStatus.RETURNED
         assert aade.returns == []
         assert not ReturnReceipt.objects.exists()

@@ -2532,8 +2532,8 @@ msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγ
 msgid "After how many days without a change the cart of a visitor without an account is deleted. At least 1. While checkout reminders are on, your privacy policy states this number."
 msgstr "Μετά από πόσες ημέρες χωρίς αλλαγή διαγράφεται το καλάθι ενός επισκέπτη χωρίς λογαριασμό. Τουλάχιστον 1. Όσο οι υπενθυμίσεις αγοράς είναι ενεργές, τον αριθμό αυτό τον γράφει η πολιτική απορρήτου σας."
 
-msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled is always marked."
-msgstr "Μετά από πόσες ημέρες χωρίς παράδοση μια παραγγελία σημειώνεται προς παρακολούθηση, στον Πίνακα ελέγχου και στη λίστα παραγγελιών. Οι απλήρωτες online παραγγελίες δεν μετρούν. Με 0 καμία δεν σημειώνεται για τις ημέρες της· όποια έχει ακυρωμένο δέμα BOX NOW σημειώνεται πάντα."
+msgid "After how many days without delivery an order is marked for follow-up, on the dashboard and in the order list. Unpaid online orders are left out. With 0 no order is marked for its days; one whose BOX NOW parcel was canceled, not collected in time or cannot be found is always marked."
+msgstr "Μετά από πόσες ημέρες χωρίς παράδοση μια παραγγελία σημειώνεται προς παρακολούθηση, στον Πίνακα ελέγχου και στη λίστα παραγγελιών. Οι απλήρωτες online παραγγελίες δεν μετρούν. Με 0 καμία δεν σημειώνεται για τις ημέρες της· όποια έχει δέμα BOX NOW που ακυρώθηκε, δεν παραλήφθηκε εγκαίρως ή δεν βρίσκεται σημειώνεται πάντα."
 
 msgid "After how many days without signing in a customer who has bought from you gets the “We miss you” email. A lower number writes to more customers; the email itself is turned off in Emails."
 msgstr "Μετά από πόσες ημέρες χωρίς σύνδεση παίρνει το email «Μας λείψατε» ένας πελάτης που έχει αγοράσει από εσάς. Μικρότερος αριθμός σημαίνει περισσότερους παραλήπτες· το ίδιο το email κλείνει από τη σελίδα Email."
@@ -12509,8 +12509,14 @@ msgstr "Χρειάζεται παρακολούθηση"
 msgid "Needs follow-up since"
 msgstr "Χρειάζεται παρακολούθηση από"
 
+msgid "Needs follow-up: the carrier cannot find the parcel and is looking for it."
+msgstr "Χρειάζεται παρακολούθηση: ο μεταφορέας δεν βρίσκει το δέμα και το αναζητά."
+
 msgid "Needs follow-up: the parcel was canceled while the order is still open. Create a new parcel or cancel the order."
 msgstr "Χρειάζεται παρακολούθηση: το δέμα ακυρώθηκε ενώ η παραγγελία είναι ακόμη ανοιχτή. Δημιουργήστε νέο δέμα ή ακυρώστε την παραγγελία."
+
+msgid "Needs follow-up: the parcel was not collected in time. The customer may still collect it for a short while."
+msgstr "Χρειάζεται παρακολούθηση: το δέμα δεν παραλήφθηκε εγκαίρως. Ο πελάτης ίσως μπορεί ακόμη να το παραλάβει για λίγο."
 
 msgid "Neither"
 msgstr "Κανένα από τα δύο"
@@ -13494,6 +13500,10 @@ msgstr "Παλιά διεύθυνση"
 
 msgid "On"
 msgstr "Ενεργό"
+
+#, python-format
+msgid "On %(date)s the customer was told that the order was returned, and nobody has told them otherwise. You may want to write to them."
+msgstr "Στις %(date)s ο πελάτης ενημερώθηκε ότι η παραγγελία επιστράφηκε, και από τότε κανείς δεν του είπε κάτι άλλο. Ίσως θέλετε να του γράψετε."
 
 #, python-format
 msgid "On %(when)s the campaign starts by itself."
@@ -14574,6 +14584,10 @@ msgstr "Παραλήπτης δέματος"
 
 msgid "Parcel sender"
 msgstr "Αποστολέας δέματος"
+
+#, python-brace-format
+msgid "Parcel {number} was not collected in time, {carrier} says. The customer may still collect it for a short while; if not, it comes back. The order changes once {carrier} reports which. If the customer still wants it, tell them to collect it now."
+msgstr "Το δέμα {number} δεν παραλήφθηκε εγκαίρως, σύμφωνα με την {carrier}. Ο πελάτης ίσως μπορεί ακόμη να το παραλάβει για λίγο· αν όχι, επιστρέφει. Η παραγγελία αλλάζει μόλις η {carrier} αναφέρει τι έγινε. Αν ο πελάτης το θέλει ακόμη, πείτε του να το παραλάβει τώρα."
 
 msgid "Parcel_COD_Amount from ACS."
 msgstr "Parcel_COD_Amount από την ACS."
@@ -20690,6 +20704,9 @@ msgstr "Το κουπόνι που έδωσε την εγγραφή· null γι�
 msgid "The courier cannot be reached right now. Try again in a moment."
 msgstr "Δεν είναι δυνατή η επικοινωνία με τον courier αυτή τη στιγμή. Δοκίμασε ξανά σε λίγο."
 
+msgid "The courier cannot find your parcel, so it was not delivered. If you still want what you ordered, please contact us."
+msgstr "Ο courier δεν βρίσκει το δέμα σας, οπότε δεν παραδόθηκε. Αν θέλετε ακόμη όσα παραγγείλατε, επικοινωνήστε μαζί μας."
+
 #, python-brace-format
 msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
 msgstr "Η μεταφορική έχει το voucher {number} για αυτή την παραγγελία. Γράψτε τον αριθμό του, ή τον αριθμό του δέματος που στέλνετε στη θέση του."
@@ -21667,6 +21684,10 @@ msgstr "Το σύνολο της παραγγελίας άλλαξε. Ελέγξ
 #, python-brace-format
 msgid "The order total is below this wholesale tier's minimum of {minimum}."
 msgstr "Το σύνολο της παραγγελίας είναι κάτω από το ελάχιστο {minimum} αυτής της βαθμίδας χονδρικής."
+
+#, python-format
+msgid "The order was marked as returned while parcel %(number)s could still be delivered. On %(date)s the carrier delivered it."
+msgstr "Η παραγγελία σημειώθηκε ως επιστραμμένη ενώ το δέμα %(number)s μπορούσε ακόμη να παραδοθεί. Στις %(date)s ο μεταφορέας το παρέδωσε."
 
 msgid "The order was refunded or charged back"
 msgstr "Τα χρήματα της παραγγελίας επιστράφηκαν ή αντιλογίστηκαν από την τράπεζα"
@@ -26588,6 +26609,12 @@ msgstr "Το δέμα σας είναι καθ' οδόν"
 msgid "Your parcel is on its way!"
 msgstr "Το δέμα σας είναι καθ' οδόν!"
 
+msgid "Your parcel was not collected in time. If you still want what you ordered, please contact us."
+msgstr "Το δέμα σας δεν παραλήφθηκε εγκαίρως. Αν θέλετε ακόμη όσα παραγγείλατε, επικοινωνήστε μαζί μας."
+
+msgid "Your parcel was not delivered, so it goes back to the store. If you still want what you ordered, please contact us."
+msgstr "Το δέμα σας δεν παραδόθηκε και επιστρέφει στο κατάστημα. Αν θέλετε ακόμη όσα παραγγείλατε, επικοινωνήστε μαζί μας."
+
 msgid "Your password has been changed."
 msgstr "Ο κωδικός πρόσβασής σας άλλαξε."
 
@@ -27373,6 +27400,10 @@ msgstr "χωρίς voucher"
 #, python-brace-format
 msgid "{carrier} brought parcel {number} back to the store. The order follows {followed} now, so its status did not change."
 msgstr "Η {carrier} έφερε το δέμα {number} πίσω στο κατάστημα. Η παραγγελία ακολουθεί πια το {followed}, οπότε η κατάστασή της δεν άλλαξε."
+
+#, python-brace-format
+msgid "{carrier} cannot find parcel {number} and is looking for it. It may still be delivered, so the order stays as it is. Check that it left the store. If it is not found, send another parcel, or mark the order as returned and give back what was paid."
+msgstr "Η {carrier} δεν βρίσκει το δέμα {number} και το αναζητά. Μπορεί ακόμη να παραδοθεί, οπότε η παραγγελία μένει όπως είναι. Ελέγξτε ότι έφυγε από το κατάστημα. Αν δεν βρεθεί, στείλτε άλλο δέμα ή σημειώστε την παραγγελία ως επιστραμμένη και επιστρέψτε ό,τι πληρώθηκε."
 
 #, python-brace-format
 msgid "{carrier} collected {amount} with parcel {number}, and the proof came after the order closed unpaid. The money is recorded and the order stays closed, so the amount is owed back: refund it from the order's page, as a goodwill amount. If the customer kept the goods, do not refund it: press “The customer kept the goods” there, and the sale is put back with a new receipt."

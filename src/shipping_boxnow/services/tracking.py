@@ -8,7 +8,7 @@ from typing import Any
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q, QuerySet
+from django.db.models import Exists, OuterRef, Q, QuerySet
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
@@ -24,6 +24,7 @@ from order.enum.status import (
     STATUSES_NO_REPORT_MOVES,
     OrderStatus,
 )
+from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
 from order.signals import order_parcel_returned
@@ -32,8 +33,11 @@ from shipping.enum import ParcelOutcome
 from shipping.followed_parcel import order_follows
 from shipping.interfaces import CollectedCash
 from shipping.locks import lock_with_order
-from shipping.parcel_reports import move_order, record_collected_cash
-from shipping.services import ShippingService
+from shipping.parcel_reports import (
+    ORDER_STATUS_OF_OUTCOME,
+    move_order,
+    record_collected_cash,
+)
 from shipping_boxnow import client as boxnow_client
 from shipping_boxnow.enum import (
     BoxNowParcelState,
@@ -42,6 +46,10 @@ from shipping_boxnow.enum import (
 from shipping_boxnow.models import (
     BoxNowParcelEvent,
     BoxNowShipment,
+)
+from shipping_boxnow.services.outcomes import (
+    MAY_STILL_ARRIVE_STATES,
+    outcome_of,
 )
 from tenant import celery as tenant_celery
 lazy from shipping_boxnow import tasks as boxnow_tasks
@@ -60,18 +68,8 @@ _SHIPPED_EVENTS: frozenset[str] = frozenset(
     {
         BoxNowParcelState.FINAL_DESTINATION,
         BoxNowParcelState.ACCEPTED_TO_LOCKER,
-    }
-)
-
-
-# BoxNow events of a parcel that is not delivered any more.
-_RETURNED_EVENTS: frozenset[str] = frozenset(
-    {
-        BoxNowParcelState.RETURNED,
+        # Out of time at the locker, so it was there.
         BoxNowParcelState.EXPIRED,
-        BoxNowParcelState.MISSING,
-        BoxNowParcelState.LOST,
-        BoxNowParcelState.ACCEPTED_FOR_RETURN,
     }
 )
 
@@ -319,8 +317,15 @@ class BoxNowTracking:
     ) -> None:
         """What the customer hears of *event*: the parcel is at its locker, or
         was picked up. Nothing of a parcel the order does not follow: they wait
-        for another."""
-        if not order_follows(shipment):
+        for another. Nor of one on its way back, whose locker is the store's.
+
+        Nothing of one out of time or being looked for either: BOX NOW reminds
+        them itself, and whether it still arrives is not known."""
+        if (
+            not order_follows(shipment)
+            or outcome_of(shipment, event.event_type)
+            is ParcelOutcome.COMING_BACK
+        ):
             return
         if event.event_type == BoxNowParcelState.FINAL_DESTINATION:
             # After the commit, or the worker can look for the event before it
@@ -606,8 +611,8 @@ class BoxNowTracking:
         shipment: BoxNowShipment, mapped_state: BoxNowParcelState | str
     ) -> None:
         """Say that the store has the undelivered parcel again. Apart from
-        the order's status, which is RETURNED since the parcel expired, days
-        before BOX NOW brings it back."""
+        the order's status, which is RETURNED since the parcel turned around,
+        days before BOX NOW brings it back."""
         if mapped_state == BoxNowParcelState.RETURNED:
             order_parcel_returned.send(sender=Order, order=shipment.order)
 
@@ -632,7 +637,7 @@ class BoxNowTracking:
         """
         move_order(
             shipment,
-            cls._order_status_for(mapped_state, shipment.order.status),
+            cls._order_status_for(shipment, mapped_state),
         )
         # BoxNow COD is paid at the locker: the customer must pay at
         # the APM terminal before the compartment opens, so a parcel
@@ -650,18 +655,8 @@ class BoxNowTracking:
     @classmethod
     def apply_last_report(cls, shipment: BoxNowShipment) -> None:
         """Do to the order of *shipment*, locked with it by the caller, what
-        BoxNow last reported on its parcel. One that turned around may have
-        been scanned on its way back since, and the scan alone does not say
-        so (``BoxNowCarrier.parcel_outcome``)."""
-        turned_around = (
-            ShippingService.shipment_outcome(shipment) is ParcelOutcome.NOT_BACK
-        )
-        cls._apply_order_status_transition(
-            shipment,
-            BoxNowParcelState.EXPIRED
-            if turned_around
-            else shipment.parcel_state,
-        )
+        BoxNow last reported on its parcel."""
+        cls._apply_order_status_transition(shipment, shipment.parcel_state)
 
     @staticmethod
     def unbooked_collections() -> QuerySet[BoxNowShipment]:
@@ -678,25 +673,45 @@ class BoxNowTracking:
         )
 
     @staticmethod
+    def early_returns() -> QuerySet[BoxNowShipment]:
+        """The shipments delivered after BoxNow had said that they were out of
+        time, missing or lost, whose orders that report returned until #1482;
+        not the demo store's invented ones."""
+        late = BoxNowParcelEvent.objects.filter(
+            shipment=OuterRef("pk"), event_type__in=MAY_STILL_ARRIVE_STATES
+        )
+        delivered = OrderHistory.objects.deliveries().filter(
+            order=OuterRef("order")
+        )
+        return BoxNowShipment.objects.real().filter(
+            Exists(late),
+            ~Exists(delivered),
+            parcel_state=BoxNowParcelState.DELIVERED,
+            order__status=OrderStatus.RETURNED,
+        )
+
+    @staticmethod
     def _order_status_for(
-        mapped_state: BoxNowParcelState | str, current_status: str
+        shipment: BoxNowShipment, mapped_state: BoxNowParcelState | str
     ) -> OrderStatus | None:
-        """The order status a parcel event means for an order in
-        *current_status*, or ``None``: it is final there already, or the
-        event says nothing about the order (new, in-depot, canceled, an
-        unknown one, a scan of an order that is SHIPPED)."""
+        """The order status a parcel event, recorded for *shipment*, means for
+        its order, or ``None``: the order is over already, or the event says
+        nothing about it (new, in-depot, canceled, an unknown one, a scan of an
+        order that is SHIPPED, a parcel that may still arrive)."""
+        current_status = shipment.order.status
         if current_status in STATUSES_NO_REPORT_MOVES:
             return None
-        if mapped_state in _SHIPPED_EVENTS:
-            return (
-                OrderStatus.SHIPPED
-                if current_status in NOT_SHIPPED_STATUSES
-                else None
-            )
-        if mapped_state == BoxNowParcelState.DELIVERED:
-            return OrderStatus.DELIVERED
-        if mapped_state in _RETURNED_EVENTS:
-            return OrderStatus.RETURNED
+        # The shipment's own state too: an event that arrives late can be the
+        # one that explains it (``expired``, after the scan that followed it).
+        for state in (mapped_state, shipment.parcel_state):
+            outcome = outcome_of(shipment, state)
+            if outcome in ORDER_STATUS_OF_OUTCOME:
+                return ORDER_STATUS_OF_OUTCOME[outcome]
+        if (
+            mapped_state in _SHIPPED_EVENTS
+            and current_status in NOT_SHIPPED_STATUSES
+        ):
+            return OrderStatus.SHIPPED
         return None
 
     @classmethod

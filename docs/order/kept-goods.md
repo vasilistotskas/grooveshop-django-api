@@ -16,7 +16,9 @@ until #1488 nothing put them back.
 (`order.lifecycle.kept_goods.customer_kept_the_goods`), in one transaction under
 the order's lock: the documents, the turnover, the payment, the status and the
 stock agree, or nothing changed. It is a person's word. No courier's report
-takes this step by itself.
+takes this step by itself. `manage.py repair_early_returns`, run by hand, takes it for
+the orders that were returned while their parcel could still be delivered
+([§5.6](replaced-parcel.md)).
 
 ### When it is offered
 

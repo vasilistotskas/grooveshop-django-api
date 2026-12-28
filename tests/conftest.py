@@ -3,7 +3,7 @@ import logging
 import os
 import sys
 from types import SimpleNamespace
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import meilisearch
 import pytest
@@ -388,6 +388,16 @@ def _task_results_can_be_read(monkeypatch):
     global, so the second to start puts back the first one's True. Every
     later ``.apply().get()`` of the process would then be refused."""
     monkeypatch.setattr("celery._state._task_join_will_block", False)
+
+
+@pytest.fixture
+def no_weasyprint():
+    """For tests where the PDF's bytes are not under test."""
+    with patch(
+        "order.accounting.receipt_render.render_pdf_bytes",
+        return_value=b"%PDF-1.4 test",
+    ):
+        yield
 
 
 @pytest.fixture(autouse=True)

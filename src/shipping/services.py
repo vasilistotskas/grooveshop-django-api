@@ -365,19 +365,23 @@ class ShippingService:
         outcome = (
             type(order)
             .objects.filter(pk=order.pk)
-            .values_list(
-                Case(
-                    *(
-                        When(cls.parcel_outcome_q(each), then=Value(each.value))
-                        for each in ParcelOutcome
-                    ),
-                    default=None,
-                    output_field=CharField(),
-                )
-            )
-            .get()[0]
+            .values_list(cls.outcome_case(cls.parcel_outcome_q), flat=True)
+            .get()
         )
         return None if outcome is None else ParcelOutcome(outcome)
+
+    @staticmethod
+    def outcome_case(rule_of: Callable[[ParcelOutcome], Q]) -> Case:
+        """The outcome whose rule an ``Order`` meets, by its value, for a
+        query; NULL when it meets none."""
+        return Case(
+            *(
+                When(rule_of(each), then=Value(each.value))
+                for each in ParcelOutcome
+            ),
+            default=None,
+            output_field=CharField(),
+        )
 
     @classmethod
     def delivered_parcels(cls, order: Order) -> list[tuple[str, str]]:
@@ -400,6 +404,23 @@ class ShippingService:
         """Orders whose own parcel (:meth:`_own_parcels`) ended in one of
         *outcomes*, as a ``Q`` on ``Order``."""
         return cls._own_parcel_q(lambda a: a.parcel_outcome_q(outcomes))
+
+    @classmethod
+    def any_parcel_outcome_q(
+        cls, *outcomes: ParcelOutcome, under_its_number: bool
+    ) -> Q:
+        """Orders for which any carrier reports one of *outcomes*, their own
+        parcel or not, as a ``Q`` on ``Order``; with *under_its_number* only of
+        a parcel that travels under the number the order has."""
+
+        def rule(adapter: ShippingCarrierInterface) -> Q | None:
+            ended = adapter.parcel_outcome_q(outcomes)
+            another = adapter.holds_another_parcel_q()
+            if ended is None or another is None or not under_its_number:
+                return ended
+            return ended & ~another
+
+        return cls._any_carrier(rule)
 
     @classmethod
     def parcel_returned_q(cls, since: datetime) -> Q:

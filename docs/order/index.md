@@ -26,7 +26,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 5.1 | [`shipping-acs.md`](shipping-acs.md) | `src/shipping_acs/`: vouchers, the voucher hold, pickup lists, tracking polls, COD payouts, the concurrency cap |
 | 5.2 | [`shipping-boxnow.md`](shipping-boxnow.md) | `src/shipping_boxnow/`: parcels, the webhook, the cancel rule, compartment sizes |
 | 5.5 | [`shipping-zones.md`](shipping-zones.md) | where a store delivers: `ShippingZone` (a whole country or some regions), which zone prices a destination, the served regions and the refusals, the admin rules |
-| 5.6 | [`replaced-parcel.md`](replaced-parcel.md) | an order whose number is another parcel's: what each report on the first parcel does to it, what the cash collected with it means, the table of cases |
+| 5.6 | [`replaced-parcel.md`](replaced-parcel.md) | which reports of a courier end a parcel's way and what each does to its order; an order whose number is another parcel's: what each report on the first parcel does to it, what the cash collected with it means, the table of cases |
 | 6 | [`emails-and-notifications.md`](emails-and-notifications.md) | an order email or a live toast: triggers, locale, suppression, marketing unsubscribe, account emails |
 | 6 | [`email-claim.md`](email-claim.md) | which task sends an order email: sent once, given back, a killed worker, a refused address |
 | 6 | [`email-again.md`](email-again.md) | "Send an email again" on the order's page: which emails an order offers, what a second one says, the press and the claim, the record of each send in the order's history |
@@ -48,8 +48,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-27 (an order goes by the parcel it follows,
-[§5.6](replaced-parcel.md)). Before that, 2026-12-26 (staff send an order's
+Last refresh: 2026-12-27 (an order goes by the parcel it follows, and only a
+report that ends the parcel's way returns it, [§5.6](replaced-parcel.md)). Before that, 2026-12-26 (staff send an order's
 email again, [§6](email-again.md)). Before that, 2026-12-22 (a changed checkout replaces its cart's unpaid
 order, [§3.2](creation-repeats.md); a parcel that comes back undelivered gets a return
 receipt in myDATA, [§7.4](fiscal-return-receipts.md)). Before that,

@@ -17,6 +17,7 @@ from django.utils import formats, timezone
 from django.utils.html import strip_tags
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import gettext_noop
+from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
 from core import store_settings
@@ -71,6 +72,8 @@ from product.email_photos import email_photo_urls
 from product.models import Product
 from product.models.review import ProductReview
 from recommendation.order_email import order_email_strip
+from shipping.enum import ParcelOutcome
+from shipping.followed_parcel import followed_parcel_outcome
 from tenant import features
 from tenant.credentials import tenant_site_name
 
@@ -344,6 +347,40 @@ def _review_links(order: Order, language: str) -> list[dict[str, str | None]]:
     ]
 
 
+#: What the customer of a returned order reads of a parcel that never reached
+#: them, by what its courier says of it. Of any other order the text is the
+#: status's own: a return the customer made, or one no courier spoke of.
+_NOT_DELIVERED: dict[ParcelOutcome, StrOrPromise] = {
+    **dict.fromkeys(
+        (ParcelOutcome.COMING_BACK, ParcelOutcome.RETURNED),
+        _(
+            "Your parcel was not delivered, so it goes back to the store. If "
+            "you still want what you ordered, please contact us."
+        ),
+    ),
+    ParcelOutcome.UNCOLLECTED: _(
+        "Your parcel was not collected in time. If you still want what you "
+        "ordered, please contact us."
+    ),
+    ParcelOutcome.LOOKED_FOR: _(
+        "The courier cannot find your parcel, so it was not delivered. If you "
+        "still want what you ordered, please contact us."
+    ),
+}
+
+
+def _not_delivered(order: Order, status: str) -> StrOrPromise:
+    if (
+        status != OrderStatus.RETURNED
+        or is_sample(order)
+        # Delivered once: what comes back now is the customer's own return.
+        or OrderHistory.objects.deliveries().filter(order=order).exists()
+    ):
+        return ""
+    outcome = followed_parcel_outcome(order)
+    return "" if outcome is None else _NOT_DELIVERED.get(outcome, "")
+
+
 def _reached_at(order: Order, status: str) -> datetime | None:
     """When *order* reached *status*, or ``None`` when that is not known (an
     order created already delivered). ``status_updated_at`` is of the status it
@@ -370,6 +407,7 @@ def _status_update(order: Order, env: RenderEnv, status: str) -> dict[str, Any]:
             "items": order_lines(order),
             "status": status,
             "status_display": OrderStatus(status).label,
+            "not_delivered": _not_delivered(order, status),
             "review_links": (
                 _review_links(order, env.language)
                 if status in REVIEW_INVITING_STATUSES

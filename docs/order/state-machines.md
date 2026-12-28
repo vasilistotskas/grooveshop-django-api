@@ -215,13 +215,14 @@ lines.
 
 A shopper who ordered N calendar days ago and still has no parcel is about
 to write in, and an open order whose parcel was canceled ships nothing
-until someone decides. The admin flags both. It is computed, never stored:
+until someone decides. So may one whose parcel its carrier reports as late.
+The admin flags all three. It is computed, never stored:
 no column, job or email, and the flag disappears by itself when the order
-is delivered, completed, returned, canceled or refunded, or when its
-canceled parcel is replaced.
+is delivered, completed, returned, canceled or refunded, when its canceled
+parcel is replaced, or when its late one is on its way again.
 
 An order needs follow-up when it is not an online order still waiting for
-its payment (below) and **either** of these holds:
+its payment (below) and **any** of these holds:
 
 - **It waited.** It was placed on a store-timezone day at least
   `ORDER_FOLLOW_UP_DAYS` days ago (store setting, default 7, `0` switches
@@ -240,8 +241,13 @@ its payment (below) and **either** of these holds:
   shipment cancels the order (`cancel_for_dead_shipment`). Staff create a
   new parcel ("Create BoxNow parcel now", which moves the shipment back to
   `pending_creation`) or cancel the order; either clears the flag.
+- **Its parcel is late and may still arrive.** Its status is PENDING,
+  PROCESSING or SHIPPED, it follows that parcel, and the carrier says that the
+  parcel was not collected in time or that it is looking for it
+  (`late_parcel_q`, `shipping.enum.MAY_STILL_ARRIVE`; [§5.6](replaced-parcel.md)),
+  whatever the order's age. The customer may need a call.
 
-The unpaid-online exclusion, for both:
+The unpaid-online exclusion, for all three:
 
 - it is not an online order still waiting for its payment
   (`OrderQuerySet.awaiting_online_payment()`: `pay_way.settlement=online`
@@ -258,7 +264,8 @@ change page adds a read-only line with the reason ("Not shipped yet" for
 PENDING/PROCESSING, "In transit" for SHIPPED), since when, and the
 carrier's last event (`AcsShipment` / `BoxNowShipment.last_event_at`); for
 a canceled parcel the line says so and names the two ways out instead of a
-date (`has_canceled_shipment`). The counter is a row of the dashboard's
+date (`has_canceled_shipment`), and for a late one what the carrier says of it
+(`late_parcel`). The counter is a row of the dashboard's
 "Needs attention" list linking to the filtered list; a `BoxNowShipment`
 write refreshes it (`depends_on`). The Orders sidebar badge keeps the
 pending count.

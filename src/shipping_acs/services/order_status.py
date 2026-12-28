@@ -9,10 +9,10 @@ from order.enum.status import (
 )
 from order.lifecycle.cancel import OrderCancellation
 from shipping.followed_parcel import order_follows
-from shipping.parcel_reports import move_order
+from shipping.parcel_reports import ORDER_STATUS_OF_OUTCOME, move_order
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
-from shipping_acs.services.common import SHIPPED_STATES
+from shipping_acs.services.common import PARCEL_OUTCOME, SHIPPED_STATES
 
 
 class AcsOrderStatus:
@@ -47,14 +47,9 @@ class AcsOrderStatus:
         if mapped_state in SHIPPED_STATES:
             if current_status in NOT_SHIPPED_STATUSES:
                 new_status = OrderStatus.SHIPPED
-        elif mapped_state == AcsShipmentState.DELIVERED:
-            new_status = OrderStatus.DELIVERED
-        elif mapped_state in (
-            AcsShipmentState.RETURNED,
-            AcsShipmentState.LOST,
-        ):
-            new_status = OrderStatus.RETURNED
-        elif (
+        elif outcome := PARCEL_OUTCOME.get(mapped_state):
+            new_status = ORDER_STATUS_OF_OUTCOME.get(outcome)
+        if (
             mapped_state == AcsShipmentState.CANCELED
             and current_status in NOT_SHIPPED_STATUSES
         ):

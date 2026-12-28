@@ -50,6 +50,7 @@ from shipping_acs.models import (
 from shipping_acs.models.shipment import BACK_IN_STORE
 from shipping_acs.serializers.shipment import AcsShipmentDetailSerializer
 from shipping_acs.services.cod import AcsCod
+from shipping_acs.services.common import PARCEL_OUTCOME
 from shipping_acs.services.documents import AcsDocuments
 from shipping_acs.services.mint_claims import AcsMintClaims
 from shipping_acs.services.minting import AcsVoucherMinting
@@ -61,17 +62,6 @@ from tenant import celery as tenant_celery
 lazy from shipping_acs.admin.inlines import AcsShipmentOrderInline
 
 logger = logging.getLogger(__name__)
-
-# How each final state left the goods. RETURNED is a parcel that turned around:
-# the store has it once ACS delivered it back (``BACK_IN_STORE``). A canceled
-# voucher does not say: it can be retired before the pickup or while the parcel
-# travels.
-PARCEL_OUTCOME: dict[str, ParcelOutcome] = {
-    AcsShipmentState.DELIVERED: ParcelOutcome.DELIVERED,
-    AcsShipmentState.RETURNED: ParcelOutcome.NOT_BACK,
-    AcsShipmentState.LOST: ParcelOutcome.NOT_BACK,
-    AcsShipmentState.CANCELED: ParcelOutcome.UNCLEAR,
-}
 
 # The admin's colour of each shipment state (an Unfold label variant).
 SHIPMENT_STATE_VARIANT: dict[str, str] = {

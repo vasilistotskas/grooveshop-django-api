@@ -30,7 +30,7 @@ from order.payments.offline_settlement import (
 )
 from order.refunds.service import RefundService
 from order.signals import order_paid, order_parcel_returned
-from shipping.enum import ParcelOutcome
+from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
 from shipping.followed_parcel import (
     follows_another_parcel_q,
     order_follows,
@@ -74,12 +74,9 @@ pytestmark = pytest.mark.django_db
 GONE = [
     (carrier, what, outcome)
     for carrier, what, outcome in (
-        ("acs", "coming_back", ParcelOutcome.NOT_BACK),
+        ("acs", "coming_back", ParcelOutcome.COMING_BACK),
         ("acs", "back", ParcelOutcome.RETURNED),
-        ("boxnow", "coming_back", ParcelOutcome.NOT_BACK),
-        ("boxnow", "accepted-for-return", ParcelOutcome.NOT_BACK),
-        ("boxnow", "missing", ParcelOutcome.NOT_BACK),
-        ("boxnow", "lost", ParcelOutcome.NOT_BACK),
+        ("boxnow", "coming_back", ParcelOutcome.COMING_BACK),
         ("boxnow", "back", ParcelOutcome.RETURNED),
     )
 ]
@@ -175,14 +172,12 @@ class TestWhileTheOrderFollowsAnother:
     def test_rows_8_then_9_each_thing_is_said_once(self, parcel_of, carrier):
         parcel = parcel_of(carrier, SHIPPED)
 
-        for what in ("coming_back", "back", "back"):
+        for what in ("coming_back", "coming_back", "back", "back"):
             parcel.reports(what)
-        if carrier == "boxnow":
-            parcel.reports("accepted-for-return")
 
         assert notes_of(parcel) == note_texts(
             parcel,
-            REPLACED_PARCEL_NOTES[ParcelOutcome.NOT_BACK],
+            REPLACED_PARCEL_NOTES[ParcelOutcome.COMING_BACK],
             REPLACED_PARCEL_NOTES[ParcelOutcome.RETURNED],
         )
 
@@ -680,7 +675,7 @@ class TestTheNewParcelsOwnReports:
 def test_the_replay_leaves_the_order_to_the_parcel_it_follows(parcel_of):
     parcel = parcel_of("acs", SHIPPED)
     followed = parcel_of("acs", SHIPPED, follows=None)
-    AcsShipment.objects.update(shipment_state=AcsShipmentState.LOST)
+    AcsShipment.objects.update(shipment_state=AcsShipmentState.RETURNED)
     said = StringIO()
 
     call_command(
@@ -691,7 +686,7 @@ def test_the_replay_leaves_the_order_to_the_parcel_it_follows(parcel_of):
     assert standing_of(followed) == (RETURNED, UNPAID)
     assert (
         f"order {parcel.order.pk}: SHIPPED, left alone: it follows {B[0]}, "
-        f"not shipment {parcel.number} (lost)."
+        f"not shipment {parcel.number} (returned)."
     ) in said.getvalue()
 
 
@@ -712,9 +707,10 @@ def test_staff_find_the_order_by_its_replaced_voucher(parcel_of, carrier):
 
 
 def test_every_way_a_parcel_ends_is_in_the_table():
-    """Said on the order, or staff's own doing (row 10)."""
+    """Said on the order, not over yet, or staff's own doing (row 10)."""
     assert set(ParcelOutcome) == {
         *REPLACED_PARCEL_NOTES,
+        *MAY_STILL_ARRIVE,
         ParcelOutcome.NEVER_LEFT,
         ParcelOutcome.UNCLEAR,
     }

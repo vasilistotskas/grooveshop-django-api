@@ -89,9 +89,8 @@ order_shipment_dispatched = Signal()
 order_shipment_cancel_answered = Signal()
 # Dispatched when a carrier reports that an order's undelivered parcel is back
 # at the store (``ParcelOutcome.RETURNED``), inside the transaction that
-# records it, whatever the order's status is then: BOX NOW marks an order
-# RETURNED when its parcel expires at the locker, days before the store has
-# it. A signal and not a call, because a carrier knows nothing of receipts.
+# records it, whatever the order's status is then: it is RETURNED once the
+# parcel is on its way back, days before the store has it. A signal and not a call, because a carrier knows nothing of receipts.
 order_parcel_returned = Signal()
 # Dispatched when a refund attempt settles: its money moved
 # (``LedgerEntries.settle_attempt``, the stored-value return in

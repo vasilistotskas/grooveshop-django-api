@@ -68,6 +68,7 @@ from region.models import Region
 from shipping.models import ShippingProvider
 from shipping_acs.factories import AcsShipmentFactory
 from shipping_acs.tasks.tracking import acs_send_arrival_notification
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import (
     BoxNowLockerFactory,
     BoxNowParcelEventFactory,
@@ -352,10 +353,41 @@ class TestCustomerOrderEmails:
     )
     def test_status_update(self, language, status):
         order = build_order(language, status=status)
+        OrderHistory.log_status_change(
+            order=order,
+            previous_status=OrderStatus.SHIPPED,
+            new_status=OrderStatus.DELIVERED,
+        )
 
         assert send_order_status_update_email.run(order.id, status) is True
 
         assert_sent(f"order_{status.lower()}", language)
+
+    @pytest.mark.parametrize(
+        ("state", "golden"),
+        [
+            (BoxNowParcelState.RETURNED, "undelivered"),
+            (BoxNowParcelState.EXPIRED, "uncollected"),
+            (BoxNowParcelState.LOST, "not_found"),
+        ],
+    )
+    def test_returned_undelivered(self, language, state, golden):
+        """What its courier says of the parcel."""
+        order = build_order(language, status=OrderStatus.RETURNED)
+        shipment = BoxNowShipmentFactory(
+            order=order, with_parcel=True, parcel_state=state
+        )
+        Order.objects.filter(pk=order.pk).update(tracking_number="")
+        BoxNowParcelEventFactory(shipment=shipment, event_type=state)
+        order.refresh_from_db()
+        mail.outbox.clear()
+
+        assert (
+            send_order_status_update_email.run(order.id, OrderStatus.RETURNED)
+            is True
+        )
+
+        assert_sent(f"order_returned_{golden}", language)
 
     def test_review_request(self, language, settings):
         # A marketing mail: its unsubscribe headers carry a signed token,

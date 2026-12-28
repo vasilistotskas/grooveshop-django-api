@@ -248,28 +248,25 @@ class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet):
 
     def needing_follow_up(self, now=None) -> Self:
         """Orders that need follow-up (waited ``ORDER_FOLLOW_UP_DAYS``
-        days, or open behind a canceled parcel): the one rule behind the
+        days, open behind a canceled parcel, or with a parcel that is late at
+        its carrier): the one rule behind the
         admin badge, filter and counter (``order.lifecycle.follow_up``)."""
 
-        rule = follow_up_q(now)
-        return self.none() if rule is None else self.filter(rule)
+        return self.filter(follow_up_q(now))
 
     def with_follow_up(self, now=None) -> Self:
         """Annotate ``needs_follow_up`` with the same rule, for a list
         that shows the flag without a query per row."""
 
-        rule = follow_up_q(now)
         # ``Case`` rather than the bare ``Q``: the rule joins the carrier
         # shipment, and an order with none reads NULL there, so a bare
         # ``Q`` would annotate it NULL instead of False.
         return self.annotate(
             needs_follow_up=Case(
-                When(rule, then=Value(True)),
+                When(follow_up_q(now), then=Value(True)),
                 default=Value(False),
                 output_field=BooleanField(),
             )
-            if rule is not None
-            else Value(False, output_field=BooleanField())
         )
 
     def with_user(self) -> Self:

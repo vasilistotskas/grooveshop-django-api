@@ -51,6 +51,7 @@ from shipping_boxnow.models.shipment import TERMINAL_STATES
 from shipping_boxnow.services import common
 from shipping_boxnow.services.creation import BoxNowShipmentCreation
 from shipping_boxnow.services.lockers import BoxNowLockers
+from shipping_boxnow.services.outcomes import MAY_STILL_ARRIVE_STATES
 from shipping_boxnow.services.tracking import BoxNowTracking
 from shipping_boxnow.services.uncertain import BoxNowUncertainCreation
 from tenant.celery import TenantTask, run_for_all_tenants
@@ -637,11 +638,12 @@ def poll_boxnow_tracking_batch(
         due = Q(last_polled_at__isnull=True) | Q(
             last_polled_at__lt=now - timedelta(minutes=15)
         )
-        # An expired parcel is on its way back to the store, and only its
-        # "returned" event says when it gets there. Asked now and then, for
-        # a bounded time, so a lost webhook does not hide it.
-        coming_back = Q(
-            parcel_state=BoxNowParcelState.EXPIRED,
+        # A parcel out of time, missing or lost is delivered, found or
+        # brought back some day, and one event says which. Asked now and
+        # then, for a bounded time, so a lost webhook does not hide it.
+        late = Q(parcel_state__in=MAY_STILL_ARRIVE_STATES)
+        asked_now_and_then = Q(
+            late,
             last_event_at__gte=now
             - timedelta(days=settings.RETURNED_PARCEL_WATCH_DAYS),
         ) & (
@@ -660,13 +662,9 @@ def poll_boxnow_tracking_batch(
                     BoxNowParcelState.DELIVERED,
                     BoxNowParcelState.RETURNED,
                     BoxNowParcelState.CANCELED,
-                    BoxNowParcelState.LOST,
-                    BoxNowParcelState.MISSING,
                 ]
             )
-            .filter(
-                (due & ~Q(parcel_state=BoxNowParcelState.EXPIRED)) | coming_back
-            )
+            .filter((due & ~late) | asked_now_and_then)
             .order_by("last_polled_at")
             .values_list("id", flat=True)[:max_per_run]
         )

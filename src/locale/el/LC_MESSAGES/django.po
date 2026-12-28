@@ -10740,9 +10740,6 @@ msgstr "Έκδοση πιστωτικών παραστατικών (myDATA)"
 msgid "Issue date"
 msgstr "Ημερομηνία έκδοσης"
 
-msgid "Issue each one from its order"
-msgstr "Εκδώστε την καθεμία από την παραγγελία της"
-
 msgid "Issue receipt (myDATA)"
 msgstr "Έκδοση απόδειξης (myDATA)"
 
@@ -13348,6 +13345,10 @@ msgstr "Δεν άλλαξε τίποτα: η παραγγελία %(order_id)s �
 
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Δεν άλλαξε τίποτα: η παραγγελία δεν είναι όπως ήταν όταν ανοίξατε το παράθυρο. Ανοίξτε το ξανά."
+
+#, python-format
+msgid "Nothing was done: the order has receipt %(receipt)s now, and had none when the window was opened. Open it again."
+msgstr "Δεν έγινε τίποτα: η παραγγελία έχει τώρα την απόδειξη %(receipt)s, ενώ όταν ανοίξατε το παράθυρο δεν είχε καμία. Ανοίξτε το ξανά."
 
 #, python-format
 msgid "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
@@ -17784,20 +17785,20 @@ msgstr "Πώληση"
 msgid "Sale put back at"
 msgstr "Η πώληση επανήλθε στις"
 
-msgid "Sale put back, no receipt yet"
-msgstr "Πώληση που επανήλθε, χωρίς απόδειξη ακόμα"
+msgid "Sale without a receipt"
+msgstr "Πώληση χωρίς απόδειξη"
 
 msgid "Sales"
 msgstr "Πωλήσεις"
-
-msgid "Sales put back without a receipt"
-msgstr "Πωλήσεις που επανήλθαν χωρίς απόδειξη"
 
 msgid "Sales since the import stay counted: the stock goes back by what the import added or took away."
 msgstr "Οι πωλήσεις μετά την εισαγωγή μένουν υπολογισμένες: το απόθεμα επιστρέφει κατά όσο πρόσθεσε ή αφαίρεσε η εισαγωγή."
 
 msgid "Sales through AI assistants"
 msgstr "Πωλήσεις μέσω βοηθών AI"
+
+msgid "Sales without a receipt"
+msgstr "Πωλήσεις χωρίς απόδειξη"
 
 msgid "Same cart"
 msgstr "Ίδιο καλάθι"
@@ -22292,6 +22293,9 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 #, python-format
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "Η απόδειξη αυτής της παραγγελίας κρατά ακόμη μόνο %(left)s με ΦΠΑ %(rate)s%%, λιγότερα από την αξία αυτών των γραμμών (%(amount)s), άρα το πιστωτικό τους παραστατικό δεν θα μπορούσε να εκδοθεί και δεν επιστράφηκε τίποτα. Μπορείτε ακόμη να κάνετε επιστροφή καλής θελήσεως για ένα ποσό."
+
+msgid "The receipt was canceled, or the sale was put back: issue each one from its order"
+msgstr "Η απόδειξη ακυρώθηκε ή η πώληση επανήλθε: εκδώστε την καθεμία από την παραγγελία της"
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
@@ -28550,6 +28554,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #~ msgid "Is Visible"
 #~ msgstr "Ορατό"
 
+#~ msgid "Issue each one from its order"
+#~ msgstr "Εκδώστε την καθεμία από την παραγγελία της"
+
 #~ msgid "Issued Without Connection At"
 #~ msgstr "Εκδόθηκε χωρίς σύνδεση στις"
 
@@ -29244,6 +29251,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "SPECIAL OFFERS"
 #~ msgstr "ΕΙΔΙΚΕΣ ΠΡΟΣΦΟΡΕΣ"
+
+#~ msgid "Sale put back, no receipt yet"
+#~ msgstr "Πώληση που επανήλθε, χωρίς απόδειξη ακόμα"
 
 #, fuzzy
 #~ msgid "Sale restored at"

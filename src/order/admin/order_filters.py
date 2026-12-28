@@ -192,9 +192,9 @@ class BooksFilter(DropdownFilter):
     """Orders whose refund books need a person: a receipt waiting for a
     refund to be settled (``metadata["receipt_deferred"]``), refunded
     money past what the receipt could credit
-    (``CreditAllocation.uncovered``), or a sale put back whose new receipt
-    nobody issued (``receipt_rules.put_back_without_receipt``). The store
-    dashboard links here."""
+    (``CreditAllocation.uncovered``), or a sale without a receipt
+    (``receipt_rules.sales_without_receipt``). The store dashboard links
+    here."""
 
     title = _("Refund books")
     parameter_name = "books"
@@ -203,7 +203,7 @@ class BooksFilter(DropdownFilter):
         return [
             ("receipt_waiting", _("Receipt waiting for a refund")),
             ("beyond_receipt", _("Beyond or short of the receipt")),
-            ("put_back", _("Sale put back, no receipt yet")),
+            ("no_receipt", _("Sale without a receipt")),
         ]
 
     def queryset(self, request, queryset):
@@ -213,9 +213,9 @@ class BooksFilter(DropdownFilter):
             return queryset.filter(
                 pk__in=credit_blockers.uncovered_orders().values("order_id")
             )
-        if self.value() == "put_back":
+        if self.value() == "no_receipt":
             return queryset.filter(
-                pk__in=receipt_rules.put_back_without_receipt().values("pk")
+                pk__in=receipt_rules.sales_without_receipt().values("pk")
             )
         return queryset
 

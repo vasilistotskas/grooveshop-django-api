@@ -105,7 +105,16 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     poll and the COD reconcile and swept hourly by
     `order.tasks.complete_paid_delivered_orders` for everything that lands
     outside those two moments (a payment entered by hand, a webhook after
-    delivery, an inline attempt that failed once).
+    delivery, an inline attempt that failed once). Paid is
+    `order.lifecycle.confirmation.payment_went_through`, whatever the pay way:
+    COMPLETED, or PARTIALLY_REFUNDED on an order that was marked paid. So an order
+    completes also when part of it went back first: a card payment refunded in part
+    before the delivery, or a gift card given back before the courier's cash came.
+    It earns no points then (`loyalty.services.reversal_due`), unless the refund
+    fails later and nothing else is back: `order_refund_reversed` gives them
+    then, once, to an order that is completed. One refunded in full
+    stays DELIVERED for staff, and so does one whose mismatched charge was refunded
+    in part: that charge never paid it.
   - `PROCESSING → SHIPPED` also from an ACS `attempted` state: a failed
     delivery attempt proves the parcel shipped, even while ACS holds it
     for days. And a shipment the summary still

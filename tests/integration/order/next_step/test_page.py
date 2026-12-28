@@ -438,7 +438,12 @@ def test_an_order_that_is_not_there_is_not_found(client):
     ],
 )
 def test_ship_says_what_follows(client, payment, said):
-    order = an_order(OrderStatus.PROCESSING, payment, document_type="RECEIPT")
+    order = an_order(
+        OrderStatus.PROCESSING,
+        payment,
+        document_type="RECEIPT",
+        payment_method="" if payment == PaymentStatus.PENDING else "acs_cod",
+    )
 
     with mydata_enabled():
         form = client.get(step_url(order, "ship_order")).context["form"]
@@ -446,6 +451,21 @@ def test_ship_says_what_follows(client, payment, said):
 
     assert context["warnings"] == said
     assert context["effects"] == [EMAILED_IF_GIVEN, RECEIPT]
+
+
+def test_a_partly_refunded_charge_that_never_paid_is_no_payment(client):
+    """It did not match the order, and was booked for review."""
+    order = an_order(
+        OrderStatus.DELIVERED,
+        PaymentStatus.PARTIALLY_REFUNDED,
+        payment_method="",
+    )
+
+    form = client.get(step_url(order, "complete_order")).context["form"]
+
+    assert form.get_before_template_context(None)["warnings"] == [
+        "Its payment is not recorded as received: Partially Refunded."
+    ]
 
 
 DISPUTE = (

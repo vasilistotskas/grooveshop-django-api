@@ -10730,9 +10730,6 @@ msgstr "Issue credit documents (myDATA)"
 msgid "Issue date"
 msgstr "Issue date"
 
-msgid "Issue each one from its order"
-msgstr "Issue each one from its order"
-
 msgid "Issue receipt (myDATA)"
 msgstr "Issue receipt (myDATA)"
 
@@ -13339,6 +13336,10 @@ msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened
 
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Nothing was changed: the order is not as it was when you opened the window. Open it again."
+
+#, python-format
+msgid "Nothing was done: the order has receipt %(receipt)s now, and had none when the window was opened. Open it again."
+msgstr "Nothing was done: the order has receipt %(receipt)s now, and had none when the window was opened. Open it again."
 
 #, python-format
 msgid "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
@@ -17774,20 +17775,20 @@ msgstr "Sale"
 msgid "Sale put back at"
 msgstr "Sale put back at"
 
-msgid "Sale put back, no receipt yet"
-msgstr "Sale put back, no receipt yet"
+msgid "Sale without a receipt"
+msgstr "Sale without a receipt"
 
 msgid "Sales"
 msgstr "Sales"
-
-msgid "Sales put back without a receipt"
-msgstr "Sales put back without a receipt"
 
 msgid "Sales since the import stay counted: the stock goes back by what the import added or took away."
 msgstr "Sales since the import stay counted: the stock goes back by what the import added or took away."
 
 msgid "Sales through AI assistants"
 msgstr "Sales through AI assistants"
+
+msgid "Sales without a receipt"
+msgstr "Sales without a receipt"
 
 msgid "Same cart"
 msgstr "Same cart"
@@ -22287,6 +22288,9 @@ msgstr "The receipt of this order holds only %(left)s more across its VAT rates,
 #, python-format
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
+
+msgid "The receipt was canceled, or the sale was put back: issue each one from its order"
+msgstr "The receipt was canceled, or the sale was put back: issue each one from its order"
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
@@ -28222,6 +28226,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Is Visible"
 #~ msgstr "Is Visible"
 
+#~ msgid "Issue each one from its order"
+#~ msgstr "Issue each one from its order"
+
 #~ msgid "Issued Without Connection At"
 #~ msgstr "Issued Without Connection At"
 
@@ -28666,6 +28673,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Rich Text Block"
 #~ msgstr "Rich Text Block"
+
+#~ msgid "Sale put back, no receipt yet"
+#~ msgstr "Sale put back, no receipt yet"
 
 #, fuzzy
 #~ msgid "Sale restored at"

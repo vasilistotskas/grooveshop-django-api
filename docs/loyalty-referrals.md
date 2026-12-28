@@ -69,8 +69,13 @@ A save takes whole numbers from 0 to 2,147,483,647, what the column holds
    (`referrer_points_taken_back`, `friend_points_taken_back`). The referrer's are
    taken back even when the friend has deleted their account since.
 
-The order judged is the earliest completed one, not the one whose task happens
-to run first, so two orders completing together lead to one answer.
+The order judged is the earliest completed one (`referrals._first_order`), not the
+one whose task happens to run first, so two orders completing together lead to one
+answer. **One that was refunded before the reward was given, in part or in full, is
+passed over**: it pays nothing and decides nothing, and the next order of the friend can
+pay. Not one that also lost a card dispute: it refuses the referral. If that refund fails later (`order_refund_reversed`), the order is judged then. What
+goes back in part after the reward was given changes nothing; all of it takes the reward
+back, for good: the referral stays decided, so buying again pays no second one.
 
 ## What a transaction says
 
@@ -90,7 +95,7 @@ The decision is final and staff read it under Loyalty, Friend referrals.
 | `SAME_ADDRESS` | the order went to an address the referrer saved or ordered to |
 | `FRIENDS_ADDRESS` | the order went to the address of an order that already paid for another friend of the same referrer; neither side is paid |
 | `UNVERIFIED_EMAIL` | the friend has no verified address |
-| `ORDER_REFUNDED` | the order was refunded or charged back, in full or in part, before the points were given |
+| `ORDER_REFUNDED` | the order was charged back, in full or in part, before the points were given (or refunded, in a decision from before refunded orders were passed over) |
 | `WHOLESALE_ORDER` | a wholesale order, while `B2B_LOYALTY_ENABLED` is off |
 | `REFERRER_GONE` | the referrer deleted their account |
 | `REFERRER_LIMIT` | the referrer reached `LOYALTY_REFERRAL_MAX_FRIENDS`; the friend is still paid |

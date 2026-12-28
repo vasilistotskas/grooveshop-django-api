@@ -357,6 +357,7 @@ class TestTaskRetryBehavior:
         """reverse_order_points calls self.retry() when LoyaltyService raises."""
         user = UserAccountFactory()
         order = _create_order(user=user)
+        Order.objects.filter(pk=order.pk).update(status="CANCELED")
 
         with (
             patch(

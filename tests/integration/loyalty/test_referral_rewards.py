@@ -353,17 +353,6 @@ class TestRefused:
 
         assert _decision(referral) == PAID
 
-    @pytest.mark.parametrize(
-        "payment_status",
-        [PaymentStatus.REFUNDED, PaymentStatus.PARTIALLY_REFUNDED],
-    )
-    def test_a_refunded_order(self, referral, friend, payment_status):
-        self._refused(
-            referral,
-            order_of(friend, number="12", payment_status=payment_status),
-            ReferralRefusal.ORDER_REFUNDED,
-        )
-
     def test_a_wholesale_order(self, referral, friend):
         self._refused(
             referral,
@@ -383,22 +372,109 @@ class TestRefused:
         )
 
     def test_a_refusal_is_final(self, referral, friend):
-        refused = order_of(
-            friend, number="12", payment_status=PaymentStatus.REFUNDED
-        )
-        self._refused(referral, refused, ReferralRefusal.ORDER_REFUNDED)
+        refused = order_of(friend, number="12", metadata={"b2b_pricing": True})
+        self._refused(referral, refused, ReferralRefusal.WHOLESALE_ORDER)
 
         self._refused(
             referral,
             order_of(friend, number="12"),
-            ReferralRefusal.ORDER_REFUNDED,
+            ReferralRefusal.WHOLESALE_ORDER,
+        )
+
+
+class TestARefundedFirstOrder:
+    """It pays nothing, and leaves the referral to the orders after it."""
+
+    @pytest.fixture(
+        params=[PaymentStatus.PARTIALLY_REFUNDED, PaymentStatus.REFUNDED]
+    )
+    def first(self, request, friend, referral):
+        order = order_of(friend, number="12", payment_status=request.param)
+        process_order_points(order.id)
+        assert not ReferralReward.objects.exists()
+        assert _ledger(friend) == []
+        return order
+
+    def test_the_next_one_pays(self, first, referral, friend, referrer):
+        second = order_of(friend, number="12")
+
+        process_order_points(second.id)
+
+        assert _decision(referral) == PAID
+        assert ReferralReward.objects.get().order_id == second.pk
+        assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
+
+    def test_one_that_lost_a_dispute_too_refuses(self, first, referral, friend):
+        TestChargedBack._lost_dispute(first)
+
+        process_order_points(order_of(friend, number="40").id)
+
+        assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
+        assert ReferralReward.objects.get().order_id == first.pk
+
+    def test_nor_does_one_refunded_in_steps_end_it(
+        self, first, referral, friend
+    ):
+        _refund_in_full(first)
+        reverse_order_points(first.id)
+        assert not ReferralReward.objects.exists()
+
+        process_order_points(order_of(friend, number="12").id)
+
+        assert _decision(referral) == PAID
+
+    def test_what_goes_back_after_the_reward_changes_nothing(
+        self, referral, friend, referrer
+    ):
+        paying = order_of(friend, number="12")
+        process_order_points(paying.id)
+        Order.objects.filter(pk=paying.pk).update(
+            payment_status=PaymentStatus.PARTIALLY_REFUNDED
+        )
+
+        process_order_points(order_of(friend, number="12").id)
+
+        assert _decision(referral) == PAID
+        assert ReferralReward.objects.get().order_id == paying.pk
+        assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
+
+    @pytest.mark.parametrize(
+        ("back", "kept"),
+        [
+            (PaymentStatus.PARTIALLY_REFUNDED, True),
+            (PaymentStatus.REFUNDED, False),
+        ],
+    )
+    def test_what_goes_back_while_it_is_decided(
+        self, referral, friend, referrer, back, kept
+    ):
+        """As if it had come a moment later: all of it takes the reward back."""
+        paying = order_of(friend, number="12")
+        first_order = referrals._first_order
+
+        def and_part_goes_back(*args):
+            order = first_order(*args)
+            Order.objects.filter(pk=paying.pk).update(payment_status=back)
+            return order
+
+        with patch.object(referrals, "_first_order", and_part_goes_back):
+            process_order_points(paying.id)
+        assert _decision(referral) == PAID
+
+        if back == PaymentStatus.REFUNDED:
+            reverse_order_points(paying.id)
+
+        balance = PointsTransaction.objects.get_balance
+        assert (balance(friend), balance(referrer)) == (
+            (FRIEND_POINTS, REFERRER_POINTS) if kept else (0, 0)
         )
 
 
 class TestChargedBack:
     """A lost card dispute moves neither status column, only the ledger."""
 
-    def _lost_dispute(self, order: Order) -> None:
+    @staticmethod
+    def _lost_dispute(order: Order) -> None:
         charge = PaymentTransactionFactory(order=order)
         PaymentTransactionFactory(
             order=order,
@@ -415,6 +491,13 @@ class TestChargedBack:
 
         assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
         assert _ledger(referrer) == []
+
+    def test_nor_does_the_order_after_it(self, referral, friend):
+        self._lost_dispute(order_of(friend, number="12"))
+
+        process_order_points(order_of(friend, number="40").id)
+
+        assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
 
     def test_the_order_earns_no_points_of_its_own(self, friend):
         order = order_of(friend, number="12")
@@ -635,6 +718,24 @@ class TestTakenBack:
             (TransactionType.ADJUST, -REFERRER_POINTS),
         ]
         assert ReferralReward.objects.get().taken_back_at is not None
+
+    def test_buying_again_pays_no_second_reward(
+        self, referral, friend, referrer
+    ):
+        """Bought, returned and bought again: decided once, for good. To
+        another address, as the first one's would refuse it anyway."""
+        order = order_of(friend, number="12")
+        process_order_points(order.id)
+        _refund_in_full(order)
+        reverse_order_points(order.id)
+        taken_back = (_ledger(friend), _ledger(referrer))
+
+        process_order_points(order_of(friend, number="40").id)
+
+        assert (_ledger(friend), _ledger(referrer)) == taken_back
+        balance = PointsTransaction.objects.get_balance
+        assert (balance(friend), balance(referrer)) == (0, 0)
+        assert ReferralReward.objects.get().order_id == order.pk
 
     @pytest.mark.parametrize(("negative", "left"), [(True, -40), (False, 0)])
     def test_points_already_spent_follow_the_stores_rule(

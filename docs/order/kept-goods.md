@@ -69,9 +69,10 @@ A return receipt that AADE refused, and so never held, does not refuse the step
 of D1, D2, D5 and D6 itself (`Document.NEW_BY_HAND`). The window, the message
 after it and the order's note tell staff to press "Issue receipt (myDATA)".
 Until a receipt is there the order is in the order list's "Refund books" filter,
-"Sale put back, no receipt yet", and the dashboard counts it among the things to
-do (`receipt_rules.put_back_without_receipt`). An order whose receipt should have
-gone out by itself and has no row is found the same way. One whose receipt AADE
+"Sale without a receipt", and the dashboard counts it among the things to
+do, with the sales whose receipt was canceled
+([which orders](fiscal-receipt-canceled.md)). A sale put back whose receipt should
+have gone out by itself and has no row is found the same way. One whose receipt AADE
 refused is counted with the other refused receipts.
 
 **A new receipt that is canceled in myDATA in its turn** (issued in error) leaves the
@@ -103,12 +104,11 @@ It is for the consideration the store keeps, as every receipt is
 | V5 | 114 in cash after 10 off for points, the points given back | 114: points are a discount, on no receipt | that the customer has the goods and the points |
 | V6 | 20 of the lines refunded and credited before the close, 104 credited by it | 104 | the amount |
 
-**V5 ends as V4 does**: PARTIALLY_REFUNDED and DELIVERED, and no new points are
-earned. The points were part of the price, and they went back. An order whose
-stored value had gone back before its cash came is recorded the same way
-(`LedgerEntries.mark_paid`), so one state has one meaning: the store does not hold
-all that the order was worth. Such an order earns nothing either when staff
-complete it by hand (`loyalty.services.reversal_due`).
+**V5 ends as V4 does**: PARTIALLY_REFUNDED and COMPLETED, and no new points are
+earned (`loyalty.services.reversal_due`). The points were part of the price, and
+they went back. An order whose stored value had gone back before its cash came is
+recorded the same way (`LedgerEntries.mark_paid`), so one state has one meaning:
+the store does not hold all that the order was worth.
 
 ### The units on the shelf
 
@@ -161,10 +161,10 @@ credit document.
 
 | | From RETURNED | From CANCELED |
 |---|---|---|
-| Status | DELIVERED, then COMPLETED once nothing of the payment went back | the same, and it counts as shipped now |
+| Status | DELIVERED, and COMPLETED at once: it is paid ([§3](state-machines.md)) | the same, and it counts as shipped now |
 | Payment | COMPLETED, or PARTIALLY_REFUNDED (V2, V4, V5) | the same |
 | Stock | units staff had put back and the customer kept are taken off again (U2, U3) | the units the cancel put back are taken off again (U1) |
-| Points | earned once it is COMPLETED, as for any order | the same |
+| Points | earned, unless part of the payment went back (V2, V4, V5) | the same |
 | Coupon | its use counted all along | its use counts again, and the shop's offer lists drop a coupon that reaches its limit with it |
 | Emails | the new receipt only: no "delivered", weeks late | the same |
 | Review request | as for any delivery, from the day of the step | the same |

@@ -291,6 +291,19 @@ def test_staff_say_that_the_receipt_they_saw_stands(aade, order):
     assert new.has_open_cancel() is False
 
 
+@pytest.mark.parametrize(
+    "action", ["issue_credit_documents_now", "cancel_mydata_invoice_now"]
+)
+def test_a_window_opened_before_the_first_receipt_showed_none(
+    aade, order, action
+):
+    assert _press(order, action) == (
+        f"Nothing was done: the order has receipt {order.invoice.invoice_number} "
+        "now, and had none when the window was opened. Open it again."
+    )
+    assert aade.cancelled == []
+
+
 def test_c4_staff_are_told_what_to_do_about_a_228(aade, order):
     """AADE holds the credit and does not list it. The button that the note
     names finds its MARK once it does."""

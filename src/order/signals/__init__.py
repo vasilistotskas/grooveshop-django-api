@@ -40,6 +40,12 @@ order_refunded = Signal()
 # (``PaymentLedger.refund_status``), and its settlement document follows the
 # move to CANCELED.
 order_stored_value_returned = Signal()
+# Dispatched once per REFUND_REVERSAL row recorded on the payment ledger
+# (``RefundBooking.book_refund_reversal``): the provider reported that a refund
+# the ledger counted failed, so the money is held again. Keyword argument:
+# ``order``, whose ``payment_status`` is already derived. What was given back on
+# the strength of the refund stays given (``order.webhooks.stripe.refunds``).
+order_refund_reversed = Signal()
 # Dispatched once per CHARGEBACK row recorded on the payment ledger
 # (``LedgerEntries.record_chargeback``): a lost dispute took ``amount``
 # (``Money``) back. Deliberately not ``order_refunded``: nothing was paid

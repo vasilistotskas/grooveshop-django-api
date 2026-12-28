@@ -395,11 +395,11 @@ neither table fails it, and so does one of the first that acts while a cancel is
 | `invoicing._persist_invoice_row` | a new receipt only where the order has none in force |
 | `receipt_rules.receipt_refusal`, `receipt_rules.canceled_receipt`, `receipts._set_aside`, `invoicing._note_what_it_leaves` | about a receipt whose cancel ended: it is canceled, or one was |
 | `receipts.issue_receipt_for_staff` | only a canceled receipt is replaced. Of a registered one staff read why not, an open cancel included |
-| `open_cancel.in_force_of`, `open_cancel.what_to_cancel_first` | the other way round: what keeps the receipt itself from being canceled. A document whose cancel is open counts as in force |
+| `open_cancel.documents_in_force`, `open_cancel.what_to_cancel_first` | the other way round: what keeps the receipt itself from being canceled. A document whose cancel is open counts as in force |
 | `credit_documents._credited_total`, `room.headroom` | a credit whose cancel is open counts as in force, so a receipt is never credited beyond its total |
 | `cancel_claim.replaced_receipt` | about a receipt whose sale was put back, which asked |
 | `invoicing._rendered_from`, `invoicing.render_specimen_pdf`, `receipt_render.build_context`, `receipt_render.render_credit_pdf` | they print a document and give it to nobody |
-| `reversals.reversed_credits`, `reversals.free_reversed`, `receipt_rules.put_back_without_receipt`, `movement.flag_a_movement_the_receipt_does_not_cover`, `due.registered_credits`, `returns._receipt_stands` | they only read: a list or a note for staff, or the rule itself |
+| `reversals.reversed_credits`, `reversals.free_reversed`, `receipt_rules.sales_without_receipt`, `movement.flag_a_movement_the_receipt_does_not_cover`, `due.registered_credits`, `returns._receipt_stands` | they only read: a list or a note for staff, or the rule itself |
 
 The models, the AADE channel (`src/order/accounting/mydata/`), the reports, the dashboard
 and the admin's own pages define, transport or show the state as it is recorded.

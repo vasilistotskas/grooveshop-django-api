@@ -28,7 +28,7 @@ from typing import Any
 
 from allauth.account.models import EmailAddress
 from django.db import transaction
-from django.db.models import Count, F, Q, QuerySet, Sum
+from django.db.models import Count, Exists, F, OuterRef, Q, QuerySet, Sum
 from django.http import HttpRequest
 from django.utils import timezone
 
@@ -41,9 +41,12 @@ from country.address import split_street_line
 from loyalty import descriptions
 from loyalty.enum import ReferralRefusal
 from loyalty.models.referral import Referral, ReferralCode, ReferralReward
-from loyalty.services import LoyaltyService, reversal_due
-from order.enum.status import OrderStatus
+from loyalty.services import LoyaltyService, sale_undone
+from order.enum.payment_transaction import PaymentTransactionKind
+from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
+from order.models.payment_transaction import PaymentTransaction
+from order.payments.payment_ledger import PaymentLedger
 from shipping.enum.shipping_kind import ShippingKind
 from user.models.account import UserAccount
 from user.models.address import UserAddress
@@ -184,11 +187,10 @@ def record_signup(friend: UserAccount, code: str) -> None:
 def settle(friend_id: int) -> ReferralReward | None:
     """Decide the reward of the referral that brought *friend_id*, now that
     an order of theirs has completed. ``None`` when nothing is decided:
-    nobody invited them, it was decided already, or rewards are off.
+    nobody invited them, it was decided already, rewards are off, or no order
+    decides it yet (:func:`_first_order`).
 
-    Decided once, for good (the constraint on ``ReferralReward.referral``),
-    on the earliest of their completed orders, so two orders completing at
-    the same moment are judged alike whichever task runs first.
+    Decided once, for good (the constraint on ``ReferralReward.referral``).
     """
     referral = Referral.objects.filter(
         friend_id=friend_id, reward__isnull=True
@@ -209,12 +211,7 @@ def settle(friend_id: int) -> ReferralReward | None:
     referrer = accounts.get(referral.referrer_id or 0)
 
     emails = _verified_emails(friend)
-    order = (
-        _orders_of(friend, emails)
-        .filter(status=OrderStatus.COMPLETED)
-        .order_by("created_at", "pk")
-        .first()
-    )
+    order = _first_order(friend, emails)
     if order is None:
         return None
 
@@ -268,18 +265,19 @@ def settle(friend_id: int) -> ReferralReward | None:
 @transaction.atomic
 def take_back(order_id: int) -> int:
     """Take both rewards back: *order_id*, which paid them, has been
-    refunded in full. Returns what was taken, which the row keeps too: a
+    refunded in full. Nothing when its sale stands by now
+    (``loyalty.services.sale_undone``). Returns what was taken, which the row keeps too: a
     store that keeps refunds from taking a balance below zero gets back
     only what each account still has.
 
-    Call it after ``LoyaltyService.reverse_order_points``, which waits for
+    Call it after ``LoyaltyService.reverse_undone_order``, which waits for
     the friend's lock: a reward being paid meanwhile is committed by then,
-    and one judged later sees the refund and pays nothing.
+    and one decided later passes the refunded order over.
     """
     paid = (
         ReferralReward.objects.filter(order_id=order_id)
         .exclude(referrer_points=0, friend_points=0)
-        .select_related("referral")
+        .select_related("referral", "order")
         .first()
     )
     if paid is None:
@@ -287,7 +285,7 @@ def take_back(order_id: int) -> int:
     referral = paid.referral
     accounts = _lock_accounts(referral.friend_id, referral.referrer_id)
     reward = ReferralReward.objects.select_for_update().get(pk=paid.pk)
-    if reward.taken_back_at:
+    if reward.taken_back_at or not sale_undone(paid.order):
         return 0
     reward.taken_back_at = timezone.now()
     # A deleted account gives nothing back.
@@ -372,6 +370,31 @@ def _orders_of(friend: UserAccount, emails: list[str]) -> QuerySet[Order]:
     return Order.objects.filter(theirs)
 
 
+def _first_order(friend: UserAccount, emails: list[str]) -> Order | None:
+    """The order that decides the referral of *friend*: the earliest of their
+    completed ones, so two completing at the same moment are judged alike
+    whichever task runs first. One that was refunded, in part or in full, is
+    passed over: it pays nothing, and refusing the referral for it, which is
+    for good, would take the reward from the orders after it. Not one that also
+    lost a dispute: that refuses it, whatever was refunded."""
+    disputes_lost = PaymentTransaction.objects.filter(
+        order=OuterRef("pk"), kind=PaymentTransactionKind.CHARGEBACK
+    )
+    return (
+        _orders_of(friend, emails)
+        .filter(status=OrderStatus.COMPLETED)
+        .exclude(
+            ~Exists(disputes_lost),
+            payment_status__in=(
+                PaymentStatus.PARTIALLY_REFUNDED,
+                PaymentStatus.REFUNDED,
+            ),
+        )
+        .order_by("created_at", "pk")
+        .first()
+    )
+
+
 def _refusal(
     referral: Referral,
     friend: UserAccount,
@@ -411,7 +434,9 @@ def _refusal(
             return ReferralRefusal.SAME_ADDRESS
         if home is not None and home in _addresses_of_paid_friends(referrer):
             return ReferralRefusal.FRIENDS_ADDRESS
-    if reversal_due(order):
+    # A refund is no refusal (:func:`_first_order`). One that lands meanwhile
+    # waits for the friend's lock, and takes the reward back (:func:`take_back`).
+    if PaymentLedger.charged_back(order) > 0:
         return ReferralRefusal.ORDER_REFUNDED
     if LoyaltyService.wholesale_blocks_accrual(order):
         return ReferralRefusal.WHOLESALE_ORDER

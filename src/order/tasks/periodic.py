@@ -39,13 +39,11 @@ from order.communications.review_request import (
 )
 from order.emails.customer import unreviewed_products
 from order.enum.landed_payment import LandedPayment
-from order.enum.status import (
-    OrderStatus,
-    PaymentStatus,
-)
+from order.enum.status import OrderStatus
 from order.exceptions import PaymentStatusUnavailableError
 from order.inventory.reservations import StockReservations
 from order.lifecycle.cancel import OrderCancellation
+from order.lifecycle.confirmation import payment_went_through_q
 from order.lifecycle.service import OrderLifecycleService
 from order.lifecycle.shipment_cancel import (
     SHIPMENT_CANCEL_PENDING_FLAG,
@@ -121,7 +119,8 @@ def cleanup_expired_stock_reservations() -> int:
     retry_jitter=True,
 )
 def complete_paid_delivered_orders() -> dict[str, int]:
-    """Advance every DELIVERED order that is paid to COMPLETED.
+    """Advance every DELIVERED order that is paid to COMPLETED
+    (``order.lifecycle.confirmation.payment_went_through_q``).
 
     ``OrderLifecycleService.maybe_advance_to_completed`` runs inline at exactly
     two moments — the carrier reporting DELIVERED and the COD reconcile
@@ -133,7 +132,7 @@ def complete_paid_delivered_orders() -> dict[str, int]:
     payout matched on 09-07 and were still DELIVERED; 73 and 92 were
     paid by hand and never moved.
 
-    Idempotent and cheap (two indexed equality filters). Silent for the
+    Idempotent and cheap (both statuses are indexed). Silent for the
     customer, like every automatic COMPLETED: the shopper already has the
     DELIVERED message and this is bookkeeping.
 
@@ -142,8 +141,7 @@ def complete_paid_delivered_orders() -> dict[str, int]:
     """
     candidate_ids = list(
         Order.objects.filter(
-            status=OrderStatus.DELIVERED,
-            payment_status=PaymentStatus.COMPLETED,
+            payment_went_through_q(), status=OrderStatus.DELIVERED
         ).values_list("id", flat=True)
     )
     advanced = 0

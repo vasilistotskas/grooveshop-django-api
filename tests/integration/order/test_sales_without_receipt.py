@@ -1,0 +1,320 @@
+"""The sales that stand and have no receipt in force (#1513): the dashboard's
+line, the order list's filter and "Issue receipt" ask one rule
+(``receipt_rules.sales_without_receipt``), ``docs/order/fiscal-receipt-canceled.md``
+("Which orders are on staff's list"). The sales that were put back are in
+``test_kept_goods_documents.py``.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from unittest.mock import patch
+from uuid import uuid4
+
+import pytest
+from django.db import connection
+from django.test import Client
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from admin.dashboard.store import queries
+from order.accounting.receipt_rules import sales_without_receipt
+from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.status import OrderStatus, PaymentStatus
+from order.lifecycle.service import OrderLifecycleService
+from order.models import Invoice, Order
+from order.models.invoice import MyDataStatus
+from order.models.return_receipt import ReturnReceipt
+from order.refunds.service import RefundService
+from order.tasks.mydata import cancel_mydata_credit
+from order.tasks.periodic import allocate_credit_sources
+from order.tasks.receipts import generate_order_invoice, issue_receipt_for_staff
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import (
+    cancel_receipt_of,
+    credits_of,
+    eur,
+    paid_receipt_order,
+    registered_receipt_of,
+)
+from tests.utils.receipt_movement import acs_order, issue_receipt_of
+from tests.utils.stripe_refunds import FakeStripeRefunds
+from user.factories.account import UserAccountFactory
+
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.assert_english,
+    pytest.mark.usefixtures("no_weasyprint"),
+]
+
+
+@pytest.fixture
+def aade():
+    with mydata_enabled(), FakeAade() as fake, FakeStripeRefunds():
+        yield fake
+
+
+def _registered(*, paid_online: bool = True) -> Order:
+    order = (
+        paid_receipt_order(payment_id=f"pi_{uuid4()}")
+        if paid_online
+        else paid_receipt_order(paid_online=False)
+    )
+    registered_receipt_of(order)
+    return Order.objects.get(pk=order.pk)
+
+
+def _canceled(status: str = OrderStatus.DELIVERED) -> Order:
+    """A sale of 100 whose receipt staff canceled in myDATA."""
+    order = _registered()
+    assert cancel_receipt_of(order) is True
+    Order.objects.filter(pk=order.pk).update(status=status)
+    return Order.objects.get(pk=order.pk)
+
+
+def _refunded(amount: str | None, *, credit_canceled: bool) -> Order:
+    """The same, *amount* of it (``None``: all) paid back before the cancel,
+    as a receipt canceled before #1507 may have left its credit."""
+    order = _registered()
+    RefundService.refund_order(order, amount=eur(amount) if amount else None)
+    if credit_canceled:
+        assert cancel_mydata_credit(credits_of(order).get().pk) is True
+    Invoice.objects.filter(order=order).update(
+        mydata_status=MyDataStatus.CANCELED
+    )
+    return Order.objects.get(pk=order.pk)
+
+
+def _came_back_unpaid() -> Order:
+    order = _registered(paid_online=False)
+    OrderLifecycleService.update_order_status(order, OrderStatus.RETURNED)
+    assert cancel_mydata_credit(credits_of(order).get().pk) is True
+    assert cancel_receipt_of(order) is True
+    return Order.objects.get(pk=order.pk)
+
+
+def _with_its_return_receipt() -> Order:
+    order = _canceled(OrderStatus.RETURNED)
+    ReturnReceipt.objects.create(
+        order=order,
+        invoice=order.invoice,
+        return_number="RET-2027-000001",
+        mydata_status=MyDataStatus.CONFIRMED,
+        mydata_mark=400000000001103,
+    )
+    return order
+
+
+def _with_a_cancel_unanswered() -> Order:
+    order = _registered()
+    Invoice.objects.update(mydata_cancel_unanswered_at=timezone.now())
+    return order
+
+
+def _issued_again() -> Order:
+    order = _canceled()
+    assert issue_receipt_for_staff(order) is None
+    assert Invoice.objects.of(order).mydata_status == MyDataStatus.CONFIRMED
+    return order
+
+
+def _with_an_invoice() -> Order:
+    order = _canceled()
+    Order.objects.filter(pk=order.pk).update(
+        document_type=OrderDocumentTypeEnum.INVOICE
+    )
+    return order
+
+
+#: The order, and whether it is on the list.
+CASES: dict[str, tuple[Callable[[], Order], bool]] = {
+    "shipped": (lambda: _canceled(OrderStatus.SHIPPED), True),
+    "delivered": (_canceled, True),
+    "completed": (lambda: _canceled(OrderStatus.COMPLETED), True),
+    "returned": (lambda: _canceled(OrderStatus.RETURNED), True),
+    "refunded in part": (
+        lambda: _refunded("30.00", credit_canceled=True),
+        True,
+    ),
+    "refunded in part, its credit in force": (
+        lambda: _refunded("30.00", credit_canceled=False),
+        False,
+    ),
+    "refunded in full": (lambda: _refunded(None, credit_canceled=True), False),
+    "closed unpaid": (_came_back_unpaid, False),
+    "its return receipt in force": (_with_its_return_receipt, False),
+    "canceled": (lambda: _canceled(OrderStatus.CANCELED), False),
+    "refunded, by its status": (
+        lambda: _canceled(OrderStatus.REFUNDED),
+        False,
+    ),
+    "its receipt stands": (_registered, False),
+    "a cancel of it has no answer": (_with_a_cancel_unanswered, False),
+    "issued again": (_issued_again, False),
+    "an invoice order": (_with_an_invoice, False),
+}
+
+
+def _listed() -> list[int]:
+    return list(sales_without_receipt().values_list("pk", flat=True))
+
+
+@pytest.mark.parametrize("case", CASES)
+def test_the_list_holds_what_the_button_issues(aade, case):
+    make, owed = CASES[case]
+    order = make()
+
+    assert _listed() == ([order.pk] if owed else [])
+
+    assert (issue_receipt_for_staff(order) is None) is owed
+    assert _listed() == []
+
+
+def test_one_whose_credit_is_canceled_since_comes_to_the_list(aade):
+    order = _refunded("30.00", credit_canceled=False)
+    assert _listed() == []
+
+    assert cancel_mydata_credit(credits_of(order).get().pk) is True
+
+    assert _listed() == [order.pk]
+
+
+@pytest.mark.usefixtures("dispatch_point")
+def test_before_the_pickup_it_is_not_owed_yet(
+    aade, django_capture_on_commit_callbacks
+):
+    """The button issues one already. The list has it once the parcel left."""
+    order = acs_order()
+    issue_receipt_of(order, django_capture_on_commit_callbacks)
+    assert cancel_receipt_of(order) is True
+    order.refresh_from_db()
+    assert order.status == OrderStatus.PROCESSING
+    assert _listed() == []
+
+    OrderLifecycleService.update_order_status(order, OrderStatus.SHIPPED)
+
+    assert _listed() == [order.pk]
+
+
+def test_one_that_waits_for_its_refund_is_on_the_list_of_those(aade):
+    order = _canceled()
+    with patch(
+        "order.tasks.receipts.receipt_blockers", return_value="a refund"
+    ):
+        assert "is deferred" in issue_receipt_for_staff(order)
+
+    assert _listed() == []
+    assert [o.pk for o in Order.objects.receipt_deferred()] == [order.pk]
+
+
+class TestTheNextReceiptIsNotIssued:
+    """Staff pressed, the old receipt is set aside, and the task that issues
+    the next one failed for good."""
+
+    @staticmethod
+    def _failing():
+        return patch(
+            "order.accounting.invoicing.InvoiceCounter.allocate",
+            side_effect=RuntimeError("the counter is locked"),
+        )
+
+    def test_the_order_stays_on_the_list_until_it_is(self, aade):
+        order = _canceled()
+        with (
+            self._failing(),
+            patch.object(generate_order_invoice, "max_retries", 0),
+        ):
+            assert issue_receipt_for_staff(order) is None
+        assert Invoice.objects.of(order) is None
+        assert _listed() == [order.pk]
+
+        assert issue_receipt_for_staff(order) is None
+
+        assert Invoice.objects.of(order).mydata_status == MyDataStatus.CONFIRMED
+        assert _listed() == []
+
+    def test_nor_one_that_had_waited_for_its_refund(self, aade):
+        order = _canceled()
+        with patch(
+            "order.tasks.receipts.receipt_blockers", return_value="a refund"
+        ):
+            assert "is deferred" in issue_receipt_for_staff(order)
+        assert _listed() == []
+
+        with (
+            self._failing(),
+            patch.object(generate_order_invoice, "max_retries", 0),
+        ):
+            allocate_credit_sources()
+
+        assert not Order.objects.receipt_deferred().exists()
+        assert _listed() == [order.pk]
+
+
+def test_a_store_that_issues_outside_the_platform_has_none(aade):
+    order = _canceled()
+    assert _listed() == [order.pk]
+
+    with mydata_enabled(ready=False):
+        assert _listed() == []
+        assert "outside the platform" in issue_receipt_for_staff(order)
+
+
+class TestWhatItCosts:
+    def _queries(self) -> int:
+        with CaptureQueriesContext(connection) as asked:
+            sales_without_receipt()
+        return len(asked)
+
+    def test_as_many_queries_for_one_as_for_three(self, aade):
+        """Whatever becomes of each: listed, or refused."""
+
+        def one_more() -> int:
+            _canceled()
+            _refunded("30.00", credit_canceled=True)
+            _refunded(None, credit_canceled=True)
+            return self._queries()
+
+        assert one_more() == one_more() == one_more()
+
+    def test_the_settings_are_read_only_for_a_candidate(self, aade):
+        _registered()
+        _canceled(OrderStatus.CANCELED)
+        _came_back_unpaid()
+
+        with patch(
+            "order.accounting.receipt_rules.mydata_config.load_config"
+        ) as settings:
+            assert self._queries() == 1
+
+        settings.assert_not_called()
+
+
+def test_staff_find_it_from_the_dashboard(aade):
+    order = _canceled()
+    _registered()
+    client = Client()
+    client.force_login(
+        UserAccountFactory(is_staff=True, is_superuser=True),
+        backend=PLATFORM_STAFF_BACKEND_PATH,
+    )
+
+    def found() -> tuple[int, list[int]]:
+        page = client.get(
+            reverse("admin:order_order_changelist"), {"books": "no_receipt"}
+        )
+        return (
+            queries.attention_counts.compute()["sales_without_receipt"],
+            [o.pk for o in page.context["cl"].result_list],
+        )
+
+    assert found() == (1, [order.pk])
+
+    generate_order_invoice(order.pk)
+    assert found() == (1, [order.pk])
+
+    assert issue_receipt_for_staff(order) is None
+    assert found() == (0, [])
+    assert order.payment_status == PaymentStatus.COMPLETED

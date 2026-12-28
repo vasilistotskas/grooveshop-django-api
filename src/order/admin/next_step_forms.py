@@ -24,7 +24,6 @@ from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
     dispute_note,
     payment_note,
-    payment_received,
     staff_steps,
     step_effects,
 )
@@ -78,7 +77,7 @@ class NextStepForm(BaseDialogForm):
         return {
             "order": order,
             "warnings": [
-                *([] if payment_received(order) else [payment_note(order)]),
+                *([] if order.is_paid else [payment_note(order)]),
                 *dispute_note(order),
             ],
             "effects": self.effects(),

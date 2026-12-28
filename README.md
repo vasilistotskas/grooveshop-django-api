@@ -90,13 +90,15 @@ uv run python manage.py seed_all --schema local   # optional sample data
 ```
 
 To clear sample data first, use `seed_all --schema local --reset` or name
-apps with `--reset-apps tag,product`. A reset deletes rows permanently,
-including rows you added yourself. It only targets apps installed exclusively
-in store schemas. Shared apps and apps with a public copy (including `user`)
-stay out of the reset. The command refuses the public schema, a list that
-includes a shared app, or a store with [orders the demo tools must
-keep](docs/order/creation-records.md) before deleting anything. Use `--apps`
-to select which factories run after the reset.
+apps with `--reset-apps tag,product,order`. A reset deletes rows permanently,
+including rows you added yourself. It empties this project's own apps that
+live in store schemas alone. Accounts and how they sign in, the tables all
+stores share, and every installed package's rows stay. The command refuses
+before it deletes anything: the public schema, an app that stays, a list
+without an app whose rows depend on a named one (it says which to add), and a
+store with [orders the demo tools must keep](docs/order/creation-records.md).
+Use `--apps` to select which factories run after the reset; answering "no" to
+`--reset` runs none.
 
 Run the API (HTTP and WebSocket on port 8000), and the Celery worker and beat
 when you need background jobs:

@@ -155,13 +155,13 @@ class Command(BaseCommand):
         parser.add_argument(
             "--reset",
             action="store_true",
-            help="Clear data from store-only apps before seeding",
+            help="Clear the data of the store's own apps before seeding",
         )
 
         parser.add_argument(
             "--reset-apps",
             type=str,
-            help="Reset store-only apps by label (comma-separated)",
+            help="Clear the data of these apps before seeding (labels, comma-separated)",
         )
 
         parser.add_argument(
@@ -248,8 +248,10 @@ class Command(BaseCommand):
                 self._show_dependency_report(ordered_factories)
                 return
 
-            if seeding_options.reset or seeding_options.reset_apps:
-                self._handle_reset(seeding_options)
+            if (
+                seeding_options.reset or seeding_options.reset_apps
+            ) and not self._handle_reset(seeding_options):
+                return
 
             if seeding_options.dry_run:
                 self._show_execution_plan(ordered_factories, seeding_options)
@@ -276,10 +278,6 @@ class Command(BaseCommand):
 
     def _validate_options(self, options: SeedingOptions) -> None:
         """Validate command options"""
-        if options.reset or options.reset_apps:
-            names = options.reset_apps.split(",") if options.reset_apps else []
-            ResetManager(self.stdout, self.style).validate_scope(names)
-
         if options.apps and options.exclude_apps:
             apps_list = set(options.apps.split(","))
             exclude_list = set(options.exclude_apps.split(","))
@@ -315,34 +313,30 @@ class Command(BaseCommand):
         report = self.orchestrator.get_dependency_report()
         self.stdout.write(report)
 
-    def _handle_reset(self, options: SeedingOptions) -> None:
-        """Handle data reset; a dry run only says what it would reset"""
+    def _handle_reset(self, options: SeedingOptions) -> bool:
+        """Reset, and say whether to go on: ``False`` when the operator does
+        not confirm. A dry run refuses what the reset would, and otherwise
+        only says what it would reset."""
+        manager = ResetManager(self.stdout, self.style)
+        names = options.reset_apps
+        if options.reset or names is None:
+            what = "the data of all the store's own apps"
+            manager.check_all()
+        else:
+            what = f"the data of: {', '.join(names)}"
+            manager.check_apps(names)
+
         if options.dry_run:
-            what = "data from all store-only apps"
-            if not options.reset:
-                assert options.reset_apps is not None
-                what = f"data for apps: {options.reset_apps.split(',')}"
             self.stdout.write(
                 self.style.NOTICE(f"[*] Dry run: would reset {what}")
             )
-            return
+            return True
 
-        if options.reset:
-            self.stdout.write(
-                self.style.WARNING(
-                    "WARNING: Resetting data from all store-only apps..."
-                )
-            )
-            ResetManager(self.stdout, self.style).reset_all_data()
-
-        elif options.reset_apps:
-            reset_apps = options.reset_apps.split(",")
-            self.stdout.write(
-                self.style.WARNING(
-                    f"WARNING: Resetting data for apps: {reset_apps}"
-                )
-            )
-            ResetManager(self.stdout, self.style).reset_apps_data(reset_apps)
+        self.stdout.write(self.style.WARNING(f"WARNING: Resetting {what}..."))
+        if options.reset or names is None:
+            return manager.reset_all_data()
+        manager.reset_apps_data(names)
+        return True
 
     def _show_execution_plan(
         self, ordered_factories: list[type[F]], options: SeedingOptions

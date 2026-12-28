@@ -10740,9 +10740,6 @@ msgstr "Έκδοση πιστωτικών παραστατικών (myDATA)"
 msgid "Issue date"
 msgstr "Ημερομηνία έκδοσης"
 
-msgid "Issue each one from its order"
-msgstr "Εκδώστε την καθεμία από την παραγγελία της"
-
 msgid "Issue receipt (myDATA)"
 msgstr "Έκδοση απόδειξης (myDATA)"
 
@@ -22297,6 +22294,9 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "Η απόδειξη αυτής της παραγγελίας κρατά ακόμη μόνο %(left)s με ΦΠΑ %(rate)s%%, λιγότερα από την αξία αυτών των γραμμών (%(amount)s), άρα το πιστωτικό τους παραστατικό δεν θα μπορούσε να εκδοθεί και δεν επιστράφηκε τίποτα. Μπορείτε ακόμη να κάνετε επιστροφή καλής θελήσεως για ένα ποσό."
 
+msgid "The receipt was canceled, or the sale was put back: issue each one from its order"
+msgstr "Η απόδειξη ακυρώθηκε ή η πώληση επανήλθε: εκδώστε την καθεμία από την παραγγελία της"
+
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
 
@@ -28553,6 +28553,9 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 
 #~ msgid "Is Visible"
 #~ msgstr "Ορατό"
+
+#~ msgid "Issue each one from its order"
+#~ msgstr "Εκδώστε την καθεμία από την παραγγελία της"
 
 #~ msgid "Issued Without Connection At"
 #~ msgstr "Εκδόθηκε χωρίς σύνδεση στις"

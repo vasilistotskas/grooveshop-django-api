@@ -28,6 +28,7 @@ from order.models.invoice import MyDataStatus
 from order.models.return_receipt import ReturnReceipt
 from order.refunds.service import RefundService
 from order.tasks.mydata import cancel_mydata_credit
+from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import generate_order_invoice, issue_receipt_for_staff
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.mydata import FakeAade, mydata_enabled
@@ -203,11 +204,53 @@ def test_one_that_waits_for_its_refund_is_on_the_list_of_those(aade):
         "order.tasks.receipts.receipt_blockers", return_value="a refund"
     ):
         assert "is deferred" in issue_receipt_for_staff(order)
-    # As a sale that was put back, which has no canceled receipt in force.
-    Order.objects.filter(pk=order.pk).update(sale_restored_at=timezone.now())
 
     assert _listed() == []
     assert [o.pk for o in Order.objects.receipt_deferred()] == [order.pk]
+
+
+class TestTheNextReceiptIsNotIssued:
+    """Staff pressed, the old receipt is set aside, and the task that issues
+    the next one failed for good."""
+
+    @staticmethod
+    def _failing():
+        return patch(
+            "order.accounting.invoicing.InvoiceCounter.allocate",
+            side_effect=RuntimeError("the counter is locked"),
+        )
+
+    def test_the_order_stays_on_the_list_until_it_is(self, aade):
+        order = _canceled()
+        with (
+            self._failing(),
+            patch.object(generate_order_invoice, "max_retries", 0),
+        ):
+            assert issue_receipt_for_staff(order) is None
+        assert Invoice.objects.of(order) is None
+        assert _listed() == [order.pk]
+
+        assert issue_receipt_for_staff(order) is None
+
+        assert Invoice.objects.of(order).mydata_status == MyDataStatus.CONFIRMED
+        assert _listed() == []
+
+    def test_nor_one_that_had_waited_for_its_refund(self, aade):
+        order = _canceled()
+        with patch(
+            "order.tasks.receipts.receipt_blockers", return_value="a refund"
+        ):
+            assert "is deferred" in issue_receipt_for_staff(order)
+        assert _listed() == []
+
+        with (
+            self._failing(),
+            patch.object(generate_order_invoice, "max_retries", 0),
+        ):
+            allocate_credit_sources()
+
+        assert not Order.objects.receipt_deferred().exists()
+        assert _listed() == [order.pk]
 
 
 def test_a_store_that_issues_outside_the_platform_has_none(aade):

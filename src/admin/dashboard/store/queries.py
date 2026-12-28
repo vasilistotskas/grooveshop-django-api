@@ -433,7 +433,9 @@ def recent_orders() -> list[dict[str, Any]]:
         "order.Invoice",
         "order.RetailCredit",
         "order.ReturnReceipt",
-        # What was paid back decides which sales still owe a receipt.
+        # What was paid back decides which sales still owe a receipt. Most of
+        # its rows are written in bulk, which sends no signal: the order saved
+        # with them clears the counts, and the ttl bounds the rest.
         "order.CreditAllocation",
         "product.ProductReview",
         "product.Product",

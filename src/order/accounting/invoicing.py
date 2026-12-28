@@ -218,15 +218,16 @@ def _persist_invoice_row(
     committed when the ledger is read is invisible to the netting, yet it
     predates the row, and no credit would ever cover it.
 
-    *issuing* (a call that issues, not a re-render) re-judges
-    :func:`receipt_issuable` on the locked row: the caller's order was
-    read before the lock, and a cancel that committed since must find
-    either no receipt (refused here) or one it sets aside
-    (:func:`hold_receipt_for_cancel`, under the same lock).
+    *issuing* (a call that issues, not a re-render) re-judges the order
+    on the locked row (:func:`refuse_unless_issuable`): the caller's was
+    read before the lock. A cancel that committed since must find either
+    no receipt (refused here) or one it sets aside
+    (:func:`hold_receipt_for_cancel`, under the same lock), and an order
+    that closed unpaid since gets no first receipt.
     """
     locked = Order.objects.select_for_update().get(pk=order.pk)
     if issuing:
-        refuse_unless_issuable(locked)
+        refuse_unless_issuable(locked, existing)
     if existing is None:
         if Invoice.objects.in_force().filter(order=locked).exists():
             return None
@@ -416,7 +417,8 @@ def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
 
     Issuing is where the platform's rule lives, because this is the one
     step that allocates a number: a call without ``force`` issues, so it
-    is refused for an order :func:`receipt_issuable` rejects and while
+    is refused for an order :func:`receipt_issuable` rejects, for one that
+    closed unpaid before the receipt existed, and while
     the store issues its receipts outside the platform, even when a row
     already exists (an old one would otherwise go on to AADE).
     ``force=True`` only re-renders an existing receipt and never creates

@@ -458,7 +458,10 @@ class StoreAttention(DashboardWidget):
                 "receipt_long",
                 "danger",
                 _("Sales without a receipt"),
-                _("Issue each one from its order"),
+                _(
+                    "The receipt was canceled, or the sale was put back: issue "
+                    "each one from its order"
+                ),
                 "order.Order",
                 urlencode({"books": "no_receipt"}),
             ),

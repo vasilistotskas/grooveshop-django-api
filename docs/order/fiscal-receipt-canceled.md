@@ -105,10 +105,15 @@ the first one's work.
 Nothing replaces a canceled receipt by itself, so the store is told that a sale has
 none: the dashboard's "Sales without a receipt" and the order list's "Refund books"
 filter, "Sale without a receipt". Both read `receipt_rules.sales_without_receipt`.
-**An order is on it when "Issue receipt (myDATA)" issues its receipt**: the list and the
-button judge by one function (`receipt_rules._refusal`) and one reading of what is in
-force (`open_cancel.documents_in_force`). A sale that was put back and has no receipt
-([kept goods](kept-goods.md)) is on the same list.
+It holds a sale whose receipt was canceled, and one that was put back and has no
+receipt ([kept goods](kept-goods.md)), **when "Issue receipt (myDATA)" issues it**: the
+list and the button judge by one function (`receipt_rules._refusal`) and one reading of
+what is in force (`open_cancel.documents_in_force`).
+
+A sale that never had a receipt is not on it, though the button issues one. In a store
+that issues by hand each order would be there from its shipping on. The turnover report
+names those of each month ("Parcels whose receipt is from a later month, or that have
+none", [turnover-report.md](../turnover-report.md)).
 
 | # | The order, its receipt canceled in myDATA | On the list | Why |
 |---|---|---|---|
@@ -120,11 +125,29 @@ force (`open_cancel.documents_in_force`). A sale that was put back and has no re
 | L6 | a credit or a return receipt of the canceled one is in force | no, until that one is canceled | the button refuses and names it (I7). Since #1507 a receipt cannot be canceled before them, so only one canceled earlier can be so |
 | L7 | waits for a refund that is not decided (I11) | no, once staff pressed | the press moves it to "Receipt waiting for a refund", and the receipt is issued by itself |
 | L8 | before the pickup (I12) | no, until the parcel leaves | nothing is due yet. The button issues one already, and the order's history says so |
-| L9 | of a store whose receipts the platform does not issue | no | the store issues them itself |
+| L9 | was set aside for another, which is not issued (the task failed for good) | yes | the sale still has none, and a second press issues it |
+| L10 | of a store whose receipts the platform does not issue | no | the store issues them itself |
 
 The dashboard asks on every page that is not in its cache. One query looks for
 candidates, and the settings are read only when there is one. The queries are as many for
 one order as for a hundred.
+
+### An order that closed unpaid
+
+Its parcel came back, or it was canceled, with nothing paid: no sale took place, so it
+gets no first receipt either, whoever asks (`receipt_rules._refused_by_the_order`, asked
+again under the order's lock). Staff, a task that shipping queued and that runs late, and
+the sweep of the receipts that waited for a refund all go through it.
+
+| # | The order | Its first receipt |
+|---|---|---|
+| U1 | on its way, paid or not | is issued |
+| U2 | returned, paid online | is issued: what the store still holds is owed one (L3) |
+| U3 | returned or canceled, closed unpaid | is not. Staff read why |
+| U4 | U3, and the courier's cash came after | is not: the money is owed back, until staff put the sale back |
+| U5 | U4, its sale put back ([kept goods](kept-goods.md)) | is issued |
+| U6 | closed unpaid while the receipt was being issued | is not |
+| U7 | U3, with a receipt from before the close that myDATA has not registered | exists already: it is sent, and the close is credited on it |
 
 ### Why, from the texts
 
@@ -178,5 +201,6 @@ canceled, so the one in force. If it is of a later month than the parcel, both m
 name it ([turnover-report.md](../turnover-report.md), "Receipts and months").
 
 Tests: `tests/integration/order/test_receipt_cancel_and_reissue.py` (each names its rows),
-`test_receipt_cancel_race.py` (C7 and I15, on two connections) and
-`test_sales_without_receipt.py` (L1 to L9, each held against the button).
+`test_receipt_cancel_race.py` (C7 and I15, on two connections),
+`test_no_receipt_for_an_unpaid_return.py` (U1 to U7) and
+`test_sales_without_receipt.py` (L1 to L10, held against the button).

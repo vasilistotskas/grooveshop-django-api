@@ -84,9 +84,11 @@ def sales_without_receipt() -> QuerySet[Order]:
     issues the store's: the receipt was canceled in myDATA and no other was
     issued, or the sale was put back (``order.lifecycle.kept_goods``) in a
     store that issues by hand. Nothing issues one by itself, so staff find them
-    by this. Every order here is one for which "Issue receipt" issues it: the
-    button asks the same (:func:`replacement_refusal`,
-    :func:`receipt_refusal`).
+    by this. One whose receipt was set aside for another stays here until the
+    other exists: the task that issues it can fail for good.
+
+    Every order here is one for which "Issue receipt" issues it: the button
+    asks the same (:func:`replacement_refusal`, :func:`receipt_refusal`).
 
     From the moment the parcel left (:data:`RECEIPT_ISSUING_STATUSES`), when
     the receipt is due, and also once the parcel came back: the sale is undone
@@ -97,7 +99,8 @@ def sales_without_receipt() -> QuerySet[Order]:
     receipt in force, which is canceled first; one that waits for a refund to
     be settled, which has a list of its own (``receipt_deferred``); and one
     whose receipt was created and is not registered, which is followed by its
-    own rules.
+    own rules. Nor a sale that never had a receipt: the turnover report names
+    those of each month (``order.reporting.month_edges``).
 
     The store's settings are read only when there is such an order, and the
     queries are as many for one as for a hundred: the dashboard asks on every
@@ -109,9 +112,11 @@ def sales_without_receipt() -> QuerySet[Order]:
         ),
         mydata_status=MyDataStatus.CANCELED,
     )
-    none_yet = Q(sale_restored_at__isnull=False) & ~Exists(
-        Invoice.objects.in_force().filter(order=OuterRef("pk"))
-    )
+    receipts = Invoice.objects.filter(order=OuterRef("pk"))
+    set_aside = receipts.filter(superseded_at__isnull=False)
+    none_yet = (
+        Q(sale_restored_at__isnull=False) | Exists(set_aside)
+    ) & ~Exists(receipts.in_force())
     orders = list(
         Order.objects.filter(
             none_yet | Q(pk__in=replaceable.values("order")),
@@ -135,7 +140,10 @@ def sales_without_receipt() -> QuerySet[Order]:
             order.pk
             for order in orders
             if _refusal(
-                order, returned.get(order.pk, Decimal(0)), platform_issues=True
+                order,
+                None,
+                refunded=returned.get(order.pk, Decimal(0)),
+                platform_issues=True,
             )
             is None
         ]
@@ -163,10 +171,6 @@ def replacement_refusal(order: Order, canceled: Invoice) -> str | None:
     take the same money off twice."""
     if (why := receipt_refusal(order)) is not None:
         return why
-    if had_closed_unpaid(order):
-        return _(
-            "Order #%(order_id)s closed unpaid, so there is no sale to document."
-        ) % {"order_id": order.id}
     if in_force := open_cancel.in_force_of(canceled):
         return open_cancel.what_to_cancel_first(in_force)
     return None
@@ -349,6 +353,21 @@ def _not_issuable_reason(order: Order) -> str:
     }
 
 
+def _refused_by_the_order(order: Order, existing: Invoice | None) -> str | None:
+    """Why *order*, by its own row, gets no receipt: :func:`receipt_issuable`
+    rejects it, or it had closed unpaid (``order.closed_unpaid``), so no sale
+    took place. The cut-off is the one of :func:`refunded_before_receipt`: a
+    receipt that existed when the order closed (*existing*) is still sent, and
+    the close is credited on it."""
+    if not receipt_issuable(order):
+        return _not_issuable_reason(order)
+    if had_closed_unpaid(order, by=existing.created_at if existing else None):
+        return _(
+            "Order #%(order_id)s closed unpaid, so there is no sale to document."
+        ) % {"order_id": order.id}
+    return None
+
+
 def _fully_refunded_reason(order: Order) -> str:
     return _(
         "Order #%(order_id)s was refunded in full before its "
@@ -379,7 +398,8 @@ def receipt_refusal(
     registered = existing is not None and existing.mydata_mark
     return _refusal(
         order,
-        Decimal(0)
+        existing,
+        refunded=Decimal(0)
         if registered
         else refunded_before_receipt(
             order, before=existing.created_at if existing else None
@@ -389,15 +409,19 @@ def receipt_refusal(
 
 
 def _refusal(
-    order: Order, refunded: Decimal, *, platform_issues: bool
+    order: Order,
+    existing: Invoice | None,
+    *,
+    refunded: Decimal,
+    platform_issues: bool,
 ) -> str | None:
-    """The one rule for a receipt that is not there yet, by what its caller
-    read: what was paid back before it (*refunded*), and whether the platform
-    issues the store's receipts (*platform_issues*). A press reads them for one order
-    (:func:`receipt_refusal`), the list for all of them at once
-    (:func:`sales_without_receipt`)."""
-    if not receipt_issuable(order):
-        return _not_issuable_reason(order)
+    """The one rule for a receipt that is not registered yet, by what its
+    caller read: what was paid back before it (*refunded*), and whether the
+    platform issues the store's receipts (*platform_issues*). A press reads
+    them for one order (:func:`receipt_refusal`), the list for all of them at
+    once (:func:`sales_without_receipt`)."""
+    if (why := _refused_by_the_order(order, existing)) is not None:
+        return why
     if _is_the_whole_sale(order, refunded):
         return _fully_refunded_reason(order)
     if not platform_issues:
@@ -421,10 +445,10 @@ def receipt_blockers(order: Order) -> str:
     return ""
 
 
-def refuse_unless_issuable(order: Order) -> None:
-    """Refuse an order :func:`receipt_issuable` rejects."""
-    if not receipt_issuable(order):
-        raise ReceiptNotIssuable(_not_issuable_reason(order))
+def refuse_unless_issuable(order: Order, existing: Invoice | None) -> None:
+    """Refuse an order that its own row lets have no receipt."""
+    if (why := _refused_by_the_order(order, existing)) is not None:
+        raise ReceiptNotIssuable(why)
 
 
 def refuse_if_fully_refunded(order: Order, existing: Invoice | None) -> None:

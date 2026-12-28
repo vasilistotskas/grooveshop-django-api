@@ -10730,9 +10730,6 @@ msgstr "Issue credit documents (myDATA)"
 msgid "Issue date"
 msgstr "Issue date"
 
-msgid "Issue each one from its order"
-msgstr "Issue each one from its order"
-
 msgid "Issue receipt (myDATA)"
 msgstr "Issue receipt (myDATA)"
 
@@ -22292,6 +22289,9 @@ msgstr "The receipt of this order holds only %(left)s more across its VAT rates,
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 
+msgid "The receipt was canceled, or the sale was put back: issue each one from its order"
+msgstr "The receipt was canceled, or the sale was put back: issue each one from its order"
+
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 
@@ -28225,6 +28225,9 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Is Visible"
 #~ msgstr "Is Visible"
+
+#~ msgid "Issue each one from its order"
+#~ msgstr "Issue each one from its order"
 
 #~ msgid "Issued Without Connection At"
 #~ msgstr "Issued Without Connection At"

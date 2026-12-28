@@ -7,6 +7,8 @@ from typing import Any
 
 from django.conf import settings
 
+from devtools.utils.seed_reset import parse_app_names
+
 DEFAULT_COUNT = getattr(settings, "SEED_DEFAULT_COUNT", 10)
 
 
@@ -35,14 +37,17 @@ class SeedingOptions:
     performance_report: bool = False
     skip_translation_validation: bool = False
     reset: bool = False
-    reset_apps: str | None = None
+    reset_apps: list[str] | None = None
     continue_on_error: bool = True
     debug: bool = False
 
     @classmethod
     def from_dict(cls, options: dict[str, Any]) -> SeedingOptions:
         """Create SeedingOptions from command options dict"""
-        return cls(**{k: v for k, v in options.items() if hasattr(cls, k)})
+        known = {k: v for k, v in options.items() if hasattr(cls, k)}
+        if known.get("reset_apps") is not None:
+            known["reset_apps"] = parse_app_names(known["reset_apps"])
+        return cls(**known)
 
 
 @dataclass

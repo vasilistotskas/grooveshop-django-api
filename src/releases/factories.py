@@ -15,6 +15,7 @@ from releases.models import Release, WhatsNewEntry
 class ReleaseFactory(ModelFactory[Release]):
     class Meta:
         model = Release
+        django_get_or_create = ("environment", "service", "tag")
 
     environment = Environment.PRODUCTION
     service = Service.BACKEND
@@ -40,6 +41,17 @@ class WhatsNewEntryFactory(CustomDjangoModelFactory[WhatsNewEntry]):
     )
     published_at = factory.LazyFunction(timezone.now)
     withdrawn_at = None
+
+    @classmethod
+    def _create(cls, model_class, **kwargs):
+        # A repeat seed must also leave the existing translations alone.
+        # CustomDjangoModelFactory updates them even on get_or_create.
+        existing = model_class.objects.filter(
+            environment=kwargs["environment"], entry_id=kwargs["entry_id"]
+        ).first()
+        if existing is not None:
+            return existing
+        return super()._create(model_class, **kwargs)
 
     @classmethod
     def _get_translation_data(

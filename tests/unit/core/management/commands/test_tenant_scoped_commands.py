@@ -113,3 +113,20 @@ class TestSeedAllSchemaFlag:
             pytest.raises(CommandError, match="seed_guard_store"),
         ):
             call_command("seed_all")
+
+    def test_explicit_public_schema_refused_even_for_a_reset_dry_run(self):
+        _ensure_public_tenant_row("seed-public")
+        with pytest.raises(CommandError) as refused:
+            call_command(
+                "seed_all",
+                "--schema",
+                "public",
+                "--reset",
+                "--dry-run",
+                "--apps",
+                "tag",
+            )
+        assert str(refused.value) == (
+            "Seeding failed: Cannot reset the public schema. "
+            "Pass --schema with a store name."
+        )

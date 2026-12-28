@@ -9,6 +9,8 @@ from it).
 
 from __future__ import annotations
 
+from pathlib import Path
+
 from django.apps import apps
 from django.conf import settings
 
@@ -41,6 +43,23 @@ def tenant_only_app_labels() -> list[str]:
         for label in dict.fromkeys(_label(app) for app in settings.TENANT_APPS)
         if label not in shared
     ]
+
+
+def own_store_app_labels() -> set[str]:
+    """The tenant-only apps whose code lies in this repository.
+
+    What a store sells, writes and records is in the project's own apps.
+    A tenant-only app of an installed package holds something else: who
+    may sign in (allauth's addresses and provider apps, Knox's tokens) and
+    the payment provider's objects (dj-stripe), which belong to accounts
+    and credentials, not to the store's content.
+    """
+    own = {
+        config.label
+        for config in apps.get_app_configs()
+        if Path(config.path).is_relative_to(settings.SRC_DIR)
+    }
+    return own.intersection(tenant_only_app_labels())
 
 
 def shared_only_app_labels() -> list[str]:

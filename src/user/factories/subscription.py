@@ -72,3 +72,14 @@ class UserSubscriptionFactory(ModelFactory[UserSubscription]):
     status = UserSubscription.SubscriptionStatus.ACTIVE
     confirmation_token = factory.LazyAttribute(lambda _: fake.uuid4())
     metadata = factory.LazyFunction(dict)
+
+    @classmethod
+    def _create(cls, model_class, **kwargs):
+        # Only account subscriptions are unique by user and topic.
+        # Guests on the same topic have distinct mailboxes.
+        if kwargs["user"] is None:
+            return super()._create(model_class, **kwargs)
+        subscription, _ = model_class.objects.get_or_create(
+            user=kwargs.pop("user"), topic=kwargs.pop("topic"), defaults=kwargs
+        )
+        return subscription

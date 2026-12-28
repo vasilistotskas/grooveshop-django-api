@@ -89,6 +89,19 @@ uv run python manage.py tenant_create --name "Local store" --slug local \
 uv run python manage.py seed_all --schema local   # optional sample data
 ```
 
+To clear sample data first, use `seed_all --schema local --reset` or name
+apps with `--reset-apps tag,product,order`. A reset deletes rows permanently,
+including rows you added yourself. It empties this project's own apps that
+live in store schemas alone. Accounts and how they sign in, the tables all
+stores share, and every installed package's rows stay. The command refuses
+before it deletes anything: the public schema, an app that stays, a list
+without an app whose rows depend on a named one (it says which to add), and a
+store with [orders the demo tools must keep](docs/order/creation-records.md).
+What belongs to a deleted row goes with it, in other apps too: an order takes
+its shipments.
+Use `--apps` to select which factories run after the reset; answering "no" to
+`--reset` runs none.
+
 Run the API (HTTP and WebSocket on port 8000), and the Celery worker and beat
 when you need background jobs:
 

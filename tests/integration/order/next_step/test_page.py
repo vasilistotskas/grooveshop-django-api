@@ -448,6 +448,21 @@ def test_ship_says_what_follows(client, payment, said):
     assert context["effects"] == [EMAILED_IF_GIVEN, RECEIPT]
 
 
+def test_a_partly_refunded_charge_that_never_paid_is_no_payment(client):
+    """It did not match the order, and was booked for review."""
+    order = an_order(
+        OrderStatus.DELIVERED,
+        PaymentStatus.PARTIALLY_REFUNDED,
+        payment_method="",
+    )
+
+    form = client.get(step_url(order, "complete_order")).context["form"]
+
+    assert form.get_before_template_context(None)["warnings"] == [
+        "Its payment is not recorded as received: Partially Refunded."
+    ]
+
+
 DISPUTE = (
     "A dispute is open on its payment: the customer's bank may take the money "
     "back."

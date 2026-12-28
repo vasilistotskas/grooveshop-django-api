@@ -589,8 +589,8 @@ refunds and disputes, the return page and a lost webhook.
 5. Daily ACS COD reconcile (02:30 Athens, queries yesterday's payouts):
    shipping.parcel_reports.record_collected_cash → payment_status=PENDING → COMPLETED
    Then maybe_advance_to_completed → status=DELIVERED → COMPLETED
-   (and the hourly complete_paid_delivered_orders sweep catches any
-   DELIVERED + COMPLETED row that step missed).
+   (and hourly complete_paid_delivered_orders, for any it missed;
+   PARTIALLY_REFUNDED counts as paid, §2.1).
    Always silent for customers (`silent_for_customer`): the shopper
    paid in person and already got the DELIVERED notification.
    The collection goes on the payment ledger as a COD_COLLECTION row

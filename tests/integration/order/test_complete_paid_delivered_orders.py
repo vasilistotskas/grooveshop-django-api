@@ -72,5 +72,25 @@ def test_what_was_written_since_the_order_was_read_stays():
     }
 
 
+def test_what_paid_it_since_the_order_was_read_counts():
+    """Paid by the courier's cash, after part of it had gone back."""
+    order = OrderFactory(
+        num_order_items=0,
+        status=OrderStatus.DELIVERED,
+        payment_status=PaymentStatus.PENDING,
+        payment_method="",
+    )
+    read_earlier = Order.objects.get(pk=order.pk)
+    Order.objects.filter(pk=order.pk).update(
+        payment_status=PaymentStatus.PARTIALLY_REFUNDED,
+        payment_method="acs_cod",
+    )
+
+    OrderLifecycleService.maybe_advance_to_completed(read_earlier)
+
+    order.refresh_from_db()
+    assert order.status == OrderStatus.COMPLETED
+
+
 def test_nothing_to_do_is_a_quiet_noop():
     assert complete_paid_delivered_orders() == {"candidates": 0, "advanced": 0}

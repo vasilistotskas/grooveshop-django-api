@@ -382,7 +382,7 @@ class TestWhatTheNewReceiptIsFor:
 
         assert _receipts(closed)[1] == (Decimal(100), True, CONFIRMED)
         assert _now(closed).payment_status == PaymentStatus.PARTIALLY_REFUNDED
-        assert _now(closed).status == OrderStatus.DELIVERED
+        assert _now(closed).status == OrderStatus.COMPLETED
         create_pending_credits(closed.pk)
         assert _credits(closed) == [SETTLED]
 
@@ -717,7 +717,7 @@ def test_the_whole_way_with_each_courier(
 
 def test_v5_points_given_back_were_part_of_the_price(aade):
     """The receipt is for the cash, and the payment reads as one of which a
-    part went back: the order earns no points, also when staff complete it."""
+    part went back: the order completes, and earns no points."""
     order = _order(user=UserAccountFactory())
     order.items.update(discount_allocation=eur("10.00"))
     Order.objects.filter(pk=order.pk).update(
@@ -741,10 +741,9 @@ def test_v5_points_given_back_were_part_of_the_price(aade):
     now = _now(order)
     assert _receipts(order) == [(Decimal(114), True, CONFIRMED)]
     assert (now.status, now.payment_status) == (
-        OrderStatus.DELIVERED,
+        OrderStatus.COMPLETED,
         PaymentStatus.PARTIALLY_REFUNDED,
     )
-    OrderLifecycleService.update_order_status(now, OrderStatus.COMPLETED)
     assert LoyaltyService.award_order_points(order.pk) == 0
 
 

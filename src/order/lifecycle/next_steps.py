@@ -15,6 +15,7 @@ from loyalty.services import LoyaltyService
 from order.accounting.mydata import config as mydata_config
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
+from order.lifecycle.confirmation import payment_went_through
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
@@ -88,16 +89,12 @@ def cash_to_confirm(order: Order) -> bool:
     )
 
 
-def payment_received(order: Order) -> bool:
-    return order.payment_status == PaymentStatus.COMPLETED
-
-
 def payment_note(order: Order) -> StrOrPromise:
     """What is known of the order's payment: an unpaid or refunded order
     moves as a paid one does."""
-    if payment_received(order):
+    if order.is_paid:
         return _("Its payment is received.")
-    if order.payment_status == PaymentStatus.PARTIALLY_REFUNDED:
+    if payment_went_through(order):
         return _(
             "Its payment was received, and part of it went back to the "
             "customer."

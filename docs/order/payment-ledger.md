@@ -77,7 +77,8 @@ settles nothing of the cash it owes, so the courier's payout is still recorded,
 and a parcel that comes back still closes the order unpaid. When the rest is paid
 after all, by a courier, a bank transfer or online, `LedgerEntries.mark_paid`,
 the one step the three paths share, makes it PARTIALLY_REFUNDED; what follows a
-payment (the confirmation, its email, `order_paid`) asks
+payment (the confirmation, its email, `order_paid`, the step of a delivered order
+to COMPLETED) asks
 `order.lifecycle.confirmation.payment_went_through`, not for COMPLETED alone, nor
 for PARTIALLY_REFUNDED alone: a mismatched charge under review that was refunded
 in part never paid the order. `record_refund` writes the

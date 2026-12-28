@@ -8,10 +8,10 @@ not remove."""
 
 from collections import defaultdict, deque
 
+from django import db
 from django.apps import AppConfig, apps
 from django.core.management.base import CommandError
 from django.db import (
-    connection,
     models,
     transaction,
 )
@@ -45,7 +45,7 @@ class ResetManager:
         emptied the apps before them."""
         if demo_orders.has_orders_to_keep(Order.objects.all()):
             raise CommandError(
-                f"Store {connection.schema_name!r} is not a demo store "
+                f"Store {db.connection.schema_name!r} is not a demo store "
                 "(its is_demo setting is off) and has orders of its own, "
                 "which are tax records; nothing was deleted. Reset a demo "
                 "store instead, or, if this one takes no real orders, turn on "

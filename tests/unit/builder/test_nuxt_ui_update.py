@@ -6,7 +6,7 @@ storefront's generator writes. Here the element ``empty`` moves as the shared
 case that begins with "an update of Nuxt UI" states: a property gone, a text, a
 value and a part of the style under new names, and a new place for elements.
 The storefront proves the same steps on the page it reads
-(``test/unit/app/builder/nuxt-ui-upgrades.spec.ts``).
+(``test/unit/app/builder/nuxtUiUpgrades.spec.ts``).
 """
 
 from __future__ import annotations

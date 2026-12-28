@@ -152,13 +152,15 @@ class Command(BaseCommand):
             help="Skip translation completeness validation",
         )
 
-        parser.add_argument(
+        # One or the other: a full reset would leave the named list unread.
+        reset = parser.add_mutually_exclusive_group()
+        reset.add_argument(
             "--reset",
             action="store_true",
             help="Clear the data of the store's own apps before seeding",
         )
 
-        parser.add_argument(
+        reset.add_argument(
             "--reset-apps",
             type=str,
             help="Clear the data of these apps before seeding (labels, comma-separated)",

@@ -308,6 +308,20 @@ def test_an_empty_or_unknown_name_is_refused(demo_tenant, names, message):
     assert Tag.objects.count() == 1
 
 
+def test_a_full_reset_takes_no_list_of_apps(demo_tenant):
+    TagFactory()
+
+    with pytest.raises(CommandError) as refused:
+        _seed_all_tag(
+            demo_tenant, io.StringIO(), "--reset", "--reset-apps", "tag"
+        )
+
+    assert str(refused.value) == (
+        "Error: argument --reset-apps: not allowed with argument --reset"
+    )
+    assert Tag.objects.count() == 1
+
+
 def test_a_kept_accounts_xp_goes_with_its_transactions(demo_tenant):
     user = UserAccountFactory(image=None)
     PointsTransactionFactory(user=user, points=40)

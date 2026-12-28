@@ -97,6 +97,8 @@ stores share, and every installed package's rows stay. The command refuses
 before it deletes anything: the public schema, an app that stays, a list
 without an app whose rows depend on a named one (it says which to add), and a
 store with [orders the demo tools must keep](docs/order/creation-records.md).
+What belongs to a deleted row goes with it, in other apps too: an order takes
+its shipments.
 Use `--apps` to select which factories run after the reset; answering "no" to
 `--reset` runs none.
 

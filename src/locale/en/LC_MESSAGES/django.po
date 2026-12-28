@@ -10246,10 +10246,6 @@ msgstr "If the address is right, contact support."
 msgid "If the button doesn't work, copy and paste this link into your browser:"
 msgstr "If the button doesn't work, copy and paste this link into your browser:"
 
-#, python-format
-msgid "If the courier has paid you, press “%(action)s” instead: it completes the order too. Once the order is completed, its cash can no longer be recorded."
-msgstr "If the courier has paid you, press “%(action)s” instead: it completes the order too. Once the order is completed, its cash can no longer be recorded."
-
 msgid "If the recipient paid for an order with this card and returns it, the value goes back on the blocked card and is added to what you refund the buyer."
 msgstr "If the recipient paid for an order with this card and returns it, the value goes back on the blocked card and is added to what you refund the buyer."
 
@@ -16589,6 +16585,9 @@ msgstr "Records that this customer objects to being chosen for a newsletter camp
 
 msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
+
+msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer is not told."
+msgstr "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer is not told."
 
 msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer is not told."
 msgstr "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer is not told."

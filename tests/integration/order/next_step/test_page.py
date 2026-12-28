@@ -90,7 +90,7 @@ def _steps_shown(client, order):
                 ("complete_order", "default"),
             ],
         ),
-        (OrderStatus.COMPLETED, []),
+        (OrderStatus.COMPLETED, [("confirm_offline_payment", "primary")]),
         (OrderStatus.CANCELED, []),
         (OrderStatus.RETURNED, []),
         (OrderStatus.REFUNDED, []),
@@ -120,25 +120,6 @@ def test_the_next_step_is_the_first_button_of_the_page(client, status, steps):
 
     assert [each["path"] for each in buttons] == [
         step_url(order, step) for step in steps
-    ]
-
-
-def test_completing_says_that_the_cash_is_recorded_first(client):
-    waiting = an_order(OrderStatus.DELIVERED)
-    paid = an_order(OrderStatus.DELIVERED, PaymentStatus.COMPLETED)
-
-    def warnings(order):
-        page, _data = dialog(client, order, "complete_order")
-        return [str(each) for each in page.context["warnings"]]
-
-    assert warnings(paid) == []
-    assert warnings(waiting) == [
-        CASH,
-        (
-            "If the courier has paid you, press “Confirm payment received” "
-            "instead: it completes the order too. Once the order is completed, "
-            "its cash can no longer be recorded."
-        ),
     ]
 
 

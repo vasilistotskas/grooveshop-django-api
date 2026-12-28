@@ -10256,10 +10256,6 @@ msgstr "Αν η διεύθυνση είναι σωστή, επικοινωνήσ
 msgid "If the button doesn't work, copy and paste this link into your browser:"
 msgstr "Αν το κουμπί δεν λειτουργεί, αντιγράψτε και επικολλήστε αυτόν τον σύνδεσμο στο πρόγραμμα περιήγησής σας:"
 
-#, python-format
-msgid "If the courier has paid you, press “%(action)s” instead: it completes the order too. Once the order is completed, its cash can no longer be recorded."
-msgstr "Αν η εταιρεία courier σάς έχει πληρώσει, πατήστε «%(action)s»: ολοκληρώνει και την παραγγελία. Αφού ολοκληρωθεί η παραγγελία, η αντικαταβολή της δεν μπορεί πια να καταγραφεί."
-
 msgid "If the recipient paid for an order with this card and returns it, the value goes back on the blocked card and is added to what you refund the buyer."
 msgstr "Αν ο παραλήπτης πλήρωσε παραγγελία με αυτή την κάρτα και την επιστρέψει, η αξία επιστρέφει στη δεσμευμένη κάρτα και προστίθεται σε όσα επιστρέφετε στον αγοραστή."
 
@@ -16600,6 +16596,9 @@ msgstr "Καταγράφει ότι ο πελάτης αντιτίθεται σ�
 
 msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 msgstr "Καταγράφει ότι ο συνδρομητής αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Η εγγραφή του στο newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο συνδρομητής μπορεί να επιτρέψει ξανά αυτή την επιλογή, από τον λογαριασμό του."
+
+msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer is not told."
+msgstr "Καταγράφει τα χρήματα στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος το επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Ο πελάτης δεν ειδοποιείται."
 
 msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer is not told."
 msgstr "Καταγράφει τα χρήματα στο καθολικό πληρωμών της παραγγελίας, την επισημαίνει ως πληρωμένη και την ολοκληρώνει. Ποιος το επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Ο πελάτης δεν ειδοποιείται."

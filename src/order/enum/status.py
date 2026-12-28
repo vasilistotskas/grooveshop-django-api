@@ -99,6 +99,13 @@ starts; staff refund its payment (``RefundService.refund_order``, the admin
 Before delivery a customer cancels instead.
 """
 
+RECEIVED_STATUSES: frozenset[str] = frozenset(
+    {OrderStatus.DELIVERED, OrderStatus.COMPLETED}
+)
+"""The order statuses in which the customer has the goods, so whoever brought
+them has taken a payment on delivery. An order can be COMPLETED unpaid: staff
+complete one whatever its payment."""
+
 ORDER_STATUSES_SHIPPING_NOTHING: frozenset[str] = frozenset(
     {OrderStatus.CANCELED, OrderStatus.REFUNDED}
 )

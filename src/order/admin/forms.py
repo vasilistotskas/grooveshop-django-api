@@ -27,6 +27,7 @@ from order.checkout.discounts import discounted_line_gross
 from order.couriers import linked_couriers, parcel_number
 from order.enum.status import (
     RETURN_HANDLING_STATUSES,
+    OrderStatus,
 )
 from order.enum.withdrawal import OrderWithdrawalStatus
 from order.exceptions import PaymentError
@@ -828,16 +829,26 @@ class ConfirmPaymentForm(BaseDialogForm):
                 }
                 for live in cash_to_come(self.order).of_replaced_parcels
             ],
-            "effects": [
-                _(
-                    "Records the cash on the order's payment ledger, marks "
-                    "the order paid and completes it. Who confirmed it, when "
-                    "and how much is kept on the order. The customer is not "
-                    "told."
-                ),
-                *next_steps.points_given(self.order),
-            ],
+            "effects": self._effects_of_the_cash(),
         }
+
+    def _effects_of_the_cash(self) -> list[StrOrPromise]:
+        if self.order.status == OrderStatus.COMPLETED:
+            return [
+                _(
+                    "Records the cash on the order's payment ledger and marks "
+                    "the order paid. Who confirmed it, when and how much is "
+                    "kept on the order. The customer is not told."
+                )
+            ]
+        return [
+            _(
+                "Records the cash on the order's payment ledger, marks the "
+                "order paid and completes it. Who confirmed it, when and how "
+                "much is kept on the order. The customer is not told."
+            ),
+            *next_steps.points_given(self.order),
+        ]
 
 
 class RestockReturnedForm(OfferedLines, StatementChoice, BaseDialogForm):

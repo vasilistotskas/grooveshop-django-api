@@ -10,20 +10,29 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from unittest.mock import MagicMock
 
 import pytest
 from django.contrib.messages import get_messages
 from django.core import mail
+from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone, translation
 from djmoney.money import Money
 
 from admin.dashboard.store import queries
+from agent.models import AgentOrderEvent
+from loyalty.enum import TransactionType
+from loyalty.models.transaction import PointsTransaction
 from notification.models.notification import Notification
+from order.enum.attribution import OrderSourceType
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus
 from order.exceptions import PaymentError
+from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from order.lifecycle.service import OrderLifecycleService
+from order.models.attribution import OrderAttribution
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
@@ -31,7 +40,9 @@ from order.payments.cash_not_received import orders_without_their_cash
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
+from order.signals import order_completed
 from pay_way.factories import PayWayFactory
+from product.factories.product import ProductFactory
 from shipping.interfaces import registered_providers
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
@@ -52,6 +63,8 @@ from tests.integration.shipping.support import (
 )
 from tests.utils.concurrency import race
 from tests.utils.orders import carrier_terminal_pay_way, courier_cash_pay_way
+from tests.utils.store_settings import switch_store_settings
+from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
 
@@ -141,6 +154,23 @@ def _collected(number: str) -> tuple[str, str, str, Money]:
     )
 
 
+def _points_of(order: Order) -> list[tuple[str, int]]:
+    return list(
+        PointsTransaction.objects.filter(user=order.user)
+        .order_by("pk")
+        .values_list("transaction_type", "points")
+    )
+
+
+@pytest.fixture
+def completed_orders():
+    """The orders announced as completed."""
+    announced = MagicMock()
+    order_completed.connect(announced, weak=False)
+    yield lambda: [call.kwargs["order"] for call in announced.call_args_list]
+    order_completed.disconnect(announced)
+
+
 def _dialog_url(order: Order) -> str:
     return reverse("admin:order_order_confirm_offline_payment", args=[order.pk])
 
@@ -170,6 +200,61 @@ class TestItIsRecorded:
         assert _rows(order) == [_collected(follows[0] or f"order-{order.pk}")]
         assert paid_orders() == [order]
         assert customer_heard_nothing()
+
+    def test_row_1a_an_order_completed_before_the_cash_came(
+        self, paid_orders, completed_orders, staff_client
+    ):
+        """What completing it did is not done again; what waits for the
+        payment happens once."""
+        with override_settings(AGENT_GATEWAY_INTERNAL_URL="http://gateway"):
+            switch_store_settings(LOYALTY_ENABLED=True)
+            buyer = UserAccountFactory()
+            order = _order(user=buyer)
+            OrderItemFactory(
+                order=order,
+                product=ProductFactory(price=Money(50, "EUR")),
+                quantity=1,
+                price=Money(0, "EUR"),
+                is_refunded=False,
+            )
+            OrderAttribution.objects.create(
+                order=order, source_type=OrderSourceType.AGENT, source="ucp"
+            )
+            OrderLifecycleService.update_order_status(
+                Order.objects.get(pk=order.pk), COMPLETED
+            )
+            order = Order.objects.get(pk=order.pk)
+            earned = _points_of(order)
+            [(kind, points)] = earned
+            assert kind == TransactionType.EARN
+            assert points > 0
+            assert (completed_orders(), paid_orders()) == ([order], [])
+            updates = AgentOrderEvent.objects.filter(order=order).count()
+            mail.outbox.clear()
+            Notification.objects.all().delete()
+
+            assert _is_offered(staff_client, order)
+            _confirm(order)
+
+        assert _standing(order) == (COMPLETED, PAID)
+        assert _rows(order) == [_collected("EL-B")]
+        assert _points_of(order) == earned
+        assert (completed_orders(), paid_orders()) == ([order], [order])
+        assert (
+            AgentOrderEvent.objects.filter(order=order).count() == updates + 1
+        )
+        assert customer_heard_nothing()
+
+    @pytest.mark.parametrize(
+        ("status", "completes"), [(DELIVERED, True), (COMPLETED, False)]
+    )
+    def test_the_dialog_says_what_it_does(
+        self, staff_client, status, completes
+    ):
+        page = staff_client.get(_dialog_url(_order(status)))
+
+        [effect] = page.context["effects"]
+        assert ("completes it" in effect) is completes
 
     def test_who_said_so_is_kept(self):
         order = _order()
@@ -311,8 +396,8 @@ class TestItIsRefused:
             (OrderStatus.PENDING, PENDING, NOT_DELIVERED),
             (PROCESSING, PENDING, NOT_DELIVERED),
             (SHIPPED, PENDING, NOT_DELIVERED),
-            (COMPLETED, PENDING, NOT_DELIVERED),
             (DELIVERED, PAID, NOT_WAITING),
+            (COMPLETED, PAID, NOT_WAITING),
             (RETURNED, UNPAID, NOT_WAITING),
             (OrderStatus.CANCELED, UNPAID, NOT_WAITING),
         ],
@@ -490,8 +575,22 @@ class TestTheListOfCashNotReceived:
         assert self._listed(staff_client) == expected
         assert queries.attention_counts.compute()["cash_not_received"] == 4
 
-    def test_it_leaves_once_the_cash_is_recorded(self):
-        order = self._delivered(_order(), 30)
+    def test_completing_an_order_does_not_take_it_off(self):
+        """The days count from the delivery, not from the last status."""
+        order = _order(SHIPPED)
+        for status in (DELIVERED, COMPLETED):
+            OrderLifecycleService.update_order_status(order, status)
+        assert list(orders_without_their_cash()) == []
+
+        OrderHistory.objects.deliveries().filter(order=order).update(
+            created_at=timezone.now() - timedelta(days=30)
+        )
+
+        assert list(orders_without_their_cash()) == [order]
+
+    @pytest.mark.parametrize("status", [DELIVERED, COMPLETED])
+    def test_it_leaves_once_the_cash_is_recorded(self, status):
+        order = self._delivered(_order(status), 30)
         assert list(orders_without_their_cash()) == [order]
 
         _confirm(order)

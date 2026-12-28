@@ -42,7 +42,7 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     "Start processing" and "Ship" (pending), "Ship" (processing), "Delivered"
     (shipped), "Completed" (delivered). Before "Completed" comes "Confirm payment
     received", as the primary one, while the cash of a delivered order is for
-    staff to record (`cash_to_confirm`,
+    staff to record (also on a completed one, which has no other step) (`cash_to_confirm`,
     [another courier's cash](other-couriers-cash.md)). "Ship" from PENDING goes through
     PROCESSING in one act, with nothing said to the customer of it
     (`order.lifecycle.tracking.advance_to_shipped`).

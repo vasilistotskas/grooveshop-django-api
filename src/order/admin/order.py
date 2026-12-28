@@ -436,8 +436,8 @@ class OrderAdmin(
         "start_processing",
         "ship_order",
         "record_delivered",
-        # Before "Completed": cash on delivery is recorded first
-        # (``next_steps.cash_to_confirm``), which completes the order.
+        # Before "Completed": recording cash on delivery completes the order
+        # too (``next_steps.cash_to_confirm``).
         "confirm_offline_payment",
         "complete_order",
         "put_sale_back",

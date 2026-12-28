@@ -19,7 +19,11 @@ from djmoney.money import Money
 from order.closed_unpaid import had_closed_unpaid
 from order.couriers import parcel_number
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import OrderStatus, PaymentStatus
+from order.enum.status import (
+    RECEIVED_STATUSES,
+    OrderStatus,
+    PaymentStatus,
+)
 from order.exceptions import PaymentError
 from order.lifecycle.service import OrderLifecycleService
 from order.models.history import OrderHistory
@@ -62,9 +66,10 @@ class OfflineSettlementService:
 
         Two kinds of money arrive with no provider or courier to report it: a
         bank transfer, and the cash of an order paid on delivery that another
-        courier company delivered. The second only once the order is
-        delivered, and never while it follows a parcel whose own courier
-        reports the cash (``shipping.followed_parcel.cash_to_come``).
+        courier company delivered. The second only once the customer has the
+        goods (staff may have completed the order meanwhile), and never while
+        it follows a parcel whose own courier reports the cash
+        (``shipping.followed_parcel.cash_to_come``).
         """
         pay_way = order.pay_way
         settlement = None if pay_way is None else pay_way.settlement
@@ -79,7 +84,7 @@ class OfflineSettlementService:
             return _("This order is not waiting for a payment.")
         if not on_delivery:
             return None
-        if order.status != OrderStatus.DELIVERED:
+        if order.status not in RECEIVED_STATUSES:
             return _(
                 "The payment on delivery is confirmed once the order is "
                 "delivered."
@@ -242,7 +247,9 @@ class OfflineSettlementService:
     def follow_collection(order: Order, *, silent_for_customer: bool) -> None:
         """What follows cash that paid *order*, whoever says it was collected:
         ``order_paid``, and the step to COMPLETED of one that is delivered
-        (its points and its referral reward with it)."""
+        (its points and its referral reward with it). One that staff completed
+        before the cash came had all of that then: completing an order never
+        asks for its payment, so ``order_completed`` is not sent again."""
         # Every Purchase event reuses the id stored at checkout, so sending this
         # twice sends one event.
         order_paid.send(sender=Order, order=order)

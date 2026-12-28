@@ -18,14 +18,15 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | # | Order | Payment | Our own live parcel, paid on delivery | Number the order follows | What staff give | Answer |
 |---|---|---|---|---|---|---|
 | 1 | DELIVERED | PENDING | none | another courier's | the exact amount, the company, its payout's reference | paid and COMPLETED; a `COD_COLLECTION` row under the parcel's number |
+| 1a | COMPLETED: staff completed it before the cash came | PENDING | none | any | as row 1 | paid, by the same row; it stays COMPLETED, and nothing of completing it happens again |
 | 2 | DELIVERED | PENDING | none | none (the store's driver) | the same | as row 1, under `order-<pk>` |
 | 3 | DELIVERED | PENDING | none: the voucher was canceled | the canceled voucher's | the same | as row 2 |
 | 4 | DELIVERED | PENDING | yes | that parcel's, or none | any | not offered, refused: its courier reports the cash |
 | 5 | DELIVERED | PENDING | yes | another's | as row 1 | as row 1; the dialog names our parcel, which may still report |
 | 6 | DELIVERED | PENDING | on its way back, or back | another's | as row 1 | as row 1; nothing is named: it brings no cash |
 | 7 | DELIVERED | PENDING | ours, with nothing to collect | ours | as row 1 | as row 1 |
-| 8 | any other open status, COMPLETED | PENDING | none | any | any | not offered, refused |
-| 9 | DELIVERED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first |
+| 8 | PENDING, PROCESSING, SHIPPED | PENDING | none | any | any | not offered, refused |
+| 9 | DELIVERED, COMPLETED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first |
 | 10 | RETURNED, CANCELED | CANCELED: closed unpaid | any | any | any | not offered, refused |
 | 11 | DELIVERED | PENDING | none | another's | less or more than the order costs | refused, nothing written |
 | 12 | DELIVERED | PENDING | none | another's | no reference, or no company | refused, nothing written |
@@ -48,8 +49,12 @@ Every numbered row is a test in
   `shipping.parcel_reports.record_collected_cash` calls too): `order_paid`, the
   step to COMPLETED with its points, and nothing said to the customer. The cash
   can be refunded like any other ([§7.2](refunds.md)).
-- **"Completed" closes the door** (row 8). It is offered beside this step, and its
-  dialog says to record the cash first.
+- **Completing an order never asks for its payment** (row 1a): its points, its
+  referral reward, its email and the agents' event come with the status, paid or
+  not. So an order that staff completed unpaid has had them, and what the cash
+  brings is what waits for a payment: `order_paid`, once, and one agents' event for
+  the changed payment. `order_completed` is not sent again. Rows 3 to 7 and 11 to
+  17 are the same for it.
 
 ## The cash a store has not got
 
@@ -58,7 +63,9 @@ courier: the dashboard's "Cash on delivery not received" counts it and the order
 list's `cash_on_delivery=not_received` filter shows it. An order is on it once,
 when `ACS_COD_REMITTANCE_ALERT_DAYS` days have passed and either
 
-- it is DELIVERED, paid on delivery, and its payment is still PENDING, or
+- it is DELIVERED or COMPLETED, paid on delivery, and its payment is still PENDING
+  (the days are counted from the delivery, so completing an order does not take it
+  off the list), or
 - a courier that pays out later says that it delivered a parcel of it for cash and
   has not paid it out (`ShippingCarrierInterface.cash_not_paid_out_q`), whichever
   parcel the order follows and whatever its status. That is ACS; BOX NOW's proof

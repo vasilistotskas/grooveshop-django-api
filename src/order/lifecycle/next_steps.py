@@ -77,9 +77,10 @@ def staff_steps(order: Order) -> list[OrderStatus]:
 
 def cash_to_confirm(order: Order) -> bool:
     """Whether the next step of *order* is that staff record its cash on
-    delivery: it is delivered, and no courier of ours reports the cash
-    (``OfflineSettlementService.why_not_confirmed``). Recording it completes
-    the order."""
+    delivery: the customer has the goods, and no courier of ours reports the
+    cash (``OfflineSettlementService.why_not_confirmed``). Recording it
+    completes a delivered order; one completed before it was paid keeps its
+    status."""
     return (
         order.pay_way is not None
         and order.pay_way.is_collected_on_delivery
@@ -112,20 +113,6 @@ def payment_note(order: Order) -> StrOrPromise:
     return _("Its payment is not recorded as received: %(status)s.") % {
         "status": order.get_payment_status_display()
     }
-
-
-def cash_note(order: Order) -> list[StrOrPromise]:
-    """What completing *order* closes, while its cash waits to be recorded."""
-    if not cash_to_confirm(order):
-        return []
-    return [
-        _(
-            "If the courier has paid you, press “%(action)s” instead: it "
-            "completes the order too. Once the order is completed, its cash "
-            "can no longer be recorded."
-        )
-        % {"action": CONFIRM_PAYMENT}
-    ]
 
 
 def dispute_note(order: Order) -> list[StrOrPromise]:

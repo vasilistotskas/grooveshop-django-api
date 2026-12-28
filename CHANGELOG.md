@@ -3,6 +3,74 @@
 
 
 
+## v3.385.0 (2026-12-28)
+
+### Bug fixes
+
+* fix(shipping): an old BOX NOW scan no longer undoes a delivery, and an order follows the parcel with its number (#1511)
+
+Three small gaps found in the review of #1500; nobody has met them.
+
+- **A delivery is not undone by an old scan.** A BOX NOW depot scan from before the delivery, arriving after staff changed the order's parcel number away and back, made the order Returned. The shipment's own state is asked first now.
+- **Nor is a return undone by an old delivery.** By the same rule, a parcel that is going back or back keeps the order Returned when its `delivered` is heard of late; the cash the locker took is booked and owed back. A parcel that is late, missing, lost or canceled still takes an older report.
+- **The parcel an order follows is the one with its number.** A canceled voucher with another number counted as it. The rule asks for the matching number itself (the parts of an ACS voucher included) in place of "no other live parcel".
+- `docs/order/shipping.md` names what `move_order` takes.
+
+Closes #1509
+
+What's new: none ([`ed10906`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ed10906b5b1ec84c2bba92572ddadca967b431a2))
+
+### Features
+
+* feat(order): staff record the cash that another courier company collected on delivery (#1510)
+
+Closes #1489
+
+Staff can send an order with a courier company the platform does not talk to, or with the store's own driver. When it was paid on delivery, the store got the money and had no place to say so: the order stayed Delivered with its payment Pending, gave no points and could not be refunded.
+
+**"Confirm payment received" now takes such an order too.** It asks for the amount (exactly what the order costs), the courier company, the reference of its payout and an optional note, and keeps who confirmed it.
+
+- **One door.** `OfflineSettlementService.why_not_confirmed` is the one rule for the button, its dialog and the write under the order's lock. A bank transfer works as before.
+- **When.** Only a DELIVERED or COMPLETED order whose payment is PENDING, and never while it follows an ACS or BOX NOW parcel that is paid on delivery: that courier reports the cash itself. When the order follows another number, the dialog names our parcel that may still report; its cash is then the overcharge alert, as today.
+- **The key is the order.** Another order's cash never refuses this one's: two orders in one parcel, two companies with one number and a number corrected since are all recorded. When another order has cash of the same company and number, the dialog names it before staff confirm. The company, the parcel's number, the payout's reference and who confirmed are in the order's history. What our own couriers report keeps its rule: one parcel's cash pays one order.
+- **Staff read why it is refused**, also when a courier reported the cash while the page was open. An order that is paid already says that a second company's cash is to be given back to the customer.
+- **Shared, not copied.** The `COD_COLLECTION` row goes through `settle_cod_payment`; `order_paid` and the step to Completed are now `follow_collection`, which `record_collected_cash` calls too. The provider is `other_courier`, no carrier's code.
+- **The order's page** shows the button as the next step. "Completed" stays beside it.
+- **An order staff completed unpaid** stays Completed. Completing never asked for the payment, so its points, referral reward and email came then and are not repeated; `order_paid` and one agents' event follow the cash.
+- **One list of cash the store has not got**, for every courier (`orders_without_their_cash`): a dashboard line and an order list filter. It replaces ACS's own line and the filter on the ACS shipments. ACS's rule and its nightly email are unchanged. The days count from the delivery, so completing an order does not take it off the list. Above the filtered list stands what to do for ACS, BOX NOW and any other company. The count is a union of the two rules: 12 ms instead of 404 with 100,000 orders and 100,000 parcels.
+
+The table of cases is `docs/order/other-couriers-cash.md`; the tests name its rows.
+
+Also here: the `parcel_of` test fixture built ACS cash parcels with a prepaid charge type, and three pickup point refusals moved from `shipping/interfaces.py` (over 1,000 lines with this change) to `shipping/exceptions.py`; the dialog has a module of its own for the same reason.
+
+No migration, and `schema.yml` is unchanged.
+
+## Checks
+- `ruff`, `ty`, `lint-imports`, `makemigrations --check`, the What's New check.
+- The suites of the touched areas and the guard tests in `tests/unit`. Twenty guarded lines were broken one at a time, and a test failed each time.
+- `tests/integration/admin/test_both_themes.py` and `tests_mt/test_00_smoke.py`.
+
+What's new: whats-new/cash-another-courier-collected.yaml
+
+The docs site's guide: vasilistotskas/grooveshop-docs#365.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Staff can record cash-on-delivery payments collected by another courier or the seller’s own driver, including for delivered or completed orders.
+  * Added a “Cash on delivery not received” dashboard alert and order filter to help identify outstanding payments across couriers.
+  * Payment confirmation now provides guidance on eligibility, required details, and potential duplicate parcel records.
+* **Documentation**
+  * Updated guidance for recording courier-collected cash, payment confirmation, and outstanding cash-on-delivery payments.
+  * Clarified pickup-point error documentation.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`eb59eb3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/eb59eb3d3d6142800e532a7776dbd3109e8e76d2))
+
 ## v3.384.2 (2026-12-28)
 
 ### Bug fixes

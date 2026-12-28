@@ -3,6 +3,167 @@
 
 
 
+## v3.385.2 (2026-12-28)
+
+### Bug fixes
+
+* fix(devtools): resetting one store's test data leaves the shared tables alone (#1520)
+
+Closes #1516
+
+`seed_all --reset` of one store also asked for the rows of the tables all stores share: the stores, their domains and every store's accounts. Another rule's refusal happened to stop it.
+
+**What a reset empties.** The apps that live in store schemas alone (`TENANT_APPS`, not in `SHARED_APPS`) and whose code is in this repository (`tenant.app_labels.own_store_app_labels`). No list of names. Accounts stay, and so do the rows of every installed package: allauth's addresses and provider apps, Knox's tokens, dj-stripe's objects. The XP of a kept account goes with its points transactions.
+
+**How.**
+- Both `--reset` and `--reset-apps` are one transaction, in the order of the models' foreign keys. A model's history goes after the model, because a delete writes a last history row.
+- Shipments go with their order, so a demo store with a live voucher can be reset. The guard that refuses to delete such a shipment on its own is unchanged.
+- Refused before anything is deleted, in a dry run too: the public schema, an app that is kept, an empty or unknown name, a store with orders the demo tools must keep, and a list without an app whose rows depend on a named one. That last refusal gives the full list to run.
+- "no" at the prompt ends the command; it used to go on and seed.
+
+**Seeding again.** Accounts, countries and releases outlive a reset. The factories of releases, What's New entries and account subscriptions take the row that is there. A shipping zone takes a country the store has no zone in, a shipping rate without a destination takes a zone of the store, and a product attribute takes a value the product does not have yet.
+
+**Tests.** A multi-schema test seeds a demo store with every factory, then resets and seeds it twice more: no error, each factory makes the number asked, a last reset leaves none of the store's own rows, and the other store's rows are the same ones. It takes about 9 seconds. Another runs the README's `--reset-apps` example on a seeded store.
+
+What's new: none ([`26bf8a5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/26bf8a5f6111ee3e789250b5565b0c099b0653ea))
+
+* fix(order): sales left without a receipt are listed, and partly refunded orders complete once paid (#1521)
+
+Two kinds of order were left behind with nobody told, and an order nobody paid could get a receipt.
+
+**#1513: a sale whose receipt was canceled in myDATA and not issued again was on no list.** Only a sale that had been put back was.
+
+- One rule, `receipt_rules.sales_without_receipt`, behind the dashboard line ("Sales without a receipt") and the order list's filter. It replaces `put_back_without_receipt`.
+- The list and "Issue receipt" judge by one function (`_refusal`) and one reading of what is in force (`open_cancel.documents_in_force`). A test makes an order of each kind, reads the list, presses the button, and holds the two to each other.
+- **Shipped** orders are on it: the receipt is due from the start of the shipment (law 4308/2014 art. 13(a)). **Returned** ones too, until all of their money went back: a return is corrected by a credit, and what the store keeps owes a receipt.
+- **An order whose next receipt is not issued stays on it.** The press sets the canceled receipt aside; if the task that issues the next one failed for good, the order was on no list again.
+- An order whose canceled receipt still has a credit in force is not on it: the button refuses and names the credit. It comes to the list once the credit is canceled. Since #1507 a receipt cannot be canceled before its credit, so only one canceled earlier can be so.
+- Before the pickup an order is not on it, though the button already issues: nothing is due until the parcel leaves. Nor is a sale that never had a receipt: the turnover report names those of each month.
+- The settings are read only when there is a candidate, and the queries are the same number for 3, 6 and 9 candidates.
+- "Issue credit documents", from a window opened before the order had a receipt, said that the window "showed another". It says that there was none.
+
+**An order that closed unpaid gets no first receipt.** Its parcel came back and nobody paid, so there is no sale to document. "Issue receipt", a task that shipping queued and that ran late, and the sweep of receipts that waited for a refund all issued one. They ask the same function now, and the order is judged again under its lock. Unchanged: a receipt from before the close is still sent and credited, and an order whose sale was put back gets its receipt.
+
+**#1515: a delivered order part of which was given back did not complete.** The automatic step and the hourly sweep asked for a payment that is COMPLETED.
+
+- They ask `payment_went_through`, the rule the confirmation and the emails already ask. Tested for ACS's payout, BOX NOW, cash staff confirm, a bank transfer and a card, with a gift card or points given back.
+- A **card order refunded in part before its delivery** had the same fault, and completes now too. One refunded in full stays as it was, and so does one whose mismatched charge was refunded in part, which never paid it.
+- The hourly sweep completes the orders that stand so. No data command.
+- **Points.** An order part of which went back **before** it completed earns none, as before, and one refunded in part afterwards keeps them. New: when that refund **fails** later, the order gets what it withheld, once (`order_refund_reversed`).
+- **Referrals.** Such an order completes now, and would have refused its buyer's referral for good. A refunded first order, in part or in full, is passed over: the invitation stays open, and the friend's next order can pay it. A lost chargeback refuses it as before. A reward that was given and taken back stays decided: buying again pays no second one.
+
+No migration. The guide: vasilistotskas/grooveshop-docs#367.
+
+Closes #1513
+Closes #1515
+
+What's new: whats-new/sales-without-a-receipt.yaml
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Delivered orders with partially refunded payments can now complete automatically when payment was received. Loyalty points are handled according to the order’s refund and completion status.
+  * The dashboard’s “Sales without a receipt” list now includes sales with canceled receipts and sales put back, helping staff identify orders that may need a receipt.
+  * Staff receive a clearer warning when a receipt appears after an order window was opened.
+
+* **Documentation**
+  * Updated guidance explains receipt handling, order completion, and referral rewards for refunded orders.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`2f354b0`](https://github.com/vasilistotskas/grooveshop-django-api/commit/2f354b05bb5ab9ea1c3455648cf7bbb39503914c))
+
+* fix(database): a process idle while the database moved serves its first request (#1519)
+
+Closes #1517
+
+What's new: none
+
+## The cause
+
+`getconn` checks a connection before it hands it out. When the check fails, the pool replaces **that one** connection, appends the new one behind the other idle ones, and pauses before the next try: 0, 1, 2, 4 s and so on (`_getconn_with_check_loop`, psycopg_pool 3.3.4, the latest). A process whose pool still holds N dead connections walks through all of them first. Two cost about 1 s. **Five or more use up the 10 s of `DB_POOL_TIMEOUT`**, however long the database has been back. By then the replacements are in the pool, so the requests after it are served.
+
+This fits staging on 28 December:
+
+- PostgreSQL was stopped cleanly (`pg_controldata`: "shut down" at 09:50:48), which closes every session. The address did not vanish without a word, as the issue assumed.
+- Before that, up to 5 requests had run at once in process 7 and up to 13 in process 8, so both pools had grown to at least five connections. A pool shrinks by one connection every 10 minutes at most.
+- Neither process logged an `error connecting in pool` warning, so no reconnection failed in those 10 s.
+
+## Reproduction
+
+Two PostgreSQL 18.7 containers with TLS on a network of their own, the real settings, connections through Django's wrapper. "Lost" is `docker stop` (sessions closed) or `docker network disconnect` (no FIN, no RST). The keepalives are the real ones.
+
+| Server lost | Idle connections | Request after | Before | Now |
+|---|---|---|---|---|
+| stopped | 3 | 3 s | served, 3.24 s | served, 0.02 s |
+| stopped | 5 | 3 s | **PoolTimeout, 10.00 s**, the next ones served at once | served, 0.02 s |
+| stopped | 8 | 3 s | PoolTimeout, 10.00 s, the next one 3.28 s | served, 0.01 s |
+| silent | 8 | 75 s | PoolTimeout, 10.00 s | served, 0.01 s |
+| silent | 4 | 5 s | **PoolTimeout, 80.7 s** | served, 3.44 s |
+| silent | 8 | 5 s | PoolTimeout, 80.7 s, the next one also failed | served, 3.45 s |
+| silent | 2 or more | 40 s | PoolTimeout, 60.0 s | served, 3.43 s |
+
+(The connections are those the pool held. It opens one or two more than were asked for while it fills.)
+
+Five dead connections, before:
+
+```
+ 0.000 connection requested
+ 0.001 check failed (1st) 0.002 check failed (2nd) 0.009 two replacements ready, behind the other dead ones
+ 1.071 check failed (3rd) 3.210 check failed (4th) 7.486 check failed (5th)
+10.001 PoolTimeout: couldn't get a connection after 10.00 sec
+10.002 next request served
+```
+
+The silent rows are a second fault, found here: the pool's timeout does not cut the check itself, so a request that came before the keepalives had ended the session waited for the kernel, 60 to 81 s.
+
+## The change
+
+The pool's `check` option (`src/settings/database.py`) is now `_check_idle_connection`, for every process that has the pool:
+
+- A failed check calls the pool's own `drain()`, which replaces all idle connections at once. The request takes the first new one.
+- The check runs under a `TCP_USER_TIMEOUT` of `DB_POOL_CHECK_TIMEOUT` (3 s, new), and the session's own 60 s is put back after it. This counts what the server's **kernel** does not acknowledge, so a server that is only slow does not empty the pool. The settings refuse a value that is not between 0 and `DB_POOL_TIMEOUT`.
+
+`DB_POOL_TIMEOUT` is unchanged, and there is no retry of a request, no second pool and no background thread. One idle session ended by hand (`pg_terminate_backend`) now also replaces the other idle ones, 7 at most. Eight requests at once on eight dead connections opened exactly eight new ones.
+
+`TCP_USER_TIMEOUT` exists on Linux only, which is what the images, CI and the development machines run.
+
+## Checks
+
+- `tests/integration/core/db/test_pool_after_server_lost.py`: 7 passed. Each of these, reverted alone, fails its own test: the drain, the check's limit, putting the session's limit back, the refusal of the setting.
+- The silent loss itself is not in CI, because it needs a network to cut. CI checks the limit on the socket, and the table above has the rest.
+- `tests/integration/core/db`, `tests/unit/core/db` and the guard tests passed; `ruff`, `ty` and `lint-imports` are clean. ([`c468da3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c468da364c3ed16617d3d9be506d9c6f9d5eb798))
+
+### Refactoring
+
+* refactor(order): the soft-delete columns of an order are dropped (#1518)
+
+Closes #1494
+
+The second of the two releases: the first (#1514) took `is_deleted` and `deleted_at` of an order out of the code and gave `is_deleted` a database default. It is what production runs, so the two columns can go.
+
+- Migration `order.0155_drop_order_soft_delete_columns` drops both columns; the index of `is_deleted` goes with its column. `contract_of` names 0154, and `migration_preflight` refuses it where 0154 is still pending in the same deploy.
+- The reverse gives back both columns and the index as 0154 left them: `is_deleted` boolean, not null, default false; `deleted_at` nullable.
+- `BuilderDocument` and `Product` keep their soft delete.
+
+The new test migrates forward and back, and fails when the drop is left out. No trigger, view or function of the database names either column.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Maintenance**
+  * Existing orders remain available through the data migration. No changes to the ordering experience are noted.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`da01dde`](https://github.com/vasilistotskas/grooveshop-django-api/commit/da01ddeb1d656a2a9d33d03c5fbf641c60093ac1))
+
 ## v3.385.1 (2026-12-28)
 
 ### Refactoring

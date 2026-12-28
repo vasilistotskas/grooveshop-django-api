@@ -252,18 +252,32 @@ class AcsCarrier(ShippingCarrierInterface):
         children = (shipment.metadata or {}).get("multipart_vouchers") or []
         return super().parcel_numbers(shipment) | frozenset(children)
 
-    def holds_another_parcel_q(self) -> Q:
+    @staticmethod
+    def _under_orders_number_q() -> Q:
         number = OuterRef("tracking_number")
-        shipments = AcsShipment.objects.filter(
-            order=OuterRef("pk"), voucher_no__isnull=False
-        ).exclude(shipment_state=AcsShipmentState.CANCELED)
+        return Q(voucher_no=number) | Q(
+            metadata__contains=JSONObject(multipart_vouchers=JSONArray(number))
+        )
+
+    def under_orders_number_q(self) -> Q:
         return Q(
             Exists(
-                shipments.exclude(voucher_no=number).exclude(
-                    metadata__contains=JSONObject(
-                        multipart_vouchers=JSONArray(number)
-                    )
+                AcsShipment.objects.filter(
+                    self._under_orders_number_q(),
+                    order=OuterRef("pk"),
+                    voucher_no__gt="",
                 )
+            )
+        )
+
+    def holds_another_parcel_q(self) -> Q:
+        return Q(
+            Exists(
+                AcsShipment.objects.filter(
+                    order=OuterRef("pk"), voucher_no__isnull=False
+                )
+                .exclude(shipment_state=AcsShipmentState.CANCELED)
+                .exclude(self._under_orders_number_q())
             )
         )
 

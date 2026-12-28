@@ -192,6 +192,31 @@ class TestWhichReportsEndIt:
         assert parcel.row.parcel_state == "in_depot"
         assert standing_of(parcel) == (RETURNED, UNPAID)
 
+    def test_a_delayed_scan_does_not_beat_a_delivery(self, parcel_of):
+        """Staff changed the order's parcel away and back, and a depot scan
+        from before the delivery arrives before catch-up runs: the order is
+        delivered, not returned."""
+        parcel = parcel_of("boxnow", SHIPPED)
+        # While the order follows B, parcel A expires and is later delivered.
+        parcel.clock = count(0, 60)
+        parcel.reports("expired")
+        parcel.clock = count(120, 60)
+        parcel.reports("delivered")
+        assert parcel.row.parcel_state == "delivered"
+        assert standing_of(parcel) == (SHIPPED, PAID)
+
+        # Staff point the order back to A before catch-up runs.
+        Order.objects.filter(pk=parcel.order.pk).update(
+            tracking_number=parcel.number, shipping_carrier="boxnow"
+        )
+
+        # A delayed depot scan from between expired and delivered arrives.
+        parcel.clock = count(60, 60)
+        parcel.reports("in-depot")
+
+        assert parcel.row.parcel_state == "delivered"
+        assert standing_of(parcel) == (COMPLETED, PAID)
+
     def test_no_outcome_is_in_both_lists(self):
         assert not MAY_STILL_ARRIVE & set(ORDER_STATUS_OF_OUTCOME)
         assert set(MAY_STILL_ARRIVE_NOTES) == MAY_STILL_ARRIVE

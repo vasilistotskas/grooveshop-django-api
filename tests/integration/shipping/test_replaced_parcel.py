@@ -32,6 +32,8 @@ from order.refunds.service import RefundService
 from order.signals import order_paid, order_parcel_returned
 from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
 from shipping.followed_parcel import (
+    followed_parcel_outcome,
+    followed_parcel_outcome_q,
     follows_another_parcel_q,
     order_follows,
     own_parcel_replaced_q,
@@ -563,6 +565,39 @@ class TestWhileTheOrderFollowsIt:
 
         for rule in (follows_another_parcel_q(), own_parcel_replaced_q()):
             assert not Order.objects.filter(rule).exists()
+
+    @pytest.mark.parametrize(
+        ("carrier", "outcome"),
+        [
+            ("acs", ParcelOutcome.UNCLEAR),
+            ("boxnow", ParcelOutcome.NEVER_LEFT),
+        ],
+    )
+    def test_a_canceled_voucher_with_another_number_is_not_followed(
+        self, parcel_of, carrier, outcome
+    ):
+        parcel = parcel_of(carrier, SHIPPED)
+        if carrier == "acs":
+            AcsShipment.objects.update(shipment_state=AcsShipmentState.CANCELED)
+        else:
+            parcel.reports("canceled")
+
+        assert not order_follows(parcel.row)
+        assert not Order.objects.filter(
+            followed_parcel_outcome_q(outcome), pk=parcel.order.pk
+        ).exists()
+        assert followed_parcel_outcome(parcel.order) is None
+
+    def test_followed_parcel_outcome_matches_acs_child_voucher(self, parcel_of):
+        parcel = parcel_of("acs", SHIPPED)
+        self._follow(parcel, "child")
+        parcel.reports("delivered")
+
+        assert Order.objects.filter(
+            followed_parcel_outcome_q(ParcelOutcome.DELIVERED),
+            pk=parcel.order.pk,
+        ).exists()
+        assert followed_parcel_outcome(parcel.order) is ParcelOutcome.DELIVERED
 
 
 class TestItsNumberIsWrittenAgain:

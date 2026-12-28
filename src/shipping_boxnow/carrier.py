@@ -270,6 +270,17 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def shipment_number(self, shipment: Any) -> str:
         return shipment.parcel_id or ""
 
+    def under_orders_number_q(self) -> Q:
+        return Q(
+            Exists(
+                BoxNowShipment.objects.filter(
+                    order=OuterRef("pk"),
+                    parcel_id__gt="",
+                    parcel_id=OuterRef("tracking_number"),
+                )
+            )
+        )
+
     def holds_another_parcel_q(self) -> Q:
         return Q(
             Exists(

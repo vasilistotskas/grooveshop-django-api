@@ -17,7 +17,7 @@ is the one rule, for the button, its dialog and the write under the order's lock
 
 | # | Order | Payment | Our own live parcel, paid on delivery | Number the order follows | What staff give | Answer |
 |---|---|---|---|---|---|---|
-| 1 | DELIVERED | PENDING | none | another courier's | the exact amount, the company, its payout's reference | paid and COMPLETED; a `COD_COLLECTION` row under the parcel's number |
+| 1 | DELIVERED | PENDING | none | another courier's | the exact amount, the company, its payout's reference | paid and COMPLETED; a `COD_COLLECTION` row under `order-<pk>/<number>` |
 | 1a | COMPLETED: staff completed it before the cash came | PENDING | none | any | as row 1 | paid, by the same row; it stays COMPLETED, and nothing of completing it happens again |
 | 2 | DELIVERED | PENDING | none | none (the store's driver) | the same | as row 1, under `order-<pk>` |
 | 3 | DELIVERED | PENDING | none: the voucher was canceled | the canceled voucher's | the same | as row 2 |
@@ -26,28 +26,40 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | 6 | DELIVERED | PENDING | on its way back, or back | another's | as row 1 | as row 1; nothing is named: it brings no cash |
 | 7 | DELIVERED | PENDING | ours, with nothing to collect | ours | as row 1 | as row 1 |
 | 8 | PENDING, PROCESSING, SHIPPED | PENDING | none | any | any | not offered, refused |
-| 9 | DELIVERED, COMPLETED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first |
+| 9 | DELIVERED, COMPLETED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first. The text says what to do with cash that a second company collected |
 | 10 | RETURNED, CANCELED | CANCELED: closed unpaid | any | any | any | not offered, refused |
 | 11 | DELIVERED | PENDING | none | another's | less or more than the order costs | refused, nothing written |
 | 12 | DELIVERED | PENDING | none | another's | no reference, or no company | refused, nothing written |
-| 13 | DELIVERED | PENDING | none | one whose cash paid another order | any reference | refused, and names that order |
+| 13 | DELIVERED | PENDING | none | the number of another order whose cash staff recorded: one parcel for both, another company's parcel, or a number corrected since | as row 1 | as row 1; for the same company the dialog names the other order first |
 | 14 | DELIVERED | PENDING | none | its own | the payout reference another order has | as row 1 |
 | 17 | row 5, and then our courier reports its cash | | | | | a second row, and the overcharge alert ([§7.3](payment-ledger.md)) |
 
 Every numbered row is a test in
 `tests/integration/shipping/test_cash_of_another_courier.py`, which names it.
 
-- **The key is the parcel, never the payout.** ACS's payouts work so too: a payout
-  covers many vouchers, and each collection is on the ledger under its voucher.
-  One payout reference is therefore written on every order it covers (row 14),
-  and one parcel's cash pays one order (row 13). The reference and the company
-  are in the row's description and in the order's history, with who confirmed.
+- **The key is the order, and then its parcel's number.** Staff say of each order that
+  its cash came, so another order's cash never stands in its way: two orders can go
+  in one parcel, two companies can give one number, and a number can be corrected
+  after its cash was recorded (row 13). A second time for one order is refused by its
+  payment status (row 9). The company, the parcel's number and the payout's reference,
+  which can cover many orders (row 14), are in the order's history with who confirmed;
+  from there the dialog names the other orders with cash of the same company and
+  number (`orders_with_cash_of_its_parcel`). What our own couriers report keeps
+  its rule: one parcel's cash pays one order ([§5.6](replaced-parcel.md), row 21).
+- **A second company's cash on an order a courier of ours has paid** is not booked:
+  the order was paid once, and the customer paid twice. Staff give the second amount
+  back themselves. In the other order (row 17) our courier's report is booked and
+  raises the alert.
+- **Staff read why.** The button's dialog, and its answer, say why an order does not
+  take the step any more (`or_say_why_not_confirmed`): a courier can report the
+  cash while the page is open.
 - **The provider is `other_courier`** (`OTHER_COURIER_PROVIDER`), never a
   carrier's own code: a carrier's code stands for that carrier's proof.
 - **The rest is as after ACS's payout**: the same atomic step
   (`settle_cod_payment`) and what follows it (`follow_collection`, which
   `shipping.parcel_reports.record_collected_cash` calls too): `order_paid`, the
-  step to COMPLETED with its points, and nothing said to the customer. The cash
+  step to COMPLETED with its points, and no message to the customer about the
+  payment (a new loyalty tier is told, as after any completed order). The cash
   can be refunded like any other ([§7.2](refunds.md)).
 - **Completing an order never asks for its payment** (row 1a): its points, its
   referral reward, its email and the agents' event come with the status, paid or
@@ -73,3 +85,8 @@ when `ACS_COD_REMITTANCE_ALERT_DAYS` days have passed and either
 
 The nightly email `ops.unremitted_cod` is about ACS's parcels alone: it lists the
 vouchers to ask ACS about.
+
+Above the filtered list stands what to do for each courier
+(`admin/order/cash_not_received.html`). A BOX NOW order is on it when staff marked it
+as delivered and BOX NOW did not report the parcel so: its poll goes on asking,
+and the report records the cash.

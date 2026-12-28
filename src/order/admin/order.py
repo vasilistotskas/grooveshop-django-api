@@ -571,6 +571,9 @@ class OrderAdmin(
             )
         )
 
+    # What to do about the orders of the "Cash on delivery" filter.
+    list_before_template = "admin/order/cash_not_received.html"
+
     # The facts an operator opens an order for, above the tabs.
     change_form_before_template = "admin/order/order_summary.html"
 

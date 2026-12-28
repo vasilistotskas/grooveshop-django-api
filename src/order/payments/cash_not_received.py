@@ -42,12 +42,19 @@ def orders_without_their_cash(now: datetime | None = None) -> QuerySet[Order]:
     delivered_by_then = OrderHistory.objects.deliveries().filter(
         order=OuterRef("pk"), created_at__lt=before
     )
+    still_open = Order.objects.filter(
+        Q(status_updated_at__lt=before) | Q(Exists(delivered_by_then)),
+        status__in=RECEIVED_STATUSES,
+        payment_status=PaymentStatus.PENDING,
+        pay_way__settlement__in=PaySettlement.collected_on_delivery(),
+    )
+    not_paid_out = Order.objects.filter(
+        ShippingService.cash_not_paid_out_q(before)
+    )
+    # A union, not an OR: PostgreSQL answers each rule by its indexes, and
+    # would read every order for the two in one condition.
     return Order.objects.filter(
-        Q(
-            Q(status_updated_at__lt=before) | Q(Exists(delivered_by_then)),
-            status__in=RECEIVED_STATUSES,
-            payment_status=PaymentStatus.PENDING,
-            pay_way__settlement__in=PaySettlement.collected_on_delivery(),
-        )
-        | ShippingService.cash_not_paid_out_q(before)
+        pk__in=still_open.order_by()
+        .values("pk")
+        .union(not_paid_out.order_by().values("pk"))
     )

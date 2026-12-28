@@ -16,7 +16,7 @@ from collections.abc import Callable
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from unfold.dataclasses import ActionDialog, UnfoldAction
@@ -73,18 +73,15 @@ def step_action(step: OrderStatus):
             )
             if step in staff_steps(order):
                 return view(self, request, *args, **kwargs)
-            return render(
+            return self._say_why_not(
                 request,
-                "admin/order/step_does_not_fit.html",
-                {
-                    "why": why_not_sent(order)
-                    or _(
-                        "This does not fit the order as it is now: “%(status)s”. "
-                        "Someone may have changed it while you had its page open."
-                    )
-                    % {"status": order.get_status_display()},
-                    "order_url": self._order_change_url(order.pk),
-                },
+                why_not_sent(order)
+                or _(
+                    "This does not fit the order as it is now: “%(status)s”. "
+                    "Someone may have changed it while you had its page open."
+                )
+                % {"status": order.get_status_display()},
+                order.pk,
             )
 
         return opened

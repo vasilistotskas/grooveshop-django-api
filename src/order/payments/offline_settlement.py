@@ -20,6 +20,7 @@ from order.closed_unpaid import had_closed_unpaid
 from order.couriers import parcel_number
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
+    CHARGED_PAYMENT_STATUSES,
     RECEIVED_STATUSES,
     OrderStatus,
     PaymentStatus,
@@ -80,6 +81,12 @@ class OfflineSettlementService:
                 "confirmed by hand. Online payments are recorded by the "
                 "payment provider."
             )
+        if on_delivery and order.payment_status in CHARGED_PAYMENT_STATUSES:
+            return _(
+                "The payment of this order is already recorded. If a second "
+                "courier company collected cash for it too, the customer paid "
+                "twice: give that amount back to them."
+            )
         if order.payment_status != PaymentStatus.PENDING:
             return _("This order is not waiting for a payment.")
         if not on_delivery:
@@ -128,8 +135,7 @@ class OfflineSettlementService:
           ``order_paid``.
         * Cash that *courier*, a company we do not talk to, collected on
           delivery. *reference* is of its payout, which can cover many orders,
-          so the key is the parcel, as for our own couriers: one parcel's cash
-          pays one order. The rest is as after ACS's payout
+          so the key is the order. The rest is as after ACS's payout
           (:meth:`settle_cod_payment`, :meth:`follow_collection`).
 
         Written together, under the order's lock: the ledger row, the payment
@@ -165,10 +171,12 @@ class OfflineSettlementService:
         previous = locked.payment_status
         if on_delivery:
             provider = OTHER_COURIER_PROVIDER
-            of_the_courier = {"courier": courier}
+            parcel = parcel_number(locked)
+            of_the_courier = {"courier": courier, "parcel": parcel}
             cls._book_another_couriers_cash(
                 locked,
                 amount=amount,
+                parcel=parcel,
                 description=(
                     f"Confirmed by {confirmed_by}: "
                     f"{courier}, payout {reference}. {note}"
@@ -215,33 +223,50 @@ class OfflineSettlementService:
 
     @classmethod
     def _book_another_couriers_cash(
-        cls, order: Order, *, amount: Money, description: str
+        cls, order: Order, *, amount: Money, parcel: str, description: str
     ) -> None:
-        """Book *amount* on *order*, locked by the caller, under the number of
-        the parcel it follows. An order with none (the store's own driver
-        brought it) is its own key."""
-        cash = CollectedCash(
+        """Book *amount* on *order*, locked by the caller.
+
+        The key names the order, and then its *parcel*: staff say of each order
+        that its cash came, so no other order's cash stands in its way, though
+        it has the same number (two orders in one parcel, two companies, a
+        number corrected since). Once per order is what its payment status
+        holds.
+        """
+        key = f"order-{order.pk}/{parcel}" if parcel else f"order-{order.pk}"
+        cls.settle_cod_payment(
+            order,
             amount=amount,
             provider=OTHER_COURIER_PROVIDER,
-            reference=parcel_number(order) or f"order-{order.pk}",
-        )
-        settled = cls.settle_cod_payment(
-            order,
-            amount=cash.amount,
-            provider=cash.provider,
-            reference=cash.reference,
+            reference=key[:255],
             description=description,
         )
-        if settled is CashSettlement.ANOTHER_ORDERS:
-            raise PaymentError(
-                _(
-                    "The cash of parcel {number} is already recorded on order "
-                    "{other}. Find out which of the two orders the parcel "
-                    "belongs to, and correct the tracking number of the other."
-                ).format(
-                    number=cash.reference, other=cls.collection_owner(cash)
-                )
+
+    @staticmethod
+    def orders_with_cash_of_its_parcel(
+        order: Order, *, courier: str
+    ) -> list[int]:
+        """The other orders for which staff recorded cash that *courier*
+        collected under the number *order* follows: it may be their parcel too,
+        or one of the numbers is wrong. For staff to read, never a refusal."""
+        parcel = parcel_number(order)
+        if not (parcel and courier):
+            return []
+        return list(
+            OrderHistory.objects.payment_changes()
+            .filter(
+                # The few orders the ledger names, before their history is read.
+                order__in=PaymentTransaction.objects.filter(
+                    provider=OTHER_COURIER_PROVIDER
+                ).values("order"),
+                new_value__provider=OTHER_COURIER_PROVIDER,
+                new_value__parcel=parcel,
+                new_value__courier__iexact=courier,
             )
+            .exclude(order=order)
+            .order_by("order")
+            .values_list("order", flat=True)
+        )
 
     @staticmethod
     def follow_collection(order: Order, *, silent_for_customer: bool) -> None:

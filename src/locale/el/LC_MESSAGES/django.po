@@ -2075,6 +2075,9 @@ msgstr "Αιτήματα voucher ACS για έλεγχο"
 msgid "ACS vouchers matching no order"
 msgstr "Voucher ACS χωρίς αντίστοιχη παραγγελία"
 
+msgid "ACS: ask for the payout. If the money came another way, record it on the order's ACS shipment."
+msgstr "ACS: ζητήστε την απόδοση. Αν τα χρήματα ήρθαν με άλλο τρόπο, καταγράψτε τα στην αποστολή ACS της παραγγελίας."
+
 msgid "ACSExecutionErrorMessage, or the Error_Message of the value row."
 msgstr "Το ACSExecutionErrorMessage ή το Error_Message της γραμμής τιμών."
 
@@ -2857,6 +2860,9 @@ msgstr "Στελνόταν ακόμη άλλη καμπάνια"
 msgid "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
 msgstr "Στο καλάθι προστέθηκε ένα άλλο και δεν χώρεσαν όλα τα προϊόντα του. Ο πελάτης ενημερώνεται μία φορά, με το καλάθι που θα δει μετά."
 
+msgid "Another company or your own driver: once you have the money, press “Confirm payment received” on the order."
+msgstr "Άλλη εταιρεία ή δικός σας οδηγός: μόλις έχετε τα χρήματα, πατήστε «Επιβεβαίωση λήψης πληρωμής» στην παραγγελία."
+
 msgid "Another courier"
 msgstr "Άλλη εταιρεία courier"
 
@@ -3360,6 +3366,9 @@ msgstr "Δέμα BOX NOW στο locker"
 
 msgid "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
 msgstr "Η εκτίμηση της BOX NOW, από 0 έως 1, ότι το locker έχει ελεύθερη θυρίδα. Κενό σημαίνει άγνωστη."
+
+msgid "BOX NOW: it has not reported the parcel as delivered, and the payment is recorded when it does. Look the parcel up at BOX NOW. If it was delivered there, send its number to support."
+msgstr "BOX NOW: δεν έχει δηλώσει ότι το δέμα παραδόθηκε, και η πληρωμή καταγράφεται όταν το δηλώσει. Αναζητήστε το δέμα στην BOX NOW. Αν εκεί φαίνεται ότι παραδόθηκε, στείλτε τον αριθμό του στην υποστήριξη."
 
 msgid "BUY NOW"
 msgstr "ΑΓΟΡΑΣΤΕ ΤΩΡΑ"
@@ -4472,6 +4481,10 @@ msgstr "Μετρητά"
 
 msgid "Cash collected on delivery is paid back by you, not through a provider. Give the bank transfer id or how else it was paid; required for that part of a refund."
 msgstr "Τα μετρητά που εισπράχθηκαν με αντικαταβολή τα επιστρέφετε εσείς, όχι μέσω παρόχου. Δώστε τον κωδικό τραπεζικής μεταφοράς ή τον τρόπο που έγινε η επιστροφή· απαιτείται για αυτό το τμήμα της επιστροφής."
+
+#, python-format
+msgid "Cash of %(courier)s's parcel %(number)s is already recorded on order %(others)s. If the orders went in one parcel, go on. If not, one of the tracking numbers is wrong: check that this order's cash came too."
+msgstr "Έχει ήδη καταγραφεί αντικαταβολή για το δέμα %(number)s της εταιρείας %(courier)s στην παραγγελία %(others)s. Αν οι παραγγελίες έφυγαν σε ένα δέμα, συνεχίστε. Αν όχι, κάποιος αριθμός παρακολούθησης είναι λάθος: βεβαιωθείτε ότι ήρθαν και τα χρήματα αυτής της παραγγελίας."
 
 msgid "Cash on delivery"
 msgstr "Αντικαταβολή"
@@ -6118,8 +6131,8 @@ msgstr "Παραδόθηκε στις"
 msgid "Delivered at"
 msgstr "Παραδόθηκε στις"
 
-msgid "Delivered, and no payout from the courier is recorded"
-msgstr "Παραδόθηκαν και δεν έχει καταγραφεί απόδοση από την εταιρεία courier"
+msgid "Delivered, and the courier's cash is not recorded: the list says what to do"
+msgstr "Παραδόθηκαν και τα χρήματα της εταιρείας courier δεν έχουν καταγραφεί: η λίστα λέει τι να κάνετε"
 
 msgid "Delivered, cash not received"
 msgstr "Παραδόθηκε, δεν λήφθηκαν τα χρήματα"
@@ -16597,11 +16610,11 @@ msgstr "Καταγράφει ότι ο πελάτης αντιτίθεται σ�
 msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 msgstr "Καταγράφει ότι ο συνδρομητής αντιτίθεται στο να επιλέγεται για καμπάνιες newsletter με βάση όσα έχει αγοράσει. Η εγγραφή του στο newsletter και τα υπόλοιπα email δεν επηρεάζονται. Μόνο ο συνδρομητής μπορεί να επιτρέψει ξανά αυτή την επιλογή, από τον λογαριασμό του."
 
-msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer is not told."
-msgstr "Καταγράφει τα χρήματα στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος το επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Ο πελάτης δεν ειδοποιείται."
+msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+msgstr "Καταγράφει τα χρήματα στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος το επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Ο πελάτης δεν παίρνει μήνυμα για την πληρωμή."
 
-msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer is not told."
-msgstr "Καταγράφει τα χρήματα στο καθολικό πληρωμών της παραγγελίας, την επισημαίνει ως πληρωμένη και την ολοκληρώνει. Ποιος το επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Ο πελάτης δεν ειδοποιείται."
+msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+msgstr "Καταγράφει τα χρήματα στο καθολικό πληρωμών της παραγγελίας, την επισημαίνει ως πληρωμένη και την ολοκληρώνει. Ποιος το επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία. Ο πελάτης δεν παίρνει μήνυμα για την πληρωμή."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία."
@@ -20610,10 +20623,6 @@ msgstr "Οι γραμμές του καλαθιού στις τιμές που �
 msgid "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 msgstr "Οι γραμμές του καλαθιού που τιμολόγησε η προσφορά τιμής, από την ίδια ανάγνωση με το itemsSubtotal και το cartDigest: ό,τι καλύπτει το digest από την καθεμία (προϊόν, ποσότητα, τιμή μονάδας, χρήματα προωθήσεων), με το όνομα και την εικόνα του προϊόντος."
 
-#, python-brace-format
-msgid "The cash of parcel {number} is already recorded on order {other}. Find out which of the two orders the parcel belongs to, and correct the tracking number of the other."
-msgstr "Η αντικαταβολή του δέματος {number} έχει ήδη καταγραφεί στην παραγγελία {other}. Βρείτε σε ποια από τις δύο παραγγελίες ανήκει το δέμα και διορθώστε τον αριθμό παρακολούθησης της άλλης."
-
 msgid "The cash of this voucher is already recorded on another order."
 msgstr "Η αντικαταβολή αυτού του voucher είναι ήδη καταγεγραμμένη σε άλλη παραγγελία."
 
@@ -21617,8 +21626,8 @@ msgstr "Ο αριθμός της σωστής επιλογής."
 msgid "The number of the version this one restores (kind restore)."
 msgstr "Ο αριθμός της έκδοσης που επαναφέρει αυτή (είδος επαναφορά)."
 
-msgid "The number on the company's payout. One payout can cover many orders: write the same on each. Each parcel's cash pays one order. For your own driver, write the date or your receipt's number."
-msgstr "Ο αριθμός στην απόδοση της εταιρείας. Μία απόδοση μπορεί να καλύπτει πολλές παραγγελίες: γράψτε τον ίδιο σε καθεμία. Η αντικαταβολή κάθε δέματος πληρώνει μία παραγγελία. Για δικό σας οδηγό, γράψτε την ημερομηνία ή τον αριθμό της απόδειξής σας."
+msgid "The number on the company's payout. One payout can cover many orders: write the same on each. For your own driver, write the date or your receipt's number."
+msgstr "Ο αριθμός στην απόδοση της εταιρείας. Μία απόδοση μπορεί να καλύπτει πολλές παραγγελίες: γράψτε τον ίδιο σε καθεμία. Για δικό σας οδηγό, γράψτε την ημερομηνία ή τον αριθμό της απόδειξής σας."
 
 msgid "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 msgstr "Ο αριθμός κάτω από το barcode του προϊόντος (EAN, UPC ή ISBN): 8, 12, 13 ή 14 ψηφία. Το Google Merchant Center τον χρησιμοποιεί για να αναγνωρίσει το προϊόν. Αφήστε το κενό αν το προϊόν δεν έχει."
@@ -21841,6 +21850,9 @@ msgstr "Η πληρωμή αμφισβητείται, οπότε μην κάνε
 
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "Η μέθοδος πληρωμής είναι δωρεάν όταν τα προϊόντα, μετά τις εκπτώσεις και χωρίς τα μεταφορικά, φτάσουν αυτό το ποσό. Τα δωρεάν μεταφορικά κρίνονται με την ίδια αξία."
+
+msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
+msgstr "Η πληρωμή αυτής της παραγγελίας έχει ήδη καταγραφεί. Αν εισέπραξε αντικαταβολή και δεύτερη εταιρεία courier, ο πελάτης πλήρωσε δύο φορές: επιστρέψτε του αυτό το ποσό."
 
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "Η αντικαταβολή δεν έχει εισπραχθεί ακόμη, επομένως δεν υπάρχει κάτι προς επιστροφή."

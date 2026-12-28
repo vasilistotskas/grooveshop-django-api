@@ -20,11 +20,10 @@ from django.contrib.admin.models import LogEntry
 from django.contrib.admin.sites import AdminSite
 from django.contrib.messages import get_messages
 from django.contrib.messages.storage.fallback import FallbackStorage
-from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from djmoney.money import Money
 
-from order.admin.forms import ConfirmPaymentForm
+from order.admin.confirm_payment_form import ConfirmPaymentForm
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -291,14 +290,11 @@ class TestWhereTheActionIsOffered:
     ):
         online = _transfer_order(pay_way=PayWayFactory.create_online_payment())
 
-        with pytest.raises(PermissionDenied):
-            order_admin.confirm_offline_payment(
-                _post(
-                    staff_user,
-                    {"amount": "80.00", "reference": "X", "note": ""},
-                ),
-                object_id=online.pk,
-            )
+        request = _confirm(order_admin, staff_user, online)
 
+        assert [
+            "recorded by the payment provider" in m for m in _messages(request)
+        ] == [True]
+        assert not online.payment_transactions.exists()
         online.refresh_from_db()
         assert online.payment_status == PaymentStatus.PENDING

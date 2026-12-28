@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from decimal import Decimal
+from html import unescape
 from unittest.mock import MagicMock
 
 import pytest
@@ -71,6 +72,7 @@ pytestmark = pytest.mark.django_db
 COURIER_REPORTS = "The courier of this order's parcel reports the cash itself"
 NOT_DELIVERED = "confirmed once the order is delivered"
 NOT_WAITING = "not waiting for a payment"
+RECORDED = "already recorded. If a second courier company collected cash"
 ON_DELIVERY = [courier_cash_pay_way, carrier_terminal_pay_way]
 
 
@@ -145,11 +147,13 @@ def _rows(order: Order) -> list[tuple[str, str, str, Money]]:
     ]
 
 
-def _collected(number: str) -> tuple[str, str, str, Money]:
+def _collected(order: Order, number: str = B[0]) -> tuple[str, str, str, Money]:
+    """The ledger row of cash staff recorded on *order*, whose parcel had
+    *number*."""
     return (
         PaymentTransactionKind.COD_COLLECTION,
         "other_courier",
-        number,
+        f"order-{order.pk}/{number}" if number else f"order-{order.pk}",
         AMOUNT,
     )
 
@@ -185,8 +189,7 @@ class TestItIsRecorded:
     @pytest.mark.parametrize("pay_way", ON_DELIVERY)
     @pytest.mark.parametrize("follows", [B, ("", "")])
     def test_rows_1_and_2(self, paid_orders, pay_way, follows):
-        """Under the parcel's number, as of our own couriers; an order with no
-        number is its own."""
+        """Under the order, and its parcel's number when it has one."""
         order = _order(pay_way=pay_way, follows=follows)
 
         _confirm(order)
@@ -197,7 +200,7 @@ class TestItIsRecorded:
             "other_courier",
         )
         assert _standing(order) == (COMPLETED, PAID)
-        assert _rows(order) == [_collected(follows[0] or f"order-{order.pk}")]
+        assert _rows(order) == [_collected(order, follows[0])]
         assert paid_orders() == [order]
         assert customer_heard_nothing()
 
@@ -237,7 +240,7 @@ class TestItIsRecorded:
             _confirm(order)
 
         assert _standing(order) == (COMPLETED, PAID)
-        assert _rows(order) == [_collected("EL-B")]
+        assert _rows(order) == [_collected(order)]
         assert _points_of(order) == earned
         assert (completed_orders(), paid_orders()) == ([order], [order])
         assert (
@@ -255,6 +258,7 @@ class TestItIsRecorded:
 
         [effect] = page.context["effects"]
         assert ("completes it" in effect) is completes
+        assert effect.endswith("gets no message about the payment.")
 
     def test_who_said_so_is_kept(self):
         order = _order()
@@ -276,6 +280,7 @@ class TestItIsRecorded:
                 "confirmed_by": "staff@example.com",
                 "note": "By IBAN",
                 "courier": "ELTA",
+                "parcel": "EL-B",
             },
         )
 
@@ -303,7 +308,7 @@ class TestItIsRecorded:
         _confirm(order)
 
         assert _standing(order) == (COMPLETED, PAID)
-        assert _rows(order) == [_collected(f"order-{order.pk}")]
+        assert _rows(order) == [_collected(order, "")]
 
     @pytest.mark.parametrize("carrier", CARRIERS)
     def test_row_7_our_parcel_that_collects_nothing(self, parcel_of, carrier):
@@ -317,7 +322,7 @@ class TestItIsRecorded:
         _confirm(order)
 
         assert _standing(order) == (COMPLETED, PAID)
-        assert _rows(order) == [_collected(parcel.number)]
+        assert _rows(order) == [_collected(order, parcel.number)]
 
     def test_row_14_one_payout_covers_many_orders(self):
         first, second = _order(), _order(follows=("EL-C", "ELTA"))
@@ -325,8 +330,8 @@ class TestItIsRecorded:
         _confirm(first)
         _confirm(second)
 
-        assert _rows(first) == [_collected("EL-B")]
-        assert _rows(second) == [_collected("EL-C")]
+        assert _rows(first) == [_collected(first)]
+        assert _rows(second) == [_collected(second, "EL-C")]
 
 
 class TestAParcelOfOurs:
@@ -365,7 +370,7 @@ class TestAParcelOfOurs:
         parcel.pays_out()
 
         assert _rows(order) == [
-            _collected("EL-B"),
+            _collected(order),
             (
                 PaymentTransactionKind.COD_COLLECTION,
                 f"{carrier}_cod",
@@ -396,8 +401,8 @@ class TestItIsRefused:
             (OrderStatus.PENDING, PENDING, NOT_DELIVERED),
             (PROCESSING, PENDING, NOT_DELIVERED),
             (SHIPPED, PENDING, NOT_DELIVERED),
-            (DELIVERED, PAID, NOT_WAITING),
-            (COMPLETED, PAID, NOT_WAITING),
+            (DELIVERED, PAID, RECORDED),
+            (COMPLETED, PAID, RECORDED),
             (RETURNED, UNPAID, NOT_WAITING),
             (OrderStatus.CANCELED, UNPAID, NOT_WAITING),
         ],
@@ -430,30 +435,14 @@ class TestItIsRefused:
         assert _standing(order) == (DELIVERED, PENDING)
         assert _rows(order) == []
 
-    @pytest.mark.parametrize("payout", ["PAYOUT-7", "PAYOUT-8"])
-    def test_row_13_one_parcels_cash_pays_one_order(self, payout):
-        first, second = _order(), _order()
-        _confirm(first)
-
-        with pytest.raises(
-            PaymentError, match=f"parcel EL-B is .* on order {first.pk}"
-        ):
-            _confirm(second, reference=payout)
-
-        assert _standing(second) == (DELIVERED, PENDING)
-        assert _rows(second) == []
-        assert not OrderHistory.objects.filter(
-            order=second, change_type="PAYMENT"
-        ).exists()
-
     def test_twice(self):
         order = _order()
         _confirm(order)
 
-        with pytest.raises(PaymentError, match=NOT_WAITING):
+        with pytest.raises(PaymentError, match=RECORDED):
             _confirm(order, reference="PAYOUT-8")
 
-        assert _rows(order) == [_collected("EL-B")]
+        assert _rows(order) == [_collected(order)]
 
     @pytest.mark.django_db(transaction=True)
     def test_two_at_once(self):
@@ -466,7 +455,7 @@ class TestItIsRefused:
         assert done == [None]
         assert [type(each) for each in failures] == [PaymentError]
         assert _standing(order) == (COMPLETED, PAID)
-        assert _rows(order) == [_collected("EL-B")]
+        assert _rows(order) == [_collected(order)]
 
     def test_the_provider_is_no_carriers_code(self):
         assert "other_courier" not in {
@@ -474,6 +463,116 @@ class TestItIsRefused:
             for carrier in registered_providers()
             for code in (carrier.code, f"{carrier.code}_cod")
         }
+
+
+class TestAnotherOrdersCashUnderTheSameNumber:
+    """Row 13: nothing is refused for it, and staff read of it first."""
+
+    @staticmethod
+    def _warnings(client, order: Order) -> list[str]:
+        return [
+            str(each)
+            for each in client.get(_dialog_url(order)).context["warnings"]
+        ]
+
+    @staticmethod
+    def _named(*others: Order) -> list[str]:
+        numbers = ", ".join(str(each.pk) for each in others)
+        return [
+            (
+                "Cash of ELTA's parcel EL-B is already recorded on order "
+                f"{numbers}. If the orders went in one parcel, go on. If not, "
+                "one of the tracking numbers is wrong: check that this order's "
+                "cash came too."
+            )
+        ]
+
+    @pytest.mark.parametrize("payout", ["PAYOUT-7", "PAYOUT-8"])
+    def test_orders_that_went_in_one_parcel(self, staff_client, payout):
+        first, second, third = (_order() for _ in range(3))
+        assert self._warnings(staff_client, first) == []
+        _confirm(first)
+
+        assert self._warnings(staff_client, second) == self._named(first)
+        # Another spelling of the company is the same company.
+        _confirm(second, reference=payout, courier="Elta")
+        assert self._warnings(staff_client, third) == self._named(first, second)
+
+        for order in (first, second):
+            assert _standing(order) == (COMPLETED, PAID)
+            assert _rows(order) == [_collected(order)]
+
+    def test_two_companies_with_one_number(self, staff_client):
+        first, second = _order(), _order(follows=(B[0], "Speedex"))
+        _confirm(first)
+
+        assert self._warnings(staff_client, second) == []
+        _confirm(second, courier="Speedex")
+
+        assert _standing(second) == (COMPLETED, PAID)
+        assert _rows(second) == [_collected(second)]
+
+    def test_a_number_corrected_afterwards(self, staff_client):
+        """The first order had the second one's number when its cash was
+        recorded, and has its own since."""
+        wrong, right = _order(), _order()
+        _confirm(wrong)
+        Order.objects.filter(pk=wrong.pk).update(tracking_number="EL-A")
+
+        assert self._warnings(staff_client, right) == self._named(wrong)
+        _confirm(right)
+
+        assert _rows(wrong) == [_collected(wrong)]
+        assert _standing(right) == (COMPLETED, PAID)
+        assert _rows(right) == [_collected(right)]
+
+    def test_orders_with_no_number_have_no_parcel_in_common(self, staff_client):
+        first, second = (_order(follows=("", "")) for _ in range(2))
+        _confirm(first)
+
+        assert self._warnings(staff_client, second) == []
+
+    def test_the_longest_number_has_room(self):
+        order = _order(follows=("9" * 255, "ELTA"))
+
+        _confirm(order)
+
+        assert _standing(order) == (COMPLETED, PAID)
+
+
+class TestTheOrderChangedMeanwhile:
+    """Our courier reported the first parcel's cash while staff had the page
+    open, and the second company collected too."""
+
+    def test_the_dialog_says_why_and_has_nothing_to_press(self, staff_client):
+        order = _order(DELIVERED, PAID)
+
+        page = staff_client.get(_dialog_url(order))
+
+        assert page.status_code == 200
+        assert RECORDED in str(page.context["why"])
+        assert "give that amount back to them" in str(page.context["why"])
+        assert "form" not in page.context
+
+    def test_an_answer_changes_nothing_and_says_why(self, staff_client):
+        order = _order(DELIVERED, PAID)
+
+        answer = staff_client.post(
+            _dialog_url(order),
+            {
+                "_form_submitted": "true",
+                "amount": "20.00",
+                "courier": "ELTA",
+                "reference": "PAYOUT-7",
+            },
+        )
+
+        assert answer.headers["HX-Redirect"] == reverse(
+            "admin:order_order_change", args=[order.pk]
+        )
+        [said] = [str(m) for m in get_messages(answer.wsgi_request)]
+        assert RECORDED in said
+        assert _rows(order) == []
 
 
 class TestTheDialog:
@@ -574,6 +673,23 @@ class TestTheListOfCashNotReceived:
         )
         assert self._listed(staff_client) == expected
         assert queries.attention_counts.compute()["cash_not_received"] == 4
+
+    @pytest.mark.parametrize("listed", [True, False])
+    def test_the_list_says_what_to_do_for_each_courier(
+        self, staff_client, listed
+    ):
+        page = staff_client.get(
+            reverse("admin:order_order_changelist"),
+            {"cash_on_delivery": "not_received"} if listed else {},
+        )
+
+        text = " ".join(unescape(page.content.decode()).split())
+        for note in (
+            "ACS: ask for the payout.",
+            "BOX NOW: it has not reported the parcel as delivered",
+            "Another company or your own driver: once you have the money",
+        ):
+            assert (note in text) is listed
 
     def test_completing_an_order_does_not_take_it_off(self):
         """The days count from the delivery, not from the last status."""

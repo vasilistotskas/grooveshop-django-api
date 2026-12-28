@@ -2069,6 +2069,9 @@ msgstr "ACS voucher requests to check"
 msgid "ACS vouchers matching no order"
 msgstr "ACS vouchers matching no order"
 
+msgid "ACS: ask for the payout. If the money came another way, record it on the order's ACS shipment."
+msgstr "ACS: ask for the payout. If the money came another way, record it on the order's ACS shipment."
+
 msgid "ACSExecutionErrorMessage, or the Error_Message of the value row."
 msgstr "ACSExecutionErrorMessage, or the Error_Message of the value row."
 
@@ -2851,6 +2854,9 @@ msgstr "Another campaign was still being sent"
 msgid "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
 msgstr "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
 
+msgid "Another company or your own driver: once you have the money, press “Confirm payment received” on the order."
+msgstr "Another company or your own driver: once you have the money, press “Confirm payment received” on the order."
+
 msgid "Another courier"
 msgstr "Another courier"
 
@@ -3354,6 +3360,9 @@ msgstr "BOX NOW parcel at the locker"
 
 msgid "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
 msgstr "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
+
+msgid "BOX NOW: it has not reported the parcel as delivered, and the payment is recorded when it does. Look the parcel up at BOX NOW. If it was delivered there, send its number to support."
+msgstr "BOX NOW: it has not reported the parcel as delivered, and the payment is recorded when it does. Look the parcel up at BOX NOW. If it was delivered there, send its number to support."
 
 msgid "BUY NOW"
 msgstr "BUY NOW"
@@ -4464,6 +4473,10 @@ msgstr "Cash"
 
 msgid "Cash collected on delivery is paid back by you, not through a provider. Give the bank transfer id or how else it was paid; required for that part of a refund."
 msgstr "Cash collected on delivery is paid back by you, not through a provider. Give the bank transfer id or how else it was paid; required for that part of a refund."
+
+#, python-format
+msgid "Cash of %(courier)s's parcel %(number)s is already recorded on order %(others)s. If the orders went in one parcel, go on. If not, one of the tracking numbers is wrong: check that this order's cash came too."
+msgstr "Cash of %(courier)s's parcel %(number)s is already recorded on order %(others)s. If the orders went in one parcel, go on. If not, one of the tracking numbers is wrong: check that this order's cash came too."
 
 msgid "Cash on delivery"
 msgstr "Cash on delivery"
@@ -6112,8 +6125,8 @@ msgstr "Delivered At"
 msgid "Delivered at"
 msgstr "Delivered at"
 
-msgid "Delivered, and no payout from the courier is recorded"
-msgstr "Delivered, and no payout from the courier is recorded"
+msgid "Delivered, and the courier's cash is not recorded: the list says what to do"
+msgstr "Delivered, and the courier's cash is not recorded: the list says what to do"
 
 msgid "Delivered, cash not received"
 msgstr "Delivered, cash not received"
@@ -16586,11 +16599,11 @@ msgstr "Records that this customer objects to being chosen for a newsletter camp
 msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 
-msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer is not told."
-msgstr "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer is not told."
+msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+msgstr "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
 
-msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer is not told."
-msgstr "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer is not told."
+msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+msgstr "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
 
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
@@ -20605,10 +20618,6 @@ msgstr "The cart's lines at the prices the shopper pays."
 msgid "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 msgstr "The cart's lines the quote priced, from the same read as itemsSubtotal and cartDigest: what the digest covers of each (product, quantity, unit price, promotion money), with the product's name and image."
 
-#, python-brace-format
-msgid "The cash of parcel {number} is already recorded on order {other}. Find out which of the two orders the parcel belongs to, and correct the tracking number of the other."
-msgstr "The cash of parcel {number} is already recorded on order {other}. Find out which of the two orders the parcel belongs to, and correct the tracking number of the other."
-
 msgid "The cash of this voucher is already recorded on another order."
 msgstr "The cash of this voucher is already recorded on another order."
 
@@ -21612,8 +21621,8 @@ msgstr "The number of the right option."
 msgid "The number of the version this one restores (kind restore)."
 msgstr "The number of the version this one restores (kind restore)."
 
-msgid "The number on the company's payout. One payout can cover many orders: write the same on each. Each parcel's cash pays one order. For your own driver, write the date or your receipt's number."
-msgstr "The number on the company's payout. One payout can cover many orders: write the same on each. Each parcel's cash pays one order. For your own driver, write the date or your receipt's number."
+msgid "The number on the company's payout. One payout can cover many orders: write the same on each. For your own driver, write the date or your receipt's number."
+msgstr "The number on the company's payout. One payout can cover many orders: write the same on each. For your own driver, write the date or your receipt's number."
 
 msgid "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 msgstr "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
@@ -21836,6 +21845,9 @@ msgstr "The payment is disputed, so do not refund it now: the buyer's bank may r
 
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
+
+msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
+msgstr "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
 
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "The payment on delivery has not been collected yet, so there is nothing to refund."

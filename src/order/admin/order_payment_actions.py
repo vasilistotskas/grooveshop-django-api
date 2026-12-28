@@ -1,9 +1,13 @@
 """The order admin's payment actions."""
 
+import functools
+from collections.abc import Callable
+
 from django import urls
 from django.contrib import messages
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from djmoney.money import Money
 from unfold.dataclasses import ActionDialog
@@ -16,9 +20,9 @@ from order.accounting.chargebacks import (
 )
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.admin import return_refund
+from order.admin.confirm_payment_form import ConfirmPaymentForm
 from order.admin.forms import (
     ChargebackDecisionForm,
-    ConfirmPaymentForm,
     RecordRefundOutcomeForm,
     ReturnOrderForm,
 )
@@ -34,11 +38,35 @@ from order.payments.payment_ledger import PaymentLedger
 from order.refunds import refund_reconciliation
 
 
+def or_say_why_not_confirmed(view: Callable[..., HttpResponse]):
+    """Over ``@action``: an order whose payment staff do not confirm (any
+    more: a courier reported it while they had its page open) gets why, which
+    the refused permission of a dialog would not show them."""
+
+    @functools.wraps(view)
+    def opened(self, request: HttpRequest, *args, **kwargs) -> HttpResponse:
+        if not self.has_change_permission(request):
+            return view(self, request, *args, **kwargs)
+        order = get_object_or_404(
+            Order.objects.select_related("pay_way"), pk=kwargs["object_id"]
+        )
+        why = OfflineSettlementService.why_not_confirmed(order)
+        if why is None:
+            return view(self, request, *args, **kwargs)
+        if request.method == "GET":
+            return self._say_why_not(request, why, order.pk)
+        self.message_user(request, why, messages.ERROR)
+        return hx_redirect(self._order_change_url(order.pk))
+
+    return opened
+
+
 class OrderPaymentActionsMixin(OrderAdminHelpers):
     """The order admin's payment actions: confirming a payment, refunds,
     receipt differences and chargebacks, each with the permission it
     names."""
 
+    @or_say_why_not_confirmed
     @action(
         description=CONFIRM_PAYMENT,
         icon="payments",
@@ -89,9 +117,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
 
     def has_confirm_payment_permission(self, request, object_id=None):
         """Offered only where it applies
-        (``OfflineSettlementService.why_not_confirmed``). Anything else is
-        refused here too, so a forged request for another order does
-        nothing."""
+        (``OfflineSettlementService.why_not_confirmed``)."""
         order = (
             Order.objects.select_related("pay_way").filter(pk=object_id).first()
             if object_id is not None

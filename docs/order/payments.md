@@ -591,9 +591,8 @@ refunds and disputes, the return page and a lost webhook.
    Then maybe_advance_to_completed → status=DELIVERED → COMPLETED
    (and the hourly complete_paid_delivered_orders sweep catches any
    DELIVERED + COMPLETED row that step missed).
-   Always silent for customers (email + toast suppressed; the shopper
-   paid in person and already got the DELIVERED notification) — both
-   the beat task and the backfill command pass silent_for_customer.
+   Always silent for customers (`silent_for_customer`): the shopper
+   paid in person and already got the DELIVERED notification.
    The collection goes on the payment ledger as a COD_COLLECTION row
    (provider `acs_cod`, reference the voucher, amount the voucher's
    `cod_amount`; BoxNow: `boxnow_cod`, the parcel id,
@@ -615,10 +614,12 @@ refunds and disputes, the return page and a lost webhook.
    failed ledger insert rolls the status back, so the next payout run still
    sees PENDING instead of skipping an order that is paid but unrecorded.
    The status is read under the lock, so two callers racing for one order
-   settle it once, and `order_paid` plus the DELIVERED -> COMPLETED
-   auto-advance run only for the call that did. The proof counts whichever
+   settle it once, and only the call that did sends `order_paid` and completes
+   a DELIVERED order. The proof counts whichever
    parcel the order follows by then; one that comes after the order closed
    unpaid, or after another parcel's cash, is booked for staff to decide
    ([§5.6](replaced-parcel.md)).
+   Cash another company collected, staff record
+   ([its file](other-couriers-cash.md)).
 6. Customer email + WS toast at every meaningful transition.
 ```

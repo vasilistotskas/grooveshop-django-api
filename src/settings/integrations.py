@@ -324,11 +324,13 @@ if BOXNOW_WEBHOOK_MAX_EVENT_AGE_DAYS >= CARRIER_TRACKING_EVENT_RETENTION_DAYS:
         f"({CARRIER_TRACKING_EVENT_RETENTION_DAYS}): the replay guard rows "
         "must outlive the events the guard admits."
     )
-# Days after a COD parcel is DELIVERED before an absent ACS payout is
-# reported as overdue. The measured remittance lag is ~4 days, so 10
-# leaves headroom and fires only on genuinely stuck money. Nothing else
-# watches these: the tracking poll and the stale-shipment alert both
-# exclude terminal shipment states, which a delivered parcel is.
+# Days after a COD parcel is DELIVERED before an absent payout is reported
+# as overdue: in the nightly ACS email, and, for every courier, in the
+# store's list of cash it has not got (``order.payments.cash_not_received``).
+# ACS's measured remittance lag is ~4 days, so 10 leaves headroom and fires
+# only on genuinely stuck money. Nothing else watches these: the tracking
+# poll and the stale-shipment alert both exclude terminal shipment states,
+# which a delivered parcel is.
 ACS_COD_REMITTANCE_ALERT_DAYS = int(
     getenv("ACS_COD_REMITTANCE_ALERT_DAYS", "10")
 )

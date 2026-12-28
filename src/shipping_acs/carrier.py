@@ -41,6 +41,7 @@ from shipping_acs import (
     shipment_rows,
 )
 from shipping_acs import config as acs_config
+from shipping_acs.attention import unremitted_cod_shipments
 from shipping_acs.demo import create_demo_shipment
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import (
@@ -285,6 +286,16 @@ class AcsCarrier(ShippingCarrierInterface):
 
     def unbooked_collections(self) -> QuerySet[AcsShipment]:
         return AcsCod.unbooked_collections()
+
+    def collects_cash(self, shipment: Any) -> bool:
+        return AcsCod.collects_cash(shipment)
+
+    def cash_not_paid_out_q(self, before: datetime) -> Q:
+        return Q(
+            Exists(
+                unremitted_cod_shipments(before).filter(order=OuterRef("pk"))
+            )
+        )
 
     def collected_cash(self, shipment: Any) -> CollectedCash:
         return AcsCod.collected_cash(shipment, voucher_no=shipment.voucher_no)

@@ -210,11 +210,18 @@ class LedgerEntries:
 
     @classmethod
     def record_cod_collection(
-        cls, order: Order, *, amount: Money, provider: str, reference: str
+        cls,
+        order: Order,
+        *,
+        amount: Money,
+        provider: str,
+        reference: str,
+        description: str = "",
     ) -> bool:
         """Record that a courier collected *amount* in cash for *order*.
         ``False`` when the ledger holds this collection for another order:
-        nothing is recorded then.
+        nothing is recorded then. *description* is of a person's word; a
+        courier's own proof needs none.
 
         Nothing is recorded for a zero amount either: a cash-on-delivery
         order its deductions cover in full has no cash to collect.
@@ -227,6 +234,7 @@ class LedgerEntries:
             amount=amount,
             provider=provider,
             reference=reference,
+            description=description[:255],
         )
         return row.order_id == order.pk
 

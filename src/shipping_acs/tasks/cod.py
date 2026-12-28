@@ -7,15 +7,13 @@ from datetime import timedelta
 from typing import Any
 
 from celery import shared_task
+from django.conf import settings
 from django.utils import timezone
 
 from emails import send
 from order.models.history import OrderHistory
 from order.models.order import Order
-from shipping_acs.attention import (
-    cod_remittance_days,
-    unremitted_cod_shipments,
-)
+from shipping_acs.attention import unremitted_cod_shipments
 from shipping_acs.emails import UnremittedCod
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.exceptions import (
@@ -82,10 +80,11 @@ def _unremitted_cod_rows(older_than_days: int) -> list[dict]:
     rows the alert lists. The rule is
     :func:`shipping_acs.attention.unremitted_cod_shipments`, shared with
     the dashboard counter."""
+    before = timezone.now() - timedelta(days=older_than_days)
 
     rows = []
     for shipment in (
-        unremitted_cod_shipments(older_than_days)
+        unremitted_cod_shipments(before)
         .select_related("order")
         .order_by("delivery_date")
     ):
@@ -126,7 +125,7 @@ def alert_unremitted_cod_payouts(self) -> dict[str, Any]:
     if common.skip_if_acs_unconfigured("alert_unremitted_cod_payouts"):
         return {"status": "skipped_unconfigured"}
 
-    older_than_days = cod_remittance_days()
+    older_than_days = settings.ACS_COD_REMITTANCE_ALERT_DAYS
     rows = _unremitted_cod_rows(older_than_days)
     if not rows:
         logger.info(

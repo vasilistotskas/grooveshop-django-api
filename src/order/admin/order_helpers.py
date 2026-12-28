@@ -2,7 +2,7 @@
 
 from django import urls
 from django.contrib import admin
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 
 from order.accounting.mydata import config as mydata_config
 from order.admin import return_refund
@@ -28,6 +28,15 @@ class OrderAdminHelpers(admin.ModelAdmin):
             issues = mydata_config.load_config().is_ready()
             request._platform_issues_receipts = issues
         return issues
+
+    def _say_why_not(self, request, why, object_id):
+        """What opens in place of a dialog that does not fit the order: *why*,
+        and nothing to press."""
+        return render(
+            request,
+            "admin/order/step_does_not_fit.html",
+            {"why": why, "order_url": self._order_change_url(object_id)},
+        )
 
     @staticmethod
     def _order_change_url(object_id) -> str:

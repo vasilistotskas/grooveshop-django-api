@@ -90,6 +90,10 @@ msgid "%(balance)d points"
 msgstr "%(balance)d points"
 
 #, python-format
+msgid "%(carrier)s also has parcel %(number)s of this order, paid on delivery. If it reports cash too, the order shows as paid twice, and you refund one of the two."
+msgstr "%(carrier)s also has parcel %(number)s of this order, paid on delivery. If it reports cash too, the order shows as paid twice, and you refund one of the two."
+
+#, python-format
 msgid "%(carrier)s delivered parcel %(number)s. If the customer kept it, do not mark the order as returned: that takes the sale back."
 msgstr "%(carrier)s delivered parcel %(number)s. If the customer kept it, do not mark the order as returned: that takes the sale back."
 
@@ -2069,6 +2073,9 @@ msgstr "ACS voucher requests to check"
 msgid "ACS vouchers matching no order"
 msgstr "ACS vouchers matching no order"
 
+msgid "ACS: ask for the payout. If the money came another way, record it on the order's ACS shipment."
+msgstr "ACS: ask for the payout. If the money came another way, record it on the order's ACS shipment."
+
 msgid "ACSExecutionErrorMessage, or the Error_Message of the value row."
 msgstr "ACSExecutionErrorMessage, or the Error_Message of the value row."
 
@@ -2851,6 +2858,9 @@ msgstr "Another campaign was still being sent"
 msgid "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
 msgstr "Another cart was added to this one and not all of its products fit. The customer is told once, with the cart they see next."
 
+msgid "Another company or your own driver: once you have the money, press “Confirm payment received” on the order."
+msgstr "Another company or your own driver: once you have the money, press “Confirm payment received” on the order."
+
 msgid "Another courier"
 msgstr "Another courier"
 
@@ -3354,6 +3364,9 @@ msgstr "BOX NOW parcel at the locker"
 
 msgid "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
 msgstr "BOX NOW's chance, from 0 to 1, that the locker has a free compartment. Empty means not known."
+
+msgid "BOX NOW: it has not reported the parcel as delivered, and the payment is recorded when it does. Look the parcel up at BOX NOW. If it was delivered there, send its number to support."
+msgstr "BOX NOW: it has not reported the parcel as delivered, and the payment is recorded when it does. Look the parcel up at BOX NOW. If it was delivered there, send its number to support."
 
 msgid "BUY NOW"
 msgstr "BUY NOW"
@@ -4035,9 +4048,6 @@ msgstr "COD amount cash"
 msgid "COD amount total"
 msgstr "COD amount total"
 
-msgid "COD cash ACS has not paid out"
-msgstr "COD cash ACS has not paid out"
-
 msgid "COD parcels never remitted"
 msgstr "COD parcels never remitted"
 
@@ -4468,11 +4478,18 @@ msgstr "Cash"
 msgid "Cash collected on delivery is paid back by you, not through a provider. Give the bank transfer id or how else it was paid; required for that part of a refund."
 msgstr "Cash collected on delivery is paid back by you, not through a provider. Give the bank transfer id or how else it was paid; required for that part of a refund."
 
+#, python-format
+msgid "Cash for parcel %(number)s of %(courier)s is already recorded on order %(other)s. If that was another parcel, or both orders went in one, go on. If not, one of the tracking numbers is wrong: check that this order's cash came too."
+msgstr "Cash for parcel %(number)s of %(courier)s is already recorded on order %(other)s. If that was another parcel, or both orders went in one, go on. If not, one of the tracking numbers is wrong: check that this order's cash came too."
+
 msgid "Cash on delivery"
 msgstr "Cash on delivery"
 
 msgid "Cash on delivery collection"
 msgstr "Cash on delivery collection"
+
+msgid "Cash on delivery not received"
+msgstr "Cash on delivery not received"
 
 msgid "Cash or card to the courier on delivery"
 msgstr "Cash or card to the courier on delivery"
@@ -5231,9 +5248,6 @@ msgstr "Confirm payment received"
 msgid "Confirm subscription"
 msgstr "Confirm subscription"
 
-msgid "Confirm the bank transfer arrived"
-msgstr "Confirm the bank transfer arrived"
-
 msgid "Confirm your alert"
 msgstr "Confirm your alert"
 
@@ -5559,6 +5573,9 @@ msgstr "Coupon codes currently attached to this cart"
 
 msgid "Courier"
 msgstr "Courier"
+
+msgid "Courier company"
+msgstr "Courier company"
 
 msgid "Courier could not be reached"
 msgstr "Courier could not be reached"
@@ -6109,14 +6126,14 @@ msgstr "Delivered"
 msgid "Delivered At"
 msgstr "Delivered At"
 
-msgid "Delivered COD never paid out by ACS"
-msgstr "Delivered COD never paid out by ACS"
-
 msgid "Delivered at"
 msgstr "Delivered at"
 
-msgid "Delivered, and ACS reports no payout"
-msgstr "Delivered, and ACS reports no payout"
+msgid "Delivered, and the courier's cash is not recorded: the list says what to do"
+msgstr "Delivered, and the courier's cash is not recorded: the list says what to do"
+
+msgid "Delivered, cash not received"
+msgstr "Delivered, cash not received"
 
 msgid "Delivers the site and protects it from attacks: every request passes through its network. It also stores the platform's encrypted backups, in the EU."
 msgstr "Delivers the site and protects it from attacks: every request passes through its network. It also stores the platform's encrypted backups, in the EU."
@@ -9428,6 +9445,9 @@ msgstr "Give from 1 to %(max)d product IDs, each a positive integer."
 msgid "Give the bank's transaction reference for the transfer."
 msgstr "Give the bank's transaction reference for the transfer."
 
+msgid "Give the courier company that collected the cash."
+msgstr "Give the courier company that collected the cash."
+
 msgid "Give the email the gift card was bought with."
 msgstr "Give the email the gift card was bought with."
 
@@ -9442,6 +9462,9 @@ msgstr "Give the option a label."
 
 msgid "Give the price before VAT and the price a shopper pays together."
 msgstr "Give the price before VAT and the price a shopper pays together."
+
+msgid "Give the reference of the courier company's payout."
+msgstr "Give the reference of the courier company's payout."
 
 msgid "Gives Google News a list of your latest articles, at /news-sitemap.xml. Turn it on only if you publish news often; it works only while your store has the blog."
 msgstr "Gives Google News a list of your latest articles, at /news-sitemap.xml. Turn it on only if you publish news often; it works only while your store has the blog."
@@ -13626,8 +13649,8 @@ msgstr "Only %(formats)s images can be uploaded."
 msgid "Only YouTube and Vimeo videos can be embedded."
 msgstr "Only YouTube and Vimeo videos can be embedded."
 
-msgid "Only a bank-transfer order can be confirmed paid by hand. Online payments are recorded by the payment provider."
-msgstr "Only a bank-transfer order can be confirmed paid by hand. Online payments are recorded by the payment provider."
+msgid "Only a bank transfer or a payment on delivery can be confirmed by hand. Online payments are recorded by the payment provider."
+msgstr "Only a bank transfer or a payment on delivery can be confirmed by hand. Online payments are recorded by the payment provider."
 
 msgid "Only a cash-on-delivery shipment with an amount due can be settled."
 msgstr "Only a cash-on-delivery shipment with an amount due can be settled."
@@ -14938,6 +14961,9 @@ msgstr "Payments to review"
 
 msgid "Payout marked as reconciled."
 msgstr "Payout marked as reconciled."
+
+msgid "Payout reference"
+msgstr "Payout reference"
 
 msgid "Payroll"
 msgstr "Payroll"
@@ -16619,8 +16645,14 @@ msgstr "Records that this customer objects to being chosen for a newsletter camp
 msgid "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 msgstr "Records that this subscriber objects to being chosen for a newsletter campaign by what they bought. Their newsletter subscription and other emails are not affected. Only the subscriber can allow it again, from their account."
 
-msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
-msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. Only for a bank-transfer order that is still waiting for its payment."
+msgid "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+msgstr "Records the cash on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+
+msgid "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+msgstr "Records the cash on the order's payment ledger, marks the order paid and completes it. Who confirmed it, when and how much is kept on the order. The customer gets no message about the payment."
+
+msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
+msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
 
 msgid "Reddit URL"
 msgstr "Reddit URL"
@@ -20752,6 +20784,9 @@ msgstr "The courier cannot find your parcel, so it was not delivered. If you sti
 msgid "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
 msgstr "The courier has voucher {number} for this order. Write its number, or the number of the parcel you send in its place."
 
+msgid "The courier of this order's parcel reports the cash itself. The order is marked as paid when it does."
+msgstr "The courier of this order's parcel reports the cash itself. The order is marked as paid when it does."
+
 msgid "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 msgstr "The courier was asked for the order's voucher and has not answered yet, so the order takes no other tracking number. Try again in a few minutes: the voucher's number is added when it comes."
 
@@ -21632,6 +21667,9 @@ msgstr "The number of the right option."
 msgid "The number of the version this one restores (kind restore)."
 msgstr "The number of the version this one restores (kind restore)."
 
+msgid "The number on the company's payout. One payout can cover many orders: write the same on each. For your own driver, write the date or your receipt's number."
+msgstr "The number on the company's payout. One payout can cover many orders: write the same on each. For your own driver, write the date or your receipt's number."
+
 msgid "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 msgstr "The number printed under the product's barcode (EAN, UPC or ISBN): 8, 12, 13 or 14 digits. Google Merchant Center uses it to recognise the product. Leave empty if the product has none."
 
@@ -21854,8 +21892,14 @@ msgstr "The payment is disputed, so do not refund it now: the buyer's bank may r
 msgid "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 msgstr "The payment method is free once the products, after discounts and excluding shipping, reach this amount. Free shipping is judged on the same value."
 
+msgid "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
+msgstr "The payment of this order is already recorded. If a second courier company collected cash for it too, the customer paid twice: give that amount back to them."
+
 msgid "The payment on delivery has not been collected yet, so there is nothing to refund."
 msgstr "The payment on delivery has not been collected yet, so there is nothing to refund."
+
+msgid "The payment on delivery is confirmed once the order is delivered."
+msgstr "The payment on delivery is confirmed once the order is delivered."
 
 msgid "The payment provider cannot be reached right now. Try again in a moment."
 msgstr "The payment provider cannot be reached right now. Try again in a moment."
@@ -25768,6 +25812,9 @@ msgstr "Which provider flow the client must run"
 msgid "Which standard product property this attribute is (for example Colour or Size). Search engines use it to understand and group your products. Leave empty if it is none of these."
 msgstr "Which standard product property this attribute is (for example Colour or Size). Search engines use it to understand and group your products. Leave empty if it is none of these."
 
+msgid "Who collected the cash. For your own driver, write their name."
+msgstr "Who collected the cash. For your own driver, write their name."
+
 msgid "Who gets it"
 msgstr "Who gets it"
 
@@ -27778,6 +27825,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Button text"
 #~ msgstr "Button text"
 
+#~ msgid "COD cash ACS has not paid out"
+#~ msgstr "COD cash ACS has not paid out"
+
 #~ msgid "COMPLETE YOUR PAYMENT"
 #~ msgstr "COMPLETE YOUR PAYMENT"
 
@@ -27860,6 +27910,9 @@ msgstr "…and {count} more lines with errors."
 #~ msgid "Confirm my email"
 #~ msgstr "Confirm my email"
 
+#~ msgid "Confirm the bank transfer arrived"
+#~ msgstr "Confirm the bank transfer arrived"
+
 #~ msgid "Contact Panel"
 #~ msgstr "Contact Panel"
 
@@ -27922,6 +27975,12 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Delegated card payment is not configured for this store."
 #~ msgstr "Delegated card payment is not configured for this store."
+
+#~ msgid "Delivered COD never paid out by ACS"
+#~ msgstr "Delivered COD never paid out by ACS"
+
+#~ msgid "Delivered, and ACS reports no payout"
+#~ msgstr "Delivered, and ACS reports no payout"
 
 #~ msgid "Deprecated mirror of ``settlement == OFFLINE_TRANSFER``. Dropped in the release after settlement lands."
 #~ msgstr "Deprecated mirror of ``settlement == OFFLINE_TRANSFER``. Dropped in the release after settlement lands."

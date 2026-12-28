@@ -43,8 +43,8 @@ def test_the_attention_counts_change_their_name_with_their_keys():
     A key added or removed here moves the version."""
     assert (
         queries.attention_counts.name,
-        "sales_without_receipt" in queries.attention_counts.compute(),
-    ) == ("store:attention:v8", True)
+        "cash_not_received" in queries.attention_counts.compute(),
+    ) == ("store:attention:v9", True)
 
 
 #: What an unpaid order owes. Nonzero on purpose: an unpaid order owes its

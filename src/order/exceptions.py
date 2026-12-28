@@ -389,7 +389,7 @@ class ShippingRefusedError(InvalidOrderDataError):
 
 class PickupPointUnfitError(InvalidOrderDataError):
     """Raised when the chosen pickup point cannot be confirmed to take the
-    cart's parcel (``shipping.interfaces.PickupPointUnfit``). Answered as
+    cart's parcel (``shipping.exceptions.PickupPointUnfit``). Answered as
     the field error ``code`` (``pickup_point_too_small``,
     ``pickup_point_size_unknown``) on the carrier's location field."""
 

@@ -546,7 +546,7 @@ is the whole list:
 | Type | Sender | Where the work shows when the email is off |
 |---|---|---|
 | `ops.stale_shipments` | `check_stale_acs_shipments` digest, 09:00 | Dashboard "Stale ACS shipments" (`shipping_acs.attention.stale_shipment_q`) |
-| `ops.unremitted_cod` | `alert_unremitted_cod_payouts`, 03:00 | "COD cash ACS has not paid out" (`unremitted_cod_shipments`) |
+| `ops.unremitted_cod` | `alert_unremitted_cod_payouts`, 03:00 | "Cash on delivery not received" (`orders_without_their_cash`, by the same `unremitted_cod_shipments`) |
 | `ops.unattributable_cod_payouts` | `AcsCod._alert_admins_unmatched_payouts` | "ACS payouts matching no shipment" (`unattributed_payouts`: every payout with no shipment and no reconciliation, no time window) |
 | `ops.acs_voucher_request_unknown` | `AcsMintClaims._alert_voucher_request_unknown`, once when the state begins | "ACS voucher requests to check" (`voucher_requests_unknown`), until staff adopt or request again; plus the order note |
 | `ops.acs_unrecognised_vouchers` | `AcsUnrecognisedVouchers._raise_unrecognised_vouchers`, the first time ACS names each voucher | "ACS vouchers matching no order" (`unrecognised_vouchers`), until staff adopt, delete or mark it checked |
@@ -561,8 +561,7 @@ is the whole list:
 - **One gate.** Every sender calls `send_email("ops.<kind>", ...)`, which
   skips the mail when the store switched the type off or has no recipient.
   No carrier module imports `send_mail`
-  (`tests/integration/emails/test_ops_alerts.py` enforces it). The stale
-  digest used to call `send_mail` itself, so it could not be muted.
+  (`tests/integration/emails/test_ops_alerts.py` enforces it).
 - **One switch per type**, an `EmailSwitch` row (`docs/emails/sending.md`, The
   store's switch): a store opts OUT, so a type added later reaches every
   store. The `OPS_ALERT_<KIND>_ENABLED` settings it replaces were imported
@@ -577,11 +576,11 @@ is the whole list:
   in
   `attention_counts()` (`admin.dashboard.store.queries`); each counter
   opens the list through a filter
-  (`attention=stale|voucher_unknown|unremitted_cod`
+  (`attention=stale|voucher_unknown`
   on the ACS shipment list, `resolved=no` on the ACS vouchers matching no
   order, `in_force=yes` on the ACS voucher holds (a state with no email of
   its own, [§5.1](shipping-acs.md)), `unattributed=yes` on the payout list,
-  `refund_owed=yes` on the order list). The payout counter and its
+  `refund_owed=yes` and `cash_on_delivery=not_received` on the order list). The payout counter and its
   `unattributed=yes` filter share one `Q` (`unattributed_payout_q`), so
   the list shows exactly what was counted. Payout rows ACS reported with
   no readable voucher are stored too (see the COD reconcile above), so

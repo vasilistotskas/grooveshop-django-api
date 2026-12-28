@@ -13,6 +13,8 @@ from djmoney.money import Money
 
 from notification.models.notification import Notification
 from order.models.order import Order
+from order.signals import order_paid
+from shipping_acs.enum.charge_type import AcsChargeType
 from shipping_acs.factories import AcsPickupListFactory
 from tests.integration.shipping.support import (
     AMOUNT,
@@ -68,6 +70,9 @@ def parcel_of(monkeypatch):
         shipment = getattr(order, f"{code}_shipment")
         if code == "acs":
             shipment.pickup_list = AcsPickupListFactory()
+            shipment.charge_type = (
+                AcsChargeType.COD if cash else AcsChargeType.PREPAID
+            )
             shipment.cod_amount = AMOUNT if cash else Money(0, "EUR")
         else:
             shipment.payment_mode = "cod" if cash else "prepaid"
@@ -101,3 +106,12 @@ def staff_alerts(monkeypatch):
         {"order_id": call.args[0], **call.kwargs}
         for call in asked.call_args_list
     ]
+
+
+@pytest.fixture
+def paid_orders():
+    """The orders announced as paid."""
+    announced = MagicMock()
+    order_paid.connect(announced, weak=False)
+    yield lambda: [call.kwargs["order"] for call in announced.call_args_list]
+    order_paid.disconnect(announced)

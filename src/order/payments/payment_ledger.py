@@ -59,6 +59,12 @@ PAYMENT_AMOUNT_TOLERANCE = Decimal("0.01")
 #: payment provider, so nothing can mistake it for one.
 OFFLINE_TRANSFER_PROVIDER = "bank_transfer"
 
+#: The provider code of cash that a courier company the platform does not talk
+#: to collected on delivery, on a staff member's word
+#: (``OfflineSettlementService.confirm_offline_payment``). Never a carrier's
+#: own code: its proof is of its own parcels.
+OTHER_COURIER_PROVIDER = "other_courier"
+
 #: Who moved the money of a refund the merchant made themselves, outside any
 #: payment provider (a bank transfer, cash handed over). Not a registered
 #: provider code, so nothing can mistake it for one.

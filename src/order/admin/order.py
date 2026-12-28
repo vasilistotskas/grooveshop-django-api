@@ -26,6 +26,7 @@ from order.admin.order_displays import CLICK_ID_FIELDS, OrderDisplaysMixin
 from order.admin.order_email_again import OrderEmailAgainMixin
 from order.admin.order_filters import (
     BooksFilter,
+    CashNotReceivedFilter,
     ChargebackDecisionFilter,
     FollowUpFilter,
     NewsletterCampaignFilter,
@@ -182,6 +183,7 @@ class OrderAdmin(
         PaymentReviewFilter,
         RefundOwedFilter,
         OverchargedFilter,
+        CashNotReceivedFilter,
         ReturnReceiptOwedFilter,
         BooksFilter,
         ChargebackDecisionFilter,
@@ -434,8 +436,10 @@ class OrderAdmin(
         "start_processing",
         "ship_order",
         "record_delivered",
-        "complete_order",
+        # Before "Completed": recording cash on delivery completes the order
+        # too (``next_steps.cash_to_confirm``).
         "confirm_offline_payment",
+        "complete_order",
         "put_sale_back",
         "refund_payment",
         "record_refund_outcome",
@@ -566,6 +570,9 @@ class OrderAdmin(
                 *shipment_relations(),
             )
         )
+
+    # What to do about the orders of the "Cash on delivery" filter.
+    list_before_template = "admin/order/cash_not_received.html"
 
     # The facts an operator opens an order for, above the tabs.
     change_form_before_template = "admin/order/order_summary.html"

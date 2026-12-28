@@ -34,6 +34,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 7, 7.1, 7.1.0 to 7.1.2 | [`cancel.md`](cancel.md) | cancelling an order: every path, the payment hold and its sweep, asking the courier first (a customer) or after the commit (staff) |
 | 7.2, first half | [`refunds.md`](refunds.md) | what a refund returns: the paths, value-based refunds, refund by lines, restock, cash on delivery |
 | 7.2, second half | [`refund-execution.md`](refund-execution.md) | how `refund_order` runs: the plan from the ledger, attempts and idempotency keys, reconciliation, provider statuses, the `order_refunded` contract |
+| 7.2, another courier | [`other-couriers-cash.md`](other-couriers-cash.md) | cash on delivery that a courier company we do not talk to collected: when staff record it, under which key, the table of cases, and the one list of cash the store has not got |
 | 7.3 | [`payment-ledger.md`](payment-ledger.md) | `PaymentTransaction` and `PaymentLedger`: recording money, what is refundable, `amount_due`, an order paid twice |
 | 7.4 | [`fiscal-mydata.md`](fiscal-mydata.md) | myDATA: the receipt at shipment, credit documents, who may issue, the settings |
 | 7.4, movement | [`fiscal-movement-receipts.md`](fiscal-movement-receipts.md) | a courier or locker sale's receipt: issued when the carrier holds the parcel, its movement block, an unanswered send, an order canceled before the pickup (canceled in myDATA, credited, or held for staff) |
@@ -49,7 +50,8 @@ Keep each file well under 40,000 characters and its lines short: wrap
 prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
-Last refresh: 2026-12-28 (a receipt is not canceled in myDATA while a credit of it is in
+Last refresh: 2026-12-28 (staff record the cash another courier company
+collected, [its file](other-couriers-cash.md); a receipt is not canceled in myDATA while a credit of it is in
 force, and staff issue another after it, [§7.4](fiscal-receipt-canceled.md)). Before that,
 2026-12-27 (an order goes by the parcel it follows, and only a
 report that ends the parcel's way returns it, [§5.6](replaced-parcel.md)). Before that, 2026-12-26 (staff send an order's

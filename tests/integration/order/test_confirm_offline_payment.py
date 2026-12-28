@@ -5,8 +5,10 @@
 nothing replaced the form for money that is settled off the platform: a
 bank-transfer order could not be marked paid at all. The "Confirm payment
 received" action is that door. It is narrow so the protection holds: only
-a bank-transfer order still waiting for its payment, for exactly what it
-costs, with the bank's reference; online providers never come through it.
+an order still waiting for its payment, for exactly what it costs, with the
+bank's reference; online providers never come through it. Its other kind of
+money, cash that another courier company collected, is in
+``tests/integration/shipping/test_cash_of_another_courier.py``.
 """
 
 from __future__ import annotations
@@ -22,6 +24,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from djmoney.money import Money
 
+from order.admin.forms import ConfirmPaymentForm
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -183,6 +186,7 @@ class TestWhatItRefuses:
                 order,
                 amount=_eur("80.00"),
                 reference="  ",
+                courier="",
                 confirmed_by="staff@example.com",
             )
 
@@ -213,6 +217,7 @@ class TestWhatItRefuses:
                 order,
                 amount=_eur("80.00"),
                 reference="BANK-2",
+                courier="",
                 confirmed_by=staff_user.email,
             )
         assert order.payment_transactions.count() == 1
@@ -229,34 +234,22 @@ class TestWhatItRefuses:
                 order,
                 amount=_eur("80.00"),
                 reference="BANK-1",
+                courier="",
                 confirmed_by=staff_user.email,
             )
 
-    @pytest.mark.parametrize(
-        "settlement",
-        [
-            PaySettlement.ONLINE,
-            PaySettlement.COURIER_CASH,
-            PaySettlement.CARRIER_TERMINAL,
-        ],
-    )
-    def test_any_other_settlement_the_protection_for_online_holds(
-        self, settlement
-    ):
+    @pytest.mark.parametrize("online", [True, False])
+    def test_an_online_order_or_one_with_no_pay_way(self, online):
         order = _transfer_order(
-            pay_way=PayWayFactory(
-                settlement=settlement,
-                active=True,
-                cost=_eur("0"),
-                free_threshold=_eur("0"),
-            )
+            pay_way=PayWayFactory.create_online_payment() if online else None
         )
 
-        with pytest.raises(PaymentError, match="bank-transfer order"):
+        with pytest.raises(PaymentError, match="recorded by the payment"):
             OfflineSettlementService.confirm_offline_payment(
                 order,
                 amount=_eur("80.00"),
                 reference="BANK-1",
+                courier="",
                 confirmed_by="staff@example.com",
             )
 
@@ -276,6 +269,13 @@ class TestWhereTheActionIsOffered:
             _post(staff_user, {}), object_id=order.pk
         )
         assert "confirm_offline_payment" in order_admin.actions_detail
+        form = ConfirmPaymentForm(_post(staff_user, {}), order.pk)
+        assert list(form.fields) == [
+            "_form_submitted",
+            "amount",
+            "reference",
+            "note",
+        ]
 
     def test_not_a_paid_one_or_an_online_one(self, order_admin, staff_user):
         paid = _transfer_order(payment_status=PaymentStatus.COMPLETED)

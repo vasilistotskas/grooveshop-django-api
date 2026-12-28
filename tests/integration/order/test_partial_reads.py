@@ -192,7 +192,11 @@ def test_a_confirmed_transfer_is_not_told_again_by_the_callers_order(
     order.save()
 
     OfflineSettlementService.confirm_offline_payment(
-        order, amount=order.amount_due, reference="T1", confirmed_by="staff"
+        order,
+        amount=order.amount_due,
+        reference="T1",
+        courier="",
+        confirmed_by="staff",
     )
     order.save()
 

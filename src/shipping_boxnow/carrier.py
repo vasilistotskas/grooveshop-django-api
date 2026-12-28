@@ -290,6 +290,12 @@ class BoxNowCarrier(ShippingCarrierInterface):
     def early_returns(self) -> QuerySet[BoxNowShipment]:
         return BoxNowTracking.early_returns()
 
+    def collects_cash(self, shipment: Any) -> bool:
+        return (
+            shipment.payment_mode == BoxNowPaymentMode.COD
+            and shipment.amount_to_be_collected.amount > 0
+        )
+
     def collected_cash(self, shipment: Any) -> CollectedCash:
         return BoxNowTracking.collected_cash(
             shipment, parcel_id=shipment.parcel_id

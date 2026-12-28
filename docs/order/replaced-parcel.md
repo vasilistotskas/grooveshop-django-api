@@ -136,7 +136,7 @@ PENDING for cash on delivery and COMPLETED for an order paid online.
 |---|---|---|---|---|---|---|---|
 | 1 | on its way, at the locker, out for delivery | both | PROCESSING, SHIPPED | as it was | as it was | none | nothing |
 | 2 | delivered, paid online | both | SHIPPED, DELIVERED, COMPLETED | as it was | COMPLETED | delivered | nothing |
-| 3 | delivered, cash on delivery | ACS | SHIPPED, DELIVERED | as it was | PENDING until the payout | delivered | nothing |
+| 3 | delivered, cash on delivery | ACS | SHIPPED, DELIVERED | as it was | PENDING until the payout of A, or until staff record B's cash (row 19) | delivered | nothing |
 | 4 | delivered, cash on delivery | BOX NOW | SHIPPED | SHIPPED | COMPLETED | delivered; cash | nothing |
 | 5 | delivered, cash on delivery | BOX NOW | DELIVERED | COMPLETED | COMPLETED | delivered; cash | nothing |
 | 6 | its cash paid out | ACS | SHIPPED | SHIPPED | COMPLETED | cash | nothing |
@@ -250,7 +250,7 @@ Not of a canceled voucher: it says nothing of where the goods are.
 | # | B | What moves the order |
 |---|---|---|
 | 18 | a parcel of the store's other carrier, with a shipment of its own | its own reports, by the same rule (rows 15 to 17), whatever A did before |
-| 19 | any other number, written by hand | staff: no courier reports on it |
+| 19 | any other number, written by hand | staff: no courier reports on it, nor on its cash, which they record once the order is delivered ([another courier's cash](other-couriers-cash.md)) |
 
 Every numbered row is a test in
 `tests/integration/shipping/test_replaced_parcel.py`, which names it. Beside it,

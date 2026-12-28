@@ -17,6 +17,7 @@ from order.accounting.return_documents import orders_owing_return_receipt
 from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.status import OrderStatus
 from order.models.attribution import OrderAttribution
+from order.payments.cash_not_received import orders_without_their_cash
 from order.payments.payment_hold import payment_review_orders
 
 
@@ -128,6 +129,25 @@ class RefundOwedFilter(DropdownFilter):
     def queryset(self, request, queryset):
         if self.value() == "yes":
             return queryset.refund_owed()
+        return queryset
+
+
+class CashNotReceivedFilter(DropdownFilter):
+    """Orders whose cash on delivery is overdue, whoever the courier is
+    (``cash_not_received.orders_without_their_cash``, the rule behind the
+    dashboard counter)."""
+
+    title = _("Cash on delivery")
+    parameter_name = "cash_on_delivery"
+
+    def lookups(self, request, model_admin):
+        return [("not_received", _("Delivered, cash not received"))]
+
+    def queryset(self, request, queryset):
+        if self.value() == "not_received":
+            return queryset.filter(
+                pk__in=orders_without_their_cash().values("pk")
+            )
         return queryset
 
 

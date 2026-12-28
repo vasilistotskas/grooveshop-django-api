@@ -35,7 +35,7 @@ from order.payments.offline_settlement import (
     CashSettlement,
     OfflineSettlementService,
 )
-from order.signals import order_paid, payment_after_cancel_recorded
+from order.signals import payment_after_cancel_recorded
 from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome, VoucherState
 from shipping.followed_parcel import order_follows
 from shipping.interfaces import CollectedCash, get_provider
@@ -284,10 +284,7 @@ def record_collected_cash(
         _note_once(
             shipment, "cash", CASH_OF_REPLACED_PARCEL, amount=cash.amount
         )
-    # Every Purchase event reuses the id stored at checkout, so sending this
-    # twice sends one event.
-    order_paid.send(sender=Order, order=order)
-    OrderLifecycleService.maybe_advance_to_completed(
+    OfflineSettlementService.follow_collection(
         order, silent_for_customer=silent_for_customer
     )
     return settled

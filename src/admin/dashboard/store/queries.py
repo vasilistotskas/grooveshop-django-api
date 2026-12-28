@@ -33,6 +33,7 @@ from order.accounting.return_documents import orders_owing_return_receipt
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.invoice import MyDataStatus
 from order.payments import payment_hold
+from order.payments.cash_not_received import orders_without_their_cash
 from order.reporting.turnover import Bucket, figures_between
 from product.enum.review import ReviewStatus
 from search.models import SearchClick, SearchQuery
@@ -425,7 +426,7 @@ def recent_orders() -> list[dict[str, Any]]:
 
 
 @dashboard_query(
-    "store:attention:v8",
+    "store:attention:v9",
     ttl=60,
     depends_on=(
         "order.Order",
@@ -470,6 +471,9 @@ def attention_counts() -> dict[str, int]:
         "overcharged_orders": model("order.Order")
         .objects.overcharged()
         .count(),
+        # Cash a courier took on delivery and the store has not got, whoever
+        # the courier is. Days pass with no write; the TTL bounds that.
+        "cash_not_received": orders_without_their_cash(now).count(),
         # A lost dispute is money gone; whether its goods came back decides
         # if the receipt is credited, and only staff know.
         "chargebacks_to_settle": model("order.Order")

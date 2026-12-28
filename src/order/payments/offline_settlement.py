@@ -1,7 +1,8 @@
 """Offline settlement: money that is settled off the platform.
 
-``OfflineSettlementService`` records a bank transfer a staff member
-confirmed and the cash a courier collected on delivery.
+``OfflineSettlementService`` records the cash a courier collected on delivery
+and the money a staff member confirmed: a bank transfer, or the cash of a
+courier company we do not talk to.
 """
 
 from __future__ import annotations
@@ -12,9 +13,11 @@ from enum import Enum
 from django.db import transaction
 from django.db.models import Exists, OuterRef, Q
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from djmoney.money import Money
 
 from order.closed_unpaid import had_closed_unpaid
+from order.couriers import parcel_number
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.exceptions import PaymentError
@@ -25,8 +28,11 @@ from order.models.payment_transaction import PaymentTransaction
 from order.payments.ledger_entries import LedgerEntries
 from order.payments.payment_ledger import (
     OFFLINE_TRANSFER_PROVIDER,
+    OTHER_COURIER_PROVIDER,
 )
+from order.signals import order_paid
 from pay_way.enum.settlement import PaySettlement
+from shipping.followed_parcel import cash_to_come
 from shipping.interfaces import CollectedCash
 
 
@@ -49,6 +55,42 @@ class CashSettlement(Enum):
 
 
 class OfflineSettlementService:
+    @staticmethod
+    def why_not_confirmed(order: Order) -> StrOrPromise | None:
+        """Why staff do not confirm the payment of *order* by hand now, or
+        ``None`` when they do.
+
+        Two kinds of money arrive with no provider or courier to report it: a
+        bank transfer, and the cash of an order paid on delivery that another
+        courier company delivered. The second only once the order is
+        delivered, and never while it follows a parcel whose own courier
+        reports the cash (``shipping.followed_parcel.cash_to_come``).
+        """
+        pay_way = order.pay_way
+        settlement = None if pay_way is None else pay_way.settlement
+        on_delivery = settlement in PaySettlement.collected_on_delivery()
+        if not on_delivery and settlement != PaySettlement.OFFLINE_TRANSFER:
+            return _(
+                "Only a bank transfer or a payment on delivery can be "
+                "confirmed by hand. Online payments are recorded by the "
+                "payment provider."
+            )
+        if order.payment_status != PaymentStatus.PENDING:
+            return _("This order is not waiting for a payment.")
+        if not on_delivery:
+            return None
+        if order.status != OrderStatus.DELIVERED:
+            return _(
+                "The payment on delivery is confirmed once the order is "
+                "delivered."
+            )
+        if cash_to_come(order).of_its_parcel:
+            return _(
+                "The courier of this order's parcel reports the cash itself. "
+                "The order is marked as paid when it does."
+            )
+        return None
+
     @classmethod
     @transaction.atomic
     def confirm_offline_payment(
@@ -57,50 +99,57 @@ class OfflineSettlementService:
         *,
         amount: Money,
         reference: str,
+        courier: str,
         confirmed_by: str,
         note: str = "",
     ) -> None:
-        """Record that the money of a bank-transfer order (``PaySettlement.
-        OFFLINE_TRANSFER``) arrived, on a staff member's word.
+        """Record, on a staff member's word, that the money of an order
+        arrived where no provider and no courier of ours reports it.
 
         An order's ``payment_status`` is never typed in (the admin form
         shows it read-only, since a form save once marked orders paid with
-        no charge behind them), so this is the one door for money that is
-        settled off the platform. It is narrow on purpose: only a
-        bank-transfer order, only while its payment is PENDING, only for
-        exactly what the order costs (a short or over payment is for the
-        staff member to resolve first), and only with a reference (the
-        bank's transaction id), which is also the ledger's idempotency key
-        so one transfer cannot pay two orders. Online providers never come
-        through here: their payments are recorded by the provider's own
-        confirmed event.
+        no charge behind them), so this is the one door for such money. It is
+        narrow on purpose: only for an order :meth:`why_not_confirmed` lets
+        through, only for exactly what the order costs (a short or over
+        payment is for the staff member to resolve first), and only with a
+        reference. Online providers never come through here: their payments
+        are recorded by the provider's own confirmed event.
 
-        Written together, under the order lock: the ledger CHARGE, the
-        payment status and the history entry saying who confirmed what
-        and when. A PENDING order then moves to PROCESSING like any paid
-        order (which fires ``order_paid``).
+        What it does depends on how the order is paid:
+
+        * A bank transfer (*courier* is empty). *reference* is the bank's id
+          and the ledger's key, so one transfer cannot pay two orders. A
+          PENDING order moves to PROCESSING like any paid order, which fires
+          ``order_paid``.
+        * Cash that *courier*, a company we do not talk to, collected on
+          delivery. *reference* is of its payout, which can cover many orders,
+          so the key is the parcel, as for our own couriers: one parcel's cash
+          pays one order. The rest is as after ACS's payout
+          (:meth:`settle_cod_payment`, :meth:`follow_collection`).
+
+        Written together, under the order's lock: the ledger row, the payment
+        status and the history entry saying who confirmed what and when. A
+        courier's own report and a voucher being issued take the same lock
+        first (``shipping.locks``), so neither comes between the question and
+        the write.
         """
 
         locked = Order.objects.select_for_update().get(pk=order.pk)
-        pay_way = locked.pay_way
-        if (
-            pay_way is None
-            or PaySettlement(pay_way.settlement)
-            != PaySettlement.OFFLINE_TRANSFER
-        ):
-            raise PaymentError(
-                _(
-                    "Only a bank-transfer order can be confirmed paid by "
-                    "hand. Online payments are recorded by the payment "
-                    "provider."
-                )
-            )
-        if locked.payment_status != PaymentStatus.PENDING:
-            raise PaymentError(_("This order is not waiting for a payment."))
-        reference = reference.strip()
+        if (why := cls.why_not_confirmed(locked)) is not None:
+            raise PaymentError(why)
+        on_delivery = locked.pay_way.is_collected_on_delivery
+        reference, courier = reference.strip(), courier.strip()
         if not reference:
             raise PaymentError(
-                _("Give the bank's transaction reference for the transfer.")
+                _("Give the reference of the courier company's payout.")
+                if on_delivery
+                else _(
+                    "Give the bank's transaction reference for the transfer."
+                )
+            )
+        if on_delivery and not courier:
+            raise PaymentError(
+                _("Give the courier company that collected the cash.")
             )
         if amount.amount != locked.amount_due.amount:
             raise PaymentError(
@@ -109,32 +158,49 @@ class OfflineSettlementService:
                 )
             )
         previous = locked.payment_status
-        _row, created = LedgerEntries.record_offline_collection(
-            locked,
-            amount=amount,
-            reference=reference,
-            description=f"Confirmed by {confirmed_by}: {note}",
-        )
-        if not created:
-            raise PaymentError(
-                _("This transfer reference is already recorded.")
+        if on_delivery:
+            provider = OTHER_COURIER_PROVIDER
+            of_the_courier = {"courier": courier}
+            cls._book_another_couriers_cash(
+                locked,
+                amount=amount,
+                description=(
+                    f"Confirmed by {confirmed_by}: "
+                    f"{courier}, payout {reference}. {note}"
+                ),
             )
-        LedgerEntries.mark_paid(
-            locked, payment_method=OFFLINE_TRANSFER_PROVIDER
-        )
+        else:
+            provider = OFFLINE_TRANSFER_PROVIDER
+            of_the_courier = {}
+            _row, created = LedgerEntries.record_offline_collection(
+                locked,
+                amount=amount,
+                reference=reference,
+                description=f"Confirmed by {confirmed_by}: {note}",
+            )
+            if not created:
+                raise PaymentError(
+                    _("This transfer reference is already recorded.")
+                )
+            LedgerEntries.mark_paid(locked, payment_method=provider)
         OrderHistory.log_payment_update(
             order=locked,
             previous_value={"payment_status": previous},
             new_value={
                 "payment_status": PaymentStatus.COMPLETED,
-                "provider": OFFLINE_TRANSFER_PROVIDER,
+                "provider": provider,
                 "reference": reference,
                 "amount": str(amount.amount),
                 "confirmed_by": confirmed_by,
                 "note": note,
+                **of_the_courier,
             },
         )
-        if locked.status == OrderStatus.PENDING:
+        if on_delivery:
+            # Silent, as after a courier's own proof: the customer paid in
+            # person and heard of the delivery then.
+            cls.follow_collection(locked, silent_for_customer=True)
+        elif locked.status == OrderStatus.PENDING:
             OrderLifecycleService.update_order_status(
                 locked, OrderStatus.PROCESSING
             )
@@ -143,14 +209,63 @@ class OfflineSettlementService:
         )
 
     @classmethod
+    def _book_another_couriers_cash(
+        cls, order: Order, *, amount: Money, description: str
+    ) -> None:
+        """Book *amount* on *order*, locked by the caller, under the number of
+        the parcel it follows. An order with none (the store's own driver
+        brought it) is its own key."""
+        cash = CollectedCash(
+            amount=amount,
+            provider=OTHER_COURIER_PROVIDER,
+            reference=parcel_number(order) or f"order-{order.pk}",
+        )
+        settled = cls.settle_cod_payment(
+            order,
+            amount=cash.amount,
+            provider=cash.provider,
+            reference=cash.reference,
+            description=description,
+        )
+        if settled is CashSettlement.ANOTHER_ORDERS:
+            raise PaymentError(
+                _(
+                    "The cash of parcel {number} is already recorded on order "
+                    "{other}. Find out which of the two orders the parcel "
+                    "belongs to, and correct the tracking number of the other."
+                ).format(
+                    number=cash.reference, other=cls.collection_owner(cash)
+                )
+            )
+
+    @staticmethod
+    def follow_collection(order: Order, *, silent_for_customer: bool) -> None:
+        """What follows cash that paid *order*, whoever says it was collected:
+        ``order_paid``, and the step to COMPLETED of one that is delivered
+        (its points and its referral reward with it)."""
+        # Every Purchase event reuses the id stored at checkout, so sending this
+        # twice sends one event.
+        order_paid.send(sender=Order, order=order)
+        OrderLifecycleService.maybe_advance_to_completed(
+            order, silent_for_customer=silent_for_customer
+        )
+
+    @classmethod
     @transaction.atomic
     def settle_cod_payment(
-        cls, order: Order, *, amount: Money, provider: str, reference: str
+        cls,
+        order: Order,
+        *,
+        amount: Money,
+        provider: str,
+        reference: str,
+        description: str = "",
     ) -> CashSettlement:
         """Mark a cash-on-delivery order paid and record the collection.
 
         What a courier's COD evidence (ACS payout row, ACS "received
-        outside" action, BoxNow ``delivered`` event) does to an order, in
+        outside" action, BoxNow ``delivered`` event), or a staff member's word
+        for another courier (*description* says whose), does to an order, in
         one place. The payment status and the ``COD_COLLECTION`` ledger row
         are one step: written together under the order lock or not at all,
         so a ledger insert that fails leaves the order PENDING and the next
@@ -185,7 +300,11 @@ class OfflineSettlementService:
         # The insert has the last word: another order can take the reference
         # after it was looked up.
         if not LedgerEntries.record_cod_collection(
-            order, amount=amount, provider=provider, reference=reference
+            order,
+            amount=amount,
+            provider=provider,
+            reference=reference,
+            description=description,
         ):
             return CashSettlement.ANOTHER_ORDERS
         if settlement is CashSettlement.PAID:

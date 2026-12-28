@@ -24,34 +24,27 @@ from order.admin.forms import (
 )
 from order.admin.order_helpers import OrderAdminHelpers
 from order.enum.payment_transaction import PaymentTransactionKind
-from order.enum.status import PaymentStatus
 from order.exceptions import PaymentError
+from order.lifecycle.next_steps import CONFIRM_PAYMENT
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.models.refund_attempt import RefundAttempt
 from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds import refund_reconciliation
-from pay_way.enum.settlement import PaySettlement
 
 
 class OrderPaymentActionsMixin(OrderAdminHelpers):
-    """The order admin's payment actions: confirming a transfer, refunds,
+    """The order admin's payment actions: confirming a payment, refunds,
     receipt differences and chargebacks, each with the permission it
     names."""
 
     @action(
-        description=_("Confirm payment received"),
+        description=CONFIRM_PAYMENT,
         icon="payments",
         permissions=["change", "confirm_payment"],
         dialog=ActionDialog(
-            title=_("Confirm the bank transfer arrived"),
-            description=_(
-                "Records the transfer on the order's payment ledger and "
-                "marks the order paid. Who confirmed it, when and how much "
-                "is kept on the order. Only for a bank-transfer order that "
-                "is still waiting for its payment."
-            ),
+            title=CONFIRM_PAYMENT,
             form_class=ConfirmPaymentForm,
         ),
     )
@@ -67,6 +60,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
                 order,
                 amount=amount,
                 reference=form.cleaned_data["reference"],
+                courier=form.cleaned_data.get("courier", ""),
                 confirmed_by=staff.email,
                 note=form.cleaned_data["note"],
             )
@@ -76,7 +70,7 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
             self.log_change(
                 request,
                 order,
-                f"Confirmed the bank transfer {form.cleaned_data['reference']}"
+                f"Confirmed the payment {form.cleaned_data['reference']}"
                 f" of {amount}",
             )
             self.message_user(
@@ -94,16 +88,18 @@ class OrderPaymentActionsMixin(OrderAdminHelpers):
         )
 
     def has_confirm_payment_permission(self, request, object_id=None):
-        """Offered only where it applies: a bank-transfer order still
-        waiting for its payment. Anything else is refused here too, so a
-        forged request for another order does nothing."""
+        """Offered only where it applies
+        (``OfflineSettlementService.why_not_confirmed``). Anything else is
+        refused here too, so a forged request for another order does
+        nothing."""
+        order = (
+            Order.objects.select_related("pay_way").filter(pk=object_id).first()
+            if object_id is not None
+            else None
+        )
         return (
-            object_id is not None
-            and Order.objects.filter(
-                pk=object_id,
-                payment_status=PaymentStatus.PENDING,
-                pay_way__settlement=PaySettlement.OFFLINE_TRANSFER,
-            ).exists()
+            order is not None
+            and OfflineSettlementService.why_not_confirmed(order) is None
         )
 
     @action(

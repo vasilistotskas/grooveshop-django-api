@@ -22,6 +22,7 @@ from order.couriers import linked_couriers
 from order.edit_rules import tracking_refusal, voucher_keeping_its_number
 from order.enum.status import OrderStatus
 from order.lifecycle.next_steps import (
+    cash_note,
     dispute_note,
     payment_note,
     payment_received,
@@ -98,6 +99,15 @@ class DeliveredForm(NextStepForm):
 
 class CompletedForm(NextStepForm):
     step = OrderStatus.COMPLETED
+
+    def get_before_template_context(
+        self, request, object_id=None
+    ) -> dict[str, Any]:
+        context = super().get_before_template_context(request, object_id)
+        return {
+            **context,
+            "warnings": [*context["warnings"], *cash_note(self.order)],
+        }
 
 
 class ShipOrderForm(NextStepForm):

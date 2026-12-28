@@ -1,0 +1,11 @@
+kind: new
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/orders
+el:
+  title: Αντικαταβολή που εισέπραξε άλλη εταιρεία courier
+  body: "Όταν στέλνετε με άλλη εταιρεία ή με δικό σας οδηγό, καταγράφετε την αντικαταβολή στην παραγγελία που παραδόθηκε με την «Επιβεβαίωση λήψης πληρωμής». Η παραγγελία ολοκληρώνεται. Ο πίνακας ελέγχου δείχνει σε μία γραμμή όσες αντικαταβολές δεν έχετε λάβει, και της ACS."
+en:
+  title: Cash on delivery collected by another courier
+  body: "When you send with another company or your own driver, record the cash on the delivered order with “Confirm payment received”. The order is then completed. The dashboard shows in one line all the cash on delivery you have not received, ACS's included."

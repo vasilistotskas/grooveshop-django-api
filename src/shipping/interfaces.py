@@ -497,6 +497,22 @@ class ShippingCarrierInterface(ABC):
         Default: ``None``, for a carrier that gives no such report."""
         return None
 
+    def collects_cash(self, shipment: Any) -> bool:
+        """Whether the parcel of *shipment* is paid on delivery, with an
+        amount to collect, so that this carrier reports the cash itself.
+
+        Default: never, for a carrier that collects no cash."""
+        return False
+
+    def cash_not_paid_out_q(self, before: datetime) -> Q | None:
+        """Orders with a parcel that this carrier delivered for cash before
+        *before* and has not paid out, as a ``Q`` on ``Order``; not the demo
+        store's invented ones.
+
+        Default: ``None``, for a carrier whose proof of the cash is the
+        delivery, or that collects none."""
+        return None
+
     def collected_cash(self, shipment: Any) -> CollectedCash:
         """The cash this carrier collected with the parcel of *shipment*, one
         of :meth:`unbooked_collections`.

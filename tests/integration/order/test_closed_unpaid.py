@@ -321,6 +321,7 @@ class TestAPaidOrderIsRefundedAsBefore:
             order,
             amount=eur("74.00"),
             reference="BANK-1",
+            courier="",
             confirmed_by="staff",
         )
 

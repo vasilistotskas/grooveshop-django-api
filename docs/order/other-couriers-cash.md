@@ -1,0 +1,68 @@
+# Order system: cash on delivery that another courier collected
+
+> Part of [Order / Payment / Shipping / Notification System](index.md), which maps every topic to its file
+> and says which file holds each § number used here.
+
+Staff can send an order with a courier company the platform does not talk to, or
+with the store's own driver, by writing the parcel's number by hand
+([§5](shipping.md)). When that parcel is paid on delivery, nobody but the store
+knows that the money came. Staff say so with **"Confirm payment received"** on
+the order's page (`OrderAdmin.confirm_offline_payment`), the action that also
+records a bank transfer ([§7.2](refunds.md)).
+
+## When it is recorded
+
+`OfflineSettlementService.why_not_confirmed` (`src/order/payments/offline_settlement.py`)
+is the one rule, for the button, its dialog and the write under the order's lock.
+
+| # | Order | Payment | Our own live parcel, paid on delivery | Number the order follows | What staff give | Answer |
+|---|---|---|---|---|---|---|
+| 1 | DELIVERED | PENDING | none | another courier's | the exact amount, the company, its payout's reference | paid and COMPLETED; a `COD_COLLECTION` row under the parcel's number |
+| 2 | DELIVERED | PENDING | none | none (the store's driver) | the same | as row 1, under `order-<pk>` |
+| 3 | DELIVERED | PENDING | none: the voucher was canceled | the canceled voucher's | the same | as row 2 |
+| 4 | DELIVERED | PENDING | yes | that parcel's, or none | any | not offered, refused: its courier reports the cash |
+| 5 | DELIVERED | PENDING | yes | another's | as row 1 | as row 1; the dialog names our parcel, which may still report |
+| 6 | DELIVERED | PENDING | on its way back, or back | another's | as row 1 | as row 1; nothing is named: it brings no cash |
+| 7 | DELIVERED | PENDING | ours, with nothing to collect | ours | as row 1 | as row 1 |
+| 8 | any other open status, COMPLETED | PENDING | none | any | any | not offered, refused |
+| 9 | DELIVERED | COMPLETED | any | any | any | not offered, refused: a courier or staff recorded it first |
+| 10 | RETURNED, CANCELED | CANCELED: closed unpaid | any | any | any | not offered, refused |
+| 11 | DELIVERED | PENDING | none | another's | less or more than the order costs | refused, nothing written |
+| 12 | DELIVERED | PENDING | none | another's | no reference, or no company | refused, nothing written |
+| 13 | DELIVERED | PENDING | none | one whose cash paid another order | any reference | refused, and names that order |
+| 14 | DELIVERED | PENDING | none | its own | the payout reference another order has | as row 1 |
+| 17 | row 5, and then our courier reports its cash | | | | | a second row, and the overcharge alert ([§7.3](payment-ledger.md)) |
+
+Every numbered row is a test in
+`tests/integration/shipping/test_cash_of_another_courier.py`, which names it.
+
+- **The key is the parcel, never the payout.** ACS's payouts work so too: a payout
+  covers many vouchers, and each collection is on the ledger under its voucher.
+  One payout reference is therefore written on every order it covers (row 14),
+  and one parcel's cash pays one order (row 13). The reference and the company
+  are in the row's description and in the order's history, with who confirmed.
+- **The provider is `other_courier`** (`OTHER_COURIER_PROVIDER`), never a
+  carrier's own code: a carrier's code stands for that carrier's proof.
+- **The rest is as after ACS's payout**: the same atomic step
+  (`settle_cod_payment`) and what follows it (`follow_collection`, which
+  `shipping.parcel_reports.record_collected_cash` calls too): `order_paid`, the
+  step to COMPLETED with its points, and nothing said to the customer. The cash
+  can be refunded like any other ([§7.2](refunds.md)).
+- **"Completed" closes the door** (row 8). It is offered beside this step, and its
+  dialog says to record the cash first.
+
+## The cash a store has not got
+
+`order.payments.cash_not_received.orders_without_their_cash` is one list for every
+courier: the dashboard's "Cash on delivery not received" counts it and the order
+list's `cash_on_delivery=not_received` filter shows it. An order is on it once,
+when `ACS_COD_REMITTANCE_ALERT_DAYS` days have passed and either
+
+- it is DELIVERED, paid on delivery, and its payment is still PENDING, or
+- a courier that pays out later says that it delivered a parcel of it for cash and
+  has not paid it out (`ShippingCarrierInterface.cash_not_paid_out_q`), whichever
+  parcel the order follows and whatever its status. That is ACS; BOX NOW's proof
+  of the cash is the delivery.
+
+The nightly email `ops.unremitted_cod` is about ACS's parcels alone: it lists the
+vouchers to ask ACS about.

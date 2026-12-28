@@ -203,7 +203,7 @@ stable discriminator already existed, `code` now repeats it:
   (`shipping.enum.ShippingRefusal`), so a
   client can drop the selection and go on, and a pickup point that cannot
   be confirmed to take the cart with `pickup_point_too_small` or
-  `pickup_point_size_unknown` (`shipping.interfaces.PickupPointUnfit`;
+  `pickup_point_size_unknown` (`shipping.exceptions.PickupPointUnfit`;
   order creation answers those two as field errors on the carrier's
   location field). A loyalty refusal there carries the loyalty program's
   code when it has one (`loyalty_redemption_too_small`), else

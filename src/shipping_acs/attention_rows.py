@@ -33,22 +33,12 @@ def attention_counts(now: datetime) -> dict[str, int]:
         "acs_voucher_holds": (
             attention.voucher_holds_holding_requests().count()
         ),
-        "unremitted_cod": attention.unremitted_cod_shipments(now=now).count(),
         "unattributed_cod_payouts": attention.unattributed_payouts().count(),
     }
 
 
 def attention_rows(counts: Mapping[str, int]) -> tuple[AttentionRow, ...]:
     rows = [
-        AttentionRow(
-            "unremitted_cod",
-            "payments",
-            "danger",
-            _("COD cash ACS has not paid out"),
-            _("Delivered, and ACS reports no payout"),
-            "shipping_acs.AcsShipment",
-            urlencode({"attention": "unremitted_cod"}),
-        ),
         AttentionRow(
             "unattributed_cod_payouts",
             "help_center",

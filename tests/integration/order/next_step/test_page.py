@@ -47,7 +47,13 @@ from tests.utils.mydata import mydata_enabled
 
 pytestmark = pytest.mark.django_db
 
-STEPS = {"start_processing", "ship_order", "record_delivered", "complete_order"}
+STEPS = {
+    "start_processing",
+    "ship_order",
+    "record_delivered",
+    "complete_order",
+    "confirm_offline_payment",
+}
 
 
 def _steps_shown(client, order):
@@ -77,7 +83,13 @@ def _steps_shown(client, order):
         ),
         (OrderStatus.PROCESSING, [("ship_order", "primary")]),
         (OrderStatus.SHIPPED, [("record_delivered", "primary")]),
-        (OrderStatus.DELIVERED, [("complete_order", "primary")]),
+        (
+            OrderStatus.DELIVERED,
+            [
+                ("confirm_offline_payment", "primary"),
+                ("complete_order", "default"),
+            ],
+        ),
         (OrderStatus.COMPLETED, []),
         (OrderStatus.CANCELED, []),
         (OrderStatus.RETURNED, []),
@@ -88,14 +100,45 @@ def test_the_page_offers_the_next_step_alone(client, status, steps):
     assert _steps_shown(client, an_order(status)) == steps
 
 
-def test_the_next_step_is_the_first_button_of_the_page(client):
-    order = an_order(OrderStatus.PENDING)
+def test_a_delivered_order_that_is_paid_is_completed_next(client):
+    order = an_order(OrderStatus.DELIVERED, PaymentStatus.COMPLETED)
 
-    first, second = page_of(client, order).context["actions_detail"][:2]
+    assert _steps_shown(client, order) == [("complete_order", "primary")]
 
-    assert [first["path"], second["path"]] == [
-        step_url(order, "start_processing"),
-        step_url(order, "ship_order"),
+
+@pytest.mark.parametrize(
+    ("status", "steps"),
+    [
+        (OrderStatus.PENDING, ["start_processing", "ship_order"]),
+        (OrderStatus.DELIVERED, ["confirm_offline_payment", "complete_order"]),
+    ],
+)
+def test_the_next_step_is_the_first_button_of_the_page(client, status, steps):
+    order = an_order(status)
+
+    buttons = page_of(client, order).context["actions_detail"][:2]
+
+    assert [each["path"] for each in buttons] == [
+        step_url(order, step) for step in steps
+    ]
+
+
+def test_completing_says_that_the_cash_is_recorded_first(client):
+    waiting = an_order(OrderStatus.DELIVERED)
+    paid = an_order(OrderStatus.DELIVERED, PaymentStatus.COMPLETED)
+
+    def warnings(order):
+        page, _data = dialog(client, order, "complete_order")
+        return [str(each) for each in page.context["warnings"]]
+
+    assert warnings(paid) == []
+    assert warnings(waiting) == [
+        CASH,
+        (
+            "If the courier has paid you, press “Confirm payment received” "
+            "instead: it completes the order too. Once the order is completed, "
+            "its cash can no longer be recorded."
+        ),
     ]
 
 

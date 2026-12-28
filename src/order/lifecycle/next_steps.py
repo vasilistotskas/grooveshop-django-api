@@ -17,9 +17,13 @@ from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.service import ALLOWED_TRANSITIONS
 from order.models.order import Order
+from order.payments.offline_settlement import OfflineSettlementService
 from order.payments.payment_ledger import PaymentLedger
 from order.tasks.shipping_email import shipping_email_settled
 from shipping.voucher_requests import REQUEST_WILL_BE_DROPPED, drops_a_request
+
+#: The button that records money no provider or courier of ours reports.
+CONFIRM_PAYMENT = _("Confirm payment received")
 
 FORWARD_STATUSES: tuple[OrderStatus, ...] = (
     OrderStatus.PROCESSING,
@@ -71,6 +75,18 @@ def staff_steps(order: Order) -> list[OrderStatus]:
     return steps
 
 
+def cash_to_confirm(order: Order) -> bool:
+    """Whether the next step of *order* is that staff record its cash on
+    delivery: it is delivered, and no courier of ours reports the cash
+    (``OfflineSettlementService.why_not_confirmed``). Recording it completes
+    the order."""
+    return (
+        order.pay_way is not None
+        and order.pay_way.is_collected_on_delivery
+        and OfflineSettlementService.why_not_confirmed(order) is None
+    )
+
+
 def payment_received(order: Order) -> bool:
     return order.payment_status == PaymentStatus.COMPLETED
 
@@ -98,6 +114,20 @@ def payment_note(order: Order) -> StrOrPromise:
     }
 
 
+def cash_note(order: Order) -> list[StrOrPromise]:
+    """What completing *order* closes, while its cash waits to be recorded."""
+    if not cash_to_confirm(order):
+        return []
+    return [
+        _(
+            "If the courier has paid you, press “%(action)s” instead: it "
+            "completes the order too. Once the order is completed, its cash "
+            "can no longer be recorded."
+        )
+        % {"action": CONFIRM_PAYMENT}
+    ]
+
+
 def dispute_note(order: Order) -> list[StrOrPromise]:
     """A dispute open on the order's payment: a warning, not a refusal. Goods
     sent meanwhile may not be paid for, and proof of sending can win it."""
@@ -119,7 +149,7 @@ def account_message(order: Order) -> list[StrOrPromise]:
     return [_("The customer gets a message about it in their store account.")]
 
 
-def _points(order: Order) -> list[StrOrPromise]:
+def points_given(order: Order) -> list[StrOrPromise]:
     """What completing an order gives (``loyalty.tasks.process_order_points``)."""
     if not order.user_id or not LoyaltyService.is_enabled():
         return []
@@ -194,5 +224,5 @@ def step_effects(
         *account_message(order),
     ]
     if target == OrderStatus.COMPLETED:
-        effects += _points(order)
+        effects += points_given(order)
     return effects

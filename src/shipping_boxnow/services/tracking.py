@@ -701,10 +701,12 @@ class BoxNowTracking:
         current_status = shipment.order.status
         if current_status in STATUSES_NO_REPORT_MOVES:
             return None
-        # The shipment's own state first: once it is final, a delayed earlier
-        # scan (``in-depot`` from before the delivery) cannot overwrite it,
-        # while a late event that explains the current state (``expired`` after
-        # the scan that followed it) is already seen by ``outcome_of`` on
+        # The shipment's own state first: a parcel that was delivered or is
+        # coming back is not changed by an older report (``in-depot`` or
+        # ``returned`` from before the delivery, ``delivered`` from before the
+        # return). One that is late, missing, lost or canceled still is, and a
+        # late event that explains the current state (``expired`` after the
+        # scan that followed it) is already seen by ``outcome_of`` on
         # ``shipment.parcel_state``.
         for state in (shipment.parcel_state, mapped_state):
             outcome = outcome_of(shipment, state)

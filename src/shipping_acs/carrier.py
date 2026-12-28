@@ -265,7 +265,6 @@ class AcsCarrier(ShippingCarrierInterface):
                 AcsShipment.objects.filter(
                     self._under_orders_number_q(),
                     order=OuterRef("pk"),
-                    voucher_no__gt="",
                 )
             )
         )

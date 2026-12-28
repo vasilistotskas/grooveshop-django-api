@@ -43,8 +43,8 @@ Every numbered row is a test in
   after its cash was recorded (row 13). A second time for one order is refused by its
   payment status (row 9). The company, the parcel's number and the payout's reference,
   which can cover many orders (row 14), are in the order's history with who confirmed;
-  from there the dialog names the other orders with cash of the same company and
-  number (`orders_with_cash_of_its_parcel`). What our own couriers report keeps
+  from there the dialog names each other order with cash under the same number, and
+  the company that collected it (`cash_under_its_number`). What our own couriers report keeps
   its rule: one parcel's cash pays one order ([§5.6](replaced-parcel.md), row 21).
 - **A second company's cash on an order a courier of ours has paid** is not booked:
   the order was paid once, and the customer paid twice. Staff give the second amount

@@ -51,3 +51,46 @@ class TestRetireOrderSoftDelete(TestCase):
         )
         previous = old.objects.create()
         self.assertEqual(new.objects.get(pk=previous.pk).pk, previous.pk)
+
+    def test_contract_drops_the_columns_and_reverses(self):
+        order = migrate_to(AFTER).get_model("order", "Order")
+        pk = order.objects.create().pk
+        connection.check_constraints()
+
+        migrate_to(("order", "0155_drop_order_soft_delete_columns"))
+        self.assertEqual(self._soft_delete_columns(), [])
+        self.assertTrue(order.objects.filter(pk=pk).exists())
+
+        migrate_to(AFTER)
+        self.assertEqual(
+            self._soft_delete_columns(),
+            [
+                ("deleted_at", "timestamp with time zone", "YES", None),
+                ("is_deleted", "boolean", "NO", "false"),
+            ],
+        )
+        with connection.cursor() as cursor:
+            indexes = connection.introspection.get_constraints(
+                cursor, "order_order"
+            )
+            index = indexes["order_order_is_deleted_7a64e927"]
+            self.assertTrue(index["index"])
+            self.assertEqual(index["columns"], ["is_deleted"])
+            cursor.execute(
+                "SELECT is_deleted, deleted_at FROM order_order WHERE id = %s",
+                [pk],
+            )
+            self.assertEqual(cursor.fetchone(), (False, None))
+
+    @staticmethod
+    def _soft_delete_columns():
+        with connection.cursor() as cursor:
+            cursor.execute(
+                "SELECT column_name, data_type, is_nullable, column_default "
+                "FROM information_schema.columns "
+                "WHERE table_schema = current_schema() "
+                "AND table_name = 'order_order' "
+                "AND column_name IN ('is_deleted', 'deleted_at') "
+                "ORDER BY column_name"
+            )
+            return cursor.fetchall()

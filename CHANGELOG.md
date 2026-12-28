@@ -3,6 +3,75 @@
 
 
 
+## v3.384.1 (2026-12-28)
+
+### Bug fixes
+
+* fix(shipping): a parcel that may still be delivered no longer returns its order (#1500)
+
+Closes #1482
+
+BOX NOW's `expired`, `missing` and `lost` returned the order at once and closed its cash on delivery payment, while the customer could still collect the parcel or BOX NOW was still looking for it. No later report takes an order out of RETURNED, so one that was then delivered and paid stayed returned.
+
+**Depends on #1492**: the repair takes its step, "The customer kept the goods". Base: `feat/customer-kept-the-goods`, to be retargeted to `main`.
+
+What is this pull request's own: `git diff` of `shipping_boxnow/services/outcomes.py`, `shipping/enum/parcel_outcome.py`, `shipping/parcel_reports.py`, `repair_early_returns.py`, the follow-up rule, the email's text.
+
+## Which reports end a parcel's way
+
+| Report | Outcome | Ends its way | Order | Customer reads |
+|---|---|---|---|---|
+| BOX NOW `delivered`; ACS `delivery_flag` 1 without `returned_flag` | `DELIVERED` | yes | DELIVERED, COMPLETED once paid | the "delivered" email |
+| BOX NOW `returned`; ACS status 7 | `RETURNED` | yes | RETURNED, an unpaid payment CANCELED | "Your parcel was not delivered, so it goes back to the store", once |
+| BOX NOW `accepted-for-return`, a depot scan after `expired`, any scan after either; ACS status 6 | `COMING_BACK` | yes | as above | the same email, once |
+| BOX NOW `expired` | `UNCOLLECTED` | **no** | as it was | nothing from the store: BOX NOW reminds them |
+| BOX NOW `missing`, `lost` | `LOOKED_FOR` | **no** | as it was | nothing |
+| any scan after `missing` or `lost` | none: found | no | goes on | as of any parcel |
+
+The couriers' own words for each are in `docs/order/replaced-parcel.md` (BOX NOW's tracking guide v1.4.6, its API Manual v7.2 and its terms: after the time at the locker the parcel stays 24 hours more, then goes to BOX NOW and back; ACS's REST manual of April 2026).
+
+- While a parcel is late, staff get a note once, the order is in the follow-up list, and BOX NOW's poll goes on asking for 60 days.
+- The customer of a returned order reads what the courier says of the parcel that the order follows: it goes back to the store, it was not collected in time, or it cannot be found. Any other returned order keeps the status's own text, and so does one that was delivered once: that return is the customer's own. It used to be "Your return has been received" for all of them.
+- A parcel first heard of when its time is over makes the order SHIPPED without the "has been sent" email.
+- `NOT_BACK` is gone: it held four different things.
+- With two parcels on one order, the follow-up list and the note are about the one the order follows (`followed_parcel_outcome_q`), the myDATA return receipt about the order's own (`ShippingService.parcel_outcome`, #1481).
+
+## The repair
+
+`manage.py repair_early_returns` finds the orders returned by such a report whose parcel was then delivered. It books the cash the courier collected, unless the ledger has it, and takes `customer_kept_the_goods`: the receipt, the turnover, the payment, the status and the stock are what that step makes them, and a closed month stays as it is.
+
+The dry run books the cash too, judges by the same code, says what the step does to each order (cash, payment, order, document, turnover, stock, points, emails) and takes the booking back. It leaves alone, and lists with the reason: an order with units that staff put back into stock and no refund names (the courier's record proves the delivery, not that the goods stayed; while the cash is not on the ledger the order's page offers nothing yet, and the line says to book it first), one that was paid before it was returned (nothing of its sale was taken back; the line names the units restocked and the money given back since, and asks for the goods or the payment of a customer who has both), one the step refuses, one that follows another parcel, and one whose cash is on another order's ledger. Nothing of these changes. The demo store's invented parcels are left out.
+
+The customer was told that the order was returned, and the repair sends nothing that says otherwise. The dry run and the order's note give the day, so that the store can write to them. The log of the emails says it: one that was skipped, failed or bounced told nobody.
+
+**Run it before `book_collected_cash`**, which would book the same cash as owed back and ask staff to refund it.
+
+## Checks
+
+- `test_late_parcel.py` and `test_repair_early_returns.py`; each guarded line was undone once (18 of the rule, 29 of the command), and a test failed each time.
+- No migration of its own; `schema.yml` is unchanged.
+
+What's new: whats-new/late-parcels-may-still-arrive.yaml
+
+The docs site's guide: vasilistotskas/grooveshop-docs#364.
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Orders with late, uncollected, or unlocated parcels can be flagged for follow-up while the parcel may still arrive.
+  * Customers receive clearer status emails explaining when a parcel is returning, was not collected, could not be located, or was not delivered.
+  * Staff can review and correct orders returned before their parcels were delivered.
+* **Bug Fixes**
+  * BOX NOW parcel states now distinguish parcels still in transit or potentially deliverable from those confirmed to be returning, improving order statuses and return-receipt timing.
+  * Tracking continues for eligible uncollected, missing, and lost parcels.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`825abdf`](https://github.com/vasilistotskas/grooveshop-django-api/commit/825abdf0c8edf3c453342fd26fc3527194107009))
+
 ## v3.384.0 (2026-12-27)
 
 ### Features

@@ -1,4 +1,17 @@
-"""Keep both columns for the release still serving during the rollout."""
+"""Keep both columns for the release still serving during the rollout.
+
+Two ``order.delete_order`` permission rows outlive this migration:
+
+- the public schema's, which the router never lets it reach (``order`` is a
+  TENANT_APPS app only, while ``auth`` is shared too), so the platform's
+  Groups page still offers it;
+- a store's, after a rollback: the previous release's ``post_migrate``
+  creates it again, and applying this migration does not happen twice.
+
+Both are harmless: nothing asks for the permission
+(``OrderAdmin.has_delete_permission`` answers no on its own, and orders refuse
+``delete()``).
+"""
 
 from django.db import migrations, models
 

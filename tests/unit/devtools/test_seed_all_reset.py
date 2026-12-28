@@ -9,11 +9,11 @@ from __future__ import annotations
 import io
 
 import pytest
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
 from django.core.management.color import no_style
+from django.db import connection
 
 from devtools.utils.seed_reset import ResetManager
-from order.exceptions import OrderDeletionError
 from order.factories.order import OrderFactory
 from order.models.order import Order
 from product.factories.product import ProductFactory
@@ -33,13 +33,30 @@ def test_a_reset_removes_soft_delete_rows_for_good():
     assert not Product._base_manager.exists()
 
 
-def test_a_seed_reset_cannot_wipe_a_stores_orders():
+@pytest.mark.parametrize(
+    "reset",
+    [
+        lambda manager: manager.reset_apps_data(["tag", "order"]),
+        lambda manager: manager.reset_all_data(),
+    ],
+    ids=["reset-apps", "reset"],
+)
+def test_a_reset_of_a_store_with_orders_of_its_own_deletes_nothing(reset):
+    tag = TagFactory()
     order = OrderFactory(num_order_items=0)
 
-    with pytest.raises(OrderDeletionError):
-        ResetManager(io.StringIO(), no_style()).reset_apps_data(["order"])
+    with pytest.raises(CommandError) as refused:
+        reset(ResetManager(io.StringIO(), no_style()))
 
-    assert Order.objects.filter(pk=order.pk).exists()
+    assert str(refused.value) == (
+        f"Store {connection.schema_name!r} is not a demo store (its is_demo "
+        "setting is off) and has orders of its own, which are tax records; "
+        "nothing was deleted. Reset a demo store instead, or, if this one "
+        "takes no real orders, turn on is_demo (Demo Store) on its page in "
+        "the platform admin and run the reset again."
+    )
+    assert list(Tag.objects.values_list("pk", flat=True)) == [tag.pk]
+    assert list(Order.objects.values_list("pk", flat=True)) == [order.pk]
 
 
 def _seed_all_tag(demo_tenant, out, *flags):

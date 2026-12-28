@@ -2,13 +2,16 @@
 
 ``--reset`` deletes the rows of every model that is not a system model,
 in foreign-key dependency order; ``--reset-apps`` deletes those of the
-named apps' models in the order the app config lists them. Only demo
-stores can reset orders."""
+named apps' models in the order the app config lists them. Either refuses,
+before deleting anything, a store with orders ``devtools.demo_orders`` may
+not remove."""
 
 from collections import defaultdict, deque
 
 from django.apps import AppConfig, apps
+from django.core.management.base import CommandError
 from django.db import (
+    connection,
     models,
     transaction,
 )
@@ -37,8 +40,22 @@ class ResetManager:
         self.stdout = stdout
         self.style = style
 
+    def _refuse_a_stores_own_orders(self) -> None:
+        """Refuse first: a reset that stops at the orders has already
+        emptied the apps before them."""
+        if demo_orders.has_orders_to_keep(Order.objects.all()):
+            raise CommandError(
+                f"Store {connection.schema_name!r} is not a demo store "
+                "(its is_demo setting is off) and has orders of its own, "
+                "which are tax records; nothing was deleted. Reset a demo "
+                "store instead, or, if this one takes no real orders, turn on "
+                "is_demo (Demo Store) on its page in the platform admin and "
+                "run the reset again."
+            )
+
     def reset_all_data(self) -> None:
         """Reset all seeded data with dependency-aware deletion order"""
+        self._refuse_a_stores_own_orders()
         self.stdout.write(
             self.style.WARNING(
                 "WARNING: This will delete ALL data. Are you sure? (yes/no): "
@@ -62,6 +79,7 @@ class ResetManager:
 
     def reset_apps_data(self, app_names: list[str]) -> None:
         """Reset data for specific apps"""
+        self._refuse_a_stores_own_orders()
         for app_name in app_names:
             try:
                 app_config = apps.get_app_config(app_name)

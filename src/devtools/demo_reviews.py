@@ -48,7 +48,12 @@ from devtools.demo_catalogue import (
     arrival_days_ago,
     stable_number,
 )
-from devtools.demo_orders import FixtureLine, FixtureOrder, create_orders
+from devtools.demo_orders import (
+    ORDER_MARKER,
+    FixtureLine,
+    FixtureOrder,
+    create_orders,
+)
 from order.models.order import Order
 from pay_way.enum.settlement import PaySettlement
 from pay_way.models import PayWay
@@ -619,7 +624,6 @@ def build_plan(
 SHIPPING = Money(Decimal("3.50"), "EUR")
 #: A reviewer's order is COMPLETED this many days after it was placed.
 COMPLETION_DAYS = ORDER_TO_REVIEW_DAYS - 1
-ORDER_MARKER = "demo_review_seed"
 
 
 def _bump(report: dict[str, int], key: str, amount: int = 1) -> None:

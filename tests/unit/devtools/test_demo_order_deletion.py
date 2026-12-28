@@ -31,7 +31,27 @@ def test_only_demo_tools_remove_orders(settings):
 
 @pytest.mark.django_db
 def test_demo_deletion_refuses_a_real_store():
-    order = OrderFactory(num_order_items=0)
+    marked = OrderFactory(
+        num_order_items=0, metadata={demo_orders.ORDER_MARKER: "a"}
+    )
+    own = OrderFactory(num_order_items=0)
+
     with pytest.raises(OrderServiceError):
-        demo_orders.delete_demo_orders(Order.objects.filter(pk=order.pk))
-    assert Order.objects.filter(pk=order.pk).exists()
+        demo_orders.delete_demo_orders(Order.objects.all())
+
+    assert set(Order.objects.values_list("pk", flat=True)) == {
+        marked.pk,
+        own.pk,
+    }
+
+
+@pytest.mark.django_db
+def test_a_real_store_loses_the_demo_tools_own_orders():
+    marked = OrderFactory(
+        num_order_items=0, metadata={demo_orders.ORDER_MARKER: "a"}
+    )
+    own = OrderFactory(num_order_items=0)
+
+    demo_orders.delete_demo_orders(Order.objects.filter(pk=marked.pk))
+
+    assert list(Order.objects.values_list("pk", flat=True)) == [own.pk]

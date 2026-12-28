@@ -50,12 +50,34 @@ from order.vat_snapshot import write_vat_lines
 
 CENT = Decimal("0.01")
 
+#: The ``Order.metadata`` key of a reviewer's order, written by
+#: ``devtools.demo_reviews``; its value is the plan's key for the order.
+ORDER_MARKER = "demo_review_seed"
+
+
+def _removable(orders: QuerySet[Order]) -> QuerySet[Order]:
+    """Those of ``orders`` the demo tools may remove: every one in a demo
+    store, in any other only the ones carrying their marker."""
+    if common.current_tenant_is_demo():
+        return orders
+    return orders.filter(metadata__has_key=ORDER_MARKER)
+
+
+def has_orders_to_keep(orders: QuerySet[Order]) -> bool:
+    """Whether ``orders`` holds one the demo tools may not remove."""
+    return orders.exclude(pk__in=_removable(orders).values("pk")).exists()
+
 
 def delete_demo_orders(orders: QuerySet[Order]) -> int:
-    """Remove fixture or visitor orders and their dependent rows."""
-    if not common.current_tenant_is_demo():
+    """Remove the demo tools' orders and their dependent rows.
+
+    All or nothing: one order that has to stay refuses the whole call.
+    """
+    if has_orders_to_keep(orders):
         raise OrderDeletionError
-    return QuerySet.delete(orders)[0]
+    # The delete names what it may take, so an order placed since the check
+    # stays.
+    return QuerySet.delete(_removable(orders))[0]
 
 
 @dataclass(frozen=True)

@@ -3,6 +3,56 @@
 
 
 
+## v3.384.2 (2026-12-28)
+
+### Bug fixes
+
+* fix(order): a receipt is canceled only after its credit, and staff can issue another in its place (#1512)
+
+Closes #1507
+Closes #1508
+
+**Who it affects.** Staff of a store that issues its receipts through the platform.
+
+- A receipt could be canceled in myDATA as "issued in error" while the credit of a refund stayed registered. The books then showed a credit for a sale that was no longer in them.
+- After a cancel, "Issue receipt (myDATA)" said "Scheduled the receipt", and none followed.
+
+## What changes
+
+**Canceling (#1507)**
+- Refused while a credit **or** a return receipt of the receipt is in force: registered, or sent and not known. One rule for both, `open_cancel.in_force_of`. The button says which to cancel first, and so does the order's history when the task meets it.
+- What AADE never had (never sent, or refused) does not block, and is withdrawn with the receipt.
+- A cancel, and the send of a credit or a return receipt, each judge and write in one transaction under the order's row. Nothing is sent to AADE while it is locked.
+- After a cancel the history says what is left: another receipt, for what the store keeps, or none, and why.
+
+**Another receipt (#1508)**
+- Only the button replaces a receipt canceled in myDATA. Shipping, a voucher, a payment and the sweeps never do. This replaces the special case for a sale that was put back.
+- The new one is dated today, net of what was paid back, and declares no movement once the parcel left.
+- Refused, with the reason: refunded in full, canceled, closed unpaid, or a credit of the canceled receipt still in force (the new receipt already leaves the refund out).
+- The button never says "Scheduled" unless a receipt is on its way. An order that has its receipt is told which one.
+- With an undecided refund, the canceled receipt is set aside, so "issued by itself once it is" is now true.
+
+**Found on the way, fixed here:** two tasks that issued one receipt at the same moment both rendered it, and one could clear the PDF that the other's email was about to send.
+
+**An act that waited (from the review).** A cancel carried the order and canceled the receipt in force when it ran, so a retry could cancel the one issued since. It now carries the receipt's id, and the dialog names the receipt and refuses when another is in force. Every other act that goes by the order was checked: the table "Which receipt an act is about" in `docs/order/fiscal-receipt-canceled.md`.
+
+**At the deploy.** A cancel queued by the release before names an order, not a receipt. The new worker refuses it (`TypeError`, stored as a failed task), and nothing is sent. If its first try had already reached AADE, the sweep asks what became of it; otherwise the receipt stands and staff press again. The other way round, a new cancel that an old worker takes is refused the same way.
+
+## The law
+
+A document may be canceled only if it was never used; a used one is credited (AADE handbook 2025, question 24). A refund does not forbid the cancel by itself. A customer who has the receipt or the credit does, and the refusal says so. The platform still does not enforce "never used". Quotes, links and what is our own reading: `docs/order/fiscal-receipt-canceled.md`.
+
+## Checks
+
+- The tests are the two tables of that page. Each of 16 guarded lines was reverted in turn, and its tests failed. A few rows pin behaviour that stays as it was.
+- On two real connections: the credit against the cancel, both ways round; two staff who press at once; two tasks that issue at once.
+- Local: the myDATA, receipt, return receipt and kept goods suites, the guard tests, `ruff`, `ty`, `lint-imports`, `makemigrations --check`. `schema.yml` is unchanged.
+- The migration changes a help text only.
+
+Guide: vasilistotskas/grooveshop-docs#366
+
+What's new: whats-new/another-receipt-after-a-canceled-one.yaml ([`e950fec`](https://github.com/vasilistotskas/grooveshop-django-api/commit/e950fece78a9fd70c57386ee21d6909a5a35fa9b))
+
 ## v3.384.1 (2026-12-28)
 
 ### Bug fixes

@@ -415,10 +415,10 @@ class ShippingService:
 
         def rule(adapter: ShippingCarrierInterface) -> Q | None:
             ended = adapter.parcel_outcome_q(outcomes)
-            another = adapter.holds_another_parcel_q()
-            if ended is None or another is None or not under_its_number:
+            if ended is None or not under_its_number:
                 return ended
-            return ended & ~another
+            under = adapter.under_orders_number_q()
+            return None if under is None else ended & under
 
         return cls._any_carrier(rule)
 

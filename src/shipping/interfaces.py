@@ -464,6 +464,12 @@ class ShippingCarrierInterface(ABC):
         Default: ``None``, for a carrier that issues no vouchers."""
         return None
 
+    def under_orders_number_q(self) -> Q | None:
+        """Orders whose shipment with this carrier travels under
+        ``Order.tracking_number`` (:meth:`parcel_numbers`), as a ``Q`` on
+        ``Order``; ``None`` for a carrier with no vouchers."""
+        return None
+
     def holds_another_parcel_q(self) -> Q | None:
         """Orders whose shipment with this carrier has a voucher or parcel
         nobody canceled, and whose number (``Order.tracking_number``) is none

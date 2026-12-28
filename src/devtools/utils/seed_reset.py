@@ -1,10 +1,9 @@
 """``seed_all --reset`` and ``--reset-apps``: delete rows for good.
 
-``--reset`` deletes the rows of every model that is not a system model,
-in foreign-key dependency order; ``--reset-apps`` deletes those of the
-named apps' models in the order the app config lists them. Either refuses,
-before deleting anything, a store with orders ``devtools.demo_orders`` may
-not remove."""
+Only apps installed exclusively in store schemas can be reset. A full
+reset follows foreign-key dependencies. A named reset checks the whole
+list before deleting in app order. Both refuse the public schema and
+stores with orders ``devtools.demo_orders`` may not remove."""
 
 from collections import defaultdict, deque
 
@@ -16,9 +15,11 @@ from django.db import (
     transaction,
 )
 from django.db.models import Model
+from django_tenants import utils as tenant_utils
 
 from devtools import demo_orders
 from order.models.order import Order
+from tenant.app_labels import tenant_only_app_labels
 
 
 def _reset_rows(model: type[Model]) -> int:
@@ -39,6 +40,18 @@ class ResetManager:
     def __init__(self, stdout, style):
         self.stdout = stdout
         self.style = style
+        self.store_apps = set(tenant_only_app_labels())
+
+    def validate_scope(self, app_names: list[str]) -> None:
+        if db.connection.schema_name == tenant_utils.get_public_schema_name():
+            raise CommandError(
+                "Cannot reset the public schema. Pass --schema with a store name."
+            )
+        for name in app_names:
+            if name not in self.store_apps:
+                raise CommandError(
+                    f"Cannot reset app {name!r}: it is not a store-only app."
+                )
 
     def _refuse_a_stores_own_orders(self) -> None:
         """Refuse first: a reset that stops at the orders has already
@@ -54,11 +67,12 @@ class ResetManager:
             )
 
     def reset_all_data(self) -> None:
-        """Reset all seeded data with dependency-aware deletion order"""
+        """Reset store-only models in dependency order."""
+        self.validate_scope([])
         self._refuse_a_stores_own_orders()
         self.stdout.write(
             self.style.WARNING(
-                "WARNING: This will delete ALL data. Are you sure? (yes/no): "
+                "Delete data from all store-only apps? (yes/no): "
             )
         )
 
@@ -67,27 +81,19 @@ class ResetManager:
             return
 
         with transaction.atomic():
-            models_to_reset = self._get_deletion_order()
-
-            for model in models_to_reset:
-                if self._should_reset_model(model):
-                    count = _reset_rows(model)
-                    if count:
-                        self.stdout.write(
-                            f"  Deleted {count} {model.__name__} records"
-                        )
+            for model in self._get_deletion_order():
+                count = _reset_rows(model)
+                if count:
+                    self.stdout.write(
+                        f"  Deleted {count} {model.__name__} records"
+                    )
 
     def reset_apps_data(self, app_names: list[str]) -> None:
         """Reset data for specific apps"""
+        self.validate_scope(app_names)
         self._refuse_a_stores_own_orders()
         for app_name in app_names:
-            try:
-                app_config = apps.get_app_config(app_name)
-                self._reset_app_models(app_config)
-            except LookupError:
-                self.stdout.write(
-                    self.style.ERROR(f"App '{app_name}' not found")
-                )
+            self._reset_app_models(apps.get_app_config(app_name))
 
     def _reset_app_models(self, app_config: AppConfig) -> None:
         """Reset all models in an app"""
@@ -135,22 +141,8 @@ class ResetManager:
         return list(reversed(deletion_order))
 
     def _should_reset_model(self, model: type[Model]) -> bool:
-        """Determine if a model should be reset"""
-        system_apps = {
-            "admin",
-            "auth",
-            "sessions",
-            "sites",
-            "contenttypes",
-            "authtoken",
-            "account",
-            "socialaccount",
-            "mfa",
-            "usersessions",
-            "extra_settings",
-            "knox",
-        }
-        return not (
-            model._meta.app_label in system_apps
-            or model.__name__.endswith("Translation")
+        # The parent's deletion cascades to its translations.
+        return (
+            model._meta.app_label in self.store_apps
+            and not model.__name__.endswith("Translation")
         )

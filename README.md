@@ -89,6 +89,15 @@ uv run python manage.py tenant_create --name "Local store" --slug local \
 uv run python manage.py seed_all --schema local   # optional sample data
 ```
 
+To clear sample data first, use `seed_all --schema local --reset` or name
+apps with `--reset-apps tag,product`. A reset deletes rows permanently,
+including rows you added yourself. It only targets apps installed exclusively
+in store schemas. Shared apps and apps with a public copy (including `user`)
+stay out of the reset. The command refuses the public schema, a list that
+includes a shared app, or a store with [orders the demo tools must
+keep](docs/order/creation-records.md) before deleting anything. Use `--apps`
+to select which factories run after the reset.
+
 Run the API (HTTP and WebSocket on port 8000), and the Celery worker and beat
 when you need background jobs:
 

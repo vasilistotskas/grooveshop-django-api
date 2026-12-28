@@ -155,13 +155,13 @@ class Command(BaseCommand):
         parser.add_argument(
             "--reset",
             action="store_true",
-            help="Clear existing data before seeding",
+            help="Clear data from store-only apps before seeding",
         )
 
         parser.add_argument(
             "--reset-apps",
             type=str,
-            help="Reset specific apps before seeding (comma-separated)",
+            help="Reset store-only apps by label (comma-separated)",
         )
 
         parser.add_argument(
@@ -276,6 +276,10 @@ class Command(BaseCommand):
 
     def _validate_options(self, options: SeedingOptions) -> None:
         """Validate command options"""
+        if options.reset or options.reset_apps:
+            names = options.reset_apps.split(",") if options.reset_apps else []
+            ResetManager(self.stdout, self.style).validate_scope(names)
+
         if options.apps and options.exclude_apps:
             apps_list = set(options.apps.split(","))
             exclude_list = set(options.exclude_apps.split(","))
@@ -314,7 +318,7 @@ class Command(BaseCommand):
     def _handle_reset(self, options: SeedingOptions) -> None:
         """Handle data reset; a dry run only says what it would reset"""
         if options.dry_run:
-            what = "all seeded data"
+            what = "data from all store-only apps"
             if not options.reset:
                 assert options.reset_apps is not None
                 what = f"data for apps: {options.reset_apps.split(',')}"
@@ -325,7 +329,9 @@ class Command(BaseCommand):
 
         if options.reset:
             self.stdout.write(
-                self.style.WARNING("WARNING: Resetting all seeded data...")
+                self.style.WARNING(
+                    "WARNING: Resetting data from all store-only apps..."
+                )
             )
             ResetManager(self.stdout, self.style).reset_all_data()
 

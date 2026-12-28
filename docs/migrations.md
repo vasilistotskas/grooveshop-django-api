@@ -237,7 +237,10 @@ ships in two releases:
    `RemoveField` cannot do that step: the field left the state in N.
 
 `page_config` 0025/0026 is the worked precedent (0026 predates
-`contract_of`).
+`contract_of`). For a drop with no data to move, see `order` 0154/0155.
+0154 gives `is_deleted` a database default of false and removes it and
+the nullable `deleted_at` from Django's state. 0155 drops both columns.
+Reversing 0155 restores the columns and the index on `is_deleted`.
 
 **A constraint is a contract too.** Release N writes only rows that obey it;
 release N+1 repairs the rows the pods before N wrote during N's rollout, in a

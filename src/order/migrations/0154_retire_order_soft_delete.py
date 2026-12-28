@@ -1,5 +1,8 @@
 """Keep both columns for the release still serving during the rollout.
 
+Migration 0155 drops the columns and the index on is_deleted once this
+release serves.
+
 Two ``order.delete_order`` permission rows outlive this migration:
 
 - the public schema's, which the router never lets it reach (``order`` is a

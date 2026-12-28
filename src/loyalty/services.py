@@ -71,12 +71,13 @@ class PointsRates:
         )
 
 
-def sale_undone(order: Order) -> bool:
-    """Whether *order* was canceled, refunded in full or charged back.
+def reversal_due(order: Order) -> bool:
+    """Whether *order* was canceled, refunded or charged back.
 
     Refunded means either the order status (``RETURNED`` → ``REFUNDED``
     moves only that column) or the payment status. A lost card dispute
-    moves neither: only the ledger holds it, and any part of it counts.
+    moves neither: only the ledger holds it, and any part of it counts, as
+    a part refund does.
 
     Each queues ``reverse_order_points`` once all the money is back, so
     points granted after that ran would never be taken back. Read fresh, under
@@ -86,22 +87,15 @@ def sale_undone(order: Order) -> bool:
         Order.objects.filter(pk=order.pk)
         .filter(
             models.Q(status__in=(OrderStatus.CANCELED, OrderStatus.REFUNDED))
-            | models.Q(payment_status=PaymentStatus.REFUNDED)
+            | models.Q(
+                payment_status__in=(
+                    PaymentStatus.REFUNDED,
+                    PaymentStatus.PARTIALLY_REFUNDED,
+                )
+            )
         )
         .exists()
         or PaymentLedger.charged_back(order) > 0
-    )
-
-
-def reversal_due(order: Order) -> bool:
-    """Whether *order* gives its buyer no points now: its sale is undone
-    (:func:`sale_undone`), or part of it went back before it earned any. What
-    goes back in part afterwards takes none."""
-    return (
-        sale_undone(order)
-        or Order.objects.filter(
-            pk=order.pk, payment_status=PaymentStatus.PARTIALLY_REFUNDED
-        ).exists()
     )
 
 

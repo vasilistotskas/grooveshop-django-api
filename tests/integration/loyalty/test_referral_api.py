@@ -16,7 +16,9 @@ from loyalty import referrals
 from loyalty.enum import ReferralRefusal, TransactionType
 from loyalty.models import PointsTransaction, Referral, ReferralCode
 from loyalty.tasks import process_order_points, reverse_order_points
+from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import PaymentStatus
+from order.factories import PaymentTransactionFactory
 from order.models.order import Order
 from tests.utils.referrals import (
     FRIEND_POINTS,
@@ -219,11 +221,14 @@ class TestAdmin:
             "",
         )
 
-        process_order_points(
-            order_of(
-                friend, number="12", payment_status=PaymentStatus.REFUNDED
-            ).id
+        order = order_of(friend, number="12")
+        PaymentTransactionFactory(
+            order=order,
+            kind=PaymentTransactionKind.CHARGEBACK,
+            charge=PaymentTransactionFactory(order=order),
+            provider_reference="dp_lost",
         )
+        process_order_points(order.id)
 
         referral = Referral.objects.get()
         assert referral.reward.refusal == ReferralRefusal.ORDER_REFUNDED

@@ -23,6 +23,7 @@ from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from shipping.enum import MAY_STILL_ARRIVE, ParcelOutcome
 from shipping.parcel_reports import (
+    CASH_AFTER_CLOSE,
     MAY_STILL_ARRIVE_NOTES,
     ORDER_STATUS_OF_OUTCOME,
 )
@@ -30,6 +31,7 @@ from shipping.services import ShippingService
 from shipping_boxnow.models import BoxNowShipment
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.integration.shipping.support import (
+    AMOUNT,
     COMPLETED,
     DELIVERED,
     PAID,
@@ -39,6 +41,7 @@ from tests.integration.shipping.support import (
     SHIPPED,
     UNPAID,
     Parcel,
+    cash_collections,
     note_texts,
     notes_of,
     standing_of,
@@ -191,6 +194,62 @@ class TestWhichReportsEndIt:
 
         assert parcel.row.parcel_state == "in_depot"
         assert standing_of(parcel) == (RETURNED, UNPAID)
+
+    def test_a_delayed_scan_does_not_beat_a_delivery(self, parcel_of):
+        """Staff changed the order's parcel away and back, and a depot scan
+        from before the delivery arrives before catch-up runs: the order is
+        delivered, not returned."""
+        parcel = parcel_of("boxnow", SHIPPED)
+        # While the order follows B, parcel A expires and is later delivered.
+        parcel.clock = count(0, 60)
+        parcel.reports("expired")
+        parcel.clock = count(120, 60)
+        parcel.reports("delivered")
+        assert parcel.row.parcel_state == "delivered"
+        assert standing_of(parcel) == (SHIPPED, PAID)
+
+        # Staff point the order back to A before catch-up runs.
+        Order.objects.filter(pk=parcel.order.pk).update(
+            tracking_number=parcel.number, shipping_carrier="boxnow"
+        )
+
+        # A delayed depot scan from between expired and delivered arrives.
+        parcel.clock = count(60, 60)
+        parcel.reports("in-depot")
+
+        assert parcel.row.parcel_state == "delivered"
+        assert standing_of(parcel) == (COMPLETED, PAID)
+
+    @pytest.mark.parametrize(
+        ("what", "outcome"),
+        [("back", ParcelOutcome.RETURNED), ("coming_back", COMING_BACK)],
+    )
+    def test_a_delayed_delivery_does_not_beat_the_way_back(
+        self, parcel_of, what, outcome
+    ):
+        """The customer sent parcel A back, and its delivery is heard of only
+        once the order follows A again: the order is returned, and the cash
+        the locker took is owed back."""
+        parcel = parcel_of("boxnow", SHIPPED)
+        parcel.clock = count(120, 60)
+        parcel.reports(what)
+        assert standing_of(parcel) == (SHIPPED, PENDING)
+
+        # Staff point the order back to A before catch-up runs.
+        Order.objects.filter(pk=parcel.order.pk).update(
+            tracking_number=parcel.number, shipping_carrier="boxnow"
+        )
+
+        # The delivery, from before the parcel turned around.
+        parcel.clock = count(60, 60)
+        parcel.reports("delivered")
+
+        assert ShippingService.shipment_outcome(parcel.row) is outcome
+        assert standing_of(parcel) == (RETURNED, UNPAID)
+        assert cash_collections(parcel) == [(parcel.number, AMOUNT)]
+        assert (
+            notes_of(parcel).count(note_texts(parcel, CASH_AFTER_CLOSE)[0]) == 1
+        )
 
     def test_no_outcome_is_in_both_lists(self):
         assert not MAY_STILL_ARRIVE & set(ORDER_STATUS_OF_OUTCOME)

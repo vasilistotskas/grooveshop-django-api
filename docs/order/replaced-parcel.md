@@ -64,7 +64,10 @@ order as returned too:
 | delivered, also once before (the customer sends it back by the same parcel), or none that a courier of ours reports on | the status's own text: the return was received |
 
 A report that comes late counts for what it explains: `expired` that arrives
-after the depot scan that followed it returns the order.
+after the depot scan that followed it returns the order. A parcel that was
+delivered or is coming back is not changed by an older report; one that is late,
+missing, lost or canceled still is. The cash of a late `delivered` is booked all
+the same (row 12).
 
 **Orders returned too early.** The releases before #1482 returned an order at
 `expired`, `missing` and `lost`. `manage.py repair_early_returns` finds those

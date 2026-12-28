@@ -68,8 +68,6 @@ class ConfirmPaymentForm(BaseDialogForm):
             Order.objects.select_related("pay_way"), pk=object_id
         )
         self.on_delivery = next_steps.cash_to_confirm(self.order)
-        #: The company of the parcel the order follows, as the field offers it.
-        self.company = ""
         self.fields["amount"].initial = self.order.amount_due.amount
         if self.on_delivery:
             self._ask_about_the_payout()
@@ -79,8 +77,9 @@ class ConfirmPaymentForm(BaseDialogForm):
     def _ask_about_the_payout(self) -> None:
         if parcel_number(self.order):
             recorded = self.order.shipping_carrier
-            self.company = str(dict(linked_couriers()).get(recorded, recorded))
-            self.fields["courier"].initial = self.company
+            self.fields["courier"].initial = dict(linked_couriers()).get(
+                recorded, recorded
+            )
         reference = self.fields["reference"]
         reference.label = _("Payout reference")
         reference.help_text = _(
@@ -116,28 +115,26 @@ class ConfirmPaymentForm(BaseDialogForm):
                 }
                 for live in cash_to_come(self.order).of_replaced_parcels
             ]
-            + self._cash_of_the_same_parcel(),
+            + self._cash_under_the_same_number(),
             "effects": self._effects_of_the_cash(),
         }
 
-    def _cash_of_the_same_parcel(self) -> list[StrOrPromise]:
-        others = OfflineSettlementService.orders_with_cash_of_its_parcel(
-            self.order, courier=self.company
-        )
-        if not others:
-            return []
+    def _cash_under_the_same_number(self) -> list[StrOrPromise]:
         return [
             _(
-                "Cash of %(courier)s's parcel %(number)s is already recorded "
-                "on order %(others)s. If the orders went in one parcel, go on. "
-                "If not, one of the tracking numbers is wrong: check that this "
-                "order's cash came too."
+                "Cash for parcel %(number)s of %(courier)s is already recorded "
+                "on order %(other)s. If that was another parcel, or both "
+                "orders went in one, go on. If not, one of the tracking "
+                "numbers is wrong: check that this order's cash came too."
             )
             % {
-                "courier": self.company,
                 "number": self.order.tracking_number,
-                "others": ", ".join(str(pk) for pk in others),
+                "courier": courier,
+                "other": other,
             }
+            for other, courier in OfflineSettlementService.cash_under_its_number(
+                self.order
+            )
         ]
 
     def _effects_of_the_cash(self) -> list[StrOrPromise]:

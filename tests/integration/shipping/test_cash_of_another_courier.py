@@ -476,15 +476,15 @@ class TestAnotherOrdersCashUnderTheSameNumber:
         ]
 
     @staticmethod
-    def _named(*others: Order) -> list[str]:
-        numbers = ", ".join(str(each.pk) for each in others)
+    def _named(*others: tuple[Order, str]) -> list[str]:
         return [
             (
-                "Cash of ELTA's parcel EL-B is already recorded on order "
-                f"{numbers}. If the orders went in one parcel, go on. If not, "
-                "one of the tracking numbers is wrong: check that this order's "
-                "cash came too."
+                f"Cash for parcel EL-B of {company} is already recorded on "
+                f"order {each.pk}. If that was another parcel, or both orders "
+                "went in one, go on. If not, one of the tracking numbers is "
+                "wrong: check that this order's cash came too."
             )
+            for each, company in others
         ]
 
     @pytest.mark.parametrize("payout", ["PAYOUT-7", "PAYOUT-8"])
@@ -493,10 +493,13 @@ class TestAnotherOrdersCashUnderTheSameNumber:
         assert self._warnings(staff_client, first) == []
         _confirm(first)
 
-        assert self._warnings(staff_client, second) == self._named(first)
-        # Another spelling of the company is the same company.
+        assert self._warnings(staff_client, second) == self._named(
+            (first, "ELTA")
+        )
         _confirm(second, reference=payout, courier="Elta")
-        assert self._warnings(staff_client, third) == self._named(first, second)
+        assert self._warnings(staff_client, third) == self._named(
+            (first, "ELTA"), (second, "Elta")
+        )
 
         for order in (first, second):
             assert _standing(order) == (COMPLETED, PAID)
@@ -506,7 +509,10 @@ class TestAnotherOrdersCashUnderTheSameNumber:
         first, second = _order(), _order(follows=(B[0], "Speedex"))
         _confirm(first)
 
-        assert self._warnings(staff_client, second) == []
+        # Whatever company staff write in the field, they have read of it.
+        assert self._warnings(staff_client, second) == self._named(
+            (first, "ELTA")
+        )
         _confirm(second, courier="Speedex")
 
         assert _standing(second) == (COMPLETED, PAID)
@@ -519,7 +525,9 @@ class TestAnotherOrdersCashUnderTheSameNumber:
         _confirm(wrong)
         Order.objects.filter(pk=wrong.pk).update(tracking_number="EL-A")
 
-        assert self._warnings(staff_client, right) == self._named(wrong)
+        assert self._warnings(staff_client, right) == self._named(
+            (wrong, "ELTA")
+        )
         _confirm(right)
 
         assert _rows(wrong) == [_collected(wrong)]

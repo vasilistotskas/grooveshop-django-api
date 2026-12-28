@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/receipts
+el:
+  title: "Νέα απόδειξη στη θέση ακυρωμένης"
+  body: "Ακυρώσατε απόδειξη στο myDATA; Η «Έκδοση απόδειξης (myDATA)» εκδίδει τώρα άλλη, χωρίς όσα επιστρέψατε. Όσο ισχύει πιστωτικό παραστατικό της, η ακύρωση της απόδειξης δεν γίνεται και βλέπετε ποιο ακυρώνεται πρώτα. Αν δεν γίνεται έκδοση, βλέπετε γιατί."
+en:
+  title: "A new receipt in place of a canceled one"
+  body: "Did you cancel a receipt in myDATA? “Issue receipt (myDATA)” now issues another, without what you paid back. While a credit document of the receipt is in force, the receipt is not canceled and you see which one to cancel first. If none can be issued, you see why."

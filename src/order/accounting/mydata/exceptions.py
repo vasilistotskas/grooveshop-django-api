@@ -13,10 +13,15 @@ MyDataAuthError                no (rotate creds)
 MyDataValidationError          no (fix master data)
 MyDataDuplicateError           no (recover via query)
 MyDataSendInFlight             no (the sweep, once it ended)
+MyDataReceiptCanceling         no (the end of that cancel)
+MyDataDocumentInForce          no (cancel that one first)
 =============================  =========================
 """
 
 from __future__ import annotations
+
+from collections.abc import Sequence
+from typing import Any
 
 
 class MyDataError(Exception):
@@ -55,6 +60,23 @@ class MyDataSendInFlight(MyDataError):
     over it. Not retried by the task: retries would end inside the
     deadline. ``order.tasks.retry_receipts_with_mydata`` takes the document
     up once the deadline passed and no answer came."""
+
+
+class MyDataReceiptCanceling(MyDataError):
+    """The receipt that the document names is canceled, or a cancel of it is
+    open, so the document is not sent. Not retried by the task: what waited goes
+    on when that cancel ends (``order.tasks.credit_receipts.go_on_with``)."""
+
+
+class MyDataDocumentInForce(MyDataError):
+    """A receipt is not canceled while AADE holds, or may hold, *documents*
+    that name it (``order.accounting.open_cancel.in_force_of``)."""
+
+    def __init__(self, documents: Sequence[Any]):
+        self.documents = documents
+        super().__init__(
+            "In force: " + ", ".join(each.document_number for each in documents)
+        )
 
 
 class MyDataAuthError(MyDataError):

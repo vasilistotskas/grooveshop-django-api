@@ -50,6 +50,7 @@ from order.accounting.mydata.exceptions import (
     MyDataAuthError,
     MyDataDuplicateError,
     MyDataNotListedError,
+    MyDataReceiptCanceling,
     MyDataSendInFlight,
     MyDataTransportError,
     MyDataValidationError,
@@ -229,6 +230,11 @@ def submit_document(invoice: Any) -> ResponseRow | None:
             break
         if claim is SendClaim.IN_FLIGHT:
             raise in_flight_error(invoice)
+        if claim is SendClaim.RECEIPT_CANCELING:
+            raise MyDataReceiptCanceling(
+                f"The receipt that {invoice.document_number} names is "
+                "canceled in myDATA, or a cancel of it is open."
+            )
         if claim is SendClaim.ADVANCED:
             # Another sender began a send since this one read the row: its
             # lookup said nothing of that send, so the row is read again
@@ -348,6 +354,9 @@ def cancel_document(invoice: Any) -> ResponseRow | None:
     it: a timeout, a gateway fault, a process that stopped, and error 251,
     which says that an earlier cancel was made. :func:`decide_cancel` finds
     out. The caller holds the document's claim (``cancel_claim``).
+
+    A receipt is not canceled while a credit or a return receipt of it is in
+    force (``MyDataDocumentInForce``, :func:`persist_cancel_intent`).
     """
     if not invoice.mydata_mark:
         raise MyDataValidationError(

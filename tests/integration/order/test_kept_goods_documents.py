@@ -55,7 +55,6 @@ from order.models.retail_credit import CreditReason
 from order.payments.offline_settlement import OfflineSettlementService
 from order.tasks.mydata import (
     cancel_mydata_credit,
-    cancel_mydata_invoice,
     cancel_registered_document,
     decide_unanswered_cancel,
     retry_receipts_with_mydata,
@@ -87,7 +86,7 @@ from tests.integration.order.test_receipt_with_movement_cancel import (
 )
 from tests.integration.shipping.test_replaced_parcel import Parcel
 from tests.utils.mydata import FakeAade, mydata_enabled
-from tests.utils.mydata_lifecycle import eur
+from tests.utils.mydata_lifecycle import cancel_receipt_of, eur
 from user.factories.account import UserAccountFactory
 
 pytestmark = [
@@ -806,7 +805,7 @@ class TestAStoreThatIssuesByHand:
         assert _receipts(order)[1:] == [(TOTAL, True, CONFIRMED)]
         assert found() == (0, False)
         # Issued in error and canceled in myDATA: it owes one again.
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
         assert found() == (1, True)
 
     def test_one_canceled_since_gives_its_place_to_the_next(
@@ -821,7 +820,7 @@ class TestAStoreThatIssuesByHand:
         customer_kept_the_goods(order)
         first = (TOTAL, False, CONFIRMED)
         assert pressed() == [first, (TOTAL, True, CONFIRMED)]
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
         canceled = _now(order).invoice
         mailoutbox.clear()
 

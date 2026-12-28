@@ -1,25 +1,32 @@
 """The order's retail receipt: issuing it, and emailing its PDF."""
 
 import logging
+from typing import Any
 
 from celery.exceptions import Retry
 from django.db import transaction
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
+from core.utils.i18n import store_language
 from emails import send as email_send
 from emails.transport import Attachment
+from order.accounting import open_cancel
 from order.accounting.invoicing import generate_invoice
 from order.accounting.mydata import config as mydata_config
 from order.accounting.receipt_rules import (
     ReceiptDeferred,
     ReceiptNotIssuable,
-    canceled_since_put_back,
+    canceled_receipt,
+    receipt_blockers,
     receipt_refusal,
+    replacement_refusal,
 )
 from order.communications.email_claim import EmailClaim, OrderMark
-from order.models import Order
+from order.models import Order, OrderHistory
+from order.models.invoice import Invoice
 from order.tasks import mydata as mydata_tasks
 from tenant import celery as tenant_celery
 
@@ -73,11 +80,10 @@ def generate_order_invoice(self, order_id: int) -> bool:
     placed on the receipt yet (a claim still PENDING holds the room,
     ``ReceiptDeferred``) is flagged ``receipt_deferred``; the periodic
     ``allocate_credit_sources`` asks for the receipt again once they are.
-    The receipt of a sale that was put back gives its place to a new one when
-    it was canceled in myDATA since (:func:`_make_room`).
+    A receipt that staff canceled in myDATA is not replaced by this: only
+    staff ask for another (:func:`issue_receipt_for_staff`).
     """
 
-    _make_room(order_id)
     try:
         order = Order.objects.select_related(
             "country", "region", "pay_way"
@@ -142,20 +148,66 @@ def generate_order_invoice(self, order_id: int) -> bool:
 INVOICE_EMAIL_SENT_FLAG = "invoice_email_sent"
 
 
-@transaction.atomic
-def _make_room(order_id: int) -> None:
-    """Set the receipt aside that was canceled in myDATA after the sale of the
-    order was put back, where the platform issues it another: the row stays,
-    and the new receipt is emailed as well."""
-    order = Order.objects.select_for_update().filter(pk=order_id).first()
-    if order is None:
-        return
-    canceled = canceled_since_put_back(order)
-    if canceled is None or receipt_refusal(order) is not None:
-        return
+def issue_receipt_for_staff(order: Order, *, user: Any = None) -> str | None:
+    """Staff (*user*) press "Issue receipt" on *order*: its receipt is issued,
+    or sent again when myDATA has not registered it. One that was canceled in
+    myDATA is set aside, and another takes its place; nothing but this does
+    that. Returns why no receipt is on its way now, for staff to read, or
+    ``None`` when one is.
+
+    Judged and written in one step under the order's lock: of two who press at
+    once, the second finds the first one's work, and a refund is either taken
+    off the new receipt or finds it issued."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().get(pk=order.pk)
+        receipt = Invoice.objects.of(order)
+        canceled = canceled_receipt(order)
+        if canceled is None and receipt is not None and receipt.mydata_mark:
+            return open_cancel.why_wait(receipt) or _(
+                "Order #%(order_id)s has receipt %(receipt)s already, "
+                "registered in myDATA."
+            ) % {"order_id": order.pk, "receipt": receipt.invoice_number}
+        why = (
+            receipt_refusal(order, receipt)
+            if canceled is None
+            else replacement_refusal(order, canceled)
+        )
+        if why is not None:
+            return why
+        if canceled is None and receipt is not None:
+            tenant_celery.dispatch_on_commit(generate_order_invoice, [order.pk])
+            return None
+        blockers = receipt_blockers(order)
+        # Deciding the refunds left undecided may show the order refunded in
+        # full: asked again, as generate_invoice does after it allocates.
+        if not blockers and (why := receipt_refusal(order)) is not None:
+            return why
+        if canceled is not None:
+            _set_aside(order, canceled, user)
+        if blockers:
+            set_receipt_deferred(order.pk, True)
+            return _(
+                "The receipt of order #%(order_id)s is deferred: it "
+                "waits for %(blockers)s to be settled, and is "
+                "issued by itself once it is."
+            ) % {"order_id": order.pk, "blockers": blockers}
+        tenant_celery.dispatch_on_commit(generate_order_invoice, [order.pk])
+    return None
+
+
+def _set_aside(order: Order, canceled: Invoice, user: Any) -> None:
+    """Another receipt takes the place of the *canceled* one, whose row stays.
+    The new one is emailed as well. *order* is locked by the caller."""
     canceled.superseded_at = timezone.now()
     canceled.save(update_fields=["superseded_at", "updated_at"])
-    OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order_id).start_over(order)
+    order.refresh_from_db(fields=["metadata"])
+    OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order.pk).start_over(order)
+    with translation.override(store_language()):
+        note = _(
+            "Receipt %(receipt)s was canceled in myDATA, and staff asked "
+            "for another in its place."
+        ) % {"receipt": canceled.invoice_number}
+    OrderHistory.log_note(order=order, note=note, user=user)
 
 
 def send_document_email(

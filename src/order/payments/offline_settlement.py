@@ -243,14 +243,13 @@ class OfflineSettlementService:
         )
 
     @staticmethod
-    def orders_with_cash_of_its_parcel(
-        order: Order, *, courier: str
-    ) -> list[int]:
-        """The other orders for which staff recorded cash that *courier*
-        collected under the number *order* follows: it may be their parcel too,
-        or one of the numbers is wrong. For staff to read, never a refusal."""
+    def cash_under_its_number(order: Order) -> list[tuple[int, str]]:
+        """The other orders for which staff recorded cash under the number
+        *order* follows, each with the company that collected it: it may be
+        their parcel too, another company's, or one of the numbers is wrong.
+        For staff to read, never a refusal."""
         parcel = parcel_number(order)
-        if not (parcel and courier):
+        if not parcel:
             return []
         return list(
             OrderHistory.objects.payment_changes()
@@ -261,11 +260,10 @@ class OfflineSettlementService:
                 ).values("order"),
                 new_value__provider=OTHER_COURIER_PROVIDER,
                 new_value__parcel=parcel,
-                new_value__courier__iexact=courier,
             )
             .exclude(order=order)
             .order_by("order")
-            .values_list("order", flat=True)
+            .values_list("order", "new_value__courier")
         )
 
     @staticmethod

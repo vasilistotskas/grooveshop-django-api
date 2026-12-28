@@ -7,10 +7,10 @@ Above the order list, while it shows the cash on delivery that has not come
 
 {% if request.GET.cash_on_delivery == "not_received" %}
     {% component "unfold/components/card.html" with class="mb-4" %}
-        {% component "unfold/components/text.html" %}{% blocktrans trimmed %}
+        {% component "unfold/components/text.html" with class="mb-2" %}{% blocktrans trimmed %}
             ACS: ask for the payout. If the money came another way, record it on the order's ACS shipment.
         {% endblocktrans %}{% endcomponent %}
-        {% component "unfold/components/text.html" %}{% blocktrans trimmed %}
+        {% component "unfold/components/text.html" with class="mb-2" %}{% blocktrans trimmed %}
             BOX NOW: it has not reported the parcel as delivered, and the payment is recorded when it does. Look the parcel up at BOX NOW. If it was delivered there, send its number to support.
         {% endblocktrans %}{% endcomponent %}
         {% component "unfold/components/text.html" %}{% blocktrans trimmed %}

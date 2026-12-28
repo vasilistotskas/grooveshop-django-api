@@ -30,7 +30,7 @@ is the one rule, for the button, its dialog and the write under the order's lock
 | 10 | RETURNED, CANCELED | CANCELED: closed unpaid | any | any | any | not offered, refused |
 | 11 | DELIVERED | PENDING | none | another's | less or more than the order costs | refused, nothing written |
 | 12 | DELIVERED | PENDING | none | another's | no reference, or no company | refused, nothing written |
-| 13 | DELIVERED | PENDING | none | the number of another order whose cash staff recorded: one parcel for both, another company's parcel, or a number corrected since | as row 1 | as row 1; for the same company the dialog names the other order first |
+| 13 | DELIVERED | PENDING | none | the number of another order whose cash staff recorded: one parcel for both, another company's parcel, or a number corrected since | as row 1 | as row 1; the dialog names the other order and its company first |
 | 14 | DELIVERED | PENDING | none | its own | the payout reference another order has | as row 1 |
 | 17 | row 5, and then our courier reports its cash | | | | | a second row, and the overcharge alert ([§7.3](payment-ledger.md)) |
 

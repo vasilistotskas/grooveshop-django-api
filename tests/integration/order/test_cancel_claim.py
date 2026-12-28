@@ -30,9 +30,9 @@ from order.models.invoice import MyDataStatus
 from order.models.retail_credit import CreditReason, RetailCredit
 from order.tasks.mydata import (
     cancel_mydata_credit,
-    cancel_mydata_invoice,
 )
 from tests.utils.mydata import FakeAade, issuable, mydata_enabled, registered
+from tests.utils.mydata_lifecycle import cancel_receipt_of
 
 pytestmark = pytest.mark.django_db
 
@@ -153,7 +153,7 @@ class TestTheClaim:
 
         try:
             with mydata_enabled(), FakeAade() as aade:
-                result = cancel_mydata_invoice(order.id)
+                result = cancel_receipt_of(order)
         finally:
             claim.release()
 

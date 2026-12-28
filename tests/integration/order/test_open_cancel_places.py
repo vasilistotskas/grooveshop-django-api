@@ -54,6 +54,7 @@ from tests.integration.order.test_receipt_with_movement_cancel import (
 from tests.integration.order.test_return_receipt import _shipped_acs
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
+    cancel_receipt_of,
     credits_of,
     eur,
     paid_receipt_order,
@@ -372,7 +373,7 @@ class TestARefundWhileTheReceiptsCancelIsOpen:
         aade.lose_cancel_answers = True
         aade.lists_cancellations = False
         with patch.object(cancel_mydata_invoice, "max_retries", 0):
-            assert cancel_mydata_invoice(order.pk) is False
+            assert cancel_receipt_of(order) is False
         mailoutbox.clear()
         RefundService.refund_order(Order.objects.get(pk=order.pk))
         return order, invoice
@@ -432,7 +433,7 @@ class TestARefundWhileTheReceiptsCancelIsOpen:
         invoice = registered_receipt_of(order)
         RefundService.refund_order(order, amount=eur("30.00"))
         [credit_id] = create_pending_credits(order.pk)
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         assert send_credit_to_mydata(credit_id) is False
 
@@ -491,7 +492,7 @@ def test_a_cancel_is_written_under_the_orders_row(aade):
     invoice = registered_receipt_of(order)
 
     with CaptureQueriesContext(connection) as queries:
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
     [intent] = [
         position
@@ -499,7 +500,14 @@ def test_a_cancel_is_written_under_the_orders_row(aade):
         if query["sql"].startswith("UPDATE")
         and '"mydata_cancel_unanswered_at" = \'' in query["sql"]
     ]
-    assert "order_order" in locked_tables(queries[intent - 1]["sql"])
+    before = [query["sql"] for query in queries[:intent]]
+    # In the step that writes it, which begins with its savepoint.
+    step = max(
+        position
+        for position, sql in enumerate(before)
+        if sql.startswith("SAVEPOINT")
+    )
+    assert "order_order" in locked_tables(before[step + 1])
     invoice.refresh_from_db()
     assert invoice.mydata_status == MyDataStatus.CANCELED
 
@@ -508,7 +516,7 @@ class TestStaffSayThatItStands:
     """Nobody can learn whether myDATA canceled it: left to staff."""
 
     def _press(self, order: Order) -> list[str]:
-        request = _admin_request()
+        request = _admin_request(shows=order)
         OrderAdmin(Order, AdminSite()).issue_credit_documents_now(
             request, object_id=order.pk
         )

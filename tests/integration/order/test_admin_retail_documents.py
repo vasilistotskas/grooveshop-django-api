@@ -799,7 +799,10 @@ class TestCancelAReceiptInMyData:
             response = self._client(tenant).get(self._url(order))
 
         assert response.status_code == 200
-        assert "It cannot be undone" in response.content.decode()
+        page = response.content.decode()
+        assert "It cannot be undone" in page
+        assert f"Receipt {order.invoice.invoice_number}, " in page
+        assert response.context["form"]["receipt"].value() == order.invoice.pk
         cancel.assert_not_called()
 
     def test_the_confirmed_post_queues_exactly_one_cancel(self, tenant):
@@ -810,13 +813,15 @@ class TestCancelAReceiptInMyData:
             mydata_enabled(),
             patch("order.tasks.mydata.cancel_mydata_invoice.delay") as cancel,
         ):
-            response = self._client(tenant).post(self._url(order), CONFIRMED)
+            response = self._client(tenant).post(
+                self._url(order), {**CONFIRMED, "receipt": order.invoice.pk}
+            )
 
         assert response.status_code == 200
         assert response["HX-Redirect"] == reverse(
             "admin:order_order_change", args=[order.pk]
         )
-        cancel.assert_called_once_with(order.pk)
+        cancel.assert_called_once_with(receipt_id=order.invoice.pk)
 
     def test_a_live_return_receipt_is_canceled_first(self, tenant):
         order = self._order()
@@ -832,14 +837,15 @@ class TestCancelAReceiptInMyData:
             mydata_enabled(),
             patch("order.tasks.mydata.cancel_mydata_invoice.delay") as cancel,
         ):
-            response = self._client(tenant).post(self._url(order), CONFIRMED)
+            response = self._client(tenant).post(
+                self._url(order), {**CONFIRMED, "receipt": order.invoice.pk}
+            )
 
         cancel.assert_not_called()
         assert _messages(response.wsgi_request) == [
             (
-                "Return receipt RET-2027-000001 names this receipt. Cancel it "
-                "in myDATA first, from its own page under Return Receipts, "
-                "then cancel the receipt."
+                "In force in myDATA for the receipt: return receipt "
+                "RET-2027-000001. Cancel that there first, from its own page."
             )
         ]
 

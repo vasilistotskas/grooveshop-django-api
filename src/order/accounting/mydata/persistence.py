@@ -19,15 +19,21 @@ from order.accounting.movement import (
     stamp_if_left_unregistered,
 )
 from order.accounting.mydata.config import MyDataConfig
-from order.accounting.mydata.exceptions import MyDataSendInFlight
+from order.accounting.mydata.exceptions import (
+    MyDataDocumentInForce,
+    MyDataSendInFlight,
+)
 from order.accounting.mydata.parser import ResponseRow, TransmittedDoc
 from order.accounting.mydata.types import (
     ERROR_DUPLICATE_UID,
     ERROR_NO_ANSWER,
     MarkLookup,
 )
-from order.models.invoice import MyDataStatus
+from order.models.invoice import Invoice, MyDataStatus
 from order.models.order import Order
+from order.models.retail_credit import RetailCredit
+from order.models.return_receipt import ReturnReceipt
+lazy from order.accounting import open_cancel
 
 
 def persist_send_error(invoice: Any, *, code: str, message: str) -> None:
@@ -170,6 +176,9 @@ class SendClaim(Enum):
     #: The send the row records may still be running
     #: (``movement.send_in_flight``): send nothing now.
     IN_FLIGHT = "in_flight"
+    #: The receipt it names is canceled, or a cancel of it is open: send
+    #: nothing.
+    RECEIPT_CANCELING = "receipt_canceling"
 
 
 def persist_submission_intent(
@@ -215,9 +224,23 @@ def persist_submission_intent(
     (``mydata_send_deadline``) is its start plus the window *config* gives
     it now (``MyDataConfig.send_window``), never earlier than the one
     before: a send begun under a longer window may still register until
-    then."""
+    then.
+
+    A document that names a receipt (a credit, a return receipt) is judged and
+    claimed under the order's row, where a cancel of the receipt is judged and
+    written too (:func:`persist_cancel_intent`): one whose receipt is canceled,
+    or has an open cancel, is not sent (``RECEIPT_CANCELING``)."""
 
     with transaction.atomic():
+        if isinstance(invoice, RetailCredit | ReturnReceipt):
+            Order.objects.select_for_update().get(pk=invoice.order_id)
+            if (
+                open_cancel.why_wait(invoice.invoice) is not None
+                or Invoice.objects.filter(
+                    pk=invoice.invoice_id, mydata_status=MyDataStatus.CANCELED
+                ).exists()
+            ):
+                return SendClaim.RECEIPT_CANCELING
         locked = (
             type(invoice)
             ._default_manager.select_for_update()
@@ -539,11 +562,16 @@ def persist_cancel_intent(document: Any) -> datetime | None:
 
     Written under the order's row: an act on the document that asked first
     (``order.accounting.open_cancel``) has committed, and a later one finds
-    this."""
+    this. So a receipt is judged here: raises ``MyDataDocumentInForce``, with
+    nothing written, while a credit or a return receipt of it is in force."""
     earlier = document.mydata_cancel_unanswered_at
-    document.cancel_held_for_staff_at = None
     with transaction.atomic():
         Order.objects.select_for_update().get(pk=document.order_id)
+        if isinstance(document, Invoice) and (
+            in_force := open_cancel.in_force_of(document)
+        ):
+            raise MyDataDocumentInForce(in_force)
+        document.cancel_held_for_staff_at = None
         _write_cancel_unanswered(document, timezone.now())
     return earlier
 

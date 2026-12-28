@@ -39,6 +39,7 @@ is `payment-ledger.md`. Read the file for what you are changing, then
 | 7.4 | [`fiscal-mydata.md`](fiscal-mydata.md) | myDATA: the receipt at shipment, credit documents, who may issue, the settings |
 | 7.4, movement | [`fiscal-movement-receipts.md`](fiscal-movement-receipts.md) | a courier or locker sale's receipt: issued when the carrier holds the parcel, its movement block, an unanswered send, an order canceled before the pickup (canceled in myDATA, credited, or held for staff) |
 | 7.4, parcels back | [`fiscal-return-receipts.md`](fiscal-return-receipts.md) | a receipt's parcel that comes back undelivered: the return receipt (10.2), which returns owe one, closing the movement in myDATA |
+| 7.4, a canceled receipt | [`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md) | canceling a receipt that has a credit or a return receipt, what is canceled first, and the receipt staff issue in its place: both tables of cases and the law's words |
 | 7.4, VAT split | [`fiscal-credit-vat-split.md`](fiscal-credit-vat-split.md) | how a credit document is split over VAT rates (`CreditAllocation`), decided and undecided claims |
 | 7.4, kept goods | [`kept-goods.md`](kept-goods.md) | an order that closed unpaid while its customer kept the goods and paid: the new receipt, the turnover, the order's way back, the table of cases and the law's words |
 | 7.5 | [`withdrawal.md`](withdrawal.md) | the EU withdrawal function: who may withdraw, until when, which units, the statement's API, emails and admin |
@@ -50,7 +51,9 @@ prose, and put a paragraph under its table, never in a cell. A file that
 outgrows the limit is split on a subject, and this table gains a row.
 
 Last refresh: 2026-12-28 (staff record the cash another courier company
-collected, [its file](other-couriers-cash.md)). Before that, 2026-12-27 (an order goes by the parcel it follows, and only a
+collected, [its file](other-couriers-cash.md); a receipt is not canceled in myDATA while a credit of it is in
+force, and staff issue another after it, [§7.4](fiscal-receipt-canceled.md)). Before that,
+2026-12-27 (an order goes by the parcel it follows, and only a
 report that ends the parcel's way returns it, [§5.6](replaced-parcel.md)). Before that, 2026-12-26 (staff send an order's
 email again, [§6](email-again.md)). Before that, 2026-12-22 (a changed checkout replaces its cart's unpaid
 order, [§3.2](creation-repeats.md); a parcel that comes back undelivered gets a return

@@ -76,8 +76,9 @@ refused is counted with the other refused receipts.
 
 **A new receipt that is canceled in myDATA in its turn** (issued in error) leaves the
 sale owing one: the order is on that list again, and "Issue receipt (myDATA)" sets the
-canceled one aside, issues another and emails it (`receipt_rules.canceled_since_put_back`).
-Not when the whole sale was paid back meanwhile: there is nothing left to document.
+canceled one aside, issues another and emails it, as for any order
+([`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md)). Not when the whole sale was
+paid back meanwhile: there is nothing left to document.
 
 **The credit of a receipt that another took the place of is never canceled in
 myDATA**: the first receipt would stand again beside the new one. The button and

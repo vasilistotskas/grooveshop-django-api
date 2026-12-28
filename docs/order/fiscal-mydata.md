@@ -16,9 +16,10 @@ may), `receipt_render.py` (the PDF), `src/order/accounting/movement.py`,
 tenant's own credentials (`tenant.credentials.mydata_credentials()`):
 
 - **11.1 retail receipt** (ΕΛΠ art. 12(1)): the order's `Invoice` row in force
-  (`Order.invoice`, `InvoiceQuerySet.in_force`). An order whose sale was put back
-  after its receipt had been credited or canceled keeps that one too, with
-  `superseded_at` ([kept goods](kept-goods.md)).
+  (`Order.invoice`, `InvoiceQuerySet.in_force`). One that another took the place of
+  is kept too, with `superseded_at`: it was canceled in myDATA
+  ([another receipt](fiscal-receipt-canceled.md)), or credited before the sale was put
+  back ([kept goods](kept-goods.md)).
 - **11.4 retail credit document** (art. 12(4)): a `RetailCredit` row. AADE
   forbids `correlatedInvoices` on 11.4 (error 205, confirmed against the dev
   API on 2026-10-12), so the payload names no receipt and
@@ -316,7 +317,9 @@ and the automatic settle exclude each other): a second click, or a cancel racing
 the settle, sends nothing, and one that finds the document already canceled
 sends nothing and writes no note. When AADE refuses a cancel, the cancellation
 it may hold already (one whose answer was lost) is looked up and recorded
-(`service.decide_cancel`). A real refusal leaves an order note.
+(`service.decide_cancel`). A real refusal leaves an order note. A receipt is not
+canceled while a credit or a return receipt of it is in force, and only staff have
+another issued in its place: [`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md).
 
 **A cancel without an answer.** AADE may have made it: a cancel is an act with a mark
 of its own, «Σε περίπτωση επιτυχίας η ακύρωση ως πράξη λαμβάνει το δικό της mark το
@@ -388,9 +391,11 @@ neither table fails it, and so does one of the first that acts while a cancel is
 | `receipt_rules.hold_receipt_for_cancel`, `handlers.settle_receipt_of_canceled_order` | they open one |
 | `credit_receipts.issue_pending_credits`, `returns.issue_return_receipt`, `mydata.retry_receipts_with_mydata`, `returns.queue_unfinished_returns`, `handlers.handle_order_shipped` | they queue places of the first table |
 | `credit_documents._create_credit`, `return_documents.create_return_receipt`, `kept_goods._credits_in_force`, `kept_goods._is_undone`, `kept_goods._withdraw_the_credit_aade_never_had`, `kept_goods._supersede_the_receipt` | behind a place of the first table |
-| `mydata.submit_document_to_mydata`, `receipts.generate_order_invoice`, `receipt_rules.receipt_refusal`, `receipt_rules.refuse_if_fully_refunded`, `movement.refused_for_its_content`, `movement.receipt_movement`, `movement.sends_without_an_answer`, `movement.send_in_flight`, `return_documents.withdraw_unsent` | about a document that AADE has not registered. Only a registered one is canceled |
+| `mydata.submit_document_to_mydata`, `receipts.generate_order_invoice`, `receipt_rules.refuse_if_fully_refunded`, `movement.refused_for_its_content`, `movement.receipt_movement`, `movement.sends_without_an_answer`, `movement.send_in_flight`, `return_documents.withdraw_unsent` | about a document that AADE has not registered. Only a registered one is canceled |
 | `invoicing._persist_invoice_row` | a new receipt only where the order has none in force |
-| `receipt_rules.canceled_since_put_back`, `receipts._make_room` | about a receipt whose cancel ended: it is canceled |
+| `receipt_rules.receipt_refusal`, `receipt_rules.canceled_receipt`, `receipts._set_aside` | about a receipt whose cancel ended: it is canceled, or one was |
+| `receipts.issue_receipt_for_staff` | only a canceled receipt is replaced. Of a registered one staff read why not, an open cancel included |
+| `open_cancel.in_force_of`, `open_cancel.what_to_cancel_first` | the other way round: what keeps the receipt itself from being canceled. A document whose cancel is open counts as in force |
 | `credit_documents._credited_total`, `room.headroom` | a credit whose cancel is open counts as in force, so a receipt is never credited beyond its total |
 | `cancel_claim.replaced_receipt` | about a receipt whose sale was put back, which asked |
 | `invoicing._rendered_from`, `invoicing.render_specimen_pdf`, `receipt_render.build_context`, `receipt_render.render_credit_pdf` | they print a document and give it to nobody |

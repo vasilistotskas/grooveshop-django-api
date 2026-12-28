@@ -251,11 +251,12 @@ class TestCancelingTheRetailReceipt:
         assert aade.cancelled == []
         invoice.refresh_from_db()
         assert invoice.mydata_status == MyDataStatus.CONFIRMED
-        assert (
-            f"{invoice.invoice_number} was not canceled in myDATA: return "
-            f"receipt {receipt.return_number} names it. Cancel the return "
-            "receipt in myDATA first."
-        ) in order_notes(order)
+        [note] = [
+            note
+            for note in order_notes(order)
+            if note.startswith(f"Η {invoice.invoice_number} δεν ακυρώθηκε")
+        ]
+        assert receipt.return_number in note
 
     def test_one_aade_may_hold_refuses_it_too(self, aade, unanswered):
         order, _invoice, _receipt = unanswered

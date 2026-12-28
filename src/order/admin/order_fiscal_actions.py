@@ -10,17 +10,10 @@ from unfold.decorators import action
 from unfold.enums import ActionVariant
 
 from admin.responses import hx_redirect
+from order.accounting import open_cancel
 from order.accounting.invoicing import generate_invoice
-from order.accounting.receipt_rules import (
-    ReceiptNotIssuable,
-    receipt_blockers,
-    receipt_refusal,
-    receipt_to_issue,
-)
-from order.accounting.return_documents import (
-    return_receipt_refusal,
-    return_receipt_to_cancel_first,
-)
+from order.accounting.receipt_rules import ReceiptNotIssuable
+from order.accounting.return_documents import return_receipt_refusal
 from order.admin.order_helpers import OrderAdminHelpers
 from order.models.order import Order
 from order.models.return_receipt import ReturnReceipt
@@ -28,7 +21,7 @@ from order.tasks.credit_receipts import (
     issue_credits_for_staff,
 )
 from order.tasks.mydata import cancel_mydata_invoice, send_invoice_to_mydata
-from order.tasks.receipts import generate_order_invoice, set_receipt_deferred
+from order.tasks.receipts import issue_receipt_for_staff
 from order.tasks.returns import issue_return_receipt
 
 logger = logging.getLogger(__name__)
@@ -58,7 +51,8 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             description=_(
                 "Generates the order's retail receipt, registers it with AADE and "
                 "emails it to the customer. Only for an order that has shipped and "
-                "has no receipt yet."
+                "has no receipt yet, or whose receipt was canceled in myDATA: the "
+                "new one is dated today, without what was paid back."
             ),
         ),
     )
@@ -70,9 +64,11 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
 
         The platform issues it by itself when the order ships while
         ``MYDATA_AUTO_SUBMIT`` is on; this is for a store that issues by
-        hand, and for an order whose receipt never got a row (a failure
-        before it was created). Exactly once per order: an order that
-        already has its receipt is not issued a second one.
+        hand, for an order whose receipt never got a row (a failure
+        before it was created), and for one whose receipt was canceled in
+        myDATA, which only this replaces
+        (``order.tasks.receipts.issue_receipt_for_staff``). An order that has
+        its receipt is not issued a second one.
         """
 
         try:
@@ -81,37 +77,11 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        existing = receipt_to_issue(order)
-        blockers = ""
-        why = receipt_refusal(order, existing)
-        if why is None and existing is None:
-            blockers = receipt_blockers(order)
-            if not blockers:
-                # Deciding the refunds left undecided may show the order
-                # refunded in full: ask again, as generate_invoice does
-                # after it allocates.
-                why = receipt_refusal(order, existing)
-        if why is not None:
+        if (
+            why := issue_receipt_for_staff(order, user=request.user)
+        ) is not None:
             messages.warning(request, why)
             return hx_redirect(self._order_change_url(object_id))
-
-        if blockers:
-            set_receipt_deferred(order.id, True)
-            messages.warning(
-                request,
-                _(
-                    "The receipt of order #%(order_id)s is deferred: it "
-                    "waits for %(blockers)s to be settled, and is "
-                    "issued by itself once it is."
-                )
-                % {
-                    "order_id": order.id,
-                    "blockers": blockers,
-                },
-            )
-            return hx_redirect(self._order_change_url(object_id))
-
-        generate_order_invoice.delay(order.id)
         messages.success(
             request,
             _("Scheduled the receipt for order #%(order_id)s.")
@@ -385,16 +355,9 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             )
             return hx_redirect(self._order_change_url(object_id))
 
-        returned = return_receipt_to_cancel_first(invoice)
-        if returned is not None:
+        if in_force := open_cancel.in_force_of(invoice):
             messages.warning(
-                request,
-                _(
-                    "Return receipt %(number)s names this receipt. Cancel "
-                    "it in myDATA first, from its own page under Return "
-                    "Receipts, then cancel the receipt."
-                )
-                % {"number": returned.return_number},
+                request, open_cancel.what_to_cancel_first(in_force)
             )
             return hx_redirect(self._order_change_url(object_id))
 

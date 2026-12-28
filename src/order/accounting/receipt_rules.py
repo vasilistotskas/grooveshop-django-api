@@ -16,11 +16,13 @@ from django.db.models import Exists, OuterRef, QuerySet, Sum
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from order.accounting import open_cancel
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import blockers as credit_blockers
 from order.accounting.movement import movement_receipts_on
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
+from order.closed_unpaid import had_closed_unpaid
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus
 from order.models import CreditAllocation
@@ -116,25 +118,48 @@ def put_back_without_receipt() -> QuerySet[Order]:
     return Order.objects.none()
 
 
-def canceled_since_put_back(order: Order) -> Invoice | None:
-    """The receipt in force of a sale that was put back
-    (``order.lifecycle.kept_goods``), when it is canceled in myDATA: it
-    documents nothing, and the sale owes another (:func:`put_back_without_receipt`),
-    which takes its place (``order.tasks.receipts.generate_order_invoice``)."""
-    if order.sale_restored_at is None:
-        return None
+def canceled_receipt(order: Order) -> Invoice | None:
+    """The receipt in force of *order*, when it is canceled in myDATA: it
+    documents nothing. A person canceled it, so only a person has another
+    issued in its place (``order.tasks.receipts.issue_receipt_for_staff``):
+    whatever asks for a receipt by itself is refused
+    (:func:`receipt_refusal`). A sale that was put back and still owes one is
+    on staff's list (:func:`put_back_without_receipt`)."""
     receipt = Invoice.objects.of(order)
     if receipt is None or receipt.mydata_status != MyDataStatus.CANCELED:
         return None
     return receipt
 
 
-def receipt_to_issue(order: Order) -> Invoice | None:
-    """The receipt that issuing goes on with, or ``None`` when it makes a new
-    one."""
-    if canceled_since_put_back(order) is not None:
-        return None
-    return Invoice.objects.of(order)
+def replacement_refusal(order: Order, canceled: Invoice) -> str | None:
+    """Why no other receipt takes the place of the *canceled* one of *order*,
+    or ``None`` when one may: there is a sale left to document, and nothing of
+    the canceled receipt is in force any more. A new receipt is issued net of
+    what was paid back, so a credit of the old one that AADE still holds would
+    take the same money off twice."""
+    if (why := receipt_refusal(order)) is not None:
+        return why
+    if had_closed_unpaid(order):
+        return _(
+            "Order #%(order_id)s closed unpaid, so there is no sale to document."
+        ) % {"order_id": order.id}
+    if in_force := open_cancel.in_force_of(canceled):
+        return open_cancel.what_to_cancel_first(in_force)
+    return None
+
+
+def left_to_document(canceled: Invoice) -> str:
+    """The receipt was just *canceled* in myDATA: what its sale needs now, for
+    the order's history. Money that went back before is on no document any
+    more, and needs none of its own: the next receipt is issued without it
+    (:func:`returned_before_receipt`)."""
+    if (why := replacement_refusal(canceled.order, canceled)) is not None:
+        return _("No other receipt is issued. %(why)s") % {"why": why}
+    return _(
+        "The sale has no receipt now. If it took place, press “%(action)s”: "
+        "the new receipt is for what the store keeps. What was paid back is "
+        "taken off it, and needs no credit document."
+    ) % {"action": _("Issue receipt (myDATA)")}
 
 
 def hold_receipt_for_cancel(order: Order) -> bool:
@@ -314,6 +339,11 @@ def receipt_refusal(
     ``None`` when it will."""
     if not receipt_issuable(order):
         return _not_issuable_reason(order)
+    if existing is not None and existing.mydata_status == MyDataStatus.CANCELED:
+        return _(
+            "The receipt of order #%(order_id)s was canceled in myDATA. Only "
+            "you can issue another."
+        ) % {"order_id": order.id}
     if (existing is None or not existing.mydata_mark) and (
         fully_refunded_before_receipt(order, existing)
     ):

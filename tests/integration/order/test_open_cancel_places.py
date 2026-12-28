@@ -499,7 +499,14 @@ def test_a_cancel_is_written_under_the_orders_row(aade):
         if query["sql"].startswith("UPDATE")
         and '"mydata_cancel_unanswered_at" = \'' in query["sql"]
     ]
-    assert "order_order" in locked_tables(queries[intent - 1]["sql"])
+    before = [query["sql"] for query in queries[:intent]]
+    # In the step that writes it, which begins with its savepoint.
+    step = max(
+        position
+        for position, sql in enumerate(before)
+        if sql.startswith("SAVEPOINT")
+    )
+    assert "order_order" in locked_tables(before[step + 1])
     invoice.refresh_from_db()
     assert invoice.mydata_status == MyDataStatus.CANCELED
 

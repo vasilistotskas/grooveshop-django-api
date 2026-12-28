@@ -1,0 +1,120 @@
+# Order system: a receipt canceled in myDATA, and the one that takes its place
+
+> Part of [Order / Payment / Shipping / Notification System](index.md), which maps every topic to its file
+> and says which file holds each § number used here.
+
+## 7.4 (continued) Canceling a receipt that has other documents, and issuing another
+
+How a cancel is sent, and what waits while its answer is out, is in
+[`fiscal-mydata.md`](fiscal-mydata.md) ("CancelInvoice"). This page says what has to
+be canceled before the receipt (#1507) and what comes after it (#1508).
+
+### What is canceled first
+
+"Cancel receipt in myDATA (issued in error)" on the order. A document "of" a receipt
+is a credit (11.4) or a return receipt (10.2) that names it. One rule for both:
+`open_cancel.in_force_of`.
+
+| # | A document of the receipt | The receipt |
+|---|---|---|
+| C1 | none | is canceled |
+| C2 | registered in myDATA | is not: that one is canceled first. All that are in force are named |
+| C3 | registered, and a cancel of it has no answer yet | is not |
+| C4 | AADE may hold it: its send has no answer, or AADE said that it holds it (228) and its MARK was not found | is not: it is not known whether there is something to cancel first. The refusal says whether the platform asks again by itself |
+| C5 | AADE never had it: never sent, or refused | is canceled, and that document is withdrawn with it (`credit_receipts.go_on_with`): closed as canceled, its number used |
+| C6 | canceled | is canceled |
+| C7 | a credit that is being sent at this moment | only one of the two reaches AADE |
+
+A receipt that the platform cancels by itself, because its order was canceled before
+the pickup (`credit_receipts.settle_canceled_receipt`), follows the same rule: with a
+document in force it stands, and goes the credit path.
+
+The button says it before it queues anything. The task judges again, because the
+state may have changed since, and writes the refusal in the order's history.
+
+**C7.** The two exclude each other through the order's row. A cancel looks for documents
+in force and writes that it is sent in one transaction (`persist_cancel_intent`). The
+send of a credit or of a return receipt looks for an open cancel and writes that it is
+sent in one transaction too (`persist_submission_intent`,
+`SendClaim.RECEIPT_CANCELING`). Nothing is sent to AADE while the row is locked.
+
+### What the order's history says after it
+
+| The sale | The note (`receipt_rules.left_to_document`) |
+|---|---|
+| can have another receipt | press "Issue receipt (myDATA)", if the sale took place. The new one is for what the store keeps: what was paid back is taken off it and needs no credit document |
+| cannot (I4 to I7 below) | that no other is issued, and why |
+
+### Another receipt
+
+"Issue receipt (myDATA)" on the order (`receipts.issue_receipt_for_staff`). **Only a
+person replaces a receipt that a person canceled.** Shipping, a voucher, a payment and
+the sweeps are refused by `receipt_rules.receipt_refusal`: they would undo what staff did.
+
+| # | The order | Its receipt | Asked by | What happens |
+|---|---|---|---|---|
+| I1 | shipped, delivered or completed | canceled | staff | it is set aside (`Invoice.superseded_at`), another is issued, registered and emailed |
+| I2 | any | canceled | anything else | nothing |
+| I3 | refunded in part, the credit canceled as well | canceled | staff | the new one is net of the refund. No credit follows |
+| I4 | refunded in full | canceled | staff | refused: no sale is left to document |
+| I5 | canceled or refunded, by its status | canceled | staff | refused |
+| I6 | closed unpaid, its parcel back | canceled | staff | refused: no sale took place |
+| I7 | any | canceled, and a document of it is in force | staff | refused, naming it (C2, C4). A receipt canceled before #1507 may be so: the new one leaves out the refund, and the credit would take it off again |
+| I8 | any | registered | staff | "has a receipt already" |
+| I9 | any | registered, a cancel of it is open | staff | refused until AADE's answer is known |
+| I10 | shipped | not registered | staff | the same one is sent again |
+| I11 | with a refund that is not decided | canceled | staff | set aside, and "deferred": `allocate_credit_sources` issues the new one once the refund is |
+| I12 | before the pickup, its voucher live | canceled | staff | the new one declares the movement |
+| I13 | its parcel has left | canceled | staff | the new one declares none (`movement._goods_left_under_another`) |
+| I14 | its sale was put back ([kept goods](kept-goods.md)) | canceled | staff | as I1 |
+| I15 | any | canceled | two at once | one new receipt, one number |
+
+The button says "Scheduled" only when a receipt is on its way. All is judged and
+written under the order's lock, the setting aside included, so the second of two finds
+the first one's work.
+
+### Why, from the texts
+
+Read on 28 December 2026.
+
+- **A document is canceled only if it was never used, and a used one is credited.**
+  AADE's handbook of questions and answers 2025, printed p. 178, question 24:
+  «Εκδίδεται στην περίπτωση που δεν έχει γίνει χρήση του παραστατικού πώλησης, δηλαδή
+  δεν έχει παραδοθεί αυτό στον αντισυμβαλλόμενο. Στην περίπτωση που έχει γίνει χρήση
+  του παραστατικού πώλησης εκδίδεται πιστωτικό τιμολόγιο»
+  ([text](https://www.aade.gr/sites/default/files/2025-06/egxeiridio_erotiseis_apantiseis_forologias_2025.pdf)).
+  Α.1138/2020 names the act the same way: «Ακύρωση Παραστατικών Οντότητας (μη χρήση
+  παραστατικού)» ([text](https://www.aade.gr/sites/default/files/2023-01/A.1138_2020_kwdikopoi_me_1188_2022.pdf)).
+- **A refund does not forbid it; use does.** No text we found speaks of a receipt with
+  a refund. **Our reading:** the condition is asked of each document. A customer who was
+  given the receipt or the credit has used it, so neither is canceled, and the two are
+  right as they stand: the credit is the correction the law names. The refusal of C2
+  says so. If neither was given (both were issued in error and seen before their
+  email), each may be canceled, the credit first.
+- **The platform does not enforce it.** It emails a document as soon as AADE registers
+  it, so an ordinary receipt was nearly always given. The dialog says "never used", and
+  staff decide.
+- **The sale then owes a receipt.** ν.4308/2014 art. 12 par. 7 has the store make sure
+  «ότι εκδίδεται στοιχείο λιανικής πώλησης […] για κάθε σχετική πώληση»
+  ([text](https://www.lawspot.gr/nomikes-plirofories/nomothesia/n-4308-2014/arthro-12-nomos-4308-2014-ekdidomena-stoiheia-gia-lianiki)).
+- **Its amount, day, movement and VAT** follow what [kept goods](kept-goods.md) found
+  ("Why, from the texts"):
+  - it is for the consideration the store keeps, so a refund made before it is netted;
+  - it carries the day it is issued. Issued after the time of art. 13(α) it is late, and
+    still owed;
+  - it declares no movement once the parcel left. Α.1123/2024 has the receipt with
+    movement issued «πριν την έναρξη αυτής», and AADE refuses a past `dispatchDate`
+    (error 280). The movement then stands on no document, and the order's note says so;
+  - the VAT belongs to the day the parcel left (ν.5144/2024 art. 21 par. 1). When that
+    was in an earlier month, the note tells the store to leave the VAT of the new receipt
+    out of the return of its own period and to keep the sale's in the return of the period
+    the parcel left. **Our reading**, as there.
+
+### The reports
+
+`order.reporting.month_edges` takes the receipt of a parcel to be the first that is not
+canceled, so the one in force. If it is of a later month than the parcel, both months
+name it ([turnover-report.md](../turnover-report.md), "Receipts and months").
+
+Tests: `tests/integration/order/test_receipt_cancel_and_reissue.py` (each names its rows)
+and `test_receipt_cancel_race.py` (C7 and I15, on two connections).

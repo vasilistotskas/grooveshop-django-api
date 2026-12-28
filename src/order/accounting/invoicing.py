@@ -198,8 +198,10 @@ def specimen_available(order: Order) -> bool:
 @transaction.atomic
 def _persist_invoice_row(
     order: Order, existing: Invoice | None, *, issuing: bool
-) -> tuple[Invoice, list[dict[str, Any]], dict[str, Any]]:
-    """Allocate the number and persist the Invoice row (no PDF).
+) -> tuple[Invoice, list[dict[str, Any]], dict[str, Any]] | None:
+    """Allocate the number and persist the Invoice row (no PDF). ``None``,
+    with nothing written, when another call issued the receipt since the
+    caller looked and found none (*existing*).
 
     Deliberately SHORT and transactional: the counter allocation takes
     a row lock, so anything slow inside this block (notably the PDF
@@ -224,6 +226,8 @@ def _persist_invoice_row(
     if issuing:
         refuse_unless_issuable(locked)
     if existing is None:
+        if Invoice.objects.in_force().filter(order=locked).exists():
+            return None
         # The receipt nets what was returned before it, at the rates each
         # refund was allocated at: decide the sources nobody allocated yet
         # (a release that did not know about allocations booked them) so
@@ -392,9 +396,11 @@ def generate_invoice(order: Order, *, force: bool = False) -> Invoice:
             )
             return existing
 
-    invoice, vat_breakdown, totals = _persist_invoice_row(
-        order, existing, issuing=not force
-    )
+    persisted = _persist_invoice_row(order, existing, issuing=not force)
+    if persisted is None:
+        # The call that issued it renders it, and sends it.
+        return Invoice.objects.in_force().get(order=order)
+    invoice, vat_breakdown, totals = persisted
 
     # Render under the buyer's preferred language so e.g. a German
     # shopper gets a German-labelled invoice even though the seller

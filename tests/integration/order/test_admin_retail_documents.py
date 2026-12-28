@@ -837,9 +837,8 @@ class TestCancelAReceiptInMyData:
         cancel.assert_not_called()
         assert _messages(response.wsgi_request) == [
             (
-                "Return receipt RET-2027-000001 names this receipt. Cancel it "
-                "in myDATA first, from its own page under Return Receipts, "
-                "then cancel the receipt."
+                "In force in myDATA for the receipt: return receipt "
+                "RET-2027-000001. Cancel that there first, from its own page."
             )
         ]
 

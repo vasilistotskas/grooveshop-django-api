@@ -5,7 +5,7 @@ feature: null
 guide: /admin/sales/receipts
 el:
   title: "Πωλήσεις χωρίς απόδειξη στον πίνακα ελέγχου"
-  body: "Αν ακυρώσατε απόδειξη στο myDATA και δεν εκδώσατε άλλη, ο πίνακας ελέγχου το δείχνει τώρα στη γραμμή «Πωλήσεις χωρίς απόδειξη». Για όσες γύρισαν απλήρωτες, η «Έκδοση απόδειξης (myDATA)» δεν εκδίδει πια πρώτη απόδειξη."
+  body: "Ο Πίνακας ελέγχου δείχνει τώρα τις πωλήσεις που έμειναν χωρίς απόδειξη επειδή την ακυρώσατε στο myDATA. Παραγγελία που γύρισε απλήρωτη και δεν πληρώθηκε από τότε δεν παίρνει πια πρώτη απόδειξη με την «Έκδοση απόδειξης (myDATA)»."
 en:
   title: "Sales without a receipt on the dashboard"
-  body: "If you canceled a receipt in myDATA and did not issue another, the dashboard now shows it in the line “Sales without a receipt”. For orders that came back unpaid, “Issue receipt (myDATA)” no longer issues a first receipt."
+  body: "The Dashboard now shows the sales left without a receipt because you canceled it in myDATA. An order that came back unpaid and was not paid since no longer gets a first receipt from “Issue receipt (myDATA)”."

@@ -75,7 +75,7 @@ def reverse_order_points(self, order_id: int) -> dict:
 
     # Tier is recalculated inside reverse_order_points (from the freshly
     # updated XP on the locked user row).
-    total_reversed = LoyaltyService.reverse_order_points(order_id)
+    total_reversed = LoyaltyService.reverse_undone_order(order_id)
     # After the reversal above (``referrals.take_back`` says why).
     total_reversed += referrals.take_back(order_id)
 

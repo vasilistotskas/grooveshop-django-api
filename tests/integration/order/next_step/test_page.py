@@ -438,7 +438,12 @@ def test_an_order_that_is_not_there_is_not_found(client):
     ],
 )
 def test_ship_says_what_follows(client, payment, said):
-    order = an_order(OrderStatus.PROCESSING, payment, document_type="RECEIPT")
+    order = an_order(
+        OrderStatus.PROCESSING,
+        payment,
+        document_type="RECEIPT",
+        payment_method="" if payment == PaymentStatus.PENDING else "acs_cod",
+    )
 
     with mydata_enabled():
         form = client.get(step_url(order, "ship_order")).context["form"]

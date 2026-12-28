@@ -404,6 +404,14 @@ class TestARefundedFirstOrder:
         assert ReferralReward.objects.get().order_id == second.pk
         assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
 
+    def test_one_that_lost_a_dispute_too_refuses(self, first, referral, friend):
+        TestChargedBack._lost_dispute(first)
+
+        process_order_points(order_of(friend, number="40").id)
+
+        assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
+        assert ReferralReward.objects.get().order_id == first.pk
+
     def test_nor_does_one_refunded_in_steps_end_it(
         self, first, referral, friend
     ):
@@ -465,7 +473,8 @@ class TestARefundedFirstOrder:
 class TestChargedBack:
     """A lost card dispute moves neither status column, only the ledger."""
 
-    def _lost_dispute(self, order: Order) -> None:
+    @staticmethod
+    def _lost_dispute(order: Order) -> None:
         charge = PaymentTransactionFactory(order=order)
         PaymentTransactionFactory(
             order=order,
@@ -482,6 +491,13 @@ class TestChargedBack:
 
         assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
         assert _ledger(referrer) == []
+
+    def test_nor_does_the_order_after_it(self, referral, friend):
+        self._lost_dispute(order_of(friend, number="12"))
+
+        process_order_points(order_of(friend, number="40").id)
+
+        assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
 
     def test_the_order_earns_no_points_of_its_own(self, friend):
         order = order_of(friend, number="12")

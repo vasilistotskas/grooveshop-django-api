@@ -15,11 +15,12 @@ from giftcard.enum import GiftCardTransactionKind
 from giftcard.factories import GiftCardFactory
 from giftcard.models import GiftCardTransaction
 from loyalty.enum import TransactionType
+from loyalty.factories.transaction import PointsTransactionFactory
 from loyalty.models.transaction import PointsTransaction
 from notification.enum import NotificationTypeEnum
 from notification.models.notification import Notification
 from order.enum.status import OrderStatus, PaymentStatus
-from order.factories import PaymentTransactionFactory
+from order.factories import OrderItemFactory, PaymentTransactionFactory
 from order.lifecycle.service import OrderLifecycleService
 from order.models.order import Order
 from order.payments.offline_settlement import OfflineSettlementService
@@ -56,8 +57,14 @@ def _partly_paid_with(parcel: Parcel, paid_with: str) -> Order:
     """The parcel's order of 25 euros, 5 of them paid with *paid_with*: 20 are
     left for the courier, the card or the bank."""
     order = Order.objects.get(pk=parcel.order.pk)
-    order.items.create(
-        product=ProductFactory(price=PART, vat=VatFactory(value=Decimal(24))),
+    OrderItemFactory(
+        order=order,
+        product=ProductFactory(
+            price=PART,
+            discount_percent=0,
+            points=100,
+            vat=VatFactory(value=Decimal(24)),
+        ),
         price=PART,
         quantity=1,
         vat_rate=Decimal(24),
@@ -84,7 +91,7 @@ def _partly_paid_with(parcel: Parcel, paid_with: str) -> Order:
             (TransactionType.EARN, 500),
             (TransactionType.REDEEM, -500),
         ):
-            PointsTransaction.objects.create(
+            PointsTransactionFactory(
                 user=order.user,
                 points=points,
                 transaction_type=kind,
@@ -226,7 +233,8 @@ def test_points_are_earned_once_or_not_at_all(
             _goes_back(parcel, repayment_reference="IBAN-1")
     assert standing_of(parcel) == (COMPLETED, PARTLY)
     earned = _earned(parcel)
-    assert [points > 0 for points in earned] == ([] if back_first else [True])
+    # 5.00 with 24% VAT is 6.20: 6 points, and the product's own 100.
+    assert earned == ([] if back_first else [106])
 
     with django_capture_on_commit_callbacks(execute=True):
         parcel.pays_out()

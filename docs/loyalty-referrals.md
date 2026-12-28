@@ -73,7 +73,7 @@ The order judged is the earliest completed one (`referrals._first_order`), not t
 one whose task happens to run first, so two orders completing together lead to one
 answer. **One that was refunded before the reward was given, in part or in full, is
 passed over**: it pays nothing and decides nothing, and the next order of the friend can
-pay. If that refund fails later (`order_refund_reversed`), the order is judged then. What
+pay. Not one that also lost a card dispute: it refuses the referral. If that refund fails later (`order_refund_reversed`), the order is judged then. What
 goes back in part after the reward was given changes nothing; all of it takes the reward
 back, for good: the referral stays decided, so buying again pays no second one.
 

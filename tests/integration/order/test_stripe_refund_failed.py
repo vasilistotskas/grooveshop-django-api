@@ -18,7 +18,8 @@ from djmoney.money import Money
 from djstripe.models import Event
 
 from loyalty.enum import TransactionType
-from loyalty.models import PointsTransaction
+from loyalty.models import PointsTransaction, ReferralReward
+from loyalty.tasks import reverse_order_points
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.enum.withdrawal import (
@@ -523,6 +524,30 @@ class TestThePointsItWithheld:
 
         assert _status(order) == PaymentStatus.PARTIALLY_REFUNDED
         assert self._given(order) == []
+
+    def test_the_older_reversal_takes_nothing_after_the_award(
+        self, alerts, order
+    ):
+        """All of it was refunded in two steps, which queued the reversal.
+        Both refunds fail, and the award runs before it."""
+        [part] = self._refunded(order, "30.00")
+        complete_paid_delivered_orders()
+        with patch(
+            "loyalty.signals.loyalty_tasks.reverse_order_points"
+        ) as queued:
+            with FakeStripeRefunds(id_prefix="re_rest") as stripe_api:
+                RefundService.refund_order(order, amount=_eur("70.00"))
+            [rest] = [refund.id for refund in stripe_api.created]
+        assert _status(order) == PaymentStatus.REFUNDED
+        assert queued.mock_calls
+        _deliver(_event(part, 3000))
+        _deliver(_event(rest, 7000))
+        assert self._given(order) == self.BOTH
+
+        assert reverse_order_points(order.pk)["points_reversed"] == 0
+
+        assert self._given(order) == self.BOTH
+        assert ReferralReward.objects.get().taken_back_at is None
 
     def test_nor_again_when_the_order_had_earned_them(self, alerts, order):
         complete_paid_delivered_orders()

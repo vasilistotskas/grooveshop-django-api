@@ -6,8 +6,8 @@ from django.test import TestCase
 from order.models.order import Order
 from tests.utils.migrations import migrate_to
 
-BEFORE = ("order", "0152_open_cancel_ix")
-AFTER = ("order", "0153_retire_order_soft_delete")
+BEFORE = ("order", "0153_a_canceled_receipt_is_replaced")
+AFTER = ("order", "0154_retire_order_soft_delete")
 
 
 class TestRetireOrderSoftDelete(TestCase):

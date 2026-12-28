@@ -37,7 +37,7 @@ def remove_delete_permission(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("order", "0152_open_cancel_ix"),
+        ("order", "0153_a_canceled_receipt_is_replaced"),
         ("auth", "0012_alter_user_first_name_max_length"),
     ]
 

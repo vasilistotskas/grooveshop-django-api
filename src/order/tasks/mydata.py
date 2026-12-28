@@ -11,11 +11,13 @@ from datetime import datetime, timedelta
 from typing import Any, assert_never
 
 from django.conf import settings
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import gettext as _
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
+from core.utils.i18n import store_language
 from order.accounting import (
     cancel_claim,
     mydata,
@@ -26,9 +28,11 @@ from order.accounting.invoicing import generate_invoice
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
     MyDataAuthError,
+    MyDataDocumentInForce,
     MyDataDuplicateError,
     MyDataError,
     MyDataNotListedError,
+    MyDataReceiptCanceling,
     MyDataSendInFlight,
     MyDataTransportError,
     MyDataValidationError,
@@ -47,6 +51,7 @@ from order.accounting.mydata.types import (
     MarkLookup,
     NotCanceled,
 )
+from order.accounting.receipt_rules import left_to_document
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus, held_by_aade_q
 from order.models.return_receipt import ReturnReceipt
@@ -93,6 +98,15 @@ def submit_document_to_mydata(task, order: Order, document):
             exc,
         )
         return None
+    except MyDataReceiptCanceling as exc:
+        # The end of that cancel takes it up (``credit_receipts.go_on_with``).
+        logger.info(
+            "myDATA submission for order #%s (%s) waits: %s",
+            order.id,
+            number,
+            exc,
+        )
+        return None
     except MyDataTransportError as exc:
         logger.warning(
             "myDATA submission transport failure for order #%s (%s): %s",
@@ -113,14 +127,9 @@ def submit_document_to_mydata(task, order: Order, document):
             document.mydata_uid,
             exc,
         )
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"myDATA duplicate uid for {number}; automatic MARK "
-                "recovery failed — manual reconciliation required "
-                f"(uid={document.mydata_uid}). myDATA said: {exc.message}"
-            ),
-        )
+        with translation.override(store_language()):
+            note = open_cancel.held_without_a_mark(document, exc.message)
+        OrderHistory.log_note(order=order, note=note)
         return None
     except (MyDataValidationError, MyDataAuthError) as exc:
         logger.error(
@@ -186,6 +195,11 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         return False
 
     invoice = order.invoice
+    if invoice is not None and invoice.mydata_status == MyDataStatus.CANCELED:
+        # Canceled since this was queued: it has its MARK, and is not
+        # registered anew.
+        logger.info("Receipt %s is canceled in myDATA", invoice.invoice_number)
+        return False
     if invoice is not None and not invoice.has_document():
         # Its render never finished (a worker stopped after the row was
         # committed): rendered now, number and figures as issued, since
@@ -478,6 +492,8 @@ def decide_unanswered_cancel(kind: str, document_id: int) -> str:
             case _:
                 assert_never(verdict)
         OrderHistory.log_note(order=document.order, note=note)
+        if outcome == "canceled":
+            _note_what_is_left(document)
         return outcome
     finally:
         cancel_claim.give_up(claim)
@@ -678,28 +694,22 @@ def _send_cancellation(task, order: Order, document) -> bool:
         )
         return False
 
-    if isinstance(document, Invoice) and (
-        returned := return_documents.return_receipt_to_cancel_first(document)
-    ):
-        logger.warning(
-            "myDATA cancellation of %s (order #%s) refused - return receipt "
-            "%s names it",
-            document.document_number,
-            order.id,
-            returned.return_number,
-        )
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"{document.document_number} was not canceled in myDATA: "
-                f"return receipt {returned.return_number} names it. Cancel "
-                "the return receipt in myDATA first."
-            ),
-        )
-        return False
-
     try:
         canceled = _cancel_at_aade(document)
+    except MyDataDocumentInForce as refused:
+        logger.warning(
+            "myDATA cancellation of %s (order #%s) refused - %s",
+            document.document_number,
+            order.id,
+            refused,
+        )
+        with translation.override(store_language()):
+            note = _("%(receipt)s was not canceled in myDATA. %(why)s") % {
+                "receipt": document.document_number,
+                "why": open_cancel.what_to_cancel_first(refused.documents),
+            }
+        OrderHistory.log_note(order=order, note=note)
+        return False
     except MyDataTransportError as exc:
         if task.request.retries < task.max_retries:
             raise task.retry(exc=exc) from exc
@@ -742,7 +752,22 @@ def _send_cancellation(task, order: Order, document) -> bool:
         note=f"{document.document_number} cancelled in myDATA "
         f"({canceled.proof})",
     )
+    _note_what_is_left(document)
     return True
+
+
+def _note_what_is_left(document: Any) -> None:
+    """*document* is canceled in myDATA: if it was the order's receipt, the
+    order's history says what the sale needs now
+    (``receipt_rules.left_to_document``)."""
+    if not isinstance(document, Invoice):
+        return
+    # The order as it is now, not as this task found it.
+    canceled = Invoice.objects.select_related("order").get(pk=document.pk)
+    with translation.override(store_language()):
+        OrderHistory.log_note(
+            order=canceled.order, note=left_to_document(canceled)
+        )
 
 
 def _cancel_at_aade(document) -> Canceled | None:
@@ -783,24 +808,21 @@ def _cancel_at_aade(document) -> Canceled | None:
     max_retries=3,
     default_retry_delay=300,
 )
-def cancel_mydata_invoice(self, order_id: int) -> bool:
-    """Send a ``CancelInvoice`` for the order's registered receipt.
+def cancel_mydata_invoice(self, *, receipt_id: int) -> bool:
+    """Send a ``CancelInvoice`` for a registered receipt issued in error (admin
+    only): a sale that did not happen is undone by a credit document, never by
+    canceling its receipt.
 
-    Only for a receipt issued in error, and only from the admin action:
-    a sale that did not happen is undone by a credit document, never by
-    cancelling the receipt. Fails fast when there is no MARK.
+    It cancels the receipt that staff saw, and no other: by the time a retry
+    runs the order may have another (``receipts.issue_receipt_for_staff``).
+    Given by name, so that no other number is ever taken for it.
     """
-    try:
-        order = Order.objects.select_related("user").get(id=order_id)
-    except Order.DoesNotExist:
-        logger.error(
-            "Could not cancel myDATA receipt - Order #%s not found", order_id
-        )
-        return False
-    invoice = order.invoice
+    invoice = (
+        Invoice.objects.select_related("order").filter(pk=receipt_id).first()
+    )
     if invoice is None:
         return False
-    return cancel_registered_document(self, order, invoice)
+    return cancel_registered_document(self, invoice.order, invoice)
 
 
 @celery_app.task(

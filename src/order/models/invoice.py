@@ -455,9 +455,10 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
     """A retail receipt (myDATA 11.1) of an order.
 
     An order has one in force (:meth:`InvoiceQuerySet.in_force`,
-    ``Order.invoice``), and the one before it when its sale was put back
-    after the receipt had been credited or canceled
-    (``order.lifecycle.kept_goods``). That one stays as AADE holds it.
+    ``Order.invoice``), and those before it: one that was canceled in myDATA
+    and that staff had replaced (``order.tasks.receipts.issue_receipt_for_staff``),
+    and one credited or canceled whose sale was put back
+    (``order.lifecycle.kept_goods``). Each stays as AADE holds it.
 
     The class keeps its name from when it also carried B2B invoices; the
     platform no longer issues those (``order.accounting.mydata.types``).
@@ -614,9 +615,9 @@ class Invoice(TimeStampMixinModel, UUIDModel, MyDataRegistration):
         blank=True,
         editable=False,
         help_text=_(
-            "When this receipt, credited or canceled as the order closed, "
-            "stopped being the order's: the customer had kept the goods, and "
-            "the sale got a new one. Empty for the receipt in force."
+            "When another receipt took the place of this one: it was canceled "
+            "in myDATA, or credited as the order closed though the customer "
+            "had kept the goods. Empty for the receipt in force."
         ),
     )
     currency = models.CharField(

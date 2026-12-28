@@ -238,9 +238,10 @@ class TestAadeHoldsIt:
         [note] = [
             note
             for note in order_notes(dated_yesterday.order)
-            if "duplicate uid" in note
+            if dated_yesterday.mydata_uid in note
         ]
-        assert note.endswith(f"myDATA said: {held}")
+        assert held in note
+        assert "«Καταγραφή επιστροφής δέματος (myDATA)»" in note
 
     @pytest.mark.parametrize("before", ["238", "205"])
     def test_an_answer_that_says_so_after_another_error(

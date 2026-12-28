@@ -435,10 +435,3 @@ def orders_owing_return_receipt() -> QuerySet[Order]:
         ~Exists(ReturnReceipt.objects.filter(order=OuterRef("pk"))),
         pk__in=Invoice.objects.declaring_a_movement().values("order"),
     )
-
-
-def return_receipt_to_cancel_first(invoice: Invoice) -> ReturnReceipt | None:
-    """The return receipt that keeps *invoice* from being canceled in myDATA:
-    AADE holds it, or may, and it names the receipt. One AADE never
-    registered does not: it is withdrawn once the receipt is canceled."""
-    return ReturnReceipt.objects.held_by_aade().filter(invoice=invoice).first()

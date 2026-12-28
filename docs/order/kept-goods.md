@@ -76,8 +76,9 @@ refused is counted with the other refused receipts.
 
 **A new receipt that is canceled in myDATA in its turn** (issued in error) leaves the
 sale owing one: the order is on that list again, and "Issue receipt (myDATA)" sets the
-canceled one aside, issues another and emails it (`receipt_rules.canceled_since_put_back`).
-Not when the whole sale was paid back meanwhile: there is nothing left to document.
+canceled one aside, issues another and emails it, as for any order
+([`fiscal-receipt-canceled.md`](fiscal-receipt-canceled.md)). Not when the whole sale was
+paid back meanwhile: there is nothing left to document.
 
 **The credit of a receipt that another took the place of is never canceled in
 myDATA**: the first receipt would stand again beside the new one. The button and
@@ -190,7 +191,7 @@ Read on 27 December 2026.
   ([text](https://www.aade.gr/sites/default/files/2024-10/kodikas_fpa.pdf)). The
   delivery was not canceled.
 - **It is not canceled at AADE once the customer has it.** AADE's handbook of
-  questions and answers 2025, p. 179, question 24, on the canceling document:
+  questions and answers 2025, printed p. 178, question 24, on the canceling document:
   «Εκδίδεται στην περίπτωση που δεν έχει γίνει χρήση του παραστατικού πώλησης,
   δηλαδή δεν έχει παραδοθεί αυτό στον αντισυμβαλλόμενο»
   ([text](https://www.aade.gr/sites/default/files/2025-06/egxeiridio_erotiseis_apantiseis_forologias_2025.pdf)).

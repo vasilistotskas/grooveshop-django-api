@@ -13,11 +13,18 @@ written under the same row before it is sent (``persist_cancel_intent``): either
 the act committed first, or it finds the cancel. When the answer comes, what
 waited goes on by itself (``order.tasks.credit_receipts.go_on_with``). A cancel
 nobody can learn the end of is left to staff, once (:func:`hold_for_staff`).
+
+The other way round, a receipt is not canceled while a credit or a return
+receipt of it is in force (:func:`in_force_of`). That too is judged under the
+order's row, in the step that writes the cancel, and the send of such a document
+is written under the same row (``persist_submission_intent``): of the two, only
+one reaches AADE.
 """
 
 from __future__ import annotations
 
 import logging
+from collections.abc import Sequence
 from datetime import timedelta
 from typing import Any
 
@@ -25,9 +32,11 @@ from django.conf import settings
 from django.utils import timezone
 from django.utils.translation import gettext as _
 
+from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import config as mydata_config
 from order.models.history import OrderHistory
-from order.models.invoice import Invoice
+from order.models.invoice import Invoice, MyDataStatus, held_by_aade_q
+from order.models.retail_credit import RetailCredit
 from order.models.return_receipt import ReturnReceipt
 
 logger = logging.getLogger(__name__)
@@ -66,6 +75,79 @@ def why_wait(*documents: Any) -> str | None:
         if any(each.cancel_held_for_staff_at for each in undecided)
         else who_asks(),
     }
+
+
+def in_force_of(receipt: Invoice) -> list[RetailCredit | ReturnReceipt]:
+    """The documents that keep *receipt* from being canceled in myDATA, and a
+    canceled one from being replaced: each names it, and AADE holds it or may.
+    One that AADE never had does not: it is withdrawn with the receipt
+    (``order.tasks.credit_receipts.go_on_with``)."""
+    return [
+        document
+        for kind in (RetailCredit, ReturnReceipt)
+        for document in kind._default_manager.filter(
+            held_by_aade_q(), invoice=receipt
+        )
+        .exclude(mydata_status=MyDataStatus.CANCELED)
+        .order_by("pk")
+    ]
+
+
+def what_to_cancel_first(
+    documents: Sequence[RetailCredit | ReturnReceipt],
+) -> str:
+    """Which of the *documents* in force of a receipt (:func:`in_force_of`)
+    staff cancel before they do anything with the receipt, and when they may
+    not. One that AADE has not answered for cannot be canceled yet."""
+    unknown = [each for each in documents if each.mydata_mark is None]
+    if unknown:
+        asked_again = all(
+            sends_without_an_answer(
+                type(each)._default_manager.filter(pk=each.pk)
+            ).exists()
+            or each.mydata_status == MyDataStatus.SUBMITTED
+            for each in unknown
+        )
+        return _(
+            "It is not known whether myDATA holds %(documents)s, issued for "
+            "the receipt. %(asks)s"
+        ) % {
+            "documents": _named(unknown),
+            "asks": who_asks()
+            if asked_again
+            else _(
+                "The platform cannot find out by itself: the order's history "
+                "says what to do."
+            ),
+        }
+    first = _(
+        "In force in myDATA for the receipt: %(documents)s. Cancel that there "
+        "first, from its own page."
+    ) % {"documents": _named(documents)}
+    if not any(isinstance(each, RetailCredit) for each in documents):
+        return first
+    return " ".join(
+        (
+            first,
+            _(
+                "Only what the customer was never given may be canceled. If "
+                "they were given the receipt or the credit, cancel neither: "
+                "the credit already corrects the receipt."
+            ),
+        )
+    )
+
+
+def _named(documents: Sequence[RetailCredit | ReturnReceipt]) -> str:
+    return ", ".join(
+        (
+            _("credit document %(number)s")
+            if isinstance(each, RetailCredit)
+            else _("return receipt %(number)s")
+        )
+        % {"number": each.document_number}
+        for each in documents
+    )
 
 
 def who_asks() -> str:
@@ -132,6 +214,37 @@ def hold_for_staff(document: Any, why: str) -> str:
         ),
     )
     return "held_for_staff"
+
+
+def held_without_a_mark(document: Any, aade_said: str) -> str:
+    """AADE answers that it holds *document* already (228), and does not list
+    it, so the platform cannot record its MARK: what staff do about it. AADE's
+    words are quoted, and may name the MARK. The platform does not
+    ask again by itself. The button they press does: AADE registers nothing
+    twice under one uid, and the MARK is looked for again."""
+    if isinstance(document, Invoice):
+        button = _("Send receipt to myDATA")
+    elif isinstance(document, RetailCredit):
+        button = _("Issue credit documents (myDATA)")
+    else:
+        button = _("Record returned parcel (myDATA)")
+    return _(
+        "myDATA answered that it holds %(number)s already (“%(said)s”), and "
+        "does not show it to the store, so the platform could not record its "
+        "MARK. Look for it in myDATA with your accountant: by the MARK, if "
+        "the answer names one, or by series %(series)s, number %(aa)s. Once "
+        "it is there, press “%(button)s” on the order, and the platform finds "
+        "it. If it is not there, check the store's myDATA user ID and "
+        "subscription key, and ask AADE about the uid %(uid)s. Until the "
+        "platform has its MARK, neither it nor its receipt can be canceled."
+    ) % {
+        "number": document.document_number,
+        "said": aade_said,
+        "series": document.mydata_series,
+        "aa": document.mydata_aa,
+        "button": button,
+        "uid": document.mydata_uid,
+    }
 
 
 def staff_say_it_stands(document: Any) -> bool:

@@ -7,6 +7,7 @@ import logging
 from typing import Any, assert_never
 
 from django.db import transaction
+from django.utils.translation import gettext as _
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -21,6 +22,7 @@ from order.accounting import (
 from order.accounting.movement import sends_without_an_answer
 from order.accounting.mydata import (
     MyDataAuthError,
+    MyDataDocumentInForce,
     MyDataNotListedError,
     MyDataValidationError,
 )
@@ -35,8 +37,10 @@ from order.communications.due import registered_credits
 from order.communications.email_claim import EmailClaim, OrderMark
 from order.models import Order, OrderHistory, RetailCredit
 from order.models.invoice import Invoice, MyDataStatus
+from order.models.return_receipt import ReturnReceipt
 from order.tasks import mydata as mydata_tasks
 from order.tasks import receipts as receipt_tasks
+from order.tasks import returns as return_tasks
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
@@ -64,7 +68,9 @@ def settle_canceled_receipt(order_id: int) -> str:
       so the receipt stands, reaches the customer and goes the credit path
       (``issue_pending_credits``), as for any refund after a receipt.
 
-    Only AADE refusing the cancel (``MyDataValidationError``) sends the
+    So does a receipt that has another document in force (a return receipt:
+    ``MyDataDocumentInForce``). Beside it only
+    AADE refusing the cancel (``MyDataValidationError``) sends the
     receipt the credit path as well, with the reason in an order note;
     unless the refusal is a 301 and AADE does not list the receipt either:
     the store's credentials do not reach it, and it is held for staff
@@ -151,6 +157,15 @@ def _settle_canceled_receipt(order_id: int) -> str:
             )
         try:
             response = mydata.cancel_document(invoice)
+        except MyDataDocumentInForce as exc:
+            # A return receipt says that its parcel left and came back.
+            return _credit_receipt_instead(
+                order,
+                invoice,
+                "another document of it is in force there ("
+                + ", ".join(each.document_number for each in exc.documents)
+                + ")",
+            )
         except MyDataValidationError as exc:
             try:
                 outcome = _credit_receipt_instead(
@@ -281,8 +296,9 @@ def _release_to_credit(order: Order, invoice, reason: str) -> str:
 def go_on_with(document: Any) -> None:
     """A cancel of *document* ended, and it is known what stands: what waited
     for that goes on (``order.accounting.open_cancel``). Each asks for itself
-    whether it is owed, so nothing is done twice. The sweep takes up what was
-    created and not sent: it is sent, or withdrawn with its receipt."""
+    whether it is owed, so nothing is done twice. What AADE never had of a
+    receipt that is canceled is withdrawn with it. The sweep takes up what was
+    created and not sent of one that stands."""
     document = type(document)._default_manager.get(pk=document.pk)
     if document.has_open_cancel():
         return
@@ -304,17 +320,55 @@ def go_on_with(document: Any) -> None:
                 .values_list("pk", flat=True)
             ):
                 tenant_celery.dispatch_on_commit(send_credit_email, [credit_id])
+        case Invoice() if document.mydata_status == MyDataStatus.CANCELED:
+            for kind, send in (
+                (RetailCredit, mydata_tasks.send_credit_to_mydata),
+                (ReturnReceipt, return_tasks.send_return_receipt_to_mydata),
+            ):
+                for unsent in (
+                    kind._default_manager.filter(
+                        invoice=document, mydata_mark__isnull=True
+                    )
+                    .exclude(mydata_status=MyDataStatus.CANCELED)
+                    .order_by("pk")
+                    .values_list("pk", flat=True)
+                ):
+                    # Which withdraws it.
+                    tenant_celery.dispatch_on_commit(send, [unsent])
 
 
-def issue_credits_for_staff(order: Order) -> str | None:
-    """Staff press "Issue credit documents" on *order*. Of a receipt or a credit
-    that was left to them (``open_cancel.hold_for_staff``) that says it stands,
+def another_receipt(
+    receipt: Invoice | None, shown_id: int | None
+) -> str | None:
+    """Why a press is not taken: the order's *receipt* is not the one that the
+    window showed (*shown_id*), or ``None`` when it is."""
+    if (receipt.pk if receipt is not None else None) == shown_id:
+        return None
+    if receipt is None:
+        return _(
+            "Nothing was done: the receipt that the window showed is no longer "
+            "the order's. Open it again."
+        )
+    return _(
+        "Nothing was done: the order's receipt is now %(receipt)s, and the "
+        "window showed another. Open it again."
+    ) % {"receipt": receipt.invoice_number}
+
+
+def issue_credits_for_staff(
+    order: Order, *, receipt_id: int | None
+) -> str | None:
+    """Staff press "Issue credit documents" on *order*, in a window that showed
+    them the receipt *receipt_id* (``None``: no receipt): of any other this does
+    nothing. Of a receipt or a credit that was left to them (``open_cancel.hold_for_staff``) that says it stands,
     and a receipt set aside for its cancel is released. Returns why nothing is
     issued now, or ``None``: while a cancel of the receipt is open, a credit
     that stands is emailed once the receipt does (:func:`go_on_with`)."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
         receipt = Invoice.objects.of(order)
+        if (why := another_receipt(receipt, receipt_id)) is not None:
+            return why
         if receipt is not None:
             documents = [
                 receipt,

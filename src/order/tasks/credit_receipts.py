@@ -7,6 +7,7 @@ import logging
 from typing import Any, assert_never
 
 from django.db import transaction
+from django.utils.translation import gettext as _
 
 from core import celery_app
 from core.monitored_task import MonitoredTask
@@ -336,15 +337,38 @@ def go_on_with(document: Any) -> None:
                     tenant_celery.dispatch_on_commit(send, [unsent])
 
 
-def issue_credits_for_staff(order: Order) -> str | None:
-    """Staff press "Issue credit documents" on *order*. Of a receipt or a credit
-    that was left to them (``open_cancel.hold_for_staff``) that says it stands,
+def another_receipt(
+    receipt: Invoice | None, shown_id: int | None
+) -> str | None:
+    """Why a press is not taken: the order's *receipt* is not the one that the
+    window showed (*shown_id*), or ``None`` when it is."""
+    if (receipt.pk if receipt is not None else None) == shown_id:
+        return None
+    if receipt is None:
+        return _(
+            "Nothing was done: the receipt that the window showed is no longer "
+            "the order's. Open it again."
+        )
+    return _(
+        "Nothing was done: the order's receipt is now %(receipt)s, and the "
+        "window showed another. Open it again."
+    ) % {"receipt": receipt.invoice_number}
+
+
+def issue_credits_for_staff(
+    order: Order, *, receipt_id: int | None
+) -> str | None:
+    """Staff press "Issue credit documents" on *order*, in a window that showed
+    them the receipt *receipt_id* (``None``: no receipt): of any other this does
+    nothing. Of a receipt or a credit that was left to them (``open_cancel.hold_for_staff``) that says it stands,
     and a receipt set aside for its cancel is released. Returns why nothing is
     issued now, or ``None``: while a cancel of the receipt is open, a credit
     that stands is emailed once the receipt does (:func:`go_on_with`)."""
     with transaction.atomic():
         order = Order.objects.select_for_update().get(pk=order.pk)
         receipt = Invoice.objects.of(order)
+        if (why := another_receipt(receipt, receipt_id)) is not None:
+            return why
         if receipt is not None:
             documents = [
                 receipt,

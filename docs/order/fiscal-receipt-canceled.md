@@ -38,6 +38,29 @@ send of a credit or of a return receipt looks for an open cancel and writes that
 sent in one transaction too (`persist_submission_intent`,
 `SendClaim.RECEIPT_CANCELING`). Nothing is sent to AADE while the row is locked.
 
+**C4, error 228 with no MARK found.** The platform does not ask again by itself. The
+note says where staff look for the document, and which button looks for its MARK again
+once myDATA shows it (`open_cancel.held_without_a_mark`).
+
+### Which receipt an act is about
+
+An order can have a second receipt once the first was canceled, so an act that waits (a
+queued task, a retry, a window left open) may find another in force than the one it was
+asked about.
+
+| The act | What it goes by |
+|---|---|
+| cancel in myDATA: the button and `cancel_mydata_invoice` | the receipt the window named. The window posts its id, the task carries it, and neither touches another |
+| "Issue credit documents", which may say that a receipt left to staff stands | the receipt the window named, judged under the order's lock |
+| `cancel_mydata_credit`, `cancel_mydata_return`, `send_credit_to_mydata`, `send_credit_email`, `send_return_receipt_to_mydata`, `close_returned_movement`, `decide_unanswered_cancel` | the document's own id |
+| `settle_canceled_receipt` | the receipt that the order's cancel set aside, by its mark on the row |
+| `issue_pending_credits` | the receipt in force, under the lock: it is credited only for what went back after it was issued |
+| `generate_order_invoice` | issues one only where none is in force, and never replaces one |
+| `send_invoice_to_mydata`, "Send receipt to myDATA" | the receipt in force, which is owed its registration. A canceled one is refused |
+| `send_invoice_email` | the receipt in force, once: setting the old one aside starts its mark over, and a "send again" of the old one finds nothing to take |
+| `issue_return_receipt` | the receipt in force, and only while it declares the movement of the parcel that came back |
+| "Regenerate receipt" | the receipt in force: the same number and figures |
+
 ### What the order's history says after it
 
 | The sale | The note (`receipt_rules.left_to_document`) |
@@ -69,6 +92,10 @@ the sweeps are refused by `receipt_rules.receipt_refusal`: they would undo what 
 | I14 | its sale was put back ([kept goods](kept-goods.md)) | canceled | staff | as I1 |
 | I15 | any | canceled | two at once | one new receipt, one number |
 
+What the new receipt leaves unsaid (I13: the movement, and the VAT period when the
+parcel left in an earlier month) is noted when it is issued, not at the press: one
+that waited (I11) is judged by what is true then (`invoicing._note_what_it_leaves`).
+
 The button says "Scheduled" only when a receipt is on its way. All is judged and
 written under the order's lock, the setting aside included, so the second of two finds
 the first one's work.
@@ -78,13 +105,16 @@ the first one's work.
 Read on 28 December 2026.
 
 - **A document is canceled only if it was never used, and a used one is credited.**
-  AADE's handbook of questions and answers 2025, printed p. 178, question 24:
+  AADE's handbook of questions and answers 2025, printed p. 178, question 24, asks of
+  the canceling *document*: «Πότε εκδίδεται ειδικό ακυρωτικό στοιχείο;». The answer:
   «Εκδίδεται στην περίπτωση που δεν έχει γίνει χρήση του παραστατικού πώλησης, δηλαδή
   δεν έχει παραδοθεί αυτό στον αντισυμβαλλόμενο. Στην περίπτωση που έχει γίνει χρήση
   του παραστατικού πώλησης εκδίδεται πιστωτικό τιμολόγιο»
   ([text](https://www.aade.gr/sites/default/files/2025-06/egxeiridio_erotiseis_apantiseis_forologias_2025.pdf)).
-  Α.1138/2020 names the act the same way: «Ακύρωση Παραστατικών Οντότητας (μη χρήση
-  παραστατικού)» ([text](https://www.aade.gr/sites/default/files/2023-01/A.1138_2020_kwdikopoi_me_1188_2022.pdf)).
+  Α.1138/2020 lists the act that myDATA takes in the same words: «Ακύρωση Παραστατικών
+  Οντότητας (μη χρήση παραστατικού)» ([text](https://www.aade.gr/sites/default/files/2023-01/A.1138_2020_kwdikopoi_me_1188_2022.pdf)).
+  **Our reading** is that the answer holds for `CancelInvoice` as well, which issues no
+  document of its own: neither text says so of the method by name.
 - **A refund does not forbid it; use does.** No text we found speaks of a receipt with
   a refund. **Our reading:** the condition is asked of each document. A customer who was
   given the receipt or the credit has used it, so neither is canceled, and the two are

@@ -216,6 +216,37 @@ def hold_for_staff(document: Any, why: str) -> str:
     return "held_for_staff"
 
 
+def held_without_a_mark(document: Any, aade_said: str) -> str:
+    """AADE answers that it holds *document* already (228), and does not list
+    it, so the platform cannot record its MARK: what staff do about it. AADE's
+    words are quoted, and may name the MARK. The platform does not
+    ask again by itself. The button they press does: AADE registers nothing
+    twice under one uid, and the MARK is looked for again."""
+    if isinstance(document, Invoice):
+        button = _("Send receipt to myDATA")
+    elif isinstance(document, RetailCredit):
+        button = _("Issue credit documents (myDATA)")
+    else:
+        button = _("Record returned parcel (myDATA)")
+    return _(
+        "myDATA answered that it holds %(number)s already (“%(said)s”), and "
+        "does not show it to the store, so the platform could not record its "
+        "MARK. Look for it in myDATA with your accountant: by the MARK, if "
+        "the answer names one, or by series %(series)s, number %(aa)s. Once "
+        "it is there, press “%(button)s” on the order, and the platform finds "
+        "it. If it is not there, check the store's myDATA user ID and "
+        "subscription key, and ask AADE about the uid %(uid)s. Until the "
+        "platform has its MARK, neither it nor its receipt can be canceled."
+    ) % {
+        "number": document.document_number,
+        "said": aade_said,
+        "series": document.mydata_series,
+        "aa": document.mydata_aa,
+        "button": button,
+        "uid": document.mydata_uid,
+    }
+
+
 def staff_say_it_stands(document: Any) -> bool:
     """Staff act on *document*, which was left to them (:func:`hold_for_staff`):
     it stands, and no cancel of it is open. Nothing of any other. The caller

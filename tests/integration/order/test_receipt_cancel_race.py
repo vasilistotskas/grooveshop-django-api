@@ -19,7 +19,6 @@ from order.models.invoice import InvoiceCounter, MyDataStatus
 from order.refunds.service import RefundService
 from order.tasks import receipts
 from order.tasks.mydata import (
-    cancel_mydata_invoice,
     send_credit_to_mydata,
 )
 from order.tasks.receipts import (
@@ -29,6 +28,7 @@ from order.tasks.receipts import (
 from tests.utils.concurrency import Worker, in_thread, race
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
+    cancel_receipt_of,
     credits_of,
     eur,
     paid_receipt_order,
@@ -94,7 +94,7 @@ def test_c7_the_cancel_comes_first(aade, unsent):
         with patch.object(
             open_cancel, "in_force_of", side_effect=judge_as_the_send_goes_on
         ):
-            canceled = cancel_mydata_invoice(order.pk)
+            canceled = cancel_receipt_of(order)
         sender.finish(WAIT)
 
     assert failures == []
@@ -124,7 +124,7 @@ def test_c7_the_credit_comes_first(aade, unsent):
             lambda: sent.append(send_credit_to_mydata(credit_id)), failures
         )
         assert at_aade.wait(WAIT), failures
-        canceled = cancel_mydata_invoice(order.pk)
+        canceled = cancel_receipt_of(order)
         answer.set()
         sender.finish(WAIT)
 
@@ -139,7 +139,7 @@ def canceled(aade):
     """A shipped order whose receipt staff canceled in myDATA."""
     order = paid_receipt_order()
     registered_receipt_of(order)
-    assert cancel_mydata_invoice(order.pk) is True
+    assert cancel_receipt_of(order) is True
     return order
 
 

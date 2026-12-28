@@ -127,14 +127,9 @@ def submit_document_to_mydata(task, order: Order, document):
             document.mydata_uid,
             exc,
         )
-        OrderHistory.log_note(
-            order=order,
-            note=(
-                f"myDATA duplicate uid for {number}; automatic MARK "
-                "recovery failed — manual reconciliation required "
-                f"(uid={document.mydata_uid}). myDATA said: {exc.message}"
-            ),
-        )
+        with translation.override(store_language()):
+            note = open_cancel.held_without_a_mark(document, exc.message)
+        OrderHistory.log_note(order=order, note=note)
         return None
     except (MyDataValidationError, MyDataAuthError) as exc:
         logger.error(
@@ -200,6 +195,11 @@ def send_invoice_to_mydata(self, order_id: int) -> bool:
         return False
 
     invoice = order.invoice
+    if invoice is not None and invoice.mydata_status == MyDataStatus.CANCELED:
+        # Canceled since this was queued: it has its MARK, and is not
+        # registered anew.
+        logger.info("Receipt %s is canceled in myDATA", invoice.invoice_number)
+        return False
     if invoice is not None and not invoice.has_document():
         # Its render never finished (a worker stopped after the row was
         # committed): rendered now, number and figures as issued, since
@@ -808,24 +808,21 @@ def _cancel_at_aade(document) -> Canceled | None:
     max_retries=3,
     default_retry_delay=300,
 )
-def cancel_mydata_invoice(self, order_id: int) -> bool:
-    """Send a ``CancelInvoice`` for the order's registered receipt.
+def cancel_mydata_invoice(self, *, receipt_id: int) -> bool:
+    """Send a ``CancelInvoice`` for a registered receipt issued in error (admin
+    only): a sale that did not happen is undone by a credit document, never by
+    canceling its receipt.
 
-    Only for a receipt issued in error, and only from the admin action:
-    a sale that did not happen is undone by a credit document, never by
-    cancelling the receipt. Fails fast when there is no MARK.
+    It cancels the receipt that staff saw, and no other: by the time a retry
+    runs the order may have another (``receipts.issue_receipt_for_staff``).
+    Given by name, so that no other number is ever taken for it.
     """
-    try:
-        order = Order.objects.select_related("user").get(id=order_id)
-    except Order.DoesNotExist:
-        logger.error(
-            "Could not cancel myDATA receipt - Order #%s not found", order_id
-        )
-        return False
-    invoice = order.invoice
+    invoice = (
+        Invoice.objects.select_related("order").filter(pk=receipt_id).first()
+    )
     if invoice is None:
         return False
-    return cancel_registered_document(self, order, invoice)
+    return cancel_registered_document(self, invoice.order, invoice)
 
 
 @celery_app.task(

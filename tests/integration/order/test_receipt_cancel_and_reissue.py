@@ -5,7 +5,7 @@ Each test names the rows it holds of ``docs/order/fiscal-receipt-canceled.md``."
 
 from __future__ import annotations
 
-from datetime import timedelta
+from datetime import datetime, timedelta
 from decimal import Decimal
 from unittest.mock import patch
 
@@ -46,6 +46,7 @@ from tests.integration.order.test_receipt_with_movement_cancel import (
 from tests.integration.order.test_return_receipt import _shipped_acs
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
+    cancel_receipt_of,
     credits_of,
     eur,
     mark_shipped,
@@ -133,7 +134,7 @@ def _receipts(order: Order) -> list[tuple[Decimal, bool, str]]:
 
 
 def _press(order: Order, action: str) -> str:
-    request = _admin_request()
+    request = _admin_request(shows=_now(order))
     getattr(OrderAdmin(Order, AdminSite()), action)(request, object_id=order.pk)
     [said] = [str(message) for message in request._messages]
     return said
@@ -177,7 +178,7 @@ class TestWhatIsCanceledFirst:
             assert _press(order, "cancel_mydata_invoice_now") == why
         queued.assert_not_called()
 
-        assert cancel_mydata_invoice(order.pk) is False
+        assert cancel_receipt_of(order) is False
 
         assert aade.cancelled == []
         invoice.refresh_from_db()
@@ -290,7 +291,7 @@ class TestWhatIsCanceledFirst:
             RetailCredit.objects.update(**state)
 
         with commit():
-            assert cancel_mydata_invoice(order.pk) is True
+            assert cancel_receipt_of(order) is True
 
         credit = credits_of(order).get()
         assert (credit.mydata_status, credit.mydata_error_code) == (
@@ -317,7 +318,7 @@ class TestWhatIsCanceledFirst:
         )
 
         with commit():
-            assert cancel_mydata_invoice(order.pk) is True
+            assert cancel_receipt_of(order) is True
 
         receipt.refresh_from_db()
         assert receipt.mydata_status == CANCELED
@@ -379,7 +380,7 @@ class TestWhatIsCanceledFirst:
         credit = credits_of(order).get()
         assert cancel_mydata_credit(credit.pk) is True
 
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         assert aade.cancelled == [credit.mydata_mark, invoice.mydata_mark]
         assert order_notes(order)[0] == _left()
@@ -404,7 +405,7 @@ class TestWhatIsCanceledFirst:
         invoice = registered_receipt_of(order)
         aade.lose_cancel_answers = True
         with patch.object(cancel_mydata_invoice, "max_retries", 0):
-            assert cancel_mydata_invoice(order.pk) is False
+            assert cancel_receipt_of(order) is False
         assert _left() not in order_notes(order)
 
         assert (
@@ -416,7 +417,7 @@ class TestWhatIsCanceledFirst:
     def test_c1_i4_nothing_is_left_of_a_sale_paid_back_in_full(self, aade):
         order, _invoice = _refunded(None)
         assert cancel_mydata_credit(credits_of(order).get().pk) is True
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         why = (
             "Order #%(order_id)s was refunded in full before its receipt was "
@@ -433,7 +434,7 @@ class TestAnotherReceipt:
         """A sale of 100 whose receipt staff canceled in myDATA."""
         order = paid_receipt_order()
         registered_receipt_of(order)
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
         return _now(order)
 
     @pytest.mark.parametrize(
@@ -511,7 +512,7 @@ class TestAnotherReceipt:
         registered_receipt_of(order)
         OrderLifecycleService.update_order_status(order, OrderStatus.RETURNED)
         assert cancel_mydata_credit(credits_of(order).get().pk) is True
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         why = (
             "Order #%(order_id)s closed unpaid, so there is no sale to "
@@ -583,10 +584,27 @@ class TestAnotherReceipt:
         assert _receipts(canceled)[1:] == [(Decimal("100.00"), True, CONFIRMED)]
 
 
+def _left_unsaid(new: Invoice, left: datetime | None) -> str:
+    """The note of *new*, issued after its parcel left; *left*, when that was
+    in an earlier month."""
+    said = [
+        _noted("Receipt %(number)s:", number=new.invoice_number),
+        _noted(
+            "The movement of the goods stays without a document: none can be "
+            "issued after it."
+        ),
+    ]
+    if left is not None:
+        with translation.override(store_language()):
+            on = date_format(timezone.localtime(left))
+        said.append(_noted(VAT, date=on))
+    return " ".join(said)
+
+
 @pytest.mark.usefixtures("dispatch_point")
 class TestItsMovement:
     def _canceled(self, order: Order) -> None:
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
     def test_i12_before_the_pickup_it_declares_it(
         self, aade, commit, django_capture_on_commit_callbacks
@@ -637,18 +655,41 @@ class TestItsMovement:
             True,
             False,
         ]
-        said = [
-            _noted(ASKED_FOR, receipt=first.invoice_number),
-            _noted(
-                "The movement of the goods stays without a document: none can "
-                "be issued after it."
-            ),
-        ]
-        if days_ago:
-            with translation.override(store_language()):
-                on = date_format(timezone.localtime(left))
-            said.append(_noted(VAT, date=on))
-        assert " ".join(said) in order_notes(order)
+        assert _noted(ASKED_FOR, receipt=first.invoice_number) in order_notes(
+            order
+        )
+        assert _left_unsaid(new, left if days_ago else None) in order_notes(
+            order
+        )
+
+    def test_i11_i13_what_it_leaves_unsaid_is_judged_when_it_is_issued(
+        self, aade, commit, django_capture_on_commit_callbacks
+    ):
+        """At the press the parcel had not left."""
+        order = acs_order()
+        issue_receipt_of(order, django_capture_on_commit_callbacks)
+        self._canceled(order)
+        with patch(
+            "order.tasks.receipts.receipt_blockers", return_value="a refund"
+        ):
+            assert "deferred" in _issue(order)
+        with commit():
+            OrderLifecycleService.update_order_status(
+                _now(order), OrderStatus.SHIPPED
+            )
+        left = timezone.now() - timedelta(days=40)
+        # As if the shipping had found it still waiting for its refund.
+        Invoice.objects.in_force().filter(order=order).delete()
+        Order.objects.filter(pk=order.pk).update(
+            shipped_at=left, metadata={"receipt_deferred": True}
+        )
+
+        with commit():
+            allocate_credit_sources()
+
+        new = _now(order).invoice
+        assert new.movement == {}
+        assert _left_unsaid(new, left) in order_notes(order)
 
     def test_i2_shipping_does_not_bring_back_what_staff_canceled(
         self, aade, commit, django_capture_on_commit_callbacks

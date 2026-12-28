@@ -125,10 +125,13 @@ def _answer(answer):
     return answer
 
 
-def _admin_request(data=None):
-    request = RequestFactory().post(
-        "/admin/order/order/", data or {"_form_submitted": "on"}
-    )
+def _admin_request(data=None, *, shows: Order | None = None):
+    """The POST of a dialog; of one that names a receipt, it is the one that
+    the order *shows* had when it opened."""
+    data = {**(data or {}), "_form_submitted": "on"}
+    if shows is not None and shows.invoice is not None:
+        data["receipt"] = shows.invoice.pk
+    request = RequestFactory().post("/admin/order/order/", data)
     request.user = UserAccountFactory(is_staff=True, is_superuser=True)
     request.session = {}
     request._messages = FallbackStorage(request)
@@ -882,7 +885,7 @@ class TestAReceiptMyDataCannotSee:
             with django_capture_on_commit_callbacks(execute=True):
                 OrderAdmin(Order, AdminSite()).cancel_mydata_invoice_now(
                     # The confirmation dialog's POST.
-                    _admin_request({"_form_submitted": "on"}),
+                    _admin_request(shows=order),
                     object_id=order.pk,
                 )
 
@@ -898,7 +901,7 @@ class TestAReceiptMyDataCannotSee:
             order, invoice = self._held(django_capture_on_commit_callbacks)
             with django_capture_on_commit_callbacks(execute=True):
                 OrderAdmin(Order, AdminSite()).issue_credit_documents_now(
-                    _admin_request(), object_id=order.pk
+                    _admin_request(shows=order), object_id=order.pk
                 )
 
         invoice.refresh_from_db()

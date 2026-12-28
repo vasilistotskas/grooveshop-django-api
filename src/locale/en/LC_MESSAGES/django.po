@@ -13314,6 +13314,13 @@ msgstr "Nothing was changed: order %(order_id)s is not as it was when you opened
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 
+#, python-format
+msgid "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
+msgstr "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
+
+msgid "Nothing was done: the receipt that the window showed is no longer the order's. Open it again."
+msgstr "Nothing was done: the receipt that the window showed is no longer the order's. Open it again."
+
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Nothing was saved. Fix the marked texts."
 
@@ -16381,6 +16388,10 @@ msgid "Receipt %(number)s waits to be canceled in myDATA. The order's history sa
 msgstr "Receipt %(number)s waits to be canceled in myDATA. The order's history says what it waits for: try again after it."
 
 #, python-format
+msgid "Receipt %(number)s:"
+msgstr "Receipt %(number)s:"
+
+#, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
 msgstr "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
 
@@ -16391,6 +16402,10 @@ msgstr "Receipt %(receipt)s was canceled in myDATA, so the sale needs a new rece
 #, python-format
 msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
 msgstr "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
+
+#, python-format
+msgid "Receipt %(receipt)s, %(total)s."
+msgstr "Receipt %(receipt)s, %(total)s."
 
 msgid "Receipt Counter"
 msgstr "Receipt Counter"
@@ -27234,6 +27249,10 @@ msgstr "myDATA UID"
 
 msgid "myDATA Unanswered Since"
 msgstr "myDATA Unanswered Since"
+
+#, python-format
+msgid "myDATA answered that it holds %(number)s already (“%(said)s”), and does not show it to the store, so the platform could not record its MARK. Look for it in myDATA with your accountant: by the MARK, if the answer names one, or by series %(series)s, number %(aa)s. Once it is there, press “%(button)s” on the order, and the platform finds it. If it is not there, check the store's myDATA user ID and subscription key, and ask AADE about the uid %(uid)s. Until the platform has its MARK, neither it nor its receipt can be canceled."
+msgstr "myDATA answered that it holds %(number)s already (“%(said)s”), and does not show it to the store, so the platform could not record its MARK. Look for it in myDATA with your accountant: by the MARK, if the answer names one, or by series %(series)s, number %(aa)s. Once it is there, press “%(button)s” on the order, and the platform finds it. If it is not there, check the store's myDATA user ID and subscription key, and ask AADE about the uid %(uid)s. Until the platform has its MARK, neither it nor its receipt can be canceled."
 
 msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
 msgstr "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."

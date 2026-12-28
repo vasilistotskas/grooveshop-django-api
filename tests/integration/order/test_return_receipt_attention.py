@@ -29,7 +29,6 @@ from order.models import Invoice, Order, ReturnReceipt
 from order.models.invoice import MyDataStatus
 from order.models.retail_credit import RetailCredit
 from order.tasks.mydata import (
-    cancel_mydata_invoice,
     retry_receipts_with_mydata,
 )
 from order.tasks.returns import (
@@ -52,6 +51,7 @@ from tests.integration.order.test_return_receipt import (
     _shipped_boxnow,
 )
 from tests.utils.mydata import FakeAade, mydata_enabled
+from tests.utils.mydata_lifecycle import cancel_receipt_of
 from tests.utils.receipt_movement import (
     order_notes,
 )
@@ -108,7 +108,7 @@ class TestItsRetailReceiptIsCanceled:
     ):
         order, invoice = _shipped_acs(django_capture_on_commit_callbacks)
         receipt = _never_sent(order)
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         with commit():
             assert send_return_receipt_to_mydata(receipt.pk) is False
@@ -177,7 +177,7 @@ class TestItsRetailReceiptIsCanceled:
             mydata_error_code="228",
             mydata_unanswered_since=None,
         )
-        assert cancel_mydata_invoice(order.pk) is False
+        assert cancel_receipt_of(order) is False
         assert aade.cancelled == []
         _canceled_in_mydata(invoice)
         _a_while_ago(receipt)
@@ -223,7 +223,7 @@ class TestItsRetailReceiptIsCanceled:
         assert receipt.mydata_status == MyDataStatus.REJECTED
         assert receipt.mydata_error_code == "228"
         assert aade.returns == []
-        assert cancel_mydata_invoice(order.pk) is False
+        assert cancel_receipt_of(order) is False
         assert aade.cancelled == []
 
     def test_a_movement_still_open_is_not_asked_about(
@@ -246,7 +246,7 @@ class TestCancelingTheRetailReceipt:
     def test_a_live_return_receipt_refuses_it(self, aade, returned):
         order, invoice, receipt = returned
 
-        assert cancel_mydata_invoice(order.pk) is False
+        assert cancel_receipt_of(order) is False
 
         assert aade.cancelled == []
         invoice.refresh_from_db()
@@ -261,7 +261,7 @@ class TestCancelingTheRetailReceipt:
     def test_one_aade_may_hold_refuses_it_too(self, aade, unanswered):
         order, _invoice, _receipt = unanswered
 
-        assert cancel_mydata_invoice(order.pk) is False
+        assert cancel_receipt_of(order) is False
 
         assert aade.cancelled == []
 
@@ -273,7 +273,7 @@ class TestCancelingTheRetailReceipt:
         send, canceled = aade._send, []
 
         def cancel_meanwhile(xml_bytes):
-            canceled.append(cancel_mydata_invoice(order.pk))
+            canceled.append(cancel_receipt_of(order))
             return send(xml_bytes)
 
         with patch(SEND, side_effect=cancel_meanwhile):
@@ -298,7 +298,7 @@ class TestCancelingTheRetailReceipt:
             "order.accounting.mydata.client.MyDataClient.cancel_invoice",
             side_effect=send_meanwhile,
         ):
-            assert cancel_mydata_invoice(order.pk) is True
+            assert cancel_receipt_of(order) is True
 
         assert aade.returns == []
         with commit():
@@ -313,7 +313,7 @@ class TestCancelingTheRetailReceipt:
         order, invoice, receipt = returned
         assert cancel_mydata_return(receipt.pk) is True
 
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         assert aade.cancelled == [receipt.mydata_mark, invoice.mydata_mark]
 
@@ -352,7 +352,7 @@ class TestCancelingAReturnReceipt:
         aade.lose_cancel_answers = False
 
         assert cancel_mydata_return(receipt.pk) is True
-        assert cancel_mydata_invoice(order.pk) is True
+        assert cancel_receipt_of(order) is True
 
         receipt.refresh_from_db()
         assert receipt.mydata_status == MyDataStatus.CANCELED

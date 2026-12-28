@@ -13323,6 +13323,13 @@ msgstr "Δεν άλλαξε τίποτα: η παραγγελία %(order_id)s �
 msgid "Nothing was changed: the order is not as it was when you opened the window. Open it again."
 msgstr "Δεν άλλαξε τίποτα: η παραγγελία δεν είναι όπως ήταν όταν ανοίξατε το παράθυρο. Ανοίξτε το ξανά."
 
+#, python-format
+msgid "Nothing was done: the order's receipt is now %(receipt)s, and the window showed another. Open it again."
+msgstr "Δεν έγινε τίποτα: η απόδειξη της παραγγελίας είναι τώρα η %(receipt)s και το παράθυρο έδειχνε άλλη. Ανοίξτε το ξανά."
+
+msgid "Nothing was done: the receipt that the window showed is no longer the order's. Open it again."
+msgstr "Δεν έγινε τίποτα: η απόδειξη που έδειχνε το παράθυρο δεν είναι πια της παραγγελίας. Ανοίξτε το ξανά."
+
 msgid "Nothing was saved. Fix the marked texts."
 msgstr "Δεν αποθηκεύτηκε τίποτα. Διορθώστε τα κείμενα που επισημαίνονται."
 
@@ -16392,6 +16399,10 @@ msgid "Receipt %(number)s waits to be canceled in myDATA. The order's history sa
 msgstr "Η απόδειξη %(number)s περιμένει να ακυρωθεί στο myDATA. Το ιστορικό της παραγγελίας λέει τι περιμένει: δοκιμάστε ξανά μετά."
 
 #, python-format
+msgid "Receipt %(number)s:"
+msgstr "Απόδειξη %(number)s:"
+
+#, python-format
 msgid "Receipt %(receipt)s was canceled in myDATA, and staff asked for another in its place."
 msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA και το προσωπικό ζήτησε άλλη στη θέση της."
 
@@ -16402,6 +16413,10 @@ msgstr "Η απόδειξη %(receipt)s ακυρώθηκε στο myDATA, οπό
 #, python-format
 msgid "Receipt %(receipt)s was credited when the order closed (%(credit)s, %(date)s), so the sale needs a new receipt. If the credit is in another VAT period than the new receipt, the VAT is still due once: amend the return of the credit's period so that it does not take the credit off. Leave the VAT of the new receipt out of the return of its own period."
 msgstr "Η απόδειξη %(receipt)s πιστώθηκε όταν έκλεισε η παραγγελία (%(credit)s, %(date)s), οπότε η πώληση χρειάζεται νέα απόδειξη. Αν το πιστωτικό είναι σε άλλη περίοδο ΦΠΑ από τη νέα απόδειξη, ο ΦΠΑ οφείλεται και πάλι μία φορά: υποβάλετε τροποποιητική δήλωση για την περίοδο του πιστωτικού, ώστε να μην αφαιρεί το πιστωτικό. Αφήστε τον ΦΠΑ της νέας απόδειξης έξω από τη δήλωση της δικής της περιόδου."
+
+#, python-format
+msgid "Receipt %(receipt)s, %(total)s."
+msgstr "Απόδειξη %(receipt)s, %(total)s."
 
 msgid "Receipt Counter"
 msgstr "Μετρητής αποδείξεων"
@@ -27239,6 +27254,10 @@ msgstr "myDATA UID"
 
 msgid "myDATA Unanswered Since"
 msgstr "Αναπάντητη αποστολή myDATA από"
+
+#, python-format
+msgid "myDATA answered that it holds %(number)s already (“%(said)s”), and does not show it to the store, so the platform could not record its MARK. Look for it in myDATA with your accountant: by the MARK, if the answer names one, or by series %(series)s, number %(aa)s. Once it is there, press “%(button)s” on the order, and the platform finds it. If it is not there, check the store's myDATA user ID and subscription key, and ask AADE about the uid %(uid)s. Until the platform has its MARK, neither it nor its receipt can be canceled."
+msgstr "Το myDATA απάντησε ότι έχει ήδη το παραστατικό %(number)s («%(said)s») και δεν το εμφανίζει στο κατάστημα, οπότε η πλατφόρμα δεν μπόρεσε να καταγράψει το MARK του. Αναζητήστε το στο myDATA με τον λογιστή σας: με το MARK, αν το γράφει η απάντηση, ή με σειρά %(series)s, αριθμό %(aa)s. Μόλις εμφανιστεί εκεί, πατήστε «%(button)s» στην παραγγελία και η πλατφόρμα το βρίσκει. Αν δεν υπάρχει, ελέγξτε το αναγνωριστικό χρήστη και το κλειδί συνδρομής myDATA του καταστήματος και ρωτήστε την ΑΑΔΕ για το uid %(uid)s. Μέχρι να έχει η πλατφόρμα το MARK, δεν μπορεί να ακυρωθεί ούτε αυτό ούτε η απόδειξή του."
 
 msgid "myDATA counts a receipt in the month it was issued. This report counts the sale in the month its parcel left, and a return in the month the money went back. These lists name the documents the two put in different months. When the range covers several months, each one is compared on its own, so an order can be in the list of one month and in that of the next. Of a month the range cuts, only the days inside the range are compared."
 msgstr "Το myDATA μετράει μια απόδειξη στον μήνα που εκδόθηκε. Αυτή η αναφορά μετράει την πώληση στον μήνα που έφυγε το δέμα της, και μια επιστροφή στον μήνα που επιστράφηκαν τα χρήματα. Οι λίστες δείχνουν τα παραστατικά που τα δύο βάζουν σε διαφορετικό μήνα. Όταν το διάστημα έχει πολλούς μήνες, ο καθένας συγκρίνεται χωριστά, οπότε μια παραγγελία μπορεί να βρίσκεται στη λίστα ενός μήνα και σε εκείνη του επόμενου. Αν το διάστημα κόβει έναν μήνα, συγκρίνονται μόνο οι ημέρες του που είναι μέσα στο διάστημα."

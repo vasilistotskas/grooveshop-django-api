@@ -6,7 +6,6 @@ from typing import Any
 from celery.exceptions import Retry
 from django.db import transaction
 from django.utils import timezone, translation
-from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 
 from core import celery_app
@@ -204,36 +203,11 @@ def _set_aside(order: Order, canceled: Invoice, user: Any) -> None:
     order.refresh_from_db(fields=["metadata"])
     OrderMark(INVOICE_EMAIL_SENT_FLAG, pk=order.pk).start_over(order)
     with translation.override(store_language()):
-        said = [
-            _(
-                "Receipt %(receipt)s was canceled in myDATA, and staff asked "
-                "for another in its place."
-            )
-            % {"receipt": canceled.invoice_number}
-        ]
-        if order.shipped_at is not None and canceled.movement:
-            said.append(
-                _(
-                    "The movement of the goods stays without a document: "
-                    "none can be issued after it."
-                )
-            )
-        if order.shipped_at is not None and _left_in_an_earlier_month(order):
-            said.append(
-                _(
-                    "The VAT of the sale is due for the period the parcel left "
-                    "(%(date)s). If the new receipt is in a later VAT period, "
-                    "leave its VAT out of the return of that period, and keep "
-                    "it in the return of the period the parcel left."
-                )
-                % {"date": date_format(timezone.localtime(order.shipped_at))}
-            )
-        OrderHistory.log_note(order=order, note=" ".join(said), user=user)
-
-
-def _left_in_an_earlier_month(order: Order) -> bool:
-    left, today = timezone.localtime(order.shipped_at), timezone.localdate()
-    return (left.year, left.month) < (today.year, today.month)
+        note = _(
+            "Receipt %(receipt)s was canceled in myDATA, and staff asked "
+            "for another in its place."
+        ) % {"receipt": canceled.invoice_number}
+    OrderHistory.log_note(order=order, note=note, user=user)
 
 
 def send_document_email(

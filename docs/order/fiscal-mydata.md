@@ -391,9 +391,9 @@ neither table fails it, and so does one of the first that acts while a cancel is
 | `receipt_rules.hold_receipt_for_cancel`, `handlers.settle_receipt_of_canceled_order` | they open one |
 | `credit_receipts.issue_pending_credits`, `returns.issue_return_receipt`, `mydata.retry_receipts_with_mydata`, `returns.queue_unfinished_returns`, `handlers.handle_order_shipped` | they queue places of the first table |
 | `credit_documents._create_credit`, `return_documents.create_return_receipt`, `kept_goods._credits_in_force`, `kept_goods._is_undone`, `kept_goods._withdraw_the_credit_aade_never_had`, `kept_goods._supersede_the_receipt` | behind a place of the first table |
-| `mydata.submit_document_to_mydata`, `receipts.generate_order_invoice`, `receipt_rules.refuse_if_fully_refunded`, `movement.refused_for_its_content`, `movement.receipt_movement`, `movement.sends_without_an_answer`, `movement.send_in_flight`, `return_documents.withdraw_unsent` | about a document that AADE has not registered. Only a registered one is canceled |
+| `mydata.submit_document_to_mydata`, `mydata.send_invoice_to_mydata`, `receipts.generate_order_invoice`, `receipt_rules.refuse_if_fully_refunded`, `movement.refused_for_its_content`, `movement.receipt_movement`, `movement.sends_without_an_answer`, `movement.send_in_flight`, `return_documents.withdraw_unsent` | about a document that AADE has not registered. Only a registered one is canceled |
 | `invoicing._persist_invoice_row` | a new receipt only where the order has none in force |
-| `receipt_rules.receipt_refusal`, `receipt_rules.canceled_receipt`, `receipts._set_aside` | about a receipt whose cancel ended: it is canceled, or one was |
+| `receipt_rules.receipt_refusal`, `receipt_rules.canceled_receipt`, `receipts._set_aside`, `invoicing._note_what_it_leaves` | about a receipt whose cancel ended: it is canceled, or one was |
 | `receipts.issue_receipt_for_staff` | only a canceled receipt is replaced. Of a registered one staff read why not, an open cancel included |
 | `open_cancel.in_force_of`, `open_cancel.what_to_cancel_first` | the other way round: what keeps the receipt itself from being canceled. A document whose cancel is open counts as in force |
 | `credit_documents._credited_total`, `room.headroom` | a credit whose cancel is open counts as in force, so a receipt is never credited beyond its total |

@@ -191,7 +191,7 @@ Read on 27 December 2026.
   ([text](https://www.aade.gr/sites/default/files/2024-10/kodikas_fpa.pdf)). The
   delivery was not canceled.
 - **It is not canceled at AADE once the customer has it.** AADE's handbook of
-  questions and answers 2025, p. 179, question 24, on the canceling document:
+  questions and answers 2025, printed p. 178, question 24, on the canceling document:
   «Εκδίδεται στην περίπτωση που δεν έχει γίνει χρήση του παραστατικού πώλησης,
   δηλαδή δεν έχει παραδοθεί αυτό στον αντισυμβαλλόμενο»
   ([text](https://www.aade.gr/sites/default/files/2025-06/egxeiridio_erotiseis_apantiseis_forologias_2025.pdf)).

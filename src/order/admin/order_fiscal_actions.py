@@ -12,12 +12,18 @@ from unfold.enums import ActionVariant
 from admin.responses import hx_redirect
 from order.accounting import open_cancel
 from order.accounting.invoicing import generate_invoice
-from order.accounting.receipt_rules import ReceiptNotIssuable
+from order.accounting.receipt_rules import (
+    ReceiptNotIssuable,
+    canceled_reason,
+)
 from order.accounting.return_documents import return_receipt_refusal
 from order.admin.order_helpers import OrderAdminHelpers
+from order.admin.receipt_form import ShownReceiptForm
+from order.models.invoice import MyDataStatus
 from order.models.order import Order
 from order.models.return_receipt import ReturnReceipt
 from order.tasks.credit_receipts import (
+    another_receipt,
     issue_credits_for_staff,
 )
 from order.tasks.mydata import cancel_mydata_invoice, send_invoice_to_mydata
@@ -103,6 +109,7 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
                 "known whether a document of it is canceled in myDATA, this says "
                 "that it stands: check with your accountant first."
             ),
+            form_class=ShownReceiptForm,
         ),
     )
     def issue_credit_documents_now(
@@ -125,7 +132,11 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             messages.error(request, _("Order not found."))
             return hx_redirect(self._order_change_url(object_id))
 
-        if (why := issue_credits_for_staff(order)) is not None:
+        if (
+            why := issue_credits_for_staff(
+                order, receipt_id=form.cleaned_data["receipt"]
+            )
+        ) is not None:
             messages.warning(request, why)
             return hx_redirect(self._order_change_url(object_id))
         messages.success(
@@ -302,6 +313,10 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             )
             return hx_redirect(self._order_change_url(object_id))
 
+        if invoice.mydata_status == MyDataStatus.CANCELED:
+            messages.warning(request, canceled_reason(order))
+            return hx_redirect(self._order_change_url(object_id))
+
         send_invoice_to_mydata.delay(order.id)
         messages.success(
             request,
@@ -326,12 +341,14 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
                 "for a receipt issued in error and never used: a sale that "
                 "did not happen is undone by a credit document instead."
             ),
+            form_class=ShownReceiptForm,
         ),
     )
     def cancel_mydata_invoice_now(
         self, request: HttpRequest, form, object_id=None, **kwargs
     ) -> HttpResponse:
-        """Schedule a ``CancelInvoice`` call for this order's MARK.
+        """Schedule a ``CancelInvoice`` call for the receipt that the dialog
+        named, and for no other.
 
         Only for a receipt issued in error, and only once it has been
         registered. A sale that did not happen is undone by a credit
@@ -344,6 +361,10 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             return hx_redirect(self._order_change_url(object_id))
 
         invoice = order.invoice
+        shown = form.cleaned_data["receipt"]
+        if (why := another_receipt(invoice, shown)) is not None:
+            messages.warning(request, why)
+            return hx_redirect(self._order_change_url(object_id))
         if invoice is None or not invoice.mydata_mark:
             messages.warning(
                 request,
@@ -361,7 +382,7 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             )
             return hx_redirect(self._order_change_url(object_id))
 
-        cancel_mydata_invoice.delay(order.id)
+        cancel_mydata_invoice.delay(receipt_id=invoice.pk)
         messages.success(
             request,
             _(

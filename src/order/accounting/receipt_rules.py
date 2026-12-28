@@ -332,6 +332,15 @@ def _fully_refunded_reason(order: Order) -> str:
     ) % {"order_id": order.id}
 
 
+def canceled_reason(order: Order) -> str:
+    """Why nothing is issued or sent by itself for an order whose receipt is
+    canceled in myDATA (:func:`canceled_receipt`)."""
+    return _(
+        "The receipt of order #%(order_id)s was canceled in myDATA. Only "
+        "you can issue another."
+    ) % {"order_id": order.id}
+
+
 def receipt_refusal(
     order: Order, existing: Invoice | None = None
 ) -> str | None:
@@ -340,10 +349,7 @@ def receipt_refusal(
     if not receipt_issuable(order):
         return _not_issuable_reason(order)
     if existing is not None and existing.mydata_status == MyDataStatus.CANCELED:
-        return _(
-            "The receipt of order #%(order_id)s was canceled in myDATA. Only "
-            "you can issue another."
-        ) % {"order_id": order.id}
+        return canceled_reason(order)
     if (existing is None or not existing.mydata_mark) and (
         fully_refunded_before_receipt(order, existing)
     ):

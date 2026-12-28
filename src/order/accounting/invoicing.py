@@ -43,11 +43,12 @@ from typing import Any
 from django.core.files.base import ContentFile
 from django.db import transaction
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.translation import gettext as _
 from django.utils.translation import override as translation_override
 
 from core.store_settings import store_settings
-from core.utils.i18n import get_order_language
+from core.utils.i18n import get_order_language, store_language
 from order.accounting import receipt_render
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_documents import credit_breakdown
@@ -62,6 +63,7 @@ from order.accounting.receipt_rules import (
 )
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.models.history import OrderHistory
 from order.models.invoice import Invoice, InvoiceCounter
 from order.models.order import Order
 from tenant.membership import is_demo_store
@@ -313,6 +315,7 @@ def _persist_invoice_row(
         # Save so ``invoice.pk`` exists when the upload_to callable builds
         # the file path during the (post-commit) render step.
         invoice.save()
+        _note_what_it_leaves(locked, invoice)
     else:
         # Only what rendering owns: *existing* was read before the order
         # lock, and the rest of the row (its registration, a cancel's hold
@@ -339,6 +342,54 @@ def _persist_invoice_row(
             ]
         )
     return invoice, vat_breakdown, totals
+
+
+def _note_what_it_leaves(order: Order, invoice: Invoice) -> None:
+    """*invoice* was just issued in place of one canceled in myDATA: what it
+    does not say of the sale, for the order's history. Judged now and not when
+    staff asked for it: one that waited for a refund is issued later
+    (``ReceiptDeferred``), and its parcel may have left meanwhile. *order* is
+    the locked row. A sale that was put back has a note of its own
+    (``order.lifecycle.kept_goods``)."""
+    replaced = (
+        Invoice.objects.filter(order=order, superseded_at__isnull=False)
+        .order_by("-superseded_at")
+        .first()
+    )
+    if (
+        replaced is None
+        or replaced.superseded_at == order.sale_restored_at
+        or order.shipped_at is None
+    ):
+        return
+    left = timezone.localtime(order.shipped_at)
+    said = []
+    with translation_override(store_language()):
+        if replaced.movement:
+            said.append(
+                _(
+                    "The movement of the goods stays without a document: "
+                    "none can be issued after it."
+                )
+            )
+        if (left.year, left.month) < (
+            invoice.issue_date.year,
+            invoice.issue_date.month,
+        ):
+            said.append(
+                _(
+                    "The VAT of the sale is due for the period the parcel left "
+                    "(%(date)s). If the new receipt is in a later VAT period, "
+                    "leave its VAT out of the return of that period, and keep "
+                    "it in the return of the period the parcel left."
+                )
+                % {"date": date_format(left)}
+            )
+        if said:
+            number = _("Receipt %(number)s:") % {
+                "number": invoice.invoice_number
+            }
+            OrderHistory.log_note(order=order, note=" ".join([number, *said]))
 
 
 def generate_invoice(order: Order, *, force: bool = False) -> Invoice:

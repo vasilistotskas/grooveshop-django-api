@@ -85,6 +85,16 @@ These invariants need more than a table row. Each ends with its anchor.
   defaults the attempts drift minutes apart during an outage, and requests
   fail after the server is back
   - Anchor: `tests/integration/core/db/test_pool_reconnect.py`
+- The first request of a process that was idle while the database moved is
+  served. Every connection is checked before a request gets it, and one that
+  fails the check makes the pool replace all its idle connections at once
+  (`_check_idle_connection` in `src/settings/database.py`): left to itself the
+  pool finds lost connections one by one and waits longer after each, so five
+  of them use up the request's `DB_POOL_TIMEOUT`. When the database went
+  without closing its connections, the check gives up after about
+  `DB_POOL_CHECK_TIMEOUT` (3 s) in which the server's kernel acknowledged
+  nothing; a server that is only slow still acknowledges
+  - Anchor: `tests/integration/core/db/test_pool_after_server_lost.py`
 - A database that disappears without closing its connections (its node lost)
   holds a request, a task, a migration or the nightly dump for about 60 s,
   not the 15 minutes and more Linux goes on resending. Inside a transaction

@@ -1,9 +1,12 @@
 """PostgreSQL and the django-tenants routing."""
 
 import math
+import socket
 from contextlib import suppress
 from os import getenv
+from typing import cast
 
+import psycopg
 from django.core.exceptions import ImproperlyConfigured
 from psycopg_pool import ConnectionPool, PoolTimeout
 
@@ -39,6 +42,48 @@ def _start_next_attempts(pool: ConnectionPool) -> None:
     if pool.get_stats()["requests_waiting"]:
         with suppress(PoolTimeout), pool.connection(timeout=0.01):
             pass
+
+
+# How long the check of an idle connection waits for a server that
+# acknowledges nothing, before the connection is taken for lost.
+DB_POOL_CHECK_TIMEOUT = float(getenv("DB_POOL_CHECK_TIMEOUT", "3"))
+if not 0 < DB_POOL_CHECK_TIMEOUT < DB_POOL_TIMEOUT:
+    raise ImproperlyConfigured(
+        f"DB_POOL_CHECK_TIMEOUT={DB_POOL_CHECK_TIMEOUT:g} must be above 0 and "
+        f"below DB_POOL_TIMEOUT ({DB_POOL_TIMEOUT:g} s): a request that finds "
+        "a lost connection needs time left to get a new one."
+    )
+
+
+def _check_idle_connection(connection: psycopg.Connection) -> None:
+    """Called by the pool before it hands out a connection.
+
+    One lost connection means that the server went away, and every other idle
+    connection with it. The pool alone finds them one by one and waits longer
+    after each (0, 1, 2, 4 s, ...), so five of them use up the 10 s of
+    ``DB_POOL_TIMEOUT``: a process that was idle while the database moved
+    failed its first request, minutes after the database was back (#1517).
+    ``drain`` replaces them all at once.
+
+    A server that vanished without closing its connections leaves the check
+    waiting for the limits of ``DB_CLIENT_TCP_OPTIONS``, about 60 s, which the
+    pool's own timeout does not cut. So the check runs under a shorter
+    ``TCP_USER_TIMEOUT``. The kernel of a server that is only slow still
+    acknowledges the check, so load alone never empties the pool."""
+    try:
+        with socket.fromfd(
+            connection.fileno(), socket.AF_INET, socket.SOCK_STREAM
+        ) as end:
+            option = (socket.IPPROTO_TCP, socket.TCP_USER_TIMEOUT)
+            session_limit = end.getsockopt(*option)
+            end.setsockopt(*option, round(DB_POOL_CHECK_TIMEOUT * 1000))
+            try:
+                ConnectionPool.check_connection(connection)
+            finally:
+                end.setsockopt(*option, session_limit)
+    except psycopg.OperationalError:
+        cast(ConnectionPool, connection._pool).drain()
+        raise
 
 
 # How fast the SERVER finds out that a client is gone without having closed
@@ -130,6 +175,7 @@ if DB_POOL_ENABLED:
         "min_size": DB_POOL_MIN_SIZE,
         "max_size": DB_POOL_MAX_SIZE,
         "timeout": DB_POOL_TIMEOUT,
+        "check": _check_idle_connection,
         "reconnect_timeout": DB_POOL_RECONNECT_TIMEOUT,
         "reconnect_failed": _start_next_attempts,
     }

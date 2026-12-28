@@ -2,7 +2,8 @@
 
 ``--reset`` deletes the rows of every model that is not a system model,
 in foreign-key dependency order; ``--reset-apps`` deletes those of the
-named apps' models in the order the app config lists them."""
+named apps' models in the order the app config lists them. Only demo
+stores can reset orders."""
 
 from collections import defaultdict, deque
 
@@ -12,6 +13,21 @@ from django.db import (
     transaction,
 )
 from django.db.models import Model
+
+from devtools import demo_orders
+from order.models.order import Order
+
+
+def _reset_rows(model: type[Model]) -> int:
+    count = model._base_manager.count()
+    if not count:
+        return 0
+    if model is Order:
+        demo_orders.delete_demo_orders(Order.objects.all())
+    else:
+        # A soft-delete model's own queryset would only mark its rows.
+        model._base_manager.all().delete()
+    return count
 
 
 class ResetManager:
@@ -38,12 +54,8 @@ class ResetManager:
 
             for model in models_to_reset:
                 if self._should_reset_model(model):
-                    # ``_base_manager``: a reset removes every row for
-                    # good, soft-deleted ones included, and a soft-delete
-                    # model's own queryset would only mark them deleted.
-                    count = model._base_manager.count()
-                    if count > 0:
-                        model._base_manager.all().delete()
+                    count = _reset_rows(model)
+                    if count:
                         self.stdout.write(
                             f"  Deleted {count} {model.__name__} records"
                         )
@@ -64,8 +76,7 @@ class ResetManager:
         with transaction.atomic():
             for model in app_config.get_models():
                 if self._should_reset_model(model):
-                    count = model._base_manager.count()
-                    model._base_manager.all().delete()
+                    count = _reset_rows(model)
                     self.stdout.write(
                         f"  Deleted {count} {model.__name__} records from {app_config.name}"
                     )

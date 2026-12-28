@@ -82,7 +82,7 @@ def two_stores(mt_tenant, mt_tenant_b):
                 metadata={},
             )
             AcsShipment.objects.all().delete()
-            Order.objects.all().delete()
+            Order._base_manager.all().delete()
 
 
 def _client_of(remote: _Acs, company: str):

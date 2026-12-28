@@ -60,7 +60,7 @@ class TestResetRebuildsTheAccounts:
     def _counts():
 
         return {
-            "orders": Order.objects.all_with_deleted().count(),
+            "orders": Order.objects.count(),
             "invoices": Invoice.objects.count(),
             "acs": AcsShipment.objects.count(),
             "boxnow": BoxNowShipment.objects.count(),

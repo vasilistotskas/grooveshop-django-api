@@ -365,12 +365,11 @@ def _verified_emails(user: UserAccount) -> list[str]:
 
 def _orders_of(friend: UserAccount, emails: list[str]) -> QuerySet[Order]:
     """Every order of the person behind *friend*: the account's, and those
-    placed with one of *emails* as a guest or under another account.
-    Deleted ones too: staff hiding an order does not undo the purchase."""
+    placed with one of *emails* as a guest or under another account."""
     theirs = Q(user=friend)
     for email in emails:
         theirs |= Q(email__same_mailbox=email)
-    return Order.objects.all_with_deleted().filter(theirs)
+    return Order.objects.filter(theirs)
 
 
 def _refusal(
@@ -420,11 +419,9 @@ def _refusal(
 
 
 def _home_deliveries() -> QuerySet[Order]:
-    """Deleted orders too, as in :func:`_orders_of`; never those collected
-    from a pickup point, which say nothing about where anyone lives."""
-    return Order.objects.all_with_deleted().exclude(
-        shipping_kind=ShippingKind.PICKUP_POINT
-    )
+    """Exclude orders collected from a pickup point. They say nothing
+    about where anyone lives."""
+    return Order.objects.exclude(shipping_kind=ShippingKind.PICKUP_POINT)
 
 
 def _addresses_of(referrer: UserAccount) -> set[AddressKey]:

@@ -31,8 +31,7 @@ class AgentCheckout:
         checkout places one order (``order_agent_checkout_unique``): a
         repeat of its creation, a retry after an answer that never
         arrived or a second call that raced the first, is answered with
-        this order. Deleted orders count: the checkout placed it, and
-        deleting it does not let the checkout place another.
+        this order.
 
         Read by ``OrderViewSet.create`` before anything else (the
         first order may have emptied or deleted the cart), and under the
@@ -40,11 +39,7 @@ class AgentCheckout:
         one checkout serialise and the second finds the first's committed
         order.
         """
-        return (
-            Order.objects.all_with_deleted()
-            .filter(agent_checkout=agent_checkout)
-            .first()
-        )
+        return Order.objects.filter(agent_checkout=agent_checkout).first()
 
     @staticmethod
     def _enforce_unpaid_order_limit(

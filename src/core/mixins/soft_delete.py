@@ -8,12 +8,7 @@ same meaning, row by row so the same signals run, and
 never remove a row for good: ``hard_delete()`` does.
 
 Compose the mixins into an app's own classes, before the Django base in
-the inheritance list so their methods win::
-
-    class OrderQuerySet(SoftDeleteQuerySetMixin, OptimizedQuerySet): ...
-
-    class OrderManager(SoftDeleteManagerMixin, OptimizedManager):
-        queryset_class = OrderQuerySet
+the inheritance list so their methods win.
 
 A model with no queryset of its own uses ``core.models.SoftDeleteManager``.
 """

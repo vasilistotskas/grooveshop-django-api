@@ -40,11 +40,9 @@ def claim_guest_orders(user: UserAccount, email: str) -> int:
 
     Returns the number of orders attached.
     """
-    claimed = (
-        Order.objects.all_with_deleted()
-        .filter(user__isnull=True, email__same_mailbox=email)
-        .update(user=user, updated_at=timezone.now())
-    )
+    claimed = Order.objects.filter(
+        user__isnull=True, email__same_mailbox=email
+    ).update(user=user, updated_at=timezone.now())
     if claimed:
         logger.info("Claimed %s guest order(s) for user %s", claimed, user.pk)
     return claimed

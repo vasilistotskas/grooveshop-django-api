@@ -392,7 +392,7 @@ def test_the_page_says_why_an_order_is_not_sent(client, payment, why):
 def test_an_order_that_is_not_there_is_not_found(client):
     order = an_order(OrderStatus.PENDING)
     url = step_url(order, "ship_order")
-    Order.objects.filter(pk=order.pk).delete()
+    Order._base_manager.filter(pk=order.pk).delete()
 
     assert client.get(url).status_code == 404
 

@@ -254,9 +254,7 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
     """The cost of the units that shipped, less the cost of the units a
     return put back on the shelf, per bucket."""
 
-    costed = OrderItem.objects.filter(
-        order__is_deleted=False, unit_cost__isnull=False
-    )
+    costed = OrderItem.objects.filter(unit_cost__isnull=False)
     shipped = {
         period_of(row): row["cost"]
         for row in by_period(
@@ -312,7 +310,6 @@ def _cogs(first, last, bucket: Bucket | None) -> dict:
         period_of(row): row["cost"]
         for row in by_period(
             StockLog.objects.filter(
-                order_item__order__is_deleted=False,
                 operation_type=StockLog.OPERATION_INCREMENT,
                 order_item__unit_cost__isnull=False,
                 created_at__gte=first,
@@ -346,7 +343,6 @@ def _fees(first, last, bucket: Bucket | None) -> dict:
     rows = (
         by_period(
             PaymentTransaction.objects.filter(
-                order__is_deleted=False,
                 created_at__gte=first,
                 created_at__lt=last,
             ),
@@ -475,7 +471,6 @@ def figures_by_group(
         (period_of(row), row["group"]): row["cost"]
         for row in by_period(
             OrderItem.objects.filter(
-                order__is_deleted=False,
                 order__shipped_at__gte=first,
                 order__shipped_at__lt=last,
                 unit_cost__isnull=False,

@@ -455,7 +455,7 @@ def alert_payment_without_order_task(
     task's claim stands it down.
     """
 
-    if Order.objects.all_with_deleted().filter(payment_id=payment_id).exists():
+    if Order.objects.filter(payment_id=payment_id).exists():
         return True
     PaymentReviewService.alert_payment_without_order(
         payment_id,

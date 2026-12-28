@@ -70,8 +70,6 @@ Returns
     whole receipt returns exactly the sale's net, shipping and fee
     included. A return of an order that never shipped is not counted.
 
-An order removed from the store (soft-deleted) is in no figure.
-
 Months and days follow the store's timezone (``settings.TIME_ZONE``, the
 current timezone of every request).
 
@@ -338,7 +336,6 @@ def by_period(
 def sold_lines(start: datetime, end: datetime, group_by: GroupBy | None):
 
     lines = OrderVatLine.objects.filter(
-        order__is_deleted=False,
         order__shipped_at__gte=start,
         order__shipped_at__lt=end,
     )
@@ -435,7 +432,6 @@ def _returned(
         2,
     )
     sold = rows.filter(
-        order__is_deleted=False,
         order__shipped_at__isnull=False,
         order__in=OrderVatLine.objects.values("order"),
     )
@@ -569,9 +565,7 @@ def _put_back(
     then = {f"{when}__gte": start, f"{when}__lt": end}
     return [
         by_period(
-            OrderVatLine.objects.filter(
-                _LEFT_BEFORE_IT_CLOSED, order__is_deleted=False, **then
-            ),
+            OrderVatLine.objects.filter(_LEFT_BEFORE_IT_CLOSED, **then),
             when,
             bucket,
         )
@@ -669,7 +663,6 @@ def _returns(
         by_period(
             OrderVatLine.objects.filter(
                 _LEFT_BEFORE_IT_CLOSED,
-                order__is_deleted=False,
                 order__closed_unpaid_at__gte=start,
                 order__closed_unpaid_at__lt=end,
             ),

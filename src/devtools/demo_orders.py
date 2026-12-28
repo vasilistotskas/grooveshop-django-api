@@ -33,19 +33,29 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Any
 
+from django.db.models import QuerySet
 from djmoney.money import Money
 
+from devtools.demo_store import common
 from order.checkout.discounts import (
     add_line_discounts,
     order_discount_total,
     spread_by_remaining_value,
 )
 from order.enum.status import DISPATCHED_STATUSES
+from order.exceptions import OrderDeletionError
 from order.models.item import OrderItem, product_name_for
 from order.models.order import Order
 from order.vat_snapshot import write_vat_lines
 
 CENT = Decimal("0.01")
+
+
+def delete_demo_orders(orders: QuerySet[Order]) -> int:
+    """Remove fixture or visitor orders and their dependent rows."""
+    if not common.current_tenant_is_demo():
+        raise OrderDeletionError
+    return QuerySet.delete(orders)[0]
 
 
 @dataclass(frozen=True)

@@ -41,6 +41,7 @@ from djmoney.money import Money
 
 from core.utils.translations import parler_options
 from country.models import Country
+from devtools import demo_orders
 from devtools.demo_catalogue import (
     PRODUCTS,
     ProductRow,
@@ -712,9 +713,9 @@ def seed_reviews() -> dict[str, int]:
         }
         obsolete = [pk for key, pk in existing.items() if key not in wanted]
         if obsolete:
-            Order.objects.all_with_deleted().filter(
-                pk__in=obsolete
-            ).hard_delete()
+            demo_orders.delete_demo_orders(
+                Order.objects.filter(pk__in=obsolete)
+            )
             _bump(report, "orders_removed", len(obsolete))
 
         fixtures = []

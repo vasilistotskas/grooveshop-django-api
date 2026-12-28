@@ -1,7 +1,7 @@
 """``seed_all --reset-apps`` removes rows for good.
 
 A soft-delete model's own queryset only marks its rows deleted, so a reset
-through it left every order, product and builder document behind, flagged.
+through it left every product and builder document behind, flagged.
 """
 
 from __future__ import annotations
@@ -13,6 +13,9 @@ from django.core.management import call_command
 from django.core.management.color import no_style
 
 from devtools.utils.seed_reset import ResetManager
+from order.exceptions import OrderDeletionError
+from order.factories.order import OrderFactory
+from order.models.order import Order
 from product.factories.product import ProductFactory
 from product.models.product import Product
 from tag.factories.tag import TagFactory
@@ -28,6 +31,15 @@ def test_a_reset_removes_soft_delete_rows_for_good():
     ResetManager(io.StringIO(), no_style()).reset_apps_data(["product"])
 
     assert not Product._base_manager.exists()
+
+
+def test_a_seed_reset_cannot_wipe_a_stores_orders():
+    order = OrderFactory(num_order_items=0)
+
+    with pytest.raises(OrderDeletionError):
+        ResetManager(io.StringIO(), no_style()).reset_apps_data(["order"])
+
+    assert Order.objects.filter(pk=order.pk).exists()
 
 
 def _seed_all_tag(demo_tenant, out, *flags):

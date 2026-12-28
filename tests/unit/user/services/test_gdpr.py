@@ -253,17 +253,6 @@ class TestCompileUserDataCompleteness:
             "cancellation": {"reason": "Λάθος μέγεθος"},
         }
 
-    def test_a_soft_deleted_order_is_exported(self):
-        """Deleting an order in the admin only hides it: its data is still
-        the subject's, so the export lists it."""
-        user = UserAccountFactory()
-        order = OrderFactory(user=user)
-        Order.objects.filter(pk=order.pk).delete()
-
-        [exported] = compile_user_data(user)["orders"]
-
-        assert exported["id"] == order.id
-
     def test_an_order_exports_what_its_carriers_reported(self):
         """What the carriers wrote about the recipient (who took delivery,
         a COD receiver, BOX NOW's event text), which erasure clears, is

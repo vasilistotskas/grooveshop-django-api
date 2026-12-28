@@ -497,19 +497,6 @@ class TestReturns:
         assert _in(_by_month(), 4).returns_net == D("0")
 
 
-class TestRemovedOrders:
-    def test_a_soft_deleted_order_is_in_no_figure(self):
-        sale = _order(shipped=_at(2026, 3))
-        _refund(sale, "124.00", _at(2026, 4))
-        _order(shipped=_at(2026, 3))
-        sale.delete()
-
-        rows = _by_month()
-        assert _in(rows, 3).orders == 1
-        assert _in(rows, 3).goods == D("100.00")
-        assert _in(rows, 4).returns_net == D("0")
-
-
 class TestBuckets:
     def test_quarters_months_weeks_and_days(self):
         _order(shipped=_at(2026, 2, 10))

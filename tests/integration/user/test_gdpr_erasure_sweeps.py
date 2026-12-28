@@ -69,7 +69,7 @@ def test_carrier_data_that_arrives_later_is_erased_by_the_sweep(subject):
 
     # Erased 400 days ago, and nothing written about them since.
     long_ago = timezone.now() - timedelta(days=400)
-    Order.objects.all_with_deleted().filter(user__isnull=True).update(
+    Order.objects.filter(user__isnull=True).update(
         personal_data_erased_at=long_ago
     )
     AcsShipment.objects.update(updated_at=long_ago)

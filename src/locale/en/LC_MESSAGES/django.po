@@ -2799,6 +2799,9 @@ msgstr "An opaque digest of what the order would be made of: the lines, the prom
 msgid "An order is a sale in the period it left the store, whatever the payment method: cash on delivery is counted when the parcel ships, not when the courier pays out. What the customer still owes on shipped orders is shown as awaiting collection. A parcel the customer refused is taken out in the period it came back."
 msgstr "An order is a sale in the period it left the store, whatever the payment method: cash on delivery is counted when the parcel ships, not when the courier pays out. What the customer still owes on shipped orders is shown as awaiting collection. A parcel the customer refused is taken out in the period it came back."
 
+msgid "An order is a tax record and cannot be deleted."
+msgstr "An order is a tax record and cannot be deleted."
+
 msgid "An order is canceled through its cancel action, which releases its stock and refunds its payment."
 msgstr "An order is canceled through its cancel action, which releases its stock and refunds its payment."
 

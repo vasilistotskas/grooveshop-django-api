@@ -101,7 +101,7 @@ class TestTheRowsAreConstrainedByTheDatabase:
         _charge(order)
 
         with pytest.raises(ProtectedError), transaction.atomic():
-            Order.objects.all_with_deleted().filter(pk=order.pk).hard_delete()
+            Order._base_manager.filter(pk=order.pk).delete()
 
 
 class TestTheSums:

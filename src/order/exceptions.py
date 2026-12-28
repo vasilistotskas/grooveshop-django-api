@@ -8,6 +8,7 @@ ValueError usage.
 
 Exception Hierarchy:
     OrderServiceError (base)
+    ├── OrderDeletionError
     ├── StockError
     │   ├── InsufficientStockError
     │   └── StockReservationError
@@ -59,6 +60,11 @@ class OrderServiceError(Exception):
     allowing for broad exception handling when needed while still maintaining
     specific exception types for detailed error handling.
     """
+
+
+class OrderDeletionError(OrderServiceError):
+    def __init__(self) -> None:
+        super().__init__(_("An order is a tax record and cannot be deleted."))
 
 
 class StockError(OrderServiceError):

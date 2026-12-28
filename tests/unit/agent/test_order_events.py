@@ -358,19 +358,6 @@ class AttemptTests(TestCase):
             ),
         )
 
-    def test_a_soft_deleted_orders_event_fails_at_once(self, post):
-        event = self.event()
-        self.order.delete()
-        self.assertFalse(Order.objects.filter(pk=self.order.pk).exists())
-
-        self.assertEqual(outbox.attempt(event.pk), outbox.Outcome.FAILED)
-
-        post.assert_not_called()
-        event.refresh_from_db()
-        self.assertEqual(event.status, Status.FAILED)
-        self.assertEqual(event.last_error, outbox.ORDER_DELETED)
-        self.assertIsNotNone(event.finished_at)
-
     def test_an_order_deleted_for_good_fails_its_event_at_once(self, post):
         event = self.event()
 
@@ -742,36 +729,6 @@ class RetryNowTests(TestCase):
             args=[str(failed.pk)],
             headers={"_schema_name": connection.schema_name},
         )
-
-    def test_an_event_of_a_soft_deleted_order_fails_instead(self, task):
-        with override_settings(AGENT_GATEWAY_INTERNAL_URL=""):
-            order = _order()
-        failed = AgentOrderEvent.objects.create(
-            order=order,
-            event_type=EventType.UPDATED,
-            status=Status.FAILED,
-            attempts=10,
-            last_error="HTTP 503",
-            finished_at=timezone.now() - timedelta(days=1),
-        )
-        pending = AgentOrderEvent.objects.create(
-            order=order, event_type=EventType.UPDATED, attempts=2
-        )
-        order.delete()
-
-        queued = outbox.retry_now(AgentOrderEvent.objects.all())
-
-        self.assertEqual(queued, 0)
-        task.apply_async.assert_not_called()
-        for event in (failed, pending):
-            with self.subTest(event=event.pk):
-                event.refresh_from_db()
-                self.assertEqual(event.status, Status.FAILED)
-                self.assertEqual(event.last_error, outbox.ORDER_DELETED)
-                self.assertIsNone(event.claim)
-                self.assertGreater(
-                    event.finished_at, timezone.now() - timedelta(minutes=1)
-                )
 
 
 class PurgeTests(TestCase):

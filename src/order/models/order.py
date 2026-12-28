@@ -37,7 +37,6 @@ from core.canonical_uuid import canonical_uuid
 from core.enum import FloorChoicesEnum, LocationChoicesEnum
 from core.models import (
     MetaDataModel,
-    SoftDeleteModel,
     TimeStampMixinModel,
     UUIDModel,
 )
@@ -53,6 +52,7 @@ from order.enum.status import (
     OrderStatus,
     PaymentStatus,
 )
+from order.exceptions import OrderDeletionError
 from order.managers.order import OrderManager
 from pay_way.enum.pay_way import PayWayEnum
 from pay_way.enum.settlement import PaySettlement
@@ -146,7 +146,6 @@ WITHDRAWAL_PERIOD_CHECK_CONSTRAINT = "order_withdrawal_days_min"
 
 class Order(
     AddressOwnerModel,
-    SoftDeleteModel,
     TimeStampMixinModel,
     UUIDModel,
     MetaDataModel,
@@ -158,7 +157,6 @@ class Order(
     payment information, and order status. It inherits from several mixins:
     - AddressOwnerModel: Takes the marketing refusal of its own checkout
       along when the email is corrected
-    - SoftDeleteModel: Provides soft delete functionality
     - TimeStampMixinModel: Adds created_at and updated_at timestamps
     - UUIDModel: Adds a UUID field for guest order access
     - MetaDataModel: Provides metadata and private_metadata JSON fields
@@ -840,6 +838,7 @@ class Order(
         )
 
     class Meta(TypedModelMeta):
+        default_permissions = ("add", "change", "view")
         verbose_name = _("Order")
         verbose_name_plural = _("Orders")
         ordering = ["-created_at"]
@@ -1015,6 +1014,9 @@ class Order(
             "first_name": self.first_name,
             "last_name": self.last_name,
         }
+
+    def delete(self, using=None, keep_parents=False):
+        raise OrderDeletionError
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         if not self._state.adding:

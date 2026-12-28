@@ -135,20 +135,6 @@ class TestVerifiedAddress:
         user = provider_signup(ADDRESS)
         assert _owners(order) == [user.pk]
 
-    def test_a_soft_deleted_order_is_attached_too(self):
-        """Ownership follows the address: the export and the erasure read a
-        hidden order as the subject's (``_subject_orders``)."""
-        order = _guest_order()
-        order.delete()
-        assert Order.objects.filter(pk=order.pk).count() == 0
-        user = _account(verified=True)
-
-        _confirm(user)
-
-        assert Order.objects.all_with_deleted().get(pk=order.pk).user_id == (
-            user.pk
-        )
-
 
 class TestUnverifiedAddress:
     def test_confirming_an_unverified_row_attaches_nothing(self):

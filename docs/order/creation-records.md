@@ -427,8 +427,12 @@ those when a line is edited, so no admin surface edits one:
   the courier. The API has no `DELETE /order/{id}` (405 for everyone:
   `OrderViewSet.get_permissions`), the admin no delete
   (`OrderAdmin.has_delete_permission`), and erasure clears the personal data
-  and keeps the row. An order that is not to go on is canceled
-  ([§7](cancel.md)). Only the demo tools (`src/devtools/`) remove rows, for good.
+  and keeps the row. Both `Order.delete()` and `OrderQuerySet.delete()` raise
+  `OrderDeletionError`. Cancel an order that is not to go on ([§7](cancel.md)).
+  The demo tools remove fixture and visitor orders through
+  `devtools.demo_orders.delete_demo_orders`, which checks the store's
+  `is_demo` flag before deleting anything. The seed command uses the same
+  check when resetting orders.
 - **The API.** `order-items` is read-only: `GET` list and detail and the
   staff restock are served; there is no `POST`, `PUT`, `PATCH` or `DELETE`,
   which could swap a line's product or change its quantity and leave the

@@ -56,8 +56,7 @@ and says which file holds each § number used here.
     that changed meanwhile, the cart the racing call deleted, its stock,
     the index), the view looks again and answers the order if the checkout
     has one now; otherwise the refusal stands.
-  - The lookup reads every row of the table (`all_with_deleted`). The response
-    carries `agentCheckout`
+  - The response carries `agentCheckout`
     (`OrderDetailSerializer`; null for any other order), and so does the
     gateway's internal read of an order.
 - **An agent order is refused while its cart's earlier order awaits its

@@ -345,8 +345,8 @@ address it cannot place (prod order #316: street "1", street number
   confirmation page (`tenant.deletion.PublicReferenceDataDeletionMixin`)
   and a `pre_delete` receiver in `src/tenant/signals.py` refuses every other
   path. A country is also refused when a store uses one of its regions,
-  because the regions go with it. Soft-deleted orders count (the foreign
-  key is still there); simple-history rows do not. Deleting a row nobody
+  because the regions go with it. Rows kept by simple-history do
+  not count. Deleting a row nobody
   uses works from the platform admin. Both ends of a store's use are
   found from the models' own reverse relations, hidden ones included, so
   a new model with a foreign key to `Country` is covered without a list

@@ -17,23 +17,32 @@ import pytest
 from djmoney.money import Money
 from djstripe.models import Event
 
+from loyalty.enum import TransactionType
+from loyalty.models import PointsTransaction
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.enum.withdrawal import (
     OrderWithdrawalRefundedBy,
     OrderWithdrawalStatus,
 )
-from order.factories import OrderFactory, PaymentTransactionFactory
-from order.models import OrderItem
+from order.factories import (
+    OrderFactory,
+    OrderItemFactory,
+    PaymentTransactionFactory,
+)
+from order.models import Order, OrderItem
 from order.models.history import OrderHistory
 from order.payments.payment_ledger import PaymentLedger
 from order.refunds.service import RefundService
+from order.tasks.periodic import complete_paid_delivered_orders
 from order.webhooks.stripe.refunds import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
 from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
+from product.factories import ProductFactory
+from tests.utils.referrals import invited, referrals_on, shopper
 from tests.utils.stripe_refunds import (
     CURRENT_REFUND_STATUS,
     FakeStripeRefunds,
@@ -450,3 +459,87 @@ class TestAWithdrawalStatementPaidByIt:
         )
         WithdrawalService.accept(statement)
         return statement
+
+
+class TestThePointsItWithheld:
+    """An order that completed after part of it went back earned nothing
+    (``loyalty.services.reversal_due``). The refund failed: it was paid
+    whole."""
+
+    @pytest.fixture
+    def referral(self):
+        referrals_on()
+        return invited(shopper("friend@example.com"), shopper("r@example.com"))
+
+    @pytest.fixture
+    def order(self, referral):
+        """The invited friend's first order, delivered."""
+        order = _order()
+        OrderItemFactory(
+            order=order, product=ProductFactory(points=100), quantity=1
+        )
+        Order.objects.filter(pk=order.pk).update(
+            user=referral.friend,
+            email=referral.friend.email,
+            payment_method="stripe",
+        )
+        order.refresh_from_db()
+        return order
+
+    @staticmethod
+    def _given(order) -> list[tuple[str, bool]]:
+        """What the buyer got: of the order, and for being invited."""
+        return [
+            (row.transaction_type, row.reference_order_id == order.pk)
+            for row in PointsTransaction.objects.filter(
+                user=order.user
+            ).order_by("pk")
+        ]
+
+    BOTH = [(TransactionType.EARN, True), (TransactionType.BONUS, False)]
+
+    def _refunded(self, order, *amounts: str) -> list[str]:
+        with FakeStripeRefunds() as stripe_api:
+            for amount in amounts:
+                RefundService.refund_order(order, amount=_eur(amount))
+        return [refund.id for refund in stripe_api.created]
+
+    def test_are_given_once_the_refund_fails(self, alerts, order):
+        [failed] = self._refunded(order, "30.00")
+        assert complete_paid_delivered_orders()["advanced"] == 1
+        assert self._given(order) == []
+
+        _deliver(_event(failed, 3000))
+        _deliver(_event(failed, 3000, kind="refund.updated"))
+
+        assert _status(order) == PaymentStatus.COMPLETED
+        assert self._given(order) == self.BOTH
+
+    def test_not_while_another_part_is_back(self, alerts, order):
+        [failed, _made] = self._refunded(order, "30.00", "20.00")
+        complete_paid_delivered_orders()
+
+        _deliver(_event(failed, 3000))
+
+        assert _status(order) == PaymentStatus.PARTIALLY_REFUNDED
+        assert self._given(order) == []
+
+    def test_nor_again_when_the_order_had_earned_them(self, alerts, order):
+        complete_paid_delivered_orders()
+        assert self._given(order) == self.BOTH
+        [failed] = self._refunded(order, "30.00")
+
+        _deliver(_event(failed, 3000))
+
+        assert self._given(order) == self.BOTH
+
+    def test_an_order_not_completed_yet_earns_them_when_it_is(
+        self, alerts, order
+    ):
+        [failed] = self._refunded(order, "30.00")
+        _deliver(_event(failed, 3000))
+        assert self._given(order) == []
+
+        assert complete_paid_delivered_orders()["advanced"] == 1
+
+        assert self._given(order) == self.BOTH

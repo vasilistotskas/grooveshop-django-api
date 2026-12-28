@@ -41,8 +41,8 @@ from country.address import split_street_line
 from loyalty import descriptions
 from loyalty.enum import ReferralRefusal
 from loyalty.models.referral import Referral, ReferralCode, ReferralReward
-from loyalty.services import LoyaltyService, reversal_due
-from order.enum.status import OrderStatus
+from loyalty.services import LoyaltyService, sale_undone
+from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
 from shipping.enum.shipping_kind import ShippingKind
 from user.models.account import UserAccount
@@ -184,11 +184,10 @@ def record_signup(friend: UserAccount, code: str) -> None:
 def settle(friend_id: int) -> ReferralReward | None:
     """Decide the reward of the referral that brought *friend_id*, now that
     an order of theirs has completed. ``None`` when nothing is decided:
-    nobody invited them, it was decided already, or rewards are off.
+    nobody invited them, it was decided already, rewards are off, or no order
+    decides it yet (:func:`_first_order`).
 
-    Decided once, for good (the constraint on ``ReferralReward.referral``),
-    on the earliest of their completed orders, so two orders completing at
-    the same moment are judged alike whichever task runs first.
+    Decided once, for good (the constraint on ``ReferralReward.referral``).
     """
     referral = Referral.objects.filter(
         friend_id=friend_id, reward__isnull=True
@@ -209,12 +208,7 @@ def settle(friend_id: int) -> ReferralReward | None:
     referrer = accounts.get(referral.referrer_id or 0)
 
     emails = _verified_emails(friend)
-    order = (
-        _orders_of(friend, emails)
-        .filter(status=OrderStatus.COMPLETED)
-        .order_by("created_at", "pk")
-        .first()
-    )
+    order = _first_order(friend, emails)
     if order is None:
         return None
 
@@ -372,6 +366,21 @@ def _orders_of(friend: UserAccount, emails: list[str]) -> QuerySet[Order]:
     return Order.objects.filter(theirs)
 
 
+def _first_order(friend: UserAccount, emails: list[str]) -> Order | None:
+    """The order that decides the referral of *friend*: the earliest of their
+    completed ones, so two completing at the same moment are judged alike
+    whichever task runs first. One part of which went back is passed over: it
+    pays nothing, and refusing the referral for it, which is for good, would
+    take the reward from the orders after it."""
+    return (
+        _orders_of(friend, emails)
+        .filter(status=OrderStatus.COMPLETED)
+        .exclude(payment_status=PaymentStatus.PARTIALLY_REFUNDED)
+        .order_by("created_at", "pk")
+        .first()
+    )
+
+
 def _refusal(
     referral: Referral,
     friend: UserAccount,
@@ -411,7 +420,7 @@ def _refusal(
             return ReferralRefusal.SAME_ADDRESS
         if home is not None and home in _addresses_of_paid_friends(referrer):
             return ReferralRefusal.FRIENDS_ADDRESS
-    if reversal_due(order):
+    if sale_undone(order):
         return ReferralRefusal.ORDER_REFUNDED
     if LoyaltyService.wholesale_blocks_accrual(order):
         return ReferralRefusal.WHOLESALE_ORDER

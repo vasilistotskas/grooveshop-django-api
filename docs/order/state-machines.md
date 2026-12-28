@@ -110,7 +110,8 @@ PENDING → PROCESSING → SHIPPED → DELIVERED → COMPLETED
     COMPLETED, or PARTIALLY_REFUNDED on an order that was marked paid. So an order
     completes also when part of it went back first: a card payment refunded in part
     before the delivery, or a gift card given back before the courier's cash came.
-    It earns no points then (`loyalty.services.reversal_due`). One refunded in full
+    It earns no points then (`loyalty.services.reversal_due`), unless the refund
+    fails later: `order_refund_reversed` gives them. One refunded in full
     stays DELIVERED for staff, and so does one whose mismatched charge was refunded
     in part: that charge never paid it.
   - `PROCESSING → SHIPPED` also from an ACS `attempted` state: a failed

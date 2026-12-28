@@ -353,14 +353,12 @@ class TestRefused:
 
         assert _decision(referral) == PAID
 
-    @pytest.mark.parametrize(
-        "payment_status",
-        [PaymentStatus.REFUNDED, PaymentStatus.PARTIALLY_REFUNDED],
-    )
-    def test_a_refunded_order(self, referral, friend, payment_status):
+    def test_a_refunded_order(self, referral, friend):
         self._refused(
             referral,
-            order_of(friend, number="12", payment_status=payment_status),
+            order_of(
+                friend, number="12", payment_status=PaymentStatus.REFUNDED
+            ),
             ReferralRefusal.ORDER_REFUNDED,
         )
 
@@ -393,6 +391,72 @@ class TestRefused:
             order_of(friend, number="12"),
             ReferralRefusal.ORDER_REFUNDED,
         )
+
+
+class TestAFirstOrderPartOfWhichWentBack:
+    """It pays nothing, and leaves the referral to the orders after it."""
+
+    @pytest.fixture
+    def first(self, friend, referral):
+        order = order_of(
+            friend,
+            number="12",
+            payment_status=PaymentStatus.PARTIALLY_REFUNDED,
+        )
+        process_order_points(order.id)
+        assert not ReferralReward.objects.exists()
+        assert _ledger(friend) == []
+        return order
+
+    def test_the_next_one_pays(self, first, referral, friend, referrer):
+        second = order_of(friend, number="12")
+
+        process_order_points(second.id)
+
+        assert _decision(referral) == PAID
+        assert ReferralReward.objects.get().order_id == second.pk
+        assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
+
+    def test_refunded_in_full_since_it_refuses(self, first, referral, friend):
+        _refund_in_full(first)
+
+        process_order_points(order_of(friend, number="12").id)
+
+        assert _decision(referral) == (ReferralRefusal.ORDER_REFUNDED, 0, 0)
+
+    def test_what_goes_back_after_the_reward_changes_nothing(
+        self, referral, friend, referrer
+    ):
+        paying = order_of(friend, number="12")
+        process_order_points(paying.id)
+        Order.objects.filter(pk=paying.pk).update(
+            payment_status=PaymentStatus.PARTIALLY_REFUNDED
+        )
+
+        process_order_points(order_of(friend, number="12").id)
+
+        assert _decision(referral) == PAID
+        assert ReferralReward.objects.get().order_id == paying.pk
+        assert _ledger(referrer) == [(TransactionType.BONUS, REFERRER_POINTS)]
+
+    def test_what_goes_back_while_it_is_decided_changes_nothing(
+        self, referral, friend
+    ):
+        """As if it had come a moment later."""
+        paying = order_of(friend, number="12")
+        first_order = referrals._first_order
+
+        def and_part_goes_back(*args):
+            order = first_order(*args)
+            Order.objects.filter(pk=paying.pk).update(
+                payment_status=PaymentStatus.PARTIALLY_REFUNDED
+            )
+            return order
+
+        with patch.object(referrals, "_first_order", and_part_goes_back):
+            process_order_points(paying.id)
+
+        assert _decision(referral) == PAID
 
 
 class TestChargedBack:

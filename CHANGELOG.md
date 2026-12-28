@@ -3,6 +3,40 @@
 
 
 
+## v3.385.1 (2026-12-28)
+
+### Refactoring
+
+* refactor(order): an order is never deleted, and its soft-delete columns leave the code (#1514)
+
+Nothing deletes an order: it is a tax record. The two soft-delete columns were always `False` and empty, and every query on orders still asked for them.
+
+- `Order` and its manager no longer use the soft delete, and the conditions on orders, order lines, receipts and credits go.
+- Deleting an order, one or many, is refused with the reason. The demo tools have the one way that removes orders: any order of a demo store, and in every other store only orders carrying their own marker. `seed_all --reset` and `--reset-apps` refuse a store with other orders before deleting anything.
+- The migration stops if a store has a soft-deleted order (none has: counted on 28 December), gives `is_deleted` a database default for the new code beside the old one, and takes both columns out of Django's state. It also removes the permission `order.delete_order`, which nothing asks, from the stores (the public schema keeps its row; the migration's docstring says why).
+
+Release N of two (`docs/migrations.md`): the columns are dropped in a pull request of its own once this one runs in production.
+
+Refs #1494
+
+What's new: none
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Demo-order cleanup now removes only eligible orders; cleanup and reset operations stop before making changes if a store contains orders that must be kept.
+* **Bug Fixes**
+  * Orders are retained when personal data is erased and can no longer be deleted through standard order deletion actions.
+  * Reporting now includes associated records regardless of an order’s former soft-deletion status.
+* **Documentation**
+  * Updated guidance to clarify order retention, deletion restrictions, and demo-data cleanup behavior.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`c0650a3`](https://github.com/vasilistotskas/grooveshop-django-api/commit/c0650a3d7319f80edcdaf728221ca47decfe5360))
+
 ## v3.385.0 (2026-12-28)
 
 ### Bug fixes

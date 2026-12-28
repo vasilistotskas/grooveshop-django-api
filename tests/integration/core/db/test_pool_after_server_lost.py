@@ -100,39 +100,67 @@ def test_the_check_gives_up_on_a_silent_server_before_the_request_does():
     assert limits == [3000, 60000]
 
 
-@pytest.mark.parametrize(
-    ("seconds", "accepted"),
-    [("0", False), ("0.5", True), ("9", True), ("10", False), ("nan", False)],
-)
-def test_the_settings_refuse_a_check_as_long_as_the_requests_wait(
-    seconds, accepted
-):
+def last_line_of_loading(code: str = "", **env: str) -> list[str]:
+    """What the settings say when a new process loads them, after *code*:
+    nothing, or the last line of the refusal."""
     loaded = subprocess.run(
-        [sys.executable, "-c", "import settings.database"],
+        [sys.executable, "-c", f"{code}\nimport settings.database"],
         cwd=django_settings.BASE_DIR,
         env={
             **os.environ,
             "PYTHONPATH": str(Path(django_settings.BASE_DIR) / "src"),
+            "DB_POOL_ENABLED": "True",
             "DB_POOL_TIMEOUT": "10",
-            "DB_POOL_CHECK_TIMEOUT": seconds,
             # CI sets FORCE_COLOR, which colours the traceback's last line;
             # PYTHON_COLORS outranks it.
             "PYTHON_COLORS": "0",
+            **env,
         },
         capture_output=True,
         text=True,
         timeout=60,
         check=False,
     )
+    lines = loaded.stderr.strip().splitlines()[-1:]
+    assert bool(lines) == (loaded.returncode != 0)
+    return lines
 
+
+@pytest.mark.parametrize(
+    ("seconds", "accepted"),
+    [
+        ("0", False),
+        ("0.0004", False),
+        ("0.5", True),
+        ("9", True),
+        ("10", False),
+        ("nan", False),
+    ],
+)
+def test_the_settings_refuse_a_check_as_long_as_the_requests_wait(
+    seconds, accepted
+):
     refusal = (
         "django.core.exceptions.ImproperlyConfigured: "
-        f"DB_POOL_CHECK_TIMEOUT={seconds} must be above 0 and below "
+        f"DB_POOL_CHECK_TIMEOUT={seconds} must be at least 0.001 and below "
         "DB_POOL_TIMEOUT (10 s): a request that finds a lost connection needs "
         "time left to get a new one."
     )
-    last_line = loaded.stderr.strip().splitlines()[-1:]
-    assert (loaded.returncode == 0, last_line) == (
-        accepted,
-        [] if accepted else [refusal],
+    assert last_line_of_loading(DB_POOL_CHECK_TIMEOUT=seconds) == (
+        [] if accepted else [refusal]
     )
+
+
+@pytest.mark.parametrize("enabled", ["True", "False"])
+def test_the_pool_needs_a_system_that_can_limit_the_check(enabled):
+    refusal = (
+        "django.core.exceptions.ImproperlyConfigured: The connection pool "
+        "checks its connections under TCP_USER_TIMEOUT, which this system "
+        "does not have (only Linux does): set DB_POOL_ENABLED=False."
+    )
+    assert last_line_of_loading(
+        "import socket\ndel socket.TCP_USER_TIMEOUT",
+        DB_POOL_ENABLED=enabled,
+        # Too short for the check; only the pool minds.
+        **({} if enabled == "True" else {"DB_POOL_TIMEOUT": "2"}),
+    ) == ([refusal] if enabled == "True" else [])

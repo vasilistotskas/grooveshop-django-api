@@ -45,25 +45,37 @@ def _start_next_attempts(pool: ConnectionPool) -> None:
 
 
 # How long the check of an idle connection waits for a server that
-# acknowledges nothing, before the connection is taken for lost.
+# acknowledges nothing, before the connection is taken for lost. The kernel
+# takes whole milliseconds, and reads 0 as no limit of ours.
 DB_POOL_CHECK_TIMEOUT = float(getenv("DB_POOL_CHECK_TIMEOUT", "3"))
-if not 0 < DB_POOL_CHECK_TIMEOUT < DB_POOL_TIMEOUT:
-    raise ImproperlyConfigured(
-        f"DB_POOL_CHECK_TIMEOUT={DB_POOL_CHECK_TIMEOUT:g} must be above 0 and "
-        f"below DB_POOL_TIMEOUT ({DB_POOL_TIMEOUT:g} s): a request that finds "
-        "a lost connection needs time left to get a new one."
-    )
+if DB_POOL_ENABLED:
+    if not 0.001 <= DB_POOL_CHECK_TIMEOUT < DB_POOL_TIMEOUT:
+        raise ImproperlyConfigured(
+            f"DB_POOL_CHECK_TIMEOUT={DB_POOL_CHECK_TIMEOUT:g} must be at "
+            "least 0.001 and below DB_POOL_TIMEOUT "
+            f"({DB_POOL_TIMEOUT:g} s): a request that finds a lost connection "
+            "needs time left to get a new one."
+        )
+    if not hasattr(socket, "TCP_USER_TIMEOUT"):
+        raise ImproperlyConfigured(
+            "The connection pool checks its connections under "
+            "TCP_USER_TIMEOUT, which this system does not have (only Linux "
+            "does): set DB_POOL_ENABLED=False."
+        )
 
 
 def _check_idle_connection(connection: psycopg.Connection) -> None:
     """Called by the pool before it hands out a connection.
 
-    One lost connection means that the server went away, and every other idle
-    connection with it. The pool alone finds them one by one and waits longer
-    after each (0, 1, 2, 4 s, ...), so five of them use up the 10 s of
-    ``DB_POOL_TIMEOUT``: a process that was idle while the database moved
-    failed its first request, minutes after the database was back (#1517).
-    ``drain`` replaces them all at once.
+    One lost connection almost always means that the server went away, and
+    every other idle connection with it. The pool alone finds them one by one
+    and waits longer after each (0, 1, 2, 4 s, ...), so five of them use up
+    the 10 s of ``DB_POOL_TIMEOUT``: a process that was idle while the
+    database moved failed its first request, minutes after the database was
+    back (#1517).
+    ``drain`` replaces them all at once. Where only that session had ended, or
+    where the last lost ones are found after new ones came, it replaces good
+    connections too: a few connects more, and no request waits for them.
 
     A server that vanished without closing its connections leaves the check
     waiting for the limits of ``DB_CLIENT_TCP_OPTIONS``, about 60 s, which the
@@ -82,6 +94,8 @@ def _check_idle_connection(connection: psycopg.Connection) -> None:
             finally:
                 end.setsockopt(*option, session_limit)
     except psycopg.OperationalError:
+        # The check is given the connection alone; the pool sets ``_pool`` on
+        # it before it asks.
         cast(ConnectionPool, connection._pool).drain()
         raise
 

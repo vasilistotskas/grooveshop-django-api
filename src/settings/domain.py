@@ -173,8 +173,13 @@ BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS = int(
     getenv("BUILDER_AGENT_PREVIEW_LINK_TTL_SECONDS", "3600")
 )
 # Who else has a document open (``builder/presence``): how long a heartbeat
-# keeps someone listed, and how many documents one heartbeat may name.
+# keeps someone listed, how long an AI app's draft write keeps it listed
+# (apps write in bursts and never send a heartbeat or say they left), and
+# how many documents one heartbeat may name.
 BUILDER_PRESENCE_TTL_SECONDS = int(getenv("BUILDER_PRESENCE_TTL_SECONDS", "45"))
+BUILDER_AGENT_PRESENCE_TTL_SECONDS = int(
+    getenv("BUILDER_AGENT_PRESENCE_TTL_SECONDS", "180")
+)
 BUILDER_PRESENCE_MAX_DOCUMENTS = int(
     getenv("BUILDER_PRESENCE_MAX_DOCUMENTS", "20")
 )

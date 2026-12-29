@@ -8,13 +8,17 @@ draft; the release is what reaches the storefront (``builder.services.publishing
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from django import db
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.utils.translation import gettext as _
+from django_tenants import utils as tenant_utils
+from redis.exceptions import RedisError
 
 from builder import presence, storefront, validation
 from builder.errors import (
@@ -51,8 +55,51 @@ from builder.services.review import (
 from builder.stored import Kept, kept_of
 from tenant.staff_actors import StaffRef, agent_client, staff_id
 
+logger = logging.getLogger(__name__)
+
 #: ``If-Match`` of a document that does not exist yet.
 NEW_DOCUMENT_REVISION = 0
+
+
+def _agent_name(user: Any) -> str:
+    agent = agent_client(user)
+    return presence.bound_agent_name(agent) if agent is not None else ""
+
+
+def _note_agent_presence(user: Any, document_key: str) -> None:
+    """Record an AI app's presence on *document_key* once the write commits.
+
+    Pinned to the store's schema at registration time, and a cache failure
+    never fails the committed save (the same fail-open stance as post-commit
+    cache invalidation; the editor's own heartbeat still raises on Redis
+    errors).
+    """
+    agent = agent_client(user)
+    if agent is None:
+        return
+    actor = staff_summary(user)
+    assert actor is not None  # an authenticated staff identity
+    schema_name = db.connection.schema_name
+
+    def _record() -> None:
+        try:
+            with tenant_utils.schema_context(schema_name):
+                presence.record_agent(
+                    staff=actor["id"],
+                    name=actor["name"],
+                    agent=agent,
+                    document=document_key,
+                )
+        except RedisError:
+            logger.warning(
+                "Builder agent presence could not be recorded for %s on %s; "
+                "the draft write succeeded.",
+                document_key,
+                schema_name,
+                exc_info=True,
+            )
+
+    transaction.on_commit(_record)
 
 
 def heartbeat(
@@ -64,12 +111,17 @@ def heartbeat(
     actor = staff_summary(user)
     assert actor is not None  # an authenticated staff identity
     return presence.heartbeat(
-        staff=actor["id"], name=actor["name"], documents=documents
+        staff=actor["id"],
+        name=actor["name"],
+        documents=documents,
+        agent=agent_client(user),
     )
 
 
 def leave_presence(user: Any) -> None:
     require_permission(user, VIEW_PERMISSION)
+    if agent_client(user) is not None:
+        return
     presence.leave(user.pk)
 
 
@@ -87,6 +139,7 @@ def conflict(document: BuilderDocument) -> RevisionConflict:
         current_revision=document.draft_revision,
         updated_by=staff_summary(document.updated_by_staff),
         updated_at=document.updated_at.isoformat(),
+        agent=document.updated_by_agent or None,
     )
 
 
@@ -135,6 +188,7 @@ def _apply_draft(
     document.draft_catalogue_hash = catalogue_hash
     document.draft_revision += 1
     document.updated_by_staff = user
+    document.updated_by_agent = _agent_name(user)
 
 
 def _refuse_unserved_page(key: str, catalogue: storefront.Catalogue) -> None:
@@ -285,6 +339,7 @@ def save_draft(
                 assistant=assistant,
             )
             prune_unreleased_checkpoints(document)
+        _note_agent_presence(user, document.key)
     return document
 
 
@@ -317,7 +372,7 @@ def new_version(
         content_hash=validated.content_hash,
         size_bytes=validated.size_bytes,
         created_by_staff_id=staff_id(user),
-        agent=agent_client(user) or "",
+        agent=_agent_name(user),
         assistant=assistant,
         note=note,
     )
@@ -462,6 +517,7 @@ def restore_version(
         recorded = _record_restore(user, document, version, held)
         if recorded or catalogue is not None:
             prune_unreleased_checkpoints(document)
+        _note_agent_presence(user, document.key)
     return document
 
 
@@ -490,7 +546,7 @@ def _record_restore(
         content_hash=held.content_hash,
         size_bytes=held.size_bytes,
         created_by_staff_id=staff_id(user),
-        agent=agent_client(user) or "",
+        agent=_agent_name(user),
         restored_from=version.number,
     )
     return True
@@ -550,4 +606,5 @@ def discard_draft(
                     catalogue_hash=catalogue.hash,
                 )
             prune_unreleased_checkpoints(document)
+        _note_agent_presence(user, document.key)
     return document

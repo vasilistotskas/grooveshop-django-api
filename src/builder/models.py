@@ -57,6 +57,10 @@ from tenant.staff_actors import (
 )
 lazy from user.models.account import UserAccount
 
+#: Maximum length of an AI app's name stored on builder records and in presence
+#: (matches ``allauth.idp.oidc.models.Client.name``).
+AGENT_MAX_LENGTH = 100
+
 
 class DocumentKind(models.TextChoices):
     THEME = "theme", _("Theme")
@@ -154,6 +158,17 @@ class BuilderDocument(SoftDeleteModel, TimeStampMixinModel):
         ),
     )
     updated_by_staff = StaffActor()
+    updated_by_agent = models.CharField(
+        _("Updated by (AI app)"),
+        max_length=AGENT_MAX_LENGTH,
+        blank=True,
+        default="",
+        db_default="",
+        help_text=_(
+            "The AI app that last saved the draft for the person named, as "
+            "it was called then; empty when a person saved it."
+        ),
+    )
 
     objects = SoftDeleteManager()
 
@@ -238,7 +253,7 @@ class BuilderVersion(_Immutable):
     note = models.CharField(_("Note"), max_length=255, blank=True, default="")
     agent = models.CharField(
         _("AI app"),
-        max_length=100,
+        max_length=AGENT_MAX_LENGTH,
         blank=True,
         default="",
         db_default="",
@@ -454,7 +469,7 @@ class BuilderPreviewLink(TimeStampMixinModel):
     created_by_staff = StaffActor()
     agent = models.CharField(
         _("AI app"),
-        max_length=100,
+        max_length=AGENT_MAX_LENGTH,
         blank=True,
         default="",
         db_default="",

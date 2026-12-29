@@ -10,7 +10,7 @@ catalogue and the preview, `drafts.py` the draft and its versions,
 
 | Function | What |
 |---|---|
-| `save_draft` | `If-Match` revision (`0` creates); a stale one is `409 revision_conflict` with `currentRevision`, `updatedBy`, `updatedAt`; saving what is stored changes nothing; an AI app's save is also a `checkpoint` version credited to it, after the person's draft it replaces (see "AI apps") |
+| `save_draft` | `If-Match` revision (`0` creates); a stale one is `409 revision_conflict` with `currentRevision`, `updatedBy`, `updatedAt`, `agent`; saving what is stored changes nothing; an AI app's save is also a `checkpoint` version credited to it, after the person's draft it replaces (see "AI apps") |
 | `create_checkpoint` | A named save; the same content is the same version; older unreleased checkpoints and restores beyond the setting are pruned |
 | `restore_version` | Back as the draft (revision + 1), not validated, with its page's anchor if it was stored before the page had one ([documents](documents.md), "A page's anchor"); records a `restore` version naming the source number (nothing new when the newest version already holds that content); an AI app's keeps the draft it replaces first |
 | `discard_draft` | The draft becomes the published version, with its page's anchor if that lacks it; an AI app's keeps the draft it throws away first |
@@ -145,7 +145,7 @@ storefront needs no schema of its own for a refusal:
   schedule writes); `403 agent_cannot_change_media` on the media library's
   writes (upload, import, change, delete; `docs/builder/media.md`).
 - `409`: `BuilderRevisionConflict {code: revision_conflict, currentRevision,
-  updatedBy, updatedAt}` on every operation that takes `If-Match`;
+  updatedBy, updatedAt, agent}` on every operation that takes `If-Match`;
   a publish, a schedule or a share whose `revisions` a draft moved past
   answers the same body under its plain 409 declaration (the body carries
   `code` and `detail`; declaring the richer shape there would add a `code`
@@ -209,7 +209,10 @@ publishes.
   leaves is held by a version of the app's; all carry ``agent``, the app's
   name, with ``created_by_staff_id`` the person.
   ``GET documents/<key>/versions`` answers ``agent`` (``null`` for a person),
-  so the history can say "AI via <agent>". Each write can make two versions.
+  so the history can say "AI via <agent>". `BuilderDocument.updated_by_agent`
+  records the app that last saved the draft (cleared when a person saves), so
+  document responses and `409 revision_conflict` bodies carry `agent` too.
+  Each write can make two versions.
   An app's versions are pruned apart from a person's
   (``BUILDER_UNRELEASED_AGENT_CHECKPOINTS_KEPT`` beside
   ``BUILDER_UNRELEASED_CHECKPOINTS_KEPT``), so its many small edits never push
@@ -382,20 +385,28 @@ to someone without an account:
 `POST builder/presence {documents: [key]}` is the editor's heartbeat and
 `DELETE builder/presence` its sign-out (`src/builder/presence.py`). The heartbeat
 names the documents the editor has open (the full list: ones left out are let
-go of) and answers `{documents: {key: [{id, name, since}]}}`: who ELSE sent a
-heartbeat for each, oldest first, the caller left out. It is a hint, not a
-lock: the draft's `If-Match` revision still decides a save.
+go of) and answers `{documents: {key: [{id, name, since, agent}]}}`: who ELSE
+sent a heartbeat or wrote a draft for each, oldest first, the caller's own
+entry left out (`agent` is the AI app's name, `null` for a person; the
+caller's own AI apps are listed). It is a hint, not a lock: the draft's
+`If-Match` revision still decides a save.
 
-- Kept in the cache under the active schema (a heartbeat on one store is
-  invisible on another, `tests_mt/test_builder_presence_isolation.py`), never
-  in the database: a record per person and document for
-  `BUILDER_PRESENCE_TTL_SECONDS`, a Redis set of ids per document so a read
-  never scans, and a set of what each person has open. A person whose record
-  expired drops out of the answer and out of the set at the next read;
-  `since` survives heartbeats and starts again after a lapse.
+- Kept in the cache under the active schema (a heartbeat or app write on one
+  store is invisible on another, `tests_mt/test_builder_presence_isolation.py`),
+  never in the database: a record per person and document for
+  `BUILDER_PRESENCE_TTL_SECONDS`, a separate record per `(staff, app)` and
+  document for `BUILDER_AGENT_PRESENCE_TTL_SECONDS` (written post-commit on a
+  successful AI app `save_draft`, `restore_version` or `discard_draft`; a
+  cache error is logged and never fails the save), a Redis set of members per
+  document so a read never scans, and a set of what each person has open
+  (never touched by an AI app, so an app's write or heartbeat never closes the
+  person's own open documents and signing out never clears an app's record). A
+  member whose record expired drops out of the answer and out of the set at
+  the next read; `since` survives repeated heartbeats or app writes and starts
+  again after a lapse.
 - A key that is not a document key is `400 invalid_document` (`invalid_key`),
   more than `BUILDER_PRESENCE_MAX_DOCUMENTS` is `too_many_documents`; a
-  refused heartbeat changes nothing.
+  refused heartbeat or refused draft write changes nothing.
 - Every store role may call it (`builder.view_builderdocument`), so the
   read-only editor of a STAFF member is seen too.
 

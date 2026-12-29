@@ -11121,8 +11121,11 @@ paths:
       operationId: api_v1_builder_presence_create
       description: 'A heartbeat: the documents this editor has open (the full list;
         ones left out are let go of). Answers who ELSE has each of them open, `{documents:
-        {key: [{id, name, since}]}}`, the caller excluded. A person lapses `BUILDER_PRESENCE_TTL_SECONDS`
-        after their last heartbeat. It is a hint: the draft''s `If-Match` revision
+        {key: [{id, name, since, agent}]}}`, the caller''s own entry excluded (`agent`
+        is the AI app''s name for an app''s write, `null` for a person; the caller''s
+        own AI apps are listed). A person lapses `BUILDER_PRESENCE_TTL_SECONDS` after
+        their last heartbeat and an AI app lapses `BUILDER_AGENT_PRESENCE_TTL_SECONDS`
+        after its last draft write. It is a hint: the draft''s `If-Match` revision
         still decides a save.'
       tags:
       - Builder
@@ -42743,7 +42746,13 @@ components:
         updatedAt:
           type: string
           format: date-time
+        agent:
+          type: string
+          nullable: true
+          description: The AI app that saved the current draft for `updatedBy`, by
+            the name it had then; null when a person saved it.
       required:
+      - agent
       - code
       - currentRevision
       - detail
@@ -45359,6 +45368,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that last saved this draft for `updatedBy`, by the
+            name it had then; null when a person saved it.
         publishedVersion:
           type: integer
           nullable: true
@@ -45375,6 +45390,7 @@ components:
           description: Η έκδοση του καταλόγου του καταστήματος με την οποία ελέγχθηκε
             τελευταία φορά το πρόχειρο.
       required:
+      - agent
       - draft
       - draftCatalogueHash
       - draftRevision
@@ -45410,6 +45426,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that last saved this draft for `updatedBy`, by the
+            name it had then; null when a person saved it.
         publishedVersion:
           type: integer
           nullable: true
@@ -45418,6 +45440,7 @@ components:
           type: boolean
           readOnly: true
       required:
+      - agent
       - draftRevision
       - hasUnpublishedChanges
       - key
@@ -52716,8 +52739,8 @@ components:
     Presence:
       type: object
       description: |-
-        ``{documents: {key: [{id, name, since}]}}``: who else has each of the
-        documents named in the heartbeat open.
+        ``{documents: {key: [{id, name, since, agent}]}}``: who else has each
+        of the documents named in the heartbeat open.
       properties:
         documents:
           type: object
@@ -52737,7 +52760,13 @@ components:
         since:
           type: string
           format: date-time
+        agent:
+          type: string
+          nullable: true
+          description: The AI app editing this document for the staff member named,
+            by the name it had then; null for a person in the editor.
       required:
+      - agent
       - id
       - name
       - since

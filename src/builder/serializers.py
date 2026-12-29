@@ -41,6 +41,12 @@ class StaffSerializer(serializers.Serializer):
 class DocumentListSerializer(serializers.ModelSerializer):
     kind = serializers.ChoiceField(choices=DocumentKind.choices)
     updated_by = serializers.SerializerMethodField()
+    agent = serializers.SerializerMethodField(
+        help_text=(
+            "The AI app that last saved this draft for `updatedBy`, by the "
+            "name it had then; null when a person saved it."
+        )
+    )
     published_version = serializers.SerializerMethodField()
     has_unpublished_changes = serializers.SerializerMethodField()
 
@@ -52,6 +58,7 @@ class DocumentListSerializer(serializers.ModelSerializer):
             "draft_revision",
             "updated_at",
             "updated_by",
+            "agent",
             "published_version",
             "has_unpublished_changes",
         )
@@ -60,6 +67,10 @@ class DocumentListSerializer(serializers.ModelSerializer):
     @extend_schema_field(StaffSerializer(allow_null=True))
     def get_updated_by(self, obj: BuilderDocument) -> dict[str, Any] | None:
         return staff_summary(obj.updated_by_staff)
+
+    @extend_schema_field(serializers.CharField(allow_null=True))
+    def get_agent(self, obj: BuilderDocument) -> str | None:
+        return obj.updated_by_agent or None
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_published_version(self, obj: BuilderDocument) -> int | None:
@@ -217,11 +228,18 @@ class PresenceEntrySerializer(serializers.Serializer):
     id = serializers.IntegerField()
     name = serializers.CharField()
     since = serializers.DateTimeField()
+    agent = serializers.CharField(
+        allow_null=True,
+        help_text=(
+            "The AI app editing this document for the staff member named, by "
+            "the name it had then; null for a person in the editor."
+        ),
+    )
 
 
 class PresenceSerializer(serializers.Serializer):
-    """``{documents: {key: [{id, name, since}]}}``: who else has each of the
-    documents named in the heartbeat open."""
+    """``{documents: {key: [{id, name, since, agent}]}}``: who else has each
+    of the documents named in the heartbeat open."""
 
     documents = serializers.DictField(child=PresenceEntrySerializer(many=True))
 
@@ -475,6 +493,13 @@ class BuilderRevisionConflictSerializer(serializers.Serializer):
     current_revision = serializers.IntegerField()
     updated_by = StaffSerializer(allow_null=True)
     updated_at = serializers.DateTimeField()
+    agent = serializers.CharField(
+        allow_null=True,
+        help_text=(
+            "The AI app that saved the current draft for `updatedBy`, by the "
+            "name it had then; null when a person saved it."
+        ),
+    )
 
 
 class BuilderParamErrorSerializer(ErrorResponseSerializer):

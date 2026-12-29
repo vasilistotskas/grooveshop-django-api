@@ -40,9 +40,8 @@ class StaffLoginRequestSerializer(serializers.Serializer):
         allow_blank=True,
         default="",
         help_text=_(
-            "An authenticator or unused recovery code. Required for a "
-            "platform superuser, who must have set up an authenticator in "
-            "the admin first."
+            "An authenticator or unused recovery code. The account sets up "
+            "its authenticator by signing in to the admin once."
         ),
     )
 
@@ -59,9 +58,8 @@ class PlatformStaffLoginView(APIView):
     grants nothing, so refusing it here is a courtesy and a smaller
     attack surface, not a security boundary.
 
-    A user ``admin.staff_mfa.requires_mfa`` covers (a superuser, who is
-    store staff in every store) must also present a ``code``, checked by
-    the helper the admin login uses, with the same lockout. Wrong
+    Every caller must also present a ``code``, checked by the helper the
+    admin login uses (``admin.staff_mfa``), with the same lockout. Wrong
     passwords are counted by the backend (``tenant.staff_login_limits``).
     """
 
@@ -89,7 +87,7 @@ class PlatformStaffLoginView(APIView):
             403: OpenApiResponse(
                 ErrorResponseSerializer,
                 description="`no_operable_store`, or "
-                "`mfa_enrolment_required`: a superuser must set up an "
+                "`mfa_enrolment_required`: the account must set up an "
                 "authenticator by signing in to the admin once.",
             ),
             503: OpenApiResponse(
@@ -192,10 +190,8 @@ class PlatformStaffLoginView(APIView):
 
     @staticmethod
     def _second_factor_refusal(user, code: str) -> Response | None:
-        """The refusal for a user who must present a second factor and has
-        not, the same rule and the same helpers as the admin login."""
-        if not staff_mfa.requires_mfa(user):
-            return None
+        """The refusal when the second factor is missing or wrong, by the
+        same helpers as the admin login."""
         if not staff_mfa.is_enrolled(user):
             return Response(
                 {

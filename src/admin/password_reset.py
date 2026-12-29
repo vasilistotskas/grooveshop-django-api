@@ -25,7 +25,7 @@ that row. So the flow is Django's own ``PasswordResetView`` /
   because the form makes us mail an address the caller chose.
 - **MFA is not bypassed.** The reset sets a password and nothing else: it
   does not log the user in (``post_reset_login`` stays off) and leaves
-  their authenticators alone, so a platform superuser still passes the
+  their authenticators alone, so the person still passes the
   code step of the admin login (``admin.staff_mfa``) next time. A reset
   also ends the staff API tokens the old password could have minted.
 

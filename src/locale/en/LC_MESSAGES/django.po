@@ -2759,8 +2759,8 @@ msgstr "An attached coupon order creation refuses this cart for (``invalid_coupo
 msgid "An authenticator or recovery code is required."
 msgstr "An authenticator or recovery code is required."
 
-msgid "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
-msgstr "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
+msgid "An authenticator or unused recovery code. The account sets up its authenticator by signing in to the admin once."
+msgstr "An authenticator or unused recovery code. The account sets up its authenticator by signing in to the admin once."
 
 msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
 msgstr "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
@@ -14704,8 +14704,8 @@ msgstr "Partner syncs in a row that did not return the locker. It is withdrawn w
 msgid "Password accepted. Confirm it is you with a code."
 msgstr "Password accepted. Confirm it is you with a code."
 
-msgid "Password accepted. Platform accounts need an authenticator app, set up once."
-msgstr "Password accepted. Platform accounts need an authenticator app, set up once."
+msgid "Password accepted. Every account needs an authenticator app, set up once."
+msgstr "Password accepted. Every account needs an authenticator app, set up once."
 
 msgid "Password changed"
 msgstr "Password changed"

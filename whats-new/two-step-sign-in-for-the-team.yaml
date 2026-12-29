@@ -1,0 +1,11 @@
+kind: new
+area: settings
+audience: staff
+feature: null
+guide: /admin/getting-started/sign-in
+el:
+  title: Η σύνδεση στο διαχειριστικό ζητά και δεύτερο κωδικό
+  body: 'Κάθε μέλος της ομάδας συνδέεται πλέον με το συνθηματικό του και έναν εξαψήφιο κωδικό από εφαρμογή στο κινητό. Τη ρυθμίζετε μία φορά, στην επόμενη σύνδεση. Κρατήστε τους κωδικούς ανάκτησης που θα δείτε: με αυτούς μπαίνετε αν χάσετε το κινητό σας.'
+en:
+  title: Signing in to the admin also asks for a second code
+  body: 'Every member of the team now signs in with their password and a six-digit code from an app on their phone. You set it up once, at your next sign-in. Keep the recovery codes you are shown: they let you in if you lose your phone.'

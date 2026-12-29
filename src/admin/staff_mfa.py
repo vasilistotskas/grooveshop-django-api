@@ -1,31 +1,30 @@
-"""A second factor for platform superusers' admin login.
+"""The second factor of every staff sign-in.
 
-A platform superuser reaches every store's data and the control plane, so a
-password alone is not enough for that account. The admin login form
-(``admin.forms.PlatformAdminAuthenticationForm``) asks for an authenticator
-code (TOTP) or a recovery code after the password, only when the user is a
-superuser; store admins and staff keep their password-only login.
+A staff account reaches a store's orders and customers, and a platform
+superuser reaches every store's, so a password alone opens neither. The
+admin login form (``admin.forms.PlatformAdminAuthenticationForm``) asks
+everyone it signs in for an authenticator code (TOTP) or a recovery code
+after the password: a store's Owner, Admin and Staff, and the platform's
+superusers. There is no account and no setting it skips.
 
 Everything cryptographic is allauth's own (``allauth.mfa``): the TOTP
 secret, code validation, replay protection, recovery codes and their
-encryption. This module only decides WHEN a code is required and carries
-the enrolment, because the admin login has no allauth login flow to hang
-them on. Platform identities live in the public schema, so the
+encryption. This module only carries the steps and the enrolment, because
+the admin login has no allauth login flow to hang them on. Platform identities live in the public schema, so the
 authenticator rows are read and written there (``allauth.mfa`` is in
 ``SHARED_APPS`` too).
 
 The sign-in is a few steps held in the SESSION (``PendingSignIn``), never by
-posting the password again: the password step, then for a superuser the
-``code`` step (enrolled) or the ``enrol`` step followed by the ``recovery``
+posting the password again: the password step, then the ``code`` step (enrolled) or the ``enrol`` step followed by the ``recovery``
 step (not enrolled yet). A correct enrolment code activates the
 authenticator and shows the recovery codes ONCE; confirming them completes
 the same sign-in, because both factors were proven in this session.
 
-The staff token endpoint (``tenant.staff_api``) asks the same factor of the
-same users, through ``verify_second_factor``, with the same failure count;
-it does not enrol (the QR step belongs to the admin login), so a superuser
-with no authenticator is refused there until they have signed in to the
-admin once.
+The staff token endpoint (``tenant.staff_api``) asks the same factor,
+through ``verify_second_factor``, with the same failure count;
+it does not enrol (the QR step belongs to the admin login), so an account
+with no authenticator is refused there until it has signed in to the admin
+once.
 """
 
 from __future__ import annotations
@@ -81,11 +80,6 @@ class PendingSignIn:
     user_id: int
     step: Step
     recovery_codes: tuple[str, ...] = ()
-
-
-def requires_mfa(user) -> bool:
-    """Only platform superusers; store admins and staff stay on a password."""
-    return bool(getattr(user, "is_superuser", False))
 
 
 def _public():

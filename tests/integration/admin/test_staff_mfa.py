@@ -1,7 +1,6 @@
-"""A second factor for platform superusers' admin login.
+"""The second factor of the admin login, asked of every staff account.
 
-Only superusers are asked; store admins and staff keep a password. The
-sign-in is a few steps held in the session: the password, then a code
+The sign-in is a few steps held in the session: the password, then a code
 (already enrolled) or the enrolment followed by the recovery codes, shown
 once, whose confirmation completes the same sign-in. Code validation,
 replay protection and recovery codes are allauth's (``allauth.mfa``).
@@ -100,15 +99,34 @@ def _enrol(user):
 
 
 class TestWhoIsAsked:
-    def test_a_store_admin_logs_in_with_a_password(self):
-        user = _user(is_superuser=False)
+    @pytest.mark.parametrize(
+        "is_superuser", [False, True], ids=["store-team", "platform"]
+    )
+    def test_a_password_alone_signs_nobody_in(self, is_superuser):
+        user = _user(is_superuser=is_superuser)
         client = Client()
 
         response = _password(client, user)
 
+        assert response.status_code == 200
+        assert response.context["form"].step is Step.ENROL
+        assert not _signed_in(client)
+
+    def test_a_store_account_signs_in_with_both_factors(self):
+        user = _user(is_superuser=False)
+        secret, _ = _enrol(user)
+        client = Client()
+
+        response = _password(client, user)
+
+        assert response.context["form"].step is Step.CODE
+        assert not _signed_in(client)
+
+        with totp_step_moved(1):
+            response = _answer(client, "code", totp_code(secret))
+
         assert response.status_code == 302
         assert client.session[SESSION_KEY] == str(user.pk)
-        assert staff_mfa.PENDING_SESSION_KEY not in client.session
 
     def test_a_wrong_password_is_refused_before_any_code_is_asked(self):
         user = _superuser()
@@ -496,18 +514,6 @@ class TestThePendingSignIn:
         pending = client.session[staff_mfa.PENDING_SESSION_KEY]
         assert pending["user_id"] == second.pk
 
-    def test_a_store_admin_signing_in_ends_it(self):
-        superuser, store_admin = _superuser(), _user(is_superuser=False)
-        client = Client()
-        _password(client, superuser)
-
-        response = _password(client, store_admin)
-
-        assert response.status_code == 302
-        assert client.session[SESSION_KEY] == str(store_admin.pk)
-        assert staff_mfa.PENDING_SESSION_KEY not in client.session
-        assert staff_mfa.ENROLMENT_SESSION_KEY not in client.session
-
     def test_a_wrong_password_for_someone_else_ends_it_too(self):
         first, second = _superuser(), _superuser()
         client = Client()
@@ -574,14 +580,6 @@ class TestTheLoginPage:
         assert 'name="username"' in body
         assert 'name="otp_code"' not in body
         assert "Step " not in body
-
-    def test_a_store_admin_is_not_shown_a_code_field(self):
-        user = _user(is_superuser=False)
-        client = Client()
-
-        response = _password(client, user)
-
-        assert response.status_code == 302
 
     def test_the_note_is_for_field_errors_only(self):
         response = _post(Client(), step="password", username="", password="")

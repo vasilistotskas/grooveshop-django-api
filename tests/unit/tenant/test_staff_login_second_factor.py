@@ -1,9 +1,8 @@
 """The staff token endpoint asks the same second factor as the admin login.
 
-A platform superuser is store staff in every store, so a token minted from a
-password alone would reach every store. ``admin.staff_mfa`` decides who is
-asked (``requires_mfa``), checks the code, and counts the wrong ones; the
-endpoint goes through those helpers, so the token and the admin form cannot
+A token reaches what its owner reaches in the admin, so no password alone
+mints one. ``admin.staff_mfa`` checks the code and counts the wrong ones; the
+endpoint goes through its helpers, so the token and the admin form cannot
 drift apart.
 """
 
@@ -67,7 +66,7 @@ def _tokens(user) -> int:
         return PlatformStaffToken.objects.filter(user=user).count()
 
 
-class TestSuperuserNeedsASecondFactor:
+class TestSecondFactor:
     def test_password_alone_mints_nothing_for_an_enrolled_superuser(self):
         user = _superuser()
         _enrol(user)
@@ -156,8 +155,15 @@ class TestSuperuserNeedsASecondFactor:
         assert response.status_code == 200, response.data
         assert not cache.get(staff_mfa._failures_key(user))
 
-    def test_store_staff_who_is_not_a_superuser_stays_password_only(self):
-
+    @pytest.mark.parametrize(
+        "role",
+        [
+            TenantMembershipRole.OWNER,
+            TenantMembershipRole.ADMIN,
+            TenantMembershipRole.STAFF,
+        ],
+    )
+    def test_every_role_of_a_store_is_asked(self, role):
         user = UserAccountFactory(
             num_addresses=0, is_staff=True, is_superuser=False
         )
@@ -166,10 +172,20 @@ class TestSuperuserNeedsASecondFactor:
         UserTenantMembership.objects.create(
             user=user,
             tenant=store_tenant("second_factor_store"),
-            role=TenantMembershipRole.OWNER,
+            role=role,
             is_active=True,
         )
 
-        response = _login(email=user.email, password=PASSWORD)
+        not_enrolled = _login(email=user.email, password=PASSWORD)
+        secret, _ = _enrol(user)
+        without_code = _login(email=user.email, password=PASSWORD)
+        with_code = _login(
+            email=user.email, password=PASSWORD, code=totp_code(secret)
+        )
 
-        assert response.status_code == 200, response.data
+        assert not_enrolled.status_code == 403
+        assert not_enrolled.data["code"] == "mfa_enrolment_required"
+        assert without_code.status_code == 401
+        assert without_code.data["code"] == "mfa_code_required"
+        assert with_code.status_code == 200, with_code.data
+        assert _tokens(user) == 1

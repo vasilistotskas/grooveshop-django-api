@@ -85,10 +85,9 @@ def stamp_platform_identity(user):
 
 
 def enrol_staff_mfa(user) -> list[str]:
-    """Give a platform superuser an authenticator, as the first login
-    does, and return their recovery codes: a superuser's admin login asks
-    for a code (``admin.staff_mfa``)."""
-
+    """Give a staff account an authenticator, as the first login does, and
+    return its recovery codes: every staff sign-in asks for a code
+    (``admin.staff_mfa``)."""
     TOTP.activate(user, generate_totp_secret())
     return RecoveryCodes.activate(user).generate_codes()
 

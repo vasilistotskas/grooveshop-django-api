@@ -36,15 +36,14 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
     identical — ``schema_context()`` is a no-op when already connected
     to that schema.
 
-    A platform SUPERUSER also needs a second factor (``admin.staff_mfa``),
-    so the sign-in is several posts of this one form, tied together by the
+    Everyone also needs a second factor (``admin.staff_mfa``), so the
+    sign-in is several posts of this one form, tied together by the
     session and not by re-posting the password. ``step`` is the one the
     page shows; a step change is not an error, so only a real failure (a
     wrong password or code, a lockout, an expired sign-in) puts anything
     in ``errors``:
 
-    - ``password``: username and password. A store admin or staff member
-      is signed in here, as always; a superuser moves on.
+    - ``password``: username and password. It signs nobody in.
     - ``code``: an authenticator or recovery code (already enrolled).
     - ``enrol``: the secret to set up, and its first code (not yet).
     - ``recovery``: the recovery codes, shown once; confirming them
@@ -174,7 +173,7 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             self._password_step()
             return self.cleaned_data
         user = self._user_in_progress()
-        if user is None or not staff_mfa.requires_mfa(user):
+        if user is None:
             self._abandon()
             raise forms.ValidationError(
                 _("Your sign-in has expired. Log in again."),
@@ -222,9 +221,6 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         # ``user.backend`` when no explicit backend kwarg is given.
         user.backend = PLATFORM_STAFF_BACKEND_PATH
         self.confirm_login_allowed(user)
-        if not staff_mfa.requires_mfa(user):
-            self._finish(user)
-            return
         self.pending = staff_mfa.begin_pending(self.request, user)
         self._pending_user = user
         self.step = self.pending.step

@@ -256,8 +256,9 @@ class TestADeferredReceiptIsVisible:
         # Not shipped yet.
         order = paid_receipt_order(lines=(("24", "100.00"),))
         assert receipt_refusal(order) == (
-            "A retail receipt is issued for a receipt order once it "
-            f"has shipped. Order #{order.id} is "
+            "A retail receipt is issued for a receipt order from shipment "
+            "on, or before pickup with movement indication. "
+            f"Order #{order.id} is "
             f"{order.get_document_type_display()}, status "
             f"{order.get_status_display()}."
         )

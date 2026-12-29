@@ -459,8 +459,8 @@ class StoreAttention(DashboardWidget):
                 "danger",
                 _("Sales without a receipt"),
                 _(
-                    "The receipt was canceled, or the sale was put back: issue "
-                    "each one from its order"
+                    "The receipt was canceled, issuing it failed, or the sale "
+                    "was put back. Issue each receipt from its order"
                 ),
                 "order.Order",
                 urlencode({"books": "no_receipt"}),

@@ -45,7 +45,7 @@ LINKING_CLIENT_SCOPES = (*LINKING_SCOPES, SCOPE_OFFLINE_ACCESS)
 # is a person consenting (authorization code + PKCE) and the refresh of
 # that grant. The device flow is left out of the platform's issuer: its
 # verification page signs people in through allauth's account login, which
-# knows neither the staff lockouts nor the superuser's second factor.
+# knows neither the staff lockouts nor the staff's second factor.
 # Client credentials names no person, and nothing here is for a machine.
 CLIENT_GRANT_TYPES: frozenset[str] = frozenset(
     {Client.GrantType.AUTHORIZATION_CODE, Client.GrantType.REFRESH_TOKEN}

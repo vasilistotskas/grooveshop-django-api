@@ -38,6 +38,7 @@ from giftcard import disputes
 from giftcard.emails import GiftCardReversal, GiftCardReversalReason
 from giftcard.enum import GiftCardPurchaseStatus
 from giftcard.factories import GiftCardPurchaseFactory
+from loyalty.reversals import ReversedOrderPoints
 from order.emails.ops import Overcharged, RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
@@ -328,6 +329,7 @@ class TestPaymentAlerts:
                 refund_id="re_3QxExample",
                 amount=Money(Decimal("45.50"), "EUR"),
                 reason="expired_or_canceled_card",
+                points_taken_back=ReversedOrderPoints(),
             ),
         )
 

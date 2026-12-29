@@ -1,11 +1,10 @@
 """Attempts at a platform-staff sign-in, counted before they are judged.
 
 allauth's limiter covers ``/_allauth/`` only, and neither the Django admin
-login nor the staff token endpoint goes through allauth, so a store Owner or
-Admin (password only) could be guessed at the proxy's speed. Both entry
-points reach the password check through
-``PlatformStaffBackend.authenticate_staff``, which calls this module, so the
-count is made in one place and the two share it.
+login nor the staff token endpoint goes through allauth, so a staff password
+could be guessed at the proxy's speed. Both entry points reach the password
+check through ``PlatformStaffBackend.authenticate_staff``, which calls this
+module, so the count is made in one place and the two share it.
 
 **Count first.** ``register_attempt`` increments (``count``: one Redis
 script that adds one and starts the window) BEFORE the password is looked at,

@@ -11,12 +11,9 @@ from __future__ import annotations
 from unittest.mock import Mock
 
 import pytest
-from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
-from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.contrib.auth.models import AnonymousUser
 from django.test import RequestFactory
 from django.urls import Resolver404, resolve
-from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.test import APIClient
 
 from core.api.permissions import (
@@ -29,7 +26,7 @@ from tenant.api_tokens import PlatformStaffTokenAuthentication
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
-from tests.utils.staff import store_tenant
+from tests.utils.staff import enrol_staff_mfa, store_tenant
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
 
@@ -64,8 +61,9 @@ def _staff(*, tenant=None, role=TenantMembershipRole.OWNER, **kwargs):
 class TestStaffLogin:
     def test_mints_a_working_token(self, tenant):
         user = _staff(tenant=tenant)
+        code = enrol_staff_mfa(user)[0]
         response = APIClient().post(
-            LOGIN, {"email": user.email, "password": PASSWORD}
+            LOGIN, {"email": user.email, "password": PASSWORD, "code": code}
         )
         assert response.status_code == 200, response.data
         token = response.data["token"]
@@ -79,9 +77,7 @@ class TestStaffLogin:
         user = _staff(email="su-staffapi@example.com", username="sustaffapi")
         user.is_superuser = True
         user.save(update_fields=["is_superuser"])
-        with schema_context(get_public_schema_name()):
-            TOTP.activate(user, generate_totp_secret())
-            recovery_code = RecoveryCodes.activate(user).generate_codes()[0]
+        recovery_code = enrol_staff_mfa(user)[0]
         response = APIClient().post(
             LOGIN,
             {"email": user.email, "password": PASSWORD, "code": recovery_code},
@@ -91,10 +87,12 @@ class TestStaffLogin:
     def test_staff_without_any_membership_is_refused(self):
         """A token that could grant nothing is not minted at all."""
         user = _staff(email="idle-staff@example.com", username="idlestaff")
+        code = enrol_staff_mfa(user)[0]
         response = APIClient().post(
-            LOGIN, {"email": user.email, "password": PASSWORD}
+            LOGIN, {"email": user.email, "password": PASSWORD, "code": code}
         )
         assert response.status_code == 403
+        assert response.data["code"] == "no_operable_store"
 
     def test_a_customer_cannot_mint(self, tenant):
         """No is_staff → authenticate_staff itself refuses."""

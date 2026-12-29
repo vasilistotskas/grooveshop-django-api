@@ -14,5 +14,6 @@
     <p><strong>{% trans "Reason" %}:</strong> {{ reason|default:"—" }}</p>
 </div>
 
-<p class="mt-3">{% trans "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay." %}</p>
+<p class="mt-3">{% trans "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay." %}</p>{% if points_taken_back_note %}
+<p class="mt-3">{{ points_taken_back_note }}</p>{% endif %}
 {% endblock %}

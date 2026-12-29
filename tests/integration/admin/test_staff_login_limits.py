@@ -1,8 +1,7 @@
 """Attempts are counted, before they are judged, at every staff sign-in.
 
 allauth's limiter covers ``/_allauth/`` only, so the Django admin login and
-the staff token endpoint were open to unlimited guessing; a store Owner or
-Admin signs in with a password alone. The count lives in
+the staff token endpoint were open to unlimited guessing. The count lives in
 ``tenant.staff_login_limits`` and both entry points reach it through
 ``PlatformStaffBackend.authenticate_staff``.
 """
@@ -23,6 +22,7 @@ from redis.exceptions import ConnectionError as RedisConnectionError
 from rest_framework.test import APIClient
 
 from admin.password_reset import StaffSetPasswordForm
+from admin.staff_mfa import Step
 from tenant.auth_backends import PlatformStaffBackend
 from tenant.staff_login_limits import StaffLoginLocked
 from user.factories.account import UserAccountFactory
@@ -82,19 +82,21 @@ def _token_login(email, password, ip="10.0.0.1", proof=True):
     )
 
 
-def _admin_signed_in(response) -> bool:
-    return response.status_code == 302
+def _password_accepted(response) -> bool:
+    """The sign-in moved on to the second factor (no account here has an
+    authenticator yet, so to setting one up)."""
+    return response.context["form"].step is Step.ENROL
 
 
 class TestAdminLogin:
     def test_the_right_password_is_refused_once_the_pair_is_locked(self):
         user = _staff()
         for _attempt in range(PAIR):
-            assert not _admin_signed_in(_admin_login(user.email, "wrong"))
+            assert not _password_accepted(_admin_login(user.email, "wrong"))
 
         response = _admin_login(user.email, PASSWORD)
 
-        assert not _admin_signed_in(response)
+        assert not _password_accepted(response)
         assert response.context["form"].errors
 
     def test_a_locked_unknown_account_answers_like_a_known_one(self):
@@ -116,12 +118,12 @@ class TestAdminLogin:
         user = _staff()
         for _attempt in range(PAIR - 1):
             _admin_login(user.email, "wrong")
-        assert _admin_signed_in(_admin_login(user.email, PASSWORD))
+        assert _password_accepted(_admin_login(user.email, PASSWORD))
 
         for _attempt in range(PAIR - 1):
             _admin_login(user.email, "wrong")
 
-        assert _admin_signed_in(_admin_login(user.email, PASSWORD))
+        assert _password_accepted(_admin_login(user.email, PASSWORD))
 
 
 class TestTokenLogin:
@@ -141,7 +143,7 @@ class TestTokenLogin:
             _admin_login(user.email, "wrong")
         _token_login(user.email, "wrong")
 
-        assert not _admin_signed_in(_admin_login(user.email, PASSWORD))
+        assert not _password_accepted(_admin_login(user.email, PASSWORD))
 
 
 class TestLockIsNotADenialOfService:
@@ -149,11 +151,11 @@ class TestLockIsNotADenialOfService:
         user = _staff()
         for _attempt in range(PAIR):
             _admin_login(user.email, "wrong", ip="10.1.1.1")
-        assert not _admin_signed_in(
+        assert not _password_accepted(
             _admin_login(user.email, PASSWORD, ip="10.1.1.1")
         )
 
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(user.email, PASSWORD, ip="10.2.2.2")
         )
 
@@ -162,7 +164,7 @@ class TestLockIsNotADenialOfService:
         for index in range(CEILING):
             _admin_login(user.email, "wrong", ip=f"10.3.{index}.1")
 
-        assert not _admin_signed_in(
+        assert not _password_accepted(
             _admin_login(user.email, PASSWORD, ip="10.4.4.4")
         )
 
@@ -170,12 +172,14 @@ class TestLockIsNotADenialOfService:
         user = _staff()
         for _attempt in range(PAIR + 1):
             _admin_login(user.email, "wrong", proof=False)
-        assert _admin_signed_in(_admin_login(user.email, PASSWORD, proof=False))
+        assert _password_accepted(
+            _admin_login(user.email, PASSWORD, proof=False)
+        )
 
         for _attempt in range(CEILING):
             _admin_login(user.email, "wrong", proof=False)
 
-        assert not _admin_signed_in(
+        assert not _password_accepted(
             _admin_login(user.email, PASSWORD, proof=False)
         )
 
@@ -188,7 +192,7 @@ class TestAddressLimit:
 
         response = _admin_login(fresh.email, PASSWORD, ip="10.9.9.9")
 
-        assert not _admin_signed_in(response)
+        assert not _password_accepted(response)
 
     def test_without_edge_proof_no_address_is_counted(self):
         """The peer is a Cloudflare node or SNAT gateway shared by everyone
@@ -199,7 +203,7 @@ class TestAddressLimit:
             )
         fresh = _staff()
 
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(fresh.email, PASSWORD, ip="10.5.5.5", proof=False)
         )
 
@@ -208,7 +212,7 @@ class TestAddressLimit:
             _admin_login(user.email, "wrong", ip="10.9.9.9")
         fresh = _staff()
 
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(fresh.email, PASSWORD, ip="10.8.8.8")
         )
 
@@ -219,7 +223,7 @@ class TestAddressLimit:
         for _attempt in range(PAIR):
             _admin_login(victim.email, "wrong", ip="10.7.7.7")
 
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(other.email, PASSWORD, ip="10.7.7.7")
         )
 
@@ -228,10 +232,10 @@ class TestAddressLimit:
         own = _staff()
         for index in range(PER_IP - 1):
             _admin_login(f"nobody{index}@example.com", "wrong", ip="10.6.6.6")
-        assert _admin_signed_in(_admin_login(own.email, PASSWORD, "10.6.6.6"))
+        assert _password_accepted(_admin_login(own.email, PASSWORD, "10.6.6.6"))
         _admin_login("someone@example.com", "wrong", ip="10.6.6.6")
 
-        assert not _admin_signed_in(
+        assert not _password_accepted(
             _admin_login(_staff().email, PASSWORD, ip="10.6.6.6")
         )
 
@@ -239,11 +243,11 @@ class TestAddressLimit:
         """An office's staff signing in from one address are not guesses."""
         team = [_staff() for _ in range(PER_IP + 2)]
         for member in team:
-            assert _admin_signed_in(
+            assert _password_accepted(
                 _admin_login(member.email, PASSWORD, ip="10.4.4.4")
             )
 
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(team[0].email, PASSWORD, ip="10.4.4.4")
         )
 
@@ -252,10 +256,10 @@ class TestAddressLimit:
         for _attempt in range(PAIR):
             _admin_login(user.email, "wrong", ip="2001:db8:1:2::1")
 
-        assert not _admin_signed_in(
+        assert not _password_accepted(
             _admin_login(user.email, PASSWORD, ip="2001:db8:1:2:ffff::9")
         )
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(user.email, PASSWORD, ip="2001:db8:1:3::1")
         )
 
@@ -264,7 +268,7 @@ class TestAddressLimit:
         for _attempt in range(PAIR):
             _admin_login(user.email, "wrong", ip="192.0.2.1")
 
-        assert _admin_signed_in(
+        assert _password_accepted(
             _admin_login(user.email, PASSWORD, ip="192.0.2.2")
         )
 
@@ -313,7 +317,7 @@ class TestUnlocking:
     def _lock(self, user):
         for _attempt in range(PAIR):
             _admin_login(user.email, "wrong")
-        assert not _admin_signed_in(_admin_login(user.email, PASSWORD))
+        assert not _password_accepted(_admin_login(user.email, PASSWORD))
 
     def test_a_password_reset_clears_the_account_count(self):
         user = _staff()
@@ -326,7 +330,7 @@ class TestUnlocking:
         assert form.is_valid(), form.errors
         form.save()
 
-        assert _admin_signed_in(_admin_login(user.email, new_password))
+        assert _password_accepted(_admin_login(user.email, new_password))
 
     def test_a_reset_that_cannot_clear_the_lock_changes_no_password(self):
         user = _staff()
@@ -355,7 +359,7 @@ class TestUnlocking:
 
         call_command("reset_staff_mfa", user.email, stdout=StringIO())
 
-        assert _admin_signed_in(_admin_login(user.email, PASSWORD))
+        assert _password_accepted(_admin_login(user.email, PASSWORD))
 
 
 class TestCacheDown:
@@ -374,7 +378,7 @@ class TestCacheDown:
 
         response = _admin_login(user.email, PASSWORD)
 
-        assert not _admin_signed_in(response)
+        assert not _password_accepted(response)
         assert "temporarily unavailable" in str(response.context["form"].errors)
 
     def test_the_token_endpoint_answers_503(self, cache_down):

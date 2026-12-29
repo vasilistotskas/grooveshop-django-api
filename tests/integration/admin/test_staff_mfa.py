@@ -1,7 +1,6 @@
-"""A second factor for platform superusers' admin login.
+"""The second factor of the admin login, asked of every staff account.
 
-Only superusers are asked; store admins and staff keep a password. The
-sign-in is a few steps held in the session: the password, then a code
+The sign-in is a few steps held in the session: the password, then a code
 (already enrolled) or the enrolment followed by the recovery codes, shown
 once, whose confirmation completes the same sign-in. Code validation,
 replay protection and recovery codes are allauth's (``allauth.mfa``).
@@ -14,6 +13,7 @@ from io import StringIO
 import pytest
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth as totp_auth
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
 from django.core.management import call_command
@@ -24,6 +24,8 @@ from django.urls import reverse
 from admin import staff_mfa
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
+from core.db.encrypted_fields import encrypt_value
+from core.session_store import SessionStore
 from tenant.staff_login_limits import StaffLoginUnavailable
 from tests.utils.redis import stopped_cache
 from tests.utils.totp import (
@@ -100,15 +102,34 @@ def _enrol(user):
 
 
 class TestWhoIsAsked:
-    def test_a_store_admin_logs_in_with_a_password(self):
-        user = _user(is_superuser=False)
+    @pytest.mark.parametrize(
+        "is_superuser", [False, True], ids=["store-team", "platform"]
+    )
+    def test_a_password_alone_signs_nobody_in(self, is_superuser):
+        user = _user(is_superuser=is_superuser)
         client = Client()
 
         response = _password(client, user)
 
+        assert response.status_code == 200
+        assert response.context["form"].step is Step.ENROL
+        assert not _signed_in(client)
+
+    def test_a_store_account_signs_in_with_both_factors(self):
+        user = _user(is_superuser=False)
+        secret, _ = _enrol(user)
+        client = Client()
+
+        response = _password(client, user)
+
+        assert response.context["form"].step is Step.CODE
+        assert not _signed_in(client)
+
+        with totp_step_moved(1):
+            response = _answer(client, "code", totp_code(secret))
+
         assert response.status_code == 302
         assert client.session[SESSION_KEY] == str(user.pk)
-        assert staff_mfa.PENDING_SESSION_KEY not in client.session
 
     def test_a_wrong_password_is_refused_before_any_code_is_asked(self):
         user = _superuser()
@@ -496,18 +517,6 @@ class TestThePendingSignIn:
         pending = client.session[staff_mfa.PENDING_SESSION_KEY]
         assert pending["user_id"] == second.pk
 
-    def test_a_store_admin_signing_in_ends_it(self):
-        superuser, store_admin = _superuser(), _user(is_superuser=False)
-        client = Client()
-        _password(client, superuser)
-
-        response = _password(client, store_admin)
-
-        assert response.status_code == 302
-        assert client.session[SESSION_KEY] == str(store_admin.pk)
-        assert staff_mfa.PENDING_SESSION_KEY not in client.session
-        assert staff_mfa.ENROLMENT_SESSION_KEY not in client.session
-
     def test_a_wrong_password_for_someone_else_ends_it_too(self):
         first, second = _superuser(), _superuser()
         client = Client()
@@ -529,6 +538,60 @@ class TestThePendingSignIn:
         assert not form.errors
         assert not _locked(user)
 
+    def test_the_password_step_gives_the_session_a_new_key(self):
+        """A session key planted in the browser beforehand does not lead to
+        the steps that follow the password."""
+        user = _user()
+        client = Client()
+        session = client.session
+        session["planted"] = True
+        session.save()
+        client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+        other = Client()
+        other.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+        response = _password(client, user)
+
+        assert response.context["form"].step is Step.ENROL
+        assert client.session.session_key != session.session_key
+        assert _reload(other).context["form"].step is Step.PASSWORD
+        assert staff_mfa.PENDING_SESSION_KEY not in other.session
+
+    def test_a_password_changed_midway_ends_it(self):
+        user = _user()
+        client = Client()
+        secret = _password(client, user).context["form"].enrolment.secret
+        user.set_password("An0ther-passw0rd!")
+        user.save()
+
+        response = _answer(client, "enrol", totp_code(secret))
+
+        form = response.context["form"]
+        assert form.step is Step.PASSWORD
+        assert "Your sign-in has expired." in str(form.errors)
+        assert staff_mfa.PENDING_SESSION_KEY not in client.session
+        assert not Authenticator.objects.filter(user_id=user.pk).exists()
+        assert not _signed_in(client)
+
+    def test_the_first_of_two_enrolments_stands(self):
+        user = _user()
+        first, second = Client(), Client()
+        first_secret = _password(first, user).context["form"].enrolment.secret
+        second_secret = _password(second, user).context["form"].enrolment.secret
+        _answer(first, "enrol", totp_code(first_secret))
+
+        response = _answer(second, "enrol", totp_code(second_secret))
+
+        form = response.context["form"]
+        assert response.status_code == 200
+        assert form.step is Step.PASSWORD
+        assert "Your sign-in has expired." in str(form.errors)
+        assert not _signed_in(second)
+        (kept,) = Authenticator.objects.filter(
+            user_id=user.pk, type=Authenticator.Type.TOTP
+        )
+        assert kept.data["secret"] == first_secret
+
     def test_an_account_switched_off_midway_stops_there(self):
         user = _superuser()
         client = Client()
@@ -543,10 +606,10 @@ class TestThePendingSignIn:
         )
         assert staff_mfa.PENDING_SESSION_KEY not in client.session
 
-    def test_a_form_in_a_plain_session_dict_works_too(self):
+    def test_the_form_works_without_a_view(self):
         user = _superuser()
         request = RequestFactory().post("/admin/login/")
-        request.session = {}
+        request.session = SessionStore()
 
         form = PlatformAdminAuthenticationForm(
             request,
@@ -575,14 +638,6 @@ class TestTheLoginPage:
         assert 'name="otp_code"' not in body
         assert "Step " not in body
 
-    def test_a_store_admin_is_not_shown_a_code_field(self):
-        user = _user(is_superuser=False)
-        client = Client()
-
-        response = _password(client, user)
-
-        assert response.status_code == 302
-
     def test_the_note_is_for_field_errors_only(self):
         response = _post(Client(), step="password", username="", password="")
 
@@ -610,6 +665,27 @@ class TestTheLoginPage:
         assert 'id="recovery-codes"' in body
         # Both buttons read the codes list by its id.
         assert body.count('value="recovery-codes"') == 2
+
+
+class TestAnEncryptedRow:
+    def test_its_codes_sign_in_like_any_other(self):
+        """What the next release writes is read already."""
+        user = _user()
+        secret, codes = _enrol(user)
+        for row in Authenticator.objects.filter(user_id=user.pk):
+            for key in {"secret", "seed"} & row.data.keys():
+                row.data[key] = encrypt_value(row.data[key])
+            row.save()
+        by_code, by_recovery_code = Client(), Client()
+        _password(by_code, user)
+        _password(by_recovery_code, user)
+
+        with totp_step_moved(1):
+            first = _answer(by_code, "code", totp_code(secret))
+        second = _answer(by_recovery_code, "code", codes[0])
+
+        assert first.status_code == 302
+        assert second.status_code == 302
 
 
 class TestReset:
@@ -644,6 +720,30 @@ class TestReset:
 
 
 class TestCacheDown:
+    def test_a_set_up_that_cannot_clear_the_count_is_taken_back(
+        self, monkeypatch
+    ):
+        """Otherwise the authenticator would stand and its recovery codes
+        never be shown."""
+        user = _user()
+        client = Client()
+        secret = _password(client, user).context["form"].enrolment.secret
+
+        def unavailable(user):
+            raise StaffLoginUnavailable
+
+        with monkeypatch.context() as patched:
+            patched.setattr(staff_mfa, "clear_failures", unavailable)
+            refused = _answer(client, "enrol", totp_code(secret))
+
+        assert "temporarily unavailable" in str(refused.context["form"].errors)
+        assert not Authenticator.objects.filter(user_id=user.pk).exists()
+
+        with totp_step_moved(1):
+            again = _answer(client, "enrol", totp_code(secret))
+
+        assert len(again.context["form"].recovery_codes) == 10
+
     def test_a_totp_code_whose_replay_cannot_be_recorded_is_refused(
         self, monkeypatch
     ):

@@ -31,7 +31,7 @@ def device_flow_not_offered(request, *args, **kwargs):
 
     No client may register its grant (``agent.oidc.CLIENT_GRANT_TYPES``),
     and its pages sign people in through allauth's account login, which
-    knows neither the staff lockouts nor the superuser's second factor.
+    knows neither the staff lockouts nor the staff's second factor.
     """
     raise Http404
 

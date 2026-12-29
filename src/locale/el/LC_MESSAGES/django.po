@@ -909,6 +909,24 @@ msgid "%(percent)s of paying customers ordered again"
 msgstr "Το %(percent)s των πελατών με πληρωμένη παραγγελία παρήγγειλε ξανά"
 
 #, python-format
+msgid "%(points)d order point"
+msgid_plural "%(points)d order points"
+msgstr[0] "%(points)d πόντος παραγγελίας"
+msgstr[1] "%(points)d πόντοι παραγγελίας"
+
+#, python-format
+msgid "%(points)d referral point from the customer"
+msgid_plural "%(points)d referral points from the customer"
+msgstr[0] "%(points)d πόντος σύστασης από τον πελάτη"
+msgstr[1] "%(points)d πόντοι σύστασης από τον πελάτη"
+
+#, python-format
+msgid "%(points)d referral point from the referrer"
+msgid_plural "%(points)d referral points from the referrer"
+msgstr[0] "%(points)d πόντος σύστασης από τον πελάτη που έκανε τη σύσταση"
+msgstr[1] "%(points)d πόντοι σύστασης από τον πελάτη που έκανε τη σύσταση"
+
+#, python-format
 msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s το τεμάχιο — σύνολο %(total)s (καθαρό %(net)s)"
 
@@ -1661,8 +1679,8 @@ msgid "A rejected statement takes no restock."
 msgstr "Μια δήλωση που έχει απορριφθεί δεν δέχεται επαναφορά στο απόθεμα."
 
 #, python-format
-msgid "A retail receipt is issued for a receipt order once it has shipped. Order #%(order_id)s is %(doc)s, status %(status)s."
-msgstr "Η απόδειξη λιανικής εκδίδεται για παραγγελία με απόδειξη μόλις αποσταλεί. Η παραγγελία #%(order_id)s είναι %(doc)s, κατάσταση %(status)s."
+msgid "A retail receipt is issued for a receipt order from shipment on, or before pickup with movement indication. Order #%(order_id)s is %(doc)s, status %(status)s."
+msgstr "Η απόδειξη λιανικής εκδίδεται για παραγγελία με απόδειξη από την αποστολή και μετά ή πριν από την παραλαβή από τον courier με ένδειξη διακίνησης. Η παραγγελία #%(order_id)s είναι %(doc)s, κατάσταση %(status)s."
 
 msgid "A retry repeats exactly what was asked: give no lines, shipping or amount with it."
 msgstr "Η επανάληψη επαναλαμβάνει ακριβώς ό,τι ζητήθηκε: μη δώσετε γραμμές, μεταφορικά ή ποσό μαζί της."
@@ -2765,8 +2783,8 @@ msgstr "Συνδεδεμένο κουπόνι για το οποίο η δημι
 msgid "An authenticator or recovery code is required."
 msgstr "Απαιτείται κωδικός εφαρμογής ταυτοποίησης ή κωδικός ανάκτησης."
 
-msgid "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
-msgstr "Κωδικός εφαρμογής ταυτοποίησης ή αχρησιμοποίητος κωδικός ανάκτησης. Απαιτείται για τον υπερδιαχειριστή της πλατφόρμας, ο οποίος πρέπει πρώτα να έχει ρυθμίσει εφαρμογή ταυτοποίησης στη διαχείριση."
+msgid "An authenticator or unused recovery code. The account sets up its authenticator by signing in to the admin once."
+msgstr "Κωδικός εφαρμογής ταυτοποίησης ή αχρησιμοποίητος κωδικός ανάκτησης. Ο λογαριασμός ρυθμίζει την εφαρμογή ταυτοποίησης συνδεόμενος μία φορά στη διαχείριση."
 
 msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
 msgstr "Μια προηγούμενη παραγγελία από αυτό το καλάθι μπορεί να έχει ήδη πληρωθεί, γι' αυτό δεν καταχωρίστηκε νέα παραγγελία. Αν πληρώσατε, περιμένετε την επιβεβαίωσή της. Αν όχι, δοκιμάστε ξανά σε λίγα λεπτά ή επικοινωνήστε με το κατάστημα."
@@ -9009,8 +9027,8 @@ msgstr "Γενικά"
 msgid "Generate codes"
 msgstr "Δημιουργία κωδικών"
 
-msgid "Generates the order's retail receipt, registers it with AADE and emails it to the customer. Only for an order that has shipped and has no receipt yet, or whose receipt was canceled in myDATA: the new one is dated today, without what was paid back."
-msgstr "Δημιουργεί την απόδειξη λιανικής της παραγγελίας, την καταχωρίζει στην ΑΑΔΕ και τη στέλνει με email στον πελάτη. Μόνο για παραγγελία που έχει αποσταλεί και δεν έχει ακόμη απόδειξη, ή που η απόδειξή της ακυρώθηκε στο myDATA: η νέα έχει σημερινή ημερομηνία, χωρίς όσα επιστράφηκαν."
+msgid "Generates the order's retail receipt, registers it with AADE and emails it to the customer. Issue a missing receipt at shipment or before pickup if it declares the movement. If you canceled the previous receipt in myDATA, the new one is dated today and leaves out what was paid back."
+msgstr "Δημιουργεί την απόδειξη λιανικής της παραγγελίας, την καταχωρίζει στην ΑΑΔΕ και τη στέλνει με email στον πελάτη. Εκδώστε την απόδειξη που λείπει κατά την αποστολή ή, αν δηλώνει τη διακίνηση, πριν παραλάβει ο courier το δέμα. Αν ακυρώσατε την προηγούμενη απόδειξη στο myDATA, η νέα έχει σημερινή ημερομηνία και δεν περιλαμβάνει τα ποσά που επιστράφηκαν."
 
 msgid "Generic Tag list/detail and the M2M-through TaggedItem cache. Tags are shared by Products and Blog posts so this surface lives outside both."
 msgstr "Λίστα/λεπτομέρειες γενικών ετικετών και η cache M2M-through TaggedItem. Οι ετικέτες μοιράζονται μεταξύ Προϊόντων και Άρθρων, γι' αυτό αυτή η περιοχή βρίσκεται εκτός και των δύο."
@@ -11830,6 +11848,10 @@ msgstr "Πόντοι Loyalty"
 
 msgid "Loyalty points on wholesale orders"
 msgstr "Πόντοι Loyalty σε παραγγελίες χονδρικής"
+
+#, python-format
+msgid "Loyalty points taken back for this order: %(items)s. They are not given again by themselves. If the customer keeps the goods and is not paid back, ask the platform team to add them, once you have checked that it was not done already."
+msgstr "Πόντοι Loyalty που ανακλήθηκαν για αυτή την παραγγελία: %(items)s. Δεν αποδίδονται ξανά μόνοι τους. Αν ο πελάτης κρατήσει τα προϊόντα και δεν πάρει πίσω τα χρήματα, ζητήστε από την ομάδα της πλατφόρμας να τους προσθέσει, αφού ελέγξετε ότι δεν έχει γίνει ήδη."
 
 msgid "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
 msgstr "Πόντοι Loyalty που θα εξαργυρώσει ο αγοραστής κατά τη δημιουργία της παραγγελίας· από το οφειλόμενο ποσό αφαιρείται η έκπτωση που προκύπτει. Στείλτε την ίδια τιμή στο σώμα της δημιουργίας παραγγελίας. Απαιτεί πιστοποιημένο αίτημα."
@@ -14715,8 +14737,8 @@ msgstr "Συνεχόμενοι συγχρονισμοί με τον συνεργ
 msgid "Password accepted. Confirm it is you with a code."
 msgstr "Ο κωδικός πρόσβασης έγινε δεκτός. Επιβεβαιώστε ότι είστε εσείς με έναν κωδικό."
 
-msgid "Password accepted. Platform accounts need an authenticator app, set up once."
-msgstr "Ο κωδικός πρόσβασης έγινε δεκτός. Οι λογαριασμοί πλατφόρμας χρειάζονται εφαρμογή ταυτοποίησης, που ρυθμίζεται μία φορά."
+msgid "Password accepted. Every account needs an authenticator app, set up once."
+msgstr "Ο κωδικός πρόσβασης έγινε δεκτός. Κάθε λογαριασμός χρειάζεται εφαρμογή ταυτοποίησης, που ρυθμίζεται μία φορά."
 
 msgid "Password changed"
 msgstr "Ο κωδικός πρόσβασης άλλαξε"
@@ -22297,8 +22319,8 @@ msgstr "Η απόδειξη αυτής της παραγγελίας κρατά 
 msgid "The receipt of this order holds only %(left)s more at %(rate)s%% VAT, less than these lines are worth (%(amount)s), so their credit document could not be issued and nothing was refunded. A goodwill refund of an amount can still be made."
 msgstr "Η απόδειξη αυτής της παραγγελίας κρατά ακόμη μόνο %(left)s με ΦΠΑ %(rate)s%%, λιγότερα από την αξία αυτών των γραμμών (%(amount)s), άρα το πιστωτικό τους παραστατικό δεν θα μπορούσε να εκδοθεί και δεν επιστράφηκε τίποτα. Μπορείτε ακόμη να κάνετε επιστροφή καλής θελήσεως για ένα ποσό."
 
-msgid "The receipt was canceled, or the sale was put back: issue each one from its order"
-msgstr "Η απόδειξη ακυρώθηκε ή η πώληση επανήλθε: εκδώστε την καθεμία από την παραγγελία της"
+msgid "The receipt was canceled, issuing it failed, or the sale was put back. Issue each receipt from its order"
+msgstr "Η απόδειξη ακυρώθηκε, η έκδοσή της απέτυχε ή η πώληση επανήλθε. Εκδώστε κάθε απόδειξη από την παραγγελία της"
 
 msgid "The recipient receives the card code by email and can redeem it at checkout, across as many orders as they like, until the balance runs out."
 msgstr "Ο παραλήπτης λαμβάνει τον κωδικό της κάρτας με email και μπορεί να τον εξαργυρώσει κατά την ολοκλήρωση της αγοράς, σε όσες παραγγελίες θέλει, μέχρι να εξαντληθεί το υπόλοιπο."
@@ -26747,8 +26769,8 @@ msgstr "Ο κωδικός επαναφοράς του κωδικού πρόσβ�
 msgid "Your password was changed"
 msgstr "Ο κωδικός πρόσβασής σας άλλαξε"
 
-msgid "Your password was changed. Log in with the new password; if your account uses an authenticator app, you will be asked for a code as usual."
-msgstr "Ο κωδικός πρόσβασής σας άλλαξε. Συνδεθείτε με τον νέο κωδικό· αν ο λογαριασμός σας χρησιμοποιεί εφαρμογή ελέγχου ταυτότητας, θα σας ζητηθεί κωδικός όπως πάντα."
+msgid "Your password was changed. Log in with the new password; the sign-in then continues with your authenticator app."
+msgstr "Ο κωδικός πρόσβασής σας άλλαξε. Συνδεθείτε με τον νέο κωδικό· η σύνδεση συνεχίζεται μετά με την εφαρμογή ταυτοποίησης."
 
 msgid "Your password was reset"
 msgstr "Έγινε επαναφορά του κωδικού πρόσβασής σας"

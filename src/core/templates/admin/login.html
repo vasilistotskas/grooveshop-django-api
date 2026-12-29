@@ -76,7 +76,7 @@
                 {% endif %}
             </div>
         {% else %}
-            {# The second factor, for a platform superuser (admin.staff_mfa). #}
+            {# The second factor (admin.staff_mfa). #}
             <div class="mb-6">
                 <p class="font-medium mb-2 text-base-500 text-xs uppercase tracking-wide dark:text-base-400">
                     {% blocktranslate with current=form.step_number total=form.step_total %}Step {{ current }} of {{ total }}{% endblocktranslate %}
@@ -108,7 +108,7 @@
                     {% translate "Password accepted. Confirm it is you with a code." as notice %}
                     {% include "unfold/helpers/messages/info.html" with message=notice %}
                 {% elif form.step == "enrol" %}
-                    {% translate "Password accepted. Platform accounts need an authenticator app, set up once." as notice %}
+                    {% translate "Password accepted. Every account needs an authenticator app, set up once." as notice %}
                     {% include "unfold/helpers/messages/info.html" with message=notice %}
                 {% else %}
                     {% translate "Authenticator set up." as notice %}

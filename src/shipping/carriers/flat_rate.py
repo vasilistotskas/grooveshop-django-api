@@ -83,9 +83,6 @@ class FlatRateCarrier(ShippingCarrierInterface):
     def fetch_tracking_events(self, shipment: Any) -> list[dict[str, Any]]:
         return []
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        return False
-
     def voucher(self, shipment: Any) -> Voucher | None:
         return None
 

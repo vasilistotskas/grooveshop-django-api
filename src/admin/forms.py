@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name, schema_context
 from unfold.forms import AdminOwnPasswordChangeForm, AuthenticationForm
@@ -18,6 +19,7 @@ from tenant.auth_backends import (
     PLATFORM_STAFF_BACKEND_PATH,
     PlatformStaffBackend,
 )
+from tenant.models import PlatformStaffToken
 from tenant.staff_login_limits import StaffLoginLocked, StaffLoginUnavailable
 
 
@@ -36,15 +38,14 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
     identical — ``schema_context()`` is a no-op when already connected
     to that schema.
 
-    A platform SUPERUSER also needs a second factor (``admin.staff_mfa``),
-    so the sign-in is several posts of this one form, tied together by the
+    Everyone also needs a second factor (``admin.staff_mfa``), so the
+    sign-in is several posts of this one form, tied together by the
     session and not by re-posting the password. ``step`` is the one the
     page shows; a step change is not an error, so only a real failure (a
     wrong password or code, a lockout, an expired sign-in) puts anything
     in ``errors``:
 
-    - ``password``: username and password. A store admin or staff member
-      is signed in here, as always; a superuser moves on.
+    - ``password``: username and password. It signs nobody in.
     - ``code``: an authenticator or recovery code (already enrolled).
     - ``enrol``: the secret to set up, and its first code (not yet).
     - ``recovery``: the recovery codes, shown once; confirming them
@@ -81,6 +82,8 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         self.signed_in = False
         self._pending_user = None
         self.pending = staff_mfa.get_pending(request)
+        if self.pending and self._user_in_progress() is None:
+            self._abandon()
         self.step = self.pending.step if self.pending else Step.PASSWORD
         self.submitted_step = Step.PASSWORD
         if self.is_bound:
@@ -156,11 +159,12 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
     def _user_in_progress(self):
         """The user the sign-in in progress is for, read again from the
         public schema each time a step is shown or answered, so a
-        deactivated account stops where it is."""
+        deactivated account, or one whose password changed, stops where it
+        is."""
         if self._pending_user is None and self.pending:
-            self._pending_user = PlatformStaffBackend().get_user(
-                self.pending.user_id
-            )
+            user = PlatformStaffBackend().get_user(self.pending.user_id)
+            if user is not None and self.pending.proven_by(user):
+                self._pending_user = user
         return self._pending_user
 
     def is_valid(self) -> bool:
@@ -174,12 +178,8 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             self._password_step()
             return self.cleaned_data
         user = self._user_in_progress()
-        if user is None or not staff_mfa.requires_mfa(user):
-            self._abandon()
-            raise forms.ValidationError(
-                _("Your sign-in has expired. Log in again."),
-                code="mfa_expired",
-            )
+        if user is None:
+            raise self._expired()
         if self.submitted_step is not self.step:
             # A page from an earlier step (another tab): show where the
             # sign-in really is, without answering anything.
@@ -222,9 +222,6 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         # ``user.backend`` when no explicit backend kwarg is given.
         user.backend = PLATFORM_STAFF_BACKEND_PATH
         self.confirm_login_allowed(user)
-        if not staff_mfa.requires_mfa(user):
-            self._finish(user)
-            return
         self.pending = staff_mfa.begin_pending(self.request, user)
         self._pending_user = user
         self.step = self.pending.step
@@ -240,9 +237,10 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             codes = staff_mfa.complete_enrolment(self.request, user, code)
             if codes is None:
                 raise staff_mfa.SecondFactorWrong
-            staff_mfa.clear_failures(user)
         except StaffLoginUnavailable:
             raise self._unavailable() from None
+        except staff_mfa.AlreadyEnrolled:
+            raise self._expired() from None
         except staff_mfa.SecondFactorLocked:
             raise forms.ValidationError(
                 _("Too many wrong codes. Try again in a few minutes."),
@@ -258,6 +256,12 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             self.request, self.pending, Step.RECOVERY, codes
         )
         self.step = Step.RECOVERY
+
+    def _expired(self) -> forms.ValidationError:
+        self._abandon()
+        return forms.ValidationError(
+            _("Your sign-in has expired. Log in again."), code="mfa_expired"
+        )
 
     @staticmethod
     def _unavailable() -> forms.ValidationError:
@@ -293,8 +297,12 @@ class PlatformPasswordChangeForm(AdminOwnPasswordChangeForm):
             return super().clean_old_password()
 
     def save(self, commit=True):
-        with schema_context(get_public_schema_name()):
-            return super().save(commit)
+        with schema_context(get_public_schema_name()), transaction.atomic():
+            user = super().save(commit)
+            if commit:
+                # The sessions end with the old password by themselves.
+                PlatformStaffToken.objects.filter(user=user).delete()
+        return user
 
 
 class CachePurgeForm(forms.Form):

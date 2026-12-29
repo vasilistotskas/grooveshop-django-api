@@ -64,7 +64,7 @@ def _login(client, *, username, password, server_name, otp=""):
     )
     if not otp:
         return response
-    # A superuser answers the second factor in a post of its own.
+    # The second factor is a post of its own.
     return client.post(
         LOGIN_URL,
         {"step": "code", "otp_code": otp, "next": INDEX_URL},
@@ -92,6 +92,7 @@ class TestAdminLoginFlow:
         self, tenant_a, bind_tenant_and_schema
     ):
         staff = UserAccountFactory(is_staff=True, plain_password="pw12345")
+        codes = enrol_staff_mfa(staff)
         UserTenantMembership.objects.create(
             user=staff,
             tenant=tenant_a,
@@ -106,6 +107,7 @@ class TestAdminLoginFlow:
             username=staff.email,
             password="pw12345",
             server_name="tenant-a.example.com",
+            otp=codes[0],
         )
         assert response.status_code == 302
         assert response.url == INDEX_URL
@@ -119,6 +121,7 @@ class TestAdminLoginFlow:
         self, tenant_a, tenant_b, bind_tenant_and_schema
     ):
         staff = UserAccountFactory(is_staff=True, plain_password="pw12345")
+        codes = enrol_staff_mfa(staff)
         UserTenantMembership.objects.create(
             user=staff,
             tenant=tenant_a,
@@ -136,6 +139,7 @@ class TestAdminLoginFlow:
             username=staff.email,
             password="pw12345",
             server_name="tenant-b.example.com",
+            otp=codes[0],
         )
         assert response.status_code == 302
         assert response.url == INDEX_URL
@@ -310,6 +314,7 @@ class TestAdminPasswordChange:
 
     def test_get_renders_form(self, tenant_a, bind_tenant_and_schema):
         staff = UserAccountFactory(is_staff=True, plain_password="pw12345")
+        codes = enrol_staff_mfa(staff)
         UserTenantMembership.objects.create(
             user=staff,
             tenant=tenant_a,
@@ -324,6 +329,7 @@ class TestAdminPasswordChange:
             username=staff.email,
             password="pw12345",
             server_name="tenant-a.example.com",
+            otp=codes[0],
         )
         response = client.get(
             "/admin/password_change/", SERVER_NAME="tenant-a.example.com"
@@ -332,6 +338,7 @@ class TestAdminPasswordChange:
 
     def test_post_changes_password(self, tenant_a, bind_tenant_and_schema):
         staff = UserAccountFactory(is_staff=True, plain_password="pw12345")
+        codes = enrol_staff_mfa(staff)
         UserTenantMembership.objects.create(
             user=staff,
             tenant=tenant_a,
@@ -346,6 +353,7 @@ class TestAdminPasswordChange:
             username=staff.email,
             password="pw12345",
             server_name="tenant-a.example.com",
+            otp=codes[0],
         )
         response = client.post(
             "/admin/password_change/",

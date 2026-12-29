@@ -1,10 +1,15 @@
-"""Remove a platform superuser's authenticators, so their next login
-enrols a new one.
+"""Remove a staff member's authenticators, so their next login enrols a
+new one.
 
 For a lost authenticator with no recovery codes left. Run it with access
-to the cluster, never from the web::
+to the cluster, through grooveshop-infrastructure/scripts/manage-pod.py,
+never from the web::
 
-    kubectl exec ... -- python manage.py reset_staff_mfa owner@example.com
+    manage.py reset_staff_mfa owner@example.com
+
+It leaves the password and the open sessions as they are. For a phone that
+was stolen the person also changes their password, which ends their staff
+tokens and every other session.
 """
 
 from django.core.management.base import BaseCommand, CommandError
@@ -17,7 +22,7 @@ from user.models import UserAccount
 
 class Command(BaseCommand):
     help = (
-        "Remove every authenticator of a platform superuser so their next "
+        "Remove every authenticator of a staff member so their next "
         "admin login enrols a new one."
     )
 

@@ -2765,8 +2765,8 @@ msgstr "Συνδεδεμένο κουπόνι για το οποίο η δημι
 msgid "An authenticator or recovery code is required."
 msgstr "Απαιτείται κωδικός εφαρμογής ταυτοποίησης ή κωδικός ανάκτησης."
 
-msgid "An authenticator or unused recovery code. Required for a platform superuser, who must have set up an authenticator in the admin first."
-msgstr "Κωδικός εφαρμογής ταυτοποίησης ή αχρησιμοποίητος κωδικός ανάκτησης. Απαιτείται για τον υπερδιαχειριστή της πλατφόρμας, ο οποίος πρέπει πρώτα να έχει ρυθμίσει εφαρμογή ταυτοποίησης στη διαχείριση."
+msgid "An authenticator or unused recovery code. The account sets up its authenticator by signing in to the admin once."
+msgstr "Κωδικός εφαρμογής ταυτοποίησης ή αχρησιμοποίητος κωδικός ανάκτησης. Ο λογαριασμός ρυθμίζει την εφαρμογή ταυτοποίησης συνδεόμενος μία φορά στη διαχείριση."
 
 msgid "An earlier order from this cart may already be paid, so no new order was placed. If you paid, wait for its confirmation. If you did not, try again in a few minutes, or contact the store."
 msgstr "Μια προηγούμενη παραγγελία από αυτό το καλάθι μπορεί να έχει ήδη πληρωθεί, γι' αυτό δεν καταχωρίστηκε νέα παραγγελία. Αν πληρώσατε, περιμένετε την επιβεβαίωσή της. Αν όχι, δοκιμάστε ξανά σε λίγα λεπτά ή επικοινωνήστε με το κατάστημα."
@@ -14715,8 +14715,8 @@ msgstr "Συνεχόμενοι συγχρονισμοί με τον συνεργ
 msgid "Password accepted. Confirm it is you with a code."
 msgstr "Ο κωδικός πρόσβασης έγινε δεκτός. Επιβεβαιώστε ότι είστε εσείς με έναν κωδικό."
 
-msgid "Password accepted. Platform accounts need an authenticator app, set up once."
-msgstr "Ο κωδικός πρόσβασης έγινε δεκτός. Οι λογαριασμοί πλατφόρμας χρειάζονται εφαρμογή ταυτοποίησης, που ρυθμίζεται μία φορά."
+msgid "Password accepted. Every account needs an authenticator app, set up once."
+msgstr "Ο κωδικός πρόσβασης έγινε δεκτός. Κάθε λογαριασμός χρειάζεται εφαρμογή ταυτοποίησης, που ρυθμίζεται μία φορά."
 
 msgid "Password changed"
 msgstr "Ο κωδικός πρόσβασης άλλαξε"
@@ -26741,8 +26741,8 @@ msgstr "Ο κωδικός επαναφοράς του κωδικού πρόσβ�
 msgid "Your password was changed"
 msgstr "Ο κωδικός πρόσβασής σας άλλαξε"
 
-msgid "Your password was changed. Log in with the new password; if your account uses an authenticator app, you will be asked for a code as usual."
-msgstr "Ο κωδικός πρόσβασής σας άλλαξε. Συνδεθείτε με τον νέο κωδικό· αν ο λογαριασμός σας χρησιμοποιεί εφαρμογή ελέγχου ταυτότητας, θα σας ζητηθεί κωδικός όπως πάντα."
+msgid "Your password was changed. Log in with the new password; the sign-in then continues with your authenticator app."
+msgstr "Ο κωδικός πρόσβασής σας άλλαξε. Συνδεθείτε με τον νέο κωδικό· η σύνδεση συνεχίζεται μετά με την εφαρμογή ταυτοποίησης."
 
 msgid "Your password was reset"
 msgstr "Έγινε επαναφορά του κωδικού πρόσβασής σας"

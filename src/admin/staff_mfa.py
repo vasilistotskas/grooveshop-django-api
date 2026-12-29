@@ -1,38 +1,37 @@
-"""A second factor for platform superusers' admin login.
+"""The second factor of every staff sign-in.
 
-A platform superuser reaches every store's data and the control plane, so a
-password alone is not enough for that account. The admin login form
-(``admin.forms.PlatformAdminAuthenticationForm``) asks for an authenticator
-code (TOTP) or a recovery code after the password, only when the user is a
-superuser; store admins and staff keep their password-only login.
+A staff account reaches a store's orders and customers, and a platform
+superuser reaches every store's, so a password alone opens neither. The
+admin login form (``admin.forms.PlatformAdminAuthenticationForm``) asks
+everyone it signs in for an authenticator code (TOTP) or a recovery code
+after the password: a store's Owner, Admin and Staff, and the platform's
+superusers. There is no account and no setting it skips.
 
 Everything cryptographic is allauth's own (``allauth.mfa``): the TOTP
-secret, code validation, replay protection, recovery codes and their
-encryption. This module only decides WHEN a code is required and carries
-the enrolment, because the admin login has no allauth login flow to hang
-them on. Platform identities live in the public schema, so the
+secret, code validation, replay protection and the recovery codes. This
+module only carries the steps and the enrolment, because
+the admin login has no allauth login flow to hang them on. Platform identities live in the public schema, so the
 authenticator rows are read and written there (``allauth.mfa`` is in
 ``SHARED_APPS`` too).
 
 The sign-in is a few steps held in the SESSION (``PendingSignIn``), never by
-posting the password again: the password step, then for a superuser the
-``code`` step (enrolled) or the ``enrol`` step followed by the ``recovery``
+posting the password again: the password step, then the ``code`` step (enrolled) or the ``enrol`` step followed by the ``recovery``
 step (not enrolled yet). A correct enrolment code activates the
 authenticator and shows the recovery codes ONCE; confirming them completes
 the same sign-in, because both factors were proven in this session.
 
-The staff token endpoint (``tenant.staff_api``) asks the same factor of the
-same users, through ``verify_second_factor``, with the same failure count;
-it does not enrol (the QR step belongs to the admin login), so a superuser
-with no authenticator is refused there until they have signed in to the
-admin once.
+The staff token endpoint (``tenant.staff_api``) asks the same factor,
+through ``verify_second_factor``, with the same failure count;
+it does not enrol (the QR step belongs to the admin login), so an account
+with no authenticator is refused there until it has signed in to the admin
+once.
 """
 
 from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import StrEnum
 
 from allauth.mfa.adapter import get_adapter
@@ -44,8 +43,10 @@ from allauth.mfa.totp.internal.auth import (
     validate_totp_code,
 )
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
+from django.utils.crypto import constant_time_compare
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from tenant import staff_login_limits
@@ -58,7 +59,7 @@ ENROLMENT_SESSION_KEY = "staff_mfa.enrolment"
 
 #: The session key holding the sign-in in progress: who proved their
 #: password, which step is next, and when that step began.
-PENDING_SESSION_KEY = "staff_mfa.pending"
+PENDING_SESSION_KEY = "staff_mfa.pending_sign_in"
 
 #: Wrong codes allowed per user before further attempts are refused, and how
 #: long the refusal lasts. The password is already known at this point, so
@@ -80,12 +81,17 @@ class Step(StrEnum):
 class PendingSignIn:
     user_id: int
     step: Step
+    #: Django's hash of the password that was proven
+    #: (``get_session_auth_hash``).
+    auth_hash: str
     recovery_codes: tuple[str, ...] = ()
 
-
-def requires_mfa(user) -> bool:
-    """Only platform superusers; store admins and staff stay on a password."""
-    return bool(getattr(user, "is_superuser", False))
+    def proven_by(self, user) -> bool:
+        """Whether the password that began the sign-in is still *user*'s: a
+        password changed or reset since then ends it, as it ends a session."""
+        return constant_time_compare(
+            self.auth_hash, user.get_session_auth_hash()
+        )
 
 
 def _public():
@@ -131,6 +137,10 @@ class SecondFactorLocked(SecondFactorRefused):
 
 class SecondFactorWrong(SecondFactorRefused):
     """The code is not a current authenticator or unused recovery code."""
+
+
+class AlreadyEnrolled(SecondFactorRefused):
+    """The account got its authenticator in another sign-in meanwhile."""
 
 
 def verify_code(user, code: str) -> bool:
@@ -193,7 +203,8 @@ def begin_enrolment(request, user) -> Enrolment:
 def complete_enrolment(request, user, code: str) -> list[str] | None:
     """Activate the authenticator when *code* matches the secret of the
     enrolment in progress, and return the recovery codes (shown once);
-    ``None`` for a wrong code."""
+    ``None`` for a wrong code. The first enrolment of an account stands:
+    another one that was under way raises ``AlreadyEnrolled``."""
     state = request.session.get(ENROLMENT_SESSION_KEY)
     if not state or state.get("user_id") != user.pk:
         return None
@@ -205,12 +216,19 @@ def complete_enrolment(request, user, code: str) -> list[str] | None:
         staff_login_limits.refuse_when_cache_is_down(),
         transaction.atomic(),
     ):
+        # One enrolment of an account at a time.
+        get_user_model().objects.select_for_update().get(pk=user.pk)
+        if is_enrolled(user):
+            raise AlreadyEnrolled
         # The code that enrolled is spent: it cannot also log in (a replay
         # record in the cache; ``StaffLoginUnavailable`` when it cannot be
         # written, and the activation is rolled back).
         TOTP.activate(user, secret).validate_code(code.strip().replace(" ", ""))
         recovery = RecoveryCodes.activate(user)
         codes = recovery.generate_codes()
+        # Here, so that a cache that fails takes the activation back too:
+        # after it, the codes of a set-up authenticator were never shown.
+        clear_failures(user)
     request.session.pop(ENROLMENT_SESSION_KEY, None)
     return codes
 
@@ -227,10 +245,17 @@ def reset(user) -> int:
 def begin_pending(request, user) -> PendingSignIn:
     """Start the second-factor steps for *user*, who has proved their
     password. Whatever sign-in was pending before (another user's, or an
-    earlier attempt) is gone."""
+    earlier attempt) is gone, and the session gets a new key, as at a login:
+    what follows belongs to the browser that sent the password alone."""
     clear_pending(request)
+    request.session.cycle_key()
     return _store_pending(
-        request, user.pk, Step.CODE if is_enrolled(user) else Step.ENROL
+        request,
+        PendingSignIn(
+            user_id=user.pk,
+            step=Step.CODE if is_enrolled(user) else Step.ENROL,
+            auth_hash=user.get_session_auth_hash(),
+        ),
     )
 
 
@@ -238,17 +263,21 @@ def advance_pending(
     request, pending: PendingSignIn, step: Step, recovery_codes=()
 ) -> PendingSignIn:
     """Move the sign-in to *step* and restart its time limit."""
-    return _store_pending(request, pending.user_id, step, recovery_codes)
+    return _store_pending(
+        request,
+        replace(pending, step=step, recovery_codes=tuple(recovery_codes)),
+    )
 
 
-def _store_pending(request, user_id, step, recovery_codes=()):
+def _store_pending(request, pending: PendingSignIn) -> PendingSignIn:
     request.session[PENDING_SESSION_KEY] = {
-        "user_id": user_id,
-        "step": str(step),
+        "user_id": pending.user_id,
+        "step": str(pending.step),
+        "auth_hash": pending.auth_hash,
         "issued_at": time.time(),
-        "recovery_codes": list(recovery_codes),
+        "recovery_codes": list(pending.recovery_codes),
     }
-    return PendingSignIn(user_id, step, tuple(recovery_codes))
+    return pending
 
 
 def get_pending(request) -> PendingSignIn | None:
@@ -265,6 +294,7 @@ def get_pending(request) -> PendingSignIn | None:
     return PendingSignIn(
         user_id=state["user_id"],
         step=Step(state["step"]),
+        auth_hash=state["auth_hash"],
         recovery_codes=tuple(state["recovery_codes"]),
     )
 

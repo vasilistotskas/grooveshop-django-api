@@ -3,6 +3,30 @@
 
 
 
+## v3.386.2 (2026-12-29)
+
+### Bug fixes
+
+* fix(user): authenticator secrets can be read encrypted, the first of three steps (#1531)
+
+The secret of an authenticator app and the seed of its recovery codes are going to be stored encrypted, with the project's own keys, like a store's other secrets. This is the first of three releases: it reads the encrypted form beside today's and writes nothing differently, so that the release that writes it can be rolled back to this one. The three steps are in `docs/secret-encryption.md`, "Authenticator secrets".
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Security**
+  * Sign-in now supports authenticator and recovery-code data stored in encrypted form, while continuing to read existing unencrypted data.
+* **Documentation**
+  * Added guidance outlining the staged transition for encrypting authenticator and recovery-code data across the public and store schemas.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`8b388f5`](https://github.com/vasilistotskas/grooveshop-django-api/commit/8b388f5472dbd2f409aefa9a8924222083ffa1cb))
+
 ## v3.386.1 (2026-12-29)
 
 ### Bug fixes

@@ -7,7 +7,9 @@
 {% trans "Amount" %}: {{ amount }}
 {% trans "Reason" %}: {{ reason|default:"—" }}
 
-{% trans "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay." %}
+{% trans "The customer was told it was refunded: pay them back another way, or refund again once the cause is cleared. Gift-card credit and points released for it stay." %}{% if points_taken_back_note %}
+
+{{ points_taken_back_note }}{% endif %}
 
 {{ SITE_NAME }}
 {{ INFO_EMAIL }}

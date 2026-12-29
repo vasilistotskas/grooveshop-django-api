@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: loyalty
+guide: /admin/sales/orders
+el:
+  title: "Η σημείωση αποτυχημένης επιστροφής αναφέρει τους πόντους"
+  body: "Όταν αποτυγχάνει επιστροφή χρημάτων που είχε ανακαλέσει πόντους Loyalty ή επιβραβεύσεις συστάσεων, η σημείωση και το email αναφέρουν τι ανακλήθηκε και πού να τους αποδώσετε ξανά (Πελάτες → Προσαρμογή πόντων Loyalty) αν η επιστροφή δεν επαναληφθεί."
+en:
+  title: "Failed refund note lists points that were taken back"
+  body: "When a refund fails after taking back an order’s Loyalty points or referral rewards, the order note and email now list what was taken back and where to grant them again by hand (Customers → Adjust loyalty points) if the refund is not repeated."

@@ -4,7 +4,7 @@ person (``ops.*``): their subjects, builders and types.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from decimal import Decimal
 from typing import Any
 
@@ -14,6 +14,10 @@ from djmoney.money import Money
 
 from emails.declare import staff_email
 from emails.types import RenderEnv
+from loyalty.reversals import (
+    ReversedOrderPoints,
+    describe_taken_back_points,
+)
 from tenant.credentials import tenant_site_name
 
 
@@ -69,6 +73,9 @@ class RefundFailed:
     refund_id: str
     amount: object
     reason: str
+    points_taken_back: ReversedOrderPoints = field(
+        default_factory=ReversedOrderPoints
+    )
 
 
 def _payment_after_cancel(
@@ -123,6 +130,9 @@ def _refund_failed(alert: RefundFailed, env: RenderEnv) -> dict[str, Any]:
         "refund_id": alert.refund_id,
         "amount": alert.amount,
         "reason": alert.reason,
+        "points_taken_back_note": describe_taken_back_points(
+            alert.points_taken_back
+        ),
     }
 
 

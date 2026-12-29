@@ -903,6 +903,24 @@ msgid "%(percent)s of paying customers ordered again"
 msgstr "%(percent)s of paying customers ordered again"
 
 #, python-format
+msgid "%(points)d order point"
+msgid_plural "%(points)d order points"
+msgstr[0] "%(points)d order point"
+msgstr[1] "%(points)d order points"
+
+#, python-format
+msgid "%(points)d referral point from the customer"
+msgid_plural "%(points)d referral points from the customer"
+msgstr[0] "%(points)d referral point from the customer"
+msgstr[1] "%(points)d referral points from the customer"
+
+#, python-format
+msgid "%(points)d referral point from the referrer"
+msgid_plural "%(points)d referral points from the referrer"
+msgstr[0] "%(points)d referral point from the referrer"
+msgstr[1] "%(points)d referral points from the referrer"
+
+#, python-format
 msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s each — total %(total)s (net %(net)s)"
 
@@ -11819,6 +11837,10 @@ msgstr "Loyalty points"
 
 msgid "Loyalty points on wholesale orders"
 msgstr "Loyalty points on wholesale orders"
+
+#, python-format
+msgid "Loyalty points taken back for this order: %(items)s. They are not given again automatically; if the refund is not repeated, grant them again by hand under Customers → Adjust loyalty points."
+msgstr "Loyalty points taken back for this order: %(items)s. They are not given again automatically; if the refund is not repeated, grant them again by hand under Customers → Adjust loyalty points."
 
 msgid "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
 msgstr "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."

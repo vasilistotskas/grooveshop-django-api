@@ -76,6 +76,10 @@ passed over**: it pays nothing and decides nothing, and the next order of the fr
 pay. Not one that also lost a card dispute: it refuses the referral. If that refund fails later (`order_refund_reversed`), the order is judged then. What
 goes back in part after the reward was given changes nothing; all of it takes the reward
 back, for good: the referral stays decided, so buying again pays no second one.
+If that full refund later fails at Stripe, the failed-refund note and alert
+email list each person's referral points that were taken back so staff can
+grant them again by hand under Customers → Adjust loyalty points if the refund
+is not repeated.
 
 ## What a transaction says
 

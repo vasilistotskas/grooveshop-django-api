@@ -909,6 +909,24 @@ msgid "%(percent)s of paying customers ordered again"
 msgstr "Το %(percent)s των πελατών με πληρωμένη παραγγελία παρήγγειλε ξανά"
 
 #, python-format
+msgid "%(points)d order point"
+msgid_plural "%(points)d order points"
+msgstr[0] "%(points)d πόντος παραγγελίας"
+msgstr[1] "%(points)d πόντοι παραγγελίας"
+
+#, python-format
+msgid "%(points)d referral point from the customer"
+msgid_plural "%(points)d referral points from the customer"
+msgstr[0] "%(points)d πόντος σύστασης από τον πελάτη"
+msgstr[1] "%(points)d πόντοι σύστασης από τον πελάτη"
+
+#, python-format
+msgid "%(points)d referral point from the referrer"
+msgid_plural "%(points)d referral points from the referrer"
+msgstr[0] "%(points)d πόντος σύστασης από τον πελάτη που έκανε τη σύσταση"
+msgstr[1] "%(points)d πόντοι σύστασης από τον πελάτη που έκανε τη σύσταση"
+
+#, python-format
 msgid "%(price)s each — total %(total)s (net %(net)s)"
 msgstr "%(price)s το τεμάχιο — σύνολο %(total)s (καθαρό %(net)s)"
 
@@ -11830,6 +11848,10 @@ msgstr "Πόντοι Loyalty"
 
 msgid "Loyalty points on wholesale orders"
 msgstr "Πόντοι Loyalty σε παραγγελίες χονδρικής"
+
+#, python-format
+msgid "Loyalty points taken back for this order: %(items)s. They are not given again automatically; if the refund is not repeated, grant them again by hand under Customers → Adjust loyalty points."
+msgstr "Πόντοι Loyalty που ανακλήθηκαν για αυτή την παραγγελία: %(items)s. Δεν αποδίδονται ξανά αυτόματα· αν η επιστροφή χρημάτων δεν επαναληφθεί, αποδώστε τους ξανά χειροκίνητα από Πελάτες → Προσαρμογή πόντων Loyalty."
 
 msgid "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
 msgstr "Πόντοι Loyalty που θα εξαργυρώσει ο αγοραστής κατά τη δημιουργία της παραγγελίας· από το οφειλόμενο ποσό αφαιρείται η έκπτωση που προκύπτει. Στείλτε την ίδια τιμή στο σώμα της δημιουργίας παραγγελίας. Απαιτεί πιστοποιημένο αίτημα."

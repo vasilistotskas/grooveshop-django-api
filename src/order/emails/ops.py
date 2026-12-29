@@ -4,7 +4,7 @@ person (``ops.*``): their subjects, builders and types.
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
@@ -73,9 +73,7 @@ class RefundFailed:
     refund_id: str
     amount: object
     reason: str
-    points_taken_back: ReversedOrderPoints = field(
-        default_factory=ReversedOrderPoints
-    )
+    points_taken_back: ReversedOrderPoints
 
 
 def _payment_after_cancel(
@@ -230,5 +228,6 @@ staff_email(
         refund_id="re_3QxExample",
         amount=Money(Decimal("45.50"), "EUR"),
         reason="expired_or_canceled_card",
+        points_taken_back=ReversedOrderPoints(order_points=45),
     ),
 )

@@ -421,35 +421,38 @@ move to `failed` later, the money returning to the merchant's Stripe balance,
 and the merchant must pay the customer another way: docs.stripe.com/refunds).
 
 - The ledger counted the refund when it was accepted, so the handler writes ONE
-  `REFUND_REVERSAL` row (`RefundBooking.book_refund_reversal` via
-  `LedgerEntries.record_refund_reversal`) keyed on the refund id: the three
-  event types and redeliveries book it once. It is capped at what the ledger
-  holds as refunded on that charge, and a refund the ledger never counted
-  (nothing to reverse) is logged and ignored. The refund row it reverses is
-  found by the same refund id (`handle_stripe_refund_made` books under it), so
-  the credit it would have owed is freed
-  (`credit_allocation.reversals.free_reversed`) and the overcharge flag
-  re-derived, both in `book_refund_reversal`.
+  `REFUND_REVERSAL` row (`RefundBooking.book_refund_reversal`, writing it
+  through `LedgerEntries.record_refund_reversal`) keyed on the
+  refund id: the three event types and redeliveries book it once. It is capped
+  at what the ledger holds as refunded on that charge, and a refund the ledger
+  never counted (nothing to reverse) is logged and ignored. The refund row it
+  reverses is found by the same refund id (`handle_stripe_refund_made` books
+  under it), so the credit it would have owed is freed
+  (`credit_allocation.reversals.free_reversed`) and the overcharge flag re-derived, both
+  in `book_refund_reversal`.
 - `refunded`, `refunded_on`, `balances` and `left_on` subtract a reversal, so
   the money is refundable again, and `refund_status` derives `payment_status`
   again (COMPLETED when every refund was reversed, PARTIALLY_REFUNDED when some
   stand).
 - Staff are told twice: a NOTE on the order and the `refund_failed` operational
-  email ([§5.4](shipping.md)). If the refund had already reversed loyalty
-  points or referral rewards (`loyalty.reversals.points_taken_back_for_order`),
-  both also list what was taken back and where to grant them again by hand
-  (Customers → Adjust loyalty points) if the refund is not repeated.
+  email ([§5.4](shipping.md)). Where the refund had taken loyalty points or
+  referral rewards back, both say how many and where to give them again by hand
+  (`loyalty.reversals`).
 - **What is NOT taken back, on purpose.** The refund fired `order_refunded`
   when it was accepted, and its consequences stand: the gift-card credit and
-  the points released stay (the customer is still owed the money), the
-  customer email stays (staff are told to pay another way or refund again),
-  and the retail credit document stays (records what is owed). A repeat refund
-  after a failure would issue another credit document, which
-  `create_pending_credits` refuses above the receipt (with a NOTE) for the
-  accountant.
-- Both handlers read the refund's current status, not event snapshots: an
-  out-of-order `refund.failed` finds nothing to reverse (logged and ignored),
-  and the later `refund.created` sees `failed` and books nothing.
+  the points released stay (the customer is still owed the money, and taking
+  value back from them would punish a provider failure), the customer email
+  stays (a second email would only confuse; staff are told to pay the customer
+  another way or refund again once the cause is cleared), and the retail credit
+  document stays (it records what the merchant owes). A repeat refund after a
+  failure issues another credit document, which `create_pending_credits`
+  refuses when it would exceed the receipt (a NOTE says so): that case needs
+  the accountant, it is not resolved automatically.
+- Stripe does not order its events, and the handlers do not trust their
+  snapshots: both read the refund's current status, so a `refund.failed`
+  processed before the refund was booked finds no row to reverse (logged and
+  ignored), and the `refund.created` that follows reads `failed` and books
+  nothing.
 
 #### 4.2.1 Stripe dispute (`charge.dispute.created`, `charge.dispute.closed`)
 

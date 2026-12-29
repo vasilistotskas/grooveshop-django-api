@@ -290,6 +290,11 @@ KEPT_COLUMNS: dict[str, str] = {
         "user.UserSubscription.uuid",
     ),
     **_exempt(
+        "a random value that ends a staff member's older sessions; it says "
+        "nothing about the person and opens nothing",
+        "user.UserAccount.security_stamp",
+    ),
+    **_exempt(
         "the path of a private file, named by an id or a document number; "
         "the refresh does not copy the file",
         "order.Expense.attachment",

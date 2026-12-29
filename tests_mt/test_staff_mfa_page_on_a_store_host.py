@@ -10,6 +10,7 @@ main suite runs every table in one schema and cannot tell them apart.
 from __future__ import annotations
 
 from io import StringIO
+from types import SimpleNamespace
 
 import pytest
 from allauth.mfa.models import Authenticator
@@ -28,6 +29,7 @@ from django_tenants.utils import (
     tenant_context,
 )
 
+from admin import staff_mfa
 from admin.staff_mfa import Step
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
@@ -63,7 +65,11 @@ def _fresh_state(monkeypatch):
         with context:
             task.run(*(args or ()), **(kwargs or {}))
 
-    monkeypatch.setattr("tenant.celery.dispatch_on_commit", run_like_a_worker)
+    monkeypatch.setattr(
+        staff_mfa,
+        "tenant_celery",
+        SimpleNamespace(dispatch_on_commit=run_like_a_worker),
+    )
     with frozen_totp_clock():
         yield
     connection.set_schema_to_public()

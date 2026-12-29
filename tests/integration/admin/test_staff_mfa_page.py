@@ -29,7 +29,8 @@ from django.core.management import call_command
 from django.db import transaction
 from django.test import Client
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
+from django.utils.translation import gettext
 from kombu.exceptions import OperationalError
 
 from admin import staff_mfa
@@ -633,6 +634,11 @@ class TestWhatEndsWithTheOldApp:
 
 
 class TestTheEmail:
+    def _said(self, text: str) -> str:
+        """*text* in the project's language: no store is bound here."""
+        with translation.override(settings.LANGUAGE_CODE):
+            return gettext(text)
+
     def _subject_and_body(self):
         (message,) = mail.outbox
         return message.to, message.subject, message.body
@@ -644,8 +650,14 @@ class TestTheEmail:
 
         to, subject, body = self._subject_and_body()
         assert to == [person.user.email]
-        assert subject.startswith("Two-step verification changed for ")
-        assert "Another authenticator app was connected" in body
+        assert subject == self._said(
+            "Two-step verification changed for {store_name}"
+        ).format(store_name=settings.SITE_NAME)
+        assert body.startswith(
+            self._said(
+                "Another authenticator app was connected to your account"
+            )
+        )
         assert re.search(
             r"^http://testserver/(en/)?admin/password_reset/$",
             body,
@@ -663,7 +675,9 @@ class TestTheEmail:
         _post(client, "new_codes")
 
         _to, _subject, body = self._subject_and_body()
-        assert "New recovery codes were made" in body
+        assert body.startswith(
+            self._said("New recovery codes were made for your account")
+        )
 
     def test_the_first_app_at_the_sign_in(self, person):
         Authenticator.objects.all().delete()
@@ -687,14 +701,18 @@ class TestTheEmail:
 
         to, _subject, body = self._subject_and_body()
         assert to == [person.user.email]
-        assert "An authenticator app was connected" in body
+        assert body.startswith(
+            self._said("An authenticator app was connected to your account")
+        )
 
     def test_a_removal_by_the_platform_team(self, person):
         call_command("reset_staff_mfa", person.user.email, stdout=StringIO())
 
         to, _subject, body = self._subject_and_body()
         assert to == [person.user.email]
-        assert "The platform team removed" in body
+        assert body.startswith(
+            self._said("The authenticator app of your account was removed")
+        )
 
     def test_nothing_removed_nothing_said(self, person):
         Authenticator.objects.all().delete()

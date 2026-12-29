@@ -14,7 +14,7 @@ from django.http import HttpRequest
 from django_tenants.utils import get_public_schema_urlconf
 
 from core.utils.tenant_urls import get_tenant_api_base_url
-from tenant.membership import get_current_tenant
+from tenant import membership
 
 
 class AdminAddress(TypedDict):
@@ -41,6 +41,6 @@ def of_bound_store() -> AdminAddress:
         host=base.netloc,
         secure=base.scheme == "https",
         urlconf=get_public_schema_urlconf()
-        if get_current_tenant() is None
+        if membership.get_current_tenant() is None
         else settings.ROOT_URLCONF,
     )

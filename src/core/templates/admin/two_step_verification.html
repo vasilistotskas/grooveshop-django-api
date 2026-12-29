@@ -18,7 +18,7 @@
         {% if form.step == "code" %}
             {% if overview %}
                 {% component "unfold/components/card.html" with size="md" %}
-                    <dl class="gap-4 grid grid-cols-1 sm:grid-cols-2 text-sm">
+                    <dl class="gap-4 grid sm:grid-cols-2 text-sm">
                         <div>
                             <dt class="text-base-500 dark:text-base-400">{% translate "Authenticator app connected" %}</dt>
                             <dd class="font-semibold text-font-important-light dark:text-font-important-dark">{{ overview.connected_at|date:"SHORT_DATETIME_FORMAT" }}</dd>

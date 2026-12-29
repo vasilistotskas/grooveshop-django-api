@@ -32,13 +32,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from django import forms
+from django import forms, urls
 from django.contrib import messages
 from django.contrib.admin import AdminSite
 from django.contrib.auth import HASH_SESSION_KEY
 from django.db import transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
-from django.urls import path, reverse
+from django.urls import path
 from django.utils.decorators import method_decorator
 from django.utils.translation import gettext_lazy as _
 from django.views.decorators.debug import sensitive_post_parameters
@@ -208,7 +208,7 @@ class StaffMfaView(UnfoldSiteViewMixin, TemplateView):
 
     def post(self, request: HttpRequest) -> HttpResponse:
         here = HttpResponseRedirect(
-            reverse(f"admin:{URL_NAME}", current_app=self._site_name())
+            urls.reverse(f"admin:{URL_NAME}", current_app=self._site_name())
         )
         session = request.session
         assert isinstance(session, SessionStore)

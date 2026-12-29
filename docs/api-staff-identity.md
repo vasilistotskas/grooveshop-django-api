@@ -412,7 +412,8 @@ from the AI app or by the store's `staff_ai_access` switch.
 ### The person is told
 
 Every change mails the account's address: `platform.staff_mfa_changed`
-(`src/tenant/emails.py`, sent by `tenant.tasks.send_staff_mfa_changed_email`),
+(`src/tenant/emails.py`, written by `src/tenant/staff_mail.py`, sent by
+`tenant.tasks.send_staff_mfa_changed_email`),
 for an app connected (the first one at the sign-in too), replaced, or removed
 by `reset_staff_mfa`, and for new recovery codes. It is in the language the
 password reset uses, says when and in which store's admin, and what to do if it

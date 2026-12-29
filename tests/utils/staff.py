@@ -94,18 +94,26 @@ def enrol_staff_mfa(user) -> list[str]:
         return RecoveryCodes.activate(user).generate_codes()
 
 
-def sign_in_to_admin(client, user, password: str, **extra):
-    """Sign *user* in to the admin the way a browser does, with both factors
-    (the account gets its authenticator here); the last answer is returned."""
+def staff_sign_in(
+    client,
+    user,
+    password: str,
+    *,
+    login_url: str = "/admin/login/",
+    next_url: str = "/admin/",
+    **extra,
+):
+    """Sign *user* in the way a browser does, with both factors (the account
+    gets its authenticator here); the last answer is returned."""
     code = enrol_staff_mfa(user)[0]
     client.post(
-        "/admin/login/",
+        login_url,
         {"step": "password", "username": user.email, "password": password},
         **extra,
     )
     return client.post(
-        "/admin/login/",
-        {"step": "code", "otp_code": code, "next": "/admin/"},
+        login_url,
+        {"step": "code", "otp_code": code, "next": next_url},
         **extra,
     )
 

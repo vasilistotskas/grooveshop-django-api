@@ -16,6 +16,8 @@ import pytest
 from django.db import transaction
 
 from order.accounting import receipt_rules
+from order.accounting.receipt_rules import mark_missing_receipt
+from order.enum.receipt import ReceiptFlag
 from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle import kept_goods
 from order.lifecycle.service import OrderLifecycleService
@@ -32,7 +34,6 @@ from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import (
     generate_order_invoice,
     issue_receipt_for_staff,
-    set_receipt_deferred,
 )
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
@@ -121,7 +122,7 @@ STATES: dict[str, tuple[Callable[[], Order], bool]] = {
 
 
 def _once_its_refund_is_settled(order: Order) -> None:
-    set_receipt_deferred(order.pk, True)
+    mark_missing_receipt(order.pk, ReceiptFlag.DEFERRED)
     allocate_credit_sources()
     assert not Order.objects.receipt_deferred().exists()
 

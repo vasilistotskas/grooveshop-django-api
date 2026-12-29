@@ -14,6 +14,10 @@ from djmoney.money import Money
 
 from emails.declare import staff_email
 from emails.types import RenderEnv
+from loyalty.reversals import (
+    ReversedOrderPoints,
+    describe_taken_back_points,
+)
 from tenant.credentials import tenant_site_name
 
 
@@ -69,6 +73,7 @@ class RefundFailed:
     refund_id: str
     amount: object
     reason: str
+    points_taken_back: ReversedOrderPoints
 
 
 def _payment_after_cancel(
@@ -123,6 +128,9 @@ def _refund_failed(alert: RefundFailed, env: RenderEnv) -> dict[str, Any]:
         "refund_id": alert.refund_id,
         "amount": alert.amount,
         "reason": alert.reason,
+        "points_taken_back_note": describe_taken_back_points(
+            alert.points_taken_back
+        ),
     }
 
 
@@ -220,5 +228,6 @@ staff_email(
         refund_id="re_3QxExample",
         amount=Money(Decimal("45.50"), "EUR"),
         reason="expired_or_canceled_card",
+        points_taken_back=ReversedOrderPoints(order_points=45),
     ),
 )

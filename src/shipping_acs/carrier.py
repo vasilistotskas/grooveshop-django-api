@@ -202,10 +202,6 @@ class AcsCarrier(ShippingCarrierInterface):
             )
         )
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """ACS minted (or staff adopted) the voucher."""
-        return bool(shipment.voucher_no)
-
     def holds_the_parcel_q(self) -> Q:
         return Q(
             Exists(

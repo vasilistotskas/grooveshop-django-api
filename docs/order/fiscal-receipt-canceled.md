@@ -105,17 +105,20 @@ the first one's work.
 Nothing replaces a canceled receipt by itself, so the store is told that a sale has
 none: the dashboard's "Sales without a receipt" and the order list's "Refund books"
 filter, "Sale without a receipt". Both read `receipt_rules.sales_without_receipt`.
-It holds a sale whose receipt was canceled, and one that was put back and has no
-receipt ([kept goods](kept-goods.md)), **when "Issue receipt (myDATA)" issues it**: the
+It holds a sale whose receipt was canceled, one put back without a receipt
+([kept goods](kept-goods.md)), and one whose first receipt failed for good,
+**when "Issue receipt (myDATA)" issues it**. The
 list and the button judge by one function (`receipt_rules._refusal`) and one reading of
 what is in force (`open_cancel.documents_in_force`).
 
-A sale that never had a receipt is not on it, though the button issues one. In a store
-that issues by hand each order would be there from its shipping on. The turnover report
+A first receipt that nobody has requested stays off the list. Otherwise a store
+that issues by hand would see every order here as soon as it ships. The turnover report
 names those of each month ("Parcels whose receipt is from a later month, or that have
 none", [turnover-report.md](../turnover-report.md)).
 
-| # | The order, its receipt canceled in myDATA | On the list | Why |
+L1 to L9 describe canceled receipts. L5 and L10 also apply before the first receipt.
+
+| # | The order | On the list | Why |
 |---|---|---|---|
 | L1 | delivered or completed | yes | the sale stands |
 | L2 | shipped | yes | the receipt is due from the start of the shipment, not from the delivery |
@@ -124,9 +127,21 @@ none", [turnover-report.md](../turnover-report.md)).
 | L5 | refunded in full, closed unpaid, canceled, or refunded by its status | no | no sale is left to document (I4 to I6) |
 | L6 | a credit or a return receipt of the canceled one is in force | no, until that one is canceled | the button refuses and names it (I7). Since #1507 a receipt cannot be canceled before them, so only one canceled earlier can be so |
 | L7 | waits for a refund that is not decided (I11) | no, once staff pressed | the press moves it to "Receipt waiting for a refund", and the receipt is issued by itself |
-| L8 | before the pickup (I12) | no, until the parcel leaves | nothing is due yet. The button issues one already, and the order's history says so |
+| L8 | before pickup (I12) | yes, while the voucher is live and the button can issue a receipt with movement | the order still ships, nothing is owed online and the store has a dispatch point. A canceled ACS voucher or BOX NOW parcel keeps its number but no longer qualifies |
 | L9 | was set aside for another, which is not issued (the task failed for good) | yes | the sale still has none, and a second press issues it |
 | L10 | of a store whose receipts the platform does not issue | no | the store issues them itself |
+| L11 | first receipt failed for good, no receipt row | yes, while the sale stands and the button can issue it | the worker marked the order. A cancellation or a full refund before issue keeps it off the list (L5) |
+| L12 | first receipt still retrying, or never requested | no | no final failure |
+| L13 | receipt row created but its PDF failed | no | the same receipt needs rendering, not another number |
+| L14 | first receipt waiting for a refund | no | the refund list takes precedence, as in L7 |
+
+When generation fails and no retry follows, `generate_order_invoice` raises. Celery stores the failure
+([task results](../celery-results.md)). The worker takes the order lock and sets
+`metadata["receipt_failed"]` only if no receipt is in force. A failure to write the
+mark also raises. A worker killed at the hard time limit (`CELERY_TASK_TIME_LIMIT`)
+stores its failure but cannot mark the order. A second copy failing cannot erase `receipt_deferred` or stop
+`allocate_credit_sources` from asking again. Creating the receipt clears both marks
+under that lock in the same transaction, before rendering the PDF.
 
 The dashboard asks on every page that is not in its cache. One query looks for
 candidates, and the settings are read only when there is one. The queries are as many for
@@ -201,6 +216,6 @@ canceled, so the one in force. If it is of a later month than the parcel, both m
 name it ([turnover-report.md](../turnover-report.md), "Receipts and months").
 
 Tests: `tests/integration/order/test_receipt_cancel_and_reissue.py` (each names its rows),
-`test_receipt_cancel_race.py` (C7 and I15, on two connections),
+`test_receipt_cancel_race.py` (C7, I15 and L11, on two connections),
 `test_no_receipt_for_an_unpaid_return.py` (U1 to U7) and
-`test_sales_without_receipt.py` (L1 to L10, held against the button).
+`test_sales_without_receipt.py` (L1 to L14, including worker retries and final failures).

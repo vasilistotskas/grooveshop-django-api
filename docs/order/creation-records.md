@@ -231,8 +231,9 @@ catalogue can no longer change.
   with no goods (only reachable by staff deleting every line) raises,
   since no rate can follow nothing and a guessed one would be a wrong tax
   document. Every caller already surfaces it: `generate_order_invoice`
-  logs and retries, the admin issue/regenerate actions show the
-  message, and `submit_document` records a `BUILD` failure.
+  logs and retries, then raises and marks the order if it still has no
+  receipt ([L11](fiscal-receipt-canceled.md)). The admin regeneration
+  action shows the message, and `submit_document` records a `BUILD` failure.
 - **One computation, two documents.** Every line is split into a net
   rounded half-up to the cent and the VAT left of its gross, so each line
   adds up to what was charged, then summed

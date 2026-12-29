@@ -3,7 +3,7 @@
 import logging
 from typing import Any
 
-from celery.exceptions import Retry
+from celery.exceptions import Reject, Retry
 from django.db import transaction
 from django.utils import timezone, translation
 from django.utils.translation import gettext as _
@@ -20,40 +20,20 @@ from order.accounting.receipt_rules import (
     ReceiptDeferred,
     ReceiptNotIssuable,
     canceled_receipt,
+    clear_receipt_deferral,
+    mark_missing_receipt,
     receipt_blockers,
     receipt_refusal,
     replacement_refusal,
 )
 from order.communications.email_claim import EmailClaim, OrderMark
+from order.enum.receipt import ReceiptFlag
 from order.models import Order, OrderHistory
 from order.models.invoice import Invoice
 from order.tasks import mydata as mydata_tasks
 from tenant import celery as tenant_celery
 
 logger = logging.getLogger(__name__)
-
-
-RECEIPT_DEFERRED_FLAG = "receipt_deferred"
-
-
-def set_receipt_deferred(order_id: int, deferred: bool) -> None:
-    """Record, or clear, that the order's receipt waits for a refund claim
-    still PENDING (``order.accounting.receipt_rules.ReceiptDeferred``)."""
-    with transaction.atomic():
-        order = Order.objects.select_for_update().filter(pk=order_id).first()
-        if (
-            order is None
-            or bool((order.metadata or {}).get(RECEIPT_DEFERRED_FLAG))
-            == deferred
-        ):
-            return
-        metadata = dict(order.metadata or {})
-        if deferred:
-            metadata[RECEIPT_DEFERRED_FLAG] = True
-        else:
-            metadata.pop(RECEIPT_DEFERRED_FLAG)
-        order.metadata = metadata
-        order.save(update_fields=["metadata"])
 
 
 @celery_app.task(
@@ -80,23 +60,25 @@ def generate_order_invoice(self, order_id: int) -> bool:
     placed on the receipt yet (a claim still PENDING holds the room,
     ``ReceiptDeferred``) is flagged ``receipt_deferred``; the periodic
     ``allocate_credit_sources`` asks for the receipt again once they are.
+    A failure with no retry left raises for Celery to store and marks
+    the order for staff if there is still no receipt.
     A receipt that staff canceled in myDATA is not replaced by this: only
     staff ask for another (:func:`issue_receipt_for_staff`).
     """
 
     try:
-        order = Order.objects.select_related(
-            "country", "region", "pay_way"
-        ).get(id=order_id)
-    except Order.DoesNotExist:
-        logger.error(
-            "Could not issue receipt - Order #%s not found",
-            order_id,
-            extra={"order_id": order_id},
+        order = (
+            Order.objects.select_related("country", "region", "pay_way")
+            .filter(pk=order_id)
+            .first()
         )
-        return False
-
-    try:
+        if order is None:
+            logger.error(
+                "Could not issue receipt - Order #%s not found",
+                order_id,
+                extra={"order_id": order_id},
+            )
+            return False
         invoice = generate_invoice(order)
     except ReceiptDeferred as waiting:
         logger.info(
@@ -105,7 +87,7 @@ def generate_order_invoice(self, order_id: int) -> bool:
             waiting,
             extra={"order_id": order_id},
         )
-        set_receipt_deferred(order_id, True)
+        mark_missing_receipt(order_id, ReceiptFlag.DEFERRED)
         return False
     except ReceiptNotIssuable as refusal:
         logger.info(
@@ -116,7 +98,7 @@ def generate_order_invoice(self, order_id: int) -> bool:
         )
         # Not waiting for a refund any more: it is final (fully refunded,
         # myDATA off, not a receipt order), so nothing asks again.
-        set_receipt_deferred(order_id, False)
+        clear_receipt_deferral(order_id)
         return False
     except Exception as e:
         logger.exception(
@@ -124,11 +106,20 @@ def generate_order_invoice(self, order_id: int) -> bool:
             order_id,
             extra={"order_id": order_id, "error": str(e)},
         )
-        if self.request.retries < self.max_retries:
+        # Only Retry means another try is coming. At the limit, or if
+        # MonitoredTask refuses a permanent error, retry raises the cause.
+        try:
             raise self.retry(exc=e) from e
-        return False
+        except Retry:
+            raise
+        except Exception as stopped:
+            mark_missing_receipt(order_id, ReceiptFlag.FAILED)
+            if isinstance(stopped, Reject):
+                # Celery rejects a failed retry publish without requeueing
+                # or storing a failure. Keep the generation error on record.
+                raise e from stopped
+            raise
 
-    set_receipt_deferred(order_id, False)
     logger.info(
         "Receipt %s ready for order #%s", invoice.invoice_number, order_id
     )
@@ -185,7 +176,7 @@ def issue_receipt_for_staff(order: Order, *, user: Any = None) -> str | None:
         if canceled is not None:
             _set_aside(order, canceled, user)
         if blockers:
-            set_receipt_deferred(order.pk, True)
+            mark_missing_receipt(order.pk, ReceiptFlag.DEFERRED)
             return _(
                 "The receipt of order #%(order_id)s is deferred: it "
                 "waits for %(blockers)s to be settled, and is "

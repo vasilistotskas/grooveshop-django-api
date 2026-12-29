@@ -132,14 +132,17 @@ def loading_address() -> PostalAddress | None:
     return address
 
 
-def movement_receipts_on(order: Any) -> bool:
+def movement_receipts_on(
+    order: Any, *, dispatch_point_set: bool | None = None
+) -> bool:
     """Whether *order*'s receipt carries the movement and is issued before
     the pickup: a carrier takes the parcel and the store has its dispatch
     point set."""
-    return (
-        ShippingService.moves_by_carrier(order)
-        and loading_address() is not None
-    )
+    if not ShippingService.moves_by_carrier(order):
+        return False
+    if dispatch_point_set is None:
+        return loading_address() is not None
+    return dispatch_point_set
 
 
 @dataclass(frozen=True)

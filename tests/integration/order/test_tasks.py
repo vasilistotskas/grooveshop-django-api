@@ -572,9 +572,11 @@ class OrderTasksSimpleTestCase(DjangoTestCase):
             result = generate_order_invoice.apply(
                 args=[self.order.id],
                 retries=generate_order_invoice.max_retries,
-            ).get()
+                throw=False,
+            )
 
-        self.assertFalse(result)
+        self.assertTrue(result.failed())
+        self.assertIsInstance(result.result, ValueError)
         mock_render_pdf.assert_not_called()
         self.order.refresh_from_db()
         self.assertIsNone(self.order.invoice)

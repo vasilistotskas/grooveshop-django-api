@@ -19,11 +19,12 @@ from django.utils.translation import gettext as _
 from order.accounting import open_cancel
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import blockers as credit_blockers
-from order.accounting.movement import movement_receipts_on
+from order.accounting.movement import loading_address, movement_receipts_on
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.closed_unpaid import had_closed_unpaid
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.receipt import ReceiptFlag
 from order.enum.status import OrderStatus
 from order.managers.order import for_nothing_q
 from order.models import CreditAllocation
@@ -52,7 +53,12 @@ RECEIPT_ISSUING_STATUSES = frozenset(
 PRE_SHIPMENT_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.PROCESSING})
 
 
-def receipt_issuable(order: Order) -> bool:
+def receipt_issuable(
+    order: Order,
+    *,
+    shipments_loaded: bool = False,
+    dispatch_point_set: bool | None = None,
+) -> bool:
     """True when the platform issues this order's retail receipt now: a
     receipt order (an invoice order never gets one) whose goods have
     shipped, or whose parcel waits for its carrier: a courier or locker
@@ -74,33 +80,64 @@ def receipt_issuable(order: Order) -> bool:
         order.status in PRE_SHIPMENT_STATUSES
         and not order.awaits_online_payment
         and not order.ships_nothing
-        and movement_receipts_on(order)
-        and ShippingService.carrier_holds_the_parcel(order)
+        and movement_receipts_on(order, dispatch_point_set=dispatch_point_set)
+        and ShippingService.carrier_holds_the_parcel(
+            order, loaded=shipments_loaded
+        )
     )
 
 
+def mark_missing_receipt(order_id: int, flag: ReceiptFlag) -> None:
+    """Another copy may have issued the receipt while this one failed.
+    A failure before it could check the refunds cannot end a deferral."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().filter(pk=order_id).first()
+        if (
+            order is None
+            or order.metadata.get(flag)
+            or order.invoice is not None
+        ):
+            return
+        order.metadata[flag] = True
+        order.save(update_fields=["metadata"])
+
+
+def clear_receipt_flags(locked: Order, *flags: ReceiptFlag) -> None:
+    """Clear the given marks under the order's lock, all on issue."""
+    if any(flag in locked.metadata for flag in flags):
+        for flag in flags:
+            locked.metadata.pop(flag, None)
+        locked.save(update_fields=["metadata"])
+
+
+def clear_receipt_deferral(order_id: int) -> None:
+    """A sweep or refusal ends only the wait for a refund."""
+    with transaction.atomic():
+        order = (
+            Order.objects.receipt_deferred()
+            .select_for_update()
+            .filter(pk=order_id)
+            .first()
+        )
+        if order is not None:
+            clear_receipt_flags(order, ReceiptFlag.DEFERRED)
+
+
 def sales_without_receipt() -> QuerySet[Order]:
-    """The sales that stand and have no receipt in force, though the platform
-    issues the store's: the receipt was canceled in myDATA and no other was
-    issued, or the sale was put back (``order.lifecycle.kept_goods``) in a
-    store that issues by hand. Nothing issues one by itself, so staff find them
-    by this. One whose receipt was set aside for another stays here until the
-    other exists: the task that issues it can fail for good.
+    """Sales that stand without a receipt the platform can issue now.
+    Staff canceled one, set one aside for another, put the sale back
+    (``order.lifecycle.kept_goods``), or the task that issues it failed
+    for good. A receipt nobody asked for stays off this list. The turnover
+    report names those of each month (``order.reporting.month_edges``).
 
-    Every order here is one for which "Issue receipt" issues it: the button
-    asks the same (:func:`replacement_refusal`, :func:`receipt_refusal`).
+    The same rules as "Issue receipt" (:func:`replacement_refusal`,
+    :func:`receipt_refusal`), before pickup with a live voucher and from
+    shipment on. Even after a return the sale stands for what the store
+    keeps until all the money goes back.
 
-    From the moment the parcel left (:data:`RECEIPT_ISSUING_STATUSES`), when
-    the receipt is due, and also once the parcel came back: the sale is undone
-    by giving the money back, and until all of it is back the receipt is owed
-    for the rest.
-
-    Not here: an order whose canceled receipt still has a credit or a return
-    receipt in force, which is canceled first; one that waits for a refund to
-    be settled, which has a list of its own (``receipt_deferred``); and one
-    whose receipt was created and is not registered, which is followed by its
-    own rules. Nor a sale that never had a receipt: the turnover report names
-    those of each month (``order.reporting.month_edges``).
+    A credit or return receipt in force must be canceled first. A receipt
+    waiting for a refund has its own list (``receipt_deferred``), and a
+    receipt created but not registered follows its own rules.
 
     The store's settings are read only when there is such an order, and the
     queries are as many for one as for a hundred: the dashboard asks on every
@@ -115,19 +152,29 @@ def sales_without_receipt() -> QuerySet[Order]:
     receipts = Invoice.objects.filter(order=OuterRef("pk"))
     set_aside = receipts.filter(superseded_at__isnull=False)
     none_yet = (
-        Q(sale_restored_at__isnull=False) | Exists(set_aside)
+        Q(sale_restored_at__isnull=False)
+        | Exists(set_aside)
+        | Q(metadata__contains={ReceiptFlag.FAILED: True})
     ) & ~Exists(receipts.in_force())
     orders = list(
-        Order.objects.filter(
+        Order.objects.with_shipments()
+        .filter(
             none_yet | Q(pk__in=replaceable.values("order")),
             ~for_nothing_q(),
             ~Q(pk__in=Order.objects.receipt_deferred().values("pk")),
-            status__in=RECEIPT_ISSUING_STATUSES,
+            status__in=RECEIPT_ISSUING_STATUSES | PRE_SHIPMENT_STATUSES,
             document_type=OrderDocumentTypeEnum.RECEIPT,
-        ).prefetch_related("items")
+        )
+        .select_related("pay_way", "shipping_provider")
+        .prefetch_related("items")
     )
     if not orders or not mydata_config.load_config().is_ready():
         return Order.objects.none()
+    dispatch_point_set = (
+        any(order.status in PRE_SHIPMENT_STATUSES for order in orders)
+        and loading_address() is not None
+    )
+
     returned = dict(
         _moved_back()
         .filter(order__in=orders)
@@ -144,6 +191,11 @@ def sales_without_receipt() -> QuerySet[Order]:
                 None,
                 refunded=returned.get(order.pk, Decimal(0)),
                 platform_issues=True,
+                issuable=receipt_issuable(
+                    order,
+                    shipments_loaded=True,
+                    dispatch_point_set=dispatch_point_set,
+                ),
             )
             is None
         ]
@@ -343,9 +395,9 @@ def _is_the_whole_sale(order: Order, refunded: Decimal) -> bool:
 
 def _not_issuable_reason(order: Order) -> str:
     return _(
-        "A retail receipt is issued for a receipt order once it "
-        "has shipped. Order #%(order_id)s is %(doc)s, status "
-        "%(status)s."
+        "A retail receipt is issued for a receipt order from shipment "
+        "on, or before pickup with movement indication. "
+        "Order #%(order_id)s is %(doc)s, status %(status)s."
     ) % {
         "order_id": order.id,
         "doc": order.get_document_type_display(),
@@ -353,13 +405,15 @@ def _not_issuable_reason(order: Order) -> str:
     }
 
 
-def _refused_by_the_order(order: Order, existing: Invoice | None) -> str | None:
+def _refused_by_the_order(
+    order: Order, existing: Invoice | None, *, issuable: bool
+) -> str | None:
     """Why *order*, by its own row, gets no receipt: :func:`receipt_issuable`
     rejects it, or it had closed unpaid (``order.closed_unpaid``), so no sale
     took place. The cut-off is the one of :func:`refunded_before_receipt`: a
     receipt that existed when the order closed (*existing*) is still sent, and
     the close is credited on it."""
-    if not receipt_issuable(order):
+    if not issuable:
         return _not_issuable_reason(order)
     if had_closed_unpaid(order, by=existing.created_at if existing else None):
         return _(
@@ -389,10 +443,11 @@ def receipt_refusal(
 ) -> str | None:
     """Why the platform will not issue a receipt for *order* now, or
     ``None`` when it will."""
+    issuable = receipt_issuable(order)
     if (
         existing is not None
         and existing.mydata_status == MyDataStatus.CANCELED
-        and receipt_issuable(order)
+        and issuable
     ):
         return canceled_reason(order)
     registered = existing is not None and existing.mydata_mark
@@ -404,6 +459,7 @@ def receipt_refusal(
         else refunded_before_receipt(
             order, before=existing.created_at if existing else None
         ),
+        issuable=issuable,
         platform_issues=mydata_config.load_config().is_ready(),
     )
 
@@ -414,13 +470,16 @@ def _refusal(
     *,
     refunded: Decimal,
     platform_issues: bool,
+    issuable: bool,
 ) -> str | None:
     """The one rule for a receipt that is not registered yet, by what its
     caller read: what was paid back before it (*refunded*), and whether the
     platform issues the store's receipts (*platform_issues*). A press reads
     them for one order (:func:`receipt_refusal`), the list for all of them at
     once (:func:`sales_without_receipt`)."""
-    if (why := _refused_by_the_order(order, existing)) is not None:
+    if (
+        why := _refused_by_the_order(order, existing, issuable=issuable)
+    ) is not None:
         return why
     if _is_the_whole_sale(order, refunded):
         return _fully_refunded_reason(order)
@@ -447,7 +506,11 @@ def receipt_blockers(order: Order) -> str:
 
 def refuse_unless_issuable(order: Order, existing: Invoice | None) -> None:
     """Refuse an order that its own row lets have no receipt."""
-    if (why := _refused_by_the_order(order, existing)) is not None:
+    if (
+        why := _refused_by_the_order(
+            order, existing, issuable=receipt_issuable(order)
+        )
+    ) is not None:
         raise ReceiptNotIssuable(why)
 
 

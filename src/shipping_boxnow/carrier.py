@@ -216,11 +216,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
             )
         )
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """BOX NOW holds a parcel for the shipment (created, or taken over
-        after a P410)."""
-        return shipment.has_parcel
-
     def holds_the_parcel_q(self) -> Q:
         return Q(
             Exists(

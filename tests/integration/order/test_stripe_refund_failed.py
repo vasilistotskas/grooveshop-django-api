@@ -17,6 +17,9 @@ import pytest
 from djmoney.money import Money
 from djstripe.models import Event
 
+from emails.registry import registry
+from emails.render import render
+from emails.types import Recipient, RenderEnv
 from loyalty.enum import TransactionType
 from loyalty.models import PointsTransaction, ReferralReward
 from loyalty.tasks import reverse_order_points
@@ -44,6 +47,7 @@ from order.withdrawals.service import WithdrawalService
 from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from tests.utils.referrals import invited, referrals_on, shopper
+from tests.utils.store_settings import switch_store_settings
 from tests.utils.stripe_refunds import (
     CURRENT_REFUND_STATUS,
     FakeStripeRefunds,
@@ -568,3 +572,240 @@ class TestThePointsItWithheld:
         assert complete_paid_delivered_orders()["advanced"] == 1
 
         assert self._given(order) == self.BOTH
+
+
+class TestPointsTakenBackNote:
+    """When an earlier full refund already took back loyalty points or
+    referral rewards, the failed-refund note and operational email list
+    what was taken back, from the ledger, and when to ask the platform team
+    to add it again (store staff may not). Nothing is added when nothing was
+    taken back."""
+
+    WHAT_TO_DO = (
+        "They are not given again by themselves. If the customer keeps the "
+        "goods and is not paid back, ask the platform team to add them, once "
+        "you have checked that it was not done already."
+    )
+    WHAT_TO_DO_EL = (
+        "Δεν αποδίδονται ξανά μόνοι τους. Αν ο πελάτης κρατήσει τα προϊόντα "
+        "και δεν πάρει πίσω τα χρήματα, ζητήστε από την ομάδα της πλατφόρμας "
+        "να τους προσθέσει, αφού ελέγξετε ότι δεν έχει γίνει ήδη."
+    )
+
+    @staticmethod
+    def _customer_order(user, *, points: int = 100) -> Order:
+        order = _order()
+        OrderItemFactory(
+            order=order,
+            product=ProductFactory(
+                points=points, points_coefficient=Decimal(0)
+            ),
+            quantity=1,
+        )
+        Order.objects.filter(pk=order.pk).update(
+            user=user,
+            email=user.email,
+            payment_method="stripe",
+        )
+        order.refresh_from_db()
+        return order
+
+    @staticmethod
+    def _failed_note(order: Order) -> str:
+        [note] = [n for n in _notes(order) if "FAILED" in n]
+        return note
+
+    @staticmethod
+    def _render_alert(alert, language: str):
+        return render(
+            registry.get("ops.refund_failed"),
+            alert,
+            RenderEnv(
+                language=language,
+                recipient=Recipient(
+                    address="owner@store.test", language=language
+                ),
+            ),
+        )
+
+    def test_names_order_points_taken_back_in_note_and_email(self, alerts):
+        switch_store_settings(LOYALTY_ENABLED=True)
+        user = shopper("buyer@example.com")
+        order = self._customer_order(user, points=100)
+        complete_paid_delivered_orders()
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order)
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 10000))
+
+        expected_en = (
+            "Loyalty points taken back for this order: 100 order points. "
+            + self.WHAT_TO_DO
+        )
+        expected_el = (
+            "Πόντοι Loyalty που ανακλήθηκαν για αυτή την παραγγελία: "
+            "100 πόντοι παραγγελίας. " + self.WHAT_TO_DO_EL
+        )
+        assert expected_en in self._failed_note(order)
+        alert = alerts.call_args.args[1]
+        rendered_en = self._render_alert(alert, "en")
+        rendered_el = self._render_alert(alert, "el")
+        assert expected_en in rendered_en.text
+        assert expected_en in rendered_en.html
+        assert expected_el in rendered_el.text
+        assert expected_el in rendered_el.html
+
+    def test_uses_clamped_ledger_amount_not_recalculation(self, alerts):
+        switch_store_settings(
+            LOYALTY_ENABLED=True,
+            LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE=False,
+        )
+        user = shopper("clamped@example.com")
+        order = self._customer_order(user, points=100)
+        complete_paid_delivered_orders()
+        PointsTransaction.objects.create(
+            user=user,
+            points=-60,
+            transaction_type=TransactionType.REDEEM,
+            description="Spent elsewhere",
+        )
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order)
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 10000))
+
+        note = self._failed_note(order)
+        assert "40 order points" in note
+        assert "100 order points" not in note
+
+    def test_names_order_points_and_both_referral_rewards(self, alerts):
+        referrals_on(referrer=50, friend=30)
+        referral = invited(
+            shopper("friend2@example.com"), shopper("ref2@example.com")
+        )
+        order = self._customer_order(referral.friend, points=100)
+        complete_paid_delivered_orders()
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order)
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 10000))
+
+        expected_en = (
+            "Loyalty points taken back for this order: 100 order points, "
+            "30 referral points from the customer, 50 referral points from "
+            "the referrer. " + self.WHAT_TO_DO
+        )
+        expected_el = (
+            "Πόντοι Loyalty που ανακλήθηκαν για αυτή την παραγγελία: "
+            "100 πόντοι παραγγελίας, 30 πόντοι σύστασης από τον πελάτη, "
+            "50 πόντοι σύστασης από τον πελάτη που έκανε τη σύσταση. "
+            + self.WHAT_TO_DO_EL
+        )
+        assert expected_en in self._failed_note(order)
+        alert = alerts.call_args.args[1]
+        assert expected_en in self._render_alert(alert, "en").text
+        assert expected_el in self._render_alert(alert, "el").text
+
+    def test_names_only_the_referral_reward_actually_taken_back(self, alerts):
+        referrals_on(referrer=50, friend=30)
+        switch_store_settings(LOYALTY_REFUND_ALLOWS_NEGATIVE_BALANCE=False)
+        referral = invited(
+            shopper("friend3@example.com"), shopper("ref3@example.com")
+        )
+        order = self._customer_order(referral.friend, points=100)
+        complete_paid_delivered_orders()
+        # Friend spends everything before the refund, so only the referrer's
+        # 50 referral points can be taken back.
+        PointsTransaction.objects.create(
+            user=referral.friend,
+            points=-130,
+            transaction_type=TransactionType.REDEEM,
+            description="Spent all",
+        )
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order)
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 10000))
+
+        expected_en = (
+            "Loyalty points taken back for this order: 50 referral points "
+            "from the referrer. " + self.WHAT_TO_DO
+        )
+        note = self._failed_note(order)
+        assert expected_en in note
+        assert "order point" not in note
+        assert "from the customer" not in note
+
+    def test_partial_refund_reverses_nothing_so_note_stays_unchanged(
+        self, alerts
+    ):
+        referrals_on(referrer=50, friend=30)
+        referral = invited(
+            shopper("friend4@example.com"), shopper("ref4@example.com")
+        )
+        order = self._customer_order(referral.friend, points=100)
+        complete_paid_delivered_orders()
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, amount=_eur("30.00"))
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 3000))
+
+        assert "Loyalty points taken back" not in self._failed_note(order)
+        alert = alerts.call_args.args[1]
+        assert (
+            "Loyalty points taken back"
+            not in self._render_alert(alert, "en").text
+        )
+
+    def test_two_partial_refunds_reaching_full_then_one_fails_notes_points(
+        self, alerts
+    ):
+        switch_store_settings(LOYALTY_ENABLED=True)
+        user = shopper("split@example.com")
+        order = self._customer_order(user, points=100)
+        complete_paid_delivered_orders()
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order, amount=_eur("30.00"))
+            RefundService.refund_order(order, amount=_eur("70.00"))
+        second = stripe_api.created[1]
+
+        _deliver(_event(second.id, 7000))
+
+        assert _status(order) == PaymentStatus.PARTIALLY_REFUNDED
+        assert "100 order points" in self._failed_note(order)
+
+    def test_singular_point_wording(self, alerts):
+        switch_store_settings(LOYALTY_ENABLED=True)
+        user = shopper("one@example.com")
+        order = self._customer_order(user, points=1)
+        complete_paid_delivered_orders()
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order)
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 10000))
+
+        assert "1 order point." in self._failed_note(order)
+        alert = alerts.call_args.args[1]
+        assert "1 πόντος παραγγελίας." in self._render_alert(alert, "el").text
+
+    def test_guest_order_and_loyalty_off_leave_note_unchanged(self, alerts):
+        switch_store_settings(LOYALTY_ENABLED=False)
+        order = _order()
+        with FakeStripeRefunds() as stripe_api:
+            RefundService.refund_order(order)
+        [refund] = stripe_api.created
+
+        _deliver(_event(refund.id, 10000))
+
+        assert "Loyalty points taken back" not in self._failed_note(order)
+        alert = alerts.call_args.args[1]
+        assert (
+            "Loyalty points taken back"
+            not in self._render_alert(alert, "en").text
+        )

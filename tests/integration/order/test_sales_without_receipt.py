@@ -17,9 +17,13 @@ from django.test import Client
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django_celery_results.models import TaskResult
 
 from admin.dashboard.store import queries
-from order.accounting.receipt_rules import sales_without_receipt
+from order.accounting.receipt_rules import (
+    receipt_issuable,
+    sales_without_receipt,
+)
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.service import OrderLifecycleService
@@ -30,16 +34,21 @@ from order.refunds.service import RefundService
 from order.tasks.mydata import cancel_mydata_credit
 from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import generate_order_invoice, issue_receipt_for_staff
+from shipping_acs.enum import AcsShipmentState
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.factories import BoxNowShipmentFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tests.utils.dispatch import assert_published_once, trace_attempt
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
     cancel_receipt_of,
     credits_of,
     eur,
+    mark_shipped,
     paid_receipt_order,
     registered_receipt_of,
 )
-from tests.utils.receipt_movement import acs_order, issue_receipt_of
+from tests.utils.receipt_movement import acs_order, issue_receipt_of, paid_order
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories.account import UserAccountFactory
 
@@ -182,20 +191,68 @@ def test_one_whose_credit_is_canceled_since_comes_to_the_list(aade):
 
 
 @pytest.mark.usefixtures("dispatch_point")
-def test_before_the_pickup_it_is_not_owed_yet(
+def test_listed_before_and_after_the_pickup(
     aade, django_capture_on_commit_callbacks
 ):
-    """The button issues one already. The list has it once the parcel left."""
+    """L8 then L2."""
     order = acs_order()
     issue_receipt_of(order, django_capture_on_commit_callbacks)
     assert cancel_receipt_of(order) is True
     order.refresh_from_db()
     assert order.status == OrderStatus.PROCESSING
-    assert _listed() == []
+    assert _listed() == [order.pk]
 
     OrderLifecycleService.update_order_status(order, OrderStatus.SHIPPED)
 
     assert _listed() == [order.pk]
+
+
+def _before_pickup(carrier: str) -> Order:
+    if carrier == "acs":
+        order = acs_order()
+    else:
+        order = paid_order("boxnow")
+        BoxNowShipmentFactory(order=order, with_parcel=True)
+    Invoice.objects.create(
+        order=order,
+        invoice_number=f"INV-2026-{order.pk:06d}",
+        mydata_status=MyDataStatus.CANCELED,
+    )
+    return order
+
+
+@pytest.mark.usefixtures("dispatch_point")
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_only_while_the_voucher_is_live(aade, carrier):
+    order = _before_pickup(carrier)
+    assert receipt_issuable(order)
+    assert _listed() == [order.pk]
+
+    if carrier == "acs":
+        shipment = order.acs_shipment
+        shipment.shipment_state = AcsShipmentState.CANCELED
+    else:
+        shipment = order.boxnow_shipment
+        shipment.parcel_state = BoxNowParcelState.CANCELED
+    shipment.save()
+
+    assert not receipt_issuable(order)
+    assert _listed() == []
+
+
+@pytest.mark.usefixtures("dispatch_point")
+def test_as_many_queries_for_one_waiting_parcel_as_for_a_hundred(aade):
+    def queries_for(orders):
+        with CaptureQueriesContext(connection) as asked:
+            assert sorted(_listed()) == [order.pk for order in orders]
+        return len(asked)
+
+    orders = [_before_pickup("acs")]
+    one = queries_for(orders)
+    orders.extend(
+        _before_pickup("boxnow" if i % 2 else "acs") for i in range(99)
+    )
+    assert queries_for(orders) == one
 
 
 def test_one_that_waits_for_its_refund_is_on_the_list_of_those(aade):
@@ -209,24 +266,173 @@ def test_one_that_waits_for_its_refund_is_on_the_list_of_those(aade):
     assert [o.pk for o in Order.objects.receipt_deferred()] == [order.pk]
 
 
+def _failing():
+    return patch(
+        "order.accounting.invoicing.InvoiceCounter.allocate",
+        side_effect=RuntimeError("the counter is locked"),
+    )
+
+
+def _first_receipt():
+    order = paid_receipt_order()
+    mark_shipped(order)
+    return order
+
+
+def _last_try(order):
+    return generate_order_invoice.apply(
+        args=[order.pk], retries=generate_order_invoice.max_retries, throw=True
+    )
+
+
+def test_only_the_last_failure_is_stored_and_listed_until_issue(aade):
+    order = _first_receipt()
+    before = order.metadata.copy()
+    task = generate_order_invoice
+    with _failing(), patch.object(task, "apply_async") as publish:
+        trace_attempt(connection, task, [order.pk], retries=0)
+        publish.assert_called_once()
+        assert TaskResult.objects.get(task_id="attempt-id").status == "RETRY"
+        order.refresh_from_db()
+        assert order.metadata == before
+        assert _listed() == []
+
+        trace_attempt(connection, task, [order.pk], retries=task.max_retries)
+        publish.assert_called_once()
+
+    assert TaskResult.objects.get(task_id="attempt-id").status == "FAILURE"
+    order.refresh_from_db()
+    assert order.metadata == {**before, "receipt_failed": True}
+    assert not Order.objects.receipt_deferred().exists()
+    assert _listed() == [order.pk]
+    assert issue_receipt_for_staff(order) is None
+    order.refresh_from_db()
+    assert order.invoice.mydata_status == MyDataStatus.CONFIRMED
+    assert "receipt_failed" not in order.metadata
+    assert _listed() == []
+
+
+@pytest.mark.parametrize("end", ["canceled", "refunded"])
+def test_a_failed_first_receipt_leaves_the_list_when_the_sale_ends(aade, end):
+    order = _first_receipt()
+    with (
+        _failing(),
+        pytest.raises(RuntimeError, match="^the counter is locked$"),
+    ):
+        _last_try(order)
+    assert _listed() == [order.pk]
+
+    if end == "canceled":
+        Order.objects.filter(pk=order.pk).update(status=OrderStatus.CANCELED)
+    else:
+        RefundService.refund_order(order)
+    assert Invoice.objects.of(order) is None
+    assert _listed() == []
+
+
+def _fail_reading(order):
+    with (
+        patch.object(
+            Order.objects,
+            "select_related",
+            side_effect=RuntimeError("read failed"),
+        ),
+        pytest.raises(RuntimeError, match="^read failed$"),
+    ):
+        _last_try(order)
+    order.refresh_from_db()
+    assert order.metadata["receipt_failed"] is True
+
+
+def test_the_last_try_fails_while_reading_the_order(aade):
+    order = _first_receipt()
+    _fail_reading(order)
+    assert _listed() == [order.pk]
+
+
+def test_a_failed_copy_does_not_end_the_wait_for_a_refund(aade):
+    order = _first_receipt()
+    with patch(
+        "order.tasks.receipts.receipt_blockers", return_value="a refund"
+    ):
+        assert "is deferred" in issue_receipt_for_staff(order)
+    _fail_reading(order)
+    assert list(Order.objects.receipt_deferred()) == [order]
+    assert _listed() == []
+
+    allocate_credit_sources()
+    order.refresh_from_db()
+    assert order.invoice.mydata_status == MyDataStatus.CONFIRMED
+    assert "receipt_failed" not in order.metadata
+    assert "receipt_deferred" not in order.metadata
+
+
+def test_a_retry_the_broker_refuses_is_a_final_failure(aade):
+    order = _first_receipt()
+    task = generate_order_invoice
+    with (
+        _failing(),
+        patch.object(
+            task, "apply_async", side_effect=OSError("publish failed")
+        ),
+    ):
+        trace_attempt(connection, task, [order.pk], retries=0)
+    assert TaskResult.objects.get(task_id="attempt-id").status == "FAILURE"
+    assert _listed() == [order.pk]
+
+
+def test_a_failure_to_mark_the_order_reaches_the_worker(aade):
+    order = _first_receipt()
+    with (
+        _failing(),
+        patch.object(Order, "save", side_effect=RuntimeError("mark failed")),
+        pytest.raises(RuntimeError, match="^mark failed$") as caught,
+    ):
+        _last_try(order)
+    assert str(caught.value.__context__) == "the counter is locked"
+
+
+def test_the_row_clears_the_mark_even_if_the_pdf_fails(aade):
+    order = _first_receipt()
+    with (
+        _failing(),
+        pytest.raises(RuntimeError, match="^the counter is locked$"),
+    ):
+        _last_try(order)
+    assert _listed() == [order.pk]
+    with (
+        patch(
+            "order.accounting.receipt_render.render_pdf_bytes",
+            side_effect=RuntimeError("PDF failed"),
+        ),
+        pytest.raises(RuntimeError, match="^PDF failed$"),
+    ):
+        _last_try(order)
+    order.refresh_from_db()
+    assert order.invoice.has_document() is False
+    assert "receipt_failed" not in order.metadata
+    assert _listed() == []
+
+
 class TestTheNextReceiptIsNotIssued:
     """Staff pressed, the old receipt is set aside, and the task that issues
     the next one failed for good."""
 
     @staticmethod
-    def _failing():
-        return patch(
-            "order.accounting.invoicing.InvoiceCounter.allocate",
-            side_effect=RuntimeError("the counter is locked"),
-        )
+    def _fail_after_commit(order, publish):
+        # The worker runs after the transaction setting the old one aside.
+        assert_published_once(publish, [order.pk])
+        with (
+            _failing(),
+            pytest.raises(RuntimeError, match="^the counter is locked$"),
+        ):
+            _last_try(order)
 
     def test_the_order_stays_on_the_list_until_it_is(self, aade):
         order = _canceled()
-        with (
-            self._failing(),
-            patch.object(generate_order_invoice, "max_retries", 0),
-        ):
+        with patch.object(generate_order_invoice, "apply_async") as publish:
             assert issue_receipt_for_staff(order) is None
+        self._fail_after_commit(order, publish)
         assert Invoice.objects.of(order) is None
         assert _listed() == [order.pk]
 
@@ -243,11 +449,9 @@ class TestTheNextReceiptIsNotIssued:
             assert "is deferred" in issue_receipt_for_staff(order)
         assert _listed() == []
 
-        with (
-            self._failing(),
-            patch.object(generate_order_invoice, "max_retries", 0),
-        ):
+        with patch.object(generate_order_invoice, "apply_async") as publish:
             allocate_credit_sources()
+        self._fail_after_commit(order, publish)
 
         assert not Order.objects.receipt_deferred().exists()
         assert _listed() == [order.pk]

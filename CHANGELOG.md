@@ -3,6 +3,28 @@
 
 
 
+## v3.386.1 (2026-12-29)
+
+### Bug fixes
+
+* fix(order): missing receipts and taken points are not overlooked (#1528)
+
+Three small gaps that store staff meet around receipts and refunds.
+
+- **A receipt canceled before the pickup** (closes #1522): the list of sales without a receipt now also holds an order whose receipt was canceled while its parcel still waits for the courier, exactly while the button can issue one that declares the movement. The list and the button share one condition, for ACS and BOX NOW, and the number of queries does not grow with the orders.
+- **A first receipt that failed for good** (closes #1524): the last try of `generate_order_invoice` now ends as a stored failure and marks the order, so it is on the same list until a receipt exists. A failure that is still going to be tried again puts nothing on the list.
+- **Points after a refund that failed** (closes #1523): the note on the order and the email to the staff say how many points and referral rewards the refund had taken back, read from the ledger, and when to ask the platform team to add them again. Nothing is said when nothing was taken.
+
+No migration and no change of the API.
+
+Closes #1522
+Closes #1523
+Closes #1524
+
+The points have an entry of their own, `whats-new/failed-refund-points-note.yaml`.
+
+What's new: whats-new/missing-receipts.yaml ([`ede7eef`](https://github.com/vasilistotskas/grooveshop-django-api/commit/ede7eefb314360a51678edfdcdc70ca4bffaabb3))
+
 ## v3.386.0 (2026-12-29)
 
 ### Features

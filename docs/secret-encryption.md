@@ -25,12 +25,6 @@ plaintext.
 The fields are excluded from `HistoricalTenant`, so no snapshot table holds
 them either.
 
-allauth keeps the secret of an authenticator app and the seed of its recovery
-codes in `mfa_authenticator.data`, for the staff in `public` and for each
-store's customers in the store's schema. `core.adapter.MFAAdapter.encrypt` and
-`decrypt` store them the same way. Rows written before that are still read as
-they are; the next release encrypts them and drops that reading.
-
 ## The key
 
 `FIELD_ENCRYPTION_KEYS` is a comma-separated list of Fernet keys, read in
@@ -100,6 +94,23 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
 
 Do not skip step 2: a pod that still has only `<old>` cannot read a token
 written under `<new>`.
+
+## Authenticator secrets
+
+allauth keeps the secret of an authenticator app and the seed of its recovery
+codes in `mfa_authenticator.data`: the staff's in `public`, each store's
+customers' in the store's schema. They become encrypted like the rest in three
+releases, because a release that cannot read the encrypted form answers a
+code with a 500, and the release before the one that writes it is what a
+rollback returns to:
+
+1. `core.adapter.MFAAdapter.decrypt` reads both forms; nothing is written
+   differently.
+2. `encrypt` writes the encrypted form, a migration converts the rows of
+   every schema, and `rotate_tenant_secrets` covers them. From here on no key
+   is removed before that command has run.
+3. What the pods of release 1 still wrote is converted, and the old reading
+   goes.
 
 ## Not covered
 

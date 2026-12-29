@@ -1,7 +1,7 @@
 from allauth.mfa.adapter import DefaultMFAAdapter
 from django.conf import settings
 
-from core.db.encrypted_fields import decrypt_value, encrypt_value
+from core.db.encrypted_fields import decrypt_value
 from core.demo_account import is_demo_account
 from tenant.credentials import tenant_site_name, tenant_totp_issuer
 from tenant.membership import bound_tenant
@@ -80,15 +80,10 @@ class MFAAdapter(DefaultMFAAdapter):
     def get_totp_issuer(self) -> str:
         return tenant_totp_issuer()
 
-    def encrypt(self, text: str) -> str:
-        """The secret of an authenticator app and the seed of the recovery
-        codes, as they are stored (``docs/secret-encryption.md``)."""
-        return encrypt_value(text)
-
     def decrypt(self, encrypted_text: str) -> str:
-        # The release before this one stored them as they are, and its last
-        # pods still do while this one rolls out. The next release encrypts
-        # what is left, and this condition goes with it.
-        if not encrypted_text.startswith(FERNET_TOKEN_PREFIX):
-            return encrypted_text
-        return decrypt_value(encrypted_text)
+        """The secret of an authenticator app, or the seed of the recovery
+        codes, from its row: encrypted with the project's keys, or as allauth
+        stores it (``docs/secret-encryption.md``, "Authenticator secrets")."""
+        if encrypted_text.startswith(FERNET_TOKEN_PREFIX):
+            return decrypt_value(encrypted_text)
+        return encrypted_text

@@ -13,7 +13,6 @@ from io import StringIO
 import pytest
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth as totp_auth
-from allauth.mfa.utils import decrypt
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
@@ -25,7 +24,7 @@ from django.urls import reverse
 from admin import staff_mfa
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
-from core.db.encrypted_fields import decrypt_value
+from core.db.encrypted_fields import encrypt_value
 from core.session_store import SessionStore
 from tenant.staff_login_limits import StaffLoginUnavailable
 from tests.utils.redis import stopped_cache
@@ -591,7 +590,7 @@ class TestThePendingSignIn:
         (kept,) = Authenticator.objects.filter(
             user_id=user.pk, type=Authenticator.Type.TOTP
         )
-        assert decrypt(kept.data["secret"]) == first_secret
+        assert kept.data["secret"] == first_secret
 
     def test_an_account_switched_off_midway_stops_there(self):
         user = _superuser()
@@ -668,36 +667,25 @@ class TestTheLoginPage:
         assert body.count('value="recovery-codes"') == 2
 
 
-class TestWhatIsStored:
-    def test_neither_the_secret_nor_the_seed_can_be_read_from_the_rows(self):
+class TestAnEncryptedRow:
+    def test_its_codes_sign_in_like_any_other(self):
+        """What the next release writes is read already."""
         user = _user()
         secret, codes = _enrol(user)
+        for row in Authenticator.objects.filter(user_id=user.pk):
+            for key in {"secret", "seed"} & row.data.keys():
+                row.data[key] = encrypt_value(row.data[key])
+            row.save()
+        by_code, by_recovery_code = Client(), Client()
+        _password(by_code, user)
+        _password(by_recovery_code, user)
 
-        rows = {
-            row.type: row
-            for row in Authenticator.objects.filter(user_id=user.pk)
-        }
+        with totp_step_moved(1):
+            first = _answer(by_code, "code", totp_code(secret))
+        second = _answer(by_recovery_code, "code", codes[0])
 
-        totp = rows[Authenticator.Type.TOTP]
-        recovery = rows[Authenticator.Type.RECOVERY_CODES]
-        assert secret not in str(totp.data)
-        # Opened by the project's own keys, and only so.
-        assert decrypt_value(totp.data["secret"]) == secret
-        assert len(decrypt_value(recovery.data["seed"])) == 80
-        assert recovery.wrap().generate_codes() == codes
-
-    def test_a_row_from_before_the_encryption_still_signs_in(self):
-        user = _user()
-        secret = totp_auth.generate_totp_secret()
-        Authenticator.objects.create(
-            user=user, type=Authenticator.Type.TOTP, data={"secret": secret}
-        )
-        client = Client()
-        _password(client, user)
-
-        response = _answer(client, "code", totp_code(secret))
-
-        assert response.status_code == 302
+        assert first.status_code == 302
+        assert second.status_code == 302
 
 
 class TestReset:

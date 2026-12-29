@@ -129,7 +129,7 @@ dispatch point. For an order whose carrier keeps a shipment of its own
   order still ships (not `Order.ships_nothing`: a full refund leaves it
   PROCESSING with a voucher that is not to leave), and the carrier holds
   the parcel, `ShippingService.carrier_holds_the_parcel`:
-  a live ACS voucher or BOX NOW parcel. A canceled one no longer counts. Neither the shipment row checkout
+  a live ACS voucher or BOX NOW parcel. A canceled one does not count. Neither the shipment row checkout
   writes nor a tracking number staff type on the order is one). Every
   path that makes a shipment live records it through `Order.add_tracking_info`
   (an ACS voucher minted or adopted, a BOX NOW parcel created, taken over

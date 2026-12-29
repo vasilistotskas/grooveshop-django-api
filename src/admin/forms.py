@@ -18,6 +18,7 @@ from tenant.auth_backends import (
     PLATFORM_STAFF_BACKEND_PATH,
     PlatformStaffBackend,
 )
+from tenant.models import PlatformStaffToken
 from tenant.staff_login_limits import StaffLoginLocked, StaffLoginUnavailable
 
 
@@ -297,7 +298,11 @@ class PlatformPasswordChangeForm(AdminOwnPasswordChangeForm):
 
     def save(self, commit=True):
         with schema_context(get_public_schema_name()):
-            return super().save(commit)
+            user = super().save(commit)
+            if commit:
+                # The sessions end with the old password by themselves.
+                PlatformStaffToken.objects.filter(user=user).delete()
+        return user
 
 
 class CachePurgeForm(forms.Form):

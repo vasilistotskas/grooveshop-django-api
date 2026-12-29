@@ -8,8 +8,8 @@ never from the web::
     manage.py reset_staff_mfa owner@example.com
 
 It leaves the password and the open sessions as they are. For a phone that
-was stolen the person also changes their password, which ends every session
-of theirs.
+was stolen the person also changes their password, which ends their staff
+tokens and every other session.
 """
 
 from django.core.management.base import BaseCommand, CommandError

@@ -328,7 +328,8 @@ made by this form alone, so it stands for both factors.
   (run with cluster access, for a store's team as for the platform's) removes
   the authenticators and any lockout; the next login enrols a new one. The
   password and the open sessions stay: for a stolen phone the person also
-  changes their password, which ends their sessions.
+  changes their password, which ends their staff tokens and every other
+  session.
 - **The token endpoint asks the same factor.** `POST /api/v1/platform/auth/login`
   takes `email`, `password` and a `code` (authenticator or recovery code),
   checked by `staff_mfa.verify_second_factor`, the helper the admin form's `code` step

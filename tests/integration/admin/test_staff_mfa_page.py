@@ -480,7 +480,7 @@ class TestTheProof:
             response = _prove(client, totp_code(person.secret))
 
             assert "Too many wrong codes" in str(_form(response).errors)
-            assert not _signs_in(person, totp_code(person.secret, 1))
+            assert not _signs_in(person, totp_code(person.secret))
 
     def test_a_copy_of_the_cookie_does_not_see_the_secret(self, person):
         client, thief = person.browser(), Client()
@@ -536,7 +536,8 @@ class TestTheProof:
         client, other = person.browser(), person.browser()
         for browser, moved in ((client, 0), (other, 1)):
             with totp_step_moved(moved):
-                _prove(browser, totp_code(person.secret, moved), "codes")
+                proved = _prove(browser, totp_code(person.secret), "codes")
+            assert _form(proved).step is Step.NEW_CODES
         first = _form(_post(client, "new_codes")).recovery_codes
 
         response = _post(other, "new_codes")

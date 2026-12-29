@@ -19,7 +19,7 @@ from django.utils.translation import gettext as _
 from order.accounting import open_cancel
 from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation import blockers as credit_blockers
-from order.accounting.movement import movement_receipts_on
+from order.accounting.movement import loading_address, movement_receipts_on
 from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.closed_unpaid import had_closed_unpaid
@@ -52,7 +52,12 @@ RECEIPT_ISSUING_STATUSES = frozenset(
 PRE_SHIPMENT_STATUSES = frozenset({OrderStatus.PENDING, OrderStatus.PROCESSING})
 
 
-def receipt_issuable(order: Order) -> bool:
+def receipt_issuable(
+    order: Order,
+    *,
+    shipments_loaded: bool = False,
+    dispatch_point_set: bool | None = None,
+) -> bool:
     """True when the platform issues this order's retail receipt now: a
     receipt order (an invoice order never gets one) whose goods have
     shipped, or whose parcel waits for its carrier: a courier or locker
@@ -74,8 +79,10 @@ def receipt_issuable(order: Order) -> bool:
         order.status in PRE_SHIPMENT_STATUSES
         and not order.awaits_online_payment
         and not order.ships_nothing
-        and movement_receipts_on(order)
-        and ShippingService.carrier_holds_the_parcel(order)
+        and movement_receipts_on(order, dispatch_point_set=dispatch_point_set)
+        and ShippingService.carrier_holds_the_parcel(
+            order, loaded=shipments_loaded
+        )
     )
 
 
@@ -90,8 +97,8 @@ def sales_without_receipt() -> QuerySet[Order]:
     Every order here is one for which "Issue receipt" issues it: the button
     asks the same (:func:`replacement_refusal`, :func:`receipt_refusal`).
 
-    From the moment the parcel left (:data:`RECEIPT_ISSUING_STATUSES`), when
-    the receipt is due, and also once the parcel came back: the sale is undone
+    Before pickup while the voucher is live, from shipment on, and also
+    once the parcel came back: the sale is undone
     by giving the money back, and until all of it is back the receipt is owed
     for the rest.
 
@@ -118,16 +125,24 @@ def sales_without_receipt() -> QuerySet[Order]:
         Q(sale_restored_at__isnull=False) | Exists(set_aside)
     ) & ~Exists(receipts.in_force())
     orders = list(
-        Order.objects.filter(
+        Order.objects.with_shipments()
+        .filter(
             none_yet | Q(pk__in=replaceable.values("order")),
             ~for_nothing_q(),
             ~Q(pk__in=Order.objects.receipt_deferred().values("pk")),
-            status__in=RECEIPT_ISSUING_STATUSES,
+            status__in=RECEIPT_ISSUING_STATUSES | PRE_SHIPMENT_STATUSES,
             document_type=OrderDocumentTypeEnum.RECEIPT,
-        ).prefetch_related("items")
+        )
+        .select_related("pay_way", "shipping_provider")
+        .prefetch_related("items")
     )
     if not orders or not mydata_config.load_config().is_ready():
         return Order.objects.none()
+    dispatch_point_set = (
+        any(order.status in PRE_SHIPMENT_STATUSES for order in orders)
+        and loading_address() is not None
+    )
+
     returned = dict(
         _moved_back()
         .filter(order__in=orders)
@@ -144,6 +159,11 @@ def sales_without_receipt() -> QuerySet[Order]:
                 None,
                 refunded=returned.get(order.pk, Decimal(0)),
                 platform_issues=True,
+                issuable=receipt_issuable(
+                    order,
+                    shipments_loaded=True,
+                    dispatch_point_set=dispatch_point_set,
+                ),
             )
             is None
         ]
@@ -353,13 +373,15 @@ def _not_issuable_reason(order: Order) -> str:
     }
 
 
-def _refused_by_the_order(order: Order, existing: Invoice | None) -> str | None:
+def _refused_by_the_order(
+    order: Order, existing: Invoice | None, *, issuable: bool
+) -> str | None:
     """Why *order*, by its own row, gets no receipt: :func:`receipt_issuable`
     rejects it, or it had closed unpaid (``order.closed_unpaid``), so no sale
     took place. The cut-off is the one of :func:`refunded_before_receipt`: a
     receipt that existed when the order closed (*existing*) is still sent, and
     the close is credited on it."""
-    if not receipt_issuable(order):
+    if not issuable:
         return _not_issuable_reason(order)
     if had_closed_unpaid(order, by=existing.created_at if existing else None):
         return _(
@@ -389,10 +411,11 @@ def receipt_refusal(
 ) -> str | None:
     """Why the platform will not issue a receipt for *order* now, or
     ``None`` when it will."""
+    issuable = receipt_issuable(order)
     if (
         existing is not None
         and existing.mydata_status == MyDataStatus.CANCELED
-        and receipt_issuable(order)
+        and issuable
     ):
         return canceled_reason(order)
     registered = existing is not None and existing.mydata_mark
@@ -404,6 +427,7 @@ def receipt_refusal(
         else refunded_before_receipt(
             order, before=existing.created_at if existing else None
         ),
+        issuable=issuable,
         platform_issues=mydata_config.load_config().is_ready(),
     )
 
@@ -414,13 +438,16 @@ def _refusal(
     *,
     refunded: Decimal,
     platform_issues: bool,
+    issuable: bool,
 ) -> str | None:
     """The one rule for a receipt that is not registered yet, by what its
     caller read: what was paid back before it (*refunded*), and whether the
     platform issues the store's receipts (*platform_issues*). A press reads
     them for one order (:func:`receipt_refusal`), the list for all of them at
     once (:func:`sales_without_receipt`)."""
-    if (why := _refused_by_the_order(order, existing)) is not None:
+    if (
+        why := _refused_by_the_order(order, existing, issuable=issuable)
+    ) is not None:
         return why
     if _is_the_whole_sale(order, refunded):
         return _fully_refunded_reason(order)
@@ -447,7 +474,11 @@ def receipt_blockers(order: Order) -> str:
 
 def refuse_unless_issuable(order: Order, existing: Invoice | None) -> None:
     """Refuse an order that its own row lets have no receipt."""
-    if (why := _refused_by_the_order(order, existing)) is not None:
+    if (
+        why := _refused_by_the_order(
+            order, existing, issuable=receipt_issuable(order)
+        )
+    ) is not None:
         raise ReceiptNotIssuable(why)
 
 

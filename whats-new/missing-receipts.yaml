@@ -1,0 +1,11 @@
+kind: fixed
+area: sales
+audience: staff
+feature: null
+guide: /admin/sales/receipts
+el:
+  title: "Πωλήσεις χωρίς απόδειξη πριν από την παραλαβή"
+  body: "Μετά την ακύρωση της απόδειξης στο myDATA, αν το Voucher της ACS ή το δέμα της BOX NOW παραμένει ενεργό, η πώληση εμφανίζεται στη λίστα μόλις μπορείτε να εκδώσετε νέα απόδειξη με ένδειξη διακίνησης."
+en:
+  title: "Sales without a receipt before pickup"
+  body: "If you cancel a receipt in myDATA while the ACS voucher or BOX NOW parcel is still active, the sale appears on the list as soon as you can issue a new receipt that declares the movement."

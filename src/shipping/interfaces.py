@@ -356,9 +356,8 @@ class ShippingCarrierInterface(ABC):
     def holds_the_parcel(self, shipment: Any) -> bool:
         """Whether the carrier has accepted the parcel of *shipment*: its
         voucher or parcel exists at the carrier, not only the local row a
-        checkout writes before asking for one. What a receipt with
-        movement indication waits for (``order.accounting.receipt_rules.
-        receipt_issuable``)."""
+        checkout writes before asking for one. Includes canceled numbers.
+        For a live one ask :meth:`voucher` for its state."""
 
     def holds_the_parcel_q(self) -> Q | None:
         """Orders whose parcel this carrier has accepted

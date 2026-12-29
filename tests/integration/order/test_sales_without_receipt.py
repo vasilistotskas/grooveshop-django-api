@@ -19,7 +19,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from admin.dashboard.store import queries
-from order.accounting.receipt_rules import sales_without_receipt
+from order.accounting.receipt_rules import (
+    receipt_issuable,
+    sales_without_receipt,
+)
 from order.enum.document_type import OrderDocumentTypeEnum
 from order.enum.status import OrderStatus, PaymentStatus
 from order.lifecycle.service import OrderLifecycleService
@@ -30,6 +33,9 @@ from order.refunds.service import RefundService
 from order.tasks.mydata import cancel_mydata_credit
 from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import generate_order_invoice, issue_receipt_for_staff
+from shipping_acs.enum import AcsShipmentState
+from shipping_boxnow.enum.parcel_state import BoxNowParcelState
+from shipping_boxnow.factories import BoxNowShipmentFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.mydata import FakeAade, mydata_enabled
 from tests.utils.mydata_lifecycle import (
@@ -39,7 +45,7 @@ from tests.utils.mydata_lifecycle import (
     paid_receipt_order,
     registered_receipt_of,
 )
-from tests.utils.receipt_movement import acs_order, issue_receipt_of
+from tests.utils.receipt_movement import acs_order, issue_receipt_of, paid_order
 from tests.utils.stripe_refunds import FakeStripeRefunds
 from user.factories.account import UserAccountFactory
 
@@ -182,20 +188,68 @@ def test_one_whose_credit_is_canceled_since_comes_to_the_list(aade):
 
 
 @pytest.mark.usefixtures("dispatch_point")
-def test_before_the_pickup_it_is_not_owed_yet(
+def test_listed_before_and_after_the_pickup(
     aade, django_capture_on_commit_callbacks
 ):
-    """The button issues one already. The list has it once the parcel left."""
+    """L8 then L2."""
     order = acs_order()
     issue_receipt_of(order, django_capture_on_commit_callbacks)
     assert cancel_receipt_of(order) is True
     order.refresh_from_db()
     assert order.status == OrderStatus.PROCESSING
-    assert _listed() == []
+    assert _listed() == [order.pk]
 
     OrderLifecycleService.update_order_status(order, OrderStatus.SHIPPED)
 
     assert _listed() == [order.pk]
+
+
+def _before_pickup(carrier: str) -> Order:
+    if carrier == "acs":
+        order = acs_order()
+    else:
+        order = paid_order("boxnow")
+        BoxNowShipmentFactory(order=order, with_parcel=True)
+    Invoice.objects.create(
+        order=order,
+        invoice_number=f"INV-2026-{order.pk:06d}",
+        mydata_status=MyDataStatus.CANCELED,
+    )
+    return order
+
+
+@pytest.mark.usefixtures("dispatch_point")
+@pytest.mark.parametrize("carrier", ["acs", "boxnow"])
+def test_only_while_the_voucher_is_live(aade, carrier):
+    order = _before_pickup(carrier)
+    assert receipt_issuable(order)
+    assert _listed() == [order.pk]
+
+    if carrier == "acs":
+        shipment = order.acs_shipment
+        shipment.shipment_state = AcsShipmentState.CANCELED
+    else:
+        shipment = order.boxnow_shipment
+        shipment.parcel_state = BoxNowParcelState.CANCELED
+    shipment.save()
+
+    assert not receipt_issuable(order)
+    assert _listed() == []
+
+
+@pytest.mark.usefixtures("dispatch_point")
+def test_as_many_queries_for_one_waiting_parcel_as_for_a_hundred(aade):
+    def queries_for(orders):
+        with CaptureQueriesContext(connection) as asked:
+            assert sorted(_listed()) == [order.pk for order in orders]
+        return len(asked)
+
+    orders = [_before_pickup("acs")]
+    one = queries_for(orders)
+    orders.extend(
+        _before_pickup("boxnow" if i % 2 else "acs") for i in range(99)
+    )
+    assert queries_for(orders) == one
 
 
 def test_one_that_waits_for_its_refund_is_on_the_list_of_those(aade):

@@ -229,7 +229,7 @@ class AcsCarrier(ShippingCarrierInterface):
         staff adopt it, request again or close the check
         (``AcsVoucherRepairs``)."""
         canceled = shipment.shipment_state == AcsShipmentState.CANCELED
-        if shipment.voucher_no and not canceled:
+        if self.holds_the_parcel(shipment) and not canceled:
             return Voucher(VoucherState.ISSUED, shipment.voucher_no)
         metadata = shipment.metadata or {}
         claim = metadata.get("mint_started_at")

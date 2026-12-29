@@ -124,7 +124,7 @@ none", [turnover-report.md](../turnover-report.md)).
 | L5 | refunded in full, closed unpaid, canceled, or refunded by its status | no | no sale is left to document (I4 to I6) |
 | L6 | a credit or a return receipt of the canceled one is in force | no, until that one is canceled | the button refuses and names it (I7). Since #1507 a receipt cannot be canceled before them, so only one canceled earlier can be so |
 | L7 | waits for a refund that is not decided (I11) | no, once staff pressed | the press moves it to "Receipt waiting for a refund", and the receipt is issued by itself |
-| L8 | before the pickup (I12) | no, until the parcel leaves | nothing is due yet. The button issues one already, and the order's history says so |
+| L8 | before pickup (I12) | yes, while the voucher is live and the button can issue a receipt with movement | the order still ships, nothing is owed online and the store has a dispatch point. A canceled ACS voucher or BOX NOW parcel keeps its number but no longer qualifies |
 | L9 | was set aside for another, which is not issued (the task failed for good) | yes | the sale still has none, and a second press issues it |
 | L10 | of a store whose receipts the platform does not issue | no | the store issues them itself |
 

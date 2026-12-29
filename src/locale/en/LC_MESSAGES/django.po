@@ -11839,8 +11839,8 @@ msgid "Loyalty points on wholesale orders"
 msgstr "Loyalty points on wholesale orders"
 
 #, python-format
-msgid "Loyalty points taken back for this order: %(items)s. They are not given again automatically; if the refund is not repeated, grant them again by hand under Customers → Adjust loyalty points."
-msgstr "Loyalty points taken back for this order: %(items)s. They are not given again automatically; if the refund is not repeated, grant them again by hand under Customers → Adjust loyalty points."
+msgid "Loyalty points taken back for this order: %(items)s. They are not given again by themselves. If the customer keeps the goods and is not paid back, ask the platform team to add them, once you have checked that it was not done already."
+msgstr "Loyalty points taken back for this order: %(items)s. They are not given again by themselves. If the customer keeps the goods and is not paid back, ask the platform team to add them, once you have checked that it was not done already."
 
 msgid "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."
 msgstr "Loyalty points the shopper will redeem at order creation; the amount due subtracts the resulting discount. Pass the same value in the order-create body. Requires an authenticated request."

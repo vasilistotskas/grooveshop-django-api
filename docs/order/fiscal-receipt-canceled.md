@@ -138,7 +138,8 @@ L1 to L9 describe canceled receipts. L5 and L10 also apply before the first rece
 When generation fails and no retry follows, `generate_order_invoice` raises. Celery stores the failure
 ([task results](../celery-results.md)). The worker takes the order lock and sets
 `metadata["receipt_failed"]` only if no receipt is in force. A failure to write the
-mark also raises. A second copy failing cannot erase `receipt_deferred` or stop
+mark also raises. A worker killed at the hard time limit (`CELERY_TASK_TIME_LIMIT`)
+stores its failure but cannot mark the order. A second copy failing cannot erase `receipt_deferred` or stop
 `allocate_credit_sources` from asking again. Creating the receipt clears both marks
 under that lock in the same transaction, before rendering the PDF.
 

@@ -77,9 +77,9 @@ pay. Not one that also lost a card dispute: it refuses the referral. If that ref
 goes back in part after the reward was given changes nothing; all of it takes the reward
 back, for good: the referral stays decided, so buying again pays no second one.
 If that full refund later fails at Stripe, the failed-refund note and alert
-email list each person's referral points that were taken back so staff can
-grant them again by hand under Customers → Adjust loyalty points if the refund
-is not repeated.
+email list the points that were taken back from each person. The platform team
+adds them again by hand (the action is a superuser's), and only when the
+customer keeps the goods and is not paid back.
 
 ## What a transaction says
 

@@ -577,9 +577,20 @@ class TestThePointsItWithheld:
 class TestPointsTakenBackNote:
     """When an earlier full refund already took back loyalty points or
     referral rewards, the failed-refund note and operational email list
-    what was taken back from the ledger and where to grant them again by
-    hand (Customers → Adjust loyalty points). Nothing is added when nothing
-    was taken back."""
+    what was taken back, from the ledger, and when to ask the platform team
+    to add it again (store staff may not). Nothing is added when nothing was
+    taken back."""
+
+    WHAT_TO_DO = (
+        "They are not given again by themselves. If the customer keeps the "
+        "goods and is not paid back, ask the platform team to add them, once "
+        "you have checked that it was not done already."
+    )
+    WHAT_TO_DO_EL = (
+        "Δεν αποδίδονται ξανά μόνοι τους. Αν ο πελάτης κρατήσει τα προϊόντα "
+        "και δεν πάρει πίσω τα χρήματα, ζητήστε από την ομάδα της πλατφόρμας "
+        "να τους προσθέσει, αφού ελέγξετε ότι δεν έχει γίνει ήδη."
+    )
 
     @staticmethod
     def _customer_order(user, *, points: int = 100) -> Order:
@@ -630,15 +641,11 @@ class TestPointsTakenBackNote:
 
         expected_en = (
             "Loyalty points taken back for this order: 100 order points. "
-            "They are not given again automatically; if the refund is not "
-            "repeated, grant them again by hand under Customers → Adjust "
-            "loyalty points."
+            + self.WHAT_TO_DO
         )
         expected_el = (
             "Πόντοι Loyalty που ανακλήθηκαν για αυτή την παραγγελία: "
-            "100 πόντοι παραγγελίας. Δεν αποδίδονται ξανά αυτόματα· αν η "
-            "επιστροφή χρημάτων δεν επαναληφθεί, αποδώστε τους ξανά "
-            "χειροκίνητα από Πελάτες → Προσαρμογή πόντων Loyalty."
+            "100 πόντοι παραγγελίας. " + self.WHAT_TO_DO_EL
         )
         assert expected_en in self._failed_note(order)
         alert = alerts.call_args.args[1]
@@ -689,17 +696,13 @@ class TestPointsTakenBackNote:
         expected_en = (
             "Loyalty points taken back for this order: 100 order points, "
             "30 referral points from the customer, 50 referral points from "
-            "the referrer. They are not given again automatically; if the "
-            "refund is not repeated, grant them again by hand under "
-            "Customers → Adjust loyalty points."
+            "the referrer. " + self.WHAT_TO_DO
         )
         expected_el = (
             "Πόντοι Loyalty που ανακλήθηκαν για αυτή την παραγγελία: "
             "100 πόντοι παραγγελίας, 30 πόντοι σύστασης από τον πελάτη, "
-            "50 πόντοι σύστασης από τον πελάτη που έκανε τη σύσταση. Δεν "
-            "αποδίδονται ξανά αυτόματα· αν η επιστροφή χρημάτων δεν "
-            "επαναληφθεί, αποδώστε τους ξανά χειροκίνητα από Πελάτες → "
-            "Προσαρμογή πόντων Loyalty."
+            "50 πόντοι σύστασης από τον πελάτη που έκανε τη σύσταση. "
+            + self.WHAT_TO_DO_EL
         )
         assert expected_en in self._failed_note(order)
         alert = alerts.call_args.args[1]
@@ -730,9 +733,7 @@ class TestPointsTakenBackNote:
 
         expected_en = (
             "Loyalty points taken back for this order: 50 referral points "
-            "from the referrer. They are not given again automatically; if "
-            "the refund is not repeated, grant them again by hand under "
-            "Customers → Adjust loyalty points."
+            "from the referrer. " + self.WHAT_TO_DO
         )
         note = self._failed_note(order)
         assert expected_en in note
@@ -755,7 +756,6 @@ class TestPointsTakenBackNote:
         _deliver(_event(refund.id, 3000))
 
         assert "Loyalty points taken back" not in self._failed_note(order)
-        assert "Adjust loyalty points" not in self._failed_note(order)
         alert = alerts.call_args.args[1]
         assert (
             "Loyalty points taken back"

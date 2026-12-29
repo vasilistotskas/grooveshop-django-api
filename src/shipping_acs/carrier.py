@@ -202,10 +202,6 @@ class AcsCarrier(ShippingCarrierInterface):
             )
         )
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """ACS minted (or staff adopted) the voucher."""
-        return bool(shipment.voucher_no)
-
     def holds_the_parcel_q(self) -> Q:
         return Q(
             Exists(
@@ -229,7 +225,7 @@ class AcsCarrier(ShippingCarrierInterface):
         staff adopt it, request again or close the check
         (``AcsVoucherRepairs``)."""
         canceled = shipment.shipment_state == AcsShipmentState.CANCELED
-        if self.holds_the_parcel(shipment) and not canceled:
+        if shipment.voucher_no and not canceled:
             return Voucher(VoucherState.ISSUED, shipment.voucher_no)
         metadata = shipment.metadata or {}
         claim = metadata.get("mint_started_at")

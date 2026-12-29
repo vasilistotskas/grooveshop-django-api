@@ -238,8 +238,8 @@ def handle_stripe_refund_failed(sender, **kwargs):
     the customer by other means, or refund again once the cause is cleared.
     When the earlier refund had already taken back earned loyalty points or
     referral rewards for the order, the note and email also list what was
-    taken back from the ledger so staff can grant them again by hand if the
-    refund is not repeated.
+    taken back, read from the ledger, and when the platform team adds it
+    again by hand.
     """
     logger.debug("Processing Stripe refund failure webhook")
 

@@ -96,9 +96,6 @@ class _FakeCarrier(ShippingCarrierInterface):
     def fetch_tracking_events(self, shipment) -> list[dict[str, Any]]:
         return []
 
-    def holds_the_parcel(self, shipment) -> bool:
-        return False
-
     def voucher(self, shipment):
         return None
 

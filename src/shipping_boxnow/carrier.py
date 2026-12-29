@@ -216,11 +216,6 @@ class BoxNowCarrier(ShippingCarrierInterface):
             )
         )
 
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """BOX NOW holds a parcel for the shipment (created, or taken over
-        after a P410)."""
-        return shipment.has_parcel
-
     def holds_the_parcel_q(self) -> Q:
         return Q(
             Exists(
@@ -247,7 +242,7 @@ class BoxNowCarrier(ShippingCarrierInterface):
         ``BoxNowUncertainCreation`` settles by itself or hands to staff."""
         metadata = shipment.metadata or {}
         canceled = shipment.parcel_state == BoxNowParcelState.CANCELED
-        if self.holds_the_parcel(shipment) and not canceled:
+        if shipment.has_parcel and not canceled:
             return Voucher(VoucherState.ISSUED, shipment.parcel_id or "")
         if metadata.get(
             BoxNowMintClaims.STAFF_CHECK_KEY

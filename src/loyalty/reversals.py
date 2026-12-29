@@ -102,6 +102,7 @@ def describe_taken_back_points(taken: ReversedOrderPoints) -> str:
         return ""
     return gettext(
         "Loyalty points taken back for this order: %(items)s. They are not "
-        "given again automatically; if the refund is not repeated, grant "
-        "them again by hand under Customers → Adjust loyalty points."
+        "given again by themselves. If the customer keeps the goods and is "
+        "not paid back, ask the platform team to add them, once you have "
+        "checked that it was not done already."
     ) % {"items": ", ".join(parts)}

@@ -3,6 +3,47 @@
 
 
 
+## v3.386.0 (2026-12-29)
+
+### Features
+
+* feat(admin): every staff sign-in asks a second factor (#1526)
+
+Every staff sign-in now asks a second factor. Until now only platform superusers were asked; a store's Owner, Admin and Staff signed in with a password alone.
+
+**What changes**
+
+- The rule "only superusers" (`staff_mfa.requires_mfa`) and its branches are gone, so there is no account and no setting that skips the step.
+- Admin sign-in (each store's host and the platform's): a code from an authenticator app or a recovery code; at the first sign-in, setting the app up and ten recovery codes, shown once. The form, its lockout and the enrolment are the ones superusers already used.
+- The page where staff connect an AI app, and `POST /api/v1/platform/auth/login`: the same code; an account without an authenticator is sent to the admin to set it up. The answers and their codes are unchanged.
+- `manage.py reset_staff_mfa` helps a store's team too.
+- Texts in Greek and English, `docs/api-staff-identity.md`, a What's New entry. The guide: the docs pull request of the same branch name.
+
+- The steps after the password got stricter, for the larger group that now meets them: the session gets a new key at the password step, a password changed meanwhile ends the sign-in, and the first of two set-ups of one account stands.
+
+**After the release is live** (once the last old pod is gone): sessions, staff tokens and AI app connections that store accounts made with a password alone are ended once.
+
+**Tests:** every role of a store is refused with a password alone, at the admin and at the token login, and gets in with both factors. The lockout tests now say "the password was accepted" by the step that follows it.
+
+Closes #1525
+
+What's new: whats-new/two-step-sign-in-for-the-team.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Team staff must now set up an authenticator app and use a six-digit code or recovery code to sign in to admin areas and obtain staff tokens.
+  * Password changes invalidate the staff member’s existing staff tokens.
+* **Documentation**
+  * Updated sign-in, password-reset, and authenticator-reset guidance, including recovery steps if a phone is lost.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`73bef60`](https://github.com/vasilistotskas/grooveshop-django-api/commit/73bef60e34af05b5f4e358844d230d89d8f7923e))
+
 ## v3.385.2 (2026-12-28)
 
 ### Bug fixes

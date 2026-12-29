@@ -24,6 +24,7 @@ from django.urls import reverse
 from admin import staff_mfa
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
+from core.db.encrypted_fields import encrypt_value
 from core.session_store import SessionStore
 from tenant.staff_login_limits import StaffLoginUnavailable
 from tests.utils.redis import stopped_cache
@@ -589,7 +590,7 @@ class TestThePendingSignIn:
         (kept,) = Authenticator.objects.filter(
             user_id=user.pk, type=Authenticator.Type.TOTP
         )
-        assert kept.wrap().instance.data["secret"] == first_secret
+        assert kept.data["secret"] == first_secret
 
     def test_an_account_switched_off_midway_stops_there(self):
         user = _superuser()
@@ -664,6 +665,27 @@ class TestTheLoginPage:
         assert 'id="recovery-codes"' in body
         # Both buttons read the codes list by its id.
         assert body.count('value="recovery-codes"') == 2
+
+
+class TestAnEncryptedRow:
+    def test_its_codes_sign_in_like_any_other(self):
+        """What the next release writes is read already."""
+        user = _user()
+        secret, codes = _enrol(user)
+        for row in Authenticator.objects.filter(user_id=user.pk):
+            for key in {"secret", "seed"} & row.data.keys():
+                row.data[key] = encrypt_value(row.data[key])
+            row.save()
+        by_code, by_recovery_code = Client(), Client()
+        _password(by_code, user)
+        _password(by_recovery_code, user)
+
+        with totp_step_moved(1):
+            first = _answer(by_code, "code", totp_code(secret))
+        second = _answer(by_recovery_code, "code", codes[0])
+
+        assert first.status_code == 302
+        assert second.status_code == 302
 
 
 class TestReset:

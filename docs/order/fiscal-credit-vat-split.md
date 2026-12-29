@@ -89,15 +89,16 @@ re-reads it under the order lock): a refund the provider made for an attempt
 staff declined meanwhile is booked as a refund nobody claimed, never reviving
 the attempt. `receipt_deferred` means "waiting for undecided sources" and
 nothing more: `allocate_credit_sources` clears it when it asks for the receipt
-again, so a receipt that then fails follows the normal failure path.
+again. A final failure before a receipt exists then puts the sale on the
+[missing receipts list](fiscal-receipt-canceled.md) (L11).
 
 **Whatever is undecided blocks the three things that depend on the books being
 complete.** (1) The **receipt**: `_persist_invoice_row` raises
 `ReceiptDeferred` (a `ReceiptNotIssuable`) while an undecided source remains,
 because the receipt could not net it and, once the row exists, nothing would
 ever credit it; `generate_order_invoice` flags the order
-(`metadata["receipt_deferred"]`) and the periodic task issues the receipt once
-nothing is undecided, then clears the flag. The receipt is netted by the
+(`metadata["receipt_deferred"]`) and once nothing is undecided the periodic
+task clears the flag and asks for the receipt. The receipt is netted by the
 allocations that moved before it, and `refunded_before_receipt` (the
 fully-refunded guard) adds up the same rows, so a duplicate payment given back
 is not a return of the sale. (2) The **settlement credit** of a closed order

@@ -4,8 +4,8 @@ audience: staff
 feature: null
 guide: /admin/sales/receipts
 el:
-  title: "Πωλήσεις χωρίς απόδειξη πριν από την παραλαβή"
-  body: "Μετά την ακύρωση της απόδειξης στο myDATA, αν το Voucher της ACS ή το δέμα της BOX NOW παραμένει ενεργό, η πώληση εμφανίζεται στη λίστα μόλις μπορείτε να εκδώσετε νέα απόδειξη με ένδειξη διακίνησης."
+  title: "Πότε εμφανίζεται μια πώληση χωρίς απόδειξη"
+  body: "Μετά την ακύρωση στο myDATA, η λίστα δείχνει την πώληση όσο μπορείτε ακόμη να εκδώσετε απόδειξη με ένδειξη διακίνησης, πριν από την παραλαβή από την ACS ή την BOX NOW. Δείχνει επίσης πωλήσεις για τις οποίες απέτυχε και η τελευταία προσπάθεια έκδοσης της πρώτης απόδειξης."
 en:
-  title: "Sales without a receipt before pickup"
-  body: "If you cancel a receipt in myDATA while the ACS voucher or BOX NOW parcel is still active, the sale appears on the list as soon as you can issue a new receipt that declares the movement."
+  title: "When a sale appears on the list of missing receipts"
+  body: "If you cancel a receipt in myDATA, the list shows the sale while you can still issue a receipt that declares the movement, before ACS or BOX NOW picks up the parcel. It also shows sales where the last attempt to issue the first receipt failed."

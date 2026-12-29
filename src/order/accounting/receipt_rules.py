@@ -24,6 +24,7 @@ from order.accounting.mydata import config as mydata_config
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.closed_unpaid import had_closed_unpaid
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.receipt import ReceiptFlag
 from order.enum.status import OrderStatus
 from order.managers.order import for_nothing_q
 from order.models import CreditAllocation
@@ -86,28 +87,57 @@ def receipt_issuable(
     )
 
 
+def mark_missing_receipt(order_id: int, flag: ReceiptFlag) -> None:
+    """Another copy may have issued the receipt while this one failed.
+    A failure before it could check the refunds cannot end a deferral."""
+    with transaction.atomic():
+        order = Order.objects.select_for_update().filter(pk=order_id).first()
+        if (
+            order is None
+            or order.metadata.get(flag)
+            or order.invoice is not None
+        ):
+            return
+        order.metadata[flag] = True
+        order.save(update_fields=["metadata"])
+
+
+def clear_receipt_flags(locked: Order, *flags: ReceiptFlag) -> None:
+    """Clear the given marks under the order's lock, all on issue."""
+    if any(flag in locked.metadata for flag in flags):
+        for flag in flags:
+            locked.metadata.pop(flag, None)
+        locked.save(update_fields=["metadata"])
+
+
+def clear_receipt_deferral(order_id: int) -> None:
+    """A sweep or refusal ends only the wait for a refund."""
+    with transaction.atomic():
+        order = (
+            Order.objects.receipt_deferred()
+            .select_for_update()
+            .filter(pk=order_id)
+            .first()
+        )
+        if order is not None:
+            clear_receipt_flags(order, ReceiptFlag.DEFERRED)
+
+
 def sales_without_receipt() -> QuerySet[Order]:
-    """The sales that stand and have no receipt in force, though the platform
-    issues the store's: the receipt was canceled in myDATA and no other was
-    issued, or the sale was put back (``order.lifecycle.kept_goods``) in a
-    store that issues by hand. Nothing issues one by itself, so staff find them
-    by this. One whose receipt was set aside for another stays here until the
-    other exists: the task that issues it can fail for good.
+    """Sales that stand without a receipt the platform can issue now.
+    Staff canceled one, set one aside for another, put the sale back
+    (``order.lifecycle.kept_goods``), or the task that issues it failed
+    for good. A receipt nobody asked for stays off this list. The turnover
+    report names those of each month (``order.reporting.month_edges``).
 
-    Every order here is one for which "Issue receipt" issues it: the button
-    asks the same (:func:`replacement_refusal`, :func:`receipt_refusal`).
+    The same rules as "Issue receipt" (:func:`replacement_refusal`,
+    :func:`receipt_refusal`), before pickup with a live voucher and from
+    shipment on. Even after a return the sale stands for what the store
+    keeps until all the money goes back.
 
-    Before pickup while the voucher is live, from shipment on, and also
-    once the parcel came back: the sale is undone
-    by giving the money back, and until all of it is back the receipt is owed
-    for the rest.
-
-    Not here: an order whose canceled receipt still has a credit or a return
-    receipt in force, which is canceled first; one that waits for a refund to
-    be settled, which has a list of its own (``receipt_deferred``); and one
-    whose receipt was created and is not registered, which is followed by its
-    own rules. Nor a sale that never had a receipt: the turnover report names
-    those of each month (``order.reporting.month_edges``).
+    A credit or return receipt in force must be canceled first. A receipt
+    waiting for a refund has its own list (``receipt_deferred``), and a
+    receipt created but not registered follows its own rules.
 
     The store's settings are read only when there is such an order, and the
     queries are as many for one as for a hundred: the dashboard asks on every
@@ -122,7 +152,9 @@ def sales_without_receipt() -> QuerySet[Order]:
     receipts = Invoice.objects.filter(order=OuterRef("pk"))
     set_aside = receipts.filter(superseded_at__isnull=False)
     none_yet = (
-        Q(sale_restored_at__isnull=False) | Exists(set_aside)
+        Q(sale_restored_at__isnull=False)
+        | Exists(set_aside)
+        | Q(metadata__contains={ReceiptFlag.FAILED: True})
     ) & ~Exists(receipts.in_force())
     orders = list(
         Order.objects.with_shipments()
@@ -363,9 +395,9 @@ def _is_the_whole_sale(order: Order, refunded: Decimal) -> bool:
 
 def _not_issuable_reason(order: Order) -> str:
     return _(
-        "A retail receipt is issued for a receipt order once it "
-        "has shipped. Order #%(order_id)s is %(doc)s, status "
-        "%(status)s."
+        "A retail receipt is issued for a receipt order from shipment "
+        "on, or before pickup with movement indication. "
+        "Order #%(order_id)s is %(doc)s, status %(status)s."
     ) % {
         "order_id": order.id,
         "doc": order.get_document_type_display(),

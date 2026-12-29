@@ -27,6 +27,7 @@ from djmoney.models.fields import MoneyField
 from core.managers import OptimizedManager, OptimizedQuerySet
 from order.checkout.attribution import NEWSLETTER_MEDIUM, NEWSLETTER_SOURCE
 from order.enum.payment_transaction import PaymentTransactionKind
+from order.enum.receipt import ReceiptFlag
 from order.enum.status import (
     ORDER_STATUSES_SHIPPING_NOTHING,
     PAYMENT_STATUSES_KEEPING_NOTHING,
@@ -234,11 +235,11 @@ class OrderQuerySet(OptimizedQuerySet):
         return self.filter(~for_nothing_q(), overcharged_at__isnull=False)
 
     def receipt_deferred(self) -> Self:
-        """Shipped orders whose receipt waits for a refund claim to resolve
+        """Orders whose receipt waits for a refund claim to resolve
         (``order.accounting.receipt_rules.ReceiptDeferred`` marks them): the
         store dashboard's alert and the admin's "Receipt waiting for a
         refund" filter."""
-        return self.filter(metadata__receipt_deferred=True)
+        return self.filter(metadata__contains={ReceiptFlag.DEFERRED: True})
 
     def awaiting_chargeback_decision(self) -> Self:
         """Orders with a lost dispute whose goods staff have not yet said

@@ -501,8 +501,9 @@ class TestAnotherReceipt:
         canceled = _now(canceled)
 
         assert _issue(canceled) == (
-            "A retail receipt is issued for a receipt order once it has "
-            f"shipped. Order #{canceled.pk} is Receipt, status "
+            "A retail receipt is issued for a receipt order from shipment "
+            "on, or before pickup with movement indication. "
+            f"Order #{canceled.pk} is Receipt, status "
             f"{canceled.get_status_display()}."
         )
         assert _receipts(canceled) == [(Decimal("100.00"), True, CANCELED)]

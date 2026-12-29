@@ -56,9 +56,10 @@ class OrderFiscalActionsMixin(OrderAdminHelpers):
             title=_("Issue the receipt"),
             description=_(
                 "Generates the order's retail receipt, registers it with AADE and "
-                "emails it to the customer. Only for an order that has shipped and "
-                "has no receipt yet, or whose receipt was canceled in myDATA: the "
-                "new one is dated today, without what was paid back."
+                "emails it to the customer. Issue a missing receipt at shipment "
+                "or before pickup if it declares the movement. If you canceled "
+                "the previous receipt in myDATA, the new one is dated today "
+                "and leaves out what was paid back."
             ),
         ),
     )

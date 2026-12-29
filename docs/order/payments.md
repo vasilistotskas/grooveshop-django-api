@@ -435,9 +435,7 @@ and the merchant must pay the customer another way: docs.stripe.com/refunds).
   again (COMPLETED when every refund was reversed, PARTIALLY_REFUNDED when some
   stand).
 - Staff are told twice: a NOTE on the order and the `refund_failed` operational
-  email ([§5.4](shipping.md)). Where the refund had taken loyalty points or
-  referral rewards back, both say how many and where to give them again by hand
-  (`loyalty.reversals`).
+  email ([§5.4](shipping.md)).
 - **What is NOT taken back, on purpose.** The refund fired `order_refunded`
   when it was accepted, and its consequences stand: the gift-card credit and
   the points released stay (the customer is still owed the money, and taking

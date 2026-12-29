@@ -109,6 +109,29 @@ class TestSecondFactor:
         assert again.status_code == 401
         assert again.data["code"] == "mfa_wrong_code"
 
+    def test_an_app_replaced_while_the_token_is_asked_for_mints_none(
+        self, monkeypatch
+    ):
+        """The change ended the tokens there were; one minted right after
+        it, on a code of the old app, would outlive it."""
+        user = _superuser()
+        _, codes = _enrol(user)
+        verified = staff_mfa.verify_second_factor
+
+        def verified_just_before_a_change(user, code):
+            verified(user, code)
+            type(user).objects.filter(pk=user.pk).update(security_stamp="new")
+
+        monkeypatch.setattr(
+            staff_mfa, "verify_second_factor", verified_just_before_a_change
+        )
+
+        response = _login(email=user.email, password=PASSWORD, code=codes[0])
+
+        assert response.status_code == 401
+        assert response.data["code"] == "invalid_credentials"
+        assert _tokens(user) == 0
+
     def test_a_wrong_code_is_refused_and_counted(self):
         user = _superuser()
         _enrol(user)

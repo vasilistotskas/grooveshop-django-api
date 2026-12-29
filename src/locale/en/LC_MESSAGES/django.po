@@ -2774,6 +2774,13 @@ msgstr "An article can have only one place for the inside-the-article section. R
 msgid "An attached coupon order creation refuses this cart for (``invalid_coupon``). Its discount is not in this quote; remove the code before ordering. Null when there is none."
 msgstr "An attached coupon order creation refuses this cart for (``invalid_coupon``). Its discount is not in this quote; remove the code before ordering. Null when there is none."
 
+msgid "An authenticator app was connected to your account"
+msgstr "An authenticator app was connected to your account"
+
+#, python-format
+msgid "An authenticator app was connected to your staff account on %(when)s, in the %(store)s admin. Signing in now asks for a code from it."
+msgstr "An authenticator app was connected to your staff account on %(when)s, in the %(store)s admin. Signing in now asks for a code from it."
+
 msgid "An authenticator or recovery code is required."
 msgstr "An authenticator or recovery code is required."
 
@@ -2869,6 +2876,13 @@ msgstr "Anonymises the user's orders (kept for tax/accounting) and hard-deletes 
 
 msgid "Anonymous"
 msgstr "Anonymous"
+
+msgid "Another authenticator app was connected to your account"
+msgstr "Another authenticator app was connected to your account"
+
+#, python-format
+msgid "Another authenticator app was connected to your staff account on %(when)s, in the %(store)s admin. The app you had and its recovery codes no longer work, and the account was signed out everywhere else."
+msgstr "Another authenticator app was connected to your staff account on %(when)s, in the %(store)s admin. The app you had and its recovery codes no longer work, and the account was signed out everywhere else."
 
 msgid "Another campaign is being sent. Wait until it ends, or pause it."
 msgstr "Another campaign is being sent. Wait until it ends, or pause it."
@@ -3288,6 +3302,9 @@ msgstr "Authenticator app activated"
 
 msgid "Authenticator app activated."
 msgstr "Authenticator app activated."
+
+msgid "Authenticator app connected"
+msgstr "Authenticator app connected"
 
 msgid "Authenticator app deactivated"
 msgstr "Authenticator app deactivated"
@@ -4648,6 +4665,9 @@ msgstr "Change in quantity (positive for increment, negative for decrement)"
 msgid "Change my password"
 msgstr "Change my password"
 
+msgid "Change password"
+msgstr "Change password"
+
 msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
 msgstr "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
 
@@ -4692,6 +4712,9 @@ msgstr "Changes a promotion that is switched off. Only what is given changes; a 
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
+
+msgid "Changes when a staff member's authenticator app does, which ends the sessions opened before."
+msgstr "Changes when a staff member's authenticator app does, which ends the sessions opened before."
 
 msgid "Channel"
 msgstr "Channel"
@@ -4966,6 +4989,9 @@ msgstr "Choose the unit of the quantity."
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Choose up to %(most)d products."
+
+msgid "Choose what to change."
+msgstr "Choose what to change."
 
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Choose your new photos and files again: the browser does not keep them."
@@ -5314,6 +5340,9 @@ msgstr "Confirmed at"
 
 msgid "Confirmed by hand"
 msgstr "Confirmed by hand"
+
+msgid "Connect another app"
+msgstr "Connect another app"
 
 msgid "Connection or timeout"
 msgstr "Connection or timeout"
@@ -6509,6 +6538,9 @@ msgstr "Don't want to receive these emails?"
 
 msgid "Don't want to receive these reminders?"
 msgstr "Don't want to receive these reminders?"
+
+msgid "Done. Keep the recovery codes somewhere safe."
+msgstr "Done. Keep the recovery codes somewhere safe."
 
 msgid "Dormant"
 msgstr "Dormant"
@@ -8772,6 +8804,9 @@ msgstr "For 7 days you can undo the import from this page: what nobody changed s
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 
+msgid "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here."
+msgstr "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here."
+
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -10294,11 +10329,23 @@ msgstr "If the term lapses, your store keeps running for a grace period of %(gra
 msgid "If this was not you, ignore this email: your password stays as it is. Resetting a password does not change your authenticator app."
 msgstr "If this was not you, ignore this email: your password stays as it is. Resetting a password does not change your authenticator app."
 
+msgid "If this was not you, someone else may be able to sign in to your account. Choose a new password at once, then write to the platform team to check the account and its authenticator app."
+msgstr "If this was not you, someone else may be able to sign in to your account. Choose a new password at once, then write to the platform team to check the account and its authenticator app."
+
+msgid "If this was you, there is nothing else to do."
+msgstr "If this was you, there is nothing else to do."
+
 msgid "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 msgstr "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 
 msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
 msgstr "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
+
+msgid "If you asked for this, there is nothing else to do."
+msgstr "If you asked for this, there is nothing else to do."
+
+msgid "If you did not ask for this, choose a new password at once, then write to the platform team."
+msgstr "If you did not ask for this, choose a new password at once, then write to the platform team."
 
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "If you did not request this cancellation or have any questions, please contact our customer service immediately."
@@ -11906,6 +11953,9 @@ msgstr "Mailpit"
 msgid "Main Image"
 msgstr "Main Image"
 
+msgid "Make new codes"
+msgstr "Make new codes"
+
 msgid "Make the list the cart's products, or change nothing. A product the cart holds that is not in the list is removed, one in both keeps its line (its id and the price it was added at) and gets the list's quantity, and an empty list empties the cart. Answers the cart, as ``GET /cart`` does. When any line is refused, no line is written and the 400 names every refused line: ``fields.items`` holds, under the line's place in the list (from ``0``), its ``product`` or its ``quantity`` with the code an add or a change of quantity has: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``, ``quantity_not_positive``, ``quantity_too_large``; and ``duplicate_product`` for a product that is in the list already. A list longer than a cart may be is refused with ``cart_line_limit`` (``limit`` says how many). It counts as one change of the cart. For guest users, include X-Cart-Id header to maintain cart session."
 msgstr "Make the list the cart's products, or change nothing. A product the cart holds that is not in the list is removed, one in both keeps its line (its id and the price it was added at) and gets the list's quantity, and an empty list empties the cart. Answers the cart, as ``GET /cart`` does. When any line is refused, no line is written and the 400 names every refused line: ``fields.items`` holds, under the line's place in the list (from ``0``), its ``product`` or its ``quantity`` with the code an add or a change of quantity has: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``, ``quantity_not_positive``, ``quantity_too_large``; and ``duplicate_product`` for a product that is in the list already. A list longer than a cart may be is refused with ``cart_line_limit`` (``limit`` says how many). It counts as one change of the cart. For guest users, include X-Cart-Id header to maintain cart session."
 
@@ -12735,6 +12785,13 @@ msgstr "New recovery codes generated"
 
 msgid "New recovery codes were generated"
 msgstr "New recovery codes were generated"
+
+msgid "New recovery codes were made for your account"
+msgstr "New recovery codes were made for your account"
+
+#, python-format
+msgid "New recovery codes were made for your staff account on %(when)s, in the %(store)s admin. The ones you had no longer work."
+msgstr "New recovery codes were made for your staff account on %(when)s, in the %(store)s admin. The ones you had no longer work."
 
 msgid "New store"
 msgstr "New store"
@@ -16680,6 +16737,9 @@ msgstr "Records the cash on the order's payment ledger, marks the order paid and
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
 msgstr "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
 
+msgid "Recovery codes left"
+msgstr "Recovery codes left"
+
 msgid "Reddit URL"
 msgstr "Reddit URL"
 
@@ -17165,6 +17225,9 @@ msgstr "Replacement for"
 
 msgid "Replaces the chain, weights, weight learning, limits and price band of every surface with the defaults for this store's vertical. Your edits are lost."
 msgstr "Replaces the chain, weights, weight learning, limits and price band of every surface with the defaults for this store's vertical. Your edits are lost."
+
+msgid "Replaces the codes you have, used and unused. It asks for a code from the app; if you no longer have the app, connect another one instead, which gives you new recovery codes too."
+msgstr "Replaces the codes you have, used and unused. It asks for a code from the app; if you no longer have the app, connect another one instead, which gives you new recovery codes too."
 
 msgid "Replaces this surface's chain, weights, weight learning, limits and price band with the defaults for this store's vertical. Your edits are lost."
 msgstr "Replaces this surface's chain, weights, weight learning, limits and price band with the defaults for this store's vertical. Your edits are lost."
@@ -18063,6 +18126,9 @@ msgstr "Security key added"
 
 msgid "Security key removed"
 msgstr "Security key removed"
+
+msgid "Security stamp"
+msgstr "Security stamp"
 
 msgid "See it in the admin"
 msgstr "See it in the admin"
@@ -20007,6 +20073,9 @@ msgstr "Tells a store's owner that the plan term has ended and when the store wi
 msgid "Tells a store's owner that the store was suspended for an unpaid plan and how to bring it back."
 msgstr "Tells a store's owner that the store was suspended for an unpaid plan and how to bring it back."
 
+msgid "Tells a store's staff member that an authenticator app was connected to their account or removed, or that new recovery codes were made, and what to do if it was not them."
+msgstr "Tells a store's staff member that an authenticator app was connected to their account or removed, or that new recovery codes were made, and what to do if it was not them."
+
 msgid "Tells the platform's operators that a store reached the expired or the suspended billing stage."
 msgstr "Tells the platform's operators that a store reached the expired or the suspended billing stage."
 
@@ -20529,6 +20598,9 @@ msgstr "The answers by the id of their field's block; a choice is the id of its 
 
 msgid "The attribute that is the brand"
 msgstr "The attribute that is the brand"
+
+msgid "The authenticator app of your account was removed"
+msgstr "The authenticator app of your account was removed"
 
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "The bank's id for the transfer. One transfer cannot pay two orders."
@@ -22046,6 +22118,13 @@ msgstr "The platform may issue retail receipts only for a business exempt from t
 msgid "The platform rewrote its own version of this document; the new text is below. A language whose text is yours was not changed automatically. Still without the new text: %(languages)s. There, replace your text with it, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "The platform rewrote its own version of this document; the new text is below. A language whose text is yours was not changed automatically. Still without the new text: %(languages)s. There, replace your text with it, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 
+#, python-format
+msgid "The platform team removed the authenticator app of your staff account on %(when)s, and the account was signed out everywhere. Your next sign-in sets up a new app."
+msgstr "The platform team removed the authenticator app of your staff account on %(when)s, and the account was signed out everywhere. Your next sign-in sets up a new app."
+
+msgid "The platform team:"
+msgstr "The platform team:"
+
 msgid "The platform's"
 msgstr "The platform's"
 
@@ -22322,6 +22401,9 @@ msgstr "The recipient's mail server refuses the address."
 
 msgid "The recipient's mail server took them."
 msgstr "The recipient's mail server took them."
+
+msgid "The recovery codes you have stop working as soon as the new ones are made."
+msgstr "The recovery codes you have stop working as soon as the new ones are made."
 
 msgid "The referrer deleted their account"
 msgstr "The referrer deleted their account"
@@ -23614,6 +23696,9 @@ msgstr "This text no longer exists in the storefront."
 msgid "This text would be saved as empty."
 msgstr "This text would be saved as empty."
 
+msgid "This took too long, or your sign-in changed meanwhile. Nothing was changed here: start again."
+msgstr "This took too long, or your sign-in changed meanwhile. Nothing was changed here: start again."
+
 msgid "This topic is not available for subscription."
 msgstr "This topic is not available for subscription."
 
@@ -24091,6 +24176,17 @@ msgstr "Two-Factor Authentication"
 
 msgid "Two-step verification"
 msgstr "Two-step verification"
+
+msgid "Two-step verification changed"
+msgstr "Two-step verification changed"
+
+#, python-format
+msgid "Two-step verification changed for %(store)s"
+msgstr "Two-step verification changed for %(store)s"
+
+#, python-brace-format
+msgid "Two-step verification changed for {store_name}"
+msgstr "Two-step verification changed for {store_name}"
 
 msgid "Type"
 msgstr "Type"
@@ -26430,6 +26526,9 @@ msgstr "You get this email once, because you asked on your review to be told whe
 msgid "You have already reviewed this product."
 msgstr "You have already reviewed this product."
 
+msgid "You have few recovery codes left. Make new ones, so that you can still sign in if you lose your phone."
+msgstr "You have few recovery codes left. Make new ones, so that you can still sign in if you lose your phone."
+
 #, python-format
 msgid "You have had %(counter)s email about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
 msgid_plural "You have had %(counter)s emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
@@ -26569,6 +26668,9 @@ msgstr "Your Order Has Shipped"
 
 msgid "Your Receipt"
 msgstr "Your Receipt"
+
+msgid "Your account has no authenticator app yet. Log out and log in again: the sign-in sets one up with you."
+msgstr "Your account has no authenticator app yet. Log out and log in again: the sign-in sets one up with you."
 
 msgid "Your account has no email address to send it to."
 msgstr "Your account has no email address to send it to."

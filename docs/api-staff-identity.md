@@ -300,14 +300,15 @@ made by this form alone, so it stands for both factors.
 - **A step-by-step sign-in held in the session.** The password is posted
   once; the form then stores a pending sign-in in the session
   (`staff_mfa.PENDING_SESSION_KEY`: user id, step, the hash of the proven
-  password, when the step began), under a new session key as a login does,
+  password, the ids of the account's authenticator rows then, when the step
+  began), under a new session key as a login does,
   and shows the next step, never re-posting the password. Steps: `password` -> `code` (enrolled), or `password` -> `enrol` -> `recovery`
   (not enrolled yet). A step change is not an error: only a wrong
   password or code, a lockout or an expired sign-in is. The pending
   sign-in ends on success, on "use another account", when it expires
   (`STAFF_MFA_PENDING_SIGN_IN_SECONDS`, default ten minutes, restarted by
-  each step), when the account's password changes, and whenever another
-  password is submitted, so it cannot be replayed or inherited by a different
+  each step), when the account's password or its authenticator rows change
+  (`Pending.stands_for`), and whenever another password is submitted, so it cannot be replayed or inherited by a different
   user.
 - **First login enrols.** An account with no authenticator is shown a
   secret (QR code and text) and asks for a code from the app. A correct
@@ -326,10 +327,10 @@ made by this form alone, so it stands for both factors.
   and a cache that cannot count stops the sign-in instead of lifting the lock.
 - **Lost authenticator, no recovery codes:** `manage.py reset_staff_mfa <email>`
   (run with cluster access, for a store's team as for the platform's) removes
-  the authenticators and any lockout; the next login enrols a new one. The
-  password and the open sessions stay: for a stolen phone the person also
-  changes their password, which ends their staff tokens and every other
-  session.
+  the authenticators and any lockout; the next login enrols a new one. It ends
+  the account's sessions and staff tokens (see "What ends with an app") and
+  mails the person. The password stays, and until that login the password
+  alone opens the enrolment, so the person signs in soon.
 - **The token endpoint asks the same factor.** `POST /api/v1/platform/auth/login`
   takes `email`, `password` and a `code` (authenticator or recovery code),
   checked by `staff_mfa.verify_second_factor`, the helper the admin form's `code` step
@@ -339,6 +340,93 @@ made by this form alone, so it stands for both factors.
   answers: `401 mfa_code_required` (none sent), `401 mfa_wrong_code`,
   `429 mfa_locked`. A token already issued keeps working. WebAuthn/passkeys
   are not offered for the admin login.
+
+### A person changes their own (`src/admin/staff_mfa_page.py`)
+
+"Two-step verification" in the account menu of both admin sites
+(`StaffMfaMixin`; the menu is `admin.navigation.account_links`) shows when the
+app was connected and how many recovery codes are left (a warning at
+`staff_mfa.FEW_RECOVERY_CODES` or fewer), and starts two changes. Both hold
+what was proven in the session (`staff_mfa.CHANGE_SESSION_KEY`), with the
+helpers, the time limit, the failure count and the templates
+(`src/core/templates/admin/staff_mfa/`) of the sign-in.
+
+- **Another app** asks for a code of the app or a recovery code
+  (`verify_second_factor`), then shows the enrolment step. The old app and its
+  recovery codes are deleted in the transaction that stores the new ones,
+  after the new app's first code was right. Leaving before that changes
+  nothing, except that a recovery code used as the proof is spent.
+- **New recovery codes** ask for a code of the app (`verify_app_code`), never
+  a recovery code: a recovery code is what a person has when the app is gone,
+  and one that bought ten more would never run out. Whoever has no app left
+  connects another one, which brings new codes. The codes are made by a second
+  step, after the proof.
+- **What the proof is bound to:** the session (which gets a new key, so a copy
+  of the old cookie sees neither the secret nor the codes), the account, its
+  session hash (password and stamp) and the ids of its authenticator rows. The
+  change replaces rows, so it spends every proof there is, this one included.
+- **Two at once.** Each POST locks the account's row, then its session's row
+  (`SessionStore.hold_row`), and the change saves the session in its own
+  transaction. A second submit of the same page therefore finds the change
+  made and shows the same codes; a second browser's is refused and has to
+  prove itself again. Every answer to a change is a redirect, and a GET never
+  changes the account.
+- **The codes shown are the ones that work.** They stay on the page until the
+  person confirms them, for the time limit at most, and are no longer shown
+  once other codes replaced them.
+- **Whose rows.** All of it reads and writes `public`. The page opens for a
+  session of `PlatformStaffBackend` only, so a shopper with the same id, and
+  their authenticator, are out of its reach
+  (`tests_mt/test_staff_mfa_page_on_a_store_host.py`).
+
+### What ends with an app
+
+When an app is connected, replaced or removed, the account's **other sessions
+and all its staff tokens end** (`staff_mfa._end_sign_ins`); the session in use
+stays. New recovery codes end nothing: the app behind the sessions is the same.
+
+Why: a session stands for both factors, so one opened with an app that no
+longer counts stands for nothing. The owner of a stolen phone, which often has
+the admin open as well as the app, expects that connecting a new phone shuts
+the old one out; leaving its session open for up to two weeks would make the
+change look done when it is not. And whoever sits at a forgotten open session
+can read and change the store, but cannot connect an app or make codes, which
+ask for a code; the change is how the owner gets rid of them. The cost is one
+more sign-in on the person's other devices and, for an open page editor, one
+more "Edit storefront".
+
+How: `UserAccount.security_stamp` is a part of the hash Django checks every
+session against on every request (`UserAccount._get_session_auth_hash`). A new
+stamp ends the sessions of every host at once, though each store keeps its
+sessions in its own schema. It is empty for customers and for staff whose app
+has not changed since the column exists, and an empty stamp gives Django's own
+hash. `staff_mfa` is its only writer (`UserAccount.save` leaves it out, as an
+older copy of the row would revive ended sessions). A token is minted under
+the account's row lock (`staff_mfa.hold_account`), so one asked for with the
+old app cannot appear after the change.
+
+An AI app the person connected keeps its access, as after a password change:
+it was allowed through a sign-in of its own with both factors, and is ended
+from the AI app or by the store's `staff_ai_access` switch.
+
+### The person is told
+
+Every change mails the account's address: `platform.staff_mfa_changed`
+(`src/tenant/emails.py`, sent by `tenant.tasks.send_staff_mfa_changed_email`),
+for an app connected (the first one at the sign-in too), replaced, or removed
+by `reset_staff_mfa`, and for new recovery codes. It is in the language the
+password reset uses, says when and in which store's admin, and what to do if it
+was not them: the password reset page and the platform team. It names no code,
+no secret and no address of a connection. A removal at a terminal has no
+request, so the mail speaks for the first open store the person is staff of
+(`staff_mfa._own_store`), or for the platform when there is none or the person
+is a superuser. It is queued after the commit (`dispatch_on_commit`), so a mail
+that cannot be queued or sent undoes nothing.
+
+The change is also one log line of `admin.staff_mfa`, "Staff second factor
+changed", with the user id and the kind of change. The admin's own history
+(`django_admin_log`) is not used: it is a table of each store, where the
+account's id may be a shopper's.
 
 ## Sign-in attempts (admin login and token endpoint)
 

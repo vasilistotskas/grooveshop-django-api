@@ -23,10 +23,11 @@ from django.utils import translation
 from django.utils.translation import gettext
 
 from tenant.billing import _send_stage_email
-from tenant.enum import TenantPlan
+from tenant.enum import StaffMfaChange, TenantPlan
 from tenant.tasks import (
     monitor_system_health,
     scheduled_database_backup,
+    send_staff_mfa_changed_email,
     send_staff_password_reset_email,
 )
 from tests.utils.golden import assert_golden, snapshot
@@ -165,6 +166,50 @@ class TestStaffPasswordReset:
 
         assert result == {"sent": 1}
         assert_sent("platform_staff_password_reset", language)
+
+
+class TestStaffMfaChanged:
+    @pytest.fixture(autouse=True)
+    def _store(self, store):
+        previous = bind_store_tenant(store)
+        yield
+        unbind_store_tenant(previous)
+
+    @pytest.mark.parametrize("change", list(StaffMfaChange))
+    def test_each_change_in_the_stores_language(
+        self, change, language, settings
+    ):
+        user = UserAccountFactory(
+            email="staff@store.test", is_staff=True, num_addresses=0
+        )
+
+        with patch(
+            "django.urls.reverse", return_value="/admin/password_reset/"
+        ):
+            result = send_staff_mfa_changed_email.run(
+                user_id=user.pk,
+                change=change.value,
+                changed_at="2026-12-30T21:05:00+00:00",
+                host="admin.store.test",
+                secure=True,
+                urlconf=settings.ROOT_URLCONF,
+            )
+
+        assert result == {"sent": 1}
+        assert_sent(f"platform_staff_mfa_{change.value}", language)
+
+    def test_an_account_deleted_meanwhile_is_not_mailed(self, settings):
+        result = send_staff_mfa_changed_email.run(
+            user_id=0,
+            change="replaced",
+            changed_at="2026-12-30T21:05:00+00:00",
+            host="admin.store.test",
+            secure=True,
+            urlconf=settings.ROOT_URLCONF,
+        )
+
+        assert result == {"sent": 0}
+        assert mail.outbox == []
 
 
 class TestOperatorAlerts:

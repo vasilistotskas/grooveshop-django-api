@@ -549,7 +549,11 @@ Model: `AgentOrderEvent` (`src/agent/models.py`), the order events Django
 owes the agent gateway: a row per event of an order an agent placed,
 delivered by `src/agent/outbox.py` and retried by a per-store sweep
 (`src/agent/tasks.py`); read `docs/agent-order-events.md`. Also the
-OAuth-scoped `/api/v1/agent/*` surface that the agent gateway calls: the shopper tools (`src/agent/views.py`, behind the
+OAuth-scoped `/api/v1/agent/*` surface that the agent gateway calls: the
+internal-token-gated gateway routes (`src/agent/views.py`,
+`/api/v1/agent/internal/order/<uuid>` and
+`/api/v1/agent/internal/brand-guide`), the shopper tools
+(`src/agent/views.py`, behind the
 gateway's `/mcp`, with the store's own issuer and customers) and the
 read-only store-admin tools (`src/agent/staff_views.py`, `/agent/staff/*`
 behind `/mcp/admin`), and the reads and writes a staff member's AI app

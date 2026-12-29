@@ -3850,6 +3850,9 @@ msgstr "Brand assets shown on the storefront's checkout shipping picker and the 
 msgid "Brand guide"
 msgstr "Brand guide"
 
+msgid "Brand guide in the chat assistant"
+msgstr "Brand guide in the chat assistant"
+
 msgid "Brand guide payload must be an object."
 msgstr "Brand guide payload must be an object."
 
@@ -11339,6 +11342,9 @@ msgstr "Lets customers buy gift cards and pay with them. Off, they can do neithe
 
 msgid "Lets customers sign up and sign in. Off, everybody orders as a guest, signed-in customers are signed out, and favourites, reviews, blog comments, loyalty and wholesale are off too; no customer data is deleted."
 msgstr "Lets customers sign up and sign in. Off, everybody orders as a guest, signed-in customers are signed out, and favourites, reviews, blog comments, loyalty and wholesale are off too; no customer data is deleted."
+
+msgid "Lets the store's chat assistant follow your brand guide: form of address, words never translated, and for each language your store serves, about, tone and examples. What to avoid is not used; shoppers may see the rest in answers."
+msgstr "Lets the store's chat assistant follow your brand guide: form of address, words never translated, and for each language your store serves, about, tone and examples. What to avoid is not used; shoppers may see the rest in answers."
 
 msgid "Lets visitors put products in a cart and order. Off, the products can still be seen but nobody can order; the orders you already have stay as they are."
 msgstr "Lets visitors put products in a cart and order. Off, the products can still be seen but nobody can order; the orders you already have stay as they are."

@@ -517,3 +517,37 @@ def serialize_history_snapshot(
         "updated_at": entry.history_date,
         "updated_by": staff_summary(resolved),
     }
+
+
+def serialize_chat_guide(
+    guide: BrandGuide | None, *, enabled: bool
+) -> dict[str, Any]:
+    """The shoppers' chat payload for the agent gateway.
+
+    Returns ``{"enabled": False}`` with nothing of the guide while the store
+    setting is off or no guide is saved. Otherwise returns ``revision``,
+    ``form_of_address``, ``never_translate`` and, for each language the store
+    serves that has an entry, ``about``, ``tone`` and ``examples`` — never
+    ``avoid``, never unserved languages, never staff metadata.
+    """
+    if not enabled or guide is None:
+        return {"enabled": False}
+    tenant = bound_tenant()
+    assert tenant is not None
+    languages: dict[str, dict[str, Any]] = {}
+    for lang in tenant.served_locales:
+        entry = guide.languages.get(lang)
+        if not isinstance(entry, Mapping):
+            continue
+        languages[lang] = {
+            "about": entry.get("about", ""),
+            "tone": entry.get("tone", ""),
+            "examples": list(entry.get("examples", ())),
+        }
+    return {
+        "enabled": True,
+        "revision": guide.revision,
+        "form_of_address": guide.form_of_address,
+        "never_translate": list(guide.never_translate),
+        "languages": languages,
+    }

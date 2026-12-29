@@ -26,6 +26,10 @@ from agent.oidc import (
     store_mcp_resource,
 )
 from agent.serializers import AgentFavouriteSerializer, AgentProfileSerializer
+from builder import brand_guide
+from builder.models import BrandGuide
+from builder.serializers import ChatBrandGuideSerializer
+from core import store_settings
 from core.api.serializers import ErrorResponseSerializer
 from loyalty.serializers.loyalty import LoyaltySummarySerializer
 from loyalty.services import LoyaltyService
@@ -153,6 +157,43 @@ class AgentInternalOrderView(APIView):
         except Order.DoesNotExist as e:
             raise NotFound from e
         return Response(OrderDetailSerializer(order).data)
+
+
+class AgentInternalBrandGuideView(APIView):
+    """The store's brand guide as the agent gateway reads it for shoppers' chat.
+
+    Gated by the gateway's shared secret (404 to anyone else), with the store
+    resolved from the request host. Answers ``{"enabled": false}`` while
+    ``CHAT_BRAND_GUIDE_ENABLED`` is off or no guide is saved; otherwise
+    returns ``revision``, ``formOfAddress``, ``neverTranslate`` and, for each
+    language the store serves, ``about``, ``tone`` and ``examples`` — never
+    ``avoid``, never unserved languages, never staff metadata.
+    """
+
+    authentication_classes = [InternalTokenAuthentication]
+    permission_classes = [IsInternalCaller]
+    throttle_classes = []
+
+    @extend_schema(
+        operation_id="getAgentInternalBrandGuide",
+        responses={
+            200: ChatBrandGuideSerializer,
+            404: ErrorResponseSerializer,
+        },
+        summary="Read the store's brand guide for shoppers' chat (agent gateway only)",
+        description=(
+            "The store's brand guide for the shoppers' chat assistant. "
+            "Requires the gateway's shared secret in `X-Internal-Token`; any "
+            'other caller gets 404. Returns `{"enabled": false}` while '
+            "`CHAT_BRAND_GUIDE_ENABLED` is off or no guide is saved."
+        ),
+        tags=["Agent"],
+    )
+    def get(self, request: Request) -> Response:
+        enabled = bool(store_settings.store_setting("CHAT_BRAND_GUIDE_ENABLED"))
+        guide = BrandGuide.objects.first() if enabled else None
+        payload = brand_guide.serialize_chat_guide(guide, enabled=enabled)
+        return Response(ChatBrandGuideSerializer(payload).data)
 
 
 class AgentAPIView(APIView):

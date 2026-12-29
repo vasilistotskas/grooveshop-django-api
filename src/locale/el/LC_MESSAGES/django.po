@@ -3856,6 +3856,9 @@ msgstr "Στοιχεία επωνυμίας που εμφανίζονται στ
 msgid "Brand guide"
 msgstr "Οδηγός επωνυμίας"
 
+msgid "Brand guide in the chat assistant"
+msgstr "Οδηγός επωνυμίας στον βοηθό συνομιλίας"
+
 msgid "Brand guide payload must be an object."
 msgstr "Τα δεδομένα του οδηγού επωνυμίας πρέπει να είναι αντικείμενο."
 
@@ -11350,6 +11353,9 @@ msgstr "Οι πελάτες αγοράζουν δωροκάρτες και πλ�
 
 msgid "Lets customers sign up and sign in. Off, everybody orders as a guest, signed-in customers are signed out, and favourites, reviews, blog comments, loyalty and wholesale are off too; no customer data is deleted."
 msgstr "Οι πελάτες κάνουν εγγραφή και σύνδεση. Όταν είναι ανενεργό, όλοι παραγγέλνουν ως επισκέπτες, όσοι ήταν συνδεδεμένοι αποσυνδέονται, και κλείνουν μαζί τα αγαπημένα, οι κριτικές, τα σχόλια του blog, το Loyalty και η χονδρική· δεν διαγράφεται κανένα στοιχείο πελάτη."
+
+msgid "Lets the store's chat assistant follow your brand guide: form of address, words never translated, and for each language your store serves, about, tone and examples. What to avoid is not used; shoppers may see the rest in answers."
+msgstr "Επιτρέπει στον βοηθό συνομιλίας του καταστήματος να ακολουθεί τον οδηγό επωνυμίας σας: τον τρόπο προσφώνησης, τους όρους που δεν μεταφράζονται και, για κάθε γλώσσα που εξυπηρετεί το κατάστημα, την περιγραφή, τον τόνο και τα παραδείγματα. Όσα πρέπει να αποφεύγονται δεν χρησιμοποιούνται· οι πελάτες ενδέχεται να δουν τα υπόλοιπα στις απαντήσεις."
 
 msgid "Lets visitors put products in a cart and order. Off, the products can still be seen but nobody can order; the orders you already have stay as they are."
 msgstr "Οι επισκέπτες βάζουν προϊόντα στο καλάθι και παραγγέλνουν. Όταν είναι ανενεργό, τα προϊόντα φαίνονται αλλά κανείς δεν μπορεί να παραγγείλει· οι παραγγελίες που ήδη έχετε μένουν όπως είναι."

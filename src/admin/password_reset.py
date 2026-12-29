@@ -49,7 +49,7 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
@@ -145,7 +145,7 @@ class StaffSetPasswordForm(SetPasswordForm):
             # against the old password no longer count. First, so a cache
             # that cannot be written fails the reset before anything changes.
             staff_login_limits.clear_account(self.user.email)
-        with schema_context(get_public_schema_name()):
+        with schema_context(get_public_schema_name()), transaction.atomic():
             user = super().save(commit)
             if commit:
                 PlatformStaffToken.objects.filter(user=user).delete()

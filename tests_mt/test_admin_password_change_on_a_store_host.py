@@ -15,6 +15,8 @@ single schema holding every table, so it cannot see this.
 from __future__ import annotations
 
 import pytest
+from django.db import DatabaseError
+from django.db.models import QuerySet
 from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -98,6 +100,30 @@ def test_the_new_password_lands_on_the_public_row_and_keeps_the_session(
     # The session was re-hashed in the store's session table, where it
     # lives, so changing the password did not sign the operator out.
     assert client_.get(reverse("admin:index")).status_code == 200
+
+
+@pytest.mark.django_db
+def test_tokens_that_cannot_be_ended_keep_the_old_password(
+    client_, operator, monkeypatch
+):
+    def fail(self):
+        raise DatabaseError
+
+    monkeypatch.setattr(QuerySet, "delete", fail)
+
+    with pytest.raises(DatabaseError):
+        client_.post(
+            reverse("admin:password_change"),
+            {
+                "old_password": "old-passw0rd!",
+                "new_password1": NEW_PASSWORD,
+                "new_password2": NEW_PASSWORD,
+            },
+        )
+
+    with schema_context(get_public_schema_name()):
+        operator.refresh_from_db()
+    assert operator.check_password("old-passw0rd!")
 
 
 @pytest.mark.django_db

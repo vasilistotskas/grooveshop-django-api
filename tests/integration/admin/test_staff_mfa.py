@@ -698,6 +698,30 @@ class TestReset:
 
 
 class TestCacheDown:
+    def test_a_set_up_that_cannot_clear_the_count_is_taken_back(
+        self, monkeypatch
+    ):
+        """Otherwise the authenticator would stand and its recovery codes
+        never be shown."""
+        user = _user()
+        client = Client()
+        secret = _password(client, user).context["form"].enrolment.secret
+
+        def unavailable(user):
+            raise StaffLoginUnavailable
+
+        with monkeypatch.context() as patched:
+            patched.setattr(staff_mfa, "clear_failures", unavailable)
+            refused = _answer(client, "enrol", totp_code(secret))
+
+        assert "temporarily unavailable" in str(refused.context["form"].errors)
+        assert not Authenticator.objects.filter(user_id=user.pk).exists()
+
+        with totp_step_moved(1):
+            again = _answer(client, "enrol", totp_code(secret))
+
+        assert len(again.context["form"].recovery_codes) == 10
+
     def test_a_totp_code_whose_replay_cannot_be_recorded_is_refused(
         self, monkeypatch
     ):

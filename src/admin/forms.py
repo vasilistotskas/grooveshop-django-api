@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name, schema_context
 from unfold.forms import AdminOwnPasswordChangeForm, AuthenticationForm
@@ -236,7 +237,6 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             codes = staff_mfa.complete_enrolment(self.request, user, code)
             if codes is None:
                 raise staff_mfa.SecondFactorWrong
-            staff_mfa.clear_failures(user)
         except StaffLoginUnavailable:
             raise self._unavailable() from None
         except staff_mfa.AlreadyEnrolled:
@@ -297,7 +297,7 @@ class PlatformPasswordChangeForm(AdminOwnPasswordChangeForm):
             return super().clean_old_password()
 
     def save(self, commit=True):
-        with schema_context(get_public_schema_name()):
+        with schema_context(get_public_schema_name()), transaction.atomic():
             user = super().save(commit)
             if commit:
                 # The sessions end with the old password by themselves.

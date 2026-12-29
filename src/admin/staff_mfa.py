@@ -226,6 +226,9 @@ def complete_enrolment(request, user, code: str) -> list[str] | None:
         TOTP.activate(user, secret).validate_code(code.strip().replace(" ", ""))
         recovery = RecoveryCodes.activate(user)
         codes = recovery.generate_codes()
+        # Here, so that a cache that fails takes the activation back too:
+        # after it, the codes of a set-up authenticator were never shown.
+        clear_failures(user)
     request.session.pop(ENROLMENT_SESSION_KEY, None)
     return codes
 

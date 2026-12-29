@@ -26741,8 +26741,8 @@ msgstr "Ο κωδικός επαναφοράς του κωδικού πρόσβ�
 msgid "Your password was changed"
 msgstr "Ο κωδικός πρόσβασής σας άλλαξε"
 
-msgid "Your password was changed. Log in with the new password; if your account uses an authenticator app, you will be asked for a code as usual."
-msgstr "Ο κωδικός πρόσβασής σας άλλαξε. Συνδεθείτε με τον νέο κωδικό· αν ο λογαριασμός σας χρησιμοποιεί εφαρμογή ελέγχου ταυτότητας, θα σας ζητηθεί κωδικός όπως πάντα."
+msgid "Your password was changed. Log in with the new password; the sign-in then continues with your authenticator app."
+msgstr "Ο κωδικός πρόσβασής σας άλλαξε. Συνδεθείτε με τον νέο κωδικό· η σύνδεση συνεχίζεται μετά με την εφαρμογή ταυτοποίησης."
 
 msgid "Your password was reset"
 msgstr "Έγινε επαναφορά του κωδικού πρόσβασής σας"

@@ -80,6 +80,8 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         self.signed_in = False
         self._pending_user = None
         self.pending = staff_mfa.get_pending(request)
+        if self.pending and self._user_in_progress() is None:
+            self._abandon()
         self.step = self.pending.step if self.pending else Step.PASSWORD
         self.submitted_step = Step.PASSWORD
         if self.is_bound:
@@ -155,11 +157,12 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
     def _user_in_progress(self):
         """The user the sign-in in progress is for, read again from the
         public schema each time a step is shown or answered, so a
-        deactivated account stops where it is."""
+        deactivated account, or one whose password changed, stops where it
+        is."""
         if self._pending_user is None and self.pending:
-            self._pending_user = PlatformStaffBackend().get_user(
-                self.pending.user_id
-            )
+            user = PlatformStaffBackend().get_user(self.pending.user_id)
+            if user is not None and self.pending.proven_by(user):
+                self._pending_user = user
         return self._pending_user
 
     def is_valid(self) -> bool:
@@ -174,11 +177,7 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             return self.cleaned_data
         user = self._user_in_progress()
         if user is None:
-            self._abandon()
-            raise forms.ValidationError(
-                _("Your sign-in has expired. Log in again."),
-                code="mfa_expired",
-            )
+            raise self._expired()
         if self.submitted_step is not self.step:
             # A page from an earlier step (another tab): show where the
             # sign-in really is, without answering anything.
@@ -239,6 +238,8 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             staff_mfa.clear_failures(user)
         except StaffLoginUnavailable:
             raise self._unavailable() from None
+        except staff_mfa.AlreadyEnrolled:
+            raise self._expired() from None
         except staff_mfa.SecondFactorLocked:
             raise forms.ValidationError(
                 _("Too many wrong codes. Try again in a few minutes."),
@@ -254,6 +255,12 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             self.request, self.pending, Step.RECOVERY, codes
         )
         self.step = Step.RECOVERY
+
+    def _expired(self) -> forms.ValidationError:
+        self._abandon()
+        return forms.ValidationError(
+            _("Your sign-in has expired. Log in again."), code="mfa_expired"
+        )
 
     @staticmethod
     def _unavailable() -> forms.ValidationError:

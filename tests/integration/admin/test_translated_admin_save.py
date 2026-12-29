@@ -30,7 +30,7 @@ from tag.models.tag import Tag
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
 from tests.utils.admin_forms import browser_posts
-from tests.utils.staff import store_tenant
+from tests.utils.staff import sign_in_to_admin, store_tenant
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -56,16 +56,7 @@ def staff_client(bind_tenant_and_schema):
     )
     bind_tenant_and_schema(tenant)
     client = Client()
-    response = client.post(
-        "/admin/login/",
-        {
-            "step": "password",
-            "username": owner.email,
-            "password": "pw12345",
-            "next": "/admin/",
-        },
-        SERVER_NAME=HOST,
-    )
+    response = sign_in_to_admin(client, owner, "pw12345", SERVER_NAME=HOST)
     assert response.status_code == 302, response.content[:500]
     return client
 

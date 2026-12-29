@@ -32,6 +32,7 @@ from tenant.models import (
     UserTenantMembership,
 )
 from tenant.permissions import REFUSED_MESSAGE
+from tests.utils.staff import sign_in_to_admin
 from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
@@ -265,15 +266,7 @@ def test_store_staff_sign_in_to_the_admin_without_accounts(mt_tenant, accounts):
     client = TenantClient(mt_tenant)
 
     page = client.get("/admin/login/")
-    login = client.post(
-        "/admin/login/",
-        {
-            "step": "password",
-            "username": staff.email,
-            "password": PASSWORD,
-            "next": "/admin/",
-        },
-    )
+    login = sign_in_to_admin(client, staff, PASSWORD)
 
     assert page.status_code == 200
     assert login.status_code == 302, login.content

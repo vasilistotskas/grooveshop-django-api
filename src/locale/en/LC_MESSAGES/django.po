@@ -26736,8 +26736,8 @@ msgstr "Your password reset code is listed below. Please enter it in your open b
 msgid "Your password was changed"
 msgstr "Your password was changed"
 
-msgid "Your password was changed. Log in with the new password; if your account uses an authenticator app, you will be asked for a code as usual."
-msgstr "Your password was changed. Log in with the new password; if your account uses an authenticator app, you will be asked for a code as usual."
+msgid "Your password was changed. Log in with the new password; the sign-in then continues with your authenticator app."
+msgstr "Your password was changed. Log in with the new password; the sign-in then continues with your authenticator app."
 
 msgid "Your password was reset"
 msgstr "Your password was reset"

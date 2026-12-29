@@ -13,6 +13,7 @@ from __future__ import annotations
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.db import connection
+from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.request import Request
 from rest_framework.views import APIView
 
@@ -88,8 +89,25 @@ def enrol_staff_mfa(user) -> list[str]:
     """Give a staff account an authenticator, as the first login does, and
     return its recovery codes: every staff sign-in asks for a code
     (``admin.staff_mfa``)."""
-    TOTP.activate(user, generate_totp_secret())
-    return RecoveryCodes.activate(user).generate_codes()
+    with schema_context(get_public_schema_name()):
+        TOTP.activate(user, generate_totp_secret())
+        return RecoveryCodes.activate(user).generate_codes()
+
+
+def sign_in_to_admin(client, user, password: str, **extra):
+    """Sign *user* in to the admin the way a browser does, with both factors
+    (the account gets its authenticator here); the last answer is returned."""
+    code = enrol_staff_mfa(user)[0]
+    client.post(
+        "/admin/login/",
+        {"step": "password", "username": user.email, "password": password},
+        **extra,
+    )
+    return client.post(
+        "/admin/login/",
+        {"step": "code", "otp_code": code, "next": "/admin/"},
+        **extra,
+    )
 
 
 def store_staff(

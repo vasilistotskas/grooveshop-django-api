@@ -13,6 +13,7 @@ from io import StringIO
 import pytest
 from allauth.mfa.models import Authenticator
 from allauth.mfa.totp.internal import auth as totp_auth
+from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.core.cache import cache
 from django.core.management import call_command
@@ -23,6 +24,7 @@ from django.urls import reverse
 from admin import staff_mfa
 from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
+from core.session_store import SessionStore
 from tenant.staff_login_limits import StaffLoginUnavailable
 from tests.utils.redis import stopped_cache
 from tests.utils.totp import (
@@ -535,6 +537,60 @@ class TestThePendingSignIn:
         assert not form.errors
         assert not _locked(user)
 
+    def test_the_password_step_gives_the_session_a_new_key(self):
+        """A session key planted in the browser beforehand does not lead to
+        the steps that follow the password."""
+        user = _user()
+        client = Client()
+        session = client.session
+        session["planted"] = True
+        session.save()
+        client.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+        other = Client()
+        other.cookies[settings.SESSION_COOKIE_NAME] = session.session_key
+
+        response = _password(client, user)
+
+        assert response.context["form"].step is Step.ENROL
+        assert client.session.session_key != session.session_key
+        assert _reload(other).context["form"].step is Step.PASSWORD
+        assert staff_mfa.PENDING_SESSION_KEY not in other.session
+
+    def test_a_password_changed_midway_ends_it(self):
+        user = _user()
+        client = Client()
+        secret = _password(client, user).context["form"].enrolment.secret
+        user.set_password("An0ther-passw0rd!")
+        user.save()
+
+        response = _answer(client, "enrol", totp_code(secret))
+
+        form = response.context["form"]
+        assert form.step is Step.PASSWORD
+        assert "Your sign-in has expired." in str(form.errors)
+        assert staff_mfa.PENDING_SESSION_KEY not in client.session
+        assert not Authenticator.objects.filter(user_id=user.pk).exists()
+        assert not _signed_in(client)
+
+    def test_the_first_of_two_enrolments_stands(self):
+        user = _user()
+        first, second = Client(), Client()
+        first_secret = _password(first, user).context["form"].enrolment.secret
+        second_secret = _password(second, user).context["form"].enrolment.secret
+        _answer(first, "enrol", totp_code(first_secret))
+
+        response = _answer(second, "enrol", totp_code(second_secret))
+
+        form = response.context["form"]
+        assert response.status_code == 200
+        assert form.step is Step.PASSWORD
+        assert "Your sign-in has expired." in str(form.errors)
+        assert not _signed_in(second)
+        (kept,) = Authenticator.objects.filter(
+            user_id=user.pk, type=Authenticator.Type.TOTP
+        )
+        assert kept.wrap().instance.data["secret"] == first_secret
+
     def test_an_account_switched_off_midway_stops_there(self):
         user = _superuser()
         client = Client()
@@ -549,10 +605,10 @@ class TestThePendingSignIn:
         )
         assert staff_mfa.PENDING_SESSION_KEY not in client.session
 
-    def test_a_form_in_a_plain_session_dict_works_too(self):
+    def test_the_form_works_without_a_view(self):
         user = _superuser()
         request = RequestFactory().post("/admin/login/")
-        request.session = {}
+        request.session = SessionStore()
 
         form = PlatformAdminAuthenticationForm(
             request,

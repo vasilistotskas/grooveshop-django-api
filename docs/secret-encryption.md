@@ -25,6 +25,12 @@ plaintext.
 The fields are excluded from `HistoricalTenant`, so no snapshot table holds
 them either.
 
+allauth keeps the secret of an authenticator app and the seed of its recovery
+codes in `mfa_authenticator.data`, for the staff in `public` and for each
+store's customers in the store's schema. `core.adapter.MFAAdapter.encrypt` and
+`decrypt` store them the same way. Rows written before that are still read as
+they are; the next release encrypts them and drops that reading.
+
 ## The key
 
 `FIELD_ENCRYPTION_KEYS` is a comma-separated list of Fernet keys, read in

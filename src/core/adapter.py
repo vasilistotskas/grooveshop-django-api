@@ -1,9 +1,14 @@
 from allauth.mfa.adapter import DefaultMFAAdapter
 from django.conf import settings
 
+from core.db.encrypted_fields import decrypt_value, encrypt_value
 from core.demo_account import is_demo_account
 from tenant.credentials import tenant_site_name, tenant_totp_issuer
 from tenant.membership import bound_tenant
+
+#: How every Fernet token begins (its version byte and the high bytes of its
+#: time, in base64); neither a base32 secret nor a hexadecimal seed can.
+FERNET_TOKEN_PREFIX = "gAAAAA"
 
 
 def _webauthn_rp_id() -> str:
@@ -74,3 +79,16 @@ class MFAAdapter(DefaultMFAAdapter):
 
     def get_totp_issuer(self) -> str:
         return tenant_totp_issuer()
+
+    def encrypt(self, text: str) -> str:
+        """The secret of an authenticator app and the seed of the recovery
+        codes, as they are stored (``docs/secret-encryption.md``)."""
+        return encrypt_value(text)
+
+    def decrypt(self, encrypted_text: str) -> str:
+        # The release before this one stored them as they are, and its last
+        # pods still do while this one rolls out. The next release encrypts
+        # what is left, and this condition goes with it.
+        if not encrypted_text.startswith(FERNET_TOKEN_PREFIX):
+            return encrypted_text
+        return decrypt_value(encrypted_text)

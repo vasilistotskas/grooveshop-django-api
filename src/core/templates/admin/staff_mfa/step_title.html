@@ -1,0 +1,1 @@
+{% load i18n %}{% if form.step == "enrol" %}{% translate "Set up your authenticator app" %}{% elif form.step == "recovery" %}{% translate "Save your recovery codes" %}{% else %}{% translate "Two-step verification" %}{% endif %}

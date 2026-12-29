@@ -1,0 +1,107 @@
+{% extends "admin/base_site.html" %}
+{% comment %}The person's own second factor (admin.staff_mfa_page): what they have, and the steps of a change, which are the sign-in's own (admin/staff_mfa/).{% endcomment %}
+{% load i18n static unfold %}
+
+{% block extrahead %}
+    {{ block.super }}
+    <script src="{% static 'admin/js/staff_login.js' %}" defer></script>
+{% endblock %}
+
+{% block breadcrumbs %}{% endblock %}
+
+{% block title %}{{ title }} | {{ site_title|default:_("Django site admin") }}{% endblock %}
+
+{% block content %}
+    <div class="flex flex-col gap-6 max-w-2xl">
+        <div role="alert" class="empty:hidden">{% include "unfold/helpers/messages/error.html" with errors=form.non_field_errors %}</div>
+
+        {% if form.step == "code" %}
+            {% if overview %}
+                {% component "unfold/components/card.html" with size="md" %}
+                    <dl class="gap-4 grid grid-cols-1 sm:grid-cols-2 text-sm">
+                        <div>
+                            <dt class="text-base-500 dark:text-base-400">{% translate "Authenticator app connected" %}</dt>
+                            <dd class="font-semibold text-font-important-light dark:text-font-important-dark">{{ overview.connected_at|date:"SHORT_DATETIME_FORMAT" }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-base-500 dark:text-base-400">{% translate "Recovery codes left" %}</dt>
+                            <dd id="recovery-codes-left" class="font-semibold text-font-important-light dark:text-font-important-dark">{{ overview.codes_left }}</dd>
+                        </div>
+                    </dl>
+                {% endcomponent %}
+
+                {% if overview.few_codes %}
+                    {% translate "You have few recovery codes left. Make new ones, so that you can still sign in if you lose your phone." as few_codes %}
+                    {% include "unfold/helpers/messages/warning.html" with message=few_codes %}
+                {% endif %}
+
+                {% translate "Connect another app" as connect_title %}
+                {% component "unfold/components/card.html" with title=connect_title size="md" %}
+                    <p class="mb-5 text-base-600 text-sm dark:text-base-300">
+                        {% translate "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here." %}
+                    </p>
+
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="step_posted" value="code">
+                        <input type="hidden" name="action" value="connect">
+                        {% include "admin/staff_mfa/code_field.html" with form=connect_form %}
+                        {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Connect another app" %}{% endcomponent %}
+                    </form>
+                {% endcomponent %}
+
+                {% translate "New recovery codes" as codes_title %}
+                {% component "unfold/components/card.html" with title=codes_title size="md" %}
+                    <p class="mb-5 text-base-600 text-sm dark:text-base-300">
+                        {% translate "Replaces the codes you have, used and unused. It asks for a code from the app; if you no longer have the app, connect another one instead, which gives you new recovery codes too." %}
+                    </p>
+
+                    <form method="post">
+                        {% csrf_token %}
+                        <input type="hidden" name="step_posted" value="code">
+                        <input type="hidden" name="action" value="codes">
+                        {% include "admin/staff_mfa/code_field.html" with form=codes_form %}
+                        {% component "unfold/components/button.html" with submit=1 variant="primary" %}{% translate "Continue" %}{% endcomponent %}
+                    </form>
+                {% endcomponent %}
+            {% else %}
+                {% translate "Your account has no authenticator app yet. Log out and log in again: the sign-in sets one up with you." as no_app %}
+                {% include "unfold/helpers/messages/info.html" with message=no_app %}
+            {% endif %}
+        {% else %}
+            {% component "unfold/components/card.html" with size="md" %}
+                <h2 class="font-semibold mb-5 text-font-important-light text-lg dark:text-font-important-dark">
+                    {% if form.step == "new_codes" %}{% translate "New recovery codes" %}{% else %}{% include "admin/staff_mfa/step_title.html" %}{% endif %}
+                </h2>
+
+                <form method="post">
+                    {% csrf_token %}
+                    <input type="hidden" name="step_posted" value="{{ form.step }}">
+
+                    {% if form.step == "enrol" %}
+                        {% include "admin/staff_mfa/enrol.html" %}
+                    {% elif form.step == "recovery" %}
+                        {% include "admin/staff_mfa/recovery_codes.html" %}
+                    {% else %}
+                        <p class="mb-5 text-base-600 text-sm dark:text-base-300">
+                            {% translate "The recovery codes you have stop working as soon as the new ones are made." %}
+                        </p>
+                    {% endif %}
+
+                    <div class="flex flex-wrap gap-3 mt-6">
+                        {% component "unfold/components/button.html" with submit=1 variant="primary" %}
+                            {% if form.step == "new_codes" %}{% translate "Make new codes" %}{% else %}{% include "admin/staff_mfa/submit_label.html" %}{% endif %}
+                        {% endcomponent %}
+
+                        {# After the change the old codes are gone: nothing is left to cancel. #}
+                        {% if form.step != "recovery" %}
+                            {% component "unfold/components/button.html" with submit=1 name="cancel" value="1" variant="ghost" extra_attrs="formnovalidate" %}{% translate "Cancel" %}{% endcomponent %}
+                        {% endif %}
+                    </div>
+
+                    {% include "admin/staff_mfa/copy_words.html" %}
+                </form>
+            {% endcomponent %}
+        {% endif %}
+    </div>
+{% endblock %}

@@ -1,12 +1,14 @@
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
+from datetime import datetime, timedelta
+from typing import Any
 
 from celery.result import AsyncResult
 from django import db as django_db
 from django import urls as django_urls
 from django.conf import settings
+from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.core.files.base import ContentFile
@@ -16,6 +18,7 @@ from django.db.models import Count, Max, Q, Sum
 from django.utils import timezone, translation
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
+from django_tenants import utils as tenant_utils
 
 from core import celery_app
 from core.cache import edge
@@ -37,7 +40,13 @@ from tenant import billing as tenant_billing
 from tenant import media_flush, offboarding
 from tenant.celery import TenantTask, describe_error, run_for_all_tenants
 from tenant.credentials import tenant_site_name
-from tenant.emails import BackupFailed, HealthAlert, StaffPasswordReset
+from tenant.emails import (
+    BackupFailed,
+    HealthAlert,
+    StaffMfaChanged,
+    StaffPasswordReset,
+)
+from tenant.enum import StaffMfaChange
 from tenant.membership import bound_tenant, resolve_current_tenant
 from tenant.models import (
     DeferredDispatch,
@@ -599,6 +608,31 @@ def fanout_refresh_stats_snapshots():
     return run_for_all_tenants("tenant.tasks.refresh_stats_snapshot")
 
 
+def _admin_language() -> str:
+    """The language of a mail to a member of the staff of the admin this runs
+    for: the store's own default locale, or the project's on the platform."""
+    tenant = bound_tenant()
+    return getattr(tenant, "default_locale", None) or settings.LANGUAGE_CODE
+
+
+def _admin_url(
+    name: str,
+    *,
+    language: str,
+    host: str,
+    secure: bool,
+    urlconf: str,
+    **reversing: Any,
+) -> str:
+    """The absolute address of an admin page, in *language*: the admin's URLs
+    carry a language prefix, and the page answers in that language."""
+    with translation.override(language):
+        path = django_urls.reverse(
+            f"admin:{name}", urlconf=urlconf, **reversing
+        )
+    return f"{'https' if secure else 'http'}://{host}{path}"
+
+
 @celery_app.task(
     base=MonitoredTask,
     bind=True,
@@ -628,37 +662,91 @@ def send_staff_password_reset_email(
     sends the mail (``platform.staff_password_reset``) and the link points
     at the host the request came in on.
     """
-    tenant = bound_tenant()
-    language = getattr(tenant, "default_locale", None) or settings.LANGUAGE_CODE
+    language = _admin_language()
     # The mail is built under ``public`` (the platform sends it), which
     # knows only the platform's name: the store is named from this schema.
     store_name = tenant_site_name()
     sent = 0
     for user in StaffPasswordResetForm().get_users(email):
-        # The link is built in the store's language: the admin's URLs carry
-        # a language prefix, and the page it opens answers in that language.
-        with translation.override(language):
-            path = django_urls.reverse(
-                "admin:admin_password_reset_confirm",
-                kwargs={
-                    "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
-                    "token": default_token_generator.make_token(user),
-                },
-                current_app=site_name,
-                urlconf=urlconf,
-            )
         send_email(
             "platform.staff_password_reset",
             StaffPasswordReset(
                 address=user.email,
                 language=language,
-                reset_url=f"{'https' if secure else 'http'}://{host}{path}",
+                reset_url=_admin_url(
+                    "admin_password_reset_confirm",
+                    language=language,
+                    host=host,
+                    secure=secure,
+                    urlconf=urlconf,
+                    current_app=site_name,
+                    kwargs={
+                        "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
+                        "token": default_token_generator.make_token(user),
+                    },
+                ),
                 valid_minutes=settings.PASSWORD_RESET_TIMEOUT // 60,
                 store_name=store_name,
             ),
         )
         sent += 1
     return {"sent": sent}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    autoretry_for=MAIL_TRANSIENT_ERRORS,
+    retry_backoff=True,
+    retry_backoff_max=600,
+    retry_jitter=True,
+    max_retries=5,
+)
+def send_staff_mfa_changed_email(
+    self,
+    *,
+    user_id: int,
+    change: str,
+    changed_at: str,
+    host: str,
+    secure: bool,
+    urlconf: str,
+) -> dict[str, int]:
+    """Tell a staff member that their second factor changed
+    (``admin.staff_mfa``, ``StaffMfaChange``).
+
+    Runs in the schema of the admin it was changed in, for its language and
+    name, like ``send_staff_password_reset_email``; the account is read in
+    ``public``. The mail goes to the address the account has now.
+    """
+    with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
+        address = (
+            get_user_model()
+            .objects.filter(pk=user_id)
+            .values_list("email", flat=True)
+            .first()
+        )
+    if address is None:
+        return {"sent": 0}
+    language = _admin_language()
+    send_email(
+        "platform.staff_mfa_changed",
+        StaffMfaChanged(
+            address=address,
+            language=language,
+            change=StaffMfaChange(change),
+            changed_at=datetime.fromisoformat(changed_at),
+            reset_url=_admin_url(
+                "admin_password_reset",
+                language=language,
+                host=host,
+                secure=secure,
+                urlconf=urlconf,
+            ),
+            store_name=tenant_site_name(),
+        ),
+    )
+    return {"sent": 1}
 
 
 #: The advisory lock one sweep of deferred dispatches holds while it runs.

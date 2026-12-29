@@ -1,0 +1,27 @@
+{# The set-up of an authenticator app: the QR code, the secret as text, and the first code. `form` is an admin.forms.SecondFactorForm at the `enrol` step. #}
+{% load i18n unfold %}
+<p class="mb-5 text-base-600 text-sm dark:text-base-300">
+    {% translate "Scan this code with an authenticator app, then enter the code the app shows." %}
+</p>
+
+<div class="flex flex-col gap-4 items-center mb-6">
+    <div class="[&>svg]:h-full [&>svg]:w-full bg-white border border-base-200 h-48 p-2 rounded-default w-48 dark:border-base-700" role="img" aria-label="{% translate 'QR code for the authenticator app' %}">
+        {{ form.enrolment_qr|safe }}
+    </div>
+
+    <div class="w-full">
+        <p class="mb-1 text-base-500 text-xs dark:text-base-400">
+            {% translate "Cannot scan it? Type this secret into the app instead:" %}
+        </p>
+
+        <div class="flex gap-2 items-center">
+            <code id="mfa-secret" class="bg-base-100 break-all flex-1 font-mono px-3 py-2 rounded-default select-all text-sm dark:bg-base-800">{{ form.enrolment.secret }}</code>
+
+            {% component "unfold/components/button.html" with type="button" value="mfa-secret" icon="content_copy" variant="default" class="js-staff-copy shrink-0" %}
+                <span class="js-staff-label">{% translate "Copy" %}</span>
+            {% endcomponent %}
+        </div>
+    </div>
+</div>
+
+{% include "admin/staff_mfa/code_field.html" %}

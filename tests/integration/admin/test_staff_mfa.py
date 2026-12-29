@@ -667,6 +667,11 @@ class TestTheLoginPage:
 
 
 class TestReset:
+    @pytest.fixture(autouse=True)
+    def _platform_admin(self, settings):
+        """The email links to it; this lane has no host for it."""
+        settings.PUBLIC_SCHEMA_URLCONF = settings.ROOT_URLCONF
+
     def test_the_command_removes_the_authenticators(self):
         user = _superuser()
         _enrol(user)
@@ -733,4 +738,4 @@ class TestCacheDown:
         monkeypatch.setattr(totp_auth, "cache", stopped_cache())
 
         with totp_step_moved(1), pytest.raises(StaffLoginUnavailable):
-            staff_mfa.verify_code(user, totp_code(secret))
+            staff_mfa.verify_second_factor(user, totp_code(secret))

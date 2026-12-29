@@ -60,6 +60,7 @@ from unfold.widgets import (
     UnfoldAdminPasswordWidget,
 )
 
+from admin import address
 from core.cache_backend import REDIS_UNAVAILABLE
 from core.client_ip import client_ip_or_peer, rate_limit_network
 from tenant import staff_login_limits
@@ -215,11 +216,8 @@ class StaffPasswordResetView(_SiteContextMixin, PasswordResetView):
                 send_staff_password_reset_email,
                 kwargs={
                     "email": email,
-                    "host": self.request.get_host(),
-                    "secure": self.request.is_secure(),
                     "site_name": self.admin_site.name,
-                    "urlconf": getattr(self.request, "urlconf", None)
-                    or settings.ROOT_URLCONF,
+                    **address.of_request(self.request),
                 },
             )
         # The same answer whether or not the address is an account.

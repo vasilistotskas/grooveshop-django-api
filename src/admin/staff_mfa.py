@@ -14,11 +14,22 @@ the admin login has no allauth login flow to hang them on. Platform identities l
 authenticator rows are read and written there (``allauth.mfa`` is in
 ``SHARED_APPS`` too).
 
-The sign-in is a few steps held in the SESSION (``PendingSignIn``), never by
-posting the password again: the password step, then the ``code`` step (enrolled) or the ``enrol`` step followed by the ``recovery``
-step (not enrolled yet). A correct enrolment code activates the
-authenticator and shows the recovery codes ONCE; confirming them completes
-the same sign-in, because both factors were proven in this session.
+What a person has proven is held in the SESSION (``Pending``), never by
+posting it again. Two things run on it:
+
+- **The sign-in**: the password step, then the ``code`` step (enrolled) or
+  the ``enrol`` step followed by the ``recovery`` step (not enrolled yet). A
+  correct enrolment code activates the authenticator and shows the recovery
+  codes ONCE; confirming them completes the same sign-in, because both
+  factors were proven in this session.
+- **A change by a signed-in person** (``admin.staff_mfa_page``): a code, then
+  the same ``enrol`` step for another app, or the ``new_codes`` step for new
+  recovery codes, and the same ``recovery`` step.
+
+A proof stands for the password and the authenticator rows it was given
+against (``Pending.stands_for``), so whatever changes either ends every
+other proof under way. An app that is connected, replaced or removed also
+ends the account's other sessions and its staff tokens (``_end_sign_ins``).
 
 The staff token endpoint (``tenant.staff_api``) asks the same factor,
 through ``verify_second_factor``, with the same failure count;
@@ -31,8 +42,11 @@ from __future__ import annotations
 
 import logging
 import time
-from dataclasses import dataclass, replace
+from collections.abc import Collection
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from enum import StrEnum
+from typing import Any
 
 from allauth.mfa.adapter import get_adapter
 from allauth.mfa.models import Authenticator
@@ -46,10 +60,16 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.db import transaction
-from django.utils.crypto import constant_time_compare
+from django.utils import timezone
+from django.utils.crypto import constant_time_compare, get_random_string
+from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from tenant import staff_login_limits
+from admin import address
+from tenant import celery as tenant_celery
+from tenant import staff_login_limits, tasks
+from tenant.enum import StaffMfaChange
+from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
 
 logger = logging.getLogger(__name__)
 
@@ -61,36 +81,62 @@ ENROLMENT_SESSION_KEY = "staff_mfa.enrolment"
 #: password, which step is next, and when that step began.
 PENDING_SESSION_KEY = "staff_mfa.pending_sign_in"
 
+#: The session key holding a signed-in person's change in progress: who
+#: proved their second factor, and the same.
+CHANGE_SESSION_KEY = "staff_mfa.pending_change"
+
 #: Wrong codes allowed per user before further attempts are refused, and how
 #: long the refusal lasts. The password is already known at this point, so
 #: the code is the only thing left to guess.
 MAX_FAILURES = 5
 LOCKOUT_SECONDS = 15 * 60
 
+#: With this many unused recovery codes or fewer, the page says so.
+FEW_RECOVERY_CODES = 3
+
+_APP = (Authenticator.Type.TOTP,)
+_APP_OR_RECOVERY_CODE = (
+    Authenticator.Type.TOTP,
+    Authenticator.Type.RECOVERY_CODES,
+)
+
 
 class Step(StrEnum):
-    """The steps of the admin sign-in, in the order a user meets them."""
+    """The steps of the admin sign-in, in the order a user meets them, and
+    ``new_codes``, which only a change has."""
 
     PASSWORD = "password"
     CODE = "code"
     ENROL = "enrol"
+    NEW_CODES = "new_codes"
     RECOVERY = "recovery"
 
 
 @dataclass(frozen=True)
-class PendingSignIn:
+class Pending:
+    """What a person has proven in this session, and the step they are at."""
+
+    #: What it is for: ``PENDING_SESSION_KEY`` or ``CHANGE_SESSION_KEY``.
+    session_key: str
     user_id: int
     step: Step
     #: Django's hash of the password that was proven
     #: (``get_session_auth_hash``).
     auth_hash: str
-    recovery_codes: tuple[str, ...] = ()
+    #: The ids of the authenticator rows the account had then.
+    authenticators: tuple[int, ...]
+    recovery_codes: tuple[str, ...] = field(default=(), repr=False)
 
-    def proven_by(self, user) -> bool:
-        """Whether the password that began the sign-in is still *user*'s: a
-        password changed or reset since then ends it, as it ends a session."""
-        return constant_time_compare(
-            self.auth_hash, user.get_session_auth_hash()
+    def stands_for(self, user) -> bool:
+        """Whether what was proven is still *user*'s: a password changed or
+        reset since then ends it, as it ends a session, and so does another
+        app or other recovery codes."""
+        return (
+            self.user_id == user.pk
+            and constant_time_compare(
+                self.auth_hash, user.get_session_auth_hash()
+            )
+            and self.authenticators == _authenticator_ids(user)
         )
 
 
@@ -98,11 +144,63 @@ def _public():
     return schema_context(get_public_schema_name())
 
 
+def _rows(user):
+    return Authenticator.objects.filter(
+        user_id=user.pk, type__in=_APP_OR_RECOVERY_CODE
+    )
+
+
+def _authenticator_ids(user) -> tuple[int, ...]:
+    with _public():
+        return tuple(_rows(user).order_by("pk").values_list("pk", flat=True))
+
+
 def is_enrolled(user) -> bool:
     with _public():
         return Authenticator.objects.filter(
             user_id=user.pk, type=Authenticator.Type.TOTP
         ).exists()
+
+
+def hold_account(user) -> bool:
+    """Lock the account's row until the caller's transaction ends, and say
+    whether *user*, read before the lock, still signs in the same way: False
+    once a password or an authenticator app changed in between."""
+    with _public():
+        held = (
+            get_user_model()
+            .objects.select_for_update(no_key=True)
+            .get(pk=user.pk)
+        )
+    return constant_time_compare(
+        user.get_session_auth_hash(), held.get_session_auth_hash()
+    )
+
+
+@dataclass(frozen=True)
+class Overview:
+    """What the person's own page shows of their second factor."""
+
+    connected_at: datetime
+    codes_left: int
+
+    @property
+    def few_codes(self) -> bool:
+        return self.codes_left <= FEW_RECOVERY_CODES
+
+
+def overview(user) -> Overview | None:
+    """``None`` for an account with no authenticator app."""
+    with _public():
+        rows = {row.type: row for row in _rows(user)}
+    app = rows.get(Authenticator.Type.TOTP)
+    if app is None:
+        return None
+    codes = rows.get(Authenticator.Type.RECOVERY_CODES)
+    return Overview(
+        connected_at=app.created_at,
+        codes_left=len(codes.wrap().get_unused_codes()) if codes else 0,
+    )
 
 
 def _failures_key(user) -> str:
@@ -139,52 +237,80 @@ class SecondFactorWrong(SecondFactorRefused):
     """The code is not a current authenticator or unused recovery code."""
 
 
-class AlreadyEnrolled(SecondFactorRefused):
-    """The account got its authenticator in another sign-in meanwhile."""
+class ProofSpent(SecondFactorRefused):
+    """What was proven no longer stands: the password, the app or the
+    recovery codes changed meanwhile, in this browser or in another."""
 
 
-def verify_code(user, code: str) -> bool:
-    """Whether *code* is a current authenticator code or an unused recovery
-    code of *user* (a recovery code is spent by being used).
+def verify_code(user, code: str, types: Collection[str]) -> bool:
+    """Whether *code* is good for an authenticator of *user* of one of
+    *types*: a current code of the app, or an unused recovery code (which is
+    spent by being used).
+
+    The account is held, so a code is never judged against a row that a
+    change is replacing at that moment.
 
     A TOTP code is checked against allauth's replay record, a strict cache
     key: with Redis unreachable that raises ``StaffLoginUnavailable``, the
     sign-in's own refusal, rather than an uncoded 500."""
-    code = (code or "").strip().replace(" ", "")
+    code = _typed(code)
     if not code:
         return False
-    with _public(), staff_login_limits.refuse_when_cache_is_down():
-        for authenticator in Authenticator.objects.filter(
-            user_id=user.pk,
-            type__in=(
-                Authenticator.Type.TOTP,
-                Authenticator.Type.RECOVERY_CODES,
-            ),
-        ):
+    with (
+        _public(),
+        staff_login_limits.refuse_when_cache_is_down(),
+        transaction.atomic(),
+    ):
+        hold_account(user)
+        for authenticator in _rows(user).filter(type__in=types):
             if authenticator.wrap().validate_code(code):
                 authenticator.record_usage()
                 return True
     return False
 
 
+def _typed(code: str) -> str:
+    return (code or "").strip().replace(" ", "")
+
+
 def verify_second_factor(user, code: str) -> None:
-    """Accept *code* for *user* or raise ``SecondFactorRefused``.
+    """Accept *code*, of the app or a recovery code, for *user* or raise
+    ``SecondFactorRefused``.
 
     The one check behind both ways in (the admin login's ``code`` step and
-    the staff token endpoint): the attempt is counted first, then the code
-    is checked, and a right one clears the count.
+    the staff token endpoint) and behind connecting another app: the attempt
+    is counted first, then the code is checked, and a right one clears the
+    count.
     """
+    _accept(user, code, _APP_OR_RECOVERY_CODE)
+
+
+def verify_app_code(user, code: str) -> None:
+    """``verify_second_factor`` for a code of the app alone.
+
+    New recovery codes ask for it: a recovery code is what a person has when
+    the app is gone, and one of them that bought ten more would never run
+    out. Whoever has no app left connects another one, which brings new
+    recovery codes along. A recovery code typed here is refused unspent."""
+    _accept(user, code, _APP)
+
+
+def _accept(user, code: str, types: Collection[str]) -> None:
     register_attempt(user)
-    if not verify_code(user, code):
-        logger.warning("Wrong staff MFA code", extra={"user_id": user.pk})
-        raise SecondFactorWrong
+    if not verify_code(user, code, types):
+        raise _wrong(user)
     clear_failures(user)
+
+
+def _wrong(user) -> SecondFactorWrong:
+    logger.warning("Wrong staff MFA code", extra={"user_id": user.pk})
+    return SecondFactorWrong()
 
 
 @dataclass(frozen=True)
 class Enrolment:
-    secret: str
-    url: str
+    secret: str = field(repr=False)
+    url: str = field(repr=False)
 
 
 def begin_enrolment(request, user) -> Enrolment:
@@ -200,107 +326,233 @@ def begin_enrolment(request, user) -> Enrolment:
     )
 
 
-def complete_enrolment(request, user, code: str) -> list[str] | None:
-    """Activate the authenticator when *code* matches the secret of the
-    enrolment in progress, and return the recovery codes (shown once);
-    ``None`` for a wrong code. The first enrolment of an account stands:
-    another one that was under way raises ``AlreadyEnrolled``."""
+def complete_enrolment(
+    request, user, code: str, pending: Pending
+) -> tuple[str, ...]:
+    """Connect the app of the enrolment in progress when *code* is its code,
+    and return the new recovery codes (shown once), or raise
+    ``SecondFactorRefused``.
+
+    The app and the recovery codes the account had stop here, in the same
+    transaction and not before, and with them every sign-in they opened
+    (``_end_sign_ins``). Of several enrolments under way one goes through:
+    the others find their proof spent (``ProofSpent``). A sign-in proves the
+    password alone, but reaches this step only for an account with no app,
+    and its proof ends when the account gets one."""
+    register_attempt(user)
     state = request.session.get(ENROLMENT_SESSION_KEY)
     if not state or state.get("user_id") != user.pk:
-        return None
+        raise ProofSpent
     secret = state["secret"]
-    if not validate_totp_code(secret, (code or "").strip().replace(" ", "")):
-        return None
+    code = _typed(code)
+    if not validate_totp_code(secret, code):
+        raise _wrong(user)
     with (
         _public(),
         staff_login_limits.refuse_when_cache_is_down(),
         transaction.atomic(),
     ):
-        # One enrolment of an account at a time.
-        get_user_model().objects.select_for_update().get(pk=user.pk)
-        if is_enrolled(user):
-            raise AlreadyEnrolled
+        if not (hold_account(user) and pending.stands_for(user)):
+            raise ProofSpent
+        replaced = is_enrolled(user)
+        _rows(user).delete()
         # The code that enrolled is spent: it cannot also log in (a replay
         # record in the cache; ``StaffLoginUnavailable`` when it cannot be
         # written, and the activation is rolled back).
-        TOTP.activate(user, secret).validate_code(code.strip().replace(" ", ""))
-        recovery = RecoveryCodes.activate(user)
-        codes = recovery.generate_codes()
+        TOTP.activate(user, secret).validate_code(code)
+        codes = _new_recovery_codes(user)
+        stamp = _end_sign_ins(user)
         # Here, so that a cache that fails takes the activation back too:
         # after it, the codes of a set-up authenticator were never shown.
         clear_failures(user)
+    user.security_stamp = stamp
     request.session.pop(ENROLMENT_SESSION_KEY, None)
+    _record(
+        user,
+        StaffMfaChange.REPLACED if replaced else StaffMfaChange.CONNECTED,
+        address.of_request(request),
+    )
     return codes
 
 
+def make_recovery_codes(request, user, pending: Pending) -> tuple[str, ...]:
+    """Ten new recovery codes in place of the ones *user* had, which end, or
+    ``ProofSpent``."""
+    with _public(), transaction.atomic():
+        if not (hold_account(user) and pending.stands_for(user)):
+            raise ProofSpent
+        codes = _new_recovery_codes(user)
+    _record(user, StaffMfaChange.NEW_CODES, address.of_request(request))
+    return codes
+
+
+def _new_recovery_codes(user) -> tuple[str, ...]:
+    # allauth's ``activate`` hands back the row there is, used codes included.
+    _rows(user).filter(type=Authenticator.Type.RECOVERY_CODES).delete()
+    return tuple(RecoveryCodes.activate(user).generate_codes())
+
+
+def _end_sign_ins(user) -> str:
+    """End what the account's former second factor opened: every session, on
+    every host (the stamp is a part of what a session is checked against), and
+    every staff token. Returns the new stamp, for the session in use."""
+    stamp = get_random_string(32)
+    get_user_model().objects.filter(pk=user.pk).update(security_stamp=stamp)
+    PlatformStaffToken.objects.filter(user_id=user.pk).delete()
+    return stamp
+
+
+def _record(user, change: StaffMfaChange, admin: address.AdminAddress) -> None:
+    """Log the change and queue the email that tells the person, once the
+    change commits; a mail that cannot be queued or sent undoes nothing.
+
+    The log, not the admin's history: that table is each store's own, where
+    the account's number may be a shopper's."""
+    logger.info(
+        "Staff second factor changed",
+        extra={"user_id": user.pk, "change": str(change)},
+    )
+    tenant_celery.dispatch_on_commit(
+        tasks.send_staff_mfa_changed_email,
+        kwargs={
+            "user_id": user.pk,
+            "change": str(change),
+            "changed_at": timezone.now().isoformat(),
+            **admin,
+        },
+    )
+
+
 def reset(user) -> int:
-    """Remove every authenticator of *user*; the next login enrols again.
-    Returns how many rows went."""
-    with _public():
+    """Remove every authenticator of *user*, and what they opened
+    (``_end_sign_ins``); the next login enrols again. Returns how many rows
+    went. The person is told by email, as for a change of their own."""
+    with _public(), transaction.atomic():
+        hold_account(user)
         deleted, _ = Authenticator.objects.filter(user_id=user.pk).delete()
-    clear_failures(user)
+        if deleted:
+            _end_sign_ins(user)
+        clear_failures(user)
+    if deleted:
+        store = _own_store(user)
+        with tenant_utils.tenant_context(store) if store else _public():
+            _record(user, StaffMfaChange.REMOVED, address.of_bound_store())
     return deleted
 
 
-def begin_pending(request, user) -> PendingSignIn:
+def _own_store(user) -> Tenant | None:
+    """The store whose admin the person signs in to, for an email no request
+    asked for: the first they joined that is open. ``None`` for a superuser,
+    whose admin is the platform's, and for someone in no store."""
+    if user.is_superuser:
+        return None
+    with _public():
+        memberships = UserTenantMembership.objects.filter(
+            user=user, is_active=True, tenant__in=Tenant.objects.active()
+        ).select_related("tenant")
+        return next(
+            (
+                membership.tenant
+                for membership in memberships.order_by("pk")
+                if membership.is_tenant_staff
+            ),
+            None,
+        )
+
+
+def begin_pending(request, user) -> Pending:
     """Start the second-factor steps for *user*, who has proved their
     password. Whatever sign-in was pending before (another user's, or an
-    earlier attempt) is gone, and the session gets a new key, as at a login:
-    what follows belongs to the browser that sent the password alone."""
-    clear_pending(request)
+    earlier attempt) is gone."""
+    return _begin(
+        request,
+        PENDING_SESSION_KEY,
+        user,
+        Step.CODE if is_enrolled(user) else Step.ENROL,
+    )
+
+
+def begin_change(request, user, step: Step) -> Pending:
+    """Start a change by *user*, who is signed in and has just proved their
+    second factor: ``enrol`` for another app, ``new_codes`` for new recovery
+    codes."""
+    return _begin(request, CHANGE_SESSION_KEY, user, step)
+
+
+def _begin(request, session_key: str, user, step: Step) -> Pending:
+    """The session gets a new key, as at a login: what follows (a secret, the
+    recovery codes) belongs to the browser that gave the proof alone, and not
+    to a copy of its cookie."""
+    clear_pending(request, session_key)
     request.session.cycle_key()
     return _store_pending(
         request,
-        PendingSignIn(
+        Pending(
+            session_key=session_key,
             user_id=user.pk,
-            step=Step.CODE if is_enrolled(user) else Step.ENROL,
+            step=step,
             auth_hash=user.get_session_auth_hash(),
+            authenticators=_authenticator_ids(user),
         ),
     )
 
 
-def advance_pending(
-    request, pending: PendingSignIn, step: Step, recovery_codes=()
-) -> PendingSignIn:
-    """Move the sign-in to *step* and restart its time limit."""
+def show_recovery_codes(
+    request, pending: Pending, user, codes: tuple[str, ...]
+) -> Pending:
+    """Move to the ``recovery`` step with the *codes* just made, on what the
+    account has now, and restart the time limit."""
     return _store_pending(
         request,
-        replace(pending, step=step, recovery_codes=tuple(recovery_codes)),
+        replace(
+            pending,
+            step=Step.RECOVERY,
+            auth_hash=user.get_session_auth_hash(),
+            authenticators=_authenticator_ids(user),
+            recovery_codes=codes,
+        ),
     )
 
 
-def _store_pending(request, pending: PendingSignIn) -> PendingSignIn:
-    request.session[PENDING_SESSION_KEY] = {
+def _store_pending(request, pending: Pending) -> Pending:
+    request.session[pending.session_key] = {
         "user_id": pending.user_id,
         "step": str(pending.step),
         "auth_hash": pending.auth_hash,
+        "authenticators": list(pending.authenticators),
         "issued_at": time.time(),
         "recovery_codes": list(pending.recovery_codes),
     }
     return pending
 
 
-def get_pending(request) -> PendingSignIn | None:
-    """The sign-in in progress, or ``None`` when there is none or its time
-    (``STAFF_MFA_PENDING_SIGN_IN_SECONDS``) ran out, in which case it is
-    removed."""
-    state = request.session.get(PENDING_SESSION_KEY)
+def get_pending(request, session_key: str) -> Pending | None:
+    """What is in progress under *session_key*, or ``None`` when there is
+    nothing or its time (``STAFF_MFA_PENDING_SIGN_IN_SECONDS``) ran out, in
+    which case it is removed. So is one that does not say what it was proven
+    against."""
+    state: dict[str, Any] | None = request.session.get(session_key)
     if not state:
         return None
     age = time.time() - state["issued_at"]
-    if not 0 <= age <= settings.STAFF_MFA_PENDING_SIGN_IN_SECONDS:
-        clear_pending(request)
+    if (
+        "authenticators" not in state
+        or not 0 <= age <= settings.STAFF_MFA_PENDING_SIGN_IN_SECONDS
+    ):
+        clear_pending(request, session_key)
         return None
-    return PendingSignIn(
+    return Pending(
+        session_key=session_key,
         user_id=state["user_id"],
         step=Step(state["step"]),
         auth_hash=state["auth_hash"],
+        authenticators=tuple(state["authenticators"]),
         recovery_codes=tuple(state["recovery_codes"]),
     )
 
 
-def clear_pending(request) -> None:
-    """End the sign-in in progress, and the enrolment secret that went
-    with it: nothing of it can be replayed afterwards."""
-    request.session.pop(PENDING_SESSION_KEY, None)
+def clear_pending(request, session_key: str) -> None:
+    """End what is in progress under *session_key*, and the enrolment secret
+    that went with it: nothing of it can be replayed afterwards."""
+    request.session.pop(session_key, None)
     request.session.pop(ENROLMENT_SESSION_KEY, None)

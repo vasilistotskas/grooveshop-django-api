@@ -1,6 +1,6 @@
 /*
- * The admin sign-in page (core/templates/admin/login.html): copy the
- * authenticator secret, copy all recovery codes, or save them as a text
+ * The steps of core/templates/admin/staff_mfa/, on the admin sign-in page and
+ * on "Two-step verification" of the account menu: copy the authenticator secret, copy all recovery codes, or save them as a text
  * file. The buttons carry the id of the element to read in their `value`;
  * the words shown after a click come from #staff-login-i18n so they stay
  * in the page's language.

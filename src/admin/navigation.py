@@ -792,6 +792,30 @@ def storefront_url(request: Any) -> str:
     return get_tenant_base_url()
 
 
+def account_links(request: Any) -> list[Item]:
+    """The account menu of both admins. Unfold's own entry, "Change
+    password", is only there while this list is empty, so it is said again,
+    by the same rule. ``admin:`` finds whichever of the two sites the host
+    serves. The sign-in page asks too, with nobody signed in."""
+    if not request.user.is_authenticated:
+        return []
+    links = [
+        {
+            "title": _("Two-step verification"),
+            "link": reverse("admin:two_step_verification"),
+        }
+    ]
+    if request.user.has_usable_password():
+        links.insert(
+            0,
+            {
+                "title": _("Change password"),
+                "link": reverse("admin:password_change"),
+            },
+        )
+    return links
+
+
 def ops_site_dropdown(request: Any) -> list[Item]:
     """The site-name menu of both admins: the ops consoles, for platform
     superusers only.

@@ -1,0 +1,21 @@
+{# The recovery codes, shown once, with the buttons of admin/js/staff_login.js. `form` is an admin.forms.SecondFactorForm at the `recovery` step. #}
+{% load i18n unfold %}
+<p class="mb-5 text-base-600 text-sm dark:text-base-300">
+    {% translate "Each code works once, and they are not shown again. Keep them somewhere safe: they let you in if you lose your phone." %}
+</p>
+
+<ul id="recovery-codes" class="gap-2 grid grid-cols-2 mb-4">
+    {% for recovery_code in form.recovery_codes %}
+        <li class="bg-base-100 font-mono py-2 rounded-default select-all text-center tracking-wider dark:bg-base-800">{{ recovery_code }}</li>
+    {% endfor %}
+</ul>
+
+<div class="flex flex-wrap gap-2 mb-6">
+    {% component "unfold/components/button.html" with type="button" value="recovery-codes" icon="content_copy" variant="default" class="js-staff-copy flex-1" %}
+        <span class="js-staff-label">{% translate "Copy all" %}</span>
+    {% endcomponent %}
+
+    {% component "unfold/components/button.html" with type="button" value="recovery-codes" icon="download" variant="default" class="js-staff-download flex-1" %}
+        <span class="js-staff-label">{% translate "Download .txt" %}</span>
+    {% endcomponent %}
+</div>

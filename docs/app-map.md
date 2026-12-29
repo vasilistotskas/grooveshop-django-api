@@ -398,6 +398,7 @@ cross-service views are `grooveshop-docs/src/dev/flows/promotions-and-gift-cards
 `LoyaltyTier` (translatable), `PointsTransaction`, `LoyaltyPause`, and for
 referral rewards `ReferralCode`, `Referral` and `ReferralReward`.
 `src/loyalty/services.py` awards and reverses points,
+`src/loyalty/reversals.py` reads and describes points taken back for an order,
 `src/loyalty/referrals.py` pays a customer and the friend they invited
 ([`docs/loyalty-referrals.md`](loyalty-referrals.md)),
 `src/loyalty/signals.py` reacts to order events and signups, and

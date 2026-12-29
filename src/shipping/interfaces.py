@@ -352,17 +352,11 @@ class ShippingCarrierInterface(ABC):
         """
         return None
 
-    @abstractmethod
-    def holds_the_parcel(self, shipment: Any) -> bool:
-        """Whether the carrier has accepted the parcel of *shipment*: its
-        voucher or parcel exists at the carrier, not only the local row a
-        checkout writes before asking for one. What a receipt with
-        movement indication waits for (``order.accounting.receipt_rules.
-        receipt_issuable``)."""
-
     def holds_the_parcel_q(self) -> Q | None:
-        """Orders whose parcel this carrier has accepted
-        (:meth:`holds_the_parcel`), as a ``Q`` on ``Order``.
+        """Orders whose parcel this carrier has accepted: a voucher or parcel
+        exists at the carrier, not only the local row a checkout writes before
+        asking for one, as a ``Q`` on ``Order``. A canceled one counts: ask
+        :meth:`voucher` for its state.
 
         Default: ``None``, for a carrier that issues no vouchers."""
         return None
@@ -380,9 +374,8 @@ class ShippingCarrierInterface(ABC):
         carrier (in flight, or of unknown outcome): what locks the order's
         delivery (``order.edit_rules``). The voucher carries the address
         as it was when it was requested, and the carrier is not told of a
-        later edit. A canceled voucher releases the lock, which is why this
-        is not :meth:`holds_the_parcel`: ACS keeps the number of a canceled
-        voucher on the row."""
+        later edit. A canceled voucher releases the lock (ACS keeps
+        the number of a canceled voucher on the row)."""
         voucher = self.voucher(shipment)
         return (
             voucher is not None and voucher.state is not VoucherState.CANCELED

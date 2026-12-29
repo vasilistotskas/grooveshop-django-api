@@ -8,6 +8,7 @@ from decimal import Decimal
 from unittest.mock import patch
 
 import pytest
+from django.db import transaction
 from django.utils import timezone
 
 from order.accounting import invoicing, open_cancel, receipt_render
@@ -31,6 +32,7 @@ from tests.utils.mydata_lifecycle import (
     cancel_receipt_of,
     credits_of,
     eur,
+    mark_shipped,
     paid_receipt_order,
     registered_receipt_of,
 )
@@ -225,3 +227,33 @@ def test_i15_two_that_issue_at_once_make_one_and_render_it_once(canceled):
     ]
     assert InvoiceCounter.objects.get().next_number == number + 1
     rendered.assert_called_once()
+
+
+def test_the_last_failure_waits_for_a_receipt_being_issued(aade):
+    order = paid_receipt_order()
+    mark_shipped(order)
+    failures: list[BaseException] = []
+
+    def fail():
+        with pytest.raises(RuntimeError, match="^counter failed$"):
+            generate_order_invoice.apply(
+                args=[order.pk],
+                retries=generate_order_invoice.max_retries,
+                throw=True,
+            )
+
+    with transaction.atomic():
+        locked = Order.objects.select_for_update().get(pk=order.pk)
+        with patch.object(
+            receipts,
+            "generate_invoice",
+            side_effect=RuntimeError("counter failed"),
+        ):
+            worker = in_thread(fail, failures)
+            waited = worker.blocked_within(WAIT)
+        issued = generate_invoice(locked)
+    worker.finish(WAIT)
+    assert (failures, waited) == ([], True)
+    order.refresh_from_db()
+    assert order.invoice == issued
+    assert "receipt_failed" not in order.metadata

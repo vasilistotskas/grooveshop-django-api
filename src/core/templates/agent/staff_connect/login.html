@@ -1,6 +1,6 @@
 {% extends "agent/staff_connect/base.html" %}
 {% load i18n %}
-{% comment %}Staff sign-in for connecting an AI app: the admin's own form (StaffConnectAuthenticationForm), password then, for a platform superuser, an authenticator or recovery code.{% endcomment %}
+{% comment %}Staff sign-in for connecting an AI app: the admin's own form (StaffConnectAuthenticationForm), password, then an authenticator or recovery code.{% endcomment %}
 {% block head_title %}{% translate "Sign in" %}{% endblock head_title %}
 {% block content %}
     {% if user.is_authenticated and not next %}

@@ -207,8 +207,7 @@ address it cannot place (prod order #316: street "1", street number
     the provider names now
     (`ShippingCarrierInterface.has_live_voucher(shipment)`, which follows from
     the carrier's `voucher(shipment)`, from the shipment row alone). ACS: a voucher number on a shipment that is not canceled
-    (ACS keeps the number of a canceled voucher on its row, which is why this
-    is not `holds_the_parcel`), or a request that may have reached ACS: a
+    (ACS keeps the number of a canceled voucher on its row), or a request that may have reached ACS: a
     mint claim is out (`metadata.mint_started_at`) or its outcome is unknown
     (`voucher_request_unknown_at`). **A local cancel does not release a
     request still outstanding**: a canceled shipment with a claim or an

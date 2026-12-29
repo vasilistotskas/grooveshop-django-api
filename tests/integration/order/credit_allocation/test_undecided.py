@@ -24,6 +24,7 @@ from order.accounting.receipt_rules import (
     ReceiptDeferred,
 )
 from order.enum.payment_transaction import PaymentTransactionKind
+from order.enum.receipt import ReceiptFlag
 from order.exceptions import PaymentError
 from order.models import (
     Invoice,
@@ -38,7 +39,6 @@ from order.refunds.booking import RefundBooking
 from order.refunds.service import RefundService
 from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import (
-    RECEIPT_DEFERRED_FLAG,
     generate_order_invoice,
 )
 from tests.integration.order.credit_allocation.support import (
@@ -386,14 +386,14 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
 
         order = paid_receipt_order(lines=(("24", "100.00"),))
         Order.objects.filter(pk=order.pk).update(
-            metadata={RECEIPT_DEFERRED_FLAG: True}
+            metadata={ReceiptFlag.DEFERRED: True}
         )
 
         with patch("order.tasks.periodic.dispatch_on_commit") as dispatch:
             allocate_credit_sources()
 
         order.refresh_from_db()
-        assert RECEIPT_DEFERRED_FLAG not in order.metadata
+        assert ReceiptFlag.DEFERRED not in order.metadata
         dispatch.assert_called_once()
 
     def test_it_stays_while_a_source_is_undecided(self):
@@ -407,7 +407,7 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
             order, charge=charge, amount=eur("50.00"), reference="re_50"
         )
         Order.objects.filter(pk=order.pk).update(
-            metadata={RECEIPT_DEFERRED_FLAG: True}
+            metadata={ReceiptFlag.DEFERRED: True}
         )
         assert credit_allocation.undecided(order)
 
@@ -415,5 +415,5 @@ class TestTheDeferredFlagMeansWaitingForUndecidedSources:
             allocate_credit_sources()
 
         order.refresh_from_db()
-        assert order.metadata[RECEIPT_DEFERRED_FLAG] is True
+        assert order.metadata[ReceiptFlag.DEFERRED] is True
         dispatch.assert_not_called()

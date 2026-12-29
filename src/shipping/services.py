@@ -288,16 +288,18 @@ class ShippingService:
         )
 
     @classmethod
-    def carrier_holds_the_parcel(cls, order: Order) -> bool:
-        """Whether the order's carrier has accepted its parcel (a voucher or
-        parcel at the carrier, ``holds_the_parcel``). A tracking number
-        typed on the order, or a shipment row written at checkout, is not
-        that."""
-        stored = cls._stored_shipment(order)
+    def carrier_holds_the_parcel(
+        cls, order: Order, *, loaded: bool = False
+    ) -> bool:
+        """The order's carrier has issued a voucher nobody canceled.
+        Only a query that joined the shipments can trust the loaded row.
+        A carrier may have updated a cached shipment since checkout."""
+        stored = cls._shipment(order, loaded=loaded)
         if stored is None:
             return False
         adapter, shipment = stored
-        return adapter.holds_the_parcel(shipment)
+        voucher = adapter.voucher(shipment)
+        return voucher is not None and voucher.state is VoucherState.ISSUED
 
     @classmethod
     def _own_parcels(cls) -> list[tuple[ShippingCarrierInterface, Q]]:
@@ -519,7 +521,7 @@ class ShippingService:
     def awaits_voucher(cls, order: Order) -> bool:
         """Whether the order's carrier is still to be asked for its voucher
         (:meth:`ShippingCarrierInterface.awaits_voucher`)."""
-        stored = cls._stored_shipment(order)
+        stored = cls._shipment(order, loaded=False)
         if stored is None:
             return False
         adapter, shipment = stored
@@ -634,11 +636,12 @@ class ShippingService:
         )
 
     @classmethod
-    def _stored_shipment(cls, order: Order):
-        """The order's carrier adapter and its shipment row as stored, or
+    def _shipment(cls, order: Order, *, loaded: bool):
+        """The order's carrier adapter and its shipment row, or
         ``None`` when the order has no carrier or shipment.
 
-        As stored: the order may hold the row cached from before the
+        Read it again unless the caller joined it. The order may hold a
+        row cached before the
         carrier path saved the voucher or parcel on its own (locked)
         copy and then recorded the tracking number on the order."""
         adapter = cls.adapter_for_order(order)
@@ -647,7 +650,9 @@ class ShippingService:
         shipment = adapter.shipment_for_order(order)
         if shipment is None:
             return None
-        return adapter, type(shipment)._default_manager.get(pk=shipment.pk)
+        if not loaded:
+            shipment = type(shipment)._default_manager.get(pk=shipment.pk)
+        return adapter, shipment
 
     @classmethod
     def delivery_address(cls, order: Order) -> PostalAddress | None:

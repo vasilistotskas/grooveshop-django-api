@@ -226,9 +226,8 @@ permission (`tests_mt/test_platform_superuser_is_schema_aware.py`).
 
 The login endpoint is on the PLATFORM host only (`tenant.urls_public`). It
 calls `PlatformStaffBackend.authenticate_staff()` and mints only for a
-platform superuser (after the second factor below) or the holder of an active
-staff-capable membership. The storefront's headless login can
-never mint one: different URLconf, different backend, the same deliberately
+platform superuser or the holder of an active staff-capable membership, after
+the second factor below. The storefront's headless login can never mint one: different URLconf, different backend, the same deliberately
 inert wall the admin uses. Revocation is deactivating the membership and
 clearing `is_staff`, plus token deletion; the per-request `is_staff` re-check
 makes the flag clearing take effect immediately even for outstanding tokens.
@@ -283,33 +282,37 @@ library, and it never publishes (`docs/builder/publishing.md`, "AI apps").
   separate, as `PlatformStaffBackend.authenticate()` (deliberately inert)
   already enforces for the admin.
 
-## Second factor for platform superusers (admin login)
+## Second factor of every staff sign-in
 
-A platform superuser reaches every store and the control plane, so the admin
-login (`admin.forms.PlatformAdminAuthenticationForm`, shared by the platform
-and the store admin) asks for a second factor after the password, **only
-when `user.is_superuser`**. Store admins and staff stay password-only.
+A staff account reaches a store's orders and customers, and a platform
+superuser reaches every store's. The admin login
+(`admin.forms.PlatformAdminAuthenticationForm`, shared by the platform's
+admin, the store admin and the staff connect host) therefore asks **everyone**
+for a second factor after the password: Owner, Admin, Staff and superusers.
+No setting and no account skips it. A session of `PlatformStaffBackend` is
+made by this form alone, so it stands for both factors.
 
 - **What:** an authenticator (TOTP) code or an unused recovery code, checked
   with allauth's own helpers (`allauth.mfa`: code validation, replay
-  protection, recovery codes and their encryption). `src/admin/staff_mfa.py`
-  only decides when a code is required and carries the enrolment.
-  `allauth.mfa` is in `SHARED_APPS` as well as `TENANT_APPS`, so the
+  protection and recovery codes). `src/admin/staff_mfa.py` only carries the
+  steps and the enrolment. `allauth.mfa` is in `SHARED_APPS` as well as `TENANT_APPS`, so the
   authenticator rows sit in the public schema next to the platform user.
 - **A step-by-step sign-in held in the session.** The password is posted
-  once; for a superuser the form then stores a pending sign-in in the
-  session (`staff_mfa.PENDING_SESSION_KEY`: user id, step, when the step
-  began) and shows the next step, never re-posting the password. Steps:
-  `password` -> `code` (enrolled), or `password` -> `enrol` -> `recovery`
+  once; the form then stores a pending sign-in in the session
+  (`staff_mfa.PENDING_SESSION_KEY`: user id, step, the hash of the proven
+  password, when the step began), under a new session key as a login does,
+  and shows the next step, never re-posting the password. Steps: `password` -> `code` (enrolled), or `password` -> `enrol` -> `recovery`
   (not enrolled yet). A step change is not an error: only a wrong
   password or code, a lockout or an expired sign-in is. The pending
   sign-in ends on success, on "use another account", when it expires
   (`STAFF_MFA_PENDING_SIGN_IN_SECONDS`, default ten minutes, restarted by
-  each step), and whenever another password is submitted, so it cannot be
-  replayed or inherited by a different user.
-- **First login enrols.** A superuser with no authenticator is shown a
+  each step), when the account's password changes, and whenever another
+  password is submitted, so it cannot be replayed or inherited by a different
+  user.
+- **First login enrols.** An account with no authenticator is shown a
   secret (QR code and text) and asks for a code from the app. A correct
-  code activates the authenticator and shows the ten recovery codes once
+  code activates the authenticator (the first enrolment of an account stands;
+  another one under way starts again) and shows the ten recovery codes once
   (copy and download buttons); confirming them completes the same
   sign-in, with no second login. The code that enrolled is spent. The
   recovery codes sit in the pending sign-in until confirmed, so a reload
@@ -322,13 +325,15 @@ when `user.is_superuser`**. Store admins and staff stay password-only.
   key, so every host (the platform's and each store's) draws on one allowance
   and a cache that cannot count stops the sign-in instead of lifting the lock.
 - **Lost authenticator, no recovery codes:** `manage.py reset_staff_mfa <email>`
-  (run with cluster access) removes the authenticators and any
-  lockout; the next login enrols a new one.
+  (run with cluster access, for a store's team as for the platform's) removes
+  the authenticators and any lockout; the next login enrols a new one. The
+  password and the open sessions stay: for a stolen phone the person also
+  changes their password, which ends their staff tokens and every other
+  session.
 - **The token endpoint asks the same factor.** `POST /api/v1/platform/auth/login`
-  takes `email`, `password` and, for every user `staff_mfa.requires_mfa` covers
-  (a superuser), a `code` (authenticator or recovery code), checked by
-  `staff_mfa.verify_second_factor`, the helper the admin form's `code` step
-  uses, with the same lockout and failure count. A superuser who has not set up
+  takes `email`, `password` and a `code` (authenticator or recovery code),
+  checked by `staff_mfa.verify_second_factor`, the helper the admin form's `code` step
+  uses, with the same lockout and failure count. An account that has not set up
   an authenticator gets `403 mfa_enrolment_required`: enrolment needs the QR
   step, which stays in the admin login, so sign in there once first. Other
   answers: `401 mfa_code_required` (none sent), `401 mfa_wrong_code`,
@@ -454,9 +459,11 @@ protect the Django admin login either.
   own domains.
 - **MFA is not bypassed.** The reset sets a password and nothing else:
   `post_reset_login` stays off, so nobody is signed in, and the authenticators
-  are untouched, so a platform superuser still meets the code (or the
-  enrolment) step of the login form next time. A mailbox alone never yields a
-  session. The reset also ends the account's staff API tokens
+  are untouched, so the person still meets the code (or the enrolment) step of
+  the login form next time. For an account that has set up its authenticator,
+  a mailbox alone never yields a session; the first sign-in of one that has
+  not trusts whoever holds the password, so a new member signs in soon after
+  they are added. The reset also ends the account's staff API tokens
   (`PlatformStaffToken`), which the old password could have minted.
 
 ## Builder session tokens

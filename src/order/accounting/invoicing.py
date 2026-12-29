@@ -55,6 +55,7 @@ from order.accounting.credit_documents import credit_breakdown
 from order.accounting.receipt_rules import (
     ReceiptDeferred,
     ReceiptNotIssuable,
+    clear_receipt_flags,
     receipt_issuable,
     receipt_refusal,
     refuse_if_fully_refunded,
@@ -63,6 +64,7 @@ from order.accounting.receipt_rules import (
 )
 from order.accounting.taxation import breakdown_by_rate, order_vat_lines
 from order.enum.document_type import OrderDocumentTypeEnum
+from order.enum.receipt import ReceiptFlag
 from order.models.history import OrderHistory
 from order.models.invoice import Invoice, InvoiceCounter
 from order.models.order import Order
@@ -316,6 +318,7 @@ def _persist_invoice_row(
         # Save so ``invoice.pk`` exists when the upload_to callable builds
         # the file path during the (post-commit) render step.
         invoice.save()
+        clear_receipt_flags(locked, *ReceiptFlag)
         _note_what_it_leaves(locked, invoice)
     else:
         # Only what rendering owns: *existing* was read before the order

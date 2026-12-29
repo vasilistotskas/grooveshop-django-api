@@ -25,7 +25,7 @@ that row. So the flow is Django's own ``PasswordResetView`` /
   because the form makes us mail an address the caller chose.
 - **MFA is not bypassed.** The reset sets a password and nothing else: it
   does not log the user in (``post_reset_login`` stays off) and leaves
-  their authenticators alone, so a platform superuser still passes the
+  their authenticators alone, so the person still passes the
   code step of the admin login (``admin.staff_mfa``) next time. A reset
   also ends the staff API tokens the old password could have minted.
 
@@ -49,7 +49,7 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.cache import cache
-from django.db import connection
+from django.db import connection, transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
@@ -145,7 +145,7 @@ class StaffSetPasswordForm(SetPasswordForm):
             # against the old password no longer count. First, so a cache
             # that cannot be written fails the reset before anything changes.
             staff_login_limits.clear_account(self.user.email)
-        with schema_context(get_public_schema_name()):
+        with schema_context(get_public_schema_name()), transaction.atomic():
             user = super().save(commit)
             if commit:
                 PlatformStaffToken.objects.filter(user=user).delete()

@@ -33,6 +33,7 @@ from order.accounting.credit_allocation import allocation as credit_allocation
 from order.accounting.credit_allocation_backfill import (
     backfill_credit_allocations,
 )
+from order.accounting.receipt_rules import clear_receipt_deferral
 from order.communications.review_request import (
     awaiting_review_request,
     delivery_window,
@@ -58,11 +59,7 @@ from order.payments import payment_hold, settlement
 from order.payments.payment import get_payment_provider_class
 from order.payments.provider import OpenPayment
 from order.refunds import refund_reconciliation
-from order.tasks.receipts import (
-    RECEIPT_DEFERRED_FLAG,
-    generate_order_invoice,
-    set_receipt_deferred,
-)
+from order.tasks.receipts import generate_order_invoice
 from tenant.celery import dispatch_on_commit
 
 logger = logging.getLogger(__name__)
@@ -225,16 +222,14 @@ def allocate_credit_sources() -> int:
     done = backfill_credit_allocations()
     if done:
         logger.info("allocate_credit_sources: allocated %s sources", done)
-    for order in Order.objects.filter(
-        **{f"metadata__{RECEIPT_DEFERRED_FLAG}": True}
-    ):
+    for order in Order.objects.receipt_deferred():
         if order.invoice is not None:
-            set_receipt_deferred(order.pk, False)
+            clear_receipt_deferral(order.pk)
         elif not credit_allocation.undecided(order):
             # The flag means "waiting for undecided sources", nothing more:
             # they are decided, so from here the receipt follows the normal
-            # failure path (a failure record, retries) like any other.
-            set_receipt_deferred(order.pk, False)
+            # retries. A last failure leaves it on the missing receipts list.
+            clear_receipt_deferral(order.pk)
             dispatch_on_commit(generate_order_invoice, [order.pk])
     return done
 

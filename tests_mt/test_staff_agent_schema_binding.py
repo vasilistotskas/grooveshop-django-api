@@ -27,6 +27,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
 from allauth.idp.oidc.models import Client, Token
+from django.core.exceptions import NON_FIELD_ERRORS
 from django.test import Client as HttpClient
 from django.test import override_settings
 from django.urls import reverse
@@ -39,6 +40,7 @@ from django_tenants.utils import (
 )
 
 from tenant.models import TenantDomain, UserTenantMembership
+from tests.utils.staff import enrol_staff_mfa, staff_sign_in
 from tests.utils.store_settings import switch_store_settings
 from user.models import UserAccount
 
@@ -312,15 +314,17 @@ def _pkce() -> tuple[str, str]:
     return verifier, challenge
 
 
-def _sign_in(client: HttpClient, email: str, next_url: str):
-    return client.post(
-        f"/identity/staff/login/?{urlencode({'next': next_url})}",
-        {
-            "step": "password",
-            "username": email,
-            "password": PASSWORD,
-            "next": next_url,
-        },
+def _login_url(next_url: str) -> str:
+    return f"/identity/staff/login/?{urlencode({'next': next_url})}"
+
+
+def _sign_in(client: HttpClient, staff: UserAccount, next_url: str):
+    return staff_sign_in(
+        client,
+        staff,
+        PASSWORD,
+        login_url=_login_url(next_url),
+        next_url=next_url,
         secure=True,
     )
 
@@ -342,7 +346,7 @@ def test_a_staff_member_connects_an_ai_app_end_to_end(
     assert first.status_code == 302
     assert urlsplit(first["Location"]).path == "/identity/staff/login/"
 
-    signed_in = _sign_in(client, staff.email, authorize)
+    signed_in = _sign_in(client, staff, authorize)
     assert signed_in.status_code == 302, signed_in.content
     assert signed_in["Location"] == authorize
 
@@ -390,6 +394,33 @@ def test_a_staff_member_connects_an_ai_app_end_to_end(
 
 
 @override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
+def test_a_password_alone_connects_nothing(mt_public_tenant, mt_tenant):
+    """An account without an authenticator is sent to the admin to set it up;
+    one with an authenticator is asked for its code."""
+    owner = _staff_member("mt-staff-one-factor@example.com", mt_tenant, "owner")
+    authorize = "/identity/o/authorize?" + _authorize_query(
+        _staff_client(), _resource(mt_tenant), _pkce()[1]
+    )
+    password = {
+        "step": "password",
+        "username": owner.email,
+        "password": PASSWORD,
+    }
+    client = _connect_client()
+
+    refused = client.post(_login_url(authorize), password, secure=True)
+    enrol_staff_mfa(owner)
+    asked = client.post(_login_url(authorize), password, secure=True)
+
+    assert refused.context["form"].step == "password"
+    assert refused.context["form"].has_error(
+        NON_FIELD_ERRORS, "mfa_enrolment_required"
+    )
+    assert asked.context["form"].step == "code"
+    assert client.get(authorize, secure=True).status_code == 302
+
+
+@override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
 def test_someone_off_the_team_is_refused_at_consent(
     mt_public_tenant, mt_tenant, mt_tenant_b
 ):
@@ -402,7 +433,7 @@ def test_someone_off_the_team_is_refused_at_consent(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, _resource(mt_tenant), challenge
     )
-    _sign_in(client, outsider.email, authorize)
+    _sign_in(client, outsider, authorize)
 
     response = client.get(authorize, secure=True)
 
@@ -421,7 +452,7 @@ def test_an_unknown_store_is_refused_before_consent(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, "https://not-a-store.test/mcp/admin", challenge
     )
-    _sign_in(client, owner.email, authorize)
+    _sign_in(client, owner, authorize)
 
     response = client.get(authorize, secure=True)
 
@@ -440,7 +471,7 @@ def test_a_store_that_turns_it_off_refuses_consent_and_connected_apps(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, _resource(mt_tenant), challenge
     )
-    _sign_in(client, owner.email, authorize)
+    _sign_in(client, owner, authorize)
     assert client.get(authorize, secure=True).status_code == 200
 
     _allow(mt_tenant, on=False)
@@ -465,7 +496,7 @@ def _authorization_code(
     authorize = "/identity/o/authorize?" + _authorize_query(
         client_id, _resource(mt_tenant), challenge
     )
-    _sign_in(client, staff.email, authorize)
+    _sign_in(client, staff, authorize)
     consent = client.get(authorize, secure=True)
     assert consent.status_code == 200
     granted = client.post(

@@ -3,12 +3,17 @@
 import logging
 
 from django.db import transaction
+from django.utils import translation
 from djstripe.event_handlers import djstripe_receiver
 from djstripe.models import Event
 
 from emails import send
 from giftcard.services import GiftCardService
 from giftcard.withdrawals import GiftCardWithdrawalService
+from loyalty.reversals import (
+    describe_taken_back_points,
+    points_taken_back_for_order,
+)
 from order.emails.ops import RefundFailed
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import (
@@ -231,6 +236,10 @@ def handle_stripe_refund_failed(sender, **kwargs):
     customer is still owed the money), and the customer email and the
     credit document stand (they record what the merchant owes). Staff pay
     the customer by other means, or refund again once the cause is cleared.
+    When the earlier refund had already taken back earned loyalty points or
+    referral rewards for the order, the note and email also list what was
+    taken back, read from the ledger, and when the platform team adds it
+    again by hand.
     """
     logger.debug("Processing Stripe refund failure webhook")
 
@@ -317,6 +326,7 @@ def handle_stripe_refund_failed(sender, **kwargs):
                 "amount": str(failed.amount),
             },
         )
+        points_taken_back = points_taken_back_for_order(order)
         note = (
             f"Stripe reported refund {refund_id} of {failed} FAILED "
             f"({reason}): the money was not paid back to the customer and "
@@ -324,6 +334,10 @@ def handle_stripe_refund_failed(sender, **kwargs):
             "pay them back another way or refund again once the cause is "
             "cleared. Gift-card credit and points released for it stay."
         )
+        with translation.override("en"):
+            points_note = describe_taken_back_points(points_taken_back)
+        if points_note:
+            note = f"{note} {points_note}"
         OrderHistory.log_note(order=order, note=note)
         try:
             send.send_email(
@@ -334,6 +348,7 @@ def handle_stripe_refund_failed(sender, **kwargs):
                     refund_id=refund_id,
                     amount=failed,
                     reason=reason,
+                    points_taken_back=points_taken_back,
                 ),
             )
         except Exception:

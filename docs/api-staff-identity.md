@@ -296,7 +296,9 @@ made by this form alone, so it stands for both factors.
   with allauth's own helpers (`allauth.mfa`: code validation, replay
   protection and recovery codes). `src/admin/staff_mfa.py` only carries the
   steps and the enrolment. `allauth.mfa` is in `SHARED_APPS` as well as `TENANT_APPS`, so the
-  authenticator rows sit in the public schema next to the platform user.
+  authenticator rows sit in the public schema next to the platform user. The
+  app's secret and the seed of the recovery codes are encrypted there
+  ([`secret-encryption.md`](secret-encryption.md), "Authenticator secrets").
 - **A step-by-step sign-in held in the session.** The password is posted
   once; the form then stores a pending sign-in in the session
   (`staff_mfa.PENDING_SESSION_KEY`: user id, step, the hash of the proven
@@ -316,7 +318,7 @@ made by this form alone, so it stands for both factors.
   another one under way starts again) and shows the ten recovery codes once
   (copy and download buttons); confirming them completes the same
   sign-in, with no second login. The code that enrolled is spent. The
-  recovery codes sit in the pending sign-in until confirmed, so a reload
+  recovery codes are read from their row until confirmed, so a reload
   does not lose them.
 - **Guessing is bounded:** five code attempts per user in fifteen minutes
   (cache), then even a right one is refused. The attempt is counted BEFORE the
@@ -340,6 +342,12 @@ made by this form alone, so it stands for both factors.
   answers: `401 mfa_code_required` (none sent), `401 mfa_wrong_code`,
   `429 mfa_locked`. A token already issued keeps working until the account's
   app or password changes. WebAuthn/passkeys are not offered for the admin login.
+
+- **No key opens the authenticator** (its key was removed from
+  `FIELD_ENCRYPTION_KEYS`): the sign-in is refused as when the cache is down,
+  "Sign-in is temporarily unavailable, try again shortly." or `503
+  staff_login_unavailable`, and an ERROR line names the row. What to do is in
+  [`secret-encryption.md`](secret-encryption.md), "When no key opens one".
 
 ### A person changes their own (`src/admin/staff_mfa_page.py`)
 

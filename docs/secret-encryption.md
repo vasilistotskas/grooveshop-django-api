@@ -1,4 +1,4 @@
-# Encryption of merchant secrets at rest
+# Encryption of secrets at rest
 
 A store's third-party credentials live on its `tenant.Tenant` row, in the
 public schema. They are stored as Fernet tokens (`cryptography`:
@@ -6,6 +6,10 @@ AES-128-CBC with an HMAC-SHA256 tag), so a database dump, replica or backup
 that leaves the cluster carries ciphertext only. The application reads and
 writes plain strings: `EncryptedCharField` (`src/core/db/encrypted_fields.py`)
 encrypts on write and decrypts when a row is loaded.
+
+The secrets of authenticator apps and recovery codes, staff's and customers',
+are encrypted with the same keys in allauth's own table: "Authenticator
+secrets" below.
 
 ## What is encrypted
 
@@ -40,7 +44,9 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
 - **Losing every key loses every secret.** Keep the key in the
   `backend-secrets` SealedSecret and in the operator's own secret store;
   a database backup is useless without it. Merchants can re-enter their
-  credentials, but only after the operator tells them to.
+  credentials, but only after the operator tells them to. Nobody with an
+  authenticator app can sign in with it until it is removed: "When no key
+  opens one" below.
 - The key must be present in every namespace and for the PreSync hook that
   runs the migrations.
 
@@ -59,8 +65,9 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
 - Every save of a `Tenant` re-encrypts all its secrets (a different token,
   the same plaintext). Measured on the dev machine: decrypting one token
   takes about 5 microseconds, a fully populated row about 70 microseconds.
-- `dumpdata` and the admin export the decrypted value, like any read
-  through the model.
+- `dumpdata` and the admin export the decrypted value of a `Tenant` field,
+  like any read through the model. An authenticator's they give as it is
+  stored, encrypted.
 - A store role never sees a secret the platform sets. On the store's own
   profile, the encrypted fields that are not in
   `TENANT_SELF_EDITABLE_FIELDS` (`acp_bearer_token`,
@@ -83,34 +90,102 @@ derived from `SECRET_KEY`, so rotating one does not touch the other.
    use `<new>`; old tokens still decrypt.
 3. Once the rollout has finished, from a `grooveshop-infrastructure` checkout, run
    `uv run -q scripts/manage-pod.py production rotate_tenant_secrets` (and the
-   same with `staging` for its key). It runs in a pod of its own, with the
+   same with `staging` for its key), twice. It runs in a pod of its own, with the
    Deployment's keys (`grooveshop-infrastructure/docs/deploying.md`, "Running
-   `manage.py`"). It re-encrypts every token an older key wrote and prints only
-   counts
-   (`Re-encrypted N value(s) across M tenant(s); K already under the
-   primary key.`). It is idempotent, and it aborts naming the tenant and
-   field, writing nothing for them, if a token no configured key opens.
-4. Remove `<old>` from `FIELD_ENCRYPTION_KEYS` and deploy again.
+   `manage.py`"). It re-encrypts every token an older key wrote, on the
+   `Tenant` rows and on the authenticator rows of `public` and of every
+   store's schema, suspended stores included, and prints only counts:
+
+   ```text
+   Re-encrypted N value(s) across M tenant(s); K already under the primary key.
+   Authenticators in S schema(s): re-encrypted N, encrypted M that were not yet; K already under the primary key.
+   ```
+
+   It is idempotent, and the second run must report nothing re-encrypted and
+   nothing encrypted: a page that was saving a row while the first run passed
+   can have put the older token back. A token no configured key opens aborts
+   the run, naming the tenant and the field, or the schema and the
+   authenticator's id, never a value. All of them are read before anything is
+   written, so an aborted run has changed nothing. Put the missing key back,
+   or remove that authenticator ("When no key opens one" below), and run it
+   again.
+4. Remove `<old>` from `FIELD_ENCRYPTION_KEYS` and deploy again. Never
+   before step 3 has finished: whatever only `<old>` opens is lost with it.
 
 Do not skip step 2: a pod that still has only `<old>` cannot read a token
 written under `<new>`.
 
 ## Authenticator secrets
 
-allauth keeps the secret of an authenticator app and the seed of its recovery
-codes in `mfa_authenticator.data`: the staff's in `public`, each store's
-customers' in the store's schema. They become encrypted like the rest in three
-releases, because a release that cannot read the encrypted form answers a
-code with a 500, and the release before the one that writes it is what a
-rollback returns to:
+allauth keeps the second factor in `mfa_authenticator.data`: the staff's rows
+in `public`, each store's customers' in the store's schema. Three values there
+are secrets, stored as Fernet tokens: the `secret` of an authenticator app, the
+`seed` its recovery codes are made from, and each of `migrated_codes`, a list
+in place of the seed where codes came from another system. The rest of the JSON
+(which codes are spent, when they were shown) is plain, and so is a passkey's
+row, which holds a public key.
 
-1. `core.adapter.MFAAdapter.decrypt` reads both forms; nothing is written
-   differently.
-2. `encrypt` writes the encrypted form, a migration converts the rows of
-   every schema, and `rotate_tenant_secrets` covers them. From here on no key
-   is removed before that command has run.
-3. What the pods of release 1 still wrote is converted, and the old reading
-   goes.
+- `core.adapter.MFAAdapter` (`MFA_ADAPTER`) encrypts and decrypts. allauth
+  calls it for every row it makes and every one it reads, so code that writes
+  an authenticator goes through allauth's classes (`TOTP.activate`,
+  `RecoveryCodes.activate`), tests included, and never fills `data` by hand.
+- **Decrypted only when needed.** Loading a row does not decrypt it. Checking
+  a code does, and so does showing or counting recovery codes, for that row
+  alone.
+- `src/core/authenticator_secrets.py` is the one place that knows which values
+  are secrets. What rewrites stored rows (a migration,
+  `rotate_tenant_secrets`) goes through its `rewrite`: one row at a time, read
+  under its lock, the secrets changed and nothing else. A copy read before the
+  lock would make a recovery code spent meanwhile good again.
+- A tenant export (`dumpdata`) carries these rows encrypted, so they work
+  nowhere else: a store that moves away has its customers set up their second
+  factor again. The staging refresh deletes them
+  ([`staging-anonymise.md`](staging-anonymise.md)), and a customer's own data
+  export does not include them.
+- allauth's "trust this browser" (`MFA_TRUST_ENABLED`, off) recognises a
+  browser by the stored seed. Were it switched on, every rotation would make
+  those browsers ask for a code again.
+
+### When no key opens one
+
+No code can be checked, so no code is accepted: the sign-in is refused, never
+let through on the password alone. One ERROR line of `core.adapter` names the
+schema and the row's id at each try.
+
+- **Staff**, at the admin login: "Sign-in is temporarily unavailable, try
+  again shortly." The token endpoint answers `503 staff_login_unavailable`.
+  The try counts towards the lockout like any other, because the account's
+  other row may still be readable, and guessing at it stays bounded.
+- **Customers**, at `/_allauth/`, and staff on their own "Two-step
+  verification" page: 503 `temporarily_unavailable`, the answer of every
+  security check that cannot run ([`error-contract.md`](error-contract.md)).
+  A customer who also has a passkey signs in with that.
+
+Put the key back if it exists anywhere: nothing else is needed. If it is lost:
+
+- **a staff member**: `manage.py reset_staff_mfa <email>`
+  ([`api-staff-identity.md`](api-staff-identity.md)); the next login sets up
+  a new app.
+- **a customer**: there is no command. A platform superuser opens the store's
+  admin, System, "MFA Authenticators", and deletes the customer's rows, the
+  app and the recovery codes both (recovery codes left behind would be kept,
+  unreadable, by the next app). The customer then signs in with the password
+  alone and sets up a new app. Be sure first that it is the customer who asks.
+
+### Where this stands
+
+The rows became encrypted in three releases, because each release has to read
+what the one after it writes, for its rollout and for a rollback:
+
+1. (Shipped.) `decrypt` reads both forms.
+2. (This release.) `encrypt` writes the encrypted form, `user` migration
+   `0048` converts the rows of every schema, and `rotate_tenant_secrets`
+   covers them. A rollback may go to release 1, not to one before it. The pods
+   of release 1 go on writing their form until the rollout ends, so run
+   `rotate_tenant_secrets` once after it: "encrypted M that were not yet"
+   counts what it found.
+3. (Next.) A migration converts whatever is left, and `decrypt` stops reading
+   the other form.
 
 ## Not covered
 

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from unittest import mock
 
 import pytest
-from allauth.mfa.models import Authenticator
+from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.exceptions import ValidationError
@@ -205,9 +205,7 @@ class TestMfaCannotLockOutTheDemoAccount(TestCase):
         # not the demo short-circuit. Enrolling one would flip it.
         assert adapter.is_mfa_enabled(user) is False
 
-        Authenticator.objects.create(
-            user=user, type=Authenticator.Type.TOTP, data={"secret": "x"}
-        )
+        TOTP.activate(user, generate_totp_secret())
         assert adapter.is_mfa_enabled(user) is True
 
 

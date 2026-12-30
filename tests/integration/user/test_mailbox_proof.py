@@ -202,11 +202,7 @@ def _unproven_account() -> tuple[UserAccount, list[int]]:
     SocialAccount.objects.create(
         user=account, provider="google", uid="earlier-link"
     )
-    Authenticator.objects.create(
-        user=account,
-        type=Authenticator.Type.TOTP,
-        data={"secret": totp_auth.generate_totp_secret()},
-    )
+    totp_auth.TOTP.activate(account, totp_auth.generate_totp_secret())
     api_token = get_token_model().objects.create(user=account)[0]
     _agent_token(account)
     return account, [api_token.pk]

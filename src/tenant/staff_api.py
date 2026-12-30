@@ -94,7 +94,8 @@ class PlatformStaffLoginView(APIView):
             503: OpenApiResponse(
                 ErrorResponseSerializer,
                 description="`staff_login_unavailable`: the attempt "
-                "counters cannot be reached, so sign-in is refused.",
+                "counters cannot be reached, or the account's authenticator "
+                "cannot be read, so sign-in is refused.",
             ),
             429: OpenApiResponse(
                 ErrorResponseSerializer,

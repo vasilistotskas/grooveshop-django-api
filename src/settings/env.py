@@ -60,11 +60,12 @@ if not SECRET_KEY:
         )
     SECRET_KEY = "insecure-dev-key-do-not-use-in-production"
 
-# Fernet keys that encrypt merchant secrets at rest
+# Fernet keys that encrypt merchant and authenticator secrets at rest
 # (``core.db.encrypted_fields``), comma separated. The FIRST key encrypts
-# and every key decrypts, so a rotation is: put the new key first, deploy,
-# run ``rotate_tenant_secrets``, drop the old key. Never derived from
-# SECRET_KEY. Generate one with ``Fernet.generate_key()``; the runbook is
+# and every key decrypts, so a rotation is: add the new key last and deploy,
+# so that every pod can read it; put it first and deploy; run
+# ``rotate_tenant_secrets``; drop the old key. Never derived from SECRET_KEY.
+# Generate one with ``Fernet.generate_key()``; the runbook is
 # ``docs/secret-encryption.md``.
 FIELD_ENCRYPTION_KEYS = [
     key.strip()

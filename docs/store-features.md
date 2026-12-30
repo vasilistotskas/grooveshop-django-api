@@ -314,7 +314,10 @@ storefront's schemas reject.
 A store with both `blog` and `loyalty` can set `LOYALTY_STREAK_POINTS` above
 zero to pay a small bonus. The default is zero. The browser reports the read,
 so a script can report one too. Publish the rules in the store's loyalty terms
-and include the generated privacy section before switching this on.
+before switching this on. The platform privacy policy includes the
+`reading-streak` marker beside the quiz section. Stores with their own
+policy must add the marker before enabling rewards. The section appears
+only while the store rewards daily reading.
 
 `POST /api/v1/loyalty/streak/read` takes no body. A signed-in customer with a
 verified email can count one read per local calendar day (`TIME_ZONE`, as for
@@ -342,8 +345,10 @@ last read is at most one day plus the grace days left in that run
 read completed a run. Comments return `readingBadge` in the request language
 (`LOYALTY_STREAK_BADGE_EL` or `LOYALTY_STREAK_BADGE_EN`). A blank name hides
 the badge. A preference change or a mailbox handover that deletes a row with
-the badge on purges the blog after commit. Consumers must also refresh at local
-day boundaries because the run can end without a write.
+the badge on queues a batched purge of the blog, which runs
+`PURGE_DELAY_SECONDS` after the commit (`core.cache.invalidation`). A run can end without
+a write at a local day boundary. In that case a cached comment can still
+show the badge until its entry in the blog cache expires.
 
 ## Blog comment moderation
 

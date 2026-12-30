@@ -91,7 +91,7 @@ def test_real_values_are_not_mocks(probe_module):
 
 def test_a_module_outside_the_first_party_packages_is_not_read(monkeypatch):
     other = types.ModuleType("not_first_party_probe")
-    other.leaked = mock.MagicMock()
+    other.__dict__["leaked"] = mock.MagicMock()
     monkeypatch.setitem(sys.modules, "not_first_party_probe", other)
 
     assert [
@@ -109,6 +109,7 @@ def test_a_lazy_import_proxy_is_read_without_resolving_it(
     source = tmp_path / "lazy_holder_probe.py"
     source.write_text("lazy import module_that_does_not_exist_probe\n")
     spec = importlib.util.spec_from_file_location("lazy_holder_probe", source)
+    assert spec is not None and spec.loader is not None
     holder = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(holder)
     proxy = vars(holder)["module_that_does_not_exist_probe"]

@@ -23,7 +23,7 @@ from djmoney.money import Money
 from order.enum.status import OrderStatus
 from order.factories.order import OrderFactory
 from product.factories import ProductFactory
-from promotion.coupon_picker import CouponPickerService
+from promotion.coupon_picker import CouponOption, CouponPickerService
 from promotion.coupons import CouponError, CouponService
 from promotion.engine import stacking
 from promotion.engine.evaluation import PromotionEngine
@@ -62,7 +62,7 @@ def _automatic(*, name="Auto", **kwargs):
     return promotion
 
 
-def _by_code(options) -> dict[str, object]:
+def _by_code(options: list[CouponOption]) -> dict[str, CouponOption]:
     return {option.code.code: option for option in options}
 
 

@@ -150,7 +150,7 @@ class TestAdminLoginFlow:
         # has_permission() denies (no membership on tenant B) —
         # redirected away from the index instead of rendering it.
         assert index_response.status_code == 302
-        assert "login" in index_response.url
+        assert "login" in index_response["Location"]
 
     def test_tenant_schema_customer_credentials_rejected(
         self, tenant_a, bind_tenant_and_schema
@@ -253,7 +253,7 @@ class TestAdminLoginFlow:
             INDEX_URL, SERVER_NAME="tenant-a.example.com"
         )
         assert index_response.status_code == 302
-        assert "login" in index_response.url
+        assert "login" in index_response["Location"]
 
 
 class TestPlatformHostFlow:

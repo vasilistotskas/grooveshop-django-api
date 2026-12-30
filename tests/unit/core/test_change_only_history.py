@@ -45,9 +45,9 @@ class TestAcsShipmentHistory:
         shipment.save(update_fields=["shipment_state", "last_polled_at"])
 
         assert shipment.history.count() == before + 1
-        assert shipment.history.first().shipment_state == (
-            AcsShipmentState.IN_TRANSIT
-        )
+        latest = shipment.history.first()
+        assert latest is not None
+        assert latest.shipment_state == AcsShipmentState.IN_TRANSIT
 
     def test_a_full_save_writes_one(self):
         shipment = AcsShipmentFactory(with_voucher=True)

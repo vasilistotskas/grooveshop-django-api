@@ -1,7 +1,8 @@
+from django.test import SimpleTestCase
 from rest_framework import serializers
 
 
-class TestURLFixerMixin:
+class TestURLFixerMixin(SimpleTestCase):
     """
     Test mixin that temporarily modifies serializer field output methods to use relative URLs.
     This fixes the discrepancy between serializer output in tests (with http://testserver/)

@@ -29,7 +29,7 @@ class ContactQuerySet(OptimizedQuerySet):
         """
         return self.for_list()
 
-    def by_email_domain(self, domain):
+    def by_email_domain(self, domain: str) -> Self:
         return self.filter(email__iendswith=f"@{domain}")
 
 

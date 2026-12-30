@@ -56,6 +56,11 @@ class ProductCategory(
     )
 
     objects: CategoryManager = CategoryManager()
+    #: Translated fields.
+    name: str | None
+    footer_text: str | None
+    #: The depth in the tree (django-mptt).
+    level: int
 
     class Meta(TypedModelMeta):
         verbose_name = _("Product Category")

@@ -39,7 +39,9 @@ NOT_PERSONAL_COLUMNS = {
 
 
 def test_every_scrubbed_order_field_is_personal_or_not_on_purpose():
-    scrubbed = set(REGISTRY["order.Order"].fields)
+    rule = REGISTRY["order.Order"]
+    assert hasattr(rule, "fields")
+    scrubbed = set(rule.fields)
 
     unaccounted = (
         scrubbed - set(Order.PERSONAL_FIELDS) - set(NOT_PERSONAL_COLUMNS)

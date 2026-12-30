@@ -79,7 +79,7 @@ def _anon_request(factory: APIRequestFactory, **headers):
     return request
 
 
-class _GatewayCartKeyTests:
+class _GatewayCartKeyTests(TestCase):
     """A request the agent gateway authenticates is keyed on its cart.
 
     Every buyer an AI platform serves reaches Django from the platform's
@@ -87,6 +87,7 @@ class _GatewayCartKeyTests:
     that exists earns its own: anything else is the address's.
     """
 
+    __test__ = False
     throttle_class: type
 
     def setUp(self) -> None:
@@ -219,14 +220,16 @@ class _GatewayCartKeyTests:
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
-class CartMutationAnonThrottleTestCase(_GatewayCartKeyTests, TestCase):
+class CartMutationAnonThrottleTestCase(_GatewayCartKeyTests):
+    __test__ = True
     throttle_class = CartMutationAnonThrottle
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
-class OrderCreateAnonThrottleTestCase(_GatewayCartKeyTests, TestCase):
+class OrderCreateAnonThrottleTestCase(_GatewayCartKeyTests):
     """Order creation from the gateway is budgeted per cart (#699)."""
 
+    __test__ = True
     throttle_class = OrderCreateAnonThrottle
 
 
@@ -399,7 +402,7 @@ def _payment_key(
     return throttle_class().get_cache_key(request, view=None)
 
 
-class _GatewayPaymentKeyTests:
+class _GatewayPaymentKeyTests(TestCase):
     """The gateway asks for a payment link right after placing an online
     order; keyed on the platform's address, the sixth agent order in a
     minute would be placed with no link. Keyed on the order the route
@@ -407,6 +410,7 @@ class _GatewayPaymentKeyTests:
     spelled the way guest authorization reads it
     (`Order.opens_for_guest`)."""
 
+    __test__ = False
     throttle_class: type
 
     def setUp(self) -> None:
@@ -589,7 +593,8 @@ class _GatewayPaymentKeyTests:
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
-class PaymentAttemptAnonThrottleTestCase(_GatewayPaymentKeyTests, TestCase):
+class PaymentAttemptAnonThrottleTestCase(_GatewayPaymentKeyTests):
+    __test__ = True
     throttle_class = PaymentAttemptAnonThrottle
 
     def test_a_signed_in_gateway_request_is_not_counted(self) -> None:
@@ -605,7 +610,7 @@ class PaymentAttemptAnonThrottleTestCase(_GatewayPaymentKeyTests, TestCase):
         )
 
 
-class _GatewayUserBudgetTests:
+class _GatewayUserBudgetTests(TestCase):
     """The signed-in half of a pair (``UserRateThrottle``) keys an
     anonymous request on its address, so every buyer a gateway serves was
     one caller. A request carrying the gateway's secret is keyed on its
@@ -613,6 +618,7 @@ class _GatewayUserBudgetTests:
     everyone else keeps the address.
     """
 
+    __test__ = False
     throttle_class: type
     scope: str
 
@@ -781,10 +787,13 @@ class _GatewayUserBudgetTests:
         self.assertNotIn("gw:", key)
 
 
-class _AddressOnOrderRoutesTests:
+class _AddressOnOrderRoutesTests(TestCase):
     """Only the payment throttles budget a gateway call per order. A cart
     or order-create throttle on a payment-shaped path, with an order that
     exists and its uuid, still keys on the address."""
+
+    __test__ = False
+    throttle_class: type
 
     def test_an_order_route_names_no_order(self) -> None:
         order = _guest_order()
@@ -799,30 +808,34 @@ class _AddressOnOrderRoutesTests:
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
 class CartMutationThrottleTestCase(
-    _GatewayUserBudgetTests, _AddressOnOrderRoutesTests, TestCase
+    _GatewayUserBudgetTests, _AddressOnOrderRoutesTests
 ):
+    __test__ = True
     throttle_class = CartMutationThrottle
     scope = "cart_mutation"
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
 class CouponApplyThrottleTestCase(
-    _GatewayUserBudgetTests, _AddressOnOrderRoutesTests, TestCase
+    _GatewayUserBudgetTests, _AddressOnOrderRoutesTests
 ):
+    __test__ = True
     throttle_class = CouponApplyThrottle
     scope = "coupon_apply"
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
 class OrderCreateThrottleTestCase(
-    _GatewayUserBudgetTests, _AddressOnOrderRoutesTests, TestCase
+    _GatewayUserBudgetTests, _AddressOnOrderRoutesTests
 ):
+    __test__ = True
     throttle_class = OrderCreateThrottle
     scope = "order_create"
 
 
 @override_settings(AGENT_GATEWAY_INTERNAL_SECRET=SECRET)
-class PaymentAttemptThrottleTestCase(_GatewayPaymentKeyTests, TestCase):
+class PaymentAttemptThrottleTestCase(_GatewayPaymentKeyTests):
+    __test__ = True
     throttle_class = PaymentAttemptThrottle
 
     def test_a_signed_in_caller_keys_on_the_account(self) -> None:

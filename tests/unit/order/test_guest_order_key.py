@@ -13,6 +13,7 @@ from uuid import uuid4
 import pytest
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.request import Request
 from rest_framework.test import APIRequestFactory
 
 from core.api.permissions import IsOwnerOrAdminOrGuest
@@ -107,8 +108,7 @@ class TestOpensByEmail:
 
 class TestTheTwoPlacesThatCheckIt:
     def _permission(self, order: Order, uuid: object) -> bool:
-        request = APIRequestFactory().get("/", {"uuid": str(uuid)})
-        request.query_params = request.GET
+        request = Request(APIRequestFactory().get("/", {"uuid": str(uuid)}))
         request.user = None
         request.parser_context = {"kwargs": {}}
         return IsOwnerOrAdminOrGuest().has_object_permission(
@@ -127,8 +127,7 @@ class TestTheTwoPlacesThatCheckIt:
         view = OrderViewSet()
         view.action = "retrieve_by_uuid"
         view.kwargs = {"uuid": str(order.uuid)}
-        request = APIRequestFactory().get("/")
-        request.query_params = request.GET
+        request = Request(APIRequestFactory().get("/"))
         request.user = None
         view.check_object_permissions(request, order)
 

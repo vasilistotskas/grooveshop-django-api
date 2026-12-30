@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -46,7 +47,7 @@ class TestApply:
         cart, _ = make_cart([(100, 1)])
         code = PromotionCodeFactory(
             promotion=PromotionFactory(
-                starts_at=timezone.now() + timezone.timedelta(days=2)
+                starts_at=timezone.now() + timedelta(days=2)
             )
         )
 
@@ -61,7 +62,7 @@ class TestApply:
         cart, _ = make_cart([(100, 1)])
         code = PromotionCodeFactory(
             promotion=PromotionFactory(
-                ends_at=timezone.now() - timezone.timedelta(days=1)
+                ends_at=timezone.now() - timedelta(days=1)
             )
         )
 

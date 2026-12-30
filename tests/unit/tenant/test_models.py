@@ -12,6 +12,7 @@ from core.utils.tenant_urls import STOREFRONT_LOCALES
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, TenantDomain, UserTenantMembership
 from tenant.validators import validate_reserved_schema_name
+from tests.utils.model_fields import model_field
 from tests.utils.staff import store_tenant
 
 User = get_user_model()
@@ -574,5 +575,6 @@ def test_locales_are_limited_to_the_storefront_ones():
     assert {"default_locale", "available_locales"} <= set(
         exc_info.value.message_dict
     )
-    choices = Tenant._meta.get_field("default_locale").choices
+    choices = model_field(Tenant, "default_locale").choices
+    assert choices is not None
     assert [code for code, _label in choices] == list(STOREFRONT_LOCALES)

@@ -162,8 +162,10 @@ class TestModelSettings:
         document does not carry, filters nothing: narrowing the lists
         must not drop a field from the serialised document."""
         product = ProductFactory(num_images=0, num_reviews=0)
+        first_translation = product.translations.first()
+        assert first_translation is not None
         translation = ProductTranslation.get_meilisearch_queryset().get(
-            pk=product.translations.first().pk
+            pk=first_translation.pk
         )
         settings = ProductTranslation.get_meili_settings()
 

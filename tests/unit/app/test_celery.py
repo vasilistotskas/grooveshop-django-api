@@ -19,11 +19,12 @@ class CeleryConfigTestCase(TestCase):
 
         app = celery.create_celery_app()
 
+        self.assertIs(app, mock_celery_instance)
         self.assertTrue(mock_celery.called)
         mock_celery_instance.config_from_object.assert_called_once_with(
             "django.conf:settings", namespace="CELERY"
         )
-        self.assertTrue(app.autodiscover_tasks.called)
+        self.assertTrue(mock_celery_instance.autodiscover_tasks.called)
 
     @patch("core.celery.GrooveShopCelery")
     def test_settings_are_the_only_config_source(self, mock_celery):
@@ -86,11 +87,6 @@ class CeleryConfigTestCase(TestCase):
         self.assertIs(
             conf["worker_cancel_long_running_tasks_on_connection_loss"], True
         )
-
-    def tearDown(self):
-        celery.app = None
-        celery.debug_task = None
-        super().tearDown()
 
 
 class CleanupLogFilesTaskTest(TestCase):

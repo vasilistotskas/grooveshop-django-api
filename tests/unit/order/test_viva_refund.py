@@ -56,6 +56,7 @@ class TestTheRequestAlwaysCarriesAnAmount:
             "amount": [cents],
             "idempotencyKey": [IDEMPOTENCY_KEY],
         }
+        assert delete.url is not None
         assert delete.url.startswith(
             f"https://demo.vivapayments.com/api/transactions/{PAYMENT_ID}?"
         )

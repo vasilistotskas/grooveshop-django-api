@@ -102,6 +102,7 @@ def test_multiple_broken_rules_are_reported_in_order():
 def test_blog_post_save_refuses_last_place_marker_without_full_clean():
     post = BlogPostFactory(slug="blog-slot-edge-refused", body="<p>ok</p>")
     translation = post.translations.first()
+    assert translation is not None
     translation.body = f"<p>Only paragraph</p>{_MARKER}"
 
     with pytest.raises(ValidationError) as exc, transaction.atomic():

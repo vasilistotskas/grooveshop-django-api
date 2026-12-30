@@ -40,6 +40,7 @@ from tenant.validators import (
     validate_auth_panel_setting,
     validate_business_hours_setting,
 )
+from tests.utils.model_fields import model_field
 
 
 def _has_greek(value: object) -> bool:
@@ -453,13 +454,13 @@ class TestLocales(TestCase):
         allowed = {code for code, _label in django_settings.LANGUAGES}
         locales = list(dict.fromkeys(["el", "en"]))
         assert set(locales) <= allowed, (locales, allowed)
-        Tenant._meta.get_field("available_locales").run_validators(locales)
+        model_field(Tenant, "available_locales").run_validators(locales)
 
     def test_the_default_locale_is_never_duplicated(self):
         """A store whose default IS `en` would otherwise be given it
         twice, which the validator rejects."""
 
-        Tenant._meta.get_field("available_locales").run_validators(
+        model_field(Tenant, "available_locales").run_validators(
             list(dict.fromkeys(["en", "en"]))
         )
 

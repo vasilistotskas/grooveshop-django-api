@@ -66,8 +66,9 @@ def test_the_payment_attempt_throttles_reach_the_payment_endpoints():
         get_resolver().resolve("/api/v1/order/1/create_checkout_session").func
     )
 
+    initkwargs = getattr(view, "initkwargs", {})
     assert {
-        throttle.__name__ for throttle in view.initkwargs["throttle_classes"]
+        throttle.__name__ for throttle in initkwargs["throttle_classes"]
     } >= {"PaymentAttemptThrottle", "PaymentAttemptAnonThrottle"}
 
 

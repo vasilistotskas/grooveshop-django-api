@@ -38,7 +38,7 @@ class CreateUserNotificationTestCase(TestCase):
                 "en": {"title": "Hello", "message": "World"},
             },
         )
-        self.assertIsInstance(notification_user, NotificationUser)
+        assert isinstance(notification_user, NotificationUser)
         self.assertEqual(notification_user.user_id, self.user.pk)
         self.assertEqual(
             notification_user.notification.kind, NotificationKindEnum.INFO
@@ -64,6 +64,7 @@ class CreateUserNotificationTestCase(TestCase):
                 "en": {"title": "T", "message": "M"},
             },
         )
+        assert result is not None
         n = result.notification
         self.assertEqual(n.kind, NotificationKindEnum.ERROR)
         self.assertEqual(n.category, NotificationCategoryEnum.PAYMENT)
@@ -114,6 +115,7 @@ class CreateUserNotificationTestCase(TestCase):
                     "xx": {"title": "BAD", "message": "BAD"},
                 },
             )
+        assert notification_user is not None
         translations = notification_user.notification.translations.values_list(
             "language_code", flat=True
         )
@@ -133,6 +135,7 @@ class CreateUserNotificationTestCase(TestCase):
                     "el": {"title": "", "message": ""},
                 },
             )
+        assert notification_user is not None
         translations = notification_user.notification.translations.values_list(
             "language_code", flat=True
         )
@@ -176,6 +179,7 @@ class CreateUserNotificationTestCase(TestCase):
                 "fr": {"title": "Français", "message": "Bonjour"},
             },
         )
+        assert notification_user is not None
         languages = sorted(
             notification_user.notification.translations.values_list(
                 "language_code", flat=True

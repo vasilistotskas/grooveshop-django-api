@@ -81,19 +81,23 @@ class TestSeededAccount:
 
     def test_shipments_carry_the_state_events_and_tracking_number(self, seeded):
 
-        rows = {r.days_ago: r for r in account_content.ORDERS if r.shipment}
+        rows = {
+            r.days_ago: r.shipment
+            for r in account_content.ORDERS
+            if r.shipment is not None
+        }
         acs = AcsShipment.objects.filter(order__user=self._retail())
         boxnow = BoxNowShipment.objects.filter(order__user=self._retail())
         assert acs.count() == sum(
-            1 for r in rows.values() if r.shipment.carrier == "acs"
+            1 for s in rows.values() if s.carrier == "acs"
         )
         assert boxnow.count() == sum(
-            1 for r in rows.values() if r.shipment.carrier == "boxnow"
+            1 for s in rows.values() if s.carrier == "boxnow"
         )
         for shipment in acs:
             row = rows[shipment.order.metadata["demo_seed"]]
-            assert shipment.voucher_no == row.shipment.voucher
-            assert shipment.shipment_state == row.shipment.state
+            assert shipment.voucher_no == row.voucher
+            assert shipment.shipment_state == row.state
             assert shipment.order.tracking_number == shipment.voucher_no
             assert shipment.order.shipping_carrier == "acs"
             assert shipment.events.count() >= 1
@@ -102,9 +106,9 @@ class TestSeededAccount:
             )
         for shipment in boxnow:
             row = rows[shipment.order.metadata["demo_seed"]]
-            assert shipment.parcel_id == row.shipment.voucher
-            assert shipment.parcel_state == row.shipment.state
-            assert shipment.locker_external_id == row.shipment.locker_id
+            assert shipment.parcel_id == row.voucher
+            assert shipment.parcel_state == row.state
+            assert shipment.locker_external_id == row.locker_id
             assert shipment.events.count() >= 2
 
     def test_an_acs_voucher_collects_cash_only_on_a_cash_order(self, seeded):

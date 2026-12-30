@@ -22,6 +22,7 @@ from shipping_boxnow.exceptions import (
     BoxNowConfigError,
     BoxNowRetryableError,
 )
+from tests.utils.mocks import mocked
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -115,15 +116,15 @@ class TestAuthenticate:
                 "expires_in": 3600,
             },
         )
-        client._session.post.return_value = auth_resp
+        mocked(client._session).post.return_value = auth_resp
 
         token = client._get_access_token()
 
         assert token == "abc123"
         cached = django_cache.cache.get(self._token_cache_key(client))
         assert cached == "abc123"
-        client._session.post.assert_called_once()
-        call_kwargs = client._session.post.call_args
+        mocked(client._session).post.assert_called_once()
+        call_kwargs = mocked(client._session).post.call_args
         assert "/api/v1/auth-sessions" in call_kwargs[0][0]
 
     @pytest.mark.django_db
@@ -137,7 +138,7 @@ class TestAuthenticate:
         token = client._get_access_token()
 
         assert token == "cached-token"
-        client._session.post.assert_not_called()
+        mocked(client._session).post.assert_not_called()
 
     @pytest.mark.django_db
     def test_authenticate_force_refresh(self):
@@ -152,12 +153,12 @@ class TestAuthenticate:
                 "expires_in": 3600,
             },
         )
-        client._session.post.return_value = auth_resp
+        mocked(client._session).post.return_value = auth_resp
 
         token = client._get_access_token(force_refresh=True)
 
         assert token == "fresh-token"
-        client._session.post.assert_called_once()
+        mocked(client._session).post.assert_called_once()
 
 
 # ---------------------------------------------------------------------------
@@ -178,12 +179,12 @@ class TestRequest:
         )
         api_resp = _make_response(200, {"ok": True})
 
-        client._session.post.return_value = auth_resp
-        client._session.request.return_value = api_resp
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.return_value = api_resp
 
         client._request("GET", "/api/v1/test")
 
-        _, call_kwargs = client._session.request.call_args
+        _, call_kwargs = mocked(client._session).request.call_args
         headers = call_kwargs["headers"]
         assert headers["Authorization"] == "Bearer mytoken"
 
@@ -202,17 +203,17 @@ class TestRequest:
         resp_200 = _make_response(200, {"result": "ok"})
 
         # First auth returns old token; second returns new token.
-        client._session.post.side_effect = [auth_resp_1, auth_resp_2]
+        mocked(client._session).post.side_effect = [auth_resp_1, auth_resp_2]
         # First request gets 401; retry gets 200.
-        client._session.request.side_effect = [resp_401, resp_200]
+        mocked(client._session).request.side_effect = [resp_401, resp_200]
 
         result = client._request("GET", "/api/v1/test")
 
         assert result.status_code == 200
         # Two POST calls to auth-sessions (initial + refresh on 401).
-        assert client._session.post.call_count == 2
+        assert mocked(client._session).post.call_count == 2
         # Two request calls (initial + retry).
-        assert client._session.request.call_count == 2
+        assert mocked(client._session).request.call_count == 2
 
     @pytest.mark.django_db
     def test_request_5xx_raises_retryable_error(self):
@@ -224,8 +225,8 @@ class TestRequest:
         resp_502 = _make_response(502, {"error": "Bad Gateway"})
         resp_502.ok = False
 
-        client._session.post.return_value = auth_resp
-        client._session.request.return_value = resp_502
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.return_value = resp_502
 
         with pytest.raises(BoxNowRetryableError) as exc_info:
             client._request("GET", "/api/v1/test")
@@ -244,8 +245,8 @@ class TestRequest:
         )
         resp_400.ok = False
 
-        client._session.post.return_value = auth_resp
-        client._session.request.return_value = resp_400
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.return_value = resp_400
 
         with pytest.raises(BoxNowAPIError) as exc_info:
             client._request("GET", "/api/v1/test")
@@ -263,8 +264,10 @@ class TestRequest:
         auth_resp = _make_response(
             200, {"access_token": "tok", "expires_in": 3600}
         )
-        client._session.post.return_value = auth_resp
-        client._session.request.side_effect = requests.ReadTimeout("slow")
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.side_effect = requests.ReadTimeout(
+            "slow"
+        )
 
         with pytest.raises(BoxNowRetryableError):
             client._request("GET", "/api/v1/test")
@@ -273,7 +276,7 @@ class TestRequest:
     def test_token_fetch_read_timeout_raises_retryable_error(self):
         client = _make_client()
         django_cache.cache.delete(client._token_cache_key)
-        client._session.post.side_effect = requests.ReadTimeout("slow")
+        mocked(client._session).post.side_effect = requests.ReadTimeout("slow")
 
         with pytest.raises(BoxNowRetryableError):
             client._get_access_token()
@@ -301,8 +304,8 @@ class TestCreateDeliveryRequest:
                 "parcels": [{"id": "9219709201"}],
             },
         )
-        client._session.post.return_value = auth_resp
-        client._session.request.return_value = api_resp
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.return_value = api_resp
 
         payload = {
             "orderNumber": "ORD-001",
@@ -318,7 +321,7 @@ class TestCreateDeliveryRequest:
         assert result["parcels"][0]["id"] == "9219709201"
 
         # Verify body was sent as camelCase JSON.
-        _, req_kwargs = client._session.request.call_args
+        _, req_kwargs = mocked(client._session).request.call_args
         sent_json = req_kwargs["json"]
         assert "orderNumber" in sent_json
         assert "paymentMode" in sent_json
@@ -335,13 +338,13 @@ class TestCancelParcel:
             200, {"access_token": "tok", "expires_in": 3600}
         )
         api_resp = _make_response(200)
-        client._session.post.return_value = auth_resp
-        client._session.request.return_value = api_resp
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.return_value = api_resp
 
         client.cancel_parcel("9219709201")  # must not raise
 
         # Verify the request was made to the cancel endpoint.
-        call_args_str = str(client._session.request.call_args)
+        call_args_str = str(mocked(client._session).request.call_args)
         assert ":cancel" in call_args_str
 
 
@@ -357,8 +360,8 @@ class TestFetchParcelLabel:
             200, {"access_token": "tok", "expires_in": 3600}
         )
         api_resp = _make_response(200, content=pdf_bytes)
-        client._session.post.return_value = auth_resp
-        client._session.request.return_value = api_resp
+        mocked(client._session).post.return_value = auth_resp
+        mocked(client._session).request.return_value = api_resp
 
         result = client.fetch_parcel_label("9219709201")
 

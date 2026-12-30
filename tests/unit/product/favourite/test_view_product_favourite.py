@@ -113,9 +113,8 @@ class ProductFavouriteViewSetTestCase(TestCase):
 
         for action, expected_serializer in expected_responses.items():
             cfg = self.viewset.serializers_config.get(action)
-            self.assertIsNotNone(
-                cfg,
-                f"Action '{action}' should have a serializers_config entry",
+            assert cfg is not None, (
+                f"Action '{action}' should have a serializers_config entry"
             )
             self.assertEqual(
                 cfg.response,

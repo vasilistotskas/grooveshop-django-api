@@ -106,7 +106,9 @@ class TestPeriod:
         order = withdrawal_order(2)
         item = _lines(order)[0]
 
-        assert WithdrawalService.eligibility(order).deadline is None
+        eligibility = WithdrawalService.eligibility(order)
+        assert eligibility is not None
+        assert eligibility.deadline is None
         assert _open(order) == {item.pk: 2}
 
     def test_it_is_open_on_the_last_day(self):
@@ -114,6 +116,7 @@ class TestPeriod:
         delivered(order, days_ago=14, at=time(0, 30))
 
         eligibility = WithdrawalService.eligibility(order)
+        assert eligibility is not None
 
         assert eligibility.deadline == timezone.localdate()
         assert _open(order) == {_lines(order)[0].pk: 1}

@@ -266,6 +266,7 @@ def test_a_build_that_fails_after_the_count_leaves_no_index_behind():
         )
 
         keep = Order.objects.filter(payment_id="pi_late").order_by("pk").first()
+        assert keep is not None
         Order.objects.filter(payment_id="pi_late").exclude(pk=keep.pk).update(
             payment_id=""
         )

@@ -52,6 +52,7 @@ class TestAutoCreatedThroughTables:
                 continue
             for field in model._meta.local_many_to_many:
                 through = field.remote_field.through
+                assert through is not None
                 if through._meta.auto_created and through._meta.managed:
                     assert through._meta.db_table in tables, (
                         f"{model._meta.db_table}.{field.name} through table "

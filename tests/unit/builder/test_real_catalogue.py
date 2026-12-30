@@ -81,10 +81,16 @@ def test_a_roots_links_are_the_settings_its_schema_marks(design, kind):
 def test_the_blocks_that_carry_a_link_say_so():
     """The run sheet used to check this by hand after a storefront deploy:
     a button's link is a link."""
-    assert block("button").link_refs == ("/to",)
+    button = block("button")
+    carousel = block("hero_carousel")
+    features = block("features_grid")
+    assert button is not None
+    assert carousel is not None
+    assert features is not None
+    assert button.link_refs == ("/to",)
     # The carousel's one link and the band's two moved into button parts.
-    assert block("hero_carousel").link_refs == ()
-    assert block("features_grid").link_refs == ()
+    assert carousel.link_refs == ()
+    assert features.link_refs == ()
 
 
 @pytest.mark.parametrize("design", DESIGNS)

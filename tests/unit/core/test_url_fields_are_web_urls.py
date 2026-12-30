@@ -22,6 +22,7 @@ from core.api.url_field import WebURLField as WebURLSerializerField
 from core.fields.url import WebURLField
 from core.validators.url import WebURLValidator
 from tenant.models import Tenant
+from tests.utils.model_fields import model_field
 
 ROOT = Path(__file__).resolve().parents[3]
 OUT_OF_RANGE = "https://example.com:65536/x"
@@ -53,15 +54,12 @@ def _bare_url_fields() -> list[str]:
         for node in ast.walk(tree):
             # A call (`models.URLField(...)`, or a bare `URLField(...)` after
             # `from ... import URLField`) or a subclass of one.
-            named = (
-                [node.func]
-                if isinstance(node, ast.Call)
-                else node.bases
-                if isinstance(node, ast.ClassDef)
-                else []
-            )
-            if any(_names_url_field(name) for name in named):
-                found.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+            if isinstance(node, (ast.Call, ast.ClassDef)):
+                named = (
+                    [node.func] if isinstance(node, ast.Call) else node.bases
+                )
+                if any(_names_url_field(name) for name in named):
+                    found.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     return found
 
 
@@ -98,7 +96,7 @@ def test_every_model_url_field_is_a_web_url_field():
 
 
 def test_a_model_url_refuses_a_port_out_of_range():
-    field = Tenant._meta.get_field("logo_light_url")
+    field = model_field(Tenant, "logo_light_url")
 
     field.run_validators(FINE)
     with pytest.raises(ValidationError):

@@ -140,14 +140,14 @@ def _declared_permissions(call: ast.Call | None) -> list[str] | None:
         value = keyword.value
         if not isinstance(value, (ast.List, ast.Tuple)) or not value.elts:
             return None
-        if not all(
-            isinstance(item, ast.Constant)
+        names = [
+            item.value
+            for item in value.elts
+            if isinstance(item, ast.Constant)
             and isinstance(item.value, str)
             and item.value
-            for item in value.elts
-        ):
-            return None
-        return [item.value for item in value.elts]
+        ]
+        return names if len(names) == len(value.elts) else None
     return None
 
 

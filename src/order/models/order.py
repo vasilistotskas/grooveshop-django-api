@@ -61,8 +61,10 @@ from tenant.customer_accounts import customer_accounts_on
 from user.models.address_owner import AddressOwnerModel
 lazy from order import edit_rules
 lazy from order.accounting.taxation import ChargeKind
+lazy from order.models.attribution import OrderAttribution
 lazy from order.models.invoice import Invoice
 lazy from order.models.item import OrderItem
+lazy from order.models.legal_acceptance import OrderLegalAcceptance
 lazy from order.models.payment_transaction import PaymentTransaction
 lazy from order.models.retail_credit import RetailCredit
 lazy from order.models.vat_line import OrderVatLine
@@ -771,6 +773,8 @@ class Order(
     receipts: RelatedManager[Invoice]
     withdrawals: RelatedManager[OrderWithdrawal]
     promotion_redemptions: RelatedManager[PromotionRedemption]
+    attribution: OrderAttribution
+    legal_acceptances: RelatedManager[OrderLegalAcceptance]
 
     def snapshot_placement_terms(self) -> None:
         """Freeze the terms this order is placed under: the withdrawal

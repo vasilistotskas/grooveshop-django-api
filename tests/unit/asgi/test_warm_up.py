@@ -216,6 +216,7 @@ def test_out_of_time_the_worker_starts_and_the_reads_stop(store, caplog):
 
 def test_gunicorn_warms_each_worker_after_a_heartbeat_and_within_its_timeout():
     cfg = ConfigOnly().cfg
+    assert cfg is not None
     worker = mock.Mock()
     with (
         mock.patch.object(pool_watch, "watch"),

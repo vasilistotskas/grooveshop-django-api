@@ -117,6 +117,9 @@ class WhatsNewEntry(TranslatableModel, TimeStampMixinModel):
     )
 
     objects: WhatsNewEntryManager = WhatsNewEntryManager()
+    #: Translated fields.
+    title: str
+    body: str
 
     class Meta(TypedModelMeta):
         verbose_name = _("What's New Entry")

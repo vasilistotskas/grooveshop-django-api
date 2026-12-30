@@ -642,7 +642,9 @@ def test_a_refresh_without_a_resource_keeps_its_grants_store(
     assert refreshed.status_code == 200, refreshed.content
     access_token = refreshed.json()["access_token"]
     with schema_context(get_public_schema_name()):
-        issued = Token.objects.lookup(Token.Type.ACCESS_TOKEN, access_token)
+        issued = Token.objects.all().lookup(
+            Token.Type.ACCESS_TOKEN, access_token
+        )
         assert issued is not None
         assert issued.get_resources() == [_resource(mt_tenant)]
     orders = _get(mt_tenant, "agent-staff-orders", access_token)
@@ -932,6 +934,7 @@ def test_a_new_password_ends_a_token_that_carries_no_hash(
     with schema_context(get_public_schema_name()):
         owner = UserAccount.objects.get(email=email)
         for token in Token.objects.filter(user_id=owner.pk):
+            assert token.data is not None
             token.data.pop("user_auth_hash", None)
             token.save(update_fields=["data"])
         PlatformStaffToken.objects.create(owner)

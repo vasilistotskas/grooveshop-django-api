@@ -526,6 +526,7 @@ def test_a_model_with_an_uncleared_encrypted_column_fails_the_run(
         row.ai_api_key = "llm-key"
         row.save()
     scrub = rules.REGISTRY["tenant.Tenant"]
+    assert isinstance(scrub, rules.Scrub)
     monkeypatch.setitem(
         rules.REGISTRY,
         "tenant.Tenant",

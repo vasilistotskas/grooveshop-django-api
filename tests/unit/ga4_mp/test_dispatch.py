@@ -232,7 +232,7 @@ def _our_tasks(queue):
 
 class TestRetry:
     def test_only_an_unanswered_request_or_a_database_blip_is_retried(self):
-        assert dispatch_purchase_event.autoretry_for == (
+        assert getattr(dispatch_purchase_event, "autoretry_for", None) == (
             Ga4MpTransientError,
             *TRANSIENT_DB_ERRORS,
         )

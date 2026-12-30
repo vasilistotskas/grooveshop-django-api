@@ -133,6 +133,7 @@ def test_a_concurrently_converted_reservation_is_neither_logged_nor_counted(
     product = ProductFactory(num_images=0, num_reviews=0, stock=100)
     _expired(product, 3)
     victim = StockReservation.objects.order_by("id").first()
+    assert victim is not None
 
     original = StockManager.lock_products
 

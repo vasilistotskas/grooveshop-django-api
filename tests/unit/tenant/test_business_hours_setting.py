@@ -53,7 +53,9 @@ def test_unknown_timezone_rejected():
 
 
 def test_all_seven_day_keys_required():
-    schedule = {k: v for k, v in _VALID["schedule"].items() if k != "sun"}
+    valid_schedule = _VALID["schedule"]
+    assert isinstance(valid_schedule, dict)
+    schedule = {k: v for k, v in valid_schedule.items() if k != "sun"}
     assert not validate_business_hours_setting(
         {"timezone": "Europe/Athens", "schedule": schedule}
     )

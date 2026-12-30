@@ -48,6 +48,7 @@ from tests.utils.checkout import priced
 from tests.utils.legal import checkout_acceptance
 from tests.utils.mydata import issuable, mydata_enabled
 from tests.utils.shipping import enable_rate
+from tests.utils.xml_elements import element_text
 from user.factories import UserAccountFactory
 from vat.factories import VatFactory
 
@@ -155,9 +156,9 @@ def _issue(order):
     )
     details = [
         (
-            row.find(f"{NS}vatCategory").text,
-            row.find(f"{NS}netValue").text,
-            row.find(f"{NS}vatAmount").text,
+            element_text(row, f"{NS}vatCategory"),
+            element_text(row, f"{NS}netValue"),
+            element_text(row, f"{NS}vatAmount"),
         )
         for row in fromstring(built.xml_bytes).findall(
             f"{NS}invoice/{NS}invoiceDetails"

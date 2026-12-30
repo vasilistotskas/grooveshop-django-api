@@ -238,7 +238,7 @@ class GenerateInvoiceIdempotencyTestCase(TestCase):
     def setUp(self) -> None:
         self.enterContext(mydata_enabled(auto_submit=False))
 
-    def _make_order(self) -> object:
+    def _make_order(self) -> Order:
         vat = VatFactory(value=24)
         product = ProductFactory(vat=vat)
         order = OrderFactory(num_order_items=0)

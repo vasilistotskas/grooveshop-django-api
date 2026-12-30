@@ -7,6 +7,7 @@ from core.utils.generators import SlugifyConfig, unique_slugify
 from product.factories.category import ProductCategoryFactory
 from product.factories.product import ProductFactory
 from product.models.brand import Brand
+from tests.utils.model_fields import model_field
 
 
 @pytest.mark.django_db
@@ -62,7 +63,8 @@ def test_an_address_fits_its_field(factory, title_field):
 @pytest.mark.django_db
 def test_an_address_is_not_cut_at_a_hyphen():
     """What is cut off can leave one at the end."""
-    longest = Brand._meta.get_field("name").max_length
+    longest = model_field(Brand, "name").max_length
+    assert longest is not None
     brand = Brand(name=f"{'a' * (longest - 1)} b")
 
     slug = unique_slugify(

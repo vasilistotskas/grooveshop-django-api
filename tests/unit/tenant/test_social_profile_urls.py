@@ -17,6 +17,7 @@ from django.db import connection
 
 from tenant.models import Tenant
 from tenant.validators import SocialProfileUrlValidator
+from tests.utils.model_fields import model_field
 from tests.utils.staff import store_tenant
 
 migration = import_module("tenant.migrations.0060_blank_non_profile_socials")
@@ -90,7 +91,7 @@ HOMES = {
 def _field_validator(name: str) -> SocialProfileUrlValidator:
     (validator,) = [
         validator
-        for validator in Tenant._meta.get_field(name).validators
+        for validator in model_field(Tenant, name).validators
         if isinstance(validator, SocialProfileUrlValidator)
     ]
     return validator
@@ -98,7 +99,7 @@ def _field_validator(name: str) -> SocialProfileUrlValidator:
 
 def _accepts(name: str, value: str) -> bool:
     try:
-        Tenant._meta.get_field(name).run_validators(value)
+        model_field(Tenant, name).run_validators(value)
     except ValidationError:
         return False
     return True

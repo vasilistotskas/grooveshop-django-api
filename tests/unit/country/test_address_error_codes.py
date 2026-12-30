@@ -27,9 +27,11 @@ def _codes(errors):
     try:
         raise serializers.ValidationError(errors)
     except serializers.ValidationError as exc:
+        full = exc.get_full_details()
+        assert isinstance(full, dict)
         return {
             field: [item["code"] for item in details]
-            for field, details in exc.get_full_details().items()
+            for field, details in full.items()
         }
 
 

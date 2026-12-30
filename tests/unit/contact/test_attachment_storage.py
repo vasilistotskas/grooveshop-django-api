@@ -13,11 +13,12 @@ from __future__ import annotations
 
 import re
 import uuid
+from datetime import datetime
 from unittest import mock
 
 import pytest
 from django.conf import settings
-from django.db import connection
+from django.db import connection, models
 from django.utils import timezone
 
 from contact.models import ContactAttachment
@@ -31,8 +32,9 @@ def _schema_segment(path: str) -> str:
 
 class TestPrivateAttachmentStorage:
     def test_field_resolved_the_callable_to_the_dynamic_storage(self):
-        storage = ContactAttachment._meta.get_field("file").storage
-        assert isinstance(storage, TenantPrivateFileSystemStorage)
+        field = ContactAttachment._meta.get_field("file")
+        assert isinstance(field, models.FileField)
+        assert isinstance(field.storage, TenantPrivateFileSystemStorage)
 
     def test_location_tracks_the_active_schema(self):
         storage = private_attachment_storage()
@@ -42,7 +44,10 @@ class TestPrivateAttachmentStorage:
             assert _schema_segment(storage.location) == "beta"
 
     def test_field_storage_is_not_frozen_to_public(self):
-        storage = ContactAttachment._meta.get_field("file").storage
+        field = ContactAttachment._meta.get_field("file")
+        assert isinstance(field, models.FileField)
+        storage = field.storage
+        assert isinstance(storage, TenantPrivateFileSystemStorage)
         with mock.patch.object(connection, "schema_name", "webside"):
             assert _schema_segment(storage.location) == "webside"
 
@@ -73,7 +78,7 @@ class TestAttachmentUploadTo:
     def _row(self, content_type="application/pdf"):
         return ContactAttachment(
             uuid=uuid.UUID("11111111-2222-3333-4444-555555555555"),
-            created_at=timezone.datetime(
+            created_at=datetime(
                 2026, 3, 9, tzinfo=timezone.get_current_timezone()
             ),
             content_type=content_type,

@@ -159,6 +159,7 @@ class Story:
         )
 
     def admin_adjust_is_refused(self):
+        assert self.card is not None
         client = Client()
         client.force_login(
             UserAccountFactory(admin=True),
@@ -215,6 +216,7 @@ class Story:
         )
 
     def expires(self):
+        assert self.card is not None
         GiftCard.objects.filter(pk=self.card.pk).update(
             expires_at=timezone.now() - timedelta(days=1)
         )
@@ -233,6 +235,7 @@ class Story:
                 getattr(self, event[0])(event[1])
 
     def outcome(self):
+        assert self.card is not None
         purchase = self.purchase_row()
         self.card.refresh_from_db()
         statement = self.statement()
@@ -290,4 +293,6 @@ def _stated(message):
 def _amount(pattern: str, body: str) -> int:
     found = re.search(pattern, body)
     assert found, body
-    return int(re.search(r"\d+", found.group(1)).group())
+    digits = re.search(r"\d+", found.group(1))
+    assert digits is not None, found.group(1)
+    return int(digits.group())

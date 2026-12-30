@@ -221,6 +221,7 @@ class TestTypedNotesReachStagingReplaced:
     def test_the_resolution_note_of_a_voucher_matching_no_order(self):
 
         rule = rules.REGISTRY["shipping_acs.AcsUnrecognisedVoucher"]
+        assert isinstance(rule, rules.Scrub)
 
         assert rule.fields["resolution_note"] is rules.Kind.FREE_TEXT
 
@@ -246,6 +247,7 @@ class TestTypedNotesReachStagingReplaced:
                 )
 
         history = rules.REGISTRY["shipping_acs.HistoricalAcsShipment"]
+        assert isinstance(history, rules.Scrub)
         assert history.fields["history_change_reason"] is rules.Kind.TEXT
         assert not any(
             self.TYPED in (row.history_change_reason or "")

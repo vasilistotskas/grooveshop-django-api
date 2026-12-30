@@ -12,6 +12,7 @@ import pytest
 from django.core.exceptions import ValidationError
 from django.test.client import Client
 from extra_settings.models import Setting
+from rest_framework import serializers
 
 from tenant.models import Tenant, TenantDomain
 from tenant.serializers import TenantConfigSerializer
@@ -114,4 +115,5 @@ def test_blog_cover_crop_position_is_always_served_in_the_schema():
     field = TenantConfigSerializer().fields["blog_cover_crop_position"]
     # drf-spectacular lists every read-only property as required.
     assert field.read_only is True
+    assert isinstance(field, serializers.ChoiceField)
     assert tuple(field.choices) == BLOG_COVER_CROP_POSITIONS

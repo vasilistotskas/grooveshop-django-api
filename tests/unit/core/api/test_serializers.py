@@ -84,32 +84,39 @@ class MeasurementSerializerFieldTest(TestCase):
         self.assertIsInstance(result, Temperature)
         self.assertEqual(result.f, 98.6)
 
+    def _first_code(self, exc: serializers.ValidationError) -> str | None:
+        detail = exc.detail
+        assert isinstance(detail, list)
+        first = detail[0]
+        assert not isinstance(first, (list, dict))
+        return first.code
+
     def test_to_internal_value_with_missing_keys(self):
         with self.assertRaises(serializers.ValidationError) as cm:
             self.weight_measurement_field.to_internal_value({"value": "10"})
-        self.assertEqual(cm.exception.detail[0].code, "missing_keys")
+        self.assertEqual(self._first_code(cm.exception), "missing_keys")
 
         with self.assertRaises(serializers.ValidationError) as cm:
             self.weight_measurement_field.to_internal_value({"unit": "kg"})
-        self.assertEqual(cm.exception.detail[0].code, "missing_keys")
+        self.assertEqual(self._first_code(cm.exception), "missing_keys")
 
         with self.assertRaises(serializers.ValidationError) as cm:
             self.weight_measurement_field.to_internal_value("not a dict")
-        self.assertEqual(cm.exception.detail[0].code, "missing_keys")
+        self.assertEqual(self._first_code(cm.exception), "missing_keys")
 
     def test_to_internal_value_with_invalid_unit(self):
         with self.assertRaises(serializers.ValidationError) as cm:
             self.weight_measurement_field.to_internal_value(
                 {"unit": "invalid_unit", "value": "10"}
             )
-        self.assertEqual(cm.exception.detail[0].code, "invalid_unit")
+        self.assertEqual(self._first_code(cm.exception), "invalid_unit")
 
     def test_to_internal_value_with_invalid_value(self):
         with self.assertRaises(serializers.ValidationError) as cm:
             self.weight_measurement_field.to_internal_value(
                 {"unit": "kg", "value": "not a number"}
             )
-        self.assertEqual(cm.exception.detail[0].code, "invalid_value")
+        self.assertEqual(self._first_code(cm.exception), "invalid_value")
 
     def test_bidimensional_measure(self):
         speed_field = MeasurementSerializerField(measurement=Speed)
@@ -128,7 +135,7 @@ class MeasurementSerializerFieldTest(TestCase):
 
         with self.assertRaises(ValidationError) as cm:
             speed_field.to_internal_value({"unit": "nope", "value": 1})
-        self.assertEqual(cm.exception.detail[0].code, "invalid_unit")
+        self.assertEqual(self._first_code(cm.exception), "invalid_unit")
 
     def test_a_unit_that_is_not_one_is_a_validation_error(self):
         for measure, unit in (
@@ -152,7 +159,7 @@ class MeasurementSerializerFieldTest(TestCase):
                 self.assertRaises(ValidationError) as cm,
             ):
                 field.to_internal_value({"unit": unit, "value": 1})
-            self.assertEqual(cm.exception.detail[0].code, "invalid_unit")
+            self.assertEqual(self._first_code(cm.exception), "invalid_unit")
 
     def test_every_alias_of_a_two_dimensional_measure_is_taken(self):
         field = MeasurementSerializerField(measurement=Speed)
@@ -181,7 +188,7 @@ class MeasurementSerializerFieldTest(TestCase):
                 self.weight_measurement_field.to_internal_value(
                     {"unit": "kg", "value": value}
                 )
-            self.assertEqual(cm.exception.detail[0].code, "invalid_value")
+            self.assertEqual(self._first_code(cm.exception), "invalid_value")
 
     def test_integration_with_serializer(self):
         class SampleModel:

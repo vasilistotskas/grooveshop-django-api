@@ -169,8 +169,13 @@ class TestSchemaResidence:
 
     def test_user_fk_targets_the_shared_user_model(self):
         field = PlatformStaffToken._meta.get_field("user")
+        assert field.related_model is not None
         assert field.related_model._meta.label == "user.UserAccount"
-        assert field.remote_field.related_name == "platform_staff_tokens"
+        assert field.remote_field is not None
+        assert (
+            getattr(field.remote_field, "related_name", None)
+            == "platform_staff_tokens"
+        )
 
 
 @pytest.mark.django_db

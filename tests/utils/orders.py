@@ -34,6 +34,8 @@ from pay_way.enum.settlement import PaySettlement
 from pay_way.factories import PayWayFactory
 from pay_way.models import PayWay
 from product.factories import ProductFactory
+from shipping_acs.models import AcsShipment
+from shipping_boxnow.models import BoxNowShipment
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.admin_forms import form_data
 from tests.utils.checkout import priced
@@ -184,7 +186,9 @@ def shipment_change_form(shipment: Model, **changes) -> forms.ModelForm:
     return posted_form(form_class, shipment, **changes)
 
 
-def shipment_inline_form(shipment: Model, **changes) -> forms.ModelForm:
+def shipment_inline_form(
+    shipment: AcsShipment | BoxNowShipment, **changes
+) -> forms.ModelForm:
     """The form of the carrier shipment's inline on the order's change page,
     posted with what it shows and ``changes``."""
     order_admin = registered_admin(Order)

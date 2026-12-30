@@ -63,7 +63,8 @@ operation rather than a header parameter. Every operation may also answer 503 `U
 (`temporarily_unavailable`): with Redis unreachable a security control (a rate
 limit, TOTP replay protection) refuses the call rather than lift itself
 (`src/core/middleware/strict_cache.py`, the rule beside `STRICT_KEY_PREFIXES`
-in `src/core/cache_backend.py`). The contract test also
+in `src/core/cache_backend.py`), and so does an authenticator no key opens
+([`docs/secret-encryption.md`](secret-encryption.md)). The contract test also
 fails on any key an endpoint serves that the document does not declare.
 
 `BaseSignup.marketing_opt_out` (optional) comes from our sign-up form

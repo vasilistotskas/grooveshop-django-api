@@ -37,6 +37,7 @@ class TestReadingAForm:
         )
 
         found = find_form(page, "form_1")
+        assert found is not None
 
         assert [(f.id, f.type, f.label, f.required) for f in found.fields] == [
             ("first", "input", "First", False),
@@ -62,7 +63,9 @@ class TestReadingAForm:
             )
         )
 
-        assert [f.id for f in find_form(page, "form_1").fields] == ["asked"]
+        found = find_form(page, "form_1")
+        assert found is not None
+        assert [f.id for f in found.fields] == ["asked"]
 
     def test_an_option_that_cannot_be_chosen_is_not_offered(self):
         choices = options(a="Red", b="Blue", c="Green")
@@ -70,7 +73,9 @@ class TestReadingAForm:
         choices["c"]["disabled"] = True
         page = one_field(node("select", choices, label="Colour"))
 
-        (field,) = find_form(page, "form_1").fields
+        found = find_form(page, "form_1")
+        assert found is not None
+        (field,) = found.fields
 
         assert field.choices == (Choice("a", "Red"),)
 
@@ -84,7 +89,9 @@ class TestReadingAForm:
             ),
         )
 
-        assert find_form(page, "form_9").name == "Inner"
+        found = find_form(page, "form_9")
+        assert found is not None
+        assert found.name == "Inner"
         assert find_form(page, "c") is None
 
     def test_a_hidden_section_shows_no_form(self):

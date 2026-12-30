@@ -1,9 +1,11 @@
-"""The answer to a request whose security store is unreachable.
+"""The answer to a request whose security check cannot run.
 
 A key under ``core.cache_backend.STRICT_KEY_PREFIXES`` (or a ``count_in_window`` /
 ``add`` / ``incr``) raises ``REDIS_UNAVAILABLE`` instead of lying when Redis
 cannot be reached: a rate limit that cannot count, a TOTP code whose replay
-cannot be checked, a ticket that cannot be stored or spent.
+cannot be checked, a ticket that cannot be stored or spent. An authenticator
+whose secret no configured key opens raises ``AuthenticatorUnreadable``
+(``core.adapter.MFAAdapter``): no code can be checked against it.
 The request is refused. This module is the one place that says how, so every
 route refuses the same way, in the shape its client reads:
 
@@ -36,6 +38,7 @@ from django.shortcuts import render
 from django.urls import Resolver404, ResolverMatch, resolve
 from rest_framework.views import APIView
 
+from core.authenticator_secrets import AuthenticatorUnreadable
 from core.cache_backend import (
     REDIS_UNAVAILABLE,
     STRICT_CACHE_UNAVAILABLE_CODE,
@@ -82,10 +85,15 @@ def _is_drf(match: ResolverMatch) -> bool:
 def unavailable_response(
     request: HttpRequest, exc: BaseException
 ) -> HttpResponse:
-    """The 503 for *request*, in the shape of the route it reached."""
+    """``_refusal`` for a security store that is unreachable, logged."""
     # The traceback names the key's caller: the middleware answers any
     # Redis outage a view raises, strict keys or not.
     _refused.report(request.path_info, exc, exc_info=exc)
+    return _refusal(request)
+
+
+def _refusal(request: HttpRequest) -> HttpResponse:
+    """The 503 for *request*, in the shape of the route it reached."""
     message = str(STRICT_CACHE_UNAVAILABLE_MESSAGE)
     match = _match(request)
     namespaces = match.namespaces if match is not None else []
@@ -125,8 +133,8 @@ def unavailable_response(
 
 
 class StrictCacheUnavailableMiddleware:
-    """Answer a view that could not reach a strict key with the coded 503
-    (``unavailable_response``). Any other error is left to Django."""
+    """Answer a view that could not reach a strict key, or could not read an
+    authenticator, with the coded 503. Any other error is left to Django."""
 
     def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]):
         self.get_response = get_response
@@ -139,4 +147,7 @@ class StrictCacheUnavailableMiddleware:
     ) -> HttpResponse | None:
         if isinstance(exception, REDIS_UNAVAILABLE):
             return unavailable_response(request, exception)
+        if isinstance(exception, AuthenticatorUnreadable):
+            # Logged with its row where it was raised.
+            return _refusal(request)
         return None

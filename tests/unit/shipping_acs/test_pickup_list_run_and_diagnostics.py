@@ -72,6 +72,7 @@ class TestRunRecord:
         )
 
         pickup_list = AcsPickupLists.issue_daily_pickup_list(issued_by_id=5)
+        assert pickup_list is not None
 
         run = AcsPickupListRun.objects.get()
         assert run.outcome == AcsPickupListRunOutcome.ISSUED

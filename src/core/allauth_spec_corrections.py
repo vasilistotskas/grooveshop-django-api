@@ -308,8 +308,9 @@ def declare_rate_limit_answer(document: Document) -> None:
 def declare_unavailable_answer(document: Document) -> None:
     """Any operation can answer 503 ``temporarily_unavailable``: a security
     control that cannot reach Redis (a rate limit, TOTP replay protection)
-    refuses the call rather than lift itself (``core.middleware.
-    strict_cache``). Ours, so the document cannot know it."""
+    or read the account's authenticator refuses the call rather than lift
+    itself (``core.middleware.strict_cache``). Ours, so the document cannot
+    know it."""
     _schemas(document)["UnavailableResponse"] = {
         "type": "object",
         "description": (

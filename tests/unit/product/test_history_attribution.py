@@ -41,6 +41,7 @@ class TestStaffAttribution:
         product.save(update_fields=["changed_by_id", "stock"])
 
         row = product.history.first()
+        assert row is not None
         assert row.history_user_id == GHOST_PK
 
     def test_an_assigned_staff_member_resolves(self):

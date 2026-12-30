@@ -99,6 +99,7 @@ class TestBoundProperties:
         # relies on the context's lazy per-product resolution.
         new_item = CartItemFactory(cart=cart, product=extra_product, quantity=1)
 
+        assert new_item.price_at_add is not None
         assert new_item.price_at_add.amount == Decimal("45.00")
 
 

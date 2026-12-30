@@ -320,7 +320,10 @@ class TestThePinnedCatalogue:
         """Its defaults, presets, default pages and its own ``icons``, which
         an upgrade writes from: each is saved by a store that chose nothing."""
         body = copy.deepcopy(_body(design))
-        checker = pinned_catalogue(design).blocks[0].validator.format_checker
+        checker = getattr(
+            pinned_catalogue(design).blocks[0].validator, "format_checker", None
+        )
+        assert checker is not None
         del body["iconSets"]
 
         named = held_icons(body)

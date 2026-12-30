@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from allauth.account.internal.flows.login import record_authentication
@@ -36,6 +37,7 @@ from tests.utils.staff import (
     unbind_store_tenant,
 )
 from user.factories.account import UserAccountFactory
+from user.tasks import delete_user_account_task
 
 User = get_user_model()
 
@@ -154,9 +156,13 @@ class TestTheStorefrontsSession:
             "/auth/reauthenticate", {"password": PASSWORD}, signed_in.token
         )
 
-        response = _delete_with(signed_in, signed_in.token)
+        # The erasure, which takes the device with the account, is still
+        # queued.
+        with patch.object(delete_user_account_task, "apply_async") as queued:
+            response = _delete_with(signed_in, signed_in.token)
 
         assert response.status_code == status.HTTP_202_ACCEPTED
+        queued.assert_called_once()
         assert not PushSubscription.objects.exists()
 
     def test_a_customer_who_confirmed_it_is_them_deletes_the_account(

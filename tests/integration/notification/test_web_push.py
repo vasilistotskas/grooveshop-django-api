@@ -249,11 +249,12 @@ def test_a_store_that_cannot_be_read_is_tried_again(delivery, error):
 
 
 def test_the_task_ends_a_service_that_trickles_its_answer(settings):
-    assert (
-        sum(settings.PUSH_TIMEOUT)
-        < send_web_push.soft_time_limit
-        < send_web_push.time_limit
+    soft, hard = send_web_push.soft_time_limit, send_web_push.time_limit
+    assert (soft, hard) == (
+        settings.PUSH_TASK_SOFT_TIME_LIMIT,
+        settings.PUSH_TASK_TIME_LIMIT,
     )
+    assert sum(settings.PUSH_TIMEOUT) < soft < hard
 
 
 @pytest.mark.parametrize(

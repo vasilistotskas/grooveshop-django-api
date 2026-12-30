@@ -33,7 +33,10 @@ Security properties, each with a test:
 - **Checked when spent, not when minted.** The person must still be an
   active staff account with the right to see this store's pages (the role
   backend, through the provenance stamp), so a membership lost in between is
-  `invalid_ticket`. A STAFF session is read only: `StoreStaffModelPermissions`
+  `invalid_ticket`. The ticket also carries the hash the person's sessions are
+  checked against (`tickets.StaffSignIn`), so it ends with the sign-in it came
+  from: when the password or the authenticator app changes. The account's row
+  is held from that comparison until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
   refuses every write by role (`403`), exactly as for a signed-in STAFF.
 - **One store.** The cache key function puts the schema in every key, so a
   ticket minted on store A finds nothing on store B
@@ -46,9 +49,10 @@ Security properties, each with a test:
   every route outside the `builder` URL namespace (`401 staff_token_scope`).
 - **Revocation.** The authenticator re-checks `is_staff` and the role in this
   store on every request, so removing the membership, clearing `is_staff` or
-  deactivating the account ends a live session at once; a password reset
-  deletes the account's staff tokens (`src/admin/password_reset.py`); logout
-  deletes it.
+  deactivating the account ends a live session at once. A password change or
+  reset (`src/admin/forms.py`, `src/admin/password_reset.py`) and a change or
+  removal of the authenticator app (`src/admin/staff_mfa.py`) delete the
+  account's staff tokens; logout deletes the one in use.
 - **A ticket is in a URL**, so it can reach a log or a history entry; that is
   why it lives a minute and is single use. The storefront should trade it at
   once and redirect without it.

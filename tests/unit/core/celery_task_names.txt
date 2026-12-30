@@ -272,6 +272,7 @@ tenant.tasks.process_tenant_billing
 tenant.tasks.purge_expired_tenant_archives
 tenant.tasks.redispatch_deferred_tasks
 tenant.tasks.refresh_stats_snapshot
+tenant.tasks.send_staff_mfa_changed_email
 tenant.tasks.send_staff_password_reset_email
 user.tasks.cleanup_expired_data_exports
 user.tasks.erase_late_carrier_data

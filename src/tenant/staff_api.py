@@ -10,6 +10,7 @@ dispatch). Same wall the admin login uses, applied to the API.
 
 from __future__ import annotations
 
+from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django_tenants import utils as tenant_utils
 from drf_spectacular.utils import (
@@ -127,13 +128,7 @@ class PlatformStaffLoginView(APIView):
         except StaffLoginUnavailable:
             return self._unavailable()
         if user is None:
-            return Response(
-                {
-                    "detail": _("Invalid credentials."),
-                    "code": "invalid_credentials",
-                },
-                status=status.HTTP_401_UNAUTHORIZED,
-            )
+            return self._invalid_credentials()
 
         try:
             refusal = self._second_factor_refusal(
@@ -144,7 +139,16 @@ class PlatformStaffLoginView(APIView):
         if refusal is not None:
             return refusal
 
-        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
+        with (
+            tenant_utils.schema_context(tenant_utils.get_public_schema_name()),
+            transaction.atomic(),
+        ):
+            # A change of the password or of the authenticator app ends the
+            # tokens there are; one minted after it, on what was proven
+            # before it, would outlive it.
+            if not staff_mfa.hold_account(user):
+                return self._invalid_credentials()
+
             operates_something = user.is_superuser or any(
                 m.is_tenant_staff
                 for m in UserTenantMembership.objects.filter(
@@ -175,6 +179,16 @@ class PlatformStaffLoginView(APIView):
             instance, token = PlatformStaffToken.objects.create(user)
 
         return Response({"token": token, "expiry": instance.expiry})
+
+    @staticmethod
+    def _invalid_credentials() -> Response:
+        return Response(
+            {
+                "detail": _("Invalid credentials."),
+                "code": "invalid_credentials",
+            },
+            status=status.HTTP_401_UNAUTHORIZED,
+        )
 
     @staticmethod
     def _unavailable() -> Response:

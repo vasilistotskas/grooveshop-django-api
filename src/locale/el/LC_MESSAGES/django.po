@@ -2163,6 +2163,9 @@ msgstr "Αλλαγές από εφαρμογές AI"
 msgid "AI app id"
 msgstr "Αναγνωριστικό εφαρμογής AI"
 
+msgid "AI apps you had connected to a store were disconnected too. Connect again the ones you use."
+msgstr "Αποσυνδέθηκαν και οι εφαρμογές AI που είχατε συνδέσει σε κατάστημα. Συνδέστε ξανά όσες χρησιμοποιείτε."
+
 msgid "AI assistants"
 msgstr "Βοηθοί AI"
 
@@ -2783,6 +2786,13 @@ msgstr "Ένα άρθρο μπορεί να έχει μόνο μία θέση γ
 msgid "An attached coupon order creation refuses this cart for (``invalid_coupon``). Its discount is not in this quote; remove the code before ordering. Null when there is none."
 msgstr "Συνδεδεμένο κουπόνι για το οποίο η δημιουργία παραγγελίας απορρίπτει αυτό το καλάθι (``invalid_coupon``). Η έκπτωσή του δεν περιλαμβάνεται σε αυτή την κοστολόγηση· αφαιρέστε τον κωδικό πριν από την παραγγελία. Null όταν δεν υπάρχει."
 
+msgid "An authenticator app was connected to your account"
+msgstr "Συνδέθηκε εφαρμογή ταυτοποίησης στον λογαριασμό σας"
+
+#, python-format
+msgid "An authenticator app was connected to your staff account on %(when)s, in the %(store)s admin. Signing in now asks for a code from it."
+msgstr "Στις %(when)s συνδέθηκε εφαρμογή ταυτοποίησης στον λογαριασμό προσωπικού σας, από το διαχειριστικό του %(store)s. Από εδώ και πέρα η σύνδεση ζητά κωδικό από αυτήν."
+
 msgid "An authenticator or recovery code is required."
 msgstr "Απαιτείται κωδικός εφαρμογής ταυτοποίησης ή κωδικός ανάκτησης."
 
@@ -2878,6 +2888,13 @@ msgstr "Ανωνυμοποιεί τις παραγγελίες του χρήστ
 
 msgid "Anonymous"
 msgstr "Ανώνυμος"
+
+msgid "Another authenticator app was connected to your account"
+msgstr "Συνδέθηκε άλλη εφαρμογή ταυτοποίησης στον λογαριασμό σας"
+
+#, python-format
+msgid "Another authenticator app was connected to your staff account on %(when)s, in the %(store)s admin. The app you had and its recovery codes no longer work, and the account was signed out everywhere else."
+msgstr "Στις %(when)s συνδέθηκε άλλη εφαρμογή ταυτοποίησης στον λογαριασμό προσωπικού σας, από το διαχειριστικό του %(store)s. Η εφαρμογή που είχατε και οι κωδικοί ανάκτησής της δεν ισχύουν πια, και ο λογαριασμός αποσυνδέθηκε από παντού αλλού."
 
 msgid "Another campaign is being sent. Wait until it ends, or pause it."
 msgstr "Στέλνεται ήδη άλλη καμπάνια. Περιμένετε να τελειώσει ή κάντε την παύση."
@@ -3297,6 +3314,9 @@ msgstr "Ενεργοποιήθηκε η εφαρμογή ταυτοποίηση�
 
 msgid "Authenticator app activated."
 msgstr "Ενεργοποιήθηκε η εφαρμογή ταυτοποίησης."
+
+msgid "Authenticator app connected"
+msgstr "Σύνδεση εφαρμογής ταυτοποίησης"
 
 msgid "Authenticator app deactivated"
 msgstr "Απενεργοποιήθηκε η εφαρμογή ταυτοποίησης"
@@ -4662,6 +4682,9 @@ msgstr "Μεταβολή ποσότητας (θετική για αύξηση, �
 msgid "Change my password"
 msgstr "Αλλαγή του κωδικού μου"
 
+msgid "Change password"
+msgstr "Αλλαγή συνθηματικού"
+
 msgid "Change the products you have and create new ones: prices, stock, texts, codes, categories, brands, attributes, variations, tags and pictures. First you see what the file would do. Nothing changes until you apply it."
 msgstr "Αλλάξτε τα προϊόντα που έχετε και δημιουργήστε νέα: τιμές, απόθεμα, κείμενα, κωδικούς, κατηγορίες, μάρκες, χαρακτηριστικά, παραλλαγές, ετικέτες και εικόνες. Πρώτα βλέπετε τι θα έκανε το αρχείο. Τίποτα δεν αλλάζει μέχρι να το εφαρμόσετε."
 
@@ -4706,6 +4729,9 @@ msgstr "Αλλάζει μια απενεργοποιημένη προσφορά.
 
 msgid "Changes nothing: redirects to the storefront page where the recipient confirms the unsubscribe with a button."
 msgstr "Δεν αλλάζει τίποτα: ανακατευθύνει στη σελίδα του καταστήματος όπου ο παραλήπτης επιβεβαιώνει την απεγγραφή με ένα κουμπί."
+
+msgid "Changes when a staff member's authenticator app does, which ends the sessions opened before."
+msgstr "Αλλάζει μαζί με την εφαρμογή ταυτοποίησης ενός μέλους του προσωπικού, και έτσι τερματίζονται οι συνεδρίες που είχαν ανοίξει πριν."
 
 msgid "Channel"
 msgstr "Κανάλι"
@@ -4980,6 +5006,9 @@ msgstr "Επιλέξτε τη μονάδα της ποσότητας."
 #, python-format
 msgid "Choose up to %(most)d products."
 msgstr "Επιλέξτε έως %(most)d προϊόντα."
+
+msgid "Choose what to change."
+msgstr "Επιλέξτε τι θα αλλάξετε."
 
 msgid "Choose whether to show the reading badge on comments"
 msgstr "Επιλέξτε αν θα εμφανίζεται το σήμα ανάγνωσης στα σχόλια"
@@ -5328,6 +5357,9 @@ msgstr "Επιβεβαιώθηκε"
 
 msgid "Confirmed by hand"
 msgstr "Επιβεβαιώθηκε χειροκίνητα"
+
+msgid "Connect another app"
+msgstr "Σύνδεση άλλης εφαρμογής"
 
 msgid "Connection or timeout"
 msgstr "Σύνδεση ή χρονικό όριο"
@@ -6536,6 +6568,9 @@ msgstr "Δεν θέλετε να λαμβάνετε αυτά τα emails;"
 
 msgid "Don't want to receive these reminders?"
 msgstr "Δεν θέλετε να λαμβάνετε αυτές τις υπενθυμίσεις;"
+
+msgid "Done. Keep the recovery codes somewhere safe."
+msgstr "Έγινε. Φυλάξτε τους κωδικούς ανάκτησης σε ασφαλές σημείο."
 
 msgid "Dormant"
 msgstr "Αδρανές"
@@ -8799,6 +8834,9 @@ msgstr "Για 7 ημέρες μπορείτε να αναιρέσετε την 
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "Για σύνδεσμο που ανοίγει το καλάθι ενός επισκέπτη: της υπενθύμισης αγοράς ή αυτόν που δίνει ο βοηθός αγορών. Στείλτε το καλάθι του συνδέσμου στο σώμα και το καλάθι του πελάτη, όταν έχει, στο X-Cart-Id όπως πάντα. Ο πελάτης που έχει προϊόντα κρατά το δικό του καλάθι: τα προϊόντα του συνδέσμου προστίθενται σε αυτό, όπως στη σύνδεση, και το καλάθι του συνδέσμου παύει να υπάρχει. Ένα προϊόν που έχουν και τα δύο καλάθια αθροίζεται και, όσο υπάρχει απόθεμα, φτάνει το πολύ το απόθεμα και τα τεμάχια των απλήρωτων παραγγελιών του πελάτη από αυτό το καλάθι· ένα που έχει μόνο το καλάθι του συνδέσμου μεταφέρεται ως έχει όσο το καλάθι του πελάτη έχει χώρο για άλλο προϊόν, αλλιώς μένει έξω (το λέει το ``mergeWarning`` του καλαθιού). Το κουπόνι του συνδέσμου μεταφέρεται όταν το καλάθι του πελάτη δεν έχει κάποιο που μπορεί να χρησιμοποιηθεί, και μόνο αν μπορεί αυτό. Ο επισκέπτης χωρίς προϊόντα συνεχίζει με το καλάθι του συνδέσμου. Ένας σύνδεσμος που το καλάθι του δεν υπάρχει πια (έγινε παραγγελία ή έχει ήδη προστεθεί) δεν προσθέτει τίποτα και επιστρέφει το καλάθι του πελάτη όσο έχει προϊόντα, αλλιώς 404 (``cart_not_found``)."
 
+msgid "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here, your AI apps included."
+msgstr "Για καινούριο κινητό ή άλλη εφαρμογή ταυτοποίησης. Η εφαρμογή που έχετε τώρα και οι κωδικοί ανάκτησής της ισχύουν μέχρι να συνδεθεί η νέα· τότε παύουν να ισχύουν και αποσυνδέεστε από παντού εκτός από εδώ, μαζί και οι εφαρμογές AI σας."
+
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
 msgstr "Για επιστροφή που δεν αφορά γραμμή της παραγγελίας. Μπορούν να επιστραφούν ακόμη έως %(refundable)s."
@@ -10334,11 +10372,23 @@ msgstr "Αν η περίοδος εκπνεύσει, το κατάστημά σ�
 msgid "If this was not you, ignore this email: your password stays as it is. Resetting a password does not change your authenticator app."
 msgstr "Αν δεν ήσασταν εσείς, αγνοήστε αυτό το email: ο κωδικός σας παραμένει ως έχει. Η επαναφορά κωδικού δεν αλλάζει την εφαρμογή ελέγχου ταυτότητάς σας."
 
+msgid "If this was not you, someone else may be able to sign in to your account. Choose a new password at once, then write to the platform team to check the account and its authenticator app."
+msgstr "Αν δεν ήσασταν εσείς, ίσως κάποιος άλλος μπορεί να συνδεθεί στον λογαριασμό σας. Επιλέξτε αμέσως νέο κωδικό πρόσβασης και μετά γράψτε στην ομάδα της πλατφόρμας, για να ελέγξει τον λογαριασμό και την εφαρμογή ταυτοποίησής του."
+
+msgid "If this was you, there is nothing else to do."
+msgstr "Αν ήσασταν εσείς, δεν χρειάζεται να κάνετε κάτι άλλο."
+
 msgid "If you WERE paid for a parcel outside ACS, open the shipment in the admin and use “Record COD received outside ACS” to clear it from this alert."
 msgstr "Αν πληρωθήκατε για ένα δέμα εκτός ACS, ανοίξτε την αποστολή στο διαχειριστικό και χρησιμοποιήστε το «Καταγραφή αντικαταβολής που εισπράχθηκε εκτός ACS» για να φύγει από αυτή την ειδοποίηση."
 
 msgid "If you are reading this, your store's alerts reach this address. If the address refuses this email, it is suppressed: the admin shows a warning and the platform is told."
 msgstr "Αν διαβάζετε αυτό το μήνυμα, οι ειδοποιήσεις του καταστήματός σας φτάνουν σε αυτή τη διεύθυνση. Αν η διεύθυνση απορρίψει αυτό το email, αποκλείεται: το admin δείχνει μια προειδοποίηση και η πλατφόρμα ενημερώνεται."
+
+msgid "If you asked for this, there is nothing else to do."
+msgstr "Αν το ζητήσατε εσείς, δεν χρειάζεται να κάνετε κάτι άλλο."
+
+msgid "If you did not ask for this, choose a new password at once, then write to the platform team."
+msgstr "Αν δεν το ζητήσατε εσείς, επιλέξτε αμέσως νέο κωδικό πρόσβασης και μετά γράψτε στην ομάδα της πλατφόρμας."
 
 msgid "If you did not request this cancellation or have any questions, please contact our customer service immediately."
 msgstr "Εάν δεν ζητήσατε αυτή την ακύρωση ή έχετε οποιεσδήποτε ερωτήσεις, παρακαλούμε επικοινωνήστε άμεσα με την εξυπηρέτηση πελατών μας."
@@ -10357,6 +10407,9 @@ msgstr "Εάν δεν ζητήσατε αυτή την εγγραφή, μπορ�
 
 msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 msgstr "Αν δεν αναγνωρίζετε αυτή την αλλαγή, λάβετε αμέσως τα κατάλληλα μέτρα ασφαλείας. Η αλλαγή στον λογαριασμό σας προέρχεται από:"
+
+msgid "If you enter a recovery code here, it is used up, even if you stop before the new app is connected."
+msgstr "Αν γράψετε εδώ κωδικό ανάκτησης, ξοδεύεται, ακόμη κι αν σταματήσετε πριν συνδεθεί η νέα εφαρμογή."
 
 msgid "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
 msgstr "Αν έχετε λογαριασμό και έχετε ήδη αγοράσει από το κατάστημα: χωρίς προηγούμενη συγκατάθεσή σας, όπως επιτρέπει το άρθρο 11 παρ. 3 του ν. 3471/2006 για παρόμοια προϊόντα του καταστήματος, υπό την προϋπόθεση ότι μπορείτε να αντιταχθείτε, με εύκολο τρόπο και δωρεάν, τόσο κατά τη συλλογή της διεύθυνσής σας όσο και σε κάθε μήνυμα."
@@ -11953,6 +12006,9 @@ msgstr "Mailpit"
 msgid "Main Image"
 msgstr "Κύρια εικόνα"
 
+msgid "Make new codes"
+msgstr "Δημιουργία νέων κωδικών"
+
 msgid "Make the list the cart's products, or change nothing. A product the cart holds that is not in the list is removed, one in both keeps its line (its id and the price it was added at) and gets the list's quantity, and an empty list empties the cart. Answers the cart, as ``GET /cart`` does. When any line is refused, no line is written and the 400 names every refused line: ``fields.items`` holds, under the line's place in the list (from ``0``), its ``product`` or its ``quantity`` with the code an add or a change of quantity has: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``, ``quantity_not_positive``, ``quantity_too_large``; and ``duplicate_product`` for a product that is in the list already. A list longer than a cart may be is refused with ``cart_line_limit`` (``limit`` says how many). It counts as one change of the cart. For guest users, include X-Cart-Id header to maintain cart session."
 msgstr "Κάνει τη λίστα τα προϊόντα του καλαθιού ή δεν αλλάζει τίποτα. Ένα προϊόν του καλαθιού που δεν είναι στη λίστα αφαιρείται, ένα που είναι και στα δύο κρατά τη γραμμή του (το id και την τιμή με την οποία προστέθηκε) και παίρνει την ποσότητα της λίστας, και μια άδεια λίστα αδειάζει το καλάθι. Απαντά με το καλάθι, όπως το ``GET /cart``. Αν έστω μία γραμμή δεν γίνει δεκτή, δεν γράφεται καμία γραμμή και το 400 ονομάζει κάθε γραμμή που δεν έγινε δεκτή: το ``fields.items`` έχει, κάτω από τη θέση της γραμμής στη λίστα (από το ``0``), το ``product`` ή το ``quantity`` της με τον κωδικό που έχει μια προσθήκη ή μια αλλαγή ποσότητας: ``product_unavailable``, ``does_not_exist``, ``insufficient_stock``, ``quantity_not_positive``, ``quantity_too_large``· και ``duplicate_product`` για προϊόν που υπάρχει ήδη στη λίστα. Λίστα μεγαλύτερη από όσο επιτρέπεται να είναι ένα καλάθι δεν γίνεται δεκτή, με ``cart_line_limit`` (το ``limit`` λέει πόσα). Μετρά ως μία αλλαγή του καλαθιού. Για επισκέπτες, συμπεριλάβετε την κεφαλίδα X-Cart-Id για διατήρηση της συνεδρίας καλαθιού."
 
@@ -12782,6 +12838,13 @@ msgstr "Δημιουργήθηκαν νέοι κωδικοί ανάκτησης"
 
 msgid "New recovery codes were generated"
 msgstr "Δημιουργήθηκαν νέοι κωδικοί ανάκτησης"
+
+msgid "New recovery codes were made for your account"
+msgstr "Δημιουργήθηκαν νέοι κωδικοί ανάκτησης για τον λογαριασμό σας"
+
+#, python-format
+msgid "New recovery codes were made for your staff account on %(when)s, in the %(store)s admin. The ones you had no longer work."
+msgstr "Στις %(when)s δημιουργήθηκαν νέοι κωδικοί ανάκτησης για τον λογαριασμό προσωπικού σας, από το διαχειριστικό του %(store)s. Οι κωδικοί που είχατε δεν ισχύουν πια."
 
 msgid "New store"
 msgstr "Νέο κατάστημα"
@@ -16751,6 +16814,9 @@ msgstr "Καταγράφει τα χρήματα στο καθολικό πλη�
 msgid "Records the transfer on the order's payment ledger and marks the order paid. Who confirmed it, when and how much is kept on the order."
 msgstr "Καταγράφει τη μεταφορά στο καθολικό πληρωμών της παραγγελίας και την επισημαίνει ως πληρωμένη. Ποιος την επιβεβαίωσε, πότε και πόσο διατηρείται στην παραγγελία."
 
+msgid "Recovery codes left"
+msgstr "Κωδικοί ανάκτησης που απομένουν"
+
 msgid "Reddit URL"
 msgstr "URL Reddit"
 
@@ -17236,6 +17302,9 @@ msgstr "Αντικατάσταση για"
 
 msgid "Replaces the chain, weights, weight learning, limits and price band of every surface with the defaults for this store's vertical. Your edits are lost."
 msgstr "Αντικαθιστά την αλυσίδα, τα βάρη, την εκμάθηση βαρών, τα όρια και το εύρος τιμών κάθε επιφάνειας με τις προεπιλογές για τον κλάδο αυτού του καταστήματος. Οι αλλαγές σας θα χαθούν."
+
+msgid "Replaces the codes you have, used and unused. It asks for a code from the app; if you no longer have the app, connect another one instead, which gives you new recovery codes too."
+msgstr "Αντικαθιστά τους κωδικούς που έχετε, χρησιμοποιημένους και μη. Ζητά κωδικό από την εφαρμογή· αν δεν την έχετε πια, συνδέστε άλλη εφαρμογή, που σας δίνει και νέους κωδικούς ανάκτησης."
 
 msgid "Replaces this surface's chain, weights, weight learning, limits and price band with the defaults for this store's vertical. Your edits are lost."
 msgstr "Αντικαθιστά την αλυσίδα, τα βάρη, την εκμάθηση βαρών, τα όρια και το εύρος τιμών αυτής της επιφάνειας με τις προεπιλογές για τον κλάδο αυτού του καταστήματος. Οι αλλαγές σας θα χαθούν."
@@ -18133,6 +18202,9 @@ msgstr "Προστέθηκε κλειδί ασφαλείας"
 
 msgid "Security key removed"
 msgstr "Αφαιρέθηκε κλειδί ασφαλείας"
+
+msgid "Security stamp"
+msgstr "Σφραγίδα ασφαλείας"
 
 msgid "See it in the admin"
 msgstr "Δείτε την στη διαχείριση"
@@ -20081,6 +20153,9 @@ msgstr "Ενημερώνει τον ιδιοκτήτη του καταστήμα
 msgid "Tells a store's owner that the store was suspended for an unpaid plan and how to bring it back."
 msgstr "Ενημερώνει τον ιδιοκτήτη του καταστήματος ότι το κατάστημα ανεστάλη λόγω απλήρωτου πλάνου και πώς να επανέλθει."
 
+msgid "Tells a store's staff member that an authenticator app was connected to their account or removed, or that new recovery codes were made, and what to do if it was not them."
+msgstr "Ενημερώνει ένα μέλος του προσωπικού ότι συνδέθηκε ή αφαιρέθηκε εφαρμογή ταυτοποίησης στον λογαριασμό του, ή ότι δημιουργήθηκαν νέοι κωδικοί ανάκτησης, και τι να κάνει αν δεν το έκανε το ίδιο."
+
 msgid "Tells the platform's operators that a store reached the expired or the suspended billing stage."
 msgstr "Ενημερώνει τους διαχειριστές της πλατφόρμας ότι ένα κατάστημα έφτασε στο στάδιο χρέωσης «έληξε» ή «ανεστάλη»."
 
@@ -20606,6 +20681,9 @@ msgstr "Οι απαντήσεις με κλειδί το id του μπλοκ τ
 
 msgid "The attribute that is the brand"
 msgstr "Το χαρακτηριστικό που είναι η μάρκα"
+
+msgid "The authenticator app of your account was removed"
+msgstr "Αφαιρέθηκε η εφαρμογή ταυτοποίησης του λογαριασμού σας"
 
 msgid "The bank's id for the transfer. One transfer cannot pay two orders."
 msgstr "Ο κωδικός της τράπεζας για τη μεταφορά. Μία μεταφορά δεν μπορεί να πληρώσει δύο παραγγελίες."
@@ -22126,6 +22204,13 @@ msgstr "Η πλατφόρμα επιτρέπεται να εκδίδει απο�
 msgid "The platform rewrote its own version of this document; the new text is below. A language whose text is yours was not changed automatically. Still without the new text: %(languages)s. There, replace your text with it, or bring yours in line with it, keeping the boxes it says are filled in automatically: the store's details and the lists of services appear there when the page is shown. Then select this page in the list and run \"Mark platform legal update as reviewed\"."
 msgstr "Η πλατφόρμα ξαναέγραψε τη δική της μορφή αυτού του κειμένου· το νέο κείμενο βρίσκεται παρακάτω. Όποια γλώσσα έχει δικό σας κείμενο δεν άλλαξε αυτόματα. Δεν έχουν ακόμη το νέο κείμενο: %(languages)s. Εκεί, αντικαταστήστε το κείμενό σας με το νέο ή προσαρμόστε το δικό σας ώστε να συμφωνεί με αυτό, κρατώντας τα πλαίσια που αναφέρουν ότι συμπληρώνονται αυτόματα: εκεί εμφανίζονται τα στοιχεία του καταστήματος και οι κατάλογοι των υπηρεσιών όταν προβάλλεται η σελίδα. Έπειτα επιλέξτε τη σελίδα στη λίστα και εκτελέστε την ενέργεια «Σήμανση ενημέρωσης νομικού κειμένου ως ελεγμένης»."
 
+#, python-format
+msgid "The platform team removed the authenticator app of your staff account on %(when)s, and the account was signed out everywhere. Your next sign-in sets up a new app."
+msgstr "Στις %(when)s η ομάδα της πλατφόρμας αφαίρεσε την εφαρμογή ταυτοποίησης του λογαριασμού προσωπικού σας, και ο λογαριασμός αποσυνδέθηκε από παντού. Στην επόμενη σύνδεση θα ρυθμίσετε νέα εφαρμογή."
+
+msgid "The platform team:"
+msgstr "Η ομάδα της πλατφόρμας:"
+
 msgid "The platform's"
 msgstr "Της πλατφόρμας"
 
@@ -22402,6 +22487,9 @@ msgstr "Ο διακομιστής email του παραλήπτη αρνείτα
 
 msgid "The recipient's mail server took them."
 msgstr "Τα παρέλαβε ο διακομιστής email του παραλήπτη."
+
+msgid "The recovery codes you have stop working as soon as the new ones are made."
+msgstr "Οι κωδικοί ανάκτησης που έχετε παύουν να ισχύουν μόλις δημιουργηθούν οι νέοι."
 
 msgid "The referrer deleted their account"
 msgstr "Ο πελάτης που έκανε τη σύσταση διέγραψε τον λογαριασμό του"
@@ -23694,6 +23782,9 @@ msgstr "Αυτό το κείμενο δεν υπάρχει πια στο κατ�
 msgid "This text would be saved as empty."
 msgstr "Αυτό το κείμενο θα αποθηκευόταν κενό."
 
+msgid "This took too long, or your sign-in changed meanwhile. Nothing was changed here: start again."
+msgstr "Πέρασε πολλή ώρα ή άλλαξε στο μεταξύ ο τρόπος σύνδεσής σας. Εδώ δεν άλλαξε τίποτα: ξεκινήστε από την αρχή."
+
 msgid "This topic is not available for subscription."
 msgstr "Αυτό το θέμα δεν είναι διαθέσιμο για εγγραφή."
 
@@ -24171,6 +24262,17 @@ msgstr "Έλεγχος ταυτότητας δύο παραγόντων"
 
 msgid "Two-step verification"
 msgstr "Επαλήθευση σε δύο βήματα"
+
+msgid "Two-step verification changed"
+msgstr "Αλλαγή στην επαλήθευση σε δύο βήματα"
+
+#, python-format
+msgid "Two-step verification changed for %(store)s"
+msgstr "Άλλαξε η επαλήθευση σε δύο βήματα: %(store)s"
+
+#, python-brace-format
+msgid "Two-step verification changed for {store_name}"
+msgstr "Άλλαξε η επαλήθευση σε δύο βήματα: {store_name}"
 
 msgid "Type"
 msgstr "Τύπος"
@@ -26525,6 +26627,9 @@ msgstr "Λαμβάνετε αυτό το email μία φορά, επειδή ζ�
 msgid "You have already reviewed this product."
 msgstr "Έχετε ήδη αξιολογήσει αυτό το προϊόν."
 
+msgid "You have few recovery codes left. Make new ones, so that you can still sign in if you lose your phone."
+msgstr "Σας απομένουν λίγοι κωδικοί ανάκτησης. Δημιουργήστε νέους, για να μπορείτε να συνδεθείτε αν χάσετε το κινητό σας."
+
 #, python-format
 msgid "You have had %(counter)s email about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
 msgid_plural "You have had %(counter)s emails about form answers within an hour. The next ones wait in the admin without an email, until the hour has passed."
@@ -26664,6 +26769,9 @@ msgstr "Η παραγγελία σας έχει αποσταλεί!"
 
 msgid "Your Receipt"
 msgstr "Η Απόδειξή σου"
+
+msgid "Your account has no authenticator app yet. Log out and log in again: the sign-in sets one up with you."
+msgstr "Ο λογαριασμός σας δεν έχει ακόμη εφαρμογή ταυτοποίησης. Αποσυνδεθείτε και συνδεθείτε ξανά: θα τη ρυθμίσετε κατά τη σύνδεση."
 
 msgid "Your account has no email address to send it to."
 msgstr "Ο λογαριασμός σας δεν έχει διεύθυνση email για την αποστολή."

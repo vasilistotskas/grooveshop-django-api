@@ -6,12 +6,12 @@ a customer's. So the admin hands over a **ticket** and the storefront trades
 it for a short-lived **staff token**:
 
 1. In the store admin ("Edit storefront"), ``mint_ticket`` stores the staff
-   member's id under a random key in Redis for ``BUILDER_STAFF_TICKET_TTL_
-   SECONDS`` and the browser is sent to ``https://<store>/_builder?ticket=``.
+   member's id and their sign-in's hash (``tickets.StaffSignIn``) under a
+   random key in Redis for ``BUILDER_STAFF_TICKET_TTL_SECONDS`` and the browser is sent to ``https://<store>/_builder?ticket=``.
 2. The storefront's SERVER posts the ticket to ``POST builder/staff-session``.
    ``open_session`` consumes it atomically (``GETDEL``: two requests with the
-   same ticket cannot both win), checks the person still may edit this
-   store's pages, and mints a ``PlatformStaffToken`` of scope ``builder``.
+   same ticket cannot both win), checks that the sign-in it came from still
+   stands and that the person still may edit this store's pages, and mints a ``PlatformStaffToken`` of scope ``builder``.
 3. The token is the storefront's to keep in its own HttpOnly cookie; it names
    no more than the builder's routes, is not renewed by use and ends at its
    expiry (``BUILDER_STAFF_SESSION_TTL_SECONDS``).
@@ -30,9 +30,12 @@ from typing import Any
 
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
+from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from admin import staff_mfa
 from builder.errors import BuilderError
 from builder.services.access import VIEW_PERMISSION
 from core import tickets
@@ -63,7 +66,7 @@ def mint_ticket(user: Any) -> str:
         raise PermissionDenied
     return tickets.mint(
         tickets.BUILDER_EDITOR,
-        identity,
+        tickets.StaffSignIn(identity, user.get_session_auth_hash()),
         settings.BUILDER_STAFF_TICKET_TTL_SECONDS,
     )
 
@@ -110,34 +113,41 @@ def open_session(ticket: str) -> Session:
 
     Everything is checked when the ticket is spent, not when it was
     minted: the person must still be an active staff member who may see
-    this store's pages (the role backend, through the provenance stamp).
+    this store's pages (the role backend, through the provenance stamp), and
+    their password and authenticator app the ones of the sign-in that minted
+    it. The account is held from that check until the token is written, so a
+    change of either comes before both or ends the token with the others.
     Any failure is the same ``invalid_ticket``, so a probe learns nothing.
     """
-    ticket_owner = (
-        tickets.spend(tickets.BUILDER_EDITOR, ticket) if ticket else None
-    )
-    user = (
-        resolve_staff([ticket_owner]).get(ticket_owner)
-        if ticket_owner
-        else None
-    )
-    if user is None or not (user.is_active and user.is_staff):
+    sign_in = tickets.spend(tickets.BUILDER_EDITOR, ticket) if ticket else None
+    if sign_in is None:
         raise InvalidTicket()
-    setattr(user, PLATFORM_IDENTITY_ATTR, True)
-    # The role backend grants the view permission to a member only, so
-    # a person who passes it has a role here.
-    staff = describe(user) if user.has_perm(VIEW_PERMISSION) else None
-    if staff is None:
-        raise InvalidTicket()
+    with transaction.atomic():
+        user = resolve_staff([sign_in.staff_id]).get(sign_in.staff_id)
+        if (
+            user is None
+            or not (user.is_active and user.is_staff)
+            or not staff_mfa.hold_account(user)
+            or not constant_time_compare(
+                sign_in.auth_hash, user.get_session_auth_hash()
+            )
+        ):
+            raise InvalidTicket()
+        setattr(user, PLATFORM_IDENTITY_ATTR, True)
+        # The role backend grants the view permission to a member only, so
+        # a person who passes it has a role here.
+        staff = describe(user) if user.has_perm(VIEW_PERMISSION) else None
+        if staff is None:
+            raise InvalidTicket()
 
-    with schema_context(get_public_schema_name()):
-        instance, token = PlatformStaffToken.objects.create(
-            user,
-            expiry=timedelta(
-                seconds=settings.BUILDER_STAFF_SESSION_TTL_SECONDS
-            ),
-            scope=StaffTokenScope.BUILDER,
-        )
+        with schema_context(get_public_schema_name()):
+            instance, token = PlatformStaffToken.objects.create(
+                user,
+                expiry=timedelta(
+                    seconds=settings.BUILDER_STAFF_SESSION_TTL_SECONDS
+                ),
+                scope=StaffTokenScope.BUILDER,
+            )
     expires_at = instance.expiry
     assert expires_at is not None  # a session always has an expiry
     return Session(token=token, expires_at=expires_at, staff=staff)

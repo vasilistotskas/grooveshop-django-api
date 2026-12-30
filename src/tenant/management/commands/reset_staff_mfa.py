@@ -7,9 +7,9 @@ never from the web::
 
     manage.py reset_staff_mfa owner@example.com
 
-It leaves the password and the open sessions as they are. For a phone that
-was stolen the person also changes their password, which ends their staff
-tokens and every other session.
+It ends the account's sessions and staff tokens, which the removed
+authenticator opened, and mails the person. The password stays: until the next
+login it alone opens the enrolment, so the person signs in soon.
 """
 
 from django.core.management.base import BaseCommand, CommandError

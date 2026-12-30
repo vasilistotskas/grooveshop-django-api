@@ -1,5 +1,5 @@
-"""The platform's own mail: billing notices and the staff password reset
-to a store, and the operators' alerts about the platform itself (a failed
+"""The platform's own mail: billing notices to a store, the password reset
+and the notice of a changed second factor to its staff, and the operators' alerts about the platform itself (a failed
 health check, a failed backup) and about a store's alert address that the
 email provider suppressed. Their types, builders and samples.
 
@@ -33,7 +33,7 @@ from emails.recipients import Recipient
 from emails.resend import DASHBOARD_SUPPRESSIONS_URL
 from emails.types import Audience, RenderEnv
 from tenant.credentials import tenant_site_name
-from tenant.enum import TenantPlan
+from tenant.enum import StaffMfaChange, TenantPlan
 from tenant.models import Tenant
 
 BILLING_TEMPLATE_DIR = "emails/billing"
@@ -76,6 +76,21 @@ class StaffPasswordReset:
     valid_minutes: int
     #: The store the staff member asked from, read in that store's schema:
     #: the mail is built under ``public``, which knows only the platform.
+    store_name: str
+
+
+@dataclass(frozen=True, slots=True)
+class StaffMfaChanged:
+    """A change of a staff member's second factor. It names no code, no
+    secret and no address of a connection."""
+
+    address: str
+    language: str
+    change: StaffMfaChange
+    changed_at: datetime
+    #: The page that asks for a password reset, on the admin of the change.
+    reset_url: str
+    #: The store in whose admin it was changed (``StaffPasswordReset``).
     store_name: str
 
 
@@ -128,6 +143,17 @@ def _staff_reset(reset: StaffPasswordReset, env: RenderEnv) -> dict[str, Any]:
     }
 
 
+def _staff_mfa(notice: StaffMfaChanged, env: RenderEnv) -> dict[str, Any]:
+    return {
+        "store_name": notice.store_name,
+        "change": notice.change.value,
+        "when": date_format(
+            timezone.localtime(notice.changed_at), "SHORT_DATETIME_FORMAT"
+        ),
+        "reset_url": notice.reset_url,
+    }
+
+
 def _sample_notice(env: RenderEnv) -> BillingNotice:
     paid_until = timezone.localdate() + timedelta(days=7)
     return BillingNotice(
@@ -157,6 +183,17 @@ def _sample_staff_reset(env: RenderEnv) -> StaffPasswordReset:
         language=env.language,
         reset_url="https://admin.acme.example/admin/reset/Mg/token/",
         valid_minutes=settings.PASSWORD_RESET_TIMEOUT // 60,
+        store_name=SAMPLE_STORE_NAME,
+    )
+
+
+def _sample_staff_mfa(env: RenderEnv) -> StaffMfaChanged:
+    return StaffMfaChanged(
+        address="staff@acme.example",
+        language=env.language,
+        change=StaffMfaChange.REPLACED,
+        changed_at=timezone.now(),
+        reset_url="https://admin.acme.example/admin/password_reset/",
         store_name=SAMPLE_STORE_NAME,
     )
 
@@ -237,6 +274,21 @@ platform_email(
     build_context=_staff_reset,
     sample=_sample_staff_reset,
     recipients=lambda reset: [Recipient(reset.address, reset.language)],
+)
+platform_email(
+    "platform.staff_mfa_changed",
+    title=_("Two-step verification changed"),
+    description=_(
+        "Tells a store's staff member that an authenticator app was "
+        "connected to their account or removed, or that new recovery codes "
+        "were made, and what to do if it was not them."
+    ),
+    audience=Audience.STORE_STAFF,
+    templates="emails/staff/mfa_changed",
+    subject=gettext_noop("Two-step verification changed for {store_name}"),
+    build_context=_staff_mfa,
+    sample=_sample_staff_mfa,
+    recipients=lambda notice: [Recipient(notice.address, notice.language)],
 )
 
 

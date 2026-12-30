@@ -3,6 +3,48 @@
 
 
 
+## v3.389.0 (2026-12-30)
+
+### Features
+
+* feat(admin): staff change their authenticator app and recovery codes themselves (#1532)
+
+Staff connect another authenticator app, and make new recovery codes, by themselves: a page "Two-step verification" in the account menu of every admin.
+
+- **Another app:** a current code or a recovery code first, then the same set-up as at the first sign-in. The old app and codes stop when the new app is proven, in one transaction; leaving half-way changes nothing.
+- **New recovery codes:** a code of the app first; shown once, the old ones end.
+- **Other sessions, staff tokens, page builder sessions and connected AI apps end** when an app is connected, replaced or reset (`UserAccount.security_stamp`, part of the session hash; the column only adds). The session in use stays. `reset_staff_mfa` ends them too. A page builder ticket names the sign-in it came from, so it ends with it, after a new password as well.
+- **While the release rolls out** the old pods do not read the new column yet, so it goes out at a quiet hour.
+- **An email** to the person at each change (`platform.staff_mfa_changed`), with what to do if it was not them. It carries no code and no address.
+- The sign-in's steps, lockout and texts are shared, not copied.
+
+The guide: the docs pull request of the same branch name.
+
+Closes #1527
+
+What's new: whats-new/connect-a-new-phone-yourself.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+- **New Features**
+  - Added a Two-step verification page where staff can connect or replace an authenticator app and generate or renew recovery codes.
+  - Added email notifications when an authenticator app or recovery codes change, with guidance for unexpected activity.
+  - Added a staff password-change command for administrators.
+  - Added an announcement about managing two-step verification.
+
+- **Security**
+  - Password, authenticator, and account changes can end sessions, staff access, or connected AI apps. Sign-in and account-change checks reject outdated verification.
+
+- **Documentation**
+  - Updated staff sign-in, MFA, password-reset, and email documentation to describe these changes.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`35b7e64`](https://github.com/vasilistotskas/grooveshop-django-api/commit/35b7e64bf6e9df004bd226874ad83f3c9aa4c99c))
+
 ## v3.388.0 (2026-12-30)
 
 ### Features

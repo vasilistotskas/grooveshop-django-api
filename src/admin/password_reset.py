@@ -27,7 +27,8 @@ that row. So the flow is Django's own ``PasswordResetView`` /
   does not log the user in (``post_reset_login`` stays off) and leaves
   their authenticators alone, so the person still passes the
   code step of the admin login (``admin.staff_mfa``) next time. A reset
-  also ends the staff API tokens the old password could have minted.
+  also ends the staff tokens and the AI apps of the old password
+  (``admin.staff_access``).
 
 The link points at the host the request came in on, which the tenant
 middleware has already matched to one of the store's own domains.
@@ -49,7 +50,7 @@ from django.contrib.auth.views import (
     PasswordResetView,
 )
 from django.core.cache import cache
-from django.db import connection, transaction
+from django.db import connection
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.urls import path, reverse
 from django.utils.translation import gettext_lazy as _
@@ -60,12 +61,12 @@ from unfold.widgets import (
     UnfoldAdminPasswordWidget,
 )
 
+from admin import address, staff_access
 from core.cache_backend import REDIS_UNAVAILABLE
 from core.client_ip import client_ip_or_peer, rate_limit_network
 from tenant import staff_login_limits
 from tenant.celery import dispatch_on_commit
 from tenant.membership import get_current_tenant, get_membership
-from tenant.models import PlatformStaffToken
 from tenant.tasks import send_staff_password_reset_email
 
 logger = logging.getLogger(__name__)
@@ -128,8 +129,8 @@ class StaffPasswordResetForm(PasswordResetForm):
 
 
 class StaffSetPasswordForm(SetPasswordForm):
-    """Saves the new password to the public row, and ends the old one's API
-    tokens."""
+    """Saves the new password to the public row, and ends what the old one
+    handed out (``admin.staff_access``)."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
@@ -140,16 +141,14 @@ class StaffSetPasswordForm(SetPasswordForm):
             )
 
     def save(self, commit=True):
-        if commit:
-            # Whoever proves the mailbox may sign in again at once: attempts
-            # against the old password no longer count. First, so a cache
-            # that cannot be written fails the reset before anything changes.
-            staff_login_limits.clear_account(self.user.email)
-        with schema_context(get_public_schema_name()), transaction.atomic():
-            user = super().save(commit)
-            if commit:
-                PlatformStaffToken.objects.filter(user=user).delete()
-        return user
+        if not commit:
+            return super().save(commit)
+        # Whoever proves the mailbox may sign in again at once: attempts
+        # against the old password no longer count. First, so a cache that
+        # cannot be written fails the reset before anything changes.
+        staff_login_limits.clear_account(self.user.email)
+        with staff_access.saving_password(self.user):
+            return super().save(commit)
 
 
 class _SiteContextMixin(ContextMixin):
@@ -215,11 +214,8 @@ class StaffPasswordResetView(_SiteContextMixin, PasswordResetView):
                 send_staff_password_reset_email,
                 kwargs={
                     "email": email,
-                    "host": self.request.get_host(),
-                    "secure": self.request.is_secure(),
                     "site_name": self.admin_site.name,
-                    "urlconf": getattr(self.request, "urlconf", None)
-                    or settings.ROOT_URLCONF,
+                    **address.of_request(self.request),
                 },
             )
         # The same answer whether or not the address is an account.

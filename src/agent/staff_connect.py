@@ -76,9 +76,11 @@ class StaffConnectAuthenticationForm(PlatformAdminAuthenticationForm):
     app and is not the place to hand them out.
     """
 
+    STEPS = frozenset({Step.CODE})
+
     def _password_step(self) -> None:
         super()._password_step()
-        if self.step is Step.ENROL:
+        if self.pending and self.step not in self.STEPS:
             self._abandon()
             raise forms.ValidationError(
                 _(

@@ -17,6 +17,7 @@ from django.contrib.postgres.indexes import BTreeIndex, GinIndex
 from django.db import models, router, transaction
 from django.db.models.functions import Now
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 from django.utils.text import format_lazy
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
@@ -234,6 +235,22 @@ class UserAccount(
             "this user."
         ),
     )
+    # Written only where a staff member's authenticator app changes
+    # (``admin.staff_mfa``): a part of what every session is checked
+    # against, so a new value ends the sessions made before it, in every
+    # store. Empty for a store's customers.
+    security_stamp = models.CharField(
+        _("Security stamp"),
+        max_length=32,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+        help_text=_(
+            "Changes when a staff member's authenticator app does, which "
+            "ends the sessions opened before."
+        ),
+    )
 
     objects: UserAccountManager = UserAccountManager()
     #: The tier the row held before this save (``loyalty.signals``).
@@ -365,8 +382,9 @@ class UserAccount(
         photo that upload replaced. Written back, it would put a removed file
         on the account and have the one in use removed. An address written
         back would undo a change of it and lose the refusals that went along,
-        and ``recorded_marketing_refusal`` has a writer of its own
-        (``AddressOwnerModel``). So an update names its fields, and it raises
+        ``recorded_marketing_refusal`` has a writer of its own
+        (``AddressOwnerModel``), and a ``security_stamp`` written back would
+        bring ended sessions to life. So an update names its fields, and it raises
         ``NotUpdated`` for an account erased meanwhile instead of inserting it
         again.
 
@@ -392,7 +410,7 @@ class UserAccount(
                     field.name
                     for field in self._meta.concrete_fields
                     if not field.primary_key and field.attname not in deferred
-                } - {"recorded_marketing_refusal"}
+                } - {"recorded_marketing_refusal", "security_stamp"}
                 if not self._address_changed():
                     update_fields.discard("email")
             if not changed:
@@ -441,6 +459,18 @@ class UserAccount(
         label in a dropdown is unusable.
         """
         return self.full_name or self.username or self.email
+
+    def _get_session_auth_hash(self, secret: str | None = None) -> str:
+        """What a session is checked against on every request: Django's hash
+        of the password, over the security stamp too. Django's two public
+        methods (the current secret's hash, and each fallback secret's) both
+        come here. An empty stamp gives Django's own value."""
+        return salted_hmac(
+            "django.contrib.auth.models.AbstractBaseUser.get_session_auth_hash",
+            f"{self.password}{self.security_stamp}",
+            secret=secret,
+            algorithm="sha256",
+        ).hexdigest()
 
     def get_full_name(self):
         return self.full_name

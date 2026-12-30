@@ -132,6 +132,7 @@ class TestOrderCreateErrorCodes(APITestCase):
         )
         purchase = GiftCardPurchaseFactory()
         card = GiftCardService.complete_purchase(purchase)
+        assert card is not None
         disputes.open_dispute(purchase, "dp_1")
 
         response = self._post(self._cart(stock=10), gift_card_codes=[card.code])

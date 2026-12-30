@@ -41,6 +41,7 @@ from tests.integration.order.email_again.support import (
     quiet,
     sent_to,
 )
+from tests.utils.mail import multipart_email
 
 pytestmark = pytest.mark.django_db
 
@@ -237,7 +238,10 @@ class TestWhatTheEmailSays:
         press(order, CONFIRMED)
 
         first, again = (
-            (each.body, unescape(each.alternatives[0].content))
+            (
+                each.body,
+                unescape(str(multipart_email(each).alternatives[0][0])),
+            )
             for each in mail.outbox
         )
         assert [processing in part for part in first] == [True, True]
@@ -257,7 +261,10 @@ class TestWhatTheEmailSays:
         day = formats.date_format(
             timezone.localtime(completed), "SHORT_DATE_FORMAT"
         )
-        for part in (message.body, message.alternatives[0].content):
+        for part in (
+            message.body,
+            str(multipart_email(message).alternatives[0][0]),
+        ):
             assert "Date" not in part
             assert day not in part
 

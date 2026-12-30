@@ -34,6 +34,7 @@ from tests.utils.legal import (
     checkout_acceptance,
     publish_checkout_legal_documents,
 )
+from tests.utils.mail import multipart_email
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -134,7 +135,7 @@ def _order(*, paid: bool = False) -> Order:
 def _send(order: Order):
     assert send_order_confirmation_email.run(order.id) is True
     [message] = mail.outbox
-    [(html, _mimetype)] = message.alternatives
+    [(html, _mimetype)] = multipart_email(message).alternatives
     return message, message.body, html
 
 

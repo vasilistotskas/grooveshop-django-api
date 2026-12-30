@@ -231,6 +231,7 @@ class Oracle:
                         src.when = "post"
                         allocate(src)
             elif kind == "claim":
+                assert isinstance(obj, RefundAttempt)
                 # Judged now, against what other claims hold in flight.
                 excess = self._excess(
                     held,
@@ -244,10 +245,13 @@ class Oracle:
                 src = new_source(amount - excess, when, claim=True)
                 pending[obj.pk] = (src, excess)
             elif kind == "gift":
+                assert isinstance(obj, GiftCardTransaction)
                 new_source(Decimal(obj.amount), when)
             elif kind == "decision":
+                assert isinstance(obj, ChargebackDecision)
                 new_source(Decimal(obj.chargeback.amount.amount), when)
             else:
+                assert isinstance(obj, PaymentTransaction)
                 row = obj
                 amount = Decimal(row.amount.amount)
                 if row.kind == PaymentTransactionKind.CHARGE:

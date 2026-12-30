@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+from django.http import StreamingHttpResponse
 from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APITestCase
@@ -246,6 +247,7 @@ class OrderInvoiceDownloadEndpointTestCase(APITestCase):
         )
         # FileResponse streams chunks; assert the body is non-empty and
         # starts with the PDF magic.
+        assert isinstance(response, StreamingHttpResponse)
         body = b"".join(response.streaming_content)
         self.assertTrue(body.startswith(b"%PDF-"))
 

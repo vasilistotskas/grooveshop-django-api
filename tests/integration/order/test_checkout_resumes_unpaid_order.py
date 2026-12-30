@@ -192,9 +192,9 @@ class TestTheStorefrontReservesBeforeEveryOrder:
         [reservation] = checkout.reserve()
 
         assert reservation.quantity == 1
-        assert checkout.order(street="Stadiou").pk != (
-            Order.objects.order_by("created_at").first().pk
-        )
+        first = Order.objects.order_by("created_at").first()
+        assert first is not None
+        assert checkout.order(street="Stadiou").pk != first.pk
         assert checkout.stock() == STOCK - 1
         assert not StockReservation.objects.filter(consumed=False).exists()
 

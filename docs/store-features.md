@@ -328,7 +328,8 @@ The completion day still shows the result. The following day starts fresh.
 The account lock serializes updates. The bonus and the run commit together.
 The ledger UUID is unique for the account and completion date. Like quiz
 rewards, the bonus earns no XP and never expires. The customer's loyalty
-summary includes `streak`, null while off. The agent's summary stays unchanged.
+summary includes `streak`, null while off; its `badge` is the badge's name in
+the request language, null while the store has none (nothing to switch on). The agent's summary stays unchanged.
 
 `PUT /api/v1/loyalty/streak/badge` sets `showBadge` for the caller alone.
 Switching the badge on requires a verified email; switching it off is always

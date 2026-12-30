@@ -57737,7 +57737,11 @@ components:
           type: integer
         points:
           type: integer
+        badge:
+          type: string
+          nullable: true
       required:
+      - badge
       - completed
       - days
       - graceDays

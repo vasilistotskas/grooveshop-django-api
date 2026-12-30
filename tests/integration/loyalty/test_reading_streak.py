@@ -103,6 +103,7 @@ def test_midnight_and_completion(rewards, customer, client_for_reader):
         "graceDays": 1,
         "graceUsed": 0,
         "showBadge": False,
+        "badge": "Διαβάζω καθημερινά",
     }
     with timezone.override("Europe/Athens"):
         with patch("django.utils.timezone.now", return_value=before):
@@ -529,6 +530,15 @@ def test_blank_badge_name_hides_it(rewards, customer, client_for_reader):
         next(row for row in rows if row["id"] == comment.pk)["readingBadge"]
         is None
     )
+    # The customer's own answer says so too: there is nothing to switch on.
+    names = {
+        language: client_for_reader.get(
+            reverse("loyalty:loyalty-summary"),
+            headers={"X-Language": language},
+        ).json()["streak"]["badge"]
+        for language in ("el", "en")
+    }
+    assert names == {"el": "Διαβάζω καθημερινά", "en": None}
 
 
 def test_completed_run_keeps_badge_while_still_reading(rewards, customer):

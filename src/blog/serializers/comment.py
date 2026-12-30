@@ -22,7 +22,6 @@ from blog.models.post import BlogPost
 from blog.serializers.post import BlogPostSerializer
 from core import store_settings
 from core.api.schema import generate_schema_multi_lang
-from core.utils.i18n import active_language_code
 from core.utils.serializers import TranslatedFieldExtended
 from loyalty import reading
 from loyalty.models import ReadingStreak
@@ -83,10 +82,7 @@ class BlogCommentSerializer(
         terms = reading.current_terms()
         if terms is None:
             return None
-        language = active_language_code().upper()
-        name = store_settings.store_setting(
-            f"LOYALTY_STREAK_BADGE_{language}"
-        ).strip()
+        name = reading.badge_name()
         return (name, terms, timezone.localdate()) if name else None
 
     def get_reading_badge(self, obj: BlogComment) -> str | None:

@@ -46,6 +46,8 @@ class ReadingStreakSerializer(serializers.Serializer):
     target = serializers.IntegerField()
     grace_days = serializers.IntegerField()
     points = serializers.IntegerField()
+    # Null: the store named no badge, so there is none to switch on.
+    badge = serializers.CharField(allow_null=True)
 
 
 class BadgePreferenceSerializer(serializers.Serializer):

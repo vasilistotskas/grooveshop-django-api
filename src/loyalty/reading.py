@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from core import store_settings
 from core.cache import invalidation
+from core.utils.i18n import active_language_code
 from loyalty import descriptions
 from loyalty.models import ReadingStreak
 from loyalty.services import LoyaltyService
@@ -56,6 +57,14 @@ def still_reading(row: ReadingStreak, today: date, terms: Terms) -> bool:
     return 0 <= gap <= 1 + max(0, terms.grace - row.grace_used)
 
 
+def badge_name() -> str | None:
+    """What the store calls the badge, in the language of the request; None
+    while it has no name there, which hides the badge."""
+    language = active_language_code().upper()
+    name = store_settings.store_setting(f"LOYALTY_STREAK_BADGE_{language}")
+    return name.strip() or None
+
+
 def current_run(row: ReadingStreak, today: date, terms: Terms) -> Run:
     return current(
         row.last_read,
@@ -83,6 +92,7 @@ def progress(row: ReadingStreak, today: date, terms: Terms) -> dict:
         "target": terms.target,
         "grace_days": terms.grace,
         "points": terms.points,
+        "badge": badge_name(),
     }
 
 

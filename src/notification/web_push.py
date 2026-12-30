@@ -12,6 +12,7 @@ device that has changed hands.
 
 import json
 import logging
+import time
 from http import HTTPStatus
 
 import requests
@@ -27,12 +28,21 @@ lazy from pywebpush import WebPusher
 
 from core import retry
 from core.utils import tenant_urls
-from notification.devices import service_host
+from notification.devices import push_service_name, service_host
 from notification.enum import WEB_PUSH_TYPES, NotificationTypeEnum
 from notification.models import NotificationUser, PushSubscription
 from tenant import features, membership
 
 logger = logging.getLogger(__name__)
+
+#: How long the VAPID token of a request is good for. RFC 8292 caps it at 24
+#: hours, which a push service whose clock is behind ours reads as more.
+VAPID_LIFETIME_SECONDS = 12 * 60 * 60
+
+#: The least wait before another try; a 429 that names none gets the longer
+#: one. A wait the service did not name doubles with each try.
+RETRY_DELAY_SECONDS = 10
+THROTTLED_RETRY_DELAY_SECONDS = 60
 
 # The locker message contains the address. These carrier notifications
 # also supply only Greek in the app, even for an English subscription.
@@ -77,7 +87,18 @@ def _payload(notice, language: str, navigate: str) -> bytes | None:
     ).encode()
 
 
+class _NoRedirectSession(requests.Session):
+    """A redirect is an answer like any other here. ``requests`` reads a
+    3xx's whole body to build the next request, also when told not to follow
+    it, so it must not see one."""
+
+    def get_redirect_target(self, resp):
+        return None
+
+
 def _post(device, payload, store, host, origin):
+    """The answer's status and headers. Its body is never read: the service
+    is whatever address the browser named."""
     encrypted = WebPusher(
         {
             "endpoint": device.endpoint,
@@ -85,7 +106,13 @@ def _post(device, payload, store, host, origin):
         }
     ).encode(payload)["body"]
     signer = Vapid02.from_pem(store.vapid_private_key.encode())
-    headers = signer.sign({"aud": f"https://{host}", "sub": origin})
+    headers = signer.sign(
+        {
+            "aud": f"https://{host}",
+            "sub": origin,
+            "exp": int(time.time()) + VAPID_LIFETIME_SECONDS,
+        }
+    )
     headers.update(
         {
             "TTL": str(settings.PUSH_TTL_SECONDS),
@@ -95,34 +122,45 @@ def _post(device, payload, store, host, origin):
         }
     )
     try:
-        return requests.post(
-            device.endpoint,
-            data=encrypted,
-            headers=headers,
-            allow_redirects=False,
-            timeout=settings.PUSH_TIMEOUT,
-        )
+        with _NoRedirectSession() as session:
+            response = session.post(
+                device.endpoint,
+                data=encrypted,
+                headers=headers,
+                allow_redirects=False,
+                timeout=settings.PUSH_TIMEOUT,
+                stream=True,
+            )
+            response.close()
+            return response
     except retry.TRANSIENT_HTTP_ERRORS:
         # Never pass the provider's URL-bearing exception to Celery.
         raise requests.ConnectionError("Push service unavailable") from None
     except requests.RequestException:
         logger.error(
-            "Push request failed store=%s host=%s", store.schema_name, host
+            "Push request failed store=%s service=%s",
+            store.schema_name,
+            push_service_name(host),
         )
         return None
 
 
-def _retry_delay(value: str) -> float | None:
+def _asked_delay(value: str) -> float | None:
+    """The seconds a ``Retry-After`` asks for; None without a readable one."""
     try:
+        # A wait past the notice's lifetime only has to read as past it.
         return Retry(
-            retry_after_max=settings.PUSH_RETRY_AFTER_MAX_SECONDS
+            retry_after_max=settings.PUSH_TTL_SECONDS + 1
         ).parse_retry_after(value)
     except InvalidHeader, ValueError, OverflowError:
         return None
 
 
-def deliver(recipient_uuid: str, device_id: int) -> float | None:
-    """The seconds the push service asks to wait, else ``None``."""
+def deliver(
+    recipient_uuid: str, device_id: int, attempt: int
+) -> tuple[int, float] | None:
+    """Send it. A service that could not take it now answers with its status
+    and the seconds to wait before try ``attempt + 1``; else ``None``."""
     store = membership.bound_tenant()
     # A staging refresh blanks the key pair with the other credentials.
     if (
@@ -173,15 +211,30 @@ def deliver(recipient_uuid: str, device_id: int) -> float | None:
     elif status in (HTTPStatus.NOT_FOUND, HTTPStatus.GONE):
         row.delete()
     elif status == HTTPStatus.TOO_MANY_REQUESTS or 500 <= status < 600:
-        delay = _retry_delay(response.headers.get("Retry-After", ""))
-        if delay is not None:
-            return delay
-        raise requests.HTTPError(f"Push service status {status}")
+        asked = _asked_delay(response.headers.get("Retry-After", ""))
+        if asked is None:
+            first = (
+                THROTTLED_RETRY_DELAY_SECONDS
+                if status == HTTPStatus.TOO_MANY_REQUESTS
+                else RETRY_DELAY_SECONDS
+            )
+            wait = first * 2**attempt
+        else:
+            wait = max(asked, RETRY_DELAY_SECONDS)
+        # A notice lives as long as the service would keep it for a browser.
+        age = (timezone.now() - recipient.created_at).total_seconds()
+        if age + wait < settings.PUSH_TTL_SECONDS:
+            return status, wait
+        logger.info(
+            "Push dropped store=%s status=%s: its lifetime ends first",
+            store.schema_name,
+            status,
+        )
     else:
         logger.error(
-            "Push refused store=%s host=%s status=%s",
+            "Push refused store=%s service=%s status=%s",
             store.schema_name,
-            host,
+            push_service_name(host),
             status,
         )
     return None

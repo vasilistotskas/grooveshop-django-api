@@ -71,8 +71,8 @@ from user.serializers.account import (
     UserWriteSerializer,
 )
 from user.serializers.address import UserAddressSerializer
-from user.services import gdpr
-from user.signals import _broadcast_force_logout, _revoke_knox_tokens
+from user.services import gdpr, logins
+from user.signals import broadcast_force_logout
 from user.views.data_export import export_file_response
 
 User = get_user_model()
@@ -669,11 +669,11 @@ class UserAccountViewSet(BaseModelViewSet):
         req_serializer = DeleteAccountRequestSerializer(data=request.data)
         req_serializer.is_valid(raise_exception=True)
 
-        # Revoke all Knox tokens synchronously BEFORE the task fires so
-        # the tokens are invalid immediately — not after the Celery worker
+        # Revoke all Knox tokens and push devices synchronously BEFORE the
+        # task fires so they stop immediately — not after the Celery worker
         # picks up the job (which may take seconds or longer under load).
-        _revoke_knox_tokens(user)
-        _broadcast_force_logout(user)
+        logins.end_app_access(user)
+        broadcast_force_logout(user)
 
         dispatch_on_commit(tasks.delete_user_account_task, [user.id])
 

@@ -504,7 +504,13 @@ class PushSubscriptionAdmin(ReadOnlyRecordMixin, BaseModelAdmin):
     list_select_related = ("account",)
 
     def has_delete_permission(self, request, obj=None):
-        return False
+        # Not from a page of their own; they still go with their account,
+        # and Django asks this for every row such a delete takes.
+        match = request.resolver_match
+        prefix = f"{self.opts.app_label}_{self.opts.model_name}_"
+        if match and match.url_name.startswith(prefix):
+            return False
+        return super().has_delete_permission(request, obj)
 
     def get_queryset(self, request):
         return (

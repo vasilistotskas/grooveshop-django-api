@@ -26,7 +26,9 @@ from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from notification.models import PushSubscription
 from tenant.enum import TenantMembershipRole
+from tests.utils.push import Browser
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -146,6 +148,17 @@ def _delete_with(signed, token):
 
 
 class TestTheStorefrontsSession:
+    def test_the_accounts_push_devices_go_before_the_task_runs(self, signed_in):
+        Browser().register(signed_in.user)
+        _allauth(
+            "/auth/reauthenticate", {"password": PASSWORD}, signed_in.token
+        )
+
+        response = _delete_with(signed_in, signed_in.token)
+
+        assert response.status_code == status.HTTP_202_ACCEPTED
+        assert not PushSubscription.objects.exists()
+
     def test_a_customer_who_confirmed_it_is_them_deletes_the_account(
         self, signed_in
     ):

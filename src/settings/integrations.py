@@ -490,11 +490,14 @@ AGENT_ORDER_EVENT_RETENTION_DAYS = int(
 # Web push (``notification.web_push``, docs/web-push.md). A browser names the
 # address it is written to, so only these hosts are ever called: a name is
 # itself alone, one with a leading dot is every name below it.
+# ``jmt17.google.com`` is what Chrome Beta, Dev and Canary and Chromium name
+# (Chromium, ``components/push_messaging``: ``GetGcmEndpointForChannel`` gives
+# every channel but stable ``kPushMessagingStagingGcmEndpoint``).
 PUSH_SERVICE_HOSTS = tuple(
     name.strip().lower()
     for name in getenv(
         "PUSH_SERVICE_HOSTS",
-        "fcm.googleapis.com,updates.push.services.mozilla.com,.push.apple.com,.notify.windows.com",
+        "fcm.googleapis.com,jmt17.google.com,updates.push.services.mozilla.com,.push.apple.com,.notify.windows.com",
     ).split(",")
     if name.strip()
 )
@@ -514,12 +517,13 @@ PUSH_TIMEOUT = (
 )
 PUSH_TTL_SECONDS = int(getenv("PUSH_TTL_SECONDS", "86400"))
 PUSH_URGENCY = getenv("PUSH_URGENCY", "normal")
-PUSH_RETRY_AFTER_MAX_SECONDS = int(
-    getenv("PUSH_RETRY_AFTER_MAX_SECONDS", "600")
-)
 if not all(0 < timeout < float("inf") for timeout in PUSH_TIMEOUT):
     raise ImproperlyConfigured("Push timeouts must be finite and positive")
-if PUSH_TTL_SECONDS < 0 or PUSH_RETRY_AFTER_MAX_SECONDS < 1:
-    raise ImproperlyConfigured("Invalid push TTL or retry limit")
+if PUSH_TTL_SECONDS < 0:
+    raise ImproperlyConfigured("PUSH_TTL_SECONDS cannot be negative")
 if PUSH_URGENCY not in {"very-low", "low", "normal", "high"}:
     raise ImproperlyConfigured("Invalid PUSH_URGENCY")
+# The timeouts above bound each wait for bytes, not the whole answer: the
+# task's limits end a service that trickles one a byte at a time.
+PUSH_TASK_SOFT_TIME_LIMIT = sum(PUSH_TIMEOUT) * 2
+PUSH_TASK_TIME_LIMIT = sum(PUSH_TIMEOUT) * 3

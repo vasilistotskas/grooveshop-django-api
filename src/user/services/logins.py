@@ -3,6 +3,8 @@
 A login is an allauth session (the storefront's ``X-Session-Token``) with the
 API token it was given (Knox, ``Authorization: Bearer``) and the sockets opened
 with that token. An AI agent the customer connected holds tokens of its own.
+A browser that took push notices is written to without any login, so ending
+the logins removes it too (``end_app_access``).
 
 A new email address ends every login but the one that changed it
 (``email_changed``): whoever held the account under the old address must sign in
@@ -27,6 +29,7 @@ from django.http import HttpRequest
 from knox.models import get_token_model
 
 from core.api.tokens import session_login
+from notification.models import PushSubscription
 from tenant import celery as tenant_celery
 from user import tasks
 from user.models.account import UserAccount
@@ -43,11 +46,26 @@ def end_agent_access(user: UserAccount) -> int:
     return AgentToken.objects.filter(user=user).delete()[0]
 
 
+def forget_devices(user: UserAccount) -> int:
+    """Remove every device that gets push notices for *user*, in the store
+    whose schema is bound. Returns how many went."""
+    return PushSubscription.objects.filter(account=user).delete()[0]
+
+
+def end_app_access(user: UserAccount) -> dict[str, int]:
+    """End what reaches *user* without a session: every API token and every
+    push device. Returns what was ended, by kind, for the log."""
+    return {
+        "api_tokens": get_token_model().objects.filter(user=user).delete()[0],
+        "push_devices": forget_devices(user),
+    }
+
+
 def end_other_logins(
     request: HttpRequest | None, user: UserAccount
 ) -> dict[str, int]:
-    """End every session of *user* but *request*'s, every API token and every
-    agent token. Returns what was ended, by kind, for the log."""
+    """End every session of *user* but *request*'s, every API token, push
+    device and agent token. Returns what was ended, by kind, for the log."""
     sessions = UserSession.objects.filter(user_id=user.pk)
     if request is not None:
         sessions = sessions.exclude(session_key=request.session.session_key)
@@ -55,7 +73,7 @@ def end_other_logins(
     get_sessions_adapter().end_sessions(sessions)
     return {
         "sessions": len(sessions),
-        "api_tokens": get_token_model().objects.filter(user=user).delete()[0],
+        **end_app_access(user),
         "agent_tokens": end_agent_access(user),
     }
 

@@ -1,5 +1,9 @@
 import pytest
-from django_tenants.utils import tenant_context
+from django_tenants.utils import (
+    get_public_schema_name,
+    schema_context,
+    tenant_context,
+)
 from py_vapid import Vapid02
 
 from notification import tasks
@@ -66,3 +70,11 @@ def test_the_offboarding_dump_holds_no_way_to_write_to_a_device(
         mt_tenant.vapid_private_key,
     ):
         assert secret not in dump
+
+
+@pytest.mark.django_db
+def test_a_platform_account_is_deactivated_where_no_store_keeps_devices():
+    with schema_context(get_public_schema_name()):
+        user = UserAccountFactory()
+        user.is_active = False
+        user.save()

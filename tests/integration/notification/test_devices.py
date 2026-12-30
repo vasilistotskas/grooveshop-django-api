@@ -3,10 +3,14 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from py_vapid.utils import b64urlencode
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from notification.models.push import PushSubscription
+from notification.throttles import PushThrottle
+from notification.views.push import PushDeviceSerializer
 from tests.utils.push import ENDPOINT, Browser
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -36,50 +40,49 @@ def register(client, endpoint=ENDPOINT, **keys):
 
 
 def test_only_device_metadata_leaves_the_store(customer):
-    assert register(customer).status_code == 204
+    assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     device = PushSubscription.objects.get()
-    assert register(customer).status_code == 204
+    assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     assert PushSubscription.objects.get().pk == device.pk
     assert device.family == "Firefox"
     response = customer.post(
         reverse("push-devices"), {"endpoint": ENDPOINT}, format="json"
     )
-    assert response.status_code == 200
-    assert response.json() == [
-        {
-            "id": device.pk,
-            "family": "Firefox",
-            "language": "en",
-            "lastDelivered": None,
-            "created": response.data[0]["created"],
-            "current": True,
-        }
-    ]
+    assert response.status_code == status.HTTP_200_OK
+    [listed] = response.json()
+    assert parse_datetime(listed.pop("created")) == device.created
+    assert listed == {
+        "id": device.pk,
+        "family": "Firefox",
+        "language": "en",
+        "lastDelivered": None,
+        "current": True,
+    }
     assert customer.post(reverse("push-devices")).json()[0]["current"] is False
     assert (
         customer.delete(reverse("push-delete", args=[device.pk])).status_code
-        == 204
+        == status.HTTP_204_NO_CONTENT
     )
     assert not PushSubscription.objects.exists()
 
 
 def test_a_shared_browser_belongs_only_to_the_last_subscriber(customer):
-    assert register(customer).status_code == 204
+    assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     original = PushSubscription.objects.get()
     second = UserAccountFactory()
     other = APIClient()
     other.force_authenticate(user=second)
     assert (
         other.delete(reverse("push-delete", args=[original.pk])).status_code
-        == 404
+        == status.HTTP_404_NOT_FOUND
     )
-    assert register(other).status_code == 204
+    assert register(other).status_code == status.HTTP_204_NO_CONTENT
     assert customer.post(reverse("push-devices")).json() == []
     assert (
         customer.post(
             reverse("push-unsubscribe"), {"endpoint": ENDPOINT}, format="json"
         ).status_code
-        == 204
+        == status.HTTP_204_NO_CONTENT
     )
     current = PushSubscription.objects.get()
     assert current.account == second
@@ -87,30 +90,42 @@ def test_a_shared_browser_belongs_only_to_the_last_subscriber(customer):
 
 
 def test_signout_and_feature_off(customer):
-    assert register(customer).status_code == 204
+    assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     pk = PushSubscription.objects.get().pk
     switch_store_settings(WEB_PUSH_ENABLED=False)
-    assert register(customer).status_code == 404
-    assert customer.post(reverse("push-devices")).status_code == 404
-    assert customer.delete(reverse("push-delete", args=[pk])).status_code == 404
+    assert register(customer).status_code == status.HTTP_404_NOT_FOUND
+    assert (
+        customer.post(reverse("push-devices")).status_code
+        == status.HTTP_404_NOT_FOUND
+    )
+    assert (
+        customer.delete(reverse("push-delete", args=[pk])).status_code
+        == status.HTTP_404_NOT_FOUND
+    )
     assert (
         customer.post(
             reverse("push-unsubscribe"), {"endpoint": ENDPOINT}, format="json"
         ).status_code
-        == 204
+        == status.HTTP_204_NO_CONTENT
     )
     assert not PushSubscription.objects.exists()
     switch_store_settings(WEB_PUSH_ENABLED=True)
     customer.force_authenticate(user=UserAccountFactory())
-    assert register(customer).status_code == 204
+    assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     assert PushSubscription.objects.get().pk != pk
 
 
 def test_guest_gets_no_access(customer):
     client = APIClient()
     for route in ("push-devices", "push-unsubscribe", "push-subscribe"):
-        assert client.post(reverse(route)).status_code == 401
-    assert client.delete(reverse("push-delete", args=[1])).status_code == 401
+        assert (
+            client.post(reverse(route)).status_code
+            == status.HTTP_401_UNAUTHORIZED
+        )
+    assert (
+        client.delete(reverse("push-delete", args=[1])).status_code
+        == status.HTTP_401_UNAUTHORIZED
+    )
 
 
 @pytest.mark.parametrize(
@@ -128,11 +143,14 @@ def test_guest_gets_no_access(customer):
         "https://[bad/a",
         "https://fcm.googleapis.com/a#x",
         "https://fcm.googleapis.com:/a",
+        "https://" + "a" * 64 + ".push.apple.com/a",
+        "https://a..push.apple.com/a",
+        "https://-a.push.apple.com/a",
     ],
 )
 def test_refuse_endpoint(customer, endpoint):
     response = register(customer, endpoint)
-    assert response.status_code == 400
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "invalid"
     assert not PushSubscription.objects.exists()
 
@@ -150,7 +168,7 @@ def test_refuse_endpoint(customer, endpoint):
 )
 def test_bad_keys(customer, keys):
     response = register(customer, **keys)
-    assert response.status_code == 400
+    assert response.status_code == status.HTTP_400_BAD_REQUEST
     assert response.json()["code"] == "invalid"
     assert not PushSubscription.objects.exists()
 
@@ -166,7 +184,7 @@ def test_limit_and_long_endpoints(customer, settings):
             register(
                 customer, "https://" + host + "/" + ("a" * 4000)
             ).status_code
-            == 204
+            == status.HTTP_204_NO_CONTENT
         )
         if PushSubscription.objects.count() == 2 and host.startswith("one"):
             first, second = PushSubscription.objects.order_by("pk")
@@ -183,14 +201,63 @@ def test_limit_and_long_endpoints(customer, settings):
 
 def test_a_new_device_outlasts_one_that_stopped_answering(customer, settings):
     settings.PUSH_DEVICES_PER_ACCOUNT = 2
-    assert register(customer, ENDPOINT + "old").status_code == 204
+    assert (
+        register(customer, ENDPOINT + "old").status_code
+        == status.HTTP_204_NO_CONTENT
+    )
     PushSubscription.objects.update(
         last_delivered=timezone.now() - timedelta(days=170),
         subscribed=timezone.now() - timedelta(days=200),
     )
-    assert register(customer, ENDPOINT + "new").status_code == 204
+    assert (
+        register(customer, ENDPOINT + "new").status_code
+        == status.HTTP_204_NO_CONTENT
+    )
     new = PushSubscription.objects.get(endpoint=ENDPOINT + "new")
-    assert register(customer, ENDPOINT + "third").status_code == 204
+    assert (
+        register(customer, ENDPOINT + "third").status_code
+        == status.HTTP_204_NO_CONTENT
+    )
     assert sorted(
         PushSubscription.objects.values_list("endpoint", flat=True)
     ) == [new.endpoint, ENDPOINT + "third"]
+
+
+@pytest.mark.parametrize(
+    "endpoint",
+    [
+        "https://jmt17.google.com/fcm/send/abc",
+        "https://" + "a" * 63 + ".push.apple.com/a",
+    ],
+    ids=["chrome_beta_and_chromium", "longest_label"],
+)
+def test_accept_endpoint(customer, endpoint):
+    assert (
+        register(customer, endpoint).status_code == status.HTTP_204_NO_CONTENT
+    )
+
+
+@pytest.mark.parametrize(
+    "route",
+    ["push-subscribe", "push-unsubscribe", "push-devices", "push-delete"],
+)
+def test_the_device_routes_share_one_budget(customer, monkeypatch, route):
+    monkeypatch.setattr(
+        PushThrottle,
+        "THROTTLE_RATES",
+        {**PushThrottle.THROTTLE_RATES, PushThrottle.scope: "1/minute"},
+    )
+    assert register(customer).status_code == status.HTTP_204_NO_CONTENT
+
+    if route == "push-delete":
+        response = customer.delete(reverse(route, args=[1]))
+    else:
+        response = customer.post(reverse(route))
+
+    assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
+
+def test_the_schema_promises_every_field_of_a_device():
+    assert all(
+        field.read_only for field in PushDeviceSerializer().fields.values()
+    )

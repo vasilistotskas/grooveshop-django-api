@@ -16,7 +16,6 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
-from knox.models import AuthToken
 
 from blog.models.comment import BlogComment
 from builder import data_purge
@@ -38,7 +37,7 @@ from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
 from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.services import GiftCardService
 from loyalty.models import PointsTransaction, ReadingStreak
-from notification.models import Notification, NotificationUser, PushSubscription
+from notification.models import Notification, NotificationUser
 from order.exceptions import StockReservationError
 from order.inventory.reservations import StockReservations
 from order.models.invoice import Invoice
@@ -53,6 +52,7 @@ from product.models import Product
 from product.models.review import ProductReview
 from product.pricing.service import sync_product_prices
 from promotion.models.redemption import PromotionRedemption
+from user.services import logins
 
 #: Everything a visitor can create while signed in as a shared account.
 #: The nightly reset removes all of it before rebuilding the fixtures.
@@ -366,7 +366,6 @@ def _wipe_visitor_data(user) -> int:
             "notification_id", flat=True
         )
     )
-    removed += PushSubscription.objects.filter(account=user).delete()[0]
     removed += NotificationUser.objects.filter(user=user).delete()[0]
     removed += (
         Notification.objects.filter(pk__in=notification_ids)
@@ -376,7 +375,7 @@ def _wipe_visitor_data(user) -> int:
     # A second factor enrolled by a visitor would lock everyone out. The
     # middleware refuses enrolment, so this is the belt to that brace.
     removed += Authenticator.objects.filter(user=user).delete()[0]
-    removed += AuthToken.objects.filter(user=user).delete()[0]
+    removed += sum(logins.end_app_access(user).values())
     return removed
 
 

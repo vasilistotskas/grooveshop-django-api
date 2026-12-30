@@ -1,12 +1,33 @@
 import re
 from urllib.parse import urlsplit
 
+from django import db
 from django.conf import settings
+from django.core.exceptions import ValidationError
+from django.core.validators import DomainNameValidator
 from django.db import transaction
 from django.db.models.functions import Coalesce
 
+from core.db.locks import held_across_calls
 from notification.models.push import PushSubscription, endpoint_digest
 from user.models import UserAccount
+
+#: A DNS name in ASCII, no label over 63 characters. A longer one fails only
+#: at the connection, with the address in the error.
+_host_name = DomainNameValidator(accept_idna=False)
+
+
+def push_service_name(host: str) -> str | None:
+    """The ``PUSH_SERVICE_HOSTS`` entry that admits *host*. A log names this:
+    below a leading dot the host itself is the customer's choice."""
+    for allowed in settings.PUSH_SERVICE_HOSTS:
+        if (
+            host.endswith(allowed)
+            if allowed.startswith(".")
+            else host == allowed
+        ):
+            return allowed
+    return None
 
 
 def service_host(endpoint: str) -> str | None:
@@ -17,18 +38,13 @@ def service_host(endpoint: str) -> str | None:
     except ValueError:
         return None
     host = parts.netloc.lower()
-    if parts.scheme != "https" or not re.fullmatch(
-        r"[a-z0-9-]+(?:\.[a-z0-9-]+)*", host
-    ):
+    if parts.scheme != "https":
         return None
-    for allowed in settings.PUSH_SERVICE_HOSTS:
-        if (
-            host.endswith(allowed)
-            if allowed.startswith(".")
-            else host == allowed
-        ):
-            return host
-    return None
+    try:
+        _host_name(host)
+    except ValidationError:
+        return None
+    return host if push_service_name(host) else None
 
 
 def browser_family(agent: str) -> str:
@@ -61,18 +77,23 @@ def subscribe(account, *, endpoint, keys, language, family):
         family=family,
         **keys,
     )
-    device, created = devices.select_for_update().get_or_create(
-        digest=digest, defaults=values
-    )
-    if not created:
-        if device.account_id == account.pk:
-            for field, value in values.items():
-                setattr(device, field, value)
-            device.save()
-            return
-        # A new id cancels jobs for the former owner, even on a later move back.
-        device.delete()
-        device = devices.create(digest=digest, **values)
+    # One account at a time takes an endpoint over, until the commit. Without
+    # this a third one finds the row it waited for gone and its own insert
+    # refused. Advisory locks are per database, so the key names the schema.
+    with held_across_calls(f"push_device:{db.connection.schema_name}:{digest}"):
+        device, created = devices.select_for_update().get_or_create(
+            digest=digest, defaults=values
+        )
+        if not created:
+            if device.account_id == account.pk:
+                for field, value in values.items():
+                    setattr(device, field, value)
+                device.save()
+                return
+            # A new id cancels jobs for the former owner, even on a later
+            # move back.
+            device.delete()
+            device = devices.create(digest=digest, **values)
     others = devices.filter(account=account).exclude(pk=device.pk)
     # A device nothing was sent to yet counts from when it subscribed, or
     # it would give way to one that stopped answering months ago.

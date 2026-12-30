@@ -99,19 +99,25 @@ def send_notification_task(self, data: dict, *args, **kwargs):
     base=MonitoredTask,
     bind=True,
     max_retries=3,
-    autoretry_for=retry.TRANSIENT_HTTP_ERRORS,
-    retry_backoff=True,
-    retry_jitter=True,
+    autoretry_for=(*retry.TRANSIENT_ERRORS, *retry.TRANSIENT_HTTP_ERRORS),
+    retry_backoff=web_push.RETRY_DELAY_SECONDS,
+    # Jitter would draw each wait from zero up.
+    retry_jitter=False,
+    soft_time_limit=settings.PUSH_TASK_SOFT_TIME_LIMIT,
+    time_limit=settings.PUSH_TASK_TIME_LIMIT,
 )
 def send_web_push(self, recipient_uuid: str, device_id: int):
     """A redelivery can send twice. The notification id is the tag, so
     the browser replaces the first notice instead of stacking a copy."""
-    delay = web_push.deliver(recipient_uuid, device_id)
-    if delay is not None:
+    again = web_push.deliver(
+        recipient_uuid, device_id, attempt=self.request.retries
+    )
+    if again is not None:
+        status, wait = again
         # ``exc`` is what a last attempt raises.
         raise self.retry(
-            countdown=delay,
-            exc=requests.HTTPError("Push service asked to wait"),
+            countdown=wait,
+            exc=requests.HTTPError(f"Push service status {status}"),
         )
 
 

@@ -57537,12 +57537,12 @@ components:
           readOnly: true
         family:
           type: string
+          readOnly: true
           title: Πρόγραμμα περιήγησης
-          maxLength: 32
         language:
           type: string
+          readOnly: true
           title: Γλώσσα
-          maxLength: 10
         created:
           type: string
           format: date-time
@@ -57551,6 +57551,7 @@ components:
         lastDelivered:
           type: string
           format: date-time
+          readOnly: true
           nullable: true
           title: Τελευταία παράδοση
         current:
@@ -57562,6 +57563,7 @@ components:
       - family
       - id
       - language
+      - lastDelivered
     PushEndpointRequest:
       type: object
       properties:

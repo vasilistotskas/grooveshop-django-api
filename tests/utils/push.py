@@ -52,6 +52,19 @@ class Browser:
         )
 
 
+class _UnreadBody:
+    """The body of an answer. The sender never reads one: the address is
+    whatever the browser named, and the body may have no end."""
+
+    def read(self, *args, **kwargs):
+        raise AssertionError("The answer's body was read")
+
+    stream = read
+
+    def close(self):
+        pass
+
+
 @contextmanager
 def push_service(answer):
     """The push services, behind ``requests``' transport.
@@ -66,6 +79,7 @@ def push_service(answer):
         sent.append((request, kwargs))
         status, headers = answer(request)
         response = requests.Response()
+        response.raw = _UnreadBody()
         response.status_code = status
         response.headers.update(headers)
         response.url = request.url

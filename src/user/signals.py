@@ -22,9 +22,9 @@ from django.contrib.auth.signals import (
 )
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
-from knox.models import get_token_model
 
 from tenant.celery import dispatch_on_commit
+from tenant.membership import bound_tenant
 from user import tasks
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
@@ -104,13 +104,7 @@ def log_auth_logout(sender, request, user, **kwargs):
     )
 
 
-def _revoke_knox_tokens(user) -> int:
-    """Delete all Knox tokens for *user* and return the count removed."""
-    result = get_token_model().objects.filter(user=user).delete()
-    return result[0]
-
-
-def _broadcast_force_logout(user) -> None:
+def broadcast_force_logout(user) -> None:
     """Queue the force.logout push to the user's WebSocket group.
 
     The push runs on Celery after the commit (``user.tasks.
@@ -127,17 +121,17 @@ def _broadcast_force_logout(user) -> None:
 )
 def revoke_knox_tokens_on_password_change(request, user, **kwargs):
     """
-    Revoke all Knox access tokens when the user changes their password.
-    ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth sessions;
-    this ensures Knox tokens (used for REST API + WebSocket) are also
-    invalidated so any active API clients lose access immediately.
+    Revoke all Knox access tokens and push devices when the user changes
+    their password. ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth
+    sessions; this ensures Knox tokens (used for REST API + WebSocket) are
+    also invalidated so any active API clients lose access immediately.
     """
-    revoked = _revoke_knox_tokens(user)
+    ended = logins.end_app_access(user)
     logger.info(
-        "Revoked Knox tokens after password change",
-        extra={"user_id": user.pk, "revoked_count": revoked},
+        "Ended app access after password change",
+        extra={"user_id": user.pk, **ended},
     )
-    _broadcast_force_logout(user)
+    broadcast_force_logout(user)
 
 
 @receiver(
@@ -145,17 +139,17 @@ def revoke_knox_tokens_on_password_change(request, user, **kwargs):
 )
 def revoke_knox_tokens_on_password_reset(request, user, **kwargs):
     """
-    Revoke all Knox access tokens after a forgot-password reset.
-    password_changed covers in-session changes; this covers the
+    Revoke all Knox access tokens and push devices after a forgot-password
+    reset. password_changed covers in-session changes; this covers the
     email-link/code reset path where the user is not logged in and
     ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE does not apply.
     """
-    revoked = _revoke_knox_tokens(user)
+    ended = logins.end_app_access(user)
     logger.info(
-        "Revoked Knox tokens after password reset",
-        extra={"user_id": user.pk, "revoked_count": revoked},
+        "Ended app access after password reset",
+        extra={"user_id": user.pk, **ended},
     )
-    _broadcast_force_logout(user)
+    broadcast_force_logout(user)
 
 
 @receiver(email_changed, dispatch_uid="user.end_other_logins_on_email_change")
@@ -183,6 +177,19 @@ def end_other_logins_on_email_change(
             "to_email": str(to_email_address),
         },
     )
+
+
+@receiver(
+    post_save,
+    sender=User,
+    dispatch_uid="user.forget_devices_of_a_deactivated_account",
+)
+def forget_devices_of_a_deactivated_account(sender, instance, **kwargs):
+    """A deactivated account signs in nowhere, so no device of theirs gets
+    its notices, then or if it is activated again. Staff accounts live in
+    ``public``, which has no devices."""
+    if not instance.is_active and bound_tenant() is not None:
+        logins.forget_devices(instance)
 
 
 @receiver(user_signed_up, dispatch_uid="user.populate_profile")

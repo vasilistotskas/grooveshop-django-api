@@ -95,6 +95,7 @@ class PushDeviceSerializer(serializers.ModelSerializer):
             "last_delivered",
             "current",
         )
+        read_only_fields = fields
 
     def get_current(self, obj) -> bool:
         return obj.digest == self.context["digest"]

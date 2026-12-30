@@ -40,10 +40,19 @@ The store indexes a SHA-256 digest because an endpoint can exceed the
 PostgreSQL B-tree entry limit. The full user agent is discarded.
 
 One endpoint belongs to one account in that store. Moving it gives it a
-new id so a queued job cannot follow the device to a new owner. Registration
-locks the account while applying `PUSH_DEVICES_PER_ACCOUNT` (10). One more
+new id so a queued job cannot follow the device to a new owner. An advisory
+lock on the endpoint makes accounts that register it at once take it over one
+at a time. Registration locks the account while applying `PUSH_DEVICES_PER_ACCOUNT` (10). One more
 device takes the place of the one delivered to longest ago; a device nothing
 was sent to yet counts from when it last subscribed.
+
+A push needs no sign-in, so what ends an account's logins removes its devices
+too (`user.services.logins.end_app_access`): a password change or reset, an
+email change, a mailbox proof, and the account's own deletion. Deactivating
+an account removes them as well, and they do not come back with it. The
+storefront registers the browser again after the next sign-in. Ending one
+session from the account's session list removes no device: a device is not
+tied to a session, and the customer removes it from the device list.
 
 ## Delivery and lock-screen text
 
@@ -54,7 +63,10 @@ untyped notices do not. One query finds the device ids. For a customer
 with devices and the feature on, [dispatch after commit](deferred-dispatch.md)
 queues one task per device with the recipient UUID and device id.
 
-The task checks the store, feature, account, event and device again. It
+The task checks the store, feature, account, event and device again. Its
+time limits are two and three times the sum of the two request timeouts,
+because those bound each wait for bytes and not the whole answer. It reads
+the status and headers of an answer and never its body. It
 holds no transaction or lock while the push service answers, because the
 database ends a session that stays idle in one before the service's
 timeouts run out. So a notice already on its way when its device is signed
@@ -80,27 +92,33 @@ The link opens the store's primary HTTPS domain in the storefront locale. A
 store with no primary domain sends nothing and logs an ERROR.
 
 Registration and delivery both check `PUSH_SERVICE_HOSTS`, a comma-separated
-list. The defaults are the exact hosts `fcm.googleapis.com` and
+list. The defaults are the exact hosts `fcm.googleapis.com`,
+`jmt17.google.com` (Chrome Beta, Dev and Canary, and Chromium) and
 `updates.push.services.mozilla.com` and subdomains of `.push.apple.com`
-and `.notify.windows.com`. A list that cannot be read, an empty one
+and `.notify.windows.com`. A host is a DNS name in ASCII with no label over
+63 characters. A log names the list entry that admitted it, since the name
+below a leading dot is the customer's choice. A list that cannot be read, an empty one
 included, stops the application at boot. HTTPS alone is accepted, without
 user information or an explicit port. Redirects are never followed. The
 request is a POST to one of these hosts only, so it does not go through
 [`safe_fetch`](safe-fetch.md), which downloads from any public address. The connect and read
 timeouts are `PUSH_CONNECT_TIMEOUT_SECONDS` (3) and `PUSH_READ_TIMEOUT_SECONDS`
 (10). The request uses `PUSH_TTL_SECONDS` (86400) and `PUSH_URGENCY` (normal).
+Its VAPID token is good for 12 hours.
 
 | Service result | Action |
 |---|---|
 | 2xx | Record acceptance as the last delivery. This says nothing about whether the customer read it. |
 | 404 or 410 | Delete the subscription. |
-| 429 or 5xx | Retry up to three times. Honour Retry-After in seconds or as an HTTP date, capped by `PUSH_RETRY_AFTER_MAX_SECONDS` (600). Without one, or with one that cannot be read, use exponential backoff with jitter. |
-| Connection failure or timeout | Retry with backoff and jitter, without carrying the URL in the exception. |
-| Other responses, including redirects and 413 | Log the store, service host and status once at ERROR. Stop. |
+| 429 or 5xx | Retry up to three times, never sooner than 10 seconds. Honour Retry-After in seconds or as an HTTP date. Without one, or with one that cannot be read, wait 60 seconds after a 429 and 10 after a 5xx, doubled with each try. Drop the notice when the wait ends past `PUSH_TTL_SECONDS` from its creation. |
+| Connection failure or timeout | Retry after 10, 20 and 40 seconds, without carrying the URL in the exception. |
+| Database, cache or broker unreachable | Retry the same way. |
+| Other responses, including redirects and 413 | Log the store, service list entry and status once at ERROR. Stop. |
 
 ## The customer's data
 
-The admin shows device metadata read-only. The account export includes
+The admin shows device metadata read-only: no page of its own adds, changes
+or deletes a device, and deleting a customer deletes theirs. The account export includes
 device metadata and the most recent registration time. The endpoint,
 digest and keys stay out of both. Account deletion, erasure, store
 destruction and staging anonymisation remove subscriptions. The merchant

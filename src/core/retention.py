@@ -9,10 +9,11 @@ from __future__ import annotations
 
 from allauth.idp.oidc.models import Token
 from allauth.usersessions.models import UserSession
+from django.apps import apps
 from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.db import connection, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from knox.models import get_token_model
 
@@ -64,20 +65,34 @@ def purge_orphaned_user_sessions() -> int:
 
 
 def purge_expired_auth_tokens() -> int:
-    """Delete knox and OAuth tokens past their expiry, in the active schema.
+    """Delete knox and OAuth tokens past their expiry, and knox tokens whose
+    login is gone, in the active schema.
 
     knox deletes a user's expired tokens only when that user authenticates
     again, and ships no sweep. allauth's IdP never deletes its own: an
     access or refresh token, and since 65.22 an authorization code, stays
     a row of ``allauth_idp_oidc.Token`` (its ``oidc_cleartokens`` command
     is this rule in one statement). A token's own expiry is the rule, so
-    there is no setting. Knox lives in the store schemas only: a schema
-    without its table (public) has none to purge.
+    there is no setting.
+
+    A knox token whose session is gone is refused already
+    (``core.api.tokens``). The session's row decides, so this runs after
+    ``clearsessions`` and reads no clock of its own. Knox lives in the store
+    schemas only: a schema without its table (public) has none to purge.
     """
     deleted = delete_in_batches(Token.objects.all().expired())
     token_model = get_token_model()
     if token_model._meta.db_table in connection.introspection.table_names():
+        login_tokens = apps.get_model("user", "LoginToken").objects
+        delete_in_batches(
+            login_tokens.exclude(
+                session_key__in=Session.objects.values("session_key")
+            )
+        )
         deleted += delete_in_batches(
-            token_model.objects.filter(expiry__lt=timezone.now())
+            token_model.objects.filter(
+                Q(expiry__lt=timezone.now())
+                | ~Q(digest__in=login_tokens.values("digest"))
+            )
         )
     return deleted

@@ -8,13 +8,14 @@ import http_ece
 import requests
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-from knox.models import get_token_model
 from py_vapid import Vapid02
 from py_vapid.utils import b64urlencode
 from requests.adapters import HTTPAdapter
 
+from core.api.tokens import login_of
 from notification.devices import subscribe
 from notification.models.push import PushSubscription
+from tests.utils.login import signed_in_token
 
 ENDPOINT = "https://fcm.googleapis.com/push/device"
 
@@ -33,10 +34,11 @@ class Browser:
         }
 
     def register(self, user, language="en", endpoint=ENDPOINT):
-        login, _ = get_token_model().objects.create(user)
+        """Switch notices on for this browser under a new login of *user*."""
+        token, _ = signed_in_token(user)
         assert subscribe(
             user,
-            login,
+            login_of(token.digest),
             endpoint=endpoint,
             keys=self.keys,
             language=language,

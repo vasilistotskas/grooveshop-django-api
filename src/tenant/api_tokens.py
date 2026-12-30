@@ -32,7 +32,7 @@ from knox.settings import CONSTANTS, knox_settings
 from knox.signals import token_expired
 from rest_framework import exceptions
 
-from core.api.tokens import BoundedTokenAuthentication
+from core.api.tokens import BoundedTokenAuthentication, session_signs_in
 
 # Set on every user object this class authenticates. Imported from the
 # auth-backends module so the stamp is ONE symbol project-wide — the
@@ -75,6 +75,8 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
       ``TenantRolePermissionBackend`` grants to — so a staff API
       request resolves ``user.has_perm(...)`` through the same policy
       as the admin, and an id- or email-colliding customer never can.
+    - **The admin sign-in behind a builder session.** A ``builder`` token
+      works only while the admin session it was opened from exists.
     - **A per-request ``is_staff`` check.** knox's ``validate_user``
       checks only ``is_active``; the standing revocation flow clears
       ``is_staff``, and an outstanding token must die with it — not at
@@ -98,14 +100,25 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         if result is None:
             return None
         auth_token = result[1]
-        if (
-            auth_token.scope == StaffTokenScope.BUILDER
-            and not _on_builder_route(request)
-        ):
-            raise exceptions.AuthenticationFailed(
-                _("This staff token is for the page builder only."),
-                code="staff_token_scope",
-            )
+        if auth_token.scope == StaffTokenScope.BUILDER:
+            if not _on_builder_route(request):
+                raise exceptions.AuthenticationFailed(
+                    _("This staff token is for the page builder only."),
+                    code="staff_token_scope",
+                )
+            # The admin's sessions are in the store's schema, bound here. The
+            # key is read again with the session, in one statement: it may be
+            # moving to a new one.
+            if not session_signs_in(
+                self.token_model.objects.filter(pk=auth_token.pk).values(
+                    "session_key"
+                ),
+                result[0],
+                staff=True,
+            ):
+                raise exceptions.AuthenticationFailed(
+                    _("Invalid staff token."), code="invalid_token"
+                )
         if membership.outside_staff_surface(request, result[0]):
             return None
         return result

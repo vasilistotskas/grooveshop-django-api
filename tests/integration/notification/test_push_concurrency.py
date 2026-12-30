@@ -7,15 +7,11 @@ from functools import partial
 from unittest.mock import patch
 
 import pytest
-from allauth.usersessions.models import UserSession
-from django.contrib.auth import HASH_SESSION_KEY
 from django.db import transaction
 from django.db.models.functions import Coalesce
 from knox.models import get_token_model
 
-from core.session_store import SessionStore
 from notification import devices
-from notification.devices import subscribe
 from notification.models.push import PushSubscription
 from tests.utils.concurrency import in_thread
 from tests.utils.push import ENDPOINT, Browser
@@ -96,64 +92,6 @@ def test_ending_a_login_waits_for_a_registration_and_removes_it(ending):
 
     assert not PushSubscription.objects.exists()
     assert not get_token_model().objects.filter(user=account).exists()
-
-
-def test_a_session_registration_and_the_end_of_its_session_do_not_deadlock(
-    settings,
-):
-    """Both take the account before the session's row."""
-    settings.SESSION_ENGINE = "core.session_store"
-    account = UserAccountFactory(num_addresses=0)
-    session = SessionStore()
-    session[HASH_SESSION_KEY] = account.get_session_auth_hash()
-    session.create()
-    UserSession.objects.create(
-        user=account,
-        session_key=session.session_key,
-        ip="127.0.0.1",
-        user_agent="test",
-    )
-    at_the_session, go_on = threading.Event(), threading.Event()
-    hold_row = SessionStore.hold_row
-    failures: list[BaseException] = []
-    registered = []
-
-    def hold_row_later(store):
-        at_the_session.set()
-        assert go_on.wait(WAIT_SECONDS)
-        return hold_row(store)
-
-    def register():
-        registered.append(
-            subscribe(
-                account,
-                SessionStore(session.session_key),
-                endpoint=ENDPOINT,
-                keys=Browser().keys,
-                language="en",
-                family="Firefox",
-            )
-        )
-
-    def end():
-        # As the route that proves a mailbox runs it (``urls._atomic``).
-        with transaction.atomic():
-            logins.end_other_logins(None, account)
-
-    with patch.object(SessionStore, "hold_row", hold_row_later):
-        registration = in_thread(register, failures)
-        try:
-            assert at_the_session.wait(WAIT_SECONDS), failures
-            ending = in_thread(end, failures)
-            blocked = ending.blocked_within(WAIT_SECONDS)
-        finally:
-            go_on.set()
-        registration.finish(WAIT_SECONDS)
-        ending.finish(WAIT_SECONDS)
-
-    assert failures == []
-    assert (blocked, registered) == (True, [True])
-    assert not PushSubscription.objects.exists()
 
 
 def test_two_full_accounts_take_each_others_oldest_device_at_once(settings):

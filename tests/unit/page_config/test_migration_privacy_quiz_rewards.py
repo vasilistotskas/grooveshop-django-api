@@ -192,7 +192,7 @@ class TestPrivacyQuizRewards(TestCase):
             ("privacy", 14, PRIVACY_QUIZ_REWARDS),
             ("privacy", 15, PRIVACY_NEWSLETTER_CHOICE),
             ("privacy", 16, PRIVACY_PAGE_FORMS),
-            ("privacy", 17, PRIVACY_READING_STREAK),
+            ("privacy", 18, PRIVACY_READING_STREAK),
         ]
 
     def test_a_merchant_translation_keeps_the_page_flagged(self):

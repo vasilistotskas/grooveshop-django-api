@@ -31,7 +31,9 @@ from core.tasks import (
     purge_expired_cache_purge_logs,
 )
 from search.models import SearchQuery
+from tests.utils.login import signed_in_token
 from user.factories.account import UserAccountFactory
+from user.models.login_token import LoginToken
 
 pytestmark = pytest.mark.django_db
 
@@ -201,9 +203,10 @@ class TestSessionsAndTokensByState:
 
     def test_only_expired_tokens_are_deleted(self):
         user = UserAccountFactory()
-        expired, _ = AuthToken.objects.create(user=user)
-        valid, _ = AuthToken.objects.create(user=user)
-        forever, _ = AuthToken.objects.create(user=user, expiry=None)
+        expired, _ = signed_in_token(user)
+        valid, _ = signed_in_token(user)
+        forever, _ = signed_in_token(user)
+        AuthToken.objects.filter(pk=forever.pk).update(expiry=None)
         AuthToken.objects.filter(pk=expired.pk).update(
             expiry=timezone.now() - timedelta(minutes=1)
         )
@@ -213,6 +216,27 @@ class TestSessionsAndTokensByState:
         assert result["expired_tokens"] == 1
         remaining = set(AuthToken.objects.values_list("pk", flat=True))
         assert remaining == {valid.pk, forever.pk}
+
+    def test_a_token_goes_with_its_login(self):
+        """Its session signed out, or expired, or never was."""
+        user = UserAccountFactory()
+        live, _ = signed_in_token(user)
+        gone, _ = signed_in_token(user)
+        expired, _ = signed_in_token(user)
+        AuthToken.objects.create(user=user)
+        key_of = dict(LoginToken.objects.values_list("digest", "session_key"))
+        Session.objects.filter(session_key=key_of[gone.pk]).delete()
+        Session.objects.filter(session_key=key_of[expired.pk]).update(
+            expire_date=timezone.now() - timedelta(minutes=1)
+        )
+
+        result = clear_expired_sessions_task()
+
+        assert result["expired_tokens"] == 3
+        assert list(AuthToken.objects.values_list("pk", flat=True)) == [live.pk]
+        assert list(LoginToken.objects.values_list("digest", flat=True)) == [
+            live.pk
+        ]
 
     def test_expired_oauth_tokens_and_codes_are_deleted(self):
         # allauth's IdP deletes none of its own; an authorization code is

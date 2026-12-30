@@ -29,7 +29,7 @@ which still requires the customer's sign-in.
 | Request | JSON body | Effect |
 |---|---|---|
 | POST `subscribe` | `endpoint`, `keys` containing `p256dh` and `auth`, and `language` (`el` or `en`) | Register this browser or refresh its subscription. |
-| POST `devices` | An optional `endpoint` | Return the customer's devices with `id`, `family`, `language`, `created`, `lastDelivered` and `current`. Only the requested endpoint matches. |
+| POST `devices` | An optional `endpoint` | Return the customer's devices with `id`, `family`, `language`, `created`, `lastDelivered` and `current`: true for the requested endpoint when the login that asks is the one that switched it on. |
 | POST `unsubscribe` | `endpoint` | Remove the customer's subscription before signing out. Repeated calls succeed. |
 | DELETE `devices/{id}` | None | Remove one of the customer's devices. A missing device or another account's id returns 404. |
 
@@ -39,28 +39,52 @@ The two browser keys are unpadded base64url. Registration checks the
 The store indexes a SHA-256 digest because an endpoint can exceed the
 PostgreSQL B-tree entry limit. The full user agent is discarded.
 
-One endpoint belongs to one account in that store. Moving it gives it a
-new id so a queued job cannot follow the device to a new owner. An advisory
-lock on the endpoint makes accounts that register it at once take it over one
-at a time.
+One endpoint has one row in a store. When another account registers it, the row
+gets a new id, so a queued job cannot follow the device to a new owner; the
+same account under a new login keeps the row and moves it to that login. An
+advisory lock on the endpoint makes accounts that register it at once take it
+over one at a time.
 
-Registration locks the account and, under that lock, checks that it is active
-and that the request's API token or session still signs it in: a request whose
-login ended while it ran answers 401. Ending an account's logins takes the same
-lock, so a device is either removed with them or refused. The lock also serves
-`PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes the place of the one
-delivered to longest ago; a device nothing was sent to yet counts from when it
-last subscribed. A device that another transaction holds at that moment is left
-until the next registration, so two accounts that take over each other's
-devices never wait on one another.
+Registration locks the account, reads it again and checks that the request's
+login still signs it in: a request whose login ended while it ran answers 401.
+The lock also serves `PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes
+the place of the one delivered to longest ago; a device nothing was sent to yet
+counts from when it last subscribed. A device that another transaction holds at
+that moment is left until the next registration, so two accounts that take over
+each other's devices never wait on one another.
 
-A push needs no sign-in, so what ends an account's logins removes its devices
-too (`user.services.logins.end_app_access`): a password change or reset, an
-email change, a mailbox proof, and the account's own deletion. Deactivating
-an account removes them as well, and they do not come back with it. The
-storefront registers the browser again after the next sign-in. Ending one
-session from the account's session list removes no device: a device is not
-tied to a session, and the customer removes it from the device list.
+## A device belongs to the login that added it
+
+Its row keeps the key of the session that switched notices on: for a request
+with an API token, the session the token was given to. The key is serialised and
+shown nowhere, and it follows the session to a new key
+(`core.session_store.session_key_changed`).
+
+A notice goes to the device only while that session signs the customer in, by
+the rule a request is let in by (`core.api.tokens.session_data_signs_in`): the
+session's row is there and has not expired, and names the account, an active
+one, with the password it has now. Every try to send asks, so an ending nothing
+announces (an expired session, a password saved by a command) counts too.
+
+The rows go at once where an ending is known:
+
+| Ending | Devices removed |
+|---|---|
+| A sign-out, or a session ended from the account's session list | That login's (`user.services.logins.clear_up`) |
+| A changed email address, or a proof of the mailbox | Those of every other login (`end_other_logins`) |
+| A password set, changed or reset, or the account's deletion | All of them (`end_app_access`) |
+| A deactivation | All of them |
+
+The customer's other devices go on. The daily sweep removes the rows of
+sessions that expired, and any a sign-out left behind because its registration
+had not committed yet: they are sent nothing meanwhile.
+
+So a device's notices end with the login that switched them on, and after a
+sign-out the customer switches them on again on that device. The same is true of
+a login that runs out: a session lasts two weeks (`SESSION_COOKIE_AGE`) from
+when it was last saved, and the renewal of its API token moves its end, up to
+the token's thirtieth day (`BoundedTokenAuthentication.renew_token`). A customer
+who does not come back stops getting notices, those about an order too.
 
 ## Delivery and lock-screen text
 
@@ -71,14 +95,15 @@ untyped notices do not. One query finds the device ids. For a customer
 with devices and the feature on, [dispatch after commit](deferred-dispatch.md)
 queues one task per device with the recipient UUID and device id.
 
-The task checks the store, feature, account, event and device again. Its
+The task checks the store, feature, account, event, device and the device's
+login again; the login is read with the device, in the same query. Its
 time limits are two and three times the sum of the two request timeouts,
 because those bound each wait for bytes and not the whole answer. It reads
 the status and headers of an answer and never its body. It
 holds no transaction or lock while the push service answers, because the
 database ends a session that stays idle in one before the service's
-timeouts run out. So a notice already on its way when its device is signed
-out can still arrive: the storefront also ends the subscription in the
+timeouts run out. So a notice already on its way when its login ends
+can still arrive: the storefront also ends the subscription in the
 browser. What the answer writes names the device by id, so it never touches
 a device that has moved to another account meanwhile.
 
@@ -131,10 +156,11 @@ header of a request is what is left of that life.
 ## The customer's data
 
 The admin shows device metadata read-only: no page of its own adds, changes
-or deletes a device, and deleting a customer deletes theirs. The account export includes
-device metadata and the most recent registration time. The endpoint,
-digest and keys stay out of both. Account deletion, erasure, store
+or deletes a device, and deleting a customer deletes theirs. The account export
+includes device metadata and the most recent registration time. The endpoint,
+digest, session key and keys stay out of both. Account deletion, erasure, store
 destruction and staging anonymisation remove subscriptions. The merchant
 offboarding dump omits them. The daily retention sweep includes suspended
-stores and removes a device after `PUSH_SUBSCRIPTION_RETENTION_DAYS`
-(180) without either a delivery or a new registration.
+stores and removes a device whose session is gone or has expired, and one with
+neither a delivery nor a new registration for
+`PUSH_SUBSCRIPTION_RETENTION_DAYS` (180).

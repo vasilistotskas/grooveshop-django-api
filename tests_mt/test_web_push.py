@@ -71,6 +71,7 @@ def test_the_offboarding_dump_holds_no_way_to_write_to_a_device(
     for secret in (
         device.endpoint,
         device.digest,
+        device.session_key,
         device.p256dh,
         device.auth,
         mt_tenant.vapid_private_key,

@@ -16,11 +16,11 @@ from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 from knox.auth import TokenAuthentication as KnoxTokenAuthentication
-from knox.models import AuthToken
 from rest_framework import status
 from rest_framework.test import APITestCase
 
 from tenant.models import Tenant
+from tests.utils.login import signed_in_token
 from user.factories.account import UserAccountFactory
 
 
@@ -83,7 +83,7 @@ class AgentAuthIsolationTestCase(APITestCase):
         self.assertEqual(response.data["id"], self.user.id)
 
     def test_valid_knox_token_is_rejected(self) -> None:
-        _instance, knox_token = AuthToken.objects.create(self.user)
+        _instance, knox_token = signed_in_token(self.user)
         # The token is genuinely valid for the storefront auth stack...
         knox_user, _ = KnoxTokenAuthentication().authenticate_credentials(
             knox_token.encode()

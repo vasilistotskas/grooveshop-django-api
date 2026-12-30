@@ -3,6 +3,92 @@
 
 
 
+## v3.391.1 (2026-12-30)
+
+### Bug fixes
+
+* fix(loyalty): the days of the reading streak end with the policy that names them (#1540)
+
+Closes #1538
+
+## Why
+When a store switched the daily reading reward off, its privacy policy no longer named the reading days it still kept.
+
+## What
+- **The record has an end of its own:** it carries one date (`updated_on`) that every read and every change of the badge moves. A daily task deletes, store by store, the records 90 days past that date (`LOYALTY_STREAK_RETENTION_DAYS`), with the reward on or off. The badge's choice goes with the record.
+- **Before the first read**, switching the badge off deletes the record at once.
+- **With the reward off** no comment carries a badge and the badge route answers 404, as before. A change of a setting the badge hangs on, or of the loyalty switch, purges the cached comments.
+- **The policy's section stays while there is something to name:** the reward is on, or records are kept. It says for how long, in Greek and English. With neither, the served text and its hash are as they were.
+- **Purges:** the deletion of a record queues the Blog's purge if its badge was on, and the content pages' purge if the reward is off, with the deletion's own commit.
+- **Policy revision 18** corrects the note inside the section's box, which shoppers never read. It takes revision 17's place in the list of updates, so a merchant is offered the box once. It rewrites untouched platform text only and keeps the page's "last updated" date. A policy a merchant edited shows as pending until marked reviewed.
+- The account export includes the new date. The docs on erasure name the records of the Blog's quiz too.
+
+## Deploy
+- Migrations: `loyalty` 0016 (a new column with a database default; records already there count from the day it runs) and `page_config` 0052 (data).
+- **Second step, the release after this one:** attach `loyalty.setting_validators.validate_streak_days` (1 to 31) to `LOYALTY_STREAK_DAYS` and `validate_streak_grace` (0 to 7) to `LOYALTY_STREAK_GRACE_DAYS`, and write the ranges in both help texts and `docs/store-features.md`. This release adds the two functions only, by the rule on validator paths in that file.
+
+## Checked
+- `ruff check`, `ruff format --check`, `ty`, `lint-imports`, `makemigrations --check`, `compilemessages`.
+- `migration_preflight` against a database migrated at `main`: safe.
+- With `-n 0`: 385 tests in the touched test files, the catalogues, doc references and module size; 10 in three multi-store files.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Reading-streak records are retained for a defined period after the latest reading or badge-choice change, then removed automatically. Records are also deleted when an account is removed.
+  * Hiding a badge before the first reading removes the associated record. Badge display and related privacy information now reflect whether reading rewards are active and whether records remain.
+  * Updated privacy notices explain reading-record retention and how reading data relates to points history.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`0067cd7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/0067cd75d286b7985e5130b6cb871b6dc93383cf))
+
+## v3.391.0 (2026-12-30)
+
+### Features
+
+* feat(page-config): the privacy policy explains daily reading rewards (#1537)
+
+Part of #1091.
+
+## Why
+A store that rewards daily reading keeps, for each reader, the days of the run, and shows a badge beside their comments when they chose it. The privacy policy must say so. The section's text is live since v3.390.0 (#1533); the platform's policy did not hold its place yet.
+
+## What
+- **Revision 17 of the platform's privacy policy** holds the `reading-streak` block, in Greek and English, beside the quiz rewards. It shows nothing while the reward is off.
+- **Migration `page_config.0051`** puts it into policies still on the platform's text. An edited one is left alone and stays under "Platform update to review".
+- **The help of `LOYALTY_STREAK_POINTS`** says that a store with its own policy adds the section first.
+- Docs, and a What's new entry.
+
+No reward is on in any store, and with it off the text a checkout records, its hash included, stays as it was.
+
+## Checked
+`ruff`, `ty`, `lint-imports`, `makemigrations --check`, `migration_preflight` (safe), 2499 tests of page content, order acceptance, the reading streak, translations and the builder.
+
+What's new: whats-new/privacy-daily-reading.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Privacy policies now include a section explaining daily-reading rewards, in Greek and English.
+  * Existing platform-provided privacy text is updated to include the new section. Store-customized text remains unchanged and may require review.
+
+* **Documentation**
+  * Guidance now explains that stores using a custom privacy policy should add the daily-reading section before enabling rewards.
+  * Updated help text clarifies that loyalty rules should also be published in the loyalty terms.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`cc40a39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cc40a39656348b77671bfb7f62e22f55231ea84b))
+
 ## v3.390.1 (2026-12-30)
 
 ### Bug fixes

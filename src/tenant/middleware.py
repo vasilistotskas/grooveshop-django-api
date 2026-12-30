@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import logging
 
+from allauth.account.adapter import get_adapter as get_account_adapter
+from allauth.core.internal.httpkit import HTTP_USER_AGENT_MAX_LENGTH
+from allauth.headless import app_settings as headless_settings
 from allauth.usersessions.internal import usersessionkit
 from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
@@ -10,10 +13,12 @@ from django.db import connection
 from django.http import Http404, JsonResponse
 from django.middleware.csrf import CsrfViewMiddleware
 from django.urls import set_urlconf
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from django_tenants import utils as tenant_utils
 from django_tenants.middleware.main import TenantMainMiddleware
 from django_tenants.utils import get_public_schema_name
+lazy from allauth.usersessions.models import UserSession
 
 from tenant import auth_backends, membership
 from tenant.cache import tenant_domains_key
@@ -303,16 +308,28 @@ class TenantAwareUserSessionsMiddleware:
     2026-08-19). Their session rows are therefore written to the public
     schema — where their user row lives. Customer sessions keep the
     stock per-tenant behavior.
+
+    allauth's headless views track a session (``X-Session-Token``) themselves,
+    inside the transaction each runs in (``urls._atomic``). That kept the
+    session's row locked until the answer, so two sessions ending each other
+    waited for each other for good. Its row is updated here, before the view,
+    and allauth is told that it is done; a session it has no row for yet stays
+    allauth's to add.
     """
 
     def __init__(self, get_response):
         self.get_response = get_response
 
     def __call__(self, request):
+        user = getattr(request, "user", None)
+        # Read before ``public`` is bound below: that restores the session,
+        # which may get a new key, and its row is in the store's schema.
+        signed_in = user is not None and user.is_authenticated
+
         def track() -> None:
             usersessionkit.track_activity(
                 request,
-                user=getattr(request, "user", None),
+                user=user if signed_in else None,
                 session=getattr(request, "session", None),
             )
 
@@ -321,7 +338,22 @@ class TenantAwareUserSessionsMiddleware:
                 track()
         else:
             track()
+        session_token = headless_settings.TOKEN_STRATEGY.get_session_token(
+            request
+        )
+        if session_token and self._track_app_session(request, session_token):
+            request._allauth_usersessions_tracked = {session_token}
         return self.get_response(request)
+
+    @staticmethod
+    def _track_app_session(request, session_key: str) -> int:
+        return UserSession.objects.filter(session_key=session_key).update(
+            last_seen_at=timezone.now(),
+            ip=get_account_adapter().get_client_ip(request),
+            user_agent=request.headers.get("User-Agent", "")[
+                :HTTP_USER_AGENT_MAX_LENGTH
+            ],
+        )
 
 
 STAFF_CONNECT_URLCONF = "agent.urls_connect"

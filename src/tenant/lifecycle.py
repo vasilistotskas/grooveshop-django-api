@@ -238,7 +238,11 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
             # (``PushSubscription``), and a row without them restores
             # nothing.
             "--exclude=notification.pushsubscription",
+            # The keys of the customers' open sessions: whoever holds one is
+            # signed in.
             "--exclude=sessions",
+            "--exclude=usersessions",
+            "--exclude=user.logintoken",
             indent=2,
             stdout=handle,
         )

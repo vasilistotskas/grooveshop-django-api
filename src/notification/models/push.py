@@ -25,6 +25,16 @@ class PushSubscription(models.Model):
         editable=False,
         serialize=False,
     )
+    #: The login that added the device: it is sent to only while this session
+    #: signs ``account`` in. Whoever holds the key is signed in, so it is
+    #: serialised and shown nowhere.
+    session_key = models.CharField(
+        _("Session key"),
+        max_length=40,
+        db_index=True,
+        editable=False,
+        serialize=False,
+    )
     p256dh = models.CharField(
         _("Browser public key"),
         max_length=87,
@@ -42,6 +52,9 @@ class PushSubscription(models.Model):
     created = models.DateTimeField(_("Created"), auto_now_add=True)
     subscribed = models.DateTimeField(_("Last subscribed"), auto_now=True)
     last_delivered = models.DateTimeField(_("Last delivered"), null=True)
+    #: Annotated by ``web_push.deliver``: the data of the login's session,
+    #: None when it has no live one.
+    session_data: str | None
 
     class Meta:
         verbose_name = _("Push subscription")

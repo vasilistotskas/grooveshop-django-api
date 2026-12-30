@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from django import db
 from django.core.cache import cache
 from django.db.models.signals import post_save
 from django.dispatch import receiver
+from django_tenants.utils import get_public_schema_name
 
+from core.session_store import session_key_changed
+from notification.models.push import PushSubscription
 from notification.models.user import NotificationUser
 from notification.tasks import send_notification_task
 from tenant.celery import dispatch_on_commit
@@ -59,3 +63,13 @@ def handle_notification_created(
     }
 
     dispatch_on_commit(send_notification_task, [data])
+
+
+@receiver(session_key_changed, dispatch_uid="notification.follow_session_key")
+def follow_session_key(sender, session, former, **kwargs):
+    """A login that goes on under a new key keeps its push devices. ``public``,
+    where staff sign in, has no table of them."""
+    if db.connection.schema_name != get_public_schema_name():
+        PushSubscription.objects.filter(session_key=former).update(
+            session_key=session.session_key
+        )

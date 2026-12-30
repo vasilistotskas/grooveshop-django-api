@@ -27,7 +27,7 @@ def edit_storefront(request: HttpRequest) -> HttpResponseRedirect:
         raise Http404
     if not request.user.has_perm(VIEW_PERMISSION):
         raise PermissionDenied
-    ticket = staff_session.mint_ticket(request.user)
+    ticket = staff_session.mint_ticket(request)
     return HttpResponseRedirect(
         f"{get_tenant_base_url()}{EDITOR_PATH}?{urlencode({'ticket': ticket})}"
     )

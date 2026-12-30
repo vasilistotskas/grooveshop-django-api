@@ -17,7 +17,6 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from djmoney.money import Money
-from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -31,6 +30,7 @@ from pay_way.factories import PayWayFactory
 from product.factories import ProductFactory
 from promotion.factories import PromotionCodeFactory, PromotionFactory
 from promotion.models import CartPromotionCode
+from tests.utils.login import signed_in_token
 from tests.utils.shipping import enable_rate
 from vat.factories import VatFactory
 
@@ -330,7 +330,7 @@ class TestCartTokenBindsToOwner:
     owner, not ``request.user``."""
 
     def _gateway_for(self, user):
-        _auth, raw = get_token_model().objects.create(user)
+        _auth, raw = signed_in_token(user)
         login = APIClient()
         login.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
         token = login.post(reverse("cart-agent-token")).data["token"]

@@ -4,12 +4,14 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.utils import extend_schema
+from knox.models import get_token_model
 from rest_framework import serializers, status
 from rest_framework.exceptions import NotAuthenticated
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from core.api.tokens import login_of
 from core.utils.tenant_urls import storefront_language_choices
 from notification.devices import browser_family, service_host, subscribe
 from notification.models.push import PushSubscription, endpoint_digest
@@ -83,7 +85,16 @@ class PushSubscribeSerializer(PushEndpointSerializer):
         return value
 
 
+def _session_key(request) -> str | None:
+    """The key of the session that is this request's login: the one its API
+    token was given to, or its own."""
+    if isinstance(request.auth, get_token_model()):
+        return login_of(request.auth.digest)
+    return request.session.session_key
+
+
 class PushDeviceSerializer(serializers.ModelSerializer):
+    #: This browser's address, switched on by the login that asks.
     current = serializers.SerializerMethodField()
 
     class Meta:
@@ -99,7 +110,10 @@ class PushDeviceSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_current(self, obj) -> bool:
-        return obj.digest == self.context["digest"]
+        return (
+            obj.digest == self.context["digest"]
+            and obj.session_key == self.context["session_key"]
+        )
 
 
 class PushListSerializer(serializers.Serializer):
@@ -120,7 +134,7 @@ class SubscribeView(PushView):
         data.is_valid(raise_exception=True)
         if not subscribe(
             request.user,
-            request.auth or request.session,
+            _session_key(request),
             family=browser_family(request.headers.get("User-Agent", "")),
             **data.validated_data,
         ):
@@ -163,7 +177,8 @@ class DevicesView(PushView):
                 context={
                     "digest": endpoint_digest(
                         data.validated_data.get("endpoint", "")
-                    )
+                    ),
+                    "session_key": _session_key(request),
                 },
             ).data
         )

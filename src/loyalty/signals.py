@@ -7,9 +7,12 @@ from django.db import connection, transaction
 from django.db.models.signals import post_delete, post_save, pre_save
 from django.dispatch import Signal, receiver
 from django.http import HttpRequest
+from django_tenants.utils import get_public_schema_name
 
-from loyalty import referrals
+from core.cache import invalidation
+from loyalty import reading, referrals
 from loyalty import tasks as loyalty_tasks
+from loyalty.models import ReadingStreak
 from loyalty.models.tier import LoyaltyTier
 from order.enum.status import OrderStatus, PaymentStatus
 from order.models.order import Order
@@ -397,3 +400,43 @@ on_switch_change(
     plan_flags=("loyalty_enabled",),
     task="loyalty.tasks.sync_loyalty_pause",
 )
+
+
+#: What a comment's badge hangs on, besides the store's feature switches
+#: (``loyalty.tasks.sync_loyalty_pause`` runs for those).
+_BADGE_SETTINGS = frozenset(
+    {
+        "LOYALTY_STREAK_POINTS",
+        "LOYALTY_STREAK_GRACE_DAYS",
+        "LOYALTY_STREAK_BADGE_EL",
+        "LOYALTY_STREAK_BADGE_EN",
+    }
+)
+
+
+@receiver(
+    [post_save, post_delete],
+    sender="extra_settings.Setting",
+    dispatch_uid="loyalty.purge_comments_on_badge_setting",
+)
+def purge_comments_on_badge_setting(sender, instance, **kwargs) -> None:
+    """The privacy policy says that no badge shows while the store does not
+    reward reading: the cached comments go with the setting. Only a store's
+    own row, as ``page_config.signals`` does."""
+    if kwargs.get("raw") or instance.name not in _BADGE_SETTINGS:
+        return
+    if connection.schema_name == get_public_schema_name():
+        return
+    invalidation.mark_surface_stale("blog")
+
+
+@receiver(post_delete, sender=ReadingStreak)
+def purge_for_deleted_record(sender, instance: ReadingStreak, **kwargs) -> None:
+    if instance.show_badge:
+        invalidation.mark_surface_stale("blog")
+    # With rewards off the privacy policy describes daily reading only while
+    # a record is kept. Marked for every deletion, with no look for the last
+    # one: the purge is queued by the deletion's own commit, so a retry cannot
+    # lose it, and two last deletions at once cannot each see the other's row.
+    if reading.current_terms() is None:
+        invalidation.mark_surface_stale("page_config")

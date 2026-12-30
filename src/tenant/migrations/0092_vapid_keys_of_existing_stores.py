@@ -15,7 +15,7 @@ def provision(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("tenant", "0090_vapid_keys"),
+        ("tenant", "0091_vapid_keys"),
     ]
 
     operations = [

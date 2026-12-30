@@ -70,6 +70,7 @@ from videos.models import EmbeddedVideo
 # import this app's models, which import this module.
 lazy from cart import reminder_switch
 lazy from loyalty import reading
+lazy from loyalty.models import ReadingStreak
 lazy from order.payments import payment
 
 #: The setting that names the store's data protection officer.
@@ -595,9 +596,12 @@ def _form_answers(tenant: object) -> str:
 
 
 def _reading_streak(tenant: object) -> str:
-    if reading.current_terms() is None:
+    if reading.current_terms() is None and not ReadingStreak.objects.exists():
         return ""
-    return render_to_string("legal/reading_streak.html")
+    return render_to_string(
+        "legal/reading_streak.html",
+        {"days": settings.LOYALTY_STREAK_RETENTION_DAYS},
+    )
 
 
 #: The marker id → what replaces it.

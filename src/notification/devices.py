@@ -8,9 +8,10 @@ from django.core.validators import DomainNameValidator
 from django.db import transaction
 from django.db.models.functions import Coalesce
 
+from core.api.tokens import session_signs_in
 from core.db.locks import held_across_calls
 from notification.models.push import PushSubscription, endpoint_digest
-from user.services.logins import hold_login
+from user.services.purchase_selection import lock_account
 
 #: A DNS name in ASCII, no label over 63 characters. A longer one fails only
 #: at the connection, with the address in the error.
@@ -62,17 +63,23 @@ def browser_family(agent: str) -> str:
 
 
 @transaction.atomic
-def subscribe(account, login, *, endpoint, keys, language, family) -> bool:
-    """False, with nothing written, when *login*, the API token or session of
-    the request, no longer signs *account* in."""
+def subscribe(
+    account, session_key, *, endpoint, keys, language, family
+) -> bool:
+    """Give the device to the login under *session_key*, the one the request
+    came by. False, with nothing written, when that session no longer signs
+    *account* in."""
     # The account's lock also serialises the device budget, for an account
-    # with no devices yet too.
-    if not hold_login(account, login):
+    # with no devices yet too. Under it the account is read again: a password
+    # change or a deactivation can have run since the request was let in.
+    current = lock_account(account.pk)
+    if current is None or not session_signs_in([session_key], current):
         return False
     digest = endpoint_digest(endpoint)
     devices = PushSubscription.objects
     values = dict(
         account=account,
+        session_key=session_key,
         endpoint=endpoint,
         language=language,
         family=family,

@@ -4,10 +4,11 @@ from datetime import timedelta
 import requests
 from channels.layers import get_channel_layer
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from core import celery_app, retention, retry
+from core.api.tokens import live_sessions
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
 from notification import web_push
@@ -128,13 +129,18 @@ def send_web_push(self, recipient_uuid: str, device_id: int):
     retry_backoff=True,
 )
 def purge_stale_push_subscriptions() -> int:
-    """A new subscription or a successful delivery restarts the period."""
+    """Delete the devices whose login has ended without anything saying so (a
+    session that expired), and those unused for the retention period, which a
+    new subscription or a successful delivery restarts."""
     before = timezone.now() - timedelta(
         days=settings.PUSH_SUBSCRIPTION_RETENTION_DAYS
     )
+    unused = (
+        Q(last_delivered__isnull=True) | Q(last_delivered__lt=before)
+    ) & Q(subscribed__lt=before)
+    login_ended = ~Exists(
+        live_sessions().filter(session_key=OuterRef("session_key"))
+    )
     return retention.delete_in_batches(
-        PushSubscription.objects.filter(
-            Q(last_delivered__isnull=True) | Q(last_delivered__lt=before),
-            subscribed__lt=before,
-        )
+        PushSubscription.objects.filter(unused | login_ended)
     )

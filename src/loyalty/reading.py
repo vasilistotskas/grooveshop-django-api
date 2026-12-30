@@ -74,10 +74,13 @@ def current_run(row: ReadingStreak, today: date, terms: Terms) -> Run:
     )
 
 
-def _row(user: UserAccount) -> ReadingStreak:
-    return ReadingStreak.objects.filter(user=user).first() or ReadingStreak(
+def _locked_row(user: UserAccount) -> ReadingStreak:
+    """The account's record, locked, or a new one. The sweep locks the record
+    alone: a writer that read it unlocked would save back a row the sweep had
+    deleted, and the choice on it."""
+    return ReadingStreak.objects.select_for_update().filter(
         user=user
-    )
+    ).first() or ReadingStreak(user=user)
 
 
 def progress(row: ReadingStreak, today: date, terms: Terms) -> dict:
@@ -100,7 +103,9 @@ def summary(user: UserAccount) -> dict | None:
     terms = current_terms()
     if terms is None:
         return None
-    row = _row(user)
+    row = ReadingStreak.objects.filter(user=user).first() or ReadingStreak(
+        user=user
+    )
     return progress(row, timezone.localdate(), terms)
 
 
@@ -125,7 +130,7 @@ def record_read(user: UserAccount, terms: Terms) -> dict | None:
     if account is None:
         return None
     today = timezone.localdate()
-    row = _row(account)
+    row = _locked_row(account)
     if row.last_read is None or today > row.last_read:
         run = advance(
             row.last_read,
@@ -164,9 +169,14 @@ def set_badge(user: UserAccount, show: bool, terms: Terms) -> dict | None:
         )
     if account is None:
         return None
-    row = _row(account)
+    row = _locked_row(account)
     if row.show_badge != show:
         row.show_badge = show
-        row.save()
-        invalidation.mark_surface_stale("blog")
+        if not show and row.last_read is None:
+            # Before the first read the record holds the choice alone, and
+            # no badge was ever shown.
+            row.delete()
+        else:
+            row.save()
+            invalidation.mark_surface_stale("blog")
     return progress(row, timezone.localdate(), terms)

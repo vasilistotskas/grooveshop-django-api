@@ -405,6 +405,20 @@ if PUSH_SUBSCRIPTION_RETENTION_DAYS < 1:
         "PUSH_SUBSCRIPTION_RETENTION_DAYS must be positive"
     )
 
+# The longest run the validators of the two run settings accept
+# (``loyalty.setting_validators``). A reading record is kept longer than that,
+# or the sweep would delete one in the middle of a run.
+LOYALTY_STREAK_MAX_DAYS = 31
+LOYALTY_STREAK_MAX_GRACE_DAYS = 7
+LOYALTY_STREAK_RETENTION_DAYS = int(
+    getenv("LOYALTY_STREAK_RETENTION_DAYS", "90")
+)
+_longest_run = LOYALTY_STREAK_MAX_DAYS + LOYALTY_STREAK_MAX_GRACE_DAYS
+if LOYALTY_STREAK_RETENTION_DAYS <= _longest_run:
+    raise ImproperlyConfigured(
+        f"LOYALTY_STREAK_RETENTION_DAYS must exceed {_longest_run} days."
+    )
+
 # Retention sweeps (``core.retention``): primary keys deleted per statement.
 RETENTION_PURGE_BATCH_SIZE = int(getenv("RETENTION_PURGE_BATCH_SIZE", "1000"))
 # Days a ``CachePurgeLog`` audit row (public schema, every store's purges)

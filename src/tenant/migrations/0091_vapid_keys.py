@@ -7,7 +7,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('tenant', '0089_newsletter_from_email'),
+        ('tenant', '0090_builder_session_key'),
     ]
 
     operations = [

@@ -19,6 +19,7 @@ class Migration(migrations.Migration):
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('endpoint', models.TextField(editable=False, serialize=False, verbose_name='Push endpoint')),
                 ('digest', models.CharField(editable=False, max_length=64, serialize=False, unique=True, verbose_name='Endpoint digest')),
+                ('session_key', models.CharField(db_index=True, editable=False, max_length=40, serialize=False, verbose_name='Session key')),
                 ('p256dh', models.CharField(editable=False, max_length=87, serialize=False, verbose_name='Browser public key')),
                 ('auth', models.CharField(editable=False, max_length=22, serialize=False, verbose_name='Browser authentication secret')),
                 ('language', models.CharField(max_length=10, verbose_name='Language')),

@@ -227,7 +227,7 @@ SPECTACULAR_SETTINGS = {
         "tenant.internal.StorefrontTokenAuthentication",
     ],
     "SERVE_AUTHENTICATION": [
-        "knox.auth.TokenAuthentication",
+        "core.api.tokens.BoundedTokenAuthentication",
         "rest_framework.authentication.SessionAuthentication",
     ],
     "POSTPROCESSING_HOOKS": [

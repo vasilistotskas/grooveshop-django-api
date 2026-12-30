@@ -10,7 +10,7 @@ The editor runs on the store's own host, where nobody is signed in as staff
    `src/builder/admin_views.py`; for a holder of `builder.view_builderdocument`,
    so every role: ADMIN and OWNER edit in the editor, STAFF open it read only,
    and the session's `role` tells the editor which; `never_cache`).
-   It stores the staff id in Redis under a random key for
+   It stores the staff id and their session in Redis under a random key for
    `BUILDER_STAFF_TICKET_TTL_SECONDS` (a minute) and redirects to
    `https://<store>/_builder?ticket=<ticket>`.
 2. The storefront's SERVER posts `{ticket}` to `POST /api/v1/builder/
@@ -33,10 +33,11 @@ Security properties, each with a test:
 - **Checked when spent, not when minted.** The person must still be an
   active staff account with the right to see this store's pages (the role
   backend, through the provenance stamp), so a membership lost in between is
-  `invalid_ticket`. The ticket also carries the hash the person's sessions are
-  checked against (`tickets.StaffSignIn`), so it ends with the sign-in it came
-  from: when the password or the authenticator app changes. The account's row
-  is held from that comparison until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
+  `invalid_ticket`. The ticket also names the admin session it came from
+  (`tickets.StaffSignIn`), which must still sign the person in, and carries the hash
+  that session was checked against, so it ends with a sign-out and with a change of
+  the password or the authenticator app. The account's row is held from that check
+  until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
   refuses every write by role (`403`), exactly as for a signed-in STAFF.
 - **One store.** The cache key function puts the schema in every key, so a
   ticket minted on store A finds nothing on store B
@@ -47,6 +48,13 @@ Security properties, each with a test:
   `PlatformStaffTokenAuthentication` does not renew a builder token (it ends
   at `BUILDER_STAFF_SESSION_TTL_SECONDS`, eight hours by default) and refuses it on
   every route outside the `builder` URL namespace (`401 staff_token_scope`).
+- **It works only while its admin sign-in exists.** The token names the admin
+  session it was opened from (`PlatformStaffToken.session_key`), and every request
+  looks that session up in the store: signed out, run out, or replaced by another
+  sign-in in the same browser, the editor's token answers 401. When the session goes
+  on under a new key (a change of the second factor begins with one, and new recovery
+  codes end nothing), the editors and an unspent ticket go on with it
+  (`staff_session.follow_admin_session`).
 - **Revocation.** The authenticator re-checks `is_staff` and the role in this
   store on every request, so removing the membership, clearing `is_staff` or
   deactivating the account ends a live session at once. A password change or

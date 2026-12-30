@@ -34,7 +34,13 @@ def test_only_the_customers_device_metadata_is_exported():
         json.dumps(data, default=str),
         serializers.serialize("json", [mine]),
     ):
-        for secret in (mine.endpoint, mine.digest, mine.p256dh, mine.auth):
+        for secret in (
+            mine.endpoint,
+            mine.digest,
+            mine.session_key,
+            mine.p256dh,
+            mine.auth,
+        ):
             assert secret not in output
 
 

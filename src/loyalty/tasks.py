@@ -1,10 +1,17 @@
 import logging
+from datetime import timedelta
+
+from django.conf import settings
+from django.utils import timezone
 
 from core import celery_app
+from core.cache import invalidation
 from core.monitored_task import MonitoredTask
-from core.retry import TRANSIENT_ERRORS
+from core.retention import delete_in_batches
+from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_ERRORS
 from core.utils.tenant_urls import storefront_path
 from loyalty import referrals
+from loyalty.models import ReadingStreak
 from loyalty.models.tier import LoyaltyTier
 from loyalty.services import LoyaltyService
 from notification.enum import (
@@ -14,6 +21,7 @@ from notification.enum import (
 )
 from notification.services import create_user_notification
 from order.models.order import Order
+from tenant.celery import TenantTask, run_for_all_tenants
 from user.models.account import UserAccount
 
 logger = logging.getLogger(__name__)
@@ -93,8 +101,10 @@ def reverse_order_points(self, order_id: int) -> dict:
 )
 def sync_loyalty_pause() -> dict:
     """The store switched loyalty off or on: open or close the pause
-    that keeps points from ageing while it is off."""
+    that keeps points from ageing while it is off. The cached comments go:
+    a reader's badge shows only while it is on."""
     LoyaltyService.sync_pause()
+    invalidation.mark_surface_stale("blog")
     return {"status": "success"}
 
 
@@ -176,3 +186,27 @@ def notify_loyalty_tier_up_live(self, user_id: int) -> dict:
         },
     )
     return {"status": "sent", "user_id": user_id}
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+)
+def purge_expired_reading_streaks() -> int:
+    cutoff = timezone.localdate() - timedelta(
+        days=settings.LOYALTY_STREAK_RETENTION_DAYS
+    )
+    return delete_in_batches(
+        ReadingStreak.objects.filter(updated_on__lte=cutoff)
+    )
+
+
+@celery_app.task(
+    base=TenantTask, name="tenant.tasks.fanout_purge_expired_reading_streaks"
+)
+def fanout_purge_expired_reading_streaks():
+    return run_for_all_tenants(
+        "loyalty.tasks.purge_expired_reading_streaks", include_suspended=True
+    )

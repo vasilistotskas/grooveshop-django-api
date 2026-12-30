@@ -164,6 +164,7 @@ class TestRevokeKnoxTokensOnPasswordChange:
         layer.group_send.assert_not_awaited()
 
     def test_the_force_logout_task_reaches_the_users_sockets(self):
+        """Also one that the release before queued, naming a spared login."""
         user = UserAccountFactory()
         # A socket of the user's, joined to their tenant-scoped personal
         # group. Tests run in the public schema (DATABASE_ROUTERS disabled
@@ -180,8 +181,6 @@ class TestRevokeKnoxTokensOnPasswordChange:
         assert async_to_sync(layer.receive)(channel) == {
             "type": "force.logout",
             "revoked_at": 1_800_000_000.0,
-            "kept_login": "kept",
-            "renewed_login": "renewed",
         }
 
 

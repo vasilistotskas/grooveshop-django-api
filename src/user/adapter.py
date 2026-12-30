@@ -7,6 +7,7 @@ from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.internal.userkit import filter_users_by_email
 from allauth.core.internal.httpkit import clean_client_ip
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from allauth.usersessions.adapter import DefaultUserSessionsAdapter
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -26,7 +27,7 @@ from tenant.middleware import tenant_domain_set
 from user.code_attempts import PROVE_ADDRESS, REAUTHENTICATE, CodeAttempts
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
 from user.models.account import UserAccount
-from user.services import mailbox_proof
+from user.services import logins, mailbox_proof
 from user.signup_form import record_marketing_refusal
 lazy from user import kept_signup, tasks
 
@@ -41,6 +42,22 @@ _CODE_PURPOSES = {
     ALLAUTH_TYPES["account/email/email_confirmation"]: PROVE_ADDRESS,
     ALLAUTH_TYPES["account/email/account_already_exists"]: PROVE_ADDRESS,
 }
+
+
+class UserSessionsAdapter(DefaultUserSessionsAdapter):
+    @transaction.atomic
+    def end_sessions(self, sessions) -> None:
+        """End *sessions*, with what they were given. The account's row first,
+        as a change of its address or password takes it: of two endings at
+        once, one waits before it holds anything of the other's."""
+        list(
+            UserAccount.objects.select_for_update(no_key=True)
+            .filter(pk__in={session.user_id for session in sessions})
+            .order_by("pk")
+            .values_list("pk")
+        )
+        logins.clear_up([session.session_key for session in sessions])
+        super().end_sessions(sessions)
 
 
 class UserAccountAdapter(DefaultAccountAdapter):

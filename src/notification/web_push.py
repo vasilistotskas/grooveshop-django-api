@@ -1,10 +1,12 @@
 """Send one notification to one of its recipient's devices.
 
 Only ids cross the broker, and everything is read and checked when the task
-runs. No transaction or lock is held while the push service answers: the
-database ends a session that stays idle in one (``settings.database``)
-before the service's timeouts run out. So a notice already on its way when
-its device is signed out still arrives. What the answer then writes names
+runs, the device's login among it: the session that added it must still sign
+its customer in, so a login that ended unannounced (an expired session) gets
+nothing either. No transaction or lock is held while the push service
+answers: the database ends a session that stays idle in one
+(``settings.database``) before the service's timeouts run out. So a notice
+already on its way when its login ends still arrives. What the answer then writes names
 the device by id, and another account that subscribes the same endpoint gets
 a new id (``notification.devices.subscribe``): an answer never touches a
 device that has changed hands.
@@ -18,6 +20,7 @@ from http import HTTPStatus
 
 import requests
 from django.conf import settings
+from django.db.models import OuterRef, Subquery
 from django.utils import timezone, translation
 from django.utils.translation import gettext_lazy as _
 from py_vapid import Vapid02
@@ -28,6 +31,7 @@ from urllib3.util.retry import Retry
 lazy from pywebpush import WebPusher
 
 from core import retry
+from core.api.tokens import live_sessions, session_data_signs_in
 from core.utils import tenant_urls
 from notification.devices import push_service_name, service_host
 from notification.enum import WEB_PUSH_TYPES, NotificationTypeEnum
@@ -179,8 +183,8 @@ def deliver(
     ):
         return None
     recipient = (
-        NotificationUser.objects.select_related("notification")
-        .filter(uuid=recipient_uuid, user__is_active=True)
+        NotificationUser.objects.select_related("notification", "user")
+        .filter(uuid=recipient_uuid)
         .first()
     )
     if (
@@ -188,10 +192,23 @@ def deliver(
         or recipient.notification.notification_type not in WEB_PUSH_TYPES
     ):
         return None
-    device = PushSubscription.objects.filter(
-        pk=device_id, account_id=recipient.user_id
-    ).first()
-    if not device:
+    device = (
+        PushSubscription.objects.filter(
+            pk=device_id, account_id=recipient.user_id
+        )
+        .annotate(
+            session_data=Subquery(
+                live_sessions()
+                .filter(session_key=OuterRef("session_key"))
+                .values("session_data")[:1]
+            )
+        )
+        .first()
+    )
+    # The rule a request is let in by, so the login is read at every try.
+    if not device or not session_data_signs_in(
+        device.session_data, recipient.user
+    ):
         return None
     host = service_host(device.endpoint)
     if not host:

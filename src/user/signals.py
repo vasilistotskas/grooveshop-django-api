@@ -10,9 +10,11 @@ from allauth.account.signals import (
     email_confirmed,
     password_changed,
     password_reset,
+    password_set,
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
+from allauth.usersessions.models import UserSession
 from django import db
 from django.conf import settings
 from django.contrib.auth import get_user_model
@@ -25,8 +27,10 @@ from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from django_tenants.utils import get_public_schema_name
 
+from core.session_store import session_key_changed
 from tenant.celery import dispatch_on_commit
 from user import tasks
+from user.models.login_token import LoginToken
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services import logins, mailbox_proof, photo_removal
@@ -94,6 +98,23 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
+@receiver(session_key_changed, dispatch_uid="user.follow_session_key")
+def follow_session_key(sender, session, former, **kwargs):
+    """A customer's session under a new key keeps its API token, and its row
+    in the list of the customer's sessions."""
+    for model in (LoginToken, UserSession):
+        model.objects.filter(session_key=former).update(
+            session_key=session.session_key
+        )
+
+
+@receiver(user_logged_out, dispatch_uid="user.clear_up_on_logout")
+def clear_up_on_logout(sender, request, **kwargs):
+    """Django sends the signal while the session is still there. Its user may
+    be none: a deactivated customer signs out too."""
+    logins.clear_up([request.session.session_key])
+
+
 @receiver(user_logged_out, dispatch_uid="user.log_auth_logout")
 def log_auth_logout(sender, request, user, **kwargs):
     logger.info(
@@ -118,14 +139,16 @@ def broadcast_force_logout(user) -> None:
 
 
 @receiver(
-    password_changed, dispatch_uid="user.revoke_knox_tokens_on_password_change"
+    [password_changed, password_set],
+    dispatch_uid="user.revoke_knox_tokens_on_password_change",
 )
 def revoke_knox_tokens_on_password_change(request, user, **kwargs):
     """
     Revoke all Knox access tokens and push devices when the user changes
-    their password. ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth
-    sessions; this ensures Knox tokens (used for REST API + WebSocket) are
-    also invalidated so any active API clients lose access immediately.
+    their password, or sets a first one.
+    ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth sessions;
+    this ensures Knox tokens (used for REST API + WebSocket) are also
+    invalidated so any active API clients lose access immediately.
     """
     ended = logins.end_app_access(user)
     logger.info(

@@ -11,7 +11,6 @@ from urllib.parse import urlencode
 import pytest
 from django.urls import reverse
 from djmoney.money import Money
-from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APIClient
 
@@ -52,6 +51,7 @@ from tests.utils.checkout_quote import (
     _store_settings,
 )
 from tests.utils.legal import shown_legal_documents
+from tests.utils.login import signed_in_token
 from tests.utils.redis import private_cache
 from user.factories import UserAccountFactory
 
@@ -288,7 +288,7 @@ class TestPayWaysAreJudgedOnce:
 
 
 def _cart_token(checkout) -> str:
-    _auth, raw = get_token_model().objects.create(checkout.user)
+    _auth, raw = signed_in_token(checkout.user)
     shopper = APIClient()
     shopper.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
     return shopper.post(reverse("cart-agent-token")).data["token"]

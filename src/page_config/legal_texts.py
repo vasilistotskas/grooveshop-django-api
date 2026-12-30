@@ -1,7 +1,7 @@
 """The platform's legal documents, in each language it writes them.
 
 The text of the terms of use, the privacy policy and the cookie policy as
-of revisions 2 to 17 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
+of revisions 2 to 18 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
 the 2026-12-18 compliance review (grooveshop-django-api#1131): no
 acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
@@ -18,7 +18,8 @@ the legal guarantee lasts at least two years. Revision 14 adds to the privacy
 policy what is kept of a Blog quiz the store gave points for, and 15 that a
 newsletter may go to some of its subscribers, chosen by their purchases.
 Revision 16 adds what is kept of an answer to a form of a page. Revision 17
-adds the section on daily reading while the store rewards it.
+adds the section on daily reading, and 18 says in its box's note that the
+section also stays while the store keeps reading records.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -263,8 +264,8 @@ PRIVACY_NEWSLETTER_CHOICE: dict[str, str] = {
 # Keep the marker next to the quiz with no extra line break. When rewards
 # are off, even the whitespace of the text checkout hashes stays unchanged.
 PRIVACY_READING_STREAK: dict[str, str] = {
-    "el": '<div id="reading-streak"><p>Όσο το κατάστημα δίνει πόντους για καθημερινή ανάγνωση, στη θέση αυτού του πλαισίου εμφανίζεται αυτόματα η ενότητα που εξηγεί ποια στοιχεία κρατάμε και πότε εμφανίζεται το Badge στα σχόλια. Όσο δεν δίνει πόντους για ανάγνωση, δεν εμφανίζεται τίποτα. Μην το αφαιρέσετε.</p></div>',
-    "en": '<div id="reading-streak"><p>While the store awards points for daily reading, this box automatically shows a section explaining what we keep and when the badge appears beside comments. When the reward is off, nothing appears. Do not remove this box.</p></div>',
+    "el": '<div id="reading-streak"><p>Όσο το κατάστημα δίνει πόντους για καθημερινή ανάγνωση ή κρατά ακόμη καταγραφές ανάγνωσης, στη θέση αυτού του πλαισίου εμφανίζεται αυτόματα η ενότητα που εξηγεί ποια στοιχεία κρατάμε, για πόσο και πότε εμφανίζεται το Badge στα σχόλια. Διαφορετικά δεν εμφανίζεται τίποτα. Μην το αφαιρέσετε.</p></div>',
+    "en": '<div id="reading-streak"><p>While the store awards points for daily reading, or still keeps reading records, this box automatically shows a section explaining what we keep, for how long and when the badge appears beside comments. Otherwise nothing appears. Do not remove this box.</p></div>',
 }
 
 # The forms a store makes in the page builder (``forms``): what an answer keeps

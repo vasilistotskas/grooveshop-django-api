@@ -57,6 +57,17 @@ class PlatformStaffToken(AbstractAuthToken):
         default=StaffTokenScope.API,
         db_default=StaffTokenScope.API,
     )
+    # A page builder session belongs to the admin sign-in it was opened from
+    # and is refused once that is gone. An API token comes from a sign-in of
+    # its own (``tenant.staff_api``), which nothing but the token keeps.
+    session_key = models.CharField(
+        _("Session key"),
+        max_length=40,
+        blank=True,
+        default="",
+        db_default="",
+        editable=False,
+    )
 
     class Meta:
         verbose_name = _("Platform Staff Token")

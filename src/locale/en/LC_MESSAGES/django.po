@@ -10763,6 +10763,9 @@ msgstr "Invalid start_date format. Use ISO format: YYYY-MM-DD"
 msgid "Invalid status transition."
 msgstr "Invalid status transition."
 
+msgid "Invalid token."
+msgstr "Invalid token."
+
 msgid "Invalid topic ID."
 msgstr "Invalid topic ID."
 
@@ -11804,6 +11807,12 @@ msgstr "Log a click on a search result"
 
 msgid "Log in"
 msgstr "Log in"
+
+msgid "Login Token"
+msgstr "Login Token"
+
+msgid "Login Tokens"
+msgstr "Login Tokens"
 
 msgid "Logo"
 msgstr "Logo"
@@ -24022,6 +24031,9 @@ msgstr "Toggle post like"
 msgid "Toggle sorting"
 msgstr "Toggle sorting"
 
+msgid "Token digest"
+msgstr "Token digest"
+
 msgid "Token for email confirmation if required"
 msgstr "Token for email confirmation if required"
 
@@ -24681,6 +24693,9 @@ msgstr "Updated"
 
 msgid "Updated At"
 msgstr "Updated At"
+
+msgid "Updated On"
+msgstr "Updated On"
 
 msgid "Updated at"
 msgstr "Updated at"
@@ -25371,6 +25386,10 @@ msgstr "We cannot confirm yet that this locker takes your order's size. Choose a
 msgid "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 msgstr "We could not reach the courier to cancel your parcel. Please try again in a few minutes."
 
+#, python-format
+msgid "We delete your reading record and badge preference %(days)s days after your last read or your last change of the badge, whichever is later, or sooner if your account is deleted. If you switch the badge off before your first read, we delete your choice at once. Your points history is deleted with your account."
+msgstr "We delete your reading record and badge preference %(days)s days after your last read or your last change of the badge, whichever is later, or sooner if your account is deleted. If you switch the badge off before your first read, we delete your choice at once. Your points history is deleted with your account."
+
 msgid "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
 msgstr "We did not send it late, because its text may no longer hold. If it does, send it or schedule it again."
 
@@ -25383,8 +25402,8 @@ msgstr "We hope to see you again soon!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 
-msgid "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
-msgstr "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
+msgid "We keep your badge preference. While we reward daily reading, and with your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading, and you can withdraw your consent at any time by switching the badge off. While we do not reward it, no badge is shown."
+msgstr "We keep your badge preference. While we reward daily reading, and with your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading, and you can withdraw your consent at any time by switching the badge off. While we do not reward it, no badge is shown."
 
 msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 msgstr "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
@@ -25404,9 +25423,6 @@ msgstr "We received your withdrawal"
 #, python-brace-format
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "We received your withdrawal - Order #{order_id}"
-
-msgid "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
-msgstr "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
 
 msgid "We will bear the cost of returning the goods."
 msgstr "We will bear the cost of returning the goods."
@@ -25928,8 +25944,8 @@ msgstr "When true, only products with stock above zero"
 msgid "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
 msgstr "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
 
-msgid "When you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
-msgstr "When you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
+msgid "When we reward daily reading and you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
+msgstr "When we reward daily reading and you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
 
 msgid "When your team downloads one ACS voucher, it is marked as printed. Turn it off if you download vouchers first and print them later: then only printing many labels together marks them."
 msgstr "When your team downloads one ACS voucher, it is marked as printed. Turn it off if you download vouchers first and print them later: then only printing many labels together marks them."
@@ -26083,6 +26099,9 @@ msgstr "Which provider flow the client must run"
 
 msgid "Which standard product property this attribute is (for example Colour or Size). Search engines use it to understand and group your products. Leave empty if it is none of these."
 msgstr "Which standard product property this attribute is (for example Colour or Size). Search engines use it to understand and group your products. Leave empty if it is none of these."
+
+msgid "While we reward daily reading, we use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
+msgstr "While we reward daily reading, we use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
 
 msgid "Who collected the cash. For your own driver, write their name."
 msgstr "Who collected the cash. For your own driver, write their name."
@@ -27052,9 +27071,6 @@ msgstr "Your plan has expired"
 
 msgid "Your plan is expiring"
 msgstr "Your plan is expiring"
-
-msgid "Your reading record, badge preference and points history are deleted with your account."
-msgstr "Your reading record, badge preference and points history are deleted with your account."
 
 msgid "Your refund has been processed and should appear in your account soon."
 msgstr "Your refund has been processed and should appear in your account soon."
@@ -28283,9 +28299,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Divider"
 #~ msgstr "Divider"
-
-#~ msgid "Download Token"
-#~ msgstr "Download Token"
 
 #~ msgid "Download a GDPR data export bundle"
 #~ msgstr "Download a GDPR data export bundle"

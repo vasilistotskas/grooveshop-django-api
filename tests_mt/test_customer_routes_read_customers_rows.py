@@ -27,7 +27,6 @@ from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
-from knox.models import AuthToken
 from rest_framework.authentication import SessionAuthentication
 from rest_framework.views import APIView
 
@@ -56,6 +55,7 @@ from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
 from tests.cache import WorkerScopedCache
+from tests.utils.login import signed_in_token
 from tests.utils.push import ENDPOINT, Browser
 from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.address import UserAddressFactory
@@ -769,7 +769,7 @@ def test_the_customer_reads_what_the_routes_hold(mt_tenant, monkeypatch):
     monkeypatch.setattr(APIView, "check_throttles", lambda *args: None)
     with schema_context(mt_tenant.schema_name):
         _seed()
-        _, token = AuthToken.objects.create(UserAccount.objects.get(id=ROW))
+        _, token = signed_in_token(UserAccount.objects.get(id=ROW))
     _switch_everything_on(mt_tenant)
     client = TenantClient(mt_tenant)
     client.raise_request_exception = False

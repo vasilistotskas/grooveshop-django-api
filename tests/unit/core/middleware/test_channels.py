@@ -24,6 +24,8 @@ from core.middleware.channels import (
     TokenAuthMiddlewareStack,
     authenticate_ticket,
 )
+from tests.utils.login import signed_in_token
+from user.models.login_token import LoginToken
 
 User = get_user_model()
 Token = get_token_model()
@@ -93,7 +95,7 @@ class TestAuthenticateTicket(TransactionTestCase):
 
     @database_sync_to_async
     def _create_token(self, user):
-        token_obj, _ = Token.objects.create(user=user)
+        token_obj, _ = signed_in_token(user)
         return token_obj
 
     # -- inactive user -------------------------------------------------------
@@ -145,7 +147,8 @@ class TestAuthenticateTicket(TransactionTestCase):
             found, login = await authenticate_ticket("myticket")
 
         self.assertEqual(found.pk, user.pk)
-        self.assertEqual(login, token.digest)
+        link = await LoginToken.objects.aget(digest=token.digest)
+        self.assertEqual(login, link.session_key)
         spend.assert_called_once_with("ws", "myticket")
 
 
@@ -170,7 +173,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
 
         with patch(
             "core.middleware.channels.authenticate_ticket",
-            AsyncMock(return_value=(mock_user, "digest")),
+            AsyncMock(return_value=(mock_user, "its-session")),
         ) as mock_auth:
             await middleware(scope, AsyncMock(), AsyncMock())
 
@@ -181,7 +184,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
         # previous request left behind.
         mock_auth.assert_called_once_with("myticket", scope.get("tenant"))
         self.assertEqual(scope["user"], mock_user)
-        self.assertEqual(scope["login"], "digest")
+        self.assertEqual(scope["login"], "its-session")
 
     async def test_no_ticket_produces_anonymous(self):
         middleware = await self._middleware()

@@ -46,7 +46,7 @@ def test_existing_stores_get_distinct_pairs_once():
         vapid_private_key="", vapid_public_key=""
     )
     migration = import_module(
-        "tenant.migrations.0091_vapid_keys_of_existing_stores"
+        "tenant.migrations.0092_vapid_keys_of_existing_stores"
     )
     migration.provision(apps, None)
     first.refresh_from_db()

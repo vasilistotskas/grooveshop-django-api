@@ -3,28 +3,32 @@ from unittest.mock import patch
 
 import pytest
 from allauth.account.signals import password_changed
+from django.contrib.sessions.models import Session
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
-from knox.models import get_token_model
 from py_vapid.utils import b64urlencode
 from rest_framework import status
 from rest_framework.test import APIClient
 
+from core.api.tokens import login_of
+from core.session_store import SessionStore
 from notification.models.push import PushSubscription
 from notification.throttles import PushThrottle
 from notification.views.push import PushDeviceSerializer
+from tests.utils.login import signed_in_token
 from tests.utils.push import ENDPOINT, Browser
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 from user.models import UserAccount
+from user.services import logins
 
 pytestmark = pytest.mark.django_db
 
 
 def signed_in(client, user):
     """*client* as *user*'s app: signed in with an API token of theirs."""
-    token, _ = get_token_model().objects.create(user)
+    token, _ = signed_in_token(user)
     client.force_authenticate(user=user, token=token)
     return client
 
@@ -265,50 +269,56 @@ def test_the_device_routes_share_one_budget(customer, monkeypatch, route):
     assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
 
 
-def _password_changed(user, client):
+def _password_changed(user, session_key):
     user.set_password("another-passphrase")
     user.save()
     password_changed.send(sender=UserAccount, request=None, user=user)
 
 
-def _deactivated(user, client):
+def _deactivated(user, session_key):
     user.is_active = False
     user.save()
 
 
-def _signed_out(user, client):
-    get_token_model().objects.filter(user=user).delete()
-    client.session.delete()
+def _signed_out(user, session_key):
+    logins.clear_up([session_key])
+    SessionStore().delete(session_key)
+
+
+def _expired(user, session_key):
+    Session.objects.filter(session_key=session_key).update(
+        expire_date=timezone.now()
+    )
 
 
 @pytest.fixture(params=["token", "session"])
 def app(request, settings):
-    """A customer and a client signed in as them, as each way of signing a
-    request in."""
+    """A customer, a client signed in as them and the key of the session
+    that is its login, as each way of signing a request in."""
     # The engine of production; the suite's conftest sets Django's own.
     settings.SESSION_ENGINE = "core.session_store"
     switch_store_settings(WEB_PUSH_ENABLED=True)
     user = UserAccountFactory()
     client = APIClient()
     if request.param == "token":
-        _, key = get_token_model().objects.create(user)
+        token, key = signed_in_token(user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {key}")
-    else:
-        client.force_login(user)
-    return user, client
+        return user, client, login_of(token.digest)
+    client.force_login(user)
+    return user, client, client.session.session_key
 
 
 @pytest.mark.parametrize(
-    "ending", [_password_changed, _deactivated, _signed_out]
+    "ending", [_password_changed, _deactivated, _signed_out, _expired]
 )
 def test_a_registration_overtaken_by_the_end_of_its_login_is_refused(
     app, ending
 ):
     """The request is authenticated already when the login ends."""
-    user, client = app
+    user, client, session_key = app
 
     def meanwhile(agent):
-        ending(UserAccount.objects.get(pk=user.pk), client)
+        ending(UserAccount.objects.get(pk=user.pk), session_key)
         return "Firefox"
 
     # Read by the view after it has authenticated, before it registers.
@@ -324,10 +334,11 @@ def test_a_registration_overtaken_by_the_end_of_its_login_is_refused(
 
 
 def test_either_login_registers(app):
-    user, client = app
+    user, client, session_key = app
 
     assert register(client).status_code == status.HTTP_204_NO_CONTENT
-    assert PushSubscription.objects.get().account == user
+    device = PushSubscription.objects.get()
+    assert (device.account, device.session_key) == (user, session_key)
 
 
 def test_the_schema_promises_every_field_of_a_device():

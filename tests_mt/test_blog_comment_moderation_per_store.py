@@ -14,9 +14,9 @@ from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import schema_context
 from extra_settings.models import Setting
-from knox.models import AuthToken
 
 from blog.factories.post import BlogPostFactory
+from tests.utils.login import signed_in_token
 from tests.utils.store_settings import switch_store_settings
 from user.models import UserAccount
 
@@ -41,7 +41,7 @@ def _comment_as_a_shopper_of(tenant) -> bool:
         shopper = UserAccount.objects.create_user(
             email="mt-comment-shopper@example.com", password=PASSWORD
         )
-        _instance, token = AuthToken.objects.create(shopper)
+        _instance, token = signed_in_token(shopper)
         post = BlogPostFactory(num_tags=0, num_comments=0, is_published=True)
 
     response = TenantClient(tenant).post(

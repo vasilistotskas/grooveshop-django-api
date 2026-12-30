@@ -33,11 +33,10 @@ Security properties, each with a test:
 - **Checked when spent, not when minted.** The person must still be an
   active staff account with the right to see this store's pages (the role
   backend, through the provenance stamp), so a membership lost in between is
-  `invalid_ticket`. The ticket also carries the hash the person's sessions are
-  checked against (`tickets.StaffSignIn`), so it ends with the sign-in it came
-  from: when the password or the authenticator app changes, or the person signs
-  out of that admin session. The account's row and the session's are held from
-  that check until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
+  `invalid_ticket`. The ticket also names the admin session it came from
+  (`tickets.StaffSignIn`), which must still sign the person in: not after a
+  sign-out, nor a change of the password or the authenticator app. The account's
+  row is held from that check until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
   refuses every write by role (`403`), exactly as for a signed-in STAFF.
 - **One store.** The cache key function puts the schema in every key, so a
   ticket minted on store A finds nothing on store B
@@ -48,15 +47,16 @@ Security properties, each with a test:
   `PlatformStaffTokenAuthentication` does not renew a builder token (it ends
   at `BUILDER_STAFF_SESSION_TTL_SECONDS`, eight hours by default) and refuses it on
   every route outside the `builder` URL namespace (`401 staff_token_scope`).
+- **It works only while its admin sign-in exists.** The token names the admin
+  session it was opened from (`PlatformStaffToken.session_key`), and every request
+  looks that session up in the store: signed out, run out, or replaced by another
+  sign-in in the same browser, the editor's token answers 401.
 - **Revocation.** The authenticator re-checks `is_staff` and the role in this
   store on every request, so removing the membership, clearing `is_staff` or
   deactivating the account ends a live session at once. A password change or
   reset (`src/admin/forms.py`, `src/admin/password_reset.py`) and a change or
   removal of the authenticator app (`src/admin/staff_mfa.py`) delete the
-  account's staff tokens; logout deletes the one in use. Signing out of the
-  admin ends the editors opened from that sign-in
-  (`staff_session.end_sessions_opened_from`): the admin session notes the
-  digest of each token.
+  account's staff tokens; logout deletes the one in use.
 - **A ticket is in a URL**, so it can reach a log or a history entry; that is
   why it lives a minute and is single use. The storefront should trade it at
   once and redirect without it.

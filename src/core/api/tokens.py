@@ -1,14 +1,23 @@
-from collections.abc import Mapping
+from collections.abc import Iterable
 from datetime import timedelta
 from typing import Any
 
 from allauth.headless.tokens.strategies.sessions import (
     SessionTokenStrategy as BaseSessionTokenStrategy,
 )
+from django.apps import apps
 from django.conf import settings
-from django.contrib.auth import BACKEND_SESSION_KEY
-from django.contrib.sessions.backends.base import SessionBase
+from django.contrib.auth import (
+    BACKEND_SESSION_KEY,
+    HASH_SESSION_KEY,
+    SESSION_KEY,
+)
+from django.contrib.sessions.models import Session
+from django.core.exceptions import ObjectNotUpdated
+from django.db import transaction
+from django.db.models import QuerySet
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
 from drf_spectacular.plumbing import build_bearer_security_scheme_object
@@ -39,8 +48,65 @@ KNOX_ABSOLUTE_MAX_AGE: timedelta = getattr(
 )
 
 
+def session_signs_in(
+    session_keys: Iterable[str] | QuerySet, user: Any, *, staff: bool = False
+) -> bool:
+    """Whether the session under *session_keys* (one key, or a query of one)
+    signs *user* in, by the rule of ``django.contrib.auth.get_user``: its row
+    exists and has not expired, and names this account, through a backend that
+    is still used, with the hash of the password it has now. ``staff`` says
+    whose account *user* is: the platform's, or the store's customer.
+
+    The row decides, never the session's cache entry. One query. The hash is
+    in the session's data and nowhere else, so the data is decoded.
+    """
+    data = (
+        Session.objects.filter(
+            session_key__in=session_keys, expire_date__gt=timezone.now()
+        )
+        .values_list("session_data", flat=True)
+        .first()
+    )
+    if data is None or not user.is_active:
+        return False
+    session = Session(session_data=data).get_decoded()
+    backend = session.get(BACKEND_SESSION_KEY)
+    if (
+        backend not in settings.AUTHENTICATION_BACKENDS
+        or (backend == PLATFORM_STAFF_BACKEND_PATH) is not staff
+        or session.get(SESSION_KEY) != str(user.pk)
+    ):
+        return False
+    session_hash = session.get(HASH_SESSION_KEY, "")
+    return any(
+        constant_time_compare(session_hash, account_hash)
+        for account_hash in (
+            user.get_session_auth_hash(),
+            *user.get_session_auth_fallback_hash(),
+        )
+    )
+
+
+def _login_tokens() -> QuerySet:
+    """``core`` imports no domain app, so not the model."""
+    return apps.get_model("user", "LoginToken").objects.all()
+
+
+def _login_exists(auth_token) -> bool:
+    """Whether the login this customer token was given to still exists. A
+    token with no link to a session has none."""
+    return session_signs_in(
+        _login_tokens().filter(digest=auth_token.digest).values("session_key"),
+        auth_token.user,
+    )
+
+
 class BoundedTokenAuthentication(KnoxTokenAuthentication):
-    """Knox TokenAuthentication with an absolute per-token lifetime cap.
+    """Knox TokenAuthentication for a token that works only while the login
+    it was given to exists, and never past an absolute lifetime.
+
+    The login is looked up on every request (``_login_exists``), so however
+    a session ends, its token is refused from then on.
 
     Rejects tokens older than ``KNOX_ABSOLUTE_MAX_AGE`` regardless of
     their ``expiry`` field (see the module docstring) — a rolling
@@ -70,7 +136,13 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
             and not customer_accounts_on()
         ):
             return None
-        return super().authenticate(request)
+        try:
+            return super().authenticate(request)
+        except ObjectNotUpdated:
+            # Deleted by an ending while knox renewed it.
+            raise exceptions.AuthenticationFailed(
+                _("Invalid token."), code="invalid_token"
+            ) from None
 
     def _carries_my_keyword(self, request) -> bool:
         """Whether the request presents a token this class would read, so
@@ -106,6 +178,11 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
         # 1. Absolute age cap.
         self.enforce_absolute_age(auth_token)
 
+        if not _login_exists(auth_token):
+            raise exceptions.AuthenticationFailed(
+                _("Invalid token."), code="invalid_token"
+            )
+
         # 2. Tenant binding needs no check here: knox is in TENANT_APPS
         # only, so ``knox_authtoken`` is a per-schema table and a token
         # minted on tenant A literally does not exist in tenant B's
@@ -128,36 +205,48 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
     """Whether the knox token with this digest is still a valid login.
 
     For credentials derived from a login (the cart agent token) that must
-    stop working the moment it ends: a sign-out, a session ended from
-    another and a password change delete the row
-    (``user.services.logins``), and the expiry and absolute-age caps apply
-    as they do to ``BoundedTokenAuthentication``, and none is live on a
-    store whose customer accounts are off. Read-only: it neither renews nor
-    deletes the token.
+    stop working the moment it ends: the login must exist and the expiry and
+    absolute-age caps apply as they do to ``BoundedTokenAuthentication``, and
+    none is live on a store whose customer accounts are off. Read-only: it
+    neither renews nor deletes the token.
     """
+    return _is_live(AuthToken.objects.filter(user_id=user_id, digest=digest))
+
+
+def login_of(digest: str) -> str | None:
+    """The key of the session the token with this digest was given to."""
+    return (
+        _login_tokens()
+        .filter(digest=digest)
+        .values_list("session_key", flat=True)
+        .first()
+    )
+
+
+def is_login_live(session_key: str) -> bool:
+    """``is_auth_token_live`` for the token the session has now, which a
+    changed email address replaces: what an open socket asks."""
+    return _is_live(
+        AuthToken.objects.filter(
+            digest__in=_login_tokens()
+            .filter(session_key=session_key)
+            .values("digest")
+        )
+    )
+
+
+def _is_live(tokens: QuerySet) -> bool:
     if not customer_accounts_on():
         return False
-    auth_token = AuthToken.objects.filter(
-        user_id=user_id, digest=digest
-    ).first()
+    auth_token = tokens.select_related("user").first()
     if auth_token is None:
         return False
     now = timezone.now()
     if auth_token.expiry is not None and auth_token.expiry <= now:
         return False
-    return now - auth_token.created <= KNOX_ABSOLUTE_MAX_AGE
-
-
-#: The session's note of the API token it was last given, by digest: which of
-#: a customer's tokens is this session's own.
-_SESSION_LOGIN = "grooveshop_login"
-
-
-def session_login(session: Mapping[str, Any] | SessionBase) -> str | None:
-    """The digest of the API token *session* was given; ``None`` for one that
-    was given none (allauth's own pages) or signed in before the note was
-    kept."""
-    return session.get(_SESSION_LOGIN)
+    if now - auth_token.created > KNOX_ABSOLUTE_MAX_AGE:
+        return False
+    return _login_exists(auth_token)
 
 
 class SessionTokenStrategy(BaseSessionTokenStrategy):
@@ -171,7 +260,9 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
             return None
         return session
 
+    @transaction.atomic
     def create_access_token(self, request):
+        """A token for *request*'s session, in place of the one it had."""
         user = request.user
         limit = knox_settings.TOKEN_LIMIT_PER_USER
         if limit is not None:
@@ -181,7 +272,18 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
                 pks = list(qs.values_list("pk", flat=True)[:excess])
                 AuthToken.objects.filter(pk__in=pks).delete()
         instance, token = AuthToken.objects.create(user)
-        request.session[_SESSION_LOGIN] = instance.digest
+        login_tokens = _login_tokens()
+        login_tokens.bulk_create(
+            [
+                login_tokens.model(
+                    session_key=self.create_session_token(request),
+                    digest=instance.digest,
+                )
+            ],
+            update_conflicts=True,
+            unique_fields=["session_key"],
+            update_fields=["digest"],
+        )
         return token
 
 

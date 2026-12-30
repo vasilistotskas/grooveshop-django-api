@@ -349,22 +349,20 @@ def push_force_logout(
     self,
     user_id: int,
     revoked_at: float,
-    kept_login: str | None = None,
-    renewed_login: str | None = None,
+    *_spared: str,
 ) -> None:
-    """Tell the user's open sockets that their tokens were revoked.
+    """Have the user's open sockets look whether their login goes on
+    (``NotificationConsumer.force_logout``).
 
-    Queued after a password change, a password reset, an email change or
-    an account deletion, which revoke the tokens themselves before this
-    runs: the push only closes the tabs sooner, so it never decides the
-    request's answer (#673). ``revoked_at`` (a Unix timestamp taken when
-    the tokens were revoked) lets a socket opened by a later sign-in keep
-    running when this push arrives after it.
+    Queued after a login ended, or all of them did. The login is refused
+    from then on whether this runs or not: the push only closes the tabs
+    sooner than their next heartbeat, so it never decides the request's
+    answer (#673).
 
-    ``kept_login`` is the login that made the change and goes on, named by
-    the digest of the API token it had, and ``renewed_login`` that of the
-    token it has now (``user.services.logins``); none for a change that ends
-    every login.
+    ``revoked_at`` and ``_spared`` are for the rollout of the release that
+    made the sockets look for themselves. One of the release before closes
+    unless it opened after ``revoked_at``, so a time of 0 leaves it alone;
+    and a push that release queued may name the login it spared.
     """
     layer = get_channel_layer()
     if layer:
@@ -374,32 +372,7 @@ def push_force_logout(
             {
                 "type": "force.logout",
                 "revoked_at": revoked_at,
-                "kept_login": kept_login,
-                "renewed_login": renewed_login,
             },
-        )
-
-
-@celery_app.task(
-    base=MonitoredTask,
-    bind=True,
-    name="push_login_ended",
-    max_retries=3,
-    autoretry_for=TRANSIENT_ERRORS,
-    retry_backoff=True,
-    soft_time_limit=settings.NOTIFICATION_TASK_SOFT_TIME_LIMIT,
-    time_limit=settings.NOTIFICATION_TASK_TIME_LIMIT,
-)
-def push_login_ended(self, user_id: int, ended_logins: list[str]) -> None:
-    """Close the user's open sockets of the logins that ended, and no other.
-
-    Queued by ``user.services.logins.end_api_access``. ``ended_logins`` are
-    the digests of their API tokens, which a socket knows its login by.
-    """
-    layer = get_channel_layer()
-    if layer:
-        send_to_user_group(
-            layer, user_id, {"type": "login.ended", "logins": ended_logins}
         )
 
 

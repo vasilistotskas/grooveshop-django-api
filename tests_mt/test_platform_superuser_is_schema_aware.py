@@ -14,11 +14,11 @@ from django.db import connection
 from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
-from knox.models import AuthToken
 
 from product.models.category import ProductCategory
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.membership import is_platform_superuser, is_store_staff
+from tests.utils.login import signed_in_token
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -111,7 +111,7 @@ def test_a_residue_superuser_token_is_refused_on_a_store_staff_route(
     account's flags grant nothing on a store-staff route."""
     with schema_context(mt_tenant.schema_name):
         residue = UserAccountFactory(is_superuser=True, is_staff=True)
-        _instance, token = AuthToken.objects.create(user=residue)
+        _instance, token = signed_in_token(residue)
         before = ProductCategory.objects.count()
 
     client = TenantClient(mt_tenant)

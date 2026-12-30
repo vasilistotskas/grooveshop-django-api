@@ -45,29 +45,22 @@ _CODE_PURPOSES = {
 
 
 class UserSessionsAdapter(DefaultUserSessionsAdapter):
-    """Every session ended from another one, or with all of them, comes
-    through here (``USERSESSIONS_ADAPTER``)."""
-
+    @transaction.atomic
     def end_sessions(self, sessions) -> None:
-        keys_of_user: dict[int, list[str]] = {}
-        for session in sessions:
-            keys_of_user.setdefault(session.user_id, []).append(
-                session.session_key
-            )
-        with transaction.atomic():
-            for user_id, keys in keys_of_user.items():
-                logins.end_api_access(user_id, keys)
-            super().end_sessions(sessions)
+        """End *sessions*, with what they were given. The account's row first,
+        as a change of its address or password takes it: of two endings at
+        once, one waits before it holds anything of the other's."""
+        list(
+            UserAccount.objects.select_for_update(no_key=True)
+            .filter(pk__in={session.user_id for session in sessions})
+            .order_by("pk")
+            .values_list("pk")
+        )
+        logins.clear_up([session.session_key for session in sessions])
+        super().end_sessions(sessions)
 
 
 class UserAccountAdapter(DefaultAccountAdapter):
-    def login(self, request, user):
-        """Sign another customer's session out before *user* takes its place:
-        Django only empties it, and says nothing to ``user_logged_out``."""
-        if request.user.is_authenticated and request.user.pk != user.pk:
-            self.logout(request)
-        super().login(request, user)
-
     def save_user(self, request, user, form, commit=True):
         user = super().save_user(request, user, form, commit=False)
         assert isinstance(user, UserAccount)

@@ -513,6 +513,11 @@ REGISTRY: dict[str, Scrub | Delete] = {
         fields={"owner_email": Kind.EMAIL},
         clear=lambda: _credentials("tenant.HistoricalTenant"),
     ),
+    # Staging keeps operator logins, never the key of a production admin
+    # session an editor was opened from.
+    "tenant.PlatformStaffToken": Scrub(
+        fields={}, clear=lambda: {"session_key": ""}
+    ),
     # The operator who purged a cache: kept with their account, and faked
     # once that account is no longer an operator's.
     "core.CachePurgeLog": Scrub(
@@ -550,6 +555,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # ── credentials, sessions and logs ──────────────────────────────
     "account.EmailConfirmation": Delete(),
     "knox.AuthToken": Delete(),
+    "user.LoginToken": Delete(),
     # Work waiting to be published: its payload may name people and
     # must not be replayed from a restored copy.
     "tenant.DeferredDispatch": Delete(),

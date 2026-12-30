@@ -1,13 +1,16 @@
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
+from functools import wraps
 from inspect import iscoroutinefunction, unwrap
 from urllib.parse import urlsplit
 
+from allauth.headless.base.response import UnauthorizedResponse
 from allauth.headless.socialaccount.views import ProviderTokenView
 from allauth.idp.oidc import views as oidc_views
 from django.conf import settings
 from django.conf.urls.i18n import i18n_patterns
 from django.contrib import admin
+from django.contrib.sessions.backends.base import UpdateError
 from django.contrib.staticfiles.urls import staticfiles_urlpatterns
 from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
@@ -245,6 +248,22 @@ def _waits_on_a_provider(callback) -> bool:
     )
 
 
+def _answers_an_ended_session(view: Callable) -> Callable:
+    """*view*, answering 410 when its session was ended by another request
+    while it ran: allauth's headless views save the session last, and that
+    save finds no row. It is what the session's next request gets, and
+    nothing of this one is kept (``_atomic``)."""
+
+    @wraps(view)
+    def answer(request, *args, **kwargs):
+        try:
+            return view(request, *args, **kwargs)
+        except UpdateError:
+            return UnauthorizedResponse(request, status=410)
+
+    return answer
+
+
 def _atomic(patterns: list) -> None:
     """Run every view under *patterns* in one transaction.
 
@@ -280,7 +299,9 @@ def _atomic(patterns: list) -> None:
                     f"{pattern.lookup_str} is async: a customer identity "
                     "view must be sync to run in one transaction"
                 )
-            pattern.callback = transaction.atomic(pattern.callback)
+            pattern.callback = _answers_an_ended_session(
+                transaction.atomic(pattern.callback)
+            )
 
 
 _atomic(

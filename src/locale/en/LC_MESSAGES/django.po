@@ -10739,6 +10739,9 @@ msgstr "Invalid start_date format. Use ISO format: YYYY-MM-DD"
 msgid "Invalid status transition."
 msgstr "Invalid status transition."
 
+msgid "Invalid token."
+msgstr "Invalid token."
+
 msgid "Invalid topic ID."
 msgstr "Invalid topic ID."
 
@@ -11774,6 +11777,12 @@ msgstr "Log a click on a search result"
 
 msgid "Log in"
 msgstr "Log in"
+
+msgid "Login Token"
+msgstr "Login Token"
+
+msgid "Login Tokens"
+msgstr "Login Tokens"
 
 msgid "Logo"
 msgstr "Logo"
@@ -23983,6 +23992,9 @@ msgstr "Toggle post like"
 msgid "Toggle sorting"
 msgstr "Toggle sorting"
 
+msgid "Token digest"
+msgstr "Token digest"
+
 msgid "Token for email confirmation if required"
 msgstr "Token for email confirmation if required"
 
@@ -28226,9 +28238,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Divider"
 #~ msgstr "Divider"
-
-#~ msgid "Download Token"
-#~ msgstr "Download Token"
 
 #~ msgid "Download a GDPR data export bundle"
 #~ msgstr "Download a GDPR data export bundle"

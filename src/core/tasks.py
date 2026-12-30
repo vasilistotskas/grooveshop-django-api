@@ -31,7 +31,6 @@ from core.retention import (
     delete_in_batches,
     purge_expired_auth_tokens,
     purge_orphaned_user_sessions,
-    purge_tokens_of_expired_sessions,
 )
 from core.retry import (
     TRANSIENT_DB_ERRORS,
@@ -67,20 +66,20 @@ def clear_expired_sessions_task():
         logger.info("Starting expired sessions cleanup")
 
         with transaction.atomic():
-            ended_tokens = purge_tokens_of_expired_sessions()
             management.call_command("clearsessions", verbosity=0)
             # By state, after ``clearsessions`` made the session table the
             # truth: the rows allauth and knox would only clean when the
             # same user came back.
             orphaned_user_sessions = purge_orphaned_user_sessions()
-            expired_tokens = purge_expired_auth_tokens()
+        # Once the sessions are gone for good: a session ended meanwhile takes
+        # its token before its row, and two orders would wait for each other.
+        expired_tokens = purge_expired_auth_tokens()
 
         return {
             "status": "success",
             "message": "All expired sessions deleted",
             "orphaned_user_sessions": orphaned_user_sessions,
             "expired_tokens": expired_tokens,
-            "tokens_of_expired_sessions": ended_tokens,
         }
     except Exception:
         logger.exception("Unexpected error in clear_expired_sessions")

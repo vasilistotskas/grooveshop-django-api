@@ -8,6 +8,7 @@ from knox.models import get_token_model
 from rest_framework import status
 from rest_framework.test import APITestCase
 
+from tests.utils.login import signed_in_token
 from user.models.subscription import SubscriptionTopic, UserSubscription
 
 pytestmark = pytest.mark.assert_english
@@ -54,7 +55,7 @@ class BaseSubscriptionAPITest(APITestCase):
         self.admin_token = self.get_token_for_user(self.admin_user)
 
     def get_token_for_user(self, user):
-        _, token = AuthToken.objects.create(user)
+        _, token = signed_in_token(user)
         return str(token)
 
     def authenticate(self, token):

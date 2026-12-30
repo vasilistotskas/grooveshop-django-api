@@ -1,4 +1,4 @@
-"""An ended login ends its API token in its own store alone.
+"""A token works only while its login exists, in its own store.
 
 Both stores have a customer with the same id, as they do in production: ids
 are given out per schema. A staff member of the platform may share it too. The
@@ -13,15 +13,19 @@ import secrets
 import pytest
 from allauth.account.models import EmailAddress
 from allauth.usersessions.models import UserSession
+from django.contrib.sessions.models import Session
 from django.db import connection
 from django.urls import reverse
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
-from knox.models import get_token_model
 
 from settings.security import SESSION_ENGINE
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import StaffTokenScope
+from tenant.models import PlatformStaffToken
+from tests.utils.login import stored_session
 from user.models import UserAccount
+from user.services import logins
 
 pytestmark = pytest.mark.django_db
 
@@ -100,11 +104,25 @@ def test_the_other_stores_customer_keeps_every_login(stores, way):
     assert _token_status(other_store, theirs) == 200
 
 
+def test_a_token_is_of_its_own_stores_login(stores):
+    """The same customer id in both: each looks among its own sessions."""
+    store, other_store = stores
+    _, token = _sign_in(store)
+    _, theirs = _sign_in(other_store)
+    assert _token_status(other_store, token) == 401
+
+    with schema_context(other_store.schema_name):
+        Session.objects.all().delete()
+
+    assert _token_status(other_store, theirs) == 401
+    assert _token_status(store, token) == 200
+
+
 def test_a_staff_sign_out_ends_nothing_of_the_customer_with_the_same_id(
     stores,
 ):
     store, _ = stores
-    _sign_in(store)
+    _, token = _sign_in(store)
     with schema_context(get_public_schema_name()):
         staff = UserAccount.objects.create_user(
             id=SHARED_ID,
@@ -113,14 +131,56 @@ def test_a_staff_sign_out_ends_nothing_of_the_customer_with_the_same_id(
             is_staff=True,
             is_superuser=True,
         )
+    client = TenantClient(store)
     with schema_context(store.schema_name):
-        customer = UserAccount.objects.get(pk=SHARED_ID)
-        # Named by no session, as one from before the note was kept.
-        get_token_model().objects.create(user=customer)
-        client = TenantClient(store)
         client.force_login(staff, backend=PLATFORM_STAFF_BACKEND_PATH)
-
         client.post(reverse("admin:logout"))
 
-    with schema_context(store.schema_name):
-        assert get_token_model().objects.filter(user_id=SHARED_ID).count() == 2
+    assert _token_status(store, token) == 200
+
+
+def test_an_editor_belongs_to_the_admin_sign_in_of_its_store(
+    mt_tenant, mt_tenant_b
+):
+    """Its token is in ``public``, the session it names in the store."""
+    with schema_context(get_public_schema_name()):
+        staff = UserAccount.objects.create_user(
+            email="mt-editor@example.com",
+            password=PASSWORD,
+            is_staff=True,
+            is_superuser=True,
+        )
+    with schema_context(mt_tenant.schema_name):
+        session_key = stored_session(
+            staff, PLATFORM_STAFF_BACKEND_PATH
+        ).session_key
+    with schema_context(get_public_schema_name()):
+        _, token = PlatformStaffToken.objects.create(
+            staff, scope=StaffTokenScope.BUILDER, session_key=session_key
+        )
+
+    def editor_status(store) -> int:
+        return (
+            TenantClient(store)
+            .get(
+                reverse("builder:staff-session"),
+                HTTP_AUTHORIZATION=f"StaffBearer {token}",
+            )
+            .status_code
+        )
+
+    assert editor_status(mt_tenant) == 200
+    assert editor_status(mt_tenant_b) == 401
+
+    with schema_context(mt_tenant.schema_name):
+        Session.objects.filter(session_key=session_key).delete()
+    assert editor_status(mt_tenant) == 401
+
+
+def test_a_staff_sign_out_on_the_platform_needs_no_customer_tables(
+    mt_public_tenant,
+):
+    """``public`` has the links' table, always empty, and no customer
+    tokens."""
+    with schema_context(get_public_schema_name()):
+        logins.clear_up(["a-staff-session"])

@@ -20,7 +20,6 @@ from django.db.models import F
 from django.urls import reverse
 from django.utils import timezone
 from extra_settings.models import Setting
-from knox.models import AuthToken
 from rest_framework.test import APIClient
 
 from cart import checkout_reminder
@@ -56,6 +55,7 @@ from tests.utils.checkout_reminders import (
 )
 from tests.utils.concurrency import in_thread, race
 from tests.utils.legal import checkout_acceptance
+from tests.utils.login import signed_in_token
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
 from user.factories.subscription import SubscriptionTopicFactory
@@ -648,7 +648,7 @@ class TestTheCheckoutIsRecorded:
         checkout at all."""
         checkout = _checkout()
         token = mint_cart_token(
-            checkout.cart, AuthToken.objects.create(user=checkout.user)[0]
+            checkout.cart, signed_in_token(checkout.user)[0]
         )
 
         answer = APIClient().post(

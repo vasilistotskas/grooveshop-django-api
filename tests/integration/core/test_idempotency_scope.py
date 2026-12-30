@@ -20,6 +20,7 @@ from rest_framework.test import APIClient
 
 from cart.factories import CartFactory
 from product.factories import ProductFactory
+from tests.utils.login import signed_in_token
 from user.factories.account import UserAccountFactory
 
 pytestmark = pytest.mark.django_db
@@ -65,7 +66,7 @@ def test_a_signed_in_add_retried_from_another_address_adds_once():
     user = UserAccountFactory(num_addresses=0)
     cart = CartFactory(user=user, num_cart_items=0)
     product = _product()
-    _token, raw = AuthToken.objects.create(user)
+    _token, raw = signed_in_token(user)
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {raw}")
 

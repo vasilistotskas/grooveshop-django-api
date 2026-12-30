@@ -13,6 +13,8 @@ Sync only: nothing here loads a session through its async methods.
 from __future__ import annotations
 
 from django import db
+from django.apps import apps
+from django.contrib.auth import SESSION_KEY
 from django.contrib.sessions.backends.cached_db import (
     SessionStore as CachedDBStore,
 )
@@ -67,6 +69,16 @@ class SessionStore(CachedDBStore):
             return False
         self._session_cache = self.decode(row.session_data)
         return True
+
+    def cycle_key(self):
+        """A signed-in session under a new key (Django gives one when the
+        secret key was replaced) keeps its API token."""
+        former = self.session_key
+        super().cycle_key()
+        if SESSION_KEY in self:
+            apps.get_model("user", "LoginToken").objects.filter(
+                session_key=former
+            ).update(session_key=self.session_key)
 
     def save(self, must_create=False):
         super().save(must_create)

@@ -22,7 +22,10 @@ from builder.models import BuilderDocument, BuilderVersion
 from builder.services import drafts, publishing
 from builder.storefront import clear_catalogue_cache
 from tenant import features
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from tenant.auth_backends import (
+    PLATFORM_IDENTITY_ATTR,
+    PLATFORM_STAFF_BACKEND_PATH,
+)
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.models import PlatformStaffToken, UserTenantMembership
 from tests.utils.builder import (
@@ -32,6 +35,7 @@ from tests.utils.builder import (
     reviewed_now,
     section,
 )
+from tests.utils.login import stored_session
 from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
@@ -95,9 +99,12 @@ def staff_of_a(mt_tenant):
         UserTenantMembership.objects.create(
             user=user, tenant=mt_tenant, role=TenantMembershipRole.ADMIN
         )
+        with schema_context(mt_tenant.schema_name):
+            session = stored_session(user, PLATFORM_STAFF_BACKEND_PATH)
         _instance, token = PlatformStaffToken.objects.create(
             user=user,
             expiry=timedelta(hours=1),
+            session_key=session.session_key,
             scope=StaffTokenScope.BUILDER,
         )
     return token

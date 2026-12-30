@@ -7,18 +7,15 @@ batch bounds both. The batch size is ``settings.RETENTION_PURGE_BATCH_SIZE``.
 
 from __future__ import annotations
 
-from itertools import batched
-
 from allauth.idp.oidc.models import Token
 from allauth.usersessions.models import UserSession
+from django.apps import apps
 from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.db import connection, transaction
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.utils import timezone
 from knox.models import get_token_model
-
-from core.api.tokens import session_login
 
 
 def delete_in_batches(stale: QuerySet) -> int:
@@ -67,39 +64,9 @@ def purge_orphaned_user_sessions() -> int:
     )
 
 
-def _has_customer_tokens() -> bool:
-    """Knox lives in the store schemas only: not in ``public``."""
-    table = get_token_model()._meta.db_table
-    return table in connection.introspection.table_names()
-
-
-def purge_tokens_of_expired_sessions() -> int:
-    """Delete the API token each expired session was given, in the active
-    schema: the login has ended, and the storefront signs the customer out by
-    the session.
-
-    Run it before ``clearsessions``, which deletes the rows that name them. A
-    session that names none leaves its token to its own expiry: which one it
-    was is not known, and another session of the customer may use it.
-    """
-    if not _has_customer_tokens():
-        return 0
-    batch_size = settings.RETENTION_PURGE_BATCH_SIZE
-    expired = Session.objects.filter(expire_date__lt=timezone.now())
-    given = (
-        login
-        for session in expired.iterator(chunk_size=batch_size)
-        if (login := session_login(session.get_decoded())) is not None
-    )
-    tokens = get_token_model().objects
-    return sum(
-        delete_in_batches(tokens.filter(digest__in=logins))
-        for logins in batched(given, batch_size)
-    )
-
-
 def purge_expired_auth_tokens() -> int:
-    """Delete knox and OAuth tokens past their expiry, in the active schema.
+    """Delete knox and OAuth tokens past their expiry, and knox tokens whose
+    login is gone, in the active schema.
 
     knox deletes a user's expired tokens only when that user authenticates
     again, and ships no sweep. allauth's IdP never deletes its own: an
@@ -107,10 +74,25 @@ def purge_expired_auth_tokens() -> int:
     a row of ``allauth_idp_oidc.Token`` (its ``oidc_cleartokens`` command
     is this rule in one statement). A token's own expiry is the rule, so
     there is no setting.
+
+    A knox token whose session is gone is refused already
+    (``core.api.tokens``). The session's row decides, so this runs after
+    ``clearsessions`` and reads no clock of its own. Knox lives in the store
+    schemas only: a schema without its table (public) has none to purge.
     """
     deleted = delete_in_batches(Token.objects.all().expired())
-    if _has_customer_tokens():
+    token_model = get_token_model()
+    if token_model._meta.db_table in connection.introspection.table_names():
+        login_tokens = apps.get_model("user", "LoginToken").objects
+        delete_in_batches(
+            login_tokens.exclude(
+                session_key__in=Session.objects.values("session_key")
+            )
+        )
         deleted += delete_in_batches(
-            get_token_model().objects.filter(expiry__lt=timezone.now())
+            token_model.objects.filter(
+                Q(expiry__lt=timezone.now())
+                | ~Q(digest__in=login_tokens.values("digest"))
+            )
         )
     return deleted

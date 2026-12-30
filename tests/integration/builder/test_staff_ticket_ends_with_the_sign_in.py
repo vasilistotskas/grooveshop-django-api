@@ -15,19 +15,24 @@ import pytest
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.auth.tokens import default_token_generator
+from django.contrib.sessions.models import Session
 from django.core.cache import cache
 from django.db import transaction
 from django.test import Client
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.encoding import force_bytes
 from django.utils.http import urlsafe_base64_encode
 from rest_framework import status
 
 from admin import staff_mfa
 from builder import staff_session
+from core import tickets
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
+from tenant.enum import StaffTokenScope
 from tenant.models import PlatformStaffToken
 from tests.utils.concurrency import in_thread
+from tests.utils.login import stored_session
 from tests.utils.staff import (
     bind_store_tenant,
     builder_ticket,
@@ -202,20 +207,16 @@ def test_a_ticket_spent_while_the_app_changes_leaves_no_token(
 
 def _ticket_from_the_admin(client: Client) -> str:
     """As "Edit storefront" hands it over."""
-    session = SimpleNamespace(session_key=client.session.session_key)
     user = stamp_platform_identity(
         get_user_model().objects.get(pk=client.session[SESSION_KEY])
     )
     return staff_session.mint_ticket(
-        SimpleNamespace(user=user, session=session)
+        SimpleNamespace(user=user, session=client.session)
     )
 
 
-def _sign_out(client: Client) -> None:
-    assert client.post(reverse("admin:logout")).status_code in {
-        status.HTTP_200_OK,
-        status.HTTP_302_FOUND,
-    }
+def _editor(client: Client) -> str:
+    return staff_session.open_session(_ticket_from_the_admin(client)).token
 
 
 def _editor_status(token: str) -> int:
@@ -229,6 +230,24 @@ def _editor_status(token: str) -> int:
     )
 
 
+def _sign_out(client: Client) -> None:
+    client.post(reverse("admin:logout"))
+
+
+def _sign_in_as_another(client: Client) -> None:
+    """In the same browser, without a sign-out."""
+    client.force_login(
+        UserAccountFactory(num_addresses=0, is_staff=True),
+        backend=PLATFORM_STAFF_BACKEND_PATH,
+    )
+
+
+def _let_it_expire(client: Client) -> None:
+    Session.objects.filter(session_key=client.session.session_key).update(
+        expire_date=timezone.now()
+    )
+
+
 @pytest.fixture
 def store():
     tenant = store_tenant("ticket_sign_out")
@@ -237,70 +256,44 @@ def store():
     unbind_store_tenant(previous)
 
 
-def test_a_sign_out_ends_the_editors_opened_from_that_sign_in(person, store):
+@pytest.mark.parametrize(
+    "end", [_sign_out, _sign_in_as_another, _let_it_expire]
+)
+def test_an_editor_works_only_while_its_admin_sign_in_exists(
+    person, store, end
+):
     here, elsewhere = _signed_in(person), _signed_in(person)
-    first, second = (
-        staff_session.open_session(_ticket_from_the_admin(here)).token
-        for _ in range(2)
-    )
-    other = staff_session.open_session(_ticket_from_the_admin(elsewhere)).token
+    first, second, other = _editor(here), _editor(here), _editor(elsewhere)
+    unspent = _ticket_from_the_admin(here)
     _, api_token = PlatformStaffToken.objects.create(person)
     assert _editor_status(first) == status.HTTP_200_OK
 
-    _sign_out(here)
+    end(here)
 
     assert _editor_status(first) == status.HTTP_401_UNAUTHORIZED
     assert _editor_status(second) == status.HTTP_401_UNAUTHORIZED
+    with pytest.raises(staff_session.InvalidTicket):
+        staff_session.open_session(unspent)
     assert _editor_status(other) == status.HTTP_200_OK
     assert _editor_status(api_token) == status.HTTP_200_OK
 
 
-def test_a_ticket_of_an_admin_session_that_was_signed_out_opens_nothing(
-    person, store
-):
-    client = _signed_in(person)
-    ticket = _ticket_from_the_admin(client)
+def test_an_editor_of_no_admin_session_is_refused(person, store):
+    """As one opened through a pod of the release before."""
+    _, token = PlatformStaffToken.objects.create(
+        person, scope=StaffTokenScope.BUILDER
+    )
 
-    _sign_out(client)
+    assert _editor_status(token) == status.HTTP_401_UNAUTHORIZED
+
+
+def test_a_customers_session_opens_no_editor(person, store):
+    """Its id can equal a staff member's: the backend tells them apart."""
+    ticket = tickets.mint(
+        tickets.BUILDER_EDITOR,
+        tickets.StaffSignIn(person.pk, stored_session(person).session_key),
+        60,
+    )
 
     with pytest.raises(staff_session.InvalidTicket):
         staff_session.open_session(ticket)
-    assert not PlatformStaffToken.objects.exists()
-
-
-@pytest.mark.django_db(transaction=True)
-def test_a_sign_out_while_a_ticket_is_spent_leaves_no_token(
-    person, monkeypatch
-):
-    """It waits for the editor's token to be written, and ends it."""
-    client = _signed_in(person)
-    ticket = _ticket_from_the_admin(client)
-    session_key = client.session.session_key
-    failures: list[BaseException] = []
-    opened: list[str] = []
-    held, go_on = threading.Event(), threading.Event()
-    describe = staff_session.describe
-
-    def describe_slowly(user):
-        held.set()
-        assert go_on.wait(30)
-        return describe(user)
-
-    monkeypatch.setattr(staff_session, "describe", describe_slowly)
-    spending = in_thread(
-        lambda: opened.append(staff_session.open_session(ticket).token),
-        failures,
-    )
-    assert held.wait(20), failures
-    leaving = in_thread(
-        lambda: staff_session.end_sessions_opened_from(session_key), failures
-    )
-    waited = leaving.blocked_within(20)
-    go_on.set()
-    spending.finish(30)
-    leaving.finish(30)
-
-    assert failures == []
-    assert waited is True
-    assert len(opened) == 1
-    assert not PlatformStaffToken.objects.exists()

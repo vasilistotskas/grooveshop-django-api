@@ -1,6 +1,5 @@
 import json
 import logging
-import time
 
 from channels.generic.websocket import AsyncWebsocketConsumer
 from django.contrib.auth import get_user_model
@@ -9,6 +8,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.serializers.json import DjangoJSONEncoder
 from uvicorn.protocols.utils import ClientDisconnected
 
+from core.middleware import channels
 from notification.groups import user_group
 
 logger = logging.getLogger(__name__)
@@ -26,11 +26,7 @@ HEARTBEAT_PONG = "pong"
 
 class NotificationConsumer(AsyncWebsocketConsumer):
     user: AbstractBaseUser | AnonymousUser | None = None
-    # When this socket's ticket was accepted: the middleware refuses a
-    # ticket whose login has ended, so a socket accepted after a revocation
-    # belongs to a login that revocation did not end.
-    authenticated_at: float | None = None
-    # The login the socket belongs to (the digest of its API token).
+    # The login the socket belongs to (the key of its session).
     login: str | None = None
     group_name: str | None = None
 
@@ -65,7 +61,6 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                     f"Authenticated user: {self.user.username} "
                     f"(ID: {self.user.id})"
                 )
-                self.authenticated_at = time.time()
                 group_name = user_group(schema_name, self.user.id)
 
                 logger.debug(f"Adding user to group: {group_name}")
@@ -79,6 +74,9 @@ class NotificationConsumer(AsyncWebsocketConsumer):
                 logger.debug("Accepting connection")
                 await self.accept()
                 logger.debug("Connection accepted")
+                # The login may have ended since the ticket was spent, before
+                # this socket was in the group that is told.
+                await self._close_if_login_ended()
         except ClientDisconnected:
             # The client closed the socket before the handshake finished.
             # Leave any group already joined and let uvicorn handle the
@@ -125,50 +123,32 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
     async def force_logout(self, event):
         """
-        Handler for group messages of type ``force.logout``.
-
-        Broadcast by ``src/user/signals.py`` after Knox tokens are revoked
-        (password change, email change).  Closes the WebSocket with code
-        4003 so connected clients know they must re-authenticate.
-
-        One login may go on: the session that confirmed a new email address
-        (``user.services.logins``). Its sockets stay open, and belong to the
-        token that replaced theirs from now on, so the next change spares
-        them too, as does a second delivery of the same push.
+        Handler for group messages of type ``force.logout``
+        (``user.tasks.push_force_logout``): a login of the user ended, so
+        each of their sockets looks whether it was its own.
         """
-        user_pk = getattr(self.user, "pk", "unknown")
-        spared = (event.get("kept_login"), event.get("renewed_login"))
-        if self.login is not None and self.login in spared:
-            self.login = event["renewed_login"]
-            logger.info(f"Force-logout for user {user_pk} spares this login")
-            return
-        # The push follows the change on Celery and can arrive after the
-        # user signed in again: that newer socket is not the one revoked.
-        if (
-            self.authenticated_at is not None
-            and self.authenticated_at > event["revoked_at"]
-        ):
-            logger.info(
-                f"Force-logout for user {user_pk} predates this socket; kept"
-            )
-            return
-        logger.info(f"Force-logout WebSocket for user {user_pk}")
-        await self.close(code=4003)
+        await self._close_if_login_ended()
 
-    async def login_ended(self, event):
-        """Handler for group messages of type ``login.ended``: some of the
-        user's logins ended (``user.tasks.push_login_ended``). Only their
-        sockets close, with the code of a forced logout."""
-        if self.login in event["logins"]:
-            logger.info(
-                f"Login ended for user {getattr(self.user, 'pk', 'unknown')}"
-            )
-            await self.close(code=4003)
+    async def _close_if_login_ended(self) -> bool:
+        """Close the socket with code 4003 when its login no longer exists,
+        so the client knows it must sign in again, and say whether it did."""
+        if self.login is not None and await channels.login_goes_on(
+            self.login, self.scope.get("tenant")
+        ):
+            return False
+        logger.info(
+            f"Login ended for user {getattr(self.user, 'pk', 'unknown')}"
+        )
+        await self.close(code=4003)
+        return True
 
     async def receive(self, text_data=None, bytes_data=None):
         # Server-push only: the heartbeat is the one client message that is
         # answered, so the socket stays open; anything else is discarded.
+        # It is also when the socket looks whether its login goes on: many
+        # endings (an expired session, a deactivated customer) tell nobody.
         if text_data == HEARTBEAT_PING:
-            await self.send(text_data=HEARTBEAT_PONG)
+            if not await self._close_if_login_ended():
+                await self.send(text_data=HEARTBEAT_PONG)
             return
         logger.debug("Client message received and discarded (server-push only)")

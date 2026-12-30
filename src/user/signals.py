@@ -10,6 +10,7 @@ from allauth.account.signals import (
     email_confirmed,
     password_changed,
     password_reset,
+    password_set,
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
@@ -24,7 +25,6 @@ from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from knox.models import get_token_model
 
-from tenant import auth_backends
 from tenant.celery import dispatch_on_commit
 from user import tasks
 from user.models.photo_removal import PhotoRemoval
@@ -94,14 +94,11 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
     )
 
 
-@receiver(user_logged_out, dispatch_uid="user.end_api_access_on_logout")
-def end_api_access_on_logout(sender, request, user, **kwargs):
-    """A signed-out session takes its API token and sockets with it. Django
-    sends the signal while the session is still there. A staff member's id is
-    of the public schema, so here it could be a customer's."""
-    if user is None or auth_backends.is_platform_staff_session(request):
-        return
-    logins.end_api_access(user.pk, [request.session.session_key])
+@receiver(user_logged_out, dispatch_uid="user.clear_up_on_logout")
+def clear_up_on_logout(sender, request, **kwargs):
+    """Django sends the signal while the session is still there. Its user may
+    be none: a deactivated customer signs out too."""
+    logins.clear_up([request.session.session_key])
 
 
 @receiver(user_logged_out, dispatch_uid="user.log_auth_logout")
@@ -134,11 +131,13 @@ def _broadcast_force_logout(user) -> None:
 
 
 @receiver(
-    password_changed, dispatch_uid="user.revoke_knox_tokens_on_password_change"
+    [password_changed, password_set],
+    dispatch_uid="user.revoke_knox_tokens_on_password_change",
 )
 def revoke_knox_tokens_on_password_change(request, user, **kwargs):
     """
-    Revoke all Knox access tokens when the user changes their password.
+    Revoke all Knox access tokens when the user changes their password, or
+    sets a first one.
     ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth sessions;
     this ensures Knox tokens (used for REST API + WebSocket) are also
     invalidated so any active API clients lose access immediately.

@@ -4,42 +4,37 @@ A login is an allauth session (the storefront's ``X-Session-Token``) with the
 API token it was given (Knox, ``Authorization: Bearer``) and the sockets opened
 with that token. An AI agent the customer connected holds tokens of its own.
 
-A session that ends takes its API token and its sockets with it
-(``end_api_access``), whichever way it ends: ended from another or with all of
-them (``user.adapter.UserSessionsAdapter``), or signed out
-(``user_logged_out``, ``user.signals``). The AI agents stay: the customer
-connected them to the account, not to a browser.
+The session is the login: the token works only while its session signs the
+customer in, which is looked up on every request, and an open socket looks at
+each heartbeat (``core.api.tokens``). So nothing here has to run for a token to
+be refused; it clears up and tells the sockets sooner (``clear_up``).
 
 A new email address ends every login but the one that changed it
 (``email_changed``): whoever held the account under the old address must sign in
 again, and the customer who just typed the code from the new mailbox goes on.
 That session gets a new API token in place of its old one, on the answer to the
-same request (``meta.access_token``, as on a sign-in), and its open sockets are
-told so instead of being closed. A password change or reset ends every login,
-its own included (``ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE``, ``user.signals``).
+same request (``meta.access_token``, as on a sign-in), and its open sockets stay
+open. A password set, changed or reset ends every login, its own included
+(``ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE``, ``user.signals``).
 """
 
 from __future__ import annotations
 
-import time
 from collections.abc import Collection
 
 from allauth.core.internal.sessionkit import get_session_user
 from allauth.headless import app_settings as headless_settings
 from allauth.headless.constants import Client
 from allauth.idp.oidc.models import Token as AgentToken
+from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
-from django.contrib.sessions.models import Session
-from django.db import transaction
-from django.db.models import Q
 from django.http import HttpRequest
-from django.utils import timezone
 from knox.models import get_token_model
 
-from core.api.tokens import session_login
 from tenant import celery as tenant_celery
 from user import tasks
 from user.models.account import UserAccount
+from user.models.login_token import LoginToken
 
 #: Set on the request by ``keep_only_this_login``: the API token its session
 #: was just given, for the answer (``renewed_token``).
@@ -53,6 +48,29 @@ def end_agent_access(user: UserAccount) -> int:
     return AgentToken.objects.filter(user=user).delete()[0]
 
 
+def clear_up(session_keys: Collection[str | None]) -> None:
+    """Delete the API tokens given to the sessions under *session_keys*, which
+    are ending, and have the customer's sockets look whether they go on.
+
+    The tokens before the sessions, in the caller's transaction: every ending
+    takes the two in this order, so of two at once one waits.
+    """
+    # Staff sessions end through here too, and ``public`` has no customer
+    # tokens: only a token's digest leads to their table.
+    digests = list(
+        LoginToken.objects.filter(session_key__in=session_keys).values_list(
+            "digest", flat=True
+        )
+    )
+    if not digests:
+        return
+    tokens = get_token_model().objects.filter(digest__in=digests)
+    user_ids = set(tokens.values_list("user_id", flat=True))
+    tokens.delete()
+    for user_id in user_ids:
+        tenant_celery.dispatch_on_commit(tasks.push_force_logout, [user_id, 0])
+
+
 def end_other_logins(
     request: HttpRequest | None, user: UserAccount
 ) -> dict[str, int]:
@@ -62,63 +80,12 @@ def end_other_logins(
     if request is not None:
         sessions = sessions.exclude(session_key=request.session.session_key)
     sessions = list(sessions)
-    # Not through the sessions adapter, which looks up what each one was
-    # given: every token goes here, and the callers close the sockets.
-    for session in sessions:
-        session.end()
+    get_sessions_adapter().end_sessions(sessions)
     return {
         "sessions": len(sessions),
         "api_tokens": get_token_model().objects.filter(user=user).delete()[0],
         "agent_tokens": end_agent_access(user),
     }
-
-
-@transaction.atomic
-def end_api_access(user_id: int, session_keys: Collection[str]) -> None:
-    """End the API tokens that the sessions under *session_keys*, all of one
-    customer, were given, and close the sockets of those logins alone. Call it
-    before the sessions go: one that is gone took its own with it.
-
-    A session names its token (``session_login``). For one that names none,
-    the tokens go that no other live session of the customer names.
-
-    Three reads and a delete, however many sessions there are. The first locks
-    allauth's rows of these sessions, which each request of a session updates
-    before anything else: a session signing out by itself goes first, and is
-    gone for the reads after it. The tokens are read before the sessions, so a
-    token that a sign-in commits in between, with its session, is not among
-    them.
-    """
-    known = UserSession.objects.filter(user_id=user_id)
-    list(
-        known.filter(session_key__in=session_keys)
-        .select_for_update()
-        .order_by("pk")
-        .values_list("pk")
-    )
-    tokens = get_token_model().objects.filter(user_id=user_id)
-    digests = set(tokens.values_list("digest", flat=True))
-    rows = Session.objects.filter(
-        Q(session_key__in=session_keys)
-        | Q(
-            session_key__in=known.values("session_key"),
-            expire_date__gt=timezone.now(),
-        )
-    )
-    ending: set[str | None] = set()
-    others: set[str | None] = set()
-    for row in rows:
-        side = ending if row.session_key in session_keys else others
-        side.add(session_login(row.get_decoded()))
-    ended = {login for login in ending if login is not None}
-    if None in ending:
-        ended |= digests - others
-    tokens.filter(digest__in=ended).delete()
-    if ended:
-        # The named ones too whose token had run out: a socket outlives it.
-        tenant_celery.dispatch_on_commit(
-            tasks.push_login_ended, [user_id, sorted(ended)]
-        )
 
 
 def _is_signed_in_app_session(
@@ -143,23 +110,13 @@ def keep_only_this_login(
     request: HttpRequest | None, user: UserAccount
 ) -> dict[str, int]:
     """End every login of *user* but *request*'s own, which gets a new API
-    token, and close the sockets of the others. A request of no signed-in
-    storefront session of *user* gets no token. Returns what was ended, for
-    the log."""
-    kept = renewed = None
-    own = request if _is_signed_in_app_session(request, user) else None
-    if own is not None:
-        kept = session_login(own.session)
+    token. A request of no signed-in storefront session of *user* gets no
+    token. Returns what was ended, for the log."""
+    own = _is_signed_in_app_session(request, user)
     ended = end_other_logins(request, user)
-    if own is not None:
-        token = headless_settings.TOKEN_STRATEGY.create_access_token(own)
-        setattr(own, _RENEWED_TOKEN, token)
-        renewed = session_login(own.session)
-    # With no login to spare, the push of any other change.
-    spared = [] if kept is None else [kept, renewed]
-    tenant_celery.dispatch_on_commit(
-        tasks.push_force_logout, [user.pk, time.time(), *spared]
-    )
+    if own:
+        token = headless_settings.TOKEN_STRATEGY.create_access_token(request)
+        setattr(request, _RENEWED_TOKEN, token)
     return ended
 
 

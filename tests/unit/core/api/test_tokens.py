@@ -1,13 +1,14 @@
 from datetime import timedelta
-from unittest.mock import MagicMock, patch
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import pytest
 from allauth.headless.tokens.strategies.sessions import (
     SessionTokenStrategy as BaseSessionTokenStrategy,
 )
 from django.contrib.auth import get_user_model
-from django.test import RequestFactory
 from django.utils import timezone
+from knox.crypto import hash_token
 from knox.models import get_token_model
 from rest_framework.exceptions import AuthenticationFailed
 
@@ -16,9 +17,10 @@ from core.api.tokens import (
     AuthToken,
     BoundedTokenAuthentication,
     SessionTokenStrategy,
-    knox_settings,
-    session_login,
 )
+from tests.utils.login import signed_in_token, stored_session
+from user.factories.account import UserAccountFactory
+from user.models.login_token import LoginToken
 
 User = get_user_model()
 
@@ -26,100 +28,55 @@ User = get_user_model()
 pytestmark = pytest.mark.assert_english
 
 
+@pytest.mark.django_db
 class TestSessionTokenStrategy:
-    @pytest.fixture(autouse=True)
-    def _disable_knox_token_limit(self, monkeypatch):
-        """Bypass the TOKEN_LIMIT_PER_USER pruning path so unit tests stay
-        DB-free.  The limit branch in ``create_access_token`` issues
-        ``AuthToken.objects.filter(...).count()`` which would otherwise
-        require a DB-backed test (the project sets the limit to 10 in
-        ``settings.REST_KNOX``).  The pruning logic itself has no specific
-        coverage here — these tests focus on the create-and-return path.
-        """
-        monkeypatch.setattr(knox_settings, "TOKEN_LIMIT_PER_USER", None)
-
-    def setup_method(self):
-        self.strategy = SessionTokenStrategy()
-        self.factory = RequestFactory()
-
-    def _request(self, user):
-        request = self.factory.get("/")
-        request.user = user
-        request.session = {}
-        return request
-
     def test_strategy_inherits_from_base_session_token_strategy(self):
-        assert isinstance(self.strategy, BaseSessionTokenStrategy)
+        assert isinstance(SessionTokenStrategy(), BaseSessionTokenStrategy)
 
-    @patch("core.api.tokens.AuthToken.objects.create")
-    def test_create_access_token_success(self, mock_create):
-        user = User(id=1, email="test@example.com")
-        request = self._request(user)
+    def test_a_token_is_linked_to_the_session_it_was_given_to(self):
+        user = UserAccountFactory()
+        session = stored_session(user)
 
-        mock_token_instance = MagicMock(digest="its-digest")
-        mock_token_value = "test_token_value_123"
-        mock_create.return_value = (mock_token_instance, mock_token_value)
+        token = SessionTokenStrategy().create_access_token(
+            SimpleNamespace(user=user, session=session)
+        )
 
-        token = self.strategy.create_access_token(request)
+        assert list(LoginToken.objects.values_list()) == [
+            (session.session_key, hash_token(token))
+        ]
 
-        assert token == mock_token_value
-        assert session_login(request) == "its-digest"
-        mock_create.assert_called_once_with(user)
+    def test_another_token_for_the_session_replaces_the_one_before(self):
+        user = UserAccountFactory()
+        request = SimpleNamespace(user=user, session=stored_session(user))
+        before, after = (
+            SessionTokenStrategy().create_access_token(request)
+            for _ in range(2)
+        )
 
-    @patch("core.api.tokens.AuthToken.objects.create")
-    def test_create_access_token_with_different_users(self, mock_create):
-        user1 = User(id=1, email="user1@example.com")
-        request1 = self._request(user1)
+        with pytest.raises(AuthenticationFailed):
+            BoundedTokenAuthentication().authenticate_credentials(
+                before.encode()
+            )
+        found, _ = BoundedTokenAuthentication().authenticate_credentials(
+            after.encode()
+        )
+        assert found == user
 
-        mock_create.return_value = (MagicMock(), "token1")
-        token1 = self.strategy.create_access_token(request1)
-        assert token1 == "token1"
+    def test_a_token_without_its_link_is_not_kept(self):
+        user = UserAccountFactory()
+        request = SimpleNamespace(user=user, session=stored_session(user))
 
-        user2 = User(id=2, email="user2@example.com")
-        request2 = self._request(user2)
+        with (
+            patch.object(
+                SessionTokenStrategy,
+                "create_session_token",
+                side_effect=RuntimeError,
+            ),
+            pytest.raises(RuntimeError),
+        ):
+            SessionTokenStrategy().create_access_token(request)
 
-        mock_create.return_value = (MagicMock(), "token2")
-        token2 = self.strategy.create_access_token(request2)
-        assert token2 == "token2"
-
-        assert mock_create.call_count == 2
-
-    @patch("core.api.tokens.AuthToken.objects.create")
-    def test_create_access_token_exception_handling(self, mock_create):
-        user = User(id=1, email="testuser@example.com")
-        request = self._request(user)
-
-        mock_create.side_effect = Exception("Token creation failed")
-
-        with pytest.raises(Exception, match="Token creation failed"):
-            self.strategy.create_access_token(request)
-
-    def test_auth_token_model_import(self):
-        expected_model = get_token_model()
-        assert AuthToken == expected_model
-
-    def test_strategy_has_required_methods(self):
-        assert hasattr(self.strategy, "create_access_token")
-        assert callable(self.strategy.create_access_token)
-
-    @patch("core.api.tokens.AuthToken.objects.create")
-    def test_create_access_token_return_type(self, mock_create):
-        user = User(id=1, email="testuser@example.com")
-        request = self._request(user)
-
-        mock_instance = MagicMock()
-        mock_token = "expected_token_string"
-        mock_create.return_value = (mock_instance, mock_token)
-
-        result = self.strategy.create_access_token(request)
-
-        assert result == mock_token
-        assert isinstance(result, str)
-
-    def test_strategy_class_instantiation(self):
-        strategy = SessionTokenStrategy()
-        assert strategy is not None
-        assert hasattr(strategy, "create_access_token")
+        assert not AuthToken.objects.exists()
 
 
 class TestAuthTokenModel:
@@ -154,7 +111,7 @@ class TestBoundedTokenAuthentication:
             email="freshuser@example.com",
             password="testpass",
         )
-        _, raw_token = AuthToken.objects.create(user)
+        _, raw_token = signed_in_token(user)
 
         auth = BoundedTokenAuthentication()
         # encode as bytes to match how authenticate_credentials receives it
@@ -171,7 +128,7 @@ class TestBoundedTokenAuthentication:
             email="oldtokenuser@example.com",
             password="testpass",
         )
-        _, raw_token = AuthToken.objects.create(user)
+        _, raw_token = signed_in_token(user)
 
         # Back-date the token's created timestamp to exceed the max age.
         old_created = timezone.now() - KNOX_ABSOLUTE_MAX_AGE - timedelta(days=1)
@@ -194,7 +151,7 @@ class TestBoundedTokenAuthentication:
             email="boundaryuser@example.com",
             password="testpass",
         )
-        _, raw_token = AuthToken.objects.create(user)
+        _, raw_token = signed_in_token(user)
 
         # created = now - max_age → age == max_age → over the limit
         exactly_at_limit = timezone.now() - KNOX_ABSOLUTE_MAX_AGE

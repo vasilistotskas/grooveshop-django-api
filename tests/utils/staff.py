@@ -15,7 +15,6 @@ from typing import Any
 
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
-from django.contrib.auth import SESSION_KEY
 from django.db import connection
 from django_tenants.utils import get_public_schema_name, schema_context
 from rest_framework.request import Request
@@ -23,10 +22,13 @@ from rest_framework.views import APIView
 
 from builder import staff_session
 from core.api.permissions import IsStoreStaff
-from core.session_store import SessionStore
-from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
+from tenant.auth_backends import (
+    PLATFORM_IDENTITY_ATTR,
+    PLATFORM_STAFF_BACKEND_PATH,
+)
 from tenant.enum import TenantMembershipRole
 from tenant.models import Tenant, UserTenantMembership
+from tests.utils.login import stored_session
 from user.factories.account import UserAccountFactory
 
 
@@ -75,9 +77,7 @@ def unbind_store_tenant(previous) -> None:
 def admin_request(user) -> Any:
     """What the page builder's ticket reads of an admin request: *user*,
     signed in to a session that is stored."""
-    session = SessionStore()
-    session[SESSION_KEY] = str(user.pk)
-    session.save()
+    session = stored_session(user, PLATFORM_STAFF_BACKEND_PATH)
     return SimpleNamespace(user=user, session=session)
 
 

@@ -234,7 +234,9 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
             "--natural-primary",
             "--exclude=contenttypes",
             "--exclude=auth.permission",
+            # The keys of the customers' open sessions.
             "--exclude=sessions",
+            "--exclude=user.logintoken",
             indent=2,
             stdout=handle,
         )

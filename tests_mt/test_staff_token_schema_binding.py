@@ -21,8 +21,10 @@ from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import StaffTokenScope
 from tenant.models import PlatformStaffToken
+from tests.utils.login import stored_session
 from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
@@ -39,14 +41,17 @@ def operator():
         )
 
 
-def _staff_token(user, *, scope: str, expiry: timedelta | None = None):
+def _editor_token(store, user):
+    """An editor's token, of an admin session in *store*."""
+    with schema_context(store.schema_name):
+        session = stored_session(user, PLATFORM_STAFF_BACKEND_PATH)
     with schema_context(get_public_schema_name()):
-        instance, token = PlatformStaffToken.objects.create(
-            user=user, expiry=expiry
+        return PlatformStaffToken.objects.create(
+            user=user,
+            expiry=timedelta(hours=1),
+            scope=StaffTokenScope.BUILDER,
+            session_key=session.session_key,
         )
-        instance.scope = scope
-        instance.save(update_fields=["scope"])
-    return instance, token
 
 
 def test_the_layout_this_lane_runs_on_has_no_knox_table_in_public():
@@ -59,9 +64,7 @@ def test_the_layout_this_lane_runs_on_has_no_knox_table_in_public():
 
 
 def test_a_builder_token_reads_the_store_documents(mt_tenant, operator):
-    _instance, token = _staff_token(
-        operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
-    )
+    _instance, token = _editor_token(mt_tenant, operator)
 
     response = TenantClient(mt_tenant).get(
         reverse("builder:document-list"),
@@ -74,16 +77,12 @@ def test_a_builder_token_reads_the_store_documents(mt_tenant, operator):
 def test_authenticating_purges_the_staff_members_expired_tokens(
     mt_tenant, operator
 ):
-    expired, _old = _staff_token(
-        operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
-    )
+    expired, _old = _editor_token(mt_tenant, operator)
     with schema_context(get_public_schema_name()):
         PlatformStaffToken.objects.filter(pk=expired.pk).update(
             expiry=timezone.now() - timedelta(minutes=1)
         )
-    live, token = _staff_token(
-        operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
-    )
+    live, token = _editor_token(mt_tenant, operator)
 
     response = TenantClient(mt_tenant).get(
         reverse("builder:document-list"),
@@ -101,9 +100,7 @@ def test_authenticating_purges_the_staff_members_expired_tokens(
 
 
 def test_an_expired_token_is_refused_and_deleted(mt_tenant, operator):
-    instance, token = _staff_token(
-        operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
-    )
+    instance, token = _editor_token(mt_tenant, operator)
     with schema_context(get_public_schema_name()):
         PlatformStaffToken.objects.filter(pk=instance.pk).update(
             expiry=timezone.now() - timedelta(minutes=1)
@@ -120,9 +117,7 @@ def test_an_expired_token_is_refused_and_deleted(mt_tenant, operator):
 
 
 def test_signing_out_of_the_editor_ends_the_token(mt_tenant, operator):
-    instance, token = _staff_token(
-        operator, scope=StaffTokenScope.BUILDER, expiry=timedelta(hours=1)
-    )
+    instance, token = _editor_token(mt_tenant, operator)
     client = TenantClient(mt_tenant)
 
     response = client.delete(

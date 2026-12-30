@@ -187,7 +187,6 @@ NOT_PERSONAL: dict[str, str] = {
     **_exempt(
         "platform staff identity or the platform's own record: staging "
         "keeps operator logins, and these rows are operator-made",
-        "tenant.PlatformStaffToken",
         "tenant.TenantArchive",
         "tenant.TenantDomain",
     ),
@@ -254,6 +253,12 @@ NOT_PERSONAL_FIELDS: dict[str, str] = {
 #: "customer reference" sounds like nothing personal and carries the bearer
 #: UUID of the order.
 KEPT_COLUMNS: dict[str, str] = {
+    **_exempt(
+        "an operator's own API token, which staging keeps with their login: "
+        "its digest and the prefix it is looked up by, never the token",
+        "tenant.PlatformStaffToken.digest",
+        "tenant.PlatformStaffToken.token_key",
+    ),
     **_exempt(
         "a random id that opens nothing to whoever holds it: what reads a row "
         "by one also asks for a sign-in, a signed token or a bearer UUID",

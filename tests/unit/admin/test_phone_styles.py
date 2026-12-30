@@ -23,9 +23,9 @@ def css() -> str:
 
 def _rule(css: str, selector: str) -> dict[str, str]:
     """The declarations under *selector*, the last one of a selector list."""
-    (body,) = re.findall(
-        rf"(?:^|[}}{{,])\s*{re.escape(selector)}\s*\{{([^}}]*)\}}", css
-    )
+    # Joined, not an f-string: xgettext misreads the braces in one.
+    pattern = r"(?:^|[}{,])\s*" + re.escape(selector) + r"\s*\{([^}]*)\}"
+    (body,) = re.findall(pattern, css)
     return dict(
         re.split(r":\s+", line.strip(), maxsplit=1)
         for line in body.split(";")

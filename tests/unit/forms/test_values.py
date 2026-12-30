@@ -116,7 +116,8 @@ def test_what_is_kept(field_type, settings, sent, kept):
         ("input", {}, False, "invalid"),
         ("input", {}, ["a"], "invalid"),
         ("input", {}, "a\x00b", "invalid"),
-        ("input", {}, "a\ud800b", "invalid"),
+        # ``chr``: xgettext warns at a lone surrogate written as an escape.
+        ("input", {}, f"a{chr(0xD800)}b", "invalid"),
         ("input", {"maxlength": 3}, "abcd", "max_length"),
         ("input", {"maxlength": 3}, "😀😀", "max_length"),
         ("input", {"maxlength": 5000}, "a" * 501, "max_length"),

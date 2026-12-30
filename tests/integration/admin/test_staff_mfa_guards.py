@@ -19,7 +19,9 @@ from django.urls import reverse
 from django.utils import timezone
 
 from admin import staff_mfa
+from admin.forms import PlatformAdminAuthenticationForm
 from admin.staff_mfa import Step
+from admin.staff_mfa_page import StaffMfaChangeForm
 from core.session_store import SessionStore
 from tenant.enum import TenantMembershipRole
 from tenant.models import UserTenantMembership
@@ -153,6 +155,55 @@ class TestWhereTheRecoveryCodesAre:
         stored = self._stored(client)
         assert staff_mfa.PENDING_SESSION_KEY in stored
         assert [code for code in codes if code in stored] == []
+
+    @pytest.mark.parametrize("page", ["the sign-in", "the person's own"])
+    def test_codes_made_while_the_page_is_drawn_are_not_shown(
+        self, person, page
+    ):
+        """The form has judged what was proven; its codes are read later."""
+        request = RequestFactory().get("/")
+        request.session = SessionStore()
+        if page == "the sign-in":
+            pending = staff_mfa.begin_pending(request, person.user)
+        else:
+            pending = staff_mfa.begin_change(
+                request, person.user, Step.NEW_CODES
+            )
+        staff_mfa.show_recovery_codes(request, pending, person.user)
+        form = (
+            PlatformAdminAuthenticationForm(request)
+            if page == "the sign-in"
+            else StaffMfaChangeForm(request, user=person.user)
+        )
+        assert form.step is Step.RECOVERY
+        assert list(form.recovery_codes) == person.codes
+
+        staff_mfa._renew_recovery_codes(person.user)
+
+        assert len(person.unused_codes()) == 10
+        assert form.recovery_codes == ()
+
+
+def test_a_state_of_another_shape_has_another_name(person):
+    """Pods of two releases serve one session while a release rolls out. When
+    this fails, give both keys the next number and write the new keys here."""
+    request = RequestFactory().get("/")
+    request.session = SessionStore()
+
+    staff_mfa.begin_pending(request, person.user)
+    staff_mfa.begin_change(request, person.user, Step.ENROL)
+
+    assert {
+        name: sorted(state)
+        for name, state in request.session.items()
+        if isinstance(state, dict)
+    } == {
+        name: ["auth_hash", "authenticators", "issued_at", "step", "user_id"]
+        for name in (
+            "staff_mfa.pending_sign_in.2",
+            "staff_mfa.pending_change.2",
+        )
+    }
 
 
 @pytest.mark.django_db(transaction=True)

@@ -6,7 +6,7 @@
 
 {% blocktrans with store=store_name %}New recovery codes were made for your staff account on {{ when }}, in the {{ store }} admin. The ones you had no longer work.{% endblocktrans %}{% elif change == "removed" %}{% trans "The authenticator app of your account was removed" %}
 
-{% blocktrans %}The platform team removed the authenticator app of your staff account on {{ when }}, and the account was signed out everywhere. Your next sign-in sets up a new app.{% endblocktrans %}{% endif %}{% if change == "replaced" or change == "removed" %}
+{% blocktrans %}The platform team removed the authenticator app of your staff account on {{ when }}, and the account was signed out everywhere. Your next sign-in sets up a new app.{% endblocktrans %}{% endif %}{% if change != "new_codes" %}
 
 {% trans "AI apps you had connected to a store were disconnected too. Connect again the ones you use." %}{% endif %}
 

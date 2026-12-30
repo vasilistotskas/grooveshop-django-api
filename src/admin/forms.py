@@ -6,7 +6,6 @@ from typing import Any
 
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
-from django.db import transaction
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext import StrOrPromise
 from django_tenants.utils import get_public_schema_name, schema_context
@@ -17,14 +16,13 @@ from unfold.widgets import (
     UnfoldBooleanSwitchWidget,
 )
 
-from admin import staff_mfa
+from admin import staff_access, staff_mfa
 from admin.staff_mfa import Step
 from core.utils.qr import qr_svg
 from tenant.auth_backends import (
     PLATFORM_STAFF_BACKEND_PATH,
     PlatformStaffBackend,
 )
-from tenant.models import PlatformStaffToken
 from tenant.staff_login_limits import StaffLoginLocked, StaffLoginUnavailable
 
 
@@ -85,7 +83,9 @@ class SecondFactorForm(forms.Form):
     @property
     def recovery_codes(self) -> tuple[str, ...]:
         user = self._user_in_progress() if self.step is Step.RECOVERY else None
-        return staff_mfa.unused_recovery_codes(user) if user else ()
+        if user is None or self.pending is None:
+            return ()
+        return staff_mfa.unused_recovery_codes(user, self.pending)
 
     def _connect_app(self, user) -> None:
         """Connect the app whose code was typed, and show its recovery
@@ -353,12 +353,10 @@ class PlatformPasswordChangeForm(AdminOwnPasswordChangeForm):
             return super().clean_old_password()
 
     def save(self, commit=True):
-        with schema_context(get_public_schema_name()), transaction.atomic():
-            user = super().save(commit)
-            if commit:
-                # The sessions end with the old password by themselves.
-                PlatformStaffToken.objects.filter(user=user).delete()
-        return user
+        if not commit:
+            return super().save(commit)
+        with staff_access.saving_password(self.user):
+            return super().save(commit)
 
 
 class CachePurgeForm(forms.Form):

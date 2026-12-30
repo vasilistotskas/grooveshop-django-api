@@ -15,6 +15,7 @@ import pytest
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.contrib.auth.backends import ModelBackend
 from django.core.management import call_command
+from django.core.management.base import CommandError
 from django.test import Client
 from django.urls import reverse
 from django_tenants.utils import schema_context
@@ -24,6 +25,7 @@ from rest_framework.test import APIClient
 from admin.password_reset import StaffSetPasswordForm
 from admin.staff_mfa import Step
 from tenant.auth_backends import PlatformStaffBackend
+from tenant.models import PlatformStaffToken
 from tenant.staff_login_limits import StaffLoginLocked
 from user.factories.account import UserAccountFactory
 
@@ -430,13 +432,35 @@ class TestCacheDown:
         assert response.status_code == 503
         assert response.data["code"] == "staff_login_unavailable"
 
-    def test_changepassword_runs_in_the_public_schema(self):
+    def test_changepassword_needs_no_cache(self, cache_down):
         user = _staff()
-        with patch(
-            "django.contrib.auth.management.commands.changepassword.getpass.getpass",
-            return_value="Brand-new-passw0rd!",
-        ):
-            call_command("changepassword", user.email, stdout=StringIO())
+        PlatformStaffToken.objects.create(user)
+        with patch("getpass.getpass", return_value="Brand-new-passw0rd!"):
+            call_command(
+                "changepassword", user.email.upper(), stdout=StringIO()
+            )
 
         user.refresh_from_db()
         assert user.check_password("Brand-new-passw0rd!")
+        assert not PlatformStaffToken.objects.exists()
+
+    @pytest.mark.parametrize(
+        "typed", [("Brand-new-passw0rd!", "Another-0ne!"), ("12345", "12345")]
+    )
+    def test_changepassword_refuses_what_the_form_refuses(self, typed):
+        user = _staff()
+        PlatformStaffToken.objects.create(user)
+        with (
+            patch("getpass.getpass", side_effect=typed),
+            pytest.raises(CommandError) as refused,
+        ):
+            call_command("changepassword", user.email, stdout=StringIO())
+
+        assert "12345" not in str(refused.value)
+        user.refresh_from_db()
+        assert user.check_password(PASSWORD)
+        assert PlatformStaffToken.objects.count() == 1
+
+    def test_changepassword_names_an_unknown_address(self):
+        with pytest.raises(CommandError, match=r"nobody@example\.com"):
+            call_command("changepassword", "nobody@example.com")

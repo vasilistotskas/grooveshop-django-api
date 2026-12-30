@@ -66,12 +66,11 @@ from django.utils.crypto import constant_time_compare, get_random_string
 from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name, schema_context
 
-from admin import address
+from admin import address, staff_access
 from tenant import celery as tenant_celery
 from tenant import staff_login_limits, tasks
 from tenant.enum import StaffMfaChange
-from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
-from user.services import logins
+from tenant.models import Tenant, UserTenantMembership
 
 logger = logging.getLogger(__name__)
 
@@ -81,11 +80,18 @@ ENROLMENT_SESSION_KEY = "staff_mfa.enrolment"
 
 #: The session key holding the sign-in in progress: who proved their
 #: password, which step is next, and when that step began.
-PENDING_SESSION_KEY = "staff_mfa.pending_sign_in"
+#:
+#: The number is the shape of the state under it (``_store_pending``). Give
+#: this key and the next a new one whenever the state's keys or their meaning
+#: change: while a release rolls out, pods of both serve one session, and
+#: under another name each finds nothing of the other's and asks for the
+#: password again.
+PENDING_SESSION_KEY = "staff_mfa.pending_sign_in.2"
 
 #: The session key holding a signed-in person's change in progress: who
-#: proved their second factor, and the same.
-CHANGE_SESSION_KEY = "staff_mfa.pending_change"
+#: proved their second factor, and the same. The same shape, and the same
+#: number.
+CHANGE_SESSION_KEY = "staff_mfa.pending_change.2"
 
 #: Wrong codes allowed per user before further attempts are refused, and how
 #: long the refusal lasts. The password is already known at this point, so
@@ -407,11 +413,20 @@ def _renew_recovery_codes(user) -> None:
     RecoveryCodes.activate(user)
 
 
-def unused_recovery_codes(user) -> tuple[str, ...]:
-    """The recovery codes of *user* that still work, read from their row
-    through allauth, which is the one place they are kept."""
+def unused_recovery_codes(user, pending: Pending) -> tuple[str, ...]:
+    """The recovery codes *pending* may show, as far as they still work: read
+    from their row through allauth, which is the one place they are kept. Only
+    from the row there was when it moved to that step: codes made since,
+    even while this page is drawn, are another browser's."""
     with _public():
-        row = _rows(user).filter(type=Authenticator.Type.RECOVERY_CODES).first()
+        row = (
+            _rows(user)
+            .filter(
+                type=Authenticator.Type.RECOVERY_CODES,
+                pk__in=pending.authenticators,
+            )
+            .first()
+        )
     return tuple(row.wrap().get_unused_codes()) if row else ()
 
 
@@ -426,8 +441,7 @@ def _end_sign_ins(user) -> str:
     carries no hash and so that none is left to look connected."""
     stamp = get_random_string(32)
     get_user_model().objects.filter(pk=user.pk).update(security_stamp=stamp)
-    PlatformStaffToken.objects.filter(user_id=user.pk).delete()
-    logins.end_agent_access(user)
+    staff_access.end_tokens(user)
     return stamp
 
 
@@ -554,16 +568,12 @@ def _store_pending(request, pending: Pending) -> Pending:
 def get_pending(request, session_key: str) -> Pending | None:
     """What is in progress under *session_key*, or ``None`` when there is
     nothing or its time (``STAFF_MFA_PENDING_SIGN_IN_SECONDS``) ran out, in
-    which case it is removed. So is one that does not say what it was proven
-    against."""
+    which case it is removed."""
     state: dict[str, Any] | None = request.session.get(session_key)
     if not state:
         return None
     age = time.time() - state["issued_at"]
-    if (
-        "authenticators" not in state
-        or not 0 <= age <= settings.STAFF_MFA_PENDING_SIGN_IN_SECONDS
-    ):
+    if not 0 <= age <= settings.STAFF_MFA_PENDING_SIGN_IN_SECONDS:
         clear_pending(request, session_key)
         return None
     return Pending(

@@ -415,14 +415,16 @@ hash. `staff_mfa` is its only writer (`UserAccount.save` leaves it out, as an
 older copy of the row would revive ended sessions).
 
 What a staff member's sign-in hands out ends with it, after a change of the app
-as after a change or a reset of the password:
+as after a new password. There are three ways to set one, and each saves it
+through `admin.staff_access.saving_password`: the person's own page, the reset
+link and `manage.py changepassword`.
 
 | Handed out | Ended by |
 |---|---|
 | A session, on any host; a sign-in or a change half-way | the session hash, on the next request |
-| A staff token (`PlatformStaffToken`, both scopes) | deleted with the change; one being minted waits for the account's row (`staff_mfa.hold_account`) and is refused after it |
+| A staff token (`PlatformStaffToken`, both scopes) | deleted with the change (`admin.staff_access.end_tokens`); one being minted waits for the account's row (`staff_mfa.hold_account`) and is refused after it |
 | A page builder ticket (`tickets.StaffSignIn`) | it carries the session hash, compared under the same lock when it is spent (`builder.staff_session.open_session`) |
-| An AI app's access and refresh tokens, and a code not yet traded for them | allauth stores the session hash with each and compares it on every use (`Token.check_user_auth_hash`); a change of the app also deletes the rows (`user.services.logins.end_agent_access`) |
+| An AI app's access and refresh tokens, and a code not yet traded for them | allauth stores the session hash with each and compares it on every use (`Token.check_user_auth_hash`); the change also deletes the rows (`user.services.logins.end_agent_access`), because allauth accepts one that carries no hash |
 | A change an AI app proposed and nobody approved yet | the app is no longer connected (`agent.actions.proposals`, `app_not_connected`) |
 
 What stays is not a sign-in: a share-preview link (until it expires or is
@@ -433,7 +435,10 @@ next sign-in or its hour).
 **While a release rolls out,** pods of the release before do not know the
 stamp: they accept a session it ended and refuse one made after a change. A
 rollback to such a release makes ended sessions valid again until they expire.
-So the first release with the stamp goes out at a quiet hour.
+So the first release with the stamp goes out at a quiet hour. A sign-in that is
+half-way when it moves between pods of the two releases starts again from the
+password: the state's session key carries the number of its shape
+(`staff_mfa.PENDING_SESSION_KEY`).
 
 ### The person is told
 
@@ -523,8 +528,11 @@ own (`grooveshop-infrastructure/docs/deploying.md`, "Running `manage.py`"):
 uv run -q scripts/manage-pod.py production changepassword <email>
 ```
 
-`manage.py changepassword <email>` sets a staff password (it runs in the public
-schema, where staff identities live, and needs no cache). `manage.py
+`manage.py changepassword <email>` sets a staff password. It is our own command
+(`src/tenant/management/commands/changepassword.py`) in place of Django's: it
+finds the account in the public schema, holds the password to the rules of the
+form, and ends the account's sessions, staff tokens and AI apps with the old
+one. It needs no cache, and leaves the authenticator app. `manage.py
 reset_staff_mfa <email>` also clears the account's attempt counters, so it needs
 the cache; with Redis down, restore Redis first.
 
@@ -578,8 +586,8 @@ protect the Django admin login either.
   the login form next time. For an account that has set up its authenticator,
   a mailbox alone never yields a session; the first sign-in of one that has
   not trusts whoever holds the password, so a new member signs in soon after
-  they are added. The reset also ends the account's staff API tokens
-  (`PlatformStaffToken`), which the old password could have minted.
+  they are added. The reset also ends the account's staff tokens and
+  AI apps (`admin.staff_access`).
 
 ## Builder session tokens
 

@@ -24,6 +24,7 @@ import json
 import secrets
 from datetime import timedelta
 from io import StringIO
+from unittest.mock import patch
 from urllib.parse import parse_qs, urlencode, urlsplit
 
 import pytest
@@ -31,12 +32,15 @@ from allauth.idp.oidc.models import Client, Token
 from allauth.mfa.models import Authenticator
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
+from django.contrib.auth.tokens import default_token_generator
 from django.core.exceptions import NON_FIELD_ERRORS
 from django.core.management import call_command
 from django.test import Client as HttpClient
 from django.test import RequestFactory, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import (
     get_public_schema_name,
@@ -48,7 +52,11 @@ from admin import staff_mfa
 from admin.staff_mfa import Step
 from core.session_store import SessionStore
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
-from tenant.models import TenantDomain, UserTenantMembership
+from tenant.models import (
+    PlatformStaffToken,
+    TenantDomain,
+    UserTenantMembership,
+)
 from tests.utils.staff import enrol_staff_mfa, staff_sign_in
 from tests.utils.store_settings import switch_store_settings
 from tests.utils.totp import frozen_totp_clock, totp_code
@@ -58,6 +66,7 @@ pytestmark = pytest.mark.django_db
 
 CONNECT_HOST = "connect.test"
 PASSWORD = secrets.token_urlsafe(16)
+NEW_PASSWORD = secrets.token_urlsafe(16)
 REDIRECT_URI = "https://agent.example/callback"
 
 STAFF_ENDPOINTS = (
@@ -865,3 +874,74 @@ def _connect_another_app(tenant, user, code: str) -> None:
             follow=True,
         ).context["form"]
     assert form.step is Step.RECOVERY
+
+
+def _on_their_own_page(tenant, user) -> None:
+    client = TenantClient(tenant)
+    with schema_context(tenant.schema_name):
+        client.force_login(user, backend=PLATFORM_STAFF_BACKEND_PATH)
+    client.post(
+        reverse("admin:password_change"),
+        {
+            "old_password": PASSWORD,
+            "new_password1": NEW_PASSWORD,
+            "new_password2": NEW_PASSWORD,
+        },
+    )
+
+
+def _by_the_reset_link(tenant, user) -> None:
+    client = TenantClient(tenant)
+    link = reverse(
+        "admin:admin_password_reset_confirm",
+        kwargs={
+            "uidb64": urlsafe_base64_encode(force_bytes(user.pk)),
+            "token": default_token_generator.make_token(user),
+        },
+    )
+    client.post(
+        client.get(link)["Location"],
+        {"new_password1": NEW_PASSWORD, "new_password2": NEW_PASSWORD},
+    )
+
+
+def _at_a_terminal(tenant, user) -> None:
+    with patch("getpass.getpass", return_value=NEW_PASSWORD):
+        call_command("changepassword", user.email, stdout=StringIO())
+
+
+@override_settings(STAFF_CONNECT_HOST=CONNECT_HOST)
+@pytest.mark.parametrize(
+    "change",
+    [
+        _on_their_own_page,
+        _by_the_reset_link,
+        _at_a_terminal,
+    ],
+)
+def test_a_new_password_ends_a_token_that_carries_no_hash(
+    mt_public_tenant, mt_tenant, change
+):
+    """allauth passes a token stored without the hash of the sign-in, and a
+    staff token never has one: both are deleted with the old password."""
+    email = "mt-staff-no-hash@example.com"
+    client, client_id, tokens = _connected(mt_tenant, email)
+    access = tokens["access_token"]
+    with schema_context(get_public_schema_name()):
+        owner = UserAccount.objects.get(email=email)
+        for token in Token.objects.filter(user_id=owner.pk):
+            token.data.pop("user_auth_hash", None)
+            token.save(update_fields=["data"])
+        PlatformStaffToken.objects.create(owner)
+    assert _get(mt_tenant, "agent-staff-me", access).status_code == 200
+
+    change(mt_tenant, owner)
+
+    with schema_context(get_public_schema_name()):
+        owner.refresh_from_db()
+        assert owner.check_password(NEW_PASSWORD)
+        assert not PlatformStaffToken.objects.filter(user_id=owner.pk).exists()
+    assert _get(mt_tenant, "agent-staff-me", access).status_code == 401
+    refreshed = _refresh(client, client_id, tokens["refresh_token"])
+    assert refreshed.status_code == 400
+    assert refreshed.json()["error"] == "invalid_grant"

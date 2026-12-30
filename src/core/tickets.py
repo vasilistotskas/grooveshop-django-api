@@ -18,8 +18,8 @@ schema in front, so a ticket minted on one store finds nothing on another.
 can never be spent as a page builder one. It also says what a ticket names: a
 WebSocket ticket one login, by the digest of its API token, so the socket ends
 with that login and with no other of the same customer; a page builder ticket
-the sign-in it came from (``StaffSignIn``): the staff member, and the hash their
-sessions are checked against, so the ticket ends when that sign-in does.
+the sign-in it came from (``StaffSignIn``): the staff member, their session and
+the hash it is checked against, so the ticket ends when that sign-in does.
 """
 
 from __future__ import annotations
@@ -51,6 +51,8 @@ class StaffSignIn:
     #: ``get_session_auth_hash`` then: it changes with the password and with
     #: the authenticator app. Whoever spends the ticket compares it.
     auth_hash: str = field(repr=False)
+    #: The admin session the ticket was minted in.
+    session_key: str = field(repr=False)
 
 
 def _stored(purpose: str, names: str | StaffSignIn) -> Any:
@@ -60,7 +62,7 @@ def _stored(purpose: str, names: str | StaffSignIn) -> Any:
         case "ws", str():
             return names
         case "builder-editor", StaffSignIn():
-            return (names.staff_id, names.auth_hash)
+            return (names.staff_id, names.auth_hash, names.session_key)
     raise TypeError(f"a {purpose!r} ticket does not name {type(names)!r}")
 
 
@@ -69,10 +71,12 @@ def _named(purpose: str, value: Any) -> str | StaffSignIn | None:
     match purpose, value:
         case "ws", str():
             return value
-        case "builder-editor", (staff_id, str(auth_hash)) if (
-            type(staff_id) is int
-        ):
-            return StaffSignIn(staff_id, auth_hash)
+        case "builder-editor", (
+            staff_id,
+            str(auth_hash),
+            str(session_key),
+        ) if type(staff_id) is int:
+            return StaffSignIn(staff_id, auth_hash, session_key)
     return None
 
 

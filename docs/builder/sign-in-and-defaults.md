@@ -10,7 +10,7 @@ The editor runs on the store's own host, where nobody is signed in as staff
    `src/builder/admin_views.py`; for a holder of `builder.view_builderdocument`,
    so every role: ADMIN and OWNER edit in the editor, STAFF open it read only,
    and the session's `role` tells the editor which; `never_cache`).
-   It stores the staff id in Redis under a random key for
+   It stores the staff id and their session in Redis under a random key for
    `BUILDER_STAFF_TICKET_TTL_SECONDS` (a minute) and redirects to
    `https://<store>/_builder?ticket=<ticket>`.
 2. The storefront's SERVER posts `{ticket}` to `POST /api/v1/builder/
@@ -35,8 +35,9 @@ Security properties, each with a test:
   backend, through the provenance stamp), so a membership lost in between is
   `invalid_ticket`. The ticket also carries the hash the person's sessions are
   checked against (`tickets.StaffSignIn`), so it ends with the sign-in it came
-  from: when the password or the authenticator app changes. The account's row
-  is held from that comparison until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
+  from: when the password or the authenticator app changes, or the person signs
+  out of that admin session. The account's row and the session's are held from
+  that check until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
   refuses every write by role (`403`), exactly as for a signed-in STAFF.
 - **One store.** The cache key function puts the schema in every key, so a
   ticket minted on store A finds nothing on store B
@@ -52,7 +53,10 @@ Security properties, each with a test:
   deactivating the account ends a live session at once. A password change or
   reset (`src/admin/forms.py`, `src/admin/password_reset.py`) and a change or
   removal of the authenticator app (`src/admin/staff_mfa.py`) delete the
-  account's staff tokens; logout deletes the one in use.
+  account's staff tokens; logout deletes the one in use. Signing out of the
+  admin ends the editors opened from that sign-in
+  (`staff_session.end_sessions_opened_from`): the admin session notes the
+  digest of each token.
 - **A ticket is in a URL**, so it can reach a log or a history entry; that is
   why it lives a minute and is single use. The storefront should trade it at
   once and redirect without it.

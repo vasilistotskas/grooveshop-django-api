@@ -12,7 +12,6 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from agent.staff import STAFF_SCOPE_PERMISSIONS
-from builder import staff_session
 from builder.models import (
     BuilderDocument,
     BuilderVersion,
@@ -20,6 +19,7 @@ from builder.models import (
 from builder.services import drafts
 from tests.integration.builder.conftest import api_as
 from tests.utils.builder import document, hero
+from tests.utils.staff import builder_ticket
 
 HOME = "template:home"
 
@@ -105,7 +105,7 @@ def editor_session(person) -> APIClient:
         APIClient()
         .post(
             reverse("builder:staff-session"),
-            {"ticket": staff_session.mint_ticket(person)},
+            {"ticket": builder_ticket(person)},
             format="json",
         )
         .json()["token"]

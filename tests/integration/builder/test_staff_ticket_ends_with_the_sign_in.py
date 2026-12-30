@@ -9,10 +9,11 @@ the session token written, so a change under way is waited for.
 from __future__ import annotations
 
 import threading
+from types import SimpleNamespace
 
 import pytest
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
-from django.contrib.auth import get_user_model
+from django.contrib.auth import SESSION_KEY, get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core.cache import cache
 from django.db import transaction
@@ -27,7 +28,14 @@ from builder import staff_session
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.models import PlatformStaffToken
 from tests.utils.concurrency import in_thread
-from tests.utils.staff import enrol_staff_mfa, stamp_platform_identity
+from tests.utils.staff import (
+    bind_store_tenant,
+    builder_ticket,
+    enrol_staff_mfa,
+    stamp_platform_identity,
+    store_tenant,
+    unbind_store_tenant,
+)
 from tests.utils.totp import frozen_totp_clock, totp_code
 from user.factories.account import UserAccountFactory
 
@@ -107,7 +115,7 @@ def _reset_the_password(user) -> None:
     [_connect_another_app, _change_the_password, _reset_the_password],
 )
 def test_a_ticket_of_an_earlier_sign_in_opens_nothing(person, change):
-    ticket = staff_session.mint_ticket(person)
+    ticket = builder_ticket(person)
 
     change(person)
 
@@ -121,7 +129,7 @@ def test_new_recovery_codes_end_no_ticket(person):
     client = _signed_in(person)
     secret = generate_totp_secret()
     TOTP.activate(person, secret)
-    ticket = staff_session.mint_ticket(person)
+    ticket = builder_ticket(person)
     _step(client, "code", action="codes", otp_code=totp_code(secret))
     form = _step(client, "new_codes")
     assert form.step is staff_mfa.Step.RECOVERY
@@ -132,7 +140,7 @@ def test_new_recovery_codes_end_no_ticket(person):
 
 
 def test_an_account_deleted_meanwhile_is_the_same_refusal(person):
-    ticket = staff_session.mint_ticket(person)
+    ticket = builder_ticket(person)
     get_user_model().objects.filter(pk=person.pk).delete()
 
     with pytest.raises(staff_session.InvalidTicket):
@@ -146,7 +154,7 @@ def test_a_ticket_spent_while_the_app_changes_leaves_no_token(
 ):
     """Whichever holds the account first: the change waits for the token and
     ends it, or the ticket waits for the change and is refused."""
-    ticket = staff_session.mint_ticket(person)
+    ticket = builder_ticket(person)
     failures: list[BaseException] = []
     refused: list[bool] = []
 
@@ -189,4 +197,110 @@ def test_a_ticket_spent_while_the_app_changes_leaves_no_token(
     assert failures == []
     assert waited is True
     assert refused == ([True] if first == "the change" else [])
+    assert not PlatformStaffToken.objects.exists()
+
+
+def _ticket_from_the_admin(client: Client) -> str:
+    """As "Edit storefront" hands it over."""
+    session = SimpleNamespace(session_key=client.session.session_key)
+    user = stamp_platform_identity(
+        get_user_model().objects.get(pk=client.session[SESSION_KEY])
+    )
+    return staff_session.mint_ticket(
+        SimpleNamespace(user=user, session=session)
+    )
+
+
+def _sign_out(client: Client) -> None:
+    assert client.post(reverse("admin:logout")).status_code in {
+        status.HTTP_200_OK,
+        status.HTTP_302_FOUND,
+    }
+
+
+def _editor_status(token: str) -> int:
+    return (
+        Client()
+        .get(
+            reverse("builder:staff-session"),
+            HTTP_AUTHORIZATION=f"StaffBearer {token}",
+        )
+        .status_code
+    )
+
+
+@pytest.fixture
+def store():
+    tenant = store_tenant("ticket_sign_out")
+    previous = bind_store_tenant(tenant)
+    yield tenant
+    unbind_store_tenant(previous)
+
+
+def test_a_sign_out_ends_the_editors_opened_from_that_sign_in(person, store):
+    here, elsewhere = _signed_in(person), _signed_in(person)
+    first, second = (
+        staff_session.open_session(_ticket_from_the_admin(here)).token
+        for _ in range(2)
+    )
+    other = staff_session.open_session(_ticket_from_the_admin(elsewhere)).token
+    _, api_token = PlatformStaffToken.objects.create(person)
+    assert _editor_status(first) == status.HTTP_200_OK
+
+    _sign_out(here)
+
+    assert _editor_status(first) == status.HTTP_401_UNAUTHORIZED
+    assert _editor_status(second) == status.HTTP_401_UNAUTHORIZED
+    assert _editor_status(other) == status.HTTP_200_OK
+    assert _editor_status(api_token) == status.HTTP_200_OK
+
+
+def test_a_ticket_of_an_admin_session_that_was_signed_out_opens_nothing(
+    person, store
+):
+    client = _signed_in(person)
+    ticket = _ticket_from_the_admin(client)
+
+    _sign_out(client)
+
+    with pytest.raises(staff_session.InvalidTicket):
+        staff_session.open_session(ticket)
+    assert not PlatformStaffToken.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_sign_out_while_a_ticket_is_spent_leaves_no_token(
+    person, monkeypatch
+):
+    """It waits for the editor's token to be written, and ends it."""
+    client = _signed_in(person)
+    ticket = _ticket_from_the_admin(client)
+    session_key = client.session.session_key
+    failures: list[BaseException] = []
+    opened: list[str] = []
+    held, go_on = threading.Event(), threading.Event()
+    describe = staff_session.describe
+
+    def describe_slowly(user):
+        held.set()
+        assert go_on.wait(30)
+        return describe(user)
+
+    monkeypatch.setattr(staff_session, "describe", describe_slowly)
+    spending = in_thread(
+        lambda: opened.append(staff_session.open_session(ticket).token),
+        failures,
+    )
+    assert held.wait(20), failures
+    leaving = in_thread(
+        lambda: staff_session.end_sessions_opened_from(session_key), failures
+    )
+    waited = leaving.blocked_within(20)
+    go_on.set()
+    spending.finish(30)
+    leaving.finish(30)
+
+    assert failures == []
+    assert waited is True
+    assert len(opened) == 1
     assert not PlatformStaffToken.objects.exists()

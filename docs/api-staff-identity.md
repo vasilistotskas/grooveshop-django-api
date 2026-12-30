@@ -609,6 +609,10 @@ editor"): it is never renewed, ends at its expiry, and
 namespace (`staff_token_scope`). The role and `is_staff` re-checks apply to
 both.
 
+Signing out of the admin ends the `builder` tokens opened from that sign-in. An
+`api` token comes from a sign-in of its own, so it goes on until its own
+`.../auth/logout`.
+
 ## Staff members named on store rows
 
 A staff member is a **public-schema** account; the rows they act on (a

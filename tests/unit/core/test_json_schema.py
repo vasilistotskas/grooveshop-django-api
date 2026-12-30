@@ -34,9 +34,13 @@ def test_a_valid_value_passes():
 
 
 def test_migrations_record_the_path_not_the_schema():
-    path, args, kwargs = JSONSchemaValidator(
-        "tenant.json_schemas.store_description_i18n"
-    ).deconstruct()
+    deconstruct = getattr(
+        JSONSchemaValidator("tenant.json_schemas.store_description_i18n"),
+        "deconstruct",
+        None,
+    )
+    assert callable(deconstruct)
+    path, args, kwargs = deconstruct()
     assert path == "core.json_schema.JSONSchemaValidator"
     assert args == ("tenant.json_schemas.store_description_i18n",)
     assert kwargs == {}

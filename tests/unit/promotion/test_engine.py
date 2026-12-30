@@ -8,6 +8,7 @@ the eligibility/stacking policies rather than any one endpoint.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 
 import pytest
@@ -67,11 +68,11 @@ class TestAutomaticPromotions:
         now = timezone.now()
         PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
-            starts_at=now + timezone.timedelta(days=1),
+            starts_at=now + timedelta(days=1),
         )
         PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,
-            ends_at=now - timezone.timedelta(days=1),
+            ends_at=now - timedelta(days=1),
         )
         PromotionFactory(
             trigger=PromotionTrigger.AUTOMATIC,

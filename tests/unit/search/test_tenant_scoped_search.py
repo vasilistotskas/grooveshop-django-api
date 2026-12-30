@@ -45,16 +45,18 @@ def test_master_key_fallback_uses_unscoped_client():
 def test_tenant_schema_gets_scoped_token_client(settings):
     settings.MEILISEARCH = {**settings.MEILISEARCH, "OFFLINE": False}
     client = _make_client(search_key="searchkey")
-    client.client.get_key.return_value = mock.Mock(
+    meili_client = client.client
+    assert isinstance(meili_client, mock.Mock)
+    meili_client.get_key.return_value = mock.Mock(
         uid="123e4567-e89b-42d3-a456-426614174000"
     )
-    client.client.generate_tenant_token.return_value = "jwt-acme"
+    meili_client.generate_tenant_token.return_value = "jwt-acme"
 
     with mock.patch("meili._client._Client") as client_cls:
         scoped = client.search_client_for_schema("acme")
 
     # Token minted with rules covering ONLY this tenant's indexes.
-    rules = client.client.generate_tenant_token.call_args.args[1]
+    rules = meili_client.generate_tenant_token.call_args.args[1]
     assert rules == {"acme__*": {}}
     client_cls.assert_called_once()
     assert client_cls.call_args.args[1] == "jwt-acme"
@@ -64,16 +66,18 @@ def test_tenant_schema_gets_scoped_token_client(settings):
     with mock.patch("meili._client._Client"):
         again = client.search_client_for_schema("acme")
     assert again is scoped
-    assert client.client.generate_tenant_token.call_count == 1
+    assert meili_client.generate_tenant_token.call_count == 1
 
 
 def test_distinct_schemas_get_distinct_clients(settings):
     settings.MEILISEARCH = {**settings.MEILISEARCH, "OFFLINE": False}
     client = _make_client(search_key="searchkey")
-    client.client.get_key.return_value = mock.Mock(
+    meili_client = client.client
+    assert isinstance(meili_client, mock.Mock)
+    meili_client.get_key.return_value = mock.Mock(
         uid="123e4567-e89b-42d3-a456-426614174000"
     )
-    client.client.generate_tenant_token.side_effect = ["jwt-a", "jwt-b"]
+    meili_client.generate_tenant_token.side_effect = ["jwt-a", "jwt-b"]
 
     with mock.patch("meili._client._Client") as client_cls:
         client_cls.side_effect = lambda *a, **k: mock.Mock()
@@ -83,7 +87,7 @@ def test_distinct_schemas_get_distinct_clients(settings):
     assert a is not b
     rules = [
         call.args[1]
-        for call in client.client.generate_tenant_token.call_args_list
+        for call in meili_client.generate_tenant_token.call_args_list
     ]
     assert rules == [{"tenant_a__*": {}}, {"tenant_b__*": {}}]
 

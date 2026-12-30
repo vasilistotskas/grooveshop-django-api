@@ -3,6 +3,40 @@
 
 
 
+## v3.389.1 (2026-12-30)
+
+### Bug fixes
+
+* fix(user): authenticator secrets are encrypted like the other secrets (#1534)
+
+Authenticator secrets (the secret of an authenticator app and the seed of recovery codes) are now encrypted with the project's keys, like the other secrets the platform stores.
+
+- New rows are written encrypted. A data migration converts the existing ones in every schema, one row per transaction under its lock; it leaves a converted row alone, so it can run again.
+- `rotate_tenant_secrets` covers these rows too, in every schema, and reports counts only.
+- A row that no key opens is an outage of the second factor and is answered as one: staff see that the sign-in is unavailable, customers get 503 `temporarily_unavailable`; the log names the schema and the row's id.
+- `docs/secret-encryption.md` says where the project stands, what an operator does and what losing every key means.
+
+After the rollout: run `rotate_tenant_secrets` on staging and production until it reports no row to encrypt.
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **Security**
+  * Authenticator secrets and recovery-code data are now encrypted when stored. Existing authenticator data is converted while preserving recovery-code state.
+* **Bug Fixes**
+  * If one authenticator cannot be read, a valid code from another usable authenticator can still complete sign-in.
+  * If no usable authenticator is available, sign-in is refused with a temporary-unavailability response, and the attempt is counted.
+* **Documentation**
+  * Updated guidance covers encryption-key rotation and sign-in behavior when authenticator data cannot be decrypted.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`879504f`](https://github.com/vasilistotskas/grooveshop-django-api/commit/879504f4342d3bd012edd420458fd10c9c41f818))
+
 ## v3.389.0 (2026-12-30)
 
 ### Features

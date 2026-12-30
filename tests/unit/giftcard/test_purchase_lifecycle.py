@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
 from decimal import Decimal
 from unittest.mock import patch
 from uuid import uuid4
@@ -49,6 +50,7 @@ class TestPurchaseReversal:
     def test_untouched_card_is_voided(self, enable_gift_cards):
         purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
         card = GiftCardService.complete_purchase(purchase, "txn_1")
+        assert card is not None
 
         outcome = disputes.lose_dispute(purchase, "dp_1")
 
@@ -64,6 +66,7 @@ class TestPurchaseReversal:
     ):
         purchase = GiftCardPurchaseFactory(amount=Money(Decimal(50), "EUR"))
         card = GiftCardService.complete_purchase(purchase, "txn_2")
+        assert card is not None
         GiftCardTransaction.objects.create(
             gift_card=card,
             kind=GiftCardTransactionKind.REDEEM,
@@ -89,13 +92,13 @@ class TestExpiryReminders:
             initial_value=Money(Decimal(30), "EUR"),
             recipient_email="soon@example.com",
             delivered_at=timezone.now(),
-            expires_at=timezone.now() + timezone.timedelta(days=10),
+            expires_at=timezone.now() + timedelta(days=10),
         )
         far_card = GiftCardFactory(
             initial_value=Money(Decimal(30), "EUR"),
             recipient_email="later@example.com",
             delivered_at=timezone.now(),
-            expires_at=timezone.now() + timezone.timedelta(days=300),
+            expires_at=timezone.now() + timedelta(days=300),
         )
 
         def _get(key, default=None):
@@ -134,7 +137,7 @@ class TestExpiryReminders:
         GiftCardFactory(
             recipient_email="soon@example.com",
             delivered_at=timezone.now(),
-            expires_at=timezone.now() + timezone.timedelta(days=5),
+            expires_at=timezone.now() + timedelta(days=5),
         )
 
         def _get(key, default=None):

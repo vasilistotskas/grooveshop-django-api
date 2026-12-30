@@ -180,9 +180,12 @@ class TestInterfaceDefaults:
             "acs_shipment__station_destination",
         )
         assert boxnow.order_detail_prefetches == ("boxnow_shipment",)
-        assert [
-            carrier.order_shipment_field().name for carrier in (boxnow, acs)
-        ] == ["boxnow_shipment", "acs_shipment"]
+        fields = [carrier.order_shipment_field() for carrier in (boxnow, acs)]
+        assert all(field is not None for field in fields)
+        assert [field.name for field in fields if field is not None] == [
+            "boxnow_shipment",
+            "acs_shipment",
+        ]
 
     def test_a_carriers_shipment_is_its_relation_on_the_order(
         self, fake_carrier

@@ -106,6 +106,7 @@ def test_every_page_with_sections_asks_for_those_that_went(model, rf):
     request.user = UserAccountFactory(admin=True)
     row = model._default_manager.latest("pk")
     page = django_admin.site._registry[model]
+    assert isinstance(page, BaseModelAdmin)
     possible = set(page.possible_inlines())
 
     with patch.object(
@@ -113,5 +114,6 @@ def test_every_page_with_sections_asks_for_those_that_went(model, rf):
     ):
         form = page.get_form(request, row, change=True)
 
+    assert issubclass(form, OlderPageForm)
     assert form.gone_sections == ("asked",)
     assert set(page.get_inlines(request, row)) <= possible

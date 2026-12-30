@@ -20,7 +20,7 @@ import pytest
 from allauth.account.models import EmailAddress
 from django.apps import apps
 from django.conf import settings
-from django.core.cache import cache
+from django.core.cache import DEFAULT_CACHE_ALIAS, cache, caches
 from django.db import DatabaseError, connection, transaction
 from django.urls import URLPattern, URLResolver, get_resolver
 from django.utils import timezone
@@ -54,6 +54,7 @@ from tenant.api_tokens import PlatformStaffTokenAuthentication
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
+from tests.cache import WorkerScopedCache
 from urls import CUSTOMER_IDENTITY_VIEWS
 from user.factories.address import UserAddressFactory
 from user.factories.subscription import (
@@ -607,7 +608,10 @@ def _steady(value):
 def _call(client, method, url, headers, before):
     """Make one call and undo it: whether it ran signed out, and its answer
     (status, body and what it changed)."""
-    cache.clear_keeping_settings()
+    # ``django.core.cache.cache`` is a proxy, never an instance of its backend.
+    backend = caches[DEFAULT_CACHE_ALIAS]
+    assert isinstance(backend, WorkerScopedCache)
+    backend.clear_keeping_settings()
     savepoint = transaction.savepoint_create()
     response = None
     try:

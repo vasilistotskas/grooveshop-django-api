@@ -83,6 +83,7 @@ class TestIssueDailyPickupList:
         )
 
         result = AcsPickupLists.issue_daily_pickup_list()
+        assert result is not None
 
         assert result.pickup_list_no == "9803819281"
         today.refresh_from_db()
@@ -116,6 +117,7 @@ class TestIssueDailyPickupList:
         monkeypatch.setattr(acs_client, "AcsClient", _NoDisplayClient)
 
         result = AcsPickupLists.issue_daily_pickup_list()
+        assert result is not None
 
         shipment.refresh_from_db()
         assert shipment.pickup_list_id == result.id
@@ -571,6 +573,7 @@ class TestIssueDailyPickupList:
         )
 
         first = AcsPickupLists.issue_daily_pickup_list()
+        assert first is not None
         # Second run: the shipment is already linked, so it is no longer a
         # candidate — the run stops at the guard and must neither
         # duplicate the manifest row nor double-count its vouchers.

@@ -74,6 +74,8 @@ def stub():
         code, answers, *, precompute=False, min_plan=TenantPlan.TRIAL
     ):
         class Stub(RecommendationStrategy):
+            answers: dict[int, list[int]] = {}
+
             def candidates(self, product_id, limit):
                 return list(self.answers.get(product_id, []))[:limit]
 

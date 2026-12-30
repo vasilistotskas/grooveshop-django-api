@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import models
 from django.utils.translation import gettext_lazy as _
 from django_stubs_ext.db.models import TypedModelMeta
+from django_stubs_ext.db.models.manager import RelatedManager
 from simple_history.models import HistoricalRecords
 
 from core.models import TimeStampMixinModel, UUIDModel
@@ -266,6 +267,7 @@ class EmailLog(TimeStampMixinModel, UUIDModel):
         ),
     )
     triggered_by_staff = StaffActor()
+    events: RelatedManager[EmailEvent]
 
     class Meta(TypedModelMeta):
         verbose_name = _("Email log")

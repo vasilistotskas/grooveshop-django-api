@@ -41,4 +41,4 @@ def test_tenant_client_request_binds_schema_and_sees_tenant_data(mt_tenant):
         f"{product_id} in '{mt_tenant.schema_name}', got "
         f"{response.status_code}: {getattr(response, 'data', None)}"
     )
-    assert response.data["id"] == product_id
+    assert response.json()["id"] == product_id

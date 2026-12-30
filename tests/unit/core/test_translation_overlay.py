@@ -38,11 +38,11 @@ def reset_gettext_caches():
     """Keep each test isolated — clear both catalog caches before and after."""
     trans_real._translations = {}
     trans_real._default = None
-    gettext._translations = {}
+    gettext.__dict__["_translations"] = {}
     yield
     trans_real._translations = {}
     trans_real._default = None
-    gettext._translations = {}
+    gettext.__dict__["_translations"] = {}
 
 
 @pytest.mark.django_db

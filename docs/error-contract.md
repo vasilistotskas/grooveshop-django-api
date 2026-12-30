@@ -250,6 +250,15 @@ HTML page anywhere else. Never a 429 and never a 500: a view's own
 catch-all re-raises `REDIS_UNAVAILABLE` so the middleware answers it
 (`OrderViewSet.create`).
 
+An authenticator whose secret no key in `FIELD_ENCRYPTION_KEYS` opens is
+refused with the same answer, by the same middleware
+(`core.authenticator_secrets.AuthenticatorUnreadable`): no code can be checked
+against it ([`secret-encryption.md`](secret-encryption.md), "When no key opens
+one"). The staff sign-in answers for itself, before that middleware: a right
+code for the account's other authenticator signs in, any other gets **503**
+`staff_login_unavailable` at the token endpoint and an error in the form, on a
+page answered 200, at the admin login.
+
 ## Temporary 503s with Retry-After
 
 A 503 whose cause is ours and passes on its own says when to try again in

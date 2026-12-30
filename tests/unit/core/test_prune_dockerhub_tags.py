@@ -31,6 +31,7 @@ _SCRIPT = (
 def _load():
     """The script lives outside the package, so import it by path."""
     spec = importlib.util.spec_from_file_location("prune_tags", _SCRIPT)
+    assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

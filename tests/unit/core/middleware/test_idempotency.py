@@ -39,7 +39,7 @@ class IdempotencyInFlightTest(TestCase):
         # and its next submit would run a second time.
         second = self._request()
         resp = enter(mw, second)
-        self.assertIsNotNone(resp)
+        assert resp is not None
         self.assertEqual(resp.status_code, 409)
         self.assertEqual(
             json.loads(resp.content)["code"], "idempotency_in_flight"

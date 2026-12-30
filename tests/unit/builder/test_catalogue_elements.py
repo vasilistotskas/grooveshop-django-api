@@ -77,7 +77,12 @@ def test_an_element_is_a_plain_block_at_version_one(design, name):
 
 @pytest.mark.parametrize("design", DESIGNS)
 def test_the_only_record_an_element_names_is_a_media_asset(design):
-    data = {name: dict(catalogue(design).get(name).data) for name in ELEMENTS}
+    cat = catalogue(design)
+    data = {}
+    for name in ELEMENTS:
+        definition = cat.get(name)
+        assert definition is not None
+        data[name] = dict(definition.data)
 
     assert data == {
         "badge": {"/avatar/src": MEDIA},
@@ -184,7 +189,9 @@ def test_a_version_the_element_does_not_have_is_refused(design, name):
 
 def _strip_type(design: str) -> str:
     """``stats_strip`` at the version the design's catalogue states."""
-    return f"stats_strip@{catalogue(design).get('stats_strip').version}"
+    definition = catalogue(design).get("stats_strip")
+    assert definition is not None
+    return f"stats_strip@{definition.version}"
 
 
 @pytest.mark.parametrize("design", DESIGNS)

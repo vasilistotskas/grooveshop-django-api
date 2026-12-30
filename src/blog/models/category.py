@@ -101,6 +101,10 @@ class BlogCategory(
     )
 
     objects: BlogCategoryManager = BlogCategoryManager()
+    #: Translated fields.
+    name: str | None
+    intro_text: str
+    footer_text: str
 
     #: The default manager of ``BlogPost``, narrowed to this row's posts.
     blog_posts: BlogPostManager

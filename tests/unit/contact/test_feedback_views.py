@@ -27,6 +27,7 @@ class TestFeedbackCreateView(APITestCase):
         assert Feedback.objects.count() == 1
 
         feedback = Feedback.objects.first()
+        assert feedback is not None
         assert feedback.name == self.valid_data["name"]
         assert feedback.rating == self.valid_data["rating"]
         assert feedback.category == self.valid_data["category"]
@@ -44,6 +45,7 @@ class TestFeedbackCreateView(APITestCase):
         assert Feedback.objects.count() == 1
 
         feedback = Feedback.objects.first()
+        assert feedback is not None
         assert feedback.name == ""
         assert feedback.email == ""
 

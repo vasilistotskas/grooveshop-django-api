@@ -134,7 +134,7 @@ def submit_change_page(
     *,
     inline_changes: dict[str, object] | None = None,
     **changes,
-) -> HttpResponseBase:
+):
     """Open the change page at *url* and save it with *changes*: the main
     form, every inline's forms and their management forms, as shown.
     *inline_changes* sets a field of each inline form that has it (a tuple

@@ -3,9 +3,12 @@ saved text has its own looked up."""
 
 from __future__ import annotations
 
+from collections.abc import Collection
+from typing import ClassVar, Protocol, runtime_checkable
 from unittest.mock import patch
 
 import pytest
+from parler_rest.fields import TranslatedFieldsField
 from rest_framework import serializers
 
 import urls
@@ -167,7 +170,7 @@ def test_what_a_video_stands_in_has_cached_pages_to_purge():
         assert surfaces_invalidated_by(model), model._meta.label
 
 
-def _subclasses(cls) -> set[type]:
+def _subclasses[T](cls: type[T]) -> set[type[T]]:
     return {
         found
         for child in cls.__subclasses__()
@@ -175,9 +178,33 @@ def _subclasses(cls) -> set[type]:
     }
 
 
-def _rich_texts_served(serializer: type) -> set[str]:
+class _Meta(Protocol):
+    fields: ClassVar[Collection[str]]
+
+
+@runtime_checkable
+class _NamesItsFields(Protocol):
+    """A model serializer: its own ``Meta`` lists what it serves."""
+
+    Meta: type[_Meta]
+
+
+def _fields_named_by(serializer: type) -> Collection[str]:
+    assert isinstance(serializer, _NamesItsFields), serializer
+    return serializer.Meta.fields
+
+
+def _translated_model(serializer: type[serializers.Serializer]):
+    """The model whose texts it serves in every language, or ``None``."""
     field = serializer._declared_fields.get("translations")
-    shared = getattr(field, "shared_model", None)
+    return (
+        field.shared_model if isinstance(field, TranslatedFieldsField) else None
+    )
+
+
+def _rich_texts_served(serializer: type[serializers.Serializer]) -> set[str]:
+    field = serializer._declared_fields.get("translations")
+    shared = _translated_model(serializer)
     if shared is None:
         return set()
     translation = shared._parler_meta.root_model
@@ -210,12 +237,11 @@ def test_every_answer_that_carries_a_rich_text_lists_its_videos():
         if not issubclass(serializer, EmbeddedVideosMixin)
         or (
             issubclass(serializer, serializers.ModelSerializer)
-            and "embedded_videos" not in serializer.Meta.fields
+            and "embedded_videos" not in _fields_named_by(serializer)
         )
     } == LISTED_BY_THE_ANSWER_AROUND_IT
     assert {
-        serializer._declared_fields["translations"].shared_model._meta.label
-        for serializer in carrying
+        _translated_model(serializer)._meta.label for serializer in carrying
     } == {
         "blog.BlogAuthor",
         "blog.BlogCategory",

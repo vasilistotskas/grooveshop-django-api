@@ -261,10 +261,14 @@ class TestTheCatalogueReadsLinks:
     def test_a_block_may_declare_links(self):
         catalogue = parse_catalogue(self.block(linkRefs=["/link", "/a/*/link"]))
 
-        assert catalogue.get("cta").link_refs == ("/link", "/a/*/link")
+        cta = catalogue.get("cta")
+        assert cta is not None
+        assert cta.link_refs == ("/link", "/a/*/link")
 
     def test_a_block_without_links_states_none(self):
-        assert parse_catalogue(self.block()).get("cta").link_refs == ()
+        cta = parse_catalogue(self.block()).get("cta")
+        assert cta is not None
+        assert cta.link_refs == ()
 
     def test_a_block_that_leaves_the_key_out_is_refused(self):
         payload = self.block()
@@ -319,7 +323,9 @@ class TestTheCatalogueReadsLinks:
             )
         )
 
-        assert catalogue.get("cta").link_refs == (
+        cta = catalogue.get("cta")
+        assert cta is not None
+        assert cta.link_refs == (
             "/prompt/ctaLink",
             "/cards/*/link",
         )

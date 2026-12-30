@@ -37,6 +37,10 @@ def test_a_refused_destroy_carries_a_code_and_no_exception_text(refusal, code):
     ):
         view.destroy(view.request)
 
-    assert caught.value.detail["detail"].code == code
+    detail = caught.value.detail
+    assert isinstance(detail, dict)
+    detail_err = detail["detail"]
+    assert not isinstance(detail_err, (list, dict))
+    assert detail_err.code == code
     assert "secret_schema" not in str(caught.value.detail)
     assert "Refusing" not in str(caught.value.detail)

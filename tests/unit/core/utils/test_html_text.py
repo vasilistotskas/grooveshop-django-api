@@ -49,7 +49,9 @@ def test_the_blog_index_holds_the_words_of_the_body():
     assert document["body"] == "Καλημέρα"
     assert document["body_greeklish"] == "kalimera"
     assert "media" not in document["body"]
-    assert BlogPostTranslation.MeiliMeta.displayed_fields.count("body") == 1
+    displayed = BlogPostTranslation.MeiliMeta.displayed_fields
+    assert displayed is not None
+    assert list(displayed).count("body") == 1
 
 
 @pytest.mark.django_db

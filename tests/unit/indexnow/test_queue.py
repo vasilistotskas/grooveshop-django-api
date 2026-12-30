@@ -170,6 +170,7 @@ class TestProduct:
         drain()
 
         translation = product.translations.first()
+        assert translation is not None
         translation.name = "A new name"
         translation.save()
 
@@ -178,6 +179,7 @@ class TestProduct:
     def test_a_draft_translation_queues_nothing(self, indexnow_on):
         product = ProductFactory(active=False)
         translation = product.translations.first()
+        assert translation is not None
         translation.name = "A new name"
         translation.save()
 
@@ -219,6 +221,7 @@ class TestBlogPost:
         drain()
 
         translation = post.translations.first()
+        assert translation is not None
         translation.title = "A new title"
         translation.save()
 

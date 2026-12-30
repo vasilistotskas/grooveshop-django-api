@@ -11,6 +11,7 @@ from django.utils.translation import gettext, pgettext
 
 from product.models.review import ProductReview
 from shipping.admin import ShippingRateInline
+from tests.utils.model_fields import model_field
 
 
 def test_each_rate_meaning_has_its_own_greek_translation():
@@ -21,7 +22,7 @@ def test_each_rate_meaning_has_its_own_greek_translation():
 
 
 def test_review_rate_field_keeps_the_rating_translation():
-    field = ProductReview._meta.get_field("rate")
+    field = model_field(ProductReview, "rate")
     with translation.override("el"):
         assert str(field.verbose_name) == "Βαθμολογία"
 

@@ -62,7 +62,7 @@ def test_every_mixin_actually_contributes_its_filters(mixin):
 
 def test_a_consumer_inherits_them():
     """End to end: the one FilterSet that composes the metadata mixin."""
-    exposed = set(ProductFilter.base_filters)
+    exposed = set(getattr(ProductFilter, "base_filters", ()))
 
     assert {
         "uuid",

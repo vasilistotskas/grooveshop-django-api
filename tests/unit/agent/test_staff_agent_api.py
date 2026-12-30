@@ -13,6 +13,7 @@ from decimal import Decimal
 
 from allauth.core.context import request_context
 from allauth.idp.oidc.models import Client, Token
+from django import forms
 from django.core.exceptions import ValidationError
 from django.db import connection
 from django.test import RequestFactory
@@ -444,8 +445,10 @@ class StaffIssuerAdapterTestCase(APITestCase):
             user=None,
             requested_scopes=["admin:orders:read", "admin:builder:write"],
         )
+        scopes_field = form.fields["scopes"]
+        assert isinstance(scopes_field, forms.ChoiceField)
         self.assertEqual(
-            [scope for scope, _label in form.fields["scopes"].choices],
+            [scope for scope, _label in scopes_field.choices],
             ["admin:orders:read", "admin:builder:write"],
         )
 

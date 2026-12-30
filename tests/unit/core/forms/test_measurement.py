@@ -11,6 +11,12 @@ from unfold.widgets import (
 from core.forms.measurement import MeasurementFormField, MeasurementWidget
 
 
+def _unit_choices(field: MeasurementFormField):
+    unit_field = field.fields[1]
+    assert isinstance(unit_field, forms.ChoiceField)
+    return unit_field.choices
+
+
 class MockMeasureBase:
     STANDARD_UNIT = "kg"
     LABELS = {"kg": "Kilogram", "g": "Gram", "lb": "Pound"}
@@ -154,7 +160,7 @@ class TestMeasurementFormField(SimpleTestCase):
         field = MeasurementFormField(measurement=Speed)
 
         self.assertEqual(field.measurement, Speed)
-        choices = field.fields[1].choices
+        choices = _unit_choices(field)
         self.assertTrue(any("__" in choice[0] for choice in choices))
 
     def test_init_bidimensional_with_custom_separator(self):
@@ -162,7 +168,7 @@ class TestMeasurementFormField(SimpleTestCase):
             measurement=Speed, bidimensional_separator=" per "
         )
 
-        choices = field.fields[1].choices
+        choices = _unit_choices(field)
         self.assertTrue(any(" per " in choice[1] for choice in choices))
 
     def test_init_bidimensional_with_invalid_separator(self):
@@ -178,7 +184,7 @@ class TestMeasurementFormField(SimpleTestCase):
             measurement=Weight, unit_choices=custom_choices
         )
 
-        self.assertEqual(field.fields[1].choices, custom_choices)
+        self.assertEqual(_unit_choices(field), custom_choices)
 
     def test_init_with_min_value_validator(self):
         min_weight = Weight(kg=1.0)
@@ -269,7 +275,7 @@ class TestMeasurementFormField(SimpleTestCase):
     def test_auto_generated_unit_choices_regular_measurement(self):
         field = MeasurementFormField(measurement=Weight)
 
-        choices = field.fields[1].choices
+        choices = _unit_choices(field)
         choice_values = [choice[0] for choice in choices]
         self.assertIn("g", choice_values)
         self.assertIn("kg", choice_values)
@@ -277,7 +283,7 @@ class TestMeasurementFormField(SimpleTestCase):
     def test_auto_generated_unit_choices_bidimensional_measurement(self):
         field = MeasurementFormField(measurement=Speed)
 
-        choices = field.fields[1].choices
+        choices = _unit_choices(field)
         choice_values = [choice[0] for choice in choices]
         self.assertTrue(any("__" in choice for choice in choice_values))
 
@@ -399,7 +405,7 @@ class TestMeasurementFormFieldEdgeCases(SimpleTestCase):
         )
 
         self.assertEqual(field.measurement, Weight)
-        self.assertEqual(field.fields[1].choices, custom_choices)
+        self.assertEqual(_unit_choices(field), custom_choices)
         self.assertFalse(field.required)
         self.assertEqual(field.help_text, "Test field")
 
@@ -408,7 +414,7 @@ class TestMeasurementFormFieldEdgeCases(SimpleTestCase):
             measurement=Speed, bidimensional_separator=" / "
         )
 
-        choices = field.fields[1].choices
+        choices = _unit_choices(field)
         self.assertTrue(any(" / " in choice[1] for choice in choices))
 
 

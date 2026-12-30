@@ -30,6 +30,7 @@ from tests.unit.tenant.test_admin_self_service import (
     _store_operator,
     _superuser,
 )
+from tests.utils.model_fields import model_field
 from tests.utils.staff import store_tenant
 
 FIELDS = (
@@ -87,7 +88,7 @@ class TestTheFieldsEnforceThem:
         self, field: str, value: str
     ) -> None:
         with pytest.raises(ValidationError) as caught:
-            Tenant._meta.get_field(field).run_validators(value)
+            model_field(Tenant, field).run_validators(value)
 
         assert caught.value.messages
 
@@ -95,10 +96,10 @@ class TestTheFieldsEnforceThem:
     def test_empty_is_allowed_and_the_database_defaults_it(
         self, field: str
     ) -> None:
-        model_field = Tenant._meta.get_field(field)
+        column = model_field(Tenant, field)
 
-        assert model_field.blank is True
-        assert model_field.db_default == ""
+        assert column.blank is True
+        assert column.db_default == ""
 
 
 class TestManagerAccountNeedsTheAccount:

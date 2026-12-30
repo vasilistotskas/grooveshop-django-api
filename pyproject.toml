@@ -1,5 +1,5 @@
 [project]
-version = "3.389.0"
+version = "3.389.1"
 name = "grooveshop-django-api"
 authors = [
   { name = "Vasilis Totskas", email = "vassilistotskas@msn.com" }
@@ -515,6 +515,19 @@ not-subscriptable = "ignore"
 not-iterable = "ignore"
 no-matching-overload = "ignore"
 missing-typed-dict-key = "ignore"
+
+# Test areas where the two attribute rules are switched back on (#1262).
+[[tool.ty.overrides]]
+include = [
+    "tests_mt/**",
+    "tests/conftest.py",
+    "tests/utils/**",
+    "tests/unit/**",
+]
+
+[tool.ty.overrides.rules]
+missing-attribute = "error"
+missing-union-attribute = "error"
 
 # factory_boy stubs: class-level SubFactory/LazyFunction descriptors
 # are typed as the wrapper, not the resolved model attribute, so

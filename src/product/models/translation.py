@@ -29,13 +29,11 @@ from search.transliteration import (
 lazy from promotion.offers import offer_kind_expression
 
 
-# Suppression is a stubs artefact, not a real override conflict: the two
-# bases declare the method with signatures that django-stubs types
-# differently, and ty reports the pair rather than a mismatch in the code
-# written here.
-class ProductTranslation(
+# parler's ``save_base`` takes ``using`` where Django's takes ``force_insert``.
+# Django calls it by keyword.
+class ProductTranslation(  # ty: ignore[incompatible-method-override]
     TranslatedFieldsModel, SeoTranslationModel, IndexMixin
-):  # ty: ignore[incompatible-method-override]
+):
     master = TranslationsForeignKey(
         "product.Product",
         on_delete=models.CASCADE,

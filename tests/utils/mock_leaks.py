@@ -93,6 +93,7 @@ def mocks_in_first_party_modules() -> list[tuple[str, str, int]]:
 
 def _live_wide_fixtures(item: pytest.Item) -> frozenset[FixtureDef]:
     """The fixtures of a scope wider than the test that are set up now."""
+    assert isinstance(item, pytest.Function), item
     return frozenset(
         chain[-1]
         for chain in item._fixtureinfo.name2fixturedefs.values()

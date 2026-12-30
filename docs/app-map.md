@@ -541,7 +541,11 @@ the engine (`src/recommendation/engine.py`) and its strategies
 (`src/notification/consumers.py`), the per-user group names and the
 send to them, bounded by `NOTIFICATION_PUSH_TIMEOUT_SECONDS`
 (`src/notification/groups.py`), and the single-use WebSocket ticket
-endpoint (`src/notification/views/websocket.py`). Read `AGENTS.md`
+endpoint (`src/notification/views/websocket.py`). Web push to a customer's
+own devices: `PushSubscription`, its routes
+(`src/notification/views/push.py`), the device rules
+(`src/notification/devices.py`) and the sending
+(`src/notification/web_push.py`); read `docs/web-push.md`. Read `AGENTS.md`
 ("WebSocket / Real-time"), and
 `docs/order/emails-and-notifications.md` (section 6.4) for the order
 toasts.

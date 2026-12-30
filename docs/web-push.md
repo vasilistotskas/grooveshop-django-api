@@ -5,7 +5,9 @@
 A store needs customer accounts and `WEB_PUSH_ENABLED` (off by default).
 The store configuration from `tenant/resolve` gives the storefront
 `features.webPush` and `vapidPublicKey`. The latter is empty while the
-feature is off. The switch also controls which recipients the generated
+feature is off, and after a staging refresh, which clears the pair
+([staging refresh](staging-anonymise.md)): an empty key means push is not
+offered. The switch also controls which recipients the generated
 privacy policy lists. Switching it off stops delivery, including jobs
 already waiting in the queue.
 
@@ -39,9 +41,9 @@ PostgreSQL B-tree entry limit. The full user agent is discarded.
 
 One endpoint belongs to one account in that store. Moving it gives it a
 new id so a queued job cannot follow the device to a new owner. Registration
-locks the account while applying `PUSH_DEVICES_PER_ACCOUNT` (10). A new
-device displaces an undelivered device first, then the one last reached
-longest ago. The oldest subscription wins a tie for removal.
+locks the account while applying `PUSH_DEVICES_PER_ACCOUNT` (10). One more
+device takes the place of the one delivered to longest ago; a device nothing
+was sent to yet counts from when it last subscribed.
 
 ## Delivery and lock-screen text
 
@@ -52,10 +54,17 @@ untyped notices do not. One query finds the device ids. For a customer
 with devices and the feature on, [dispatch after commit](deferred-dispatch.md)
 queues one task per device with the recipient UUID and device id.
 
-The task checks the store, feature, account, event and device again.
-It locks the device through delivery. The worker and Safari receive
-the same UTF-8 JSON, encrypted with aes128gcm and limited to 4096 bytes
-including encryption overhead. An example before encryption follows.
+The task checks the store, feature, account, event and device again. It
+holds no transaction or lock while the push service answers, because the
+database ends a session that stays idle in one before the service's
+timeouts run out. So a notice already on its way when its device is signed
+out can still arrive: the storefront also ends the subscription in the
+browser. What the answer writes names the device by id, so it never touches
+a device that has moved to another account meanwhile.
+
+The worker and Safari receive the same UTF-8 JSON, encrypted with aes128gcm.
+The longest title and link stay well inside the 4096 bytes every push service
+takes. An example before encryption follows.
 
 ```json
 {"web_push":8030,"notification":{"title":"Order #42 placed","body":"","lang":"en","tag":"786","navigate":"https://store.example/en/account/orders/42"}}
@@ -67,13 +76,17 @@ message into the body. The carrier events have separate catalogue titles
 because the app supplies Greek alone and the locker message includes an
 address. Review both translations before admitting a new event. The tag
 is the notification id so a repeated delivery replaces its predecessor.
-The link opens the store's primary HTTPS domain in the storefront locale.
+The link opens the store's primary HTTPS domain in the storefront locale. A
+store with no primary domain sends nothing and logs an ERROR.
 
 Registration and delivery both check `PUSH_SERVICE_HOSTS`, a comma-separated
 list. The defaults are the exact hosts `fcm.googleapis.com` and
 `updates.push.services.mozilla.com` and subdomains of `.push.apple.com`
-and `.notify.windows.com`. HTTPS alone is accepted, without user information
-or an explicit port. Redirects are never followed. The connect and read
+and `.notify.windows.com`. A list that cannot be read, an empty one
+included, stops the application at boot. HTTPS alone is accepted, without
+user information or an explicit port. Redirects are never followed. The
+request is a POST to one of these hosts only, so it does not go through
+[`safe_fetch`](safe-fetch.md), which downloads from any public address. The connect and read
 timeouts are `PUSH_CONNECT_TIMEOUT_SECONDS` (3) and `PUSH_READ_TIMEOUT_SECONDS`
 (10). The request uses `PUSH_TTL_SECONDS` (86400) and `PUSH_URGENCY` (normal).
 
@@ -81,7 +94,7 @@ timeouts are `PUSH_CONNECT_TIMEOUT_SECONDS` (3) and `PUSH_READ_TIMEOUT_SECONDS`
 |---|---|
 | 2xx | Record acceptance as the last delivery. This says nothing about whether the customer read it. |
 | 404 or 410 | Delete the subscription. |
-| 429 or 5xx | Retry up to three times. Honour Retry-After in seconds or as an HTTP date, capped by `PUSH_RETRY_AFTER_MAX_SECONDS` (600). Otherwise use exponential backoff with jitter. |
+| 429 or 5xx | Retry up to three times. Honour Retry-After in seconds or as an HTTP date, capped by `PUSH_RETRY_AFTER_MAX_SECONDS` (600). Without one, or with one that cannot be read, use exponential backoff with jitter. |
 | Connection failure or timeout | Retry with backoff and jitter, without carrying the URL in the exception. |
 | Other responses, including redirects and 413 | Log the store, service host and status once at ERROR. Stop. |
 

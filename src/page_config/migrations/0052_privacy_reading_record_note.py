@@ -93,18 +93,23 @@ def correct_reading_note(apps, schema_editor):
             for host, name in identities
         ):
             platform_owned = True
-        elif any(
-            _same(
-                body,
-                render(PREVIOUS[translation.language_code], host, name),
+        else:
+            previous = PREVIOUS[translation.language_code]
+            written_for = next(
+                (
+                    identity
+                    for identity in identities
+                    if _same(body, render(previous, *identity))
+                ),
+                None,
             )
-            for host, name in identities
-        ):
-            translation.body = render(current, site_host, store_name)
+            if written_for is None:
+                merchant_owned = True
+                continue
+            # The identity it names stays: this step changes the note alone.
+            translation.body = render(current, *written_for)
             translation.save(update_fields=["body"])
             platform_owned = True
-        else:
-            merchant_owned = True
 
     if platform_owned and not merchant_owned:
         page.legal_text_revision = REVISION

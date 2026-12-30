@@ -5,6 +5,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from core import celery_app
+from core.cache import invalidation
 from core.monitored_task import MonitoredTask
 from core.retention import delete_in_batches
 from core.retry import TRANSIENT_DB_ERRORS, TRANSIENT_ERRORS
@@ -100,8 +101,10 @@ def reverse_order_points(self, order_id: int) -> dict:
 )
 def sync_loyalty_pause() -> dict:
     """The store switched loyalty off or on: open or close the pause
-    that keeps points from ageing while it is off."""
+    that keeps points from ageing while it is off. The cached comments go:
+    a reader's badge shows only while it is on."""
     LoyaltyService.sync_pause()
+    invalidation.mark_surface_stale("blog")
     return {"status": "success"}
 
 

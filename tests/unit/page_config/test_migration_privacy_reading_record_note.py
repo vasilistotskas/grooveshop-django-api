@@ -101,6 +101,23 @@ class TestPrivacyReadingRecordNote(TestCase):
             )
         assert ContentPage.objects.get(pk=page.pk).updated_at == dated
 
+    def test_keeps_the_identity_the_text_was_written_for(self):
+        """A text seeded before the store had its domain names the platform's:
+        the page's date stays, so nothing but the note may change."""
+        identity = migration_module._SERVER_LOGS._fallback_identity()
+        render_for = migration_module._SERVER_LOGS._render
+        seed(
+            ("el", render_for(migration_module.PREVIOUS["el"], *identity)),
+            revision=17,
+        )
+
+        _run()
+
+        assert stored() == (
+            {"el": render_for(migration_module.CURRENT["el"], *identity)},
+            18,
+        )
+
     def test_an_edited_text_is_kept_and_left_to_review(self):
         edited = _previous("el").replace("Εισαγωγή", "Σκοπός", 1)
         seed(("el", edited), revision=17)

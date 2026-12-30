@@ -352,9 +352,9 @@ the request language, null while the store has none (nothing to switch on). The 
 Switching the badge on requires a verified email; switching it off is always
 allowed so consent can be withdrawn even if the address is no longer verified.
 Switching it off before the first read deletes the record. While the store
-does not reward reading the route answers 404 and comments carry no badge;
-one cached from before the reward was switched off keeps it until its entry
-in the blog cache expires.
+does not reward reading the route answers 404 and comments carry no badge:
+a change of a setting the badge hangs on, or of the loyalty switch, purges
+the blog.
 The badge route has its own per-account request limit (`ReadingBadgeThrottle`),
 separate from `ReadingThrottle`. The badge defaults to off. With consent,
 comments show the badge while the run could still continue: the gap since the

@@ -1,5 +1,6 @@
 from datetime import UTC, datetime, timedelta
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import call, patch
 
 import pytest
 from allauth.account.internal.flows.email_verification import verify_email
@@ -495,6 +496,38 @@ def test_badge_change_purges_blog(rewards, client_for_reader, settings):
         assert _badge(client_for_reader, True).status_code == 200
         assert invalidation.run_queued_purge() == ["blog"]
         purge.assert_called_once_with(["blog"])
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "LOYALTY_STREAK_POINTS",
+        "LOYALTY_STREAK_GRACE_DAYS",
+        "LOYALTY_STREAK_BADGE_EL",
+        "LOYALTY_STREAK_BADGE_EN",
+    ],
+)
+def test_what_the_badge_hangs_on_purges_the_comments(
+    bind_tenant_and_schema, name
+):
+    bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
+    with patch("core.cache.invalidation.mark_surface_stale") as stale:
+        setting, _created = Setting.objects.update_or_create(name=name)
+        stale.reset_mock()
+        setting.save()
+        setting.delete()
+
+    assert [c for c in stale.call_args_list if c == call("blog")] == [
+        call("blog"),
+        call("blog"),
+    ]
+
+
+def test_loyalty_switched_off_or_on_purges_the_comments():
+    with patch("core.cache.invalidation.mark_surface_stale") as stale:
+        tasks.sync_loyalty_pause()
+
+    stale.assert_called_once_with("blog")
 
 
 def test_post_comment_queries_do_not_grow_with_readers(rewards, customer):

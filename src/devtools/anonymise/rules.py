@@ -560,6 +560,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     "usersessions.UserSession": Delete(tenant_only=True),
     "sessions.Session": Delete(tenant_only=True),
     "user.UserDataExport": Delete(),
+    "loyalty.ReadingStreak": Delete(),
     # The files themselves are not in the dump.
     "product.CatalogueJob": Delete(),
     "product.CatalogueImport": Delete(),

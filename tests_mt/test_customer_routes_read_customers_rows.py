@@ -23,6 +23,7 @@ from django.conf import settings
 from django.core.cache import DEFAULT_CACHE_ALIAS, cache, caches
 from django.db import DatabaseError, connection, transaction
 from django.urls import URLPattern, URLResolver, get_resolver
+from django.utils import timezone
 from django_tenants.test.client import TenantClient
 from django_tenants.utils import get_public_schema_name, schema_context
 from extra_settings.models import Setting
@@ -38,7 +39,7 @@ from cart.factories import CartFactory, CartItemFactory
 from forms.factories import FormAnswerFactory
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from loyalty.factories.transaction import PointsTransactionFactory
-from loyalty.models import ReferralCode
+from loyalty.models import ReadingStreak, ReferralCode
 from notification.factories import NotificationFactory, NotificationUserFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
@@ -85,6 +86,7 @@ SEEDED = {
     "giftcard.GiftCard",
     "giftcard.GiftCardPurchase",
     "loyalty.PointsTransaction",
+    "loyalty.ReadingStreak",
     "loyalty.ReferralCode",
     "notification.NotificationUser",
     "order.Order",
@@ -277,6 +279,7 @@ BODY = {
     "quantity": 1,
     "rate": 5,
     "reason": "written",
+    "showBadge": False,
     "username": "written",
     "uuid": str(ROW_UUID),
 }
@@ -374,6 +377,13 @@ def _seed():
             notification=NotificationFactory(id=number),
         )
     PointsTransactionFactory(id=ROW, user=customer, description=MARK)
+    ReadingStreak.objects.create(
+        user=customer,
+        last_read=timezone.localdate(),
+        days=1,
+        longest=ROW,
+        show_badge=True,
+    )
     ReferralCode.objects.create(id=ROW, user=customer, code=MARK)
     GiftCardFactory(id=ROW, issued_to=customer)
     GiftCardPurchaseFactory(id=ROW, buyer=customer)
@@ -424,6 +434,10 @@ def _switch_everything_on(store):
                     name=name,
                     defaults={"value_type": "bool", "value_bool": True},
                 )
+        Setting.objects.update_or_create(
+            name="LOYALTY_STREAK_POINTS",
+            defaults={"value_type": "int", "value_int": 10},
+        )
 
 
 def _platform_accounts(store, kind):
@@ -765,3 +779,9 @@ def test_the_customer_reads_what_the_routes_hold(mt_tenant, monkeypatch):
         "/api/v1/order/my_orders",
         "/api/v1/loyalty/transactions",
     } <= read
+    _, _, (summary_status, summary_body, _) = _call(
+        client, "get", "/api/v1/loyalty/summary", headers, before
+    )
+    assert summary_status == 200
+    assert summary_body["streak"]["longest"] == ROW
+    assert summary_body["streak"]["showBadge"] is True

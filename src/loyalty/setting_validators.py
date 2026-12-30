@@ -25,8 +25,8 @@ def validate_xp_per_level_setting(value: object) -> bool:
 
 
 def validate_referral_setting(value: object) -> bool:
-    """django-extra-settings validator for ``LOYALTY_REFERRAL_*`` and
-    ``LOYALTY_QUIZ_*``: whole points, friends or quizzes, from 0 to
+    """django-extra-settings validator for ``LOYALTY_REFERRAL_*``,
+    ``LOYALTY_QUIZ_*`` and ``LOYALTY_STREAK_POINTS``: whole numbers from 0 to
     ``MAX_POINTS``."""
     return (
         isinstance(value, int)

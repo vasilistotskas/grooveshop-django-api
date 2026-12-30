@@ -58,6 +58,7 @@ from giftcard.privacy import (
 )
 from loyalty.models import (
     PointsTransaction,
+    ReadingStreak,
     Referral,
     ReferralCode,
     ReferralReward,
@@ -390,7 +391,18 @@ def compile_user_data(user) -> dict[str, Any]:
         for c in subject_contact_messages(user)
     ]
 
+    streak = ReadingStreak.objects.filter(user=user).first()
     loyalty: dict[str, Any] = {
+        "reading_streak": {
+            "last_read": _iso(streak.last_read),
+            "days": streak.days,
+            "longest": streak.longest,
+            "grace_used": streak.grace_used,
+            "completed": streak.completed,
+            "show_badge": streak.show_badge,
+        }
+        if streak
+        else None,
         "transactions": [
             {
                 "id": t.id,

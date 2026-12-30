@@ -18,7 +18,7 @@ from devtools.demo_account import reset as account_reset
 from devtools.demo_account import seeding as account_seeding
 from devtools.demo_store import store
 from giftcard.models import GiftCard
-from loyalty.models.transaction import PointsTransaction
+from loyalty.models import PointsTransaction, ReadingStreak
 from notification.models import Notification, NotificationUser
 from order.accounting.invoicing import (
     generate_invoice,
@@ -108,6 +108,16 @@ class TestResetRebuildsTheAccounts:
         assert set(
             PaymentTransaction.objects.values_list("order__status", flat=True)
         ) == {"REFUNDED"}
+
+    def test_reset_clears_the_reading_record(self):
+        prepare_store()
+        account_seeding.seed_demo_account()
+        user = get_user_model().objects.get(email=account_content.RETAIL_EMAIL)
+        ReadingStreak.objects.create(user=user, show_badge=True)
+
+        account_reset.reset_demo_account()
+
+        assert not ReadingStreak.objects.filter(user=user).exists()
 
     def test_a_visitors_changes_are_wiped_and_the_history_comes_back(self):
 

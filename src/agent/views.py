@@ -192,7 +192,7 @@ class AgentInternalBrandGuideView(APIView):
     def get(self, request: Request) -> Response:
         enabled = bool(store_settings.store_setting("CHAT_BRAND_GUIDE_ENABLED"))
         guide = BrandGuide.objects.first() if enabled else None
-        payload = brand_guide.serialize_chat_guide(guide, enabled=enabled)
+        payload = brand_guide.serialize_chat_guide(guide)
         return Response(ChatBrandGuideSerializer(payload).data)
 
 

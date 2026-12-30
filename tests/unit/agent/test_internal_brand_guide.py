@@ -178,3 +178,90 @@ def test_omits_languages_the_store_does_not_serve(tenant, settings):
             },
         },
     }
+
+
+def test_skips_served_language_missing_from_guide(tenant, settings):
+    settings.AGENT_GATEWAY_INTERNAL_SECRET = SECRET
+    switch_store_settings(CHAT_BRAND_GUIDE_ENABLED=True)
+    tenant.default_locale = "el"
+    tenant.available_locales = ["el", "en"]
+    tenant.save(update_fields=["default_locale", "available_locales"])
+    _create_guide(
+        revision=6,
+        languages={
+            "el": {
+                "about": "Ελληνικό κατάστημα.",
+                "tone": "Φιλικό και άμεσο.",
+                "avoid": "Μην αναφέρετε εσωτερικούς προμηθευτές.",
+                "examples": ["Γεια σου!"],
+            },
+        },
+    )
+
+    response = _read()
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "enabled": True,
+        "revision": 6,
+        "formOfAddress": "informal",
+        "neverTranslate": ["GrooveShop", "KefirPro"],
+        "languages": {
+            "el": {
+                "about": "Ελληνικό κατάστημα.",
+                "tone": "Φιλικό και άμεσο.",
+                "examples": ["Γεια σου!"],
+            },
+        },
+    }
+
+
+def test_preserves_entry_with_empty_texts(tenant, settings):
+    settings.AGENT_GATEWAY_INTERNAL_SECRET = SECRET
+    switch_store_settings(CHAT_BRAND_GUIDE_ENABLED=True)
+    tenant.default_locale = "el"
+    tenant.available_locales = ["el"]
+    tenant.save(update_fields=["default_locale", "available_locales"])
+    _create_guide(
+        revision=7,
+        never_translate=[],
+        languages={
+            "el": {
+                "about": "",
+                "tone": "",
+                "avoid": "",
+                "examples": [],
+            },
+        },
+    )
+
+    response = _read()
+
+    assert response.status_code == status.HTTP_200_OK
+    assert response.json() == {
+        "enabled": True,
+        "revision": 7,
+        "formOfAddress": "informal",
+        "neverTranslate": [],
+        "languages": {
+            "el": {
+                "about": "",
+                "tone": "",
+                "examples": [],
+            },
+        },
+    }
+
+
+def test_emits_languages_in_served_locales_order(tenant, settings):
+    settings.AGENT_GATEWAY_INTERNAL_SECRET = SECRET
+    switch_store_settings(CHAT_BRAND_GUIDE_ENABLED=True)
+    tenant.default_locale = "en"
+    tenant.available_locales = ["en", "el"]
+    tenant.save(update_fields=["default_locale", "available_locales"])
+    _create_guide(revision=8)
+
+    response = _read()
+
+    assert response.status_code == status.HTTP_200_OK
+    assert list(response.json()["languages"]) == ["en", "el"]

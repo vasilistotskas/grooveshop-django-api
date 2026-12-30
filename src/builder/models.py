@@ -766,9 +766,10 @@ class FormOfAddress(models.TextChoices):
 class BrandGuide(TimeStampMixinModel):
     """The store's brand voice and wording rules, one row per store schema.
 
-    Read by the editor assistant and ``/mcp/admin`` tools so generated copy
-    matches the store's tone, form of address and protected terminology.
-    One row holds every language in ``languages`` so a single history entry
+    Read by the editor assistant, ``/mcp/admin`` tools and (when
+    ``CHAT_BRAND_GUIDE_ENABLED`` is on) the shoppers' chat assistant so
+    generated copy and chat replies match the store's tone, form of address
+    and protected terminology. One row holds every language in ``languages`` so a single history entry
     versions the whole guide and a restore is atomic. Written only through
     ``builder.brand_guide``.
     """

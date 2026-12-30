@@ -614,7 +614,7 @@ def test_the_gate_takes_nothing_but_identity_routes():
 
 
 def test_every_agent_route_for_a_linked_shopper_is_gated():
-    """``/api/v1/agent/*`` minus the gateway's internal read and the
+    """``/api/v1/agent/*`` minus the gateway's two internal reads and the
     store team's own surface: every view acting for a shopper is an
     ``AgentAPIView``, which refuses while accounts are off."""
 

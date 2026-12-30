@@ -99,8 +99,8 @@ reach them) with `queryset = BrandGuide.objects.none()` so
 
 `BrandGuideAdmin` (`src/builder/admin.py`) registers `BrandGuide`
 view-only: add, change and delete are refused. The form, the history and
-restore are the API above, which the storefront page builder's Brand voice
-panel is to use (storefront PR 586, shipping after this release; #844). It
+restore are the API above, used by the storefront page builder's Brand voice
+panel. It
 is not a `SimpleHistoryAdmin`: django-simple-history's admin history page
 calls `select_related()` with no fields on a model without foreign keys,
 which Django deprecates.
@@ -124,5 +124,8 @@ For the shoppers' chat assistant, the gateway reads
 - When on with a saved guide, it returns `enabled: true`, `revision`,
   `formOfAddress`, `neverTranslate`, and for each language in
   `Tenant.served_locales` that has an entry: `about`, `tone` and
-  `examples`. It never returns `avoid`, unserved languages, `updatedAt` or
-  `updatedBy`.
+  `examples`. The `languages` object is emitted in the store's
+  `Tenant.served_locales` order; a client that needs a deterministic order
+  keeps that key order or sorts the keys itself (JSON object key order is
+  not preserved by every parser, such as Go's `map`). It never returns
+  `avoid`, unserved languages, `updatedAt` or `updatedBy`.

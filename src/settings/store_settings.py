@@ -1730,10 +1730,13 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "ai",
         "label": _("Brand guide in the chat assistant"),
         "help": _(
-            "Lets the store's chat assistant follow your brand guide: form of "
-            "address, words never translated, and for each language your "
-            "store serves, about, tone and examples. What to avoid is not "
-            "used; shoppers may see the rest in answers."
+            "The chat assistant follows your brand guide: Form of address, "
+            "Never translate, and for each language your store serves, About "
+            "the store, Tone of voice and Copy examples. What to avoid is not "
+            "sent to it, so it may still use those words; shoppers may see "
+            "the rest in answers. Needs a saved brand guide and the chat "
+            "assistant on, and uses a little more of your store's AI budget "
+            "in every answer."
         ),
     },
     {

@@ -199,6 +199,14 @@ def test_a_set_up_ends_with_the_password_it_was_begun_with():
     assert not Authenticator.objects.filter(user_id=user.pk).exists()
 
 
+def test_an_account_that_is_gone_is_not_held(person):
+    """Deleted between the caller's read and the lock."""
+    assert staff_mfa.hold_account(person.user) is True
+    type(person.user).objects.filter(pk=person.user.pk).delete()
+
+    assert staff_mfa.hold_account(person.user) is False
+
+
 def test_the_codes_typed_are_kept_out_of_error_reports(person):
     response = prove(person.browser(), "000000")
 

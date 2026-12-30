@@ -6,6 +6,16 @@ app_name = "loyalty"
 
 urlpatterns = [
     path(
+        "loyalty/streak/read",
+        LoyaltyViewSet.as_view({"post": "read"}),
+        name="loyalty-streak-read",
+    ),
+    path(
+        "loyalty/streak/badge",
+        LoyaltyViewSet.as_view({"put": "badge"}),
+        name="loyalty-streak-badge",
+    ),
+    path(
         "loyalty/summary",
         LoyaltyViewSet.as_view({"get": "summary"}),
         name="loyalty-summary",

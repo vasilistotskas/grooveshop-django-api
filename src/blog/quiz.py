@@ -5,6 +5,7 @@ reward is for finishing, so nothing here reads an answer.
 """
 
 from dataclasses import dataclass
+from uuid import uuid4
 
 from allauth.account.models import EmailAddress
 from django.db import transaction
@@ -57,6 +58,9 @@ def reward_quiz(post: BlogPost, user: UserAccount) -> QuizReward:
         user=user, post=post, day=today, points=points
     )
     LoyaltyService.grant_bonus(
-        user, points, description=descriptions.QUIZ_REWARD
+        user,
+        points,
+        description=descriptions.QUIZ_REWARD,
+        transaction_id=uuid4(),
     )
     return QuizReward(points)

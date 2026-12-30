@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
 from typing import Any
+from uuid import UUID, uuid4
 
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
@@ -539,10 +540,17 @@ class LoyaltyService:
 
     @classmethod
     def grant_bonus(
-        cls, user, points: int, *, description: str, order=None
+        cls,
+        user,
+        points: int,
+        *,
+        description: str,
+        order=None,
+        transaction_id: UUID,
     ) -> None:
         """Give *user* a ``BONUS``: points that add no XP and do not expire."""
         PointsTransaction.objects.create(
+            uuid=transaction_id,
             user=user,
             points=points,
             transaction_type=TransactionType.BONUS,
@@ -974,6 +982,7 @@ class LoyaltyService:
             user,
             bonus_points,
             description=descriptions.NEW_CUSTOMER,
+            transaction_id=uuid4(),
             order=order,
         )
 

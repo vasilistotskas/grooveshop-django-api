@@ -67,6 +67,8 @@ FAIL_OPEN = {
     "GatewayUserRateThrottle",
     "UserIdRateThrottle",
     "QuizCompleteThrottle",
+    "ReadingThrottle",
+    "ReadingBadgeThrottle",
     "UserBudgetThrottle",
     "AnonIpRateThrottle",
     "GatewayAnonThrottle",

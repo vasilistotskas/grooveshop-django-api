@@ -1382,6 +1382,9 @@ msgstr "Ένας πελάτης γράφει κριτική μόνο για πρ
 msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 msgstr "Ο πελάτης λαμβάνει email μόλις η παραγγελία του έχει μεταφορική και αριθμό παρακολούθησης. Αυτό δεν αναιρείται."
 
+msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
+msgstr "Ο πελάτης με επιβεβαιωμένο email κερδίζει αυτούς τους πόντους κάθε φορά που συμπληρώνει μια σειρά ημερών ανάγνωσης. Κρατήστε μικρή την ανταμοιβή, επειδή το πρόγραμμα περιήγησης αναφέρει την ανάγνωση. Δημοσιεύστε τους κανόνες στους όρους του Loyalty πριν ενεργοποιήσετε τη λειτουργία."
+
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
 msgstr "Ένας πελάτης υπαναχώρησε από την παραγγελία #%(order_id)s. Ελέγξτε τη δήλωση στο διαχειριστικό· δεν έχουν επιστραφεί χρήματα."
@@ -5007,6 +5010,9 @@ msgstr "Επιλέξτε έως %(most)d προϊόντα."
 msgid "Choose what to change."
 msgstr "Επιλέξτε τι θα αλλάξετε."
 
+msgid "Choose whether to show the reading badge on comments"
+msgstr "Επιλέξτε αν θα εμφανίζεται το σήμα ανάγνωσης στα σχόλια"
+
 msgid "Choose your new photos and files again: the browser does not keep them."
 msgstr "Επιλέξτε ξανά τις νέες φωτογραφίες και τα αρχεία: ο browser δεν τα κρατάει."
 
@@ -5977,6 +5983,15 @@ msgstr "ΑΜΦΙΣΒΗΤΗΣΗ"
 msgid "Daily movements"
 msgstr "Ημερήσιες κινήσεις"
 
+msgid "Daily reading reward"
+msgstr "Ανταμοιβή καθημερινής ανάγνωσης"
+
+msgid "Daily reading rewards"
+msgstr "Ανταμοιβές καθημερινής ανάγνωσης"
+
+msgid "Daily reading rewards are off."
+msgstr "Οι ανταμοιβές καθημερινής ανάγνωσης είναι απενεργοποιημένες."
+
 #, python-format
 msgid "Daily stock movements over the last %(window_days)s days. Reservations and releases hold units without changing physical stock."
 msgstr "Ημερήσιες κινήσεις αποθέματος τις τελευταίες %(window_days)s ημέρες. Οι δεσμεύσεις και οι απελευθερώσεις κρατούν μονάδες χωρίς να αλλάζουν το φυσικό απόθεμα."
@@ -6026,6 +6041,9 @@ msgstr "Ημερομηνίες"
 
 msgid "Day"
 msgstr "Ημέρα"
+
+msgid "Days a reader can miss"
+msgstr "Ημέρες που μπορεί να χάσει ο αναγνώστης"
 
 msgid "Days after delivery the customer may withdraw from the order, fixed when it was placed from the store's return window. A later change of the return window does not move it."
 msgstr "Ημέρες μετά την παράδοση μέσα στις οποίες ο πελάτης μπορεί να υπαναχωρήσει από την παραγγελία, καθορισμένες όταν η παραγγελία καταχωρήθηκε από την προθεσμία επιστροφής του καταστήματος. Μεταγενέστερη αλλαγή της προθεσμίας επιστροφής δεν τις αλλάζει."
@@ -9700,6 +9718,9 @@ msgstr "Επαλήθευση ιστότοπου Google"
 msgid "Google's ID of the accepted request, to look its status up with."
 msgstr "Το αναγνωριστικό που έδωσε η Google στο αίτημα που δέχτηκε, για να δεις την κατάστασή του."
 
+msgid "Grace days used"
+msgstr "Ημέρες χάριτος που χρησιμοποιήθηκαν"
+
 msgid "Gram (g)"
 msgstr "Γραμμάριο (g)"
 
@@ -10060,6 +10081,12 @@ msgstr "Πόση ώρα περιμένει το κατάστημα απάντη�
 
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
+
+msgid "How many days a customer can miss in each streak without starting again. Missed days do not count towards the reward."
+msgstr "Πόσες ημέρες μπορεί να χάσει ο πελάτης σε κάθε σειρά χωρίς να ξεκινήσει από την αρχή. Οι ημέρες που έχασε δεν μετρούν για την ανταμοιβή."
+
+msgid "How many days a customer must read to earn the points. Each day counts once. Changes apply on the next reading day."
+msgstr "Πόσες ημέρες πρέπει να διαβάσει ο πελάτης για να κερδίσει τους πόντους. Κάθε ημέρα μετρά μία φορά. Οι αλλαγές ισχύουν από την επόμενη ημέρα ανάγνωσης."
 
 msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
 msgstr "Πόσες ημέρες μετά την παράδοση μπορεί ο πελάτης να επιστρέψει ένα προϊόν, έως 365· να συμφωνεί με το κείμενο της σελίδας επιστροφών, γιατί αυτόν τον αριθμό μαθαίνει η Google. Πάνω από 14 μεγαλώνει και η νόμιμη προθεσμία υπαναχώρησης, μόνο για τις παραγγελίες που γίνονται από εκεί και πέρα· με 0 δεν δηλώνεται διάστημα, και ισχύουν πάντα οι 14 ημέρες του νόμου."
@@ -11287,6 +11314,9 @@ msgstr "Τελευταία αγορά πριν από"
 msgid "Last purchase on or after"
 msgstr "Τελευταία αγορά από"
 
+msgid "Last reading date"
+msgstr "Ημερομηνία τελευταίας ανάγνωσης"
+
 msgid "Last reminder at"
 msgstr "Τελευταία υπενθύμιση"
 
@@ -11767,6 +11797,9 @@ msgstr "Λογότυπο (Ανοιχτόχρωμο)"
 
 msgid "Long (>500 chars)"
 msgstr "Μεγάλο (>500 χαρακτήρες)"
+
+msgid "Longest reading streak"
+msgstr "Μεγαλύτερη σειρά ημερών ανάγνωσης"
 
 msgid "Longest time to pay, with retries"
 msgstr "Μέγιστος χρόνος πληρωμής, με νέες προσπάθειες"
@@ -15483,6 +15516,9 @@ msgstr "Λήξη των πόντων της συναλλαγής %(transaction)s
 msgid "Points for a blog quiz"
 msgstr "Πόντοι για κουίζ του blog"
 
+msgid "Points for daily reading"
+msgstr "Πόντοι για καθημερινή ανάγνωση"
+
 msgid "Points for each level"
 msgstr "Πόντοι για κάθε επίπεδο"
 
@@ -16468,8 +16504,26 @@ msgstr "Δείτε τη διεύθυνση στις ρυθμίσεις του κ
 msgid "Read the guide"
 msgstr "Διαβάστε τον οδηγό"
 
+msgid "Reading badge in English"
+msgstr "Badge ανάγνωσης στα αγγλικά"
+
+msgid "Reading badge in Greek"
+msgstr "Badge ανάγνωσης στα ελληνικά"
+
+msgid "Reading days"
+msgstr "Ημέρες ανάγνωσης"
+
+msgid "Reading days for a reward"
+msgstr "Ημέρες ανάγνωσης για την ανταμοιβή"
+
 msgid "Reading progress and back to top"
 msgstr "Πρόοδος ανάγνωσης και επιστροφή στην αρχή"
+
+msgid "Reading streak"
+msgstr "Σειρά ημερών ανάγνωσης"
+
+msgid "Reading streaks"
+msgstr "Σειρές ημερών ανάγνωσης"
 
 #, python-format
 msgid "Reads %(language)s"
@@ -16695,6 +16749,9 @@ msgstr "Σημείωση συμφωνίας"
 
 msgid "Record COD received outside ACS"
 msgstr "Καταγραφή αντικαταβολής που εισπράχθηκε εκτός ACS"
+
+msgid "Record a reading day"
+msgstr "Καταγραφή ημέρας ανάγνωσης"
 
 msgid "Record a suggestion impression or click"
 msgstr "Καταγραφή προβολής ή κλικ πρότασης"
@@ -18919,11 +18976,17 @@ msgstr "Να μην εμφανίζεται τίποτα αντί για λιγό
 msgid "Show or hide a product category"
 msgstr "Εμφάνιση ή απόκρυψη κατηγορίας προϊόντων"
 
+msgid "Show reading badge"
+msgstr "Εμφάνιση Badge ανάγνωσης"
+
 msgid "Show the orders"
 msgstr "Δείτε τις παραγγελίες"
 
 msgid "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
 msgstr "Εμφανίζεται αμέσως κάτω από την κριτική, με το όνομα του καταστήματος και την ημερομηνία. Ο πελάτης ενημερώνεται μία φορά, αν το ζήτησε."
+
+msgid "Shown beside comments while the customer keeps reading, also after a completed streak, and wants the badge. Leave blank to hide it."
+msgstr "Εμφανίζεται δίπλα στα σχόλια όσο ο πελάτης συνεχίζει να διαβάζει, ακόμα και μετά από μια ολοκληρωμένη σειρά, και θέλει το Badge. Αφήστε το κενό για να μην εμφανίζεται."
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Εμφανίζεται στη σελίδα κάθε προϊόντος αυτής της μάρκας, εκτός αν το προϊόν έχει άλλον κατασκευαστή."
@@ -19628,6 +19691,9 @@ msgstr "Αλυσίδα στρατηγικών"
 
 msgid "Strategy code → weight in 0..1. Missing codes default to 1.0. With \"Learn weights\" on, replaced nightly from each strategy's attach rate on this surface."
 msgstr "Κωδικός στρατηγικής → βάρος στο διάστημα 0..1. Οι κωδικοί που λείπουν έχουν προεπιλεγμένη τιμή 1.0. Με ενεργή την «Εκμάθηση βαρών» αντικαθίστανται κάθε βράδυ από το ποσοστό αγορών κάθε στρατηγικής σε αυτή την επιφάνεια."
+
+msgid "Streak completed"
+msgstr "Ολοκληρωμένη σειρά ημερών ανάγνωσης"
 
 msgid "Streams the JSON bundle of one of this user's data exports. Only the account's owner can read it, signed in: the address holds no credential."
 msgstr "Επιστρέφει το αρχείο JSON μιας εξαγωγής δεδομένων αυτού του χρήστη. Μόνο ο κάτοχος του λογαριασμού μπορεί να το διαβάσει, συνδεδεμένος: η διεύθυνση δεν περιέχει διαπιστευτήριο."
@@ -20815,7 +20881,7 @@ msgid "The channel the order's cart was started from, named like the order sourc
 msgstr "Το κανάλι από το οποίο ξεκίνησε το καλάθι της παραγγελίας, με το όνομα που έχει η πηγή της παραγγελίας. Κενό όταν το καλάθι δεν είχε καταγεγραμμένη πηγή."
 
 msgid "The chat assistant follows your brand guide: Form of address, Never translate, and for each language your store serves, About the store, Tone of voice and Copy examples. What to avoid is not sent to it, so it may still use those words; shoppers may see the rest in answers. Needs a saved brand guide and the chat assistant on, and uses a little more of your store's AI budget in every answer."
-msgstr "Ο βοηθός συνομιλίας ακολουθεί τον οδηγό επωνυμίας σας: Προσφώνηση, Όροι που δεν μεταφράζονται και, για κάθε γλώσσα που εξυπηρετεί το κατάστημα, Σχετικά με το κατάστημα, Ύφος γραφής και Παραδείγματα κειμένων. Το «Τι να αποφεύγεται» δεν του αποστέλλεται, οπότε μπορεί να χρησιμοποιεί ακόμη αυτές τις λέξεις· οι πελάτες μπορεί να δουν τα υπόλοιπα στις απαντήσεις. Χρειάζεται αποθηκευμένο οδηγό επωνυμίας και ενεργό τον βοηθό συνομιλίας, και καταναλώνει λίγο περισσότερο από το όριο AI του καταστήματος σε κάθε απάντηση."
+msgstr "Ο βοηθός συνομιλίας ακολουθεί τον οδηγό επωνυμίας σας: Προσφώνηση, Όροι που δεν μεταφράζονται και, για κάθε γλώσσα που εξυπηρετεί το κατάστημα, Σχετικά με το κατάστημα, Ύφος γραφής και Παραδείγματα κειμένων. Το «Τι να αποφεύγεται» δεν του αποστέλλεται, οπότε μπορεί να χρησιμοποιεί ακόμη αυτές τις λέξεις· οι πελάτες μπορεί να δουν τα υπόλοιπα στις απαντήσεις. Η λειτουργία απαιτεί αποθηκευμένο οδηγό επωνυμίας και ενεργό βοηθό συνομιλίας και κάθε απάντηση ξοδεύει λίγο μεγαλύτερο μέρος από το όριο AI του καταστήματος."
 
 msgid "The cheapest delivery checkout would charge a cart holding this product alone, after its free-shipping threshold and free-shipping promotions."
 msgstr "Η φθηνότερη αποστολή που θα χρέωνε η ολοκλήρωση αγοράς σε ένα καλάθι μόνο με αυτό το προϊόν, μετά το όριο δωρεάν αποστολής και τις προωθήσεις δωρεάν αποστολής."
@@ -24923,6 +24989,12 @@ msgstr "Επαλήθευση και συνέχεια"
 msgid "Verify and log in"
 msgstr "Επαλήθευση και σύνδεση"
 
+msgid "Verify your email address to earn reading rewards."
+msgstr "Επιβεβαιώστε το email σας για να κερδίσετε ανταμοιβές ανάγνωσης."
+
+msgid "Verify your email address to show the reading badge."
+msgstr "Επιβεβαιώστε το email σας για να εμφανίσετε το Badge ανάγνωσης."
+
 msgid "Version"
 msgstr "Έκδοση"
 
@@ -25271,6 +25343,9 @@ msgstr "Ελπίζουμε να σας δούμε ξανά σύντομα!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "Ελπίζουμε να είστε ικανοποιημένοι με την αγορά σας. Αν έχετε οποιοδήποτε πρόβλημα με την παραγγελία σας, παρακαλούμε επικοινωνήστε με την εξυπηρέτηση πελατών μας."
 
+msgid "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
+msgstr "Κρατάμε την προτίμησή σας για το σήμα. Με τη συγκατάθεσή σας (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ), εμφανίζουμε δημόσια το σήμα καθημερινής ανάγνωσης δίπλα στα σχόλιά σας όσο συνεχίζετε να διαβάζετε. Μπορείτε να ανακαλέσετε τη συγκατάθεσή σας ανά πάσα στιγμή απενεργοποιώντας το σήμα."
+
 msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 msgstr "Δικαιούμαστε να καθυστερήσουμε την επιστροφή χρημάτων μέχρις ότου λάβουμε πίσω τα αγαθά ή μέχρις ότου εσείς παράσχετε αποδείξεις ότι στείλατε πίσω τα αγαθά, όποιο από τα δύο συμβεί πρώτο."
 
@@ -25289,6 +25364,9 @@ msgstr "Λάβαμε την υπαναχώρησή σας"
 #, python-brace-format
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "Λάβαμε την υπαναχώρησή σας - Παραγγελία #{order_id}"
+
+msgid "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
+msgstr "Χρησιμοποιούμε αυτή την καταγραφή για να σας απονέμουμε πόντους στο πλαίσιο του προγράμματος επιβράβευσης. Νομική βάση είναι η εκτέλεση της σύμβασής μας μαζί σας (άρθρο 6 παρ. 1 στοιχ. β΄ ΓΚΠΔ)."
 
 msgid "We will bear the cost of returning the goods."
 msgstr "Εμείς θα επιβαρυνθούμε με τη δαπάνη επιστροφής των αγαθών."
@@ -25806,6 +25884,9 @@ msgstr "Όταν είναι true, μόνο προϊόντα με απόθεμα 
 
 msgid "When true, the facets answer a filter sidebar in this one request. The category and brand counts leave out their own selection (the attribute_values counts always do), so picking one does not hide its alternatives. The effective_price stats are those of the whole catalogue, or of scopeCategory's subtree, and the likes_count and view_count stats those of the whole catalogue: none follows the query or the other filters, so a slider's range does not move as filters change."
 msgstr "Όταν είναι true, τα facets απαντούν σε ένα πλαϊνό φίλτρων μέσα στο ίδιο αίτημα. Τα πλήθη κατηγορίας και μάρκας αφήνουν έξω τη δική τους επιλογή (τα πλήθη attribute_values το κάνουν πάντα), ώστε η επιλογή ενός να μην κρύβει τα υπόλοιπα. Τα στατιστικά effective_price αφορούν όλο τον κατάλογο ή τις υποκατηγορίες του scopeCategory, και τα στατιστικά likes_count και view_count όλο τον κατάλογο: κανένα δεν ακολουθεί το ερώτημα ή τα άλλα φίλτρα, ώστε το εύρος ενός slider να μην μετακινείται όταν αλλάζουν τα φίλτρα."
+
+msgid "When you read while signed in with a verified email, we keep the date you last read, your current and longest streaks, missed days used and whether you completed the current streak. We do not record which article you read for this reward."
+msgstr "Όταν διαβάζετε ενώ είστε συνδεδεμένοι με επιβεβαιωμένο email, κρατάμε την ημερομηνία της τελευταίας ανάγνωσης, την τρέχουσα και τη μεγαλύτερη σειρά ημερών ανάγνωσης, πόσες ημέρες χάσατε χωρίς να διακοπεί η σειρά και αν ολοκληρώσατε την τρέχουσα σειρά. Για αυτή την ανταμοιβή δεν καταγράφουμε ποιο άρθρο διαβάσατε."
 
 msgid "When your team downloads one ACS voucher, it is marked as printed. Turn it off if you download vouchers first and print them later: then only printing many labels together marks them."
 msgstr "Όταν η ομάδα σας κατεβάζει ένα voucher ACS, σημειώνεται ως εκτυπωμένο. Κλείστε το αν πρώτα κατεβάζετε τα voucher και τα τυπώνετε αργότερα: τότε τα σημειώνει μόνο η μαζική εκτύπωση ετικετών."
@@ -26919,6 +27000,9 @@ msgstr "Το πλάνο σας έληξε"
 
 msgid "Your plan is expiring"
 msgstr "Το πλάνο σας λήγει"
+
+msgid "Your reading record, badge preference and points history are deleted with your account."
+msgstr "Η καταγραφή των ημερών ανάγνωσης, η προτίμησή σας για το σήμα και το ιστορικό πόντων διαγράφονται μαζί με τον λογαριασμό σας."
 
 msgid "Your refund has been processed and should appear in your account soon."
 msgstr "Η επιστροφή χρημάτων σας έχει επεξεργαστεί και θα εμφανιστεί σύντομα στον λογαριασμό σας."

@@ -2,7 +2,12 @@ from datetime import UTC, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
+from allauth.account.internal.flows.email_verification import verify_email
+from allauth.account.models import EmailAddress
+from django.contrib.messages.storage.fallback import FallbackStorage
+from django.contrib.sessions.backends.db import SessionStore
 from django.db import DEFAULT_DB_ALIAS, IntegrityError, connections, transaction
+from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
@@ -50,19 +55,20 @@ def rewards():
     set_store_setting_int("LOYALTY_STREAK_DAYS", 2)
 
 
-def _read(client):
-    return client.post(reverse("loyalty:loyalty-streak-read"))
+def _read(client, **headers):
+    return client.post(reverse("loyalty:loyalty-streak-read"), headers=headers)
 
 
 def _summary(client):
     return client.get(reverse("loyalty:loyalty-summary")).json()["streak"]
 
 
-def _badge(client, show):
+def _badge(client, show, **headers):
     return client.put(
         reverse("loyalty:loyalty-streak-badge"),
         {"showBadge": show},
         format="json",
+        headers=headers,
     )
 
 
@@ -298,18 +304,143 @@ def test_expired_run_and_withdrawn_consent_hide_the_badge(
 
 def test_badge_requires_verified_email(rewards, customer, client_for_reader):
     customer.emailaddress_set.update(verified=False)
-    result = _badge(client_for_reader, True)
-    assert result.status_code == 403
-    assert result.json() == _read(client_for_reader).json()
+    badge = _badge(client_for_reader, True, **{"X-Language": "en"})
+    read = _read(client_for_reader, **{"X-Language": "en"})
+    assert (badge.status_code, badge.json()["code"]) == (
+        403,
+        "unverified_email",
+    )
+    assert badge.json()["detail"] == (
+        "Verify your email address to show the reading badge."
+    )
+    assert read.json()["detail"] == (
+        "Verify your email address to earn reading rewards."
+    )
     assert not ReadingStreak.objects.filter(user=customer).exists()
 
 
-def test_badge_shares_the_read_limit(rewards, client_for_reader, monkeypatch):
+def test_badge_off_allowed_without_verified_email(
+    rewards, customer, client_for_reader
+):
+    post = BlogPostFactory(is_published=True, num_comments=0)
+    comment = BlogCommentFactory(user=customer, post=post, approved=True)
+    ReadingStreak.objects.create(
+        user=customer, last_read=timezone.localdate(), days=1, show_badge=True
+    )
+    customer.emailaddress_set.update(verified=False)
+    result = _badge(client_for_reader, False)
+    assert result.status_code == 200
+    assert result.json()["showBadge"] is False
+    assert ReadingStreak.objects.get(user=customer).show_badge is False
+    rows = (
+        APIClient()
+        .get(reverse("blog-comment-list"), headers={"X-Language": "en"})
+        .json()["results"]
+    )
+    assert (
+        next(row for row in rows if row["id"] == comment.pk)["readingBadge"]
+        is None
+    )
+
+
+def test_badge_off_not_blocked_by_reading_throttle(
+    rewards, customer, client_for_reader, monkeypatch
+):
+    ReadingStreak.objects.create(
+        user=customer, last_read=timezone.localdate(), days=1, show_badge=True
+    )
     monkeypatch.setattr(
         "loyalty.throttles.ReadingThrottle.rate", "1/minute", raising=False
     )
     assert _read(client_for_reader).status_code == 200
-    assert _badge(client_for_reader, True).status_code == 429
+    assert _read(client_for_reader).status_code == 429
+    result = _badge(client_for_reader, False)
+    assert result.status_code == 200
+    assert result.json()["showBadge"] is False
+
+
+def test_badge_has_its_own_throttle(rewards, client_for_reader, monkeypatch):
+    monkeypatch.setattr(
+        "loyalty.throttles.ReadingBadgeThrottle.rate",
+        "1/minute",
+        raising=False,
+    )
+    assert _badge(client_for_reader, True).status_code == 200
+    assert _badge(client_for_reader, False).status_code == 429
+    assert _read(client_for_reader).status_code == 200
+
+
+@pytest.mark.django_db(transaction=True)
+def test_unverified_read_does_not_wait_for_proof_to_commit(rewards, customer):
+    customer.emailaddress_set.update(verified=False)
+    terms = reading.current_terms()
+    assert terms is not None
+    failures = []
+    answers = []
+    with transaction.atomic():
+        UserAccount.objects.select_for_update().get(pk=customer.pk)
+        customer.emailaddress_set.update(verified=True)
+        other = in_thread(
+            lambda: answers.append(reading.record_read(customer, terms)),
+            failures,
+        )
+        blocked = other.blocked_within(10)
+    other.finish(30)
+    assert failures == []
+    assert not blocked
+    assert answers == [None]
+    assert not ReadingStreak.objects.exists()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_handover_purges_blog_when_deleted_row_showed_badge(
+    rewards, customer, settings
+):
+    settings.DISABLE_CACHE = False
+    customer.emailaddress_set.update(verified=False)
+    address = EmailAddress.objects.get(user=customer)
+    ReadingStreak.objects.create(
+        user=customer, last_read=timezone.localdate(), days=1, show_badge=True
+    )
+    request = RequestFactory().post("/")
+    request.session = SessionStore()
+    request.session.create()
+    request._messages = FallbackStorage(request)
+    with (
+        patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+        patch("core.cache.service.CacheService.purge") as purge,
+    ):
+        purge.return_value.failed_surfaces = []
+        with transaction.atomic():
+            verify_email(request, address)
+        assert not ReadingStreak.objects.filter(user=customer).exists()
+        assert invalidation.run_queued_purge() == ["blog"]
+        purge.assert_called_once_with(["blog"])
+
+
+@pytest.mark.django_db(transaction=True)
+def test_handover_skips_blog_purge_when_badge_was_off(
+    rewards, customer, settings
+):
+    settings.DISABLE_CACHE = False
+    customer.emailaddress_set.update(verified=False)
+    address = EmailAddress.objects.get(user=customer)
+    ReadingStreak.objects.create(
+        user=customer, last_read=timezone.localdate(), days=1, show_badge=False
+    )
+    request = RequestFactory().post("/")
+    request.session = SessionStore()
+    request.session.create()
+    request._messages = FallbackStorage(request)
+    with (
+        patch("core.tasks.invalidate_cache_surfaces_task.apply_async"),
+        patch("core.cache.service.CacheService.purge") as purge,
+    ):
+        with transaction.atomic():
+            verify_email(request, address)
+        assert not ReadingStreak.objects.filter(user=customer).exists()
+        assert invalidation.run_queued_purge() == []
+        purge.assert_not_called()
 
 
 @pytest.mark.django_db(transaction=True)

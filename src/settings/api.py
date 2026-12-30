@@ -93,6 +93,7 @@ REST_FRAMEWORK = {
         # Finishing a post's quiz, per account.
         "blog_quiz": None if DEBUG else "10/minute",
         "loyalty_read": None if DEBUG else "10/minute",
+        "loyalty_badge": None if DEBUG else "10/minute",
         "payment": None if DEBUG else "10/minute",
         "payment_anon": None if DEBUG else "5/minute",
         "cart_mutation": None if DEBUG else "60/minute",

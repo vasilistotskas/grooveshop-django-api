@@ -1419,9 +1419,7 @@ EXTRA_SETTINGS_DEFAULTS = [
             "A customer with a verified email earns these points for each "
             "completed reading streak. Keep the reward small because the "
             "browser reports the read. Publish the rules in your loyalty "
-            "terms before turning this on. While it is on, the privacy "
-            "policy page offers a daily reading section. Add it if you "
-            "wrote your own policy."
+            "terms before turning this on."
         ),
         "unit": "points",
         "none": _("Off"),
@@ -1459,8 +1457,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "loyalty",
         "label": _("Reading badge in Greek"),
         "help": _(
-            "Shown beside comments while a reading streak is active and "
-            "the reader wants the badge. Leave blank to hide it."
+            "Shown beside comments while the customer keeps reading, also "
+            "after a completed streak, and wants the badge. Leave blank to "
+            "hide it."
         ),
     },
     {
@@ -1470,8 +1469,9 @@ EXTRA_SETTINGS_DEFAULTS = [
         "subject": "loyalty",
         "label": _("Reading badge in English"),
         "help": _(
-            "Shown beside comments while a reading streak is active and "
-            "the reader wants the badge. Leave blank to hide it."
+            "Shown beside comments while the customer keeps reading, also "
+            "after a completed streak, and wants the badge. Leave blank to "
+            "hide it."
         ),
     },
     {

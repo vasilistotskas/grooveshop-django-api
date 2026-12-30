@@ -45,13 +45,15 @@ def current_terms() -> Terms | None:
 
 
 def still_reading(row: ReadingStreak, today: date, terms: Terms) -> bool:
-    """The last read was today or yesterday, or the day before with an
-    unused grace day. Completing a run resets progress, not the badge.
+    """The badge stays while the run could still go on: the gap since the
+    last read is at most one day plus the grace days this run has left
+    (``terms.grace - row.grace_used``). Completing a run resets progress,
+    not the badge.
     """
     if row.last_read is None:
         return False
     gap = (today - row.last_read).days
-    return gap in (0, 1) or (gap == 2 and row.grace_used < terms.grace)
+    return 0 <= gap <= 1 + max(0, terms.grace - row.grace_used)
 
 
 def current_run(row: ReadingStreak, today: date, terms: Terms) -> Run:
@@ -92,13 +94,16 @@ def summary(user: UserAccount) -> dict | None:
     return progress(row, timezone.localdate(), terms)
 
 
+def _has_verified_email(user_id: int) -> bool:
+    return EmailAddress.objects.filter(user_id=user_id, verified=True).exists()
+
+
 def _verified_reader(user: UserAccount) -> UserAccount | None:
-    """Lock the account before checking proof and changing its streak."""
+    """Require a verified address before and after locking the account."""
+    if not _has_verified_email(user.pk):
+        return None
     account = UserAccount.objects.select_for_update().filter(pk=user.pk).first()
-    if (
-        account is None
-        or not EmailAddress.objects.filter(user=account, verified=True).exists()
-    ):
+    if account is None or not _has_verified_email(account.pk):
         return None
     return account
 
@@ -141,7 +146,12 @@ def record_read(user: UserAccount, terms: Terms) -> dict | None:
 
 @transaction.atomic
 def set_badge(user: UserAccount, show: bool, terms: Terms) -> dict | None:
-    account = _verified_reader(user)
+    if show:
+        account = _verified_reader(user)
+    else:
+        account = (
+            UserAccount.objects.select_for_update().filter(pk=user.pk).first()
+        )
     if account is None:
         return None
     row = _row(account)

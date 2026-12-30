@@ -44,7 +44,7 @@ from loyalty.serializers.loyalty import (
 )
 from loyalty.serializers.tier import LoyaltyTierSerializer
 from loyalty.services import LoyaltyService
-from loyalty.throttles import ReadingThrottle
+from loyalty.throttles import ReadingBadgeThrottle, ReadingThrottle
 from order.checkout.discounts import (
     add_line_discounts,
     spread_by_remaining_value,
@@ -208,8 +208,10 @@ class LoyaltyViewSet(BaseModelViewSet):
 
     def get_throttles(self):
         throttles = super().get_throttles()
-        if self.action in {"read", "badge"}:
+        if self.action == "read":
             throttles.append(ReadingThrottle())
+        elif self.action == "badge":
+            throttles.append(ReadingBadgeThrottle())
         return throttles
 
     def _reading_terms(self) -> reading.Terms:
@@ -220,19 +222,15 @@ class LoyaltyViewSet(BaseModelViewSet):
             )
         return terms
 
-    @staticmethod
-    def _reading_response(result: dict | None) -> Response:
+    @action(detail=False, methods=["POST"])
+    def read(self, request):
+        result = reading.record_read(request.user, self._reading_terms())
         if result is None:
             raise PermissionDenied(
                 _("Verify your email address to earn reading rewards."),
                 code="unverified_email",
             )
         return Response(ReadingStreakSerializer(result).data)
-
-    @action(detail=False, methods=["POST"])
-    def read(self, request):
-        result = reading.record_read(request.user, self._reading_terms())
-        return self._reading_response(result)
 
     @action(detail=False, methods=["PUT"])
     def badge(self, request):
@@ -242,7 +240,12 @@ class LoyaltyViewSet(BaseModelViewSet):
         result = reading.set_badge(
             request.user, serializer.validated_data["show_badge"], terms
         )
-        return self._reading_response(result)
+        if result is None:
+            raise PermissionDenied(
+                _("Verify your email address to show the reading badge."),
+                code="unverified_email",
+            )
+        return Response(ReadingStreakSerializer(result).data)
 
     @action(detail=False, methods=["GET"])
     def summary(self, request):

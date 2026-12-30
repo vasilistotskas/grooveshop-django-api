@@ -1382,8 +1382,8 @@ msgstr "Ένας πελάτης γράφει κριτική μόνο για πρ
 msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 msgstr "Ο πελάτης λαμβάνει email μόλις η παραγγελία του έχει μεταφορική και αριθμό παρακολούθησης. Αυτό δεν αναιρείται."
 
-msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on. While it is on, the privacy policy page offers a daily reading section. Add it if you wrote your own policy."
-msgstr "Ο πελάτης με επιβεβαιωμένο email κερδίζει αυτούς τους πόντους κάθε φορά που συμπληρώνει μια σειρά ημερών ανάγνωσης. Κρατήστε μικρή την ανταμοιβή, επειδή το πρόγραμμα περιήγησης αναφέρει την ανάγνωση. Δημοσιεύστε τους κανόνες στους όρους του Loyalty πριν ενεργοποιήσετε τη λειτουργία. Όσο είναι ενεργή, η σελίδα της πολιτικής απορρήτου προσφέρει ενότητα για την καθημερινή ανάγνωση. Αν γράψατε δική σας πολιτική, προσθέστε την ενότητα."
+msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
+msgstr "Ο πελάτης με επιβεβαιωμένο email κερδίζει αυτούς τους πόντους κάθε φορά που συμπληρώνει μια σειρά ημερών ανάγνωσης. Κρατήστε μικρή την ανταμοιβή, επειδή το πρόγραμμα περιήγησης αναφέρει την ανάγνωση. Δημοσιεύστε τους κανόνες στους όρους του Loyalty πριν ενεργοποιήσετε τη λειτουργία."
 
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -18985,8 +18985,8 @@ msgstr "Δείτε τις παραγγελίες"
 msgid "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
 msgstr "Εμφανίζεται αμέσως κάτω από την κριτική, με το όνομα του καταστήματος και την ημερομηνία. Ο πελάτης ενημερώνεται μία φορά, αν το ζήτησε."
 
-msgid "Shown beside comments while a reading streak is active and the reader wants the badge. Leave blank to hide it."
-msgstr "Εμφανίζεται δίπλα στα σχόλια όσο η σειρά ημερών ανάγνωσης είναι ενεργή και ο αναγνώστης θέλει το Badge. Αφήστε το κενό για να μην εμφανίζεται."
+msgid "Shown beside comments while the customer keeps reading, also after a completed streak, and wants the badge. Leave blank to hide it."
+msgstr "Εμφανίζεται δίπλα στα σχόλια όσο ο πελάτης συνεχίζει να διαβάζει, ακόμα και μετά από μια ολοκληρωμένη σειρά, και θέλει το Badge. Αφήστε το κενό για να μην εμφανίζεται."
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Εμφανίζεται στη σελίδα κάθε προϊόντος αυτής της μάρκας, εκτός αν το προϊόν έχει άλλον κατασκευαστή."
@@ -24991,6 +24991,9 @@ msgstr "Επαλήθευση και σύνδεση"
 
 msgid "Verify your email address to earn reading rewards."
 msgstr "Επιβεβαιώστε το email σας για να κερδίσετε ανταμοιβές ανάγνωσης."
+
+msgid "Verify your email address to show the reading badge."
+msgstr "Επιβεβαιώστε το email σας για να εμφανίσετε το Badge ανάγνωσης."
 
 msgid "Version"
 msgstr "Έκδοση"

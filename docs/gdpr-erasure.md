@@ -377,9 +377,11 @@ reading. It explains that awarding points fulfils the loyalty contract
 
 As required by `src/page_config/legal_documents.py`, ship its
 renderer first. Once that release serves, add the marker to the platform
-privacy policy in the next legal text revision and migrate unedited policies.
-Stores with edited policies must add the block when reviewing the update.
-Leave the reward off until the disclosure and loyalty terms are published.
+privacy policy in the next legal text revision, migrate unedited policies,
+and add the privacy policy sentences to the `LOYALTY_STREAK_POINTS` setting
+help in that same release. Stores with edited policies must add the block
+when reviewing the update. Leave the reward off until the disclosure and
+loyalty terms are published.
 
 ## Friend referrals
 

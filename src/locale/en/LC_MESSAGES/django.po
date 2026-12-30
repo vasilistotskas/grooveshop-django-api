@@ -1376,8 +1376,8 @@ msgstr "A customer can review only a product they bought. Off, every signed-in c
 msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 msgstr "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 
-msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on. While it is on, the privacy policy page offers a daily reading section. Add it if you wrote your own policy."
-msgstr "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on. While it is on, the privacy policy page offers a daily reading section. Add it if you wrote your own policy."
+msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
+msgstr "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
 
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -18975,8 +18975,8 @@ msgstr "Show the orders"
 msgid "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
 msgstr "Shown at once under the review, with the store's name and the date. The customer is told once, if they asked to be."
 
-msgid "Shown beside comments while a reading streak is active and the reader wants the badge. Leave blank to hide it."
-msgstr "Shown beside comments while a reading streak is active and the reader wants the badge. Leave blank to hide it."
+msgid "Shown beside comments while the customer keeps reading, also after a completed streak, and wants the badge. Leave blank to hide it."
+msgstr "Shown beside comments while the customer keeps reading, also after a completed streak, and wants the badge. Leave blank to hide it."
 
 msgid "Shown on the page of every product of this brand, unless the product names another manufacturer."
 msgstr "Shown on the page of every product of this brand, unless the product names another manufacturer."
@@ -24986,6 +24986,9 @@ msgstr "Verify and log in"
 
 msgid "Verify your email address to earn reading rewards."
 msgstr "Verify your email address to earn reading rewards."
+
+msgid "Verify your email address to show the reading badge."
+msgstr "Verify your email address to show the reading badge."
 
 msgid "Version"
 msgstr "Version"

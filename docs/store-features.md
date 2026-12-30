@@ -331,14 +331,18 @@ rewards, the bonus earns no XP and never expires. The customer's loyalty
 summary includes `streak`, null while off. The agent's summary stays unchanged.
 
 `PUT /api/v1/loyalty/streak/badge` sets `showBadge` for the caller alone.
-Both routes require a verified email and share a per-account request limit.
-The badge defaults to off. With consent, comments show the badge if the last
-read was today, yesterday, or the day before with an unused grace day.
-This holds even when that read completed a run. Comments return
-`readingBadge` in the request language (`LOYALTY_STREAK_BADGE_EL` or
-`LOYALTY_STREAK_BADGE_EN`). A blank name hides the badge. A preference change
-purges the blog. Consumers must also refresh at local day boundaries because
-the run can end without a write.
+Switching the badge on requires a verified email; switching it off is always
+allowed so consent can be withdrawn even if the address is no longer verified.
+The badge route has its own per-account request limit (`ReadingBadgeThrottle`),
+separate from `ReadingThrottle`. The badge defaults to off. With consent,
+comments show the badge while the run could still continue: the gap since the
+last read is at most one day plus the grace days left in that run
+(`LOYALTY_STREAK_GRACE_DAYS` minus grace days used). This holds even when that
+read completed a run. Comments return `readingBadge` in the request language
+(`LOYALTY_STREAK_BADGE_EL` or `LOYALTY_STREAK_BADGE_EN`). A blank name hides
+the badge. A preference change or a mailbox handover that deletes a row with
+the badge on purges the blog after commit. Consumers must also refresh at local
+day boundaries because the run can end without a write.
 
 ## Blog comment moderation
 

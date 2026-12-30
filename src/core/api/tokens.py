@@ -11,6 +11,7 @@ from django.contrib.auth import (
     BACKEND_SESSION_KEY,
     HASH_SESSION_KEY,
     SESSION_KEY,
+    get_user_model,
 )
 from django.contrib.sessions.models import Session
 from django.core.exceptions import ObjectNotUpdated
@@ -40,12 +41,26 @@ AuthToken = get_token_model()
 # rejects any token whose *creation* timestamp is older than
 # KNOX_ABSOLUTE_MAX_AGE regardless of its expiry field, closing that gap.
 #
-# Value: 30 days — long enough that a user who opens the app daily never
-# sees an unexpected logout, short enough to bound the blast radius if a
-# token is compromised without the user noticing.
+# Value: 30 days. A customer who comes every day signs in again in the course of
+# the thirtieth: the token is renewed by use up to this cap (knox skips a
+# renewal that adds less than a day, so the last one can fall short of it), and
+# its session lives as long as the token
+# (``BoundedTokenAuthentication.renew_token``).
 KNOX_ABSOLUTE_MAX_AGE: timedelta = getattr(
     settings, "KNOX_ABSOLUTE_MAX_AGE", timedelta(days=30)
 )
+
+
+def is_auth_hash_of(auth_hash: str, user: Any) -> bool:
+    """Whether *auth_hash* is of the password *user* has now, made with the
+    secret key or one that it replaced (``SECRET_KEY_FALLBACKS``)."""
+    return any(
+        constant_time_compare(auth_hash, now)
+        for now in (
+            user.get_session_auth_hash(),
+            *user.get_session_auth_fallback_hash(),
+        )
+    )
 
 
 def session_signs_in(
@@ -77,14 +92,7 @@ def session_signs_in(
         or session.get(SESSION_KEY) != str(user.pk)
     ):
         return False
-    session_hash = session.get(HASH_SESSION_KEY, "")
-    return any(
-        constant_time_compare(session_hash, account_hash)
-        for account_hash in (
-            user.get_session_auth_hash(),
-            *user.get_session_auth_fallback_hash(),
-        )
-    )
+    return is_auth_hash_of(session.get(HASH_SESSION_KEY, ""), user)
 
 
 def _login_tokens() -> QuerySet:
@@ -92,13 +100,17 @@ def _login_tokens() -> QuerySet:
     return apps.get_model("user", "LoginToken").objects.all()
 
 
+def _sessions_given(auth_token) -> QuerySet:
+    """The key of the session this customer token was given to, as a query."""
+    return (
+        _login_tokens().filter(digest=auth_token.digest).values("session_key")
+    )
+
+
 def _login_exists(auth_token) -> bool:
     """Whether the login this customer token was given to still exists. A
     token with no link to a session has none."""
-    return session_signs_in(
-        _login_tokens().filter(digest=auth_token.digest).values("session_key"),
-        auth_token.user,
-    )
+    return session_signs_in(_sessions_given(auth_token), auth_token.user)
 
 
 class BoundedTokenAuthentication(KnoxTokenAuthentication):
@@ -143,6 +155,22 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
             raise exceptions.AuthenticationFailed(
                 _("Invalid token."), code="invalid_token"
             ) from None
+
+    def renew_token(self, auth_token) -> None:
+        """knox's renewal, once a day at most, and the customer's session with
+        it: nothing else moves the session's end, and the token ends with it.
+        One statement, for a row that is there and has not expired."""
+        before = auth_token.expiry
+        super().renew_token(auth_token)
+        renewed = (
+            auth_token.expiry - before
+        ).total_seconds() > knox_settings.MIN_REFRESH_INTERVAL
+        if self.customer_tokens and renewed:
+            Session.objects.filter(
+                session_key__in=_sessions_given(auth_token),
+                expire_date__gt=timezone.now(),
+                expire_date__lt=auth_token.expiry,
+            ).update(expire_date=auth_token.expiry)
 
     def _carries_my_keyword(self, request) -> bool:
         """Whether the request presents a token this class would read, so
@@ -259,6 +287,26 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
         ):
             return None
         return session
+
+    def token_it_lacks(self, request) -> str | None:
+        """A token for *request*'s signed-in session if it was given none,
+        however it was made. allauth gives one when the request changed who is
+        signed in, not when it signed the same customer in anew.
+
+        The account is read again: a request that set its password still has
+        the customer it began with, and its session signs nobody in."""
+        session = request.session
+        if (
+            session.session_key is None
+            or _login_tokens().filter(session_key=session.session_key).exists()
+        ):
+            return None
+        account = get_user_model().objects.filter(pk=request.user.pk).first()
+        if account is None or not is_auth_hash_of(
+            session.get(HASH_SESSION_KEY, ""), account
+        ):
+            return None
+        return self.create_access_token(request)
 
     @transaction.atomic
     def create_access_token(self, request):

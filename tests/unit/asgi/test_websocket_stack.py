@@ -20,7 +20,7 @@ from unittest.mock import patch
 from asgiref.testing import ApplicationCommunicator
 from channels.db import database_sync_to_async
 from django.contrib.sessions.models import Session
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django_tenants.utils import tenant_context
 from knox.models import AuthToken
 
@@ -101,6 +101,7 @@ class WebsocketStackRefusalTestCase(TransactionTestCase):
         assert event["code"] == 4004
 
 
+@override_settings(NOTIFICATION_LOGIN_LOOK_SECONDS=0)
 class WebsocketStackHeartbeatTestCase(TransactionTestCase):
     """A signed-in socket, connected the way the storefront connects: a
     ticket minted for the store, spent by the ticket auth, then the

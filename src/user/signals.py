@@ -14,6 +14,7 @@ from allauth.account.signals import (
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
+from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
@@ -25,8 +26,10 @@ from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from knox.models import get_token_model
 
+from core.session_store import session_key_changed
 from tenant.celery import dispatch_on_commit
 from user import tasks
+from user.models.login_token import LoginToken
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
 from user.services import logins, mailbox_proof, photo_removal
@@ -92,6 +95,16 @@ def log_auth_login_failed(sender, credentials, request=None, **kwargs):
             "path": getattr(request, "path", None),
         },
     )
+
+
+@receiver(session_key_changed, dispatch_uid="user.follow_session_key")
+def follow_session_key(sender, session, former, **kwargs):
+    """A customer's session under a new key keeps its API token, and its row
+    in the list of the customer's sessions."""
+    for model in (LoginToken, UserSession):
+        model.objects.filter(session_key=former).update(
+            session_key=session.session_key
+        )
 
 
 @receiver(user_logged_out, dispatch_uid="user.clear_up_on_logout")

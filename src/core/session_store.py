@@ -13,15 +13,22 @@ Sync only: nothing here loads a session through its async methods.
 from __future__ import annotations
 
 from django import db
-from django.apps import apps
 from django.contrib.auth import SESSION_KEY
+from django.contrib.sessions.backends.base import UpdateError
 from django.contrib.sessions.backends.cached_db import (
     SessionStore as CachedDBStore,
 )
 from django.contrib.sessions.backends.db import SessionStore as DBStore
+from django.core.exceptions import ObjectNotUpdated
 from django.db import transaction
+from django.dispatch import Signal
 from django.utils import timezone
 from django_tenants import utils as tenant_utils
+
+#: A signed-in session goes on under a new key. Whatever names a session by
+#: its key moves it in a receiver of this signal, in the same transaction.
+#: Arguments: ``session`` (under the new key) and ``former`` (the key before).
+session_key_changed = Signal()
 
 
 class SessionStore(CachedDBStore):
@@ -55,8 +62,8 @@ class SessionStore(CachedDBStore):
         an emptied session makes the answer delete the browser's cookie,
         which may be the new key by now."""
         if self.modified:
-            # A key this very request made (a rotated secret) has an empty
-            # row until it is saved.
+            # What this very request changed (a replaced secret key gives a
+            # signed-in session a new hash) is not in the row yet.
             self.save()
         row = (
             self.model.objects.select_for_update()
@@ -70,18 +77,30 @@ class SessionStore(CachedDBStore):
         self._session_cache = self.decode(row.session_data)
         return True
 
+    @transaction.atomic
     def cycle_key(self):
-        """A signed-in session under a new key (Django gives one when the
-        secret key was replaced) keeps its API token."""
+        """What a signed-in session was given goes on with it
+        (``session_key_changed``), and nobody finds the one without the
+        other: the new row, which holds the session's data from the start,
+        and what names it are committed together."""
         former = self.session_key
         super().cycle_key()
         if SESSION_KEY in self:
-            apps.get_model("user", "LoginToken").objects.filter(
-                session_key=former
-            ).update(session_key=self.session_key)
+            session_key_changed.send(
+                sender=type(self), session=self, former=former
+            )
 
     def save(self, must_create=False):
-        super().save(must_create)
+        """Django raises ``UpdateError`` for any fault of the database. Here
+        it says one thing, that the session's row is gone: another fault is
+        raised as it is, since it ended nothing."""
+        try:
+            super().save(must_create)
+        except UpdateError as error:
+            fault = error.__context__
+            if fault is None or isinstance(fault, ObjectNotUpdated):
+                raise
+            raise fault from None
         if not must_create:
             self._drop_entry_without_row()
 

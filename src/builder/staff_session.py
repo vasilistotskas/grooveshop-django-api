@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -40,7 +41,7 @@ from admin import staff_mfa
 from builder.errors import BuilderError
 from builder.services.access import VIEW_PERMISSION
 from core import tickets
-from core.api.tokens import session_signs_in
+from core.api.tokens import is_auth_hash_of, session_signs_in
 from tenant.auth_backends import PLATFORM_IDENTITY_ATTR
 from tenant.enum import StaffTokenScope, TenantMembershipRole
 from tenant.membership import get_current_tenant, get_membership
@@ -63,14 +64,17 @@ class InvalidTicket(BuilderError):
 def mint_ticket(request: HttpRequest) -> str:
     """A single-use ticket for the staff identity signed in to the admin of
     the store being served, valid for ``BUILDER_STAFF_TICKET_TTL_SECONDS``."""
-    identity = staff_id(request.user)
+    user: Any = request.user
+    identity = staff_id(user)
     session_key = request.session.session_key
     if identity is None:
         raise PermissionDenied
     assert session_key is not None  # a signed-in session is stored
     return tickets.mint(
         tickets.BUILDER_EDITOR,
-        tickets.StaffSignIn(identity, session_key),
+        tickets.StaffSignIn(
+            identity, user.get_session_auth_hash(), session_key
+        ),
         settings.BUILDER_STAFF_TICKET_TTL_SECONDS,
     )
 
@@ -117,9 +121,11 @@ def open_session(ticket: str) -> Session:
 
     Everything is checked when the ticket is spent, not when it was
     minted: the person must still be an active staff member who may see
-    this store's pages (the role backend, through the provenance stamp), and
-    the admin session that minted it still sign them in. The account is held from that check until the token is written, so a
-    change of either comes before both or ends the token with the others.
+    this store's pages (the role backend, through the provenance stamp), with
+    the password and authenticator app of the sign-in that minted it, and its
+    admin session must still sign them in. The account is held from that check
+    until the token is written, so a change of either comes before both or ends
+    the token with the others.
     Any failure is the same ``invalid_ticket``, so a probe learns nothing.
     """
     sign_in = tickets.spend(tickets.BUILDER_EDITOR, ticket) if ticket else None
@@ -131,8 +137,12 @@ def open_session(ticket: str) -> Session:
             user is None
             or not (user.is_active and user.is_staff)
             or not staff_mfa.hold_account(user)
-            or not session_signs_in([sign_in.session_key], user, staff=True)
+            or not is_auth_hash_of(sign_in.auth_hash, user)
         ):
+            raise InvalidTicket()
+        # Under the account's lock, which a change of the session's key holds.
+        session_key = tickets.session_now(sign_in.session_key)
+        if not session_signs_in([session_key], user, staff=True):
             raise InvalidTicket()
         setattr(user, PLATFORM_IDENTITY_ATTR, True)
         # The role backend grants the view permission to a member only, so
@@ -148,8 +158,22 @@ def open_session(ticket: str) -> Session:
                     seconds=settings.BUILDER_STAFF_SESSION_TTL_SECONDS
                 ),
                 scope=StaffTokenScope.BUILDER,
-                session_key=sign_in.session_key,
+                session_key=session_key,
             )
     expires_at = instance.expiry
     assert expires_at is not None  # a session always has an expiry
     return Session(token=token, expires_at=expires_at, staff=staff)
+
+
+def follow_admin_session(former: str, session_key: str) -> None:
+    """The admin session under *former* goes on under *session_key*: so do the
+    editors opened from it, the tickets not spent yet and its row in the list
+    of the person's sessions, which is in ``public`` like the person."""
+    with schema_context(get_public_schema_name()):
+        for model in (PlatformStaffToken, UserSession):
+            model.objects.filter(session_key=former).update(
+                session_key=session_key
+            )
+    tickets.session_moved(
+        former, session_key, settings.BUILDER_STAFF_TICKET_TTL_SECONDS
+    )

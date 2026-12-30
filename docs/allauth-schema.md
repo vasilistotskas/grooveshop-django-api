@@ -95,19 +95,41 @@ however the session ended:
 * refused, because the account's password was set, changed, reset or hashed anew
   since, or the account is not active.
 
-A token with no link is refused too. A session that gets a new key because the
-secret key was replaced takes its link along (`core.session_store`).
+A token with no link is refused too.
+
+**Every sign-in brings a token.** An answer that says the customer is signed in
+(`meta.is_authenticated`) carries `meta.access_token` when the session has no link
+yet (`TenantHeadlessAdapter.populate_response_meta`): also where the same customer
+signed in once more, by a provider for one, which makes a new session and ends the
+one before. Clients read tokens from these answers alone, so no other brings one, the
+changed email address below excepted.
+
+**How long.** The token is renewed by use, once a day at most, to seven days from
+then and to thirty from the sign-in, and the session's row is moved with it
+(`BoundedTokenAuthentication.renew_token`). knox skips a renewal that adds less than
+a day, so a customer who comes every day signs in again in the course of the
+thirtieth day; one who stays away for seven days does then.
+
+**A new key for the same session.** When the secret key was replaced, Django gives a
+signed-in session a new key. Whatever names a session by its key moves with it, in
+the same transaction, in a receiver of `core.session_store.session_key_changed`; a
+new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
+until that is decided.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
 asks the same. An open socket asks it when it has joined its group, when a sign-out
 or another ending tells the customer's sockets to look (`push_force_logout`), and at
-each heartbeat, and closes with 4003.
+a heartbeat, at most once in `NOTIFICATION_LOGIN_LOOK_SECONDS`, and closes with 4003.
+A look that fails says nothing of the login: the socket stays, and a later heartbeat
+looks again.
 
 `UserSessionsAdapter` and the `user_logged_out` receiver delete the token of a
 session that ends (`user.services.logins.clear_up`), so that ended ones do not use
 up the customer's limit; the nightly clean-up deletes what is left. No refusal waits
-for either. Two endings at once wait for each other, and a request whose own session
-is ended while it runs answers 410 and changes nothing (`urls._atomic`).
+for either. Two endings at once wait for each other. A request whose own session is
+ended while it runs answers the 410 that its next one gets, and changes nothing where
+the view runs in a transaction (all but those that wait on a provider, `urls._atomic`).
+Another fault while the session is saved is a 500 and ends nothing.
 
 The AI agents the customer connected hold tokens of their own, which a sign-out
 leaves: they belong to the account, not to a browser.

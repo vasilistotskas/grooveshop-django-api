@@ -1,7 +1,9 @@
 import json
 import logging
+import time
 
 from channels.generic.websocket import AsyncWebsocketConsumer
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser
@@ -29,6 +31,10 @@ class NotificationConsumer(AsyncWebsocketConsumer):
     # The login the socket belongs to (the key of its session).
     login: str | None = None
     group_name: str | None = None
+    # When it last looked whether its login goes on (``time.monotonic``), and
+    # whether a look that failed was logged.
+    looked_at: float = 0.0
+    look_failed: bool = False
 
     def _get_schema_name(self) -> str:
         tenant = self.scope.get("tenant")
@@ -131,11 +137,22 @@ class NotificationConsumer(AsyncWebsocketConsumer):
 
     async def _close_if_login_ended(self) -> bool:
         """Close the socket with code 4003 when its login no longer exists,
-        so the client knows it must sign in again, and say whether it did."""
-        if self.login is not None and await channels.login_goes_on(
-            self.login, self.scope.get("tenant")
-        ):
-            return False
+        so the client knows it must sign in again, and say whether it did. A
+        look that fails (the database is away) says nothing of the login: the
+        socket stays, and a later ping looks again."""
+        self.looked_at = time.monotonic()
+        if self.login is not None:
+            try:
+                goes_on = await channels.login_goes_on(
+                    self.login, self.scope.get("tenant")
+                )
+            except Exception:
+                if not self.look_failed:
+                    self.look_failed = True
+                    logger.exception("Could not look whether a login goes on")
+                return False
+            if goes_on:
+                return False
         logger.info(
             f"Login ended for user {getattr(self.user, 'pk', 'unknown')}"
         )
@@ -148,7 +165,8 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         # It is also when the socket looks whether its login goes on: many
         # endings (an expired session, a deactivated customer) tell nobody.
         if text_data == HEARTBEAT_PING:
-            if not await self._close_if_login_ended():
+            due = self.looked_at + settings.NOTIFICATION_LOGIN_LOOK_SECONDS
+            if time.monotonic() < due or not await self._close_if_login_ended():
                 await self.send(text_data=HEARTBEAT_PONG)
             return
         logger.debug("Client message received and discarded (server-push only)")

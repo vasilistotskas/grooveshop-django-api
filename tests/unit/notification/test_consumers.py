@@ -1,10 +1,11 @@
 import json
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, call, patch
 
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
+from django.db import OperationalError
 from django.test import SimpleTestCase
 from uvicorn.protocols.utils import ClientDisconnected
 
@@ -267,8 +268,10 @@ class TestASocketClosesWithItsLogin(SimpleTestCase):
     the customer ended, and at each heartbeat."""
 
     @pytest.fixture(autouse=True)
-    def _login(self, login_goes_on):
+    def _login(self, login_goes_on, settings):
         self.login_goes_on = login_goes_on
+        self.settings_ = settings
+        settings.NOTIFICATION_LOGIN_LOOK_SECONDS = 0
 
     async def test_it_looks_at_its_own_login_in_its_own_store(self):
         tenant = SimpleNamespace(schema_name="a_store")
@@ -306,6 +309,46 @@ class TestASocketClosesWithItsLogin(SimpleTestCase):
         self.login_goes_on.return_value = False
         await consumer.receive(text_data=HEARTBEAT_PING)
         consumer.send.assert_awaited_once()
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    async def test_pings_inside_the_period_are_answered_without_a_look(self):
+        self.settings_.NOTIFICATION_LOGIN_LOOK_SECONDS = 20
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+        self.login_goes_on.return_value = False
+
+        for _ in range(3):
+            await consumer.receive(text_data=HEARTBEAT_PING)
+
+        assert consumer.send.await_count == 3
+        self.login_goes_on.assert_awaited_once()
+
+        consumer.looked_at -= 20
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    @patch("notification.consumers.logger")
+    async def test_a_look_that_fails_keeps_the_socket_and_is_logged_once(
+        self, logger
+    ):
+        self.login_goes_on.side_effect = OperationalError("away")
+        consumer = await _connected()
+        consumer.send = AsyncMock()
+
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        await consumer.receive(text_data=HEARTBEAT_PING)
+        await consumer.force_logout({"type": "force.logout", "revoked_at": 0})
+
+        consumer.close.assert_not_called()
+        assert (
+            consumer.send.await_args_list
+            == [call(text_data=HEARTBEAT_PONG)] * 2
+        )
+        logger.exception.assert_called_once()
+
+        self.login_goes_on.side_effect = None
+        self.login_goes_on.return_value = False
+        await consumer.receive(text_data=HEARTBEAT_PING)
         consumer.close.assert_awaited_once_with(code=4003)
 
     async def test_a_socket_of_no_login_closes(self):

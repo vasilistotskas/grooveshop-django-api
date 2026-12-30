@@ -19,16 +19,18 @@ from typing import NamedTuple
 from unittest.mock import patch
 
 import pytest
+from allauth.account.internal.flows import reauthentication
 from allauth.account.models import EmailAddress
+from allauth.socialaccount.providers.google.provider import GoogleProvider
 from allauth.usersessions.adapter import get_adapter
 from allauth.usersessions.internal.flows.sessions import end_other_sessions
 from allauth.usersessions.models import UserSession
 from django.conf import settings
-from django.contrib.auth import SESSION_KEY, login
+from django.contrib.auth import BACKEND_SESSION_KEY, SESSION_KEY, login
 from django.contrib.sessions.models import Session
 from django.core import mail, management
 from django.core.cache import cache
-from django.db import connection
+from django.db import OperationalError, connection, transaction
 from django.test import Client, RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
@@ -527,6 +529,173 @@ def test_an_ending_that_fails_half_way_ended_nothing(account):
     assert _works(account, other) == LIVE
 
 
+def test_a_session_of_a_way_in_that_is_no_longer_used_has_no_token(
+    account, settings
+):
+    own = _sign_in(account)
+    way_in = SessionStore(own.session)[BACKEND_SESSION_KEY]
+
+    settings.AUTHENTICATION_BACKENDS = [
+        backend
+        for backend in settings.AUTHENTICATION_BACKENDS
+        if backend != way_in
+    ]
+
+    assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
+
+
+def test_a_customer_who_comes_every_day_signs_in_again_on_the_thirtieth(
+    account, monkeypatch
+):
+    """The token's cap, as its renewal reaches it. The session's row moves with
+    that renewal, once a day at most, and with nothing else."""
+    own = _sign_in(account)
+    now, started = timezone.now, timezone.now()
+
+    for day in range(29):
+        monkeypatch.setattr(timezone, "now", lambda d=day: now() + timedelta(d))
+        # Its entry would have run out in Redis, whose clock does not move.
+        cache.clear()
+        clear_expired_sessions_task()
+        assert _works(account, own) == LIVE, f"day {day}"
+        with CaptureQueriesContext(connection) as again:
+            assert _token_status(account, own) == status.HTTP_200_OK
+        assert not [
+            query for query in again if query["sql"].startswith("UPDATE")
+        ], f"day {day}"
+
+    session = Session.objects.get(session_key=own.session)
+    assert timedelta(days=29) < session.expire_date - started
+    assert session.expire_date - started < timedelta(days=30, minutes=1)
+    monkeypatch.setattr(timezone, "now", lambda: now() + timedelta(days=30))
+    cache.clear()
+    assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
+
+
+@pytest.mark.parametrize("ended", ["gone", "expired"])
+def test_a_renewal_brings_no_ended_session_back(account, ended):
+    own = _sign_in(account)
+    AuthToken.objects.filter(digest=own.digest).update(
+        expiry=timezone.now() + timedelta(hours=1)
+    )
+    session = Session.objects.filter(session_key=own.session)
+    run_out = timezone.now() - timedelta(minutes=1)
+    session.delete() if ended == "gone" else session.update(expire_date=run_out)
+
+    assert _token_status(account, own) == status.HTTP_401_UNAUTHORIZED
+
+    left = [] if ended == "gone" else [run_out]
+    assert list(session.values_list("expire_date", flat=True)) == left
+
+
+# ---------------------------------------------------------------------------
+# A request whose session cannot be saved. allauth saves it last.
+# ---------------------------------------------------------------------------
+
+
+def _google_answers(monkeypatch, settings, then: Callable[[], None]):
+    """Google vouches for nobody, after *then* has happened."""
+    settings.SOCIALACCOUNT_PROVIDERS = {
+        **settings.SOCIALACCOUNT_PROVIDERS,
+        "google": {
+            **settings.SOCIALACCOUNT_PROVIDERS["google"],
+            "APP": {"client_id": "test-client", "secret": "test-secret"},
+        },
+    }
+
+    def verified(provider, request, token):
+        then()
+        return provider.sociallogin_from_response(
+            request, {"sub": "google-1", "email": "new@example.com"}
+        )
+
+    monkeypatch.setattr(GoogleProvider, "verify_token", verified)
+
+
+PROVIDER_TOKEN = {
+    "provider": "google",
+    "process": "login",
+    "token": {"client_id": "test-client", "id_token": "signed"},
+}
+
+
+def _keeps_its_session_to_itself(response) -> bool:
+    return settings.SESSION_COOKIE_NAME not in response.cookies
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("view", ["in a transaction", "waits on a provider"])
+def test_a_session_ended_while_its_request_runs_answers_as_the_next_one_does(
+    monkeypatch, settings, view
+):
+    account = _account()
+    failures: list[BaseException] = []
+
+    def end() -> None:
+        in_thread(lambda: SessionStore().delete(session), failures).finish(WAIT)
+
+    if view == "in a transaction":
+        session = _sign_in(account).session
+        record = reauthentication.record_authentication
+
+        def then_it_ends(*args, **kwargs):
+            record(*args, **kwargs)
+            end()
+
+        monkeypatch.setattr(
+            reauthentication, "record_authentication", then_it_ends
+        )
+        path, body = "/auth/reauthenticate", {"password": PASSWORD}
+    else:
+        pending = _call("post", "/auth/code/request", {"email": account.email})
+        session = pending.json()["meta"]["session_token"]
+        _google_answers(monkeypatch, settings, end)
+        path, body = "/auth/provider/token", PROVIDER_TOKEN
+
+    answer = _call("post", path, body, session)
+    following = _call("get", "/auth/session", session=session)
+
+    assert failures == []
+    assert answer.status_code == status.HTTP_410_GONE
+    assert answer["Content-Type"] == "application/json"
+    assert answer.json() == following.json()
+    assert answer.json()["meta"] == {"is_authenticated": None}
+    assert _keeps_its_session_to_itself(answer)
+    assert not Session.objects.filter(session_key=session).exists()
+
+
+@pytest.mark.parametrize("view", ["in a transaction", "waits on a provider"])
+def test_a_fault_while_the_session_is_saved_ends_nothing(
+    account, monkeypatch, settings, view
+):
+    own = _sign_in(account)
+    if view == "in a transaction":
+        session = own.session
+        path, body = "/auth/reauthenticate", {"password": PASSWORD}
+    else:
+        pending = _call("post", "/auth/code/request", {"email": account.email})
+        session = pending.json()["meta"]["session_token"]
+        _google_answers(monkeypatch, settings, lambda: None)
+        path, body = "/auth/provider/token", PROVIDER_TOKEN
+    client = Client(
+        raise_request_exception=False, headers={"x-session-token": session}
+    )
+
+    def away(*args, **kwargs):
+        raise OperationalError("away")
+
+    with monkeypatch.context() as patched:
+        patched.setattr(Session, "save", away)
+        answer = client.post(
+            f"{BASE}{path}", json.dumps(body), content_type="application/json"
+        )
+
+    assert answer.status_code == status.HTTP_500_INTERNAL_SERVER_ERROR
+    assert _keeps_its_session_to_itself(answer)
+    assert _works(account, own) == LIVE
+    assert Session.objects.filter(session_key=session).exists()
+
+
 # ---------------------------------------------------------------------------
 # Two at once. Each request runs on a connection of its own, and the test
 # client raises what would be a 500.
@@ -595,6 +764,32 @@ def test_two_sessions_that_both_end_all():
     assert answers == [status.HTTP_401_UNAUTHORIZED] * 2
     assert _works(account, first) == ENDED
     assert _works(account, second) == ENDED
+
+
+@pytest.mark.django_db(transaction=True)
+def test_an_ending_waits_for_the_account_before_it_holds_anything():
+    """An email change holds the account's row and goes on to the tokens and
+    the sessions: an ending that took those first would never end."""
+    account = _account()
+    own, other = _sign_in(account), _sign_in(account)
+    failures: list[BaseException] = []
+
+    with transaction.atomic():
+        UserAccount.objects.select_for_update(no_key=True).get(pk=account.pk)
+        ending = in_thread(lambda: _end(own, other), failures)
+        assert ending.blocked_within(WAIT), failures
+        # What it is to end is free: a lock held on either raises here.
+        for rows in (
+            AuthToken.objects.filter(digest=other.digest),
+            Session.objects.filter(session_key=other.session),
+            UserSession.objects.filter(session_key=other.session),
+        ):
+            assert len(rows.select_for_update(nowait=True)) == 1
+    ending.finish(WAIT)
+
+    assert failures == []
+    assert _works(account, other) == ENDED
+    assert _works(account, own) == LIVE
 
 
 @pytest.mark.django_db(transaction=True)

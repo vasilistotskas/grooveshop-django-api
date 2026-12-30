@@ -321,10 +321,15 @@ class TenantAwareUserSessionsMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
+        user = getattr(request, "user", None)
+        # Read before ``public`` is bound below: that restores the session,
+        # which may get a new key, and its row is in the store's schema.
+        signed_in = user is not None and user.is_authenticated
+
         def track() -> None:
             usersessionkit.track_activity(
                 request,
-                user=getattr(request, "user", None),
+                user=user if signed_in else None,
                 session=getattr(request, "session", None),
             )
 

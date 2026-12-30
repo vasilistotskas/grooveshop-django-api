@@ -4,6 +4,7 @@ import dataclasses
 import logging
 from urllib.parse import urlsplit, urlunsplit
 
+from allauth.headless import app_settings as headless_settings
 from allauth.headless.adapter import DefaultHeadlessAdapter
 from allauth.socialaccount.models import SocialApp
 from django.conf import settings
@@ -364,12 +365,18 @@ class TenantHeadlessAdapter(DefaultHeadlessAdapter):
         ``meta.access_token`` on the answer to the request that changed the
         account's email address: it ended every API token, and this session
         goes on with the one it was given instead (``user.services.logins``).
-        allauth adds one itself only when the request signed the customer
-        in."""
+        allauth adds one itself only when the request changed who is signed
+        in, so an answer that says the customer is signed in brings one too
+        when the session has none. No other answer does: a client reads tokens
+        from these alone, and one that is not read is lost."""
         super().populate_response_meta(request, meta)
         renewed = renewed_token(request)
         if renewed is not None:
             meta["access_token"] = renewed
+        elif meta.get("is_authenticated") and "access_token" not in meta:
+            lacking = headless_settings.TOKEN_STRATEGY.token_it_lacks(request)
+            if lacking is not None:
+                meta["access_token"] = lacking
         signed_up = take_signed_up(request)
         if signed_up is not None:
             meta["signed_up"] = True

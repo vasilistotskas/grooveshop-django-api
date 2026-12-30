@@ -14,6 +14,9 @@ class BuilderConfig(AppConfig):
     verbose_name = _("Page builder")
 
     def ready(self) -> None:
-        from builder import data_purge
+        from builder import (
+            data_purge,
+            signals,  # noqa: F401  (registers receivers)
+        )
 
         data_purge.connect()

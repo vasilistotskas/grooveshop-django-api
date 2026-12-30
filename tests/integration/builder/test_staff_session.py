@@ -29,7 +29,9 @@ STAFF_BACKEND = "tenant.auth_backends.PlatformStaffBackend"
 
 
 def _sign_in(user, session_key: str) -> tickets.StaffSignIn:
-    return tickets.StaffSignIn(user.pk, session_key)
+    return tickets.StaffSignIn(
+        user.pk, user.get_session_auth_hash(), session_key
+    )
 
 
 def spend(ticket: str, client: APIClient | None = None):

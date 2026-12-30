@@ -106,9 +106,15 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
                     _("This staff token is for the page builder only."),
                     code="staff_token_scope",
                 )
-            # The admin's sessions are in the store's schema, bound here.
+            # The admin's sessions are in the store's schema, bound here. The
+            # key is read again with the session, in one statement: it may be
+            # moving to a new one.
             if not session_signs_in(
-                [auth_token.session_key], result[0], staff=True
+                self.token_model.objects.filter(pk=auth_token.pk).values(
+                    "session_key"
+                ),
+                result[0],
+                staff=True,
             ):
                 raise exceptions.AuthenticationFailed(
                     _("Invalid staff token."), code="invalid_token"

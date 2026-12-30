@@ -177,6 +177,47 @@ def test_an_editor_belongs_to_the_admin_sign_in_of_its_store(
     assert editor_status(mt_tenant) == 401
 
 
+def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
+    mt_tenant, settings
+):
+    """Django gives the session a new key as it restores it: in the store,
+    where its row is, though the person's is in ``public``."""
+    with schema_context(get_public_schema_name()):
+        staff = UserAccount.objects.create_user(
+            email="mt-secret@example.com",
+            password=PASSWORD,
+            is_staff=True,
+            is_superuser=True,
+        )
+    client = TenantClient(mt_tenant)
+    with schema_context(mt_tenant.schema_name):
+        client.force_login(staff, backend=PLATFORM_STAFF_BACKEND_PATH)
+        former = client.session.session_key
+    with schema_context(get_public_schema_name()):
+        _, token = PlatformStaffToken.objects.create(
+            staff, scope=StaffTokenScope.BUILDER, session_key=former
+        )
+    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
+    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
+
+    pages = [
+        client.get(reverse("admin:two_step_verification")).status_code
+        for _ in range(2)
+    ]
+
+    assert pages == [200, 200]
+    session_key = client.cookies[settings.SESSION_COOKIE_NAME].value
+    assert session_key != former
+    with schema_context(get_public_schema_name()):
+        assert not Session.objects.filter(session_key=session_key).exists()
+        assert UserSession.objects.filter(session_key=session_key).exists()
+    editor = TenantClient(mt_tenant).get(
+        reverse("builder:staff-session"),
+        HTTP_AUTHORIZATION=f"StaffBearer {token}",
+    )
+    assert editor.status_code == 200
+
+
 def test_a_staff_sign_out_on_the_platform_needs_no_customer_tables(
     mt_public_tenant,
 ):

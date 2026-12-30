@@ -1,8 +1,9 @@
 """A page builder ticket ends with the sign-in it came from.
 
-It names the staff member and the hash their sessions are checked against, so
-it opens no session once their password or their authenticator app changed, on
-whichever page that happened. The account is held while the ticket is judged and
+It names the staff member, their admin session and the hash it was checked
+against, so it opens no editor once that session is gone or their password or
+authenticator app changed, on whichever page that happened. An editor that is open
+goes on exactly as long as that session does, whatever key the session has. The account is held while the ticket is judged and
 the session token written, so a change under way is waited for.
 """
 
@@ -129,19 +130,74 @@ def test_a_ticket_of_an_earlier_sign_in_opens_nothing(person, change):
     assert not PlatformStaffToken.objects.exists()
 
 
-def test_new_recovery_codes_end_no_ticket(person):
-    """They end no sign-in either: the app is the same."""
-    client = _signed_in(person)
-    secret = generate_totp_secret()
-    TOTP.activate(person, secret)
-    ticket = builder_ticket(person)
+def _ask_for_new_codes(client: Client, secret: str) -> None:
     _step(client, "code", action="codes", otp_code=totp_code(secret))
     form = _step(client, "new_codes")
     assert form.step is staff_mfa.Step.RECOVERY
 
-    session = staff_session.open_session(ticket)
 
-    assert session.staff.staff_id == person.pk
+def _start_to_connect_an_app(client: Client, secret: str) -> None:
+    form = _step(client, "code", action="connect", otp_code=totp_code(secret))
+    assert form.step is staff_mfa.Step.ENROL
+
+
+@pytest.mark.parametrize(
+    "start", [_ask_for_new_codes, _start_to_connect_an_app]
+)
+def test_the_session_that_goes_on_under_a_new_key_keeps_its_editors(
+    person, store, start
+):
+    """The admin gives its session a new key when a change begins; the app and
+    the password are the same."""
+    secret = generate_totp_secret()
+    TOTP.activate(person, secret)
+    client = _signed_in(person)
+    former = client.session.session_key
+    editor, unspent = _editor(client), _ticket_from_the_admin(client)
+
+    start(client, secret)
+
+    assert client.session.session_key != former
+    assert _editor_status(editor) == status.HTTP_200_OK
+    later = staff_session.open_session(unspent).token
+    assert _editor_status(later) == status.HTTP_200_OK
+    # And it is still the session's own.
+    _sign_out(client)
+    assert _editor_status(editor) == status.HTTP_401_UNAUTHORIZED
+    assert _editor_status(later) == status.HTTP_401_UNAUTHORIZED
+
+
+def test_an_app_connected_in_the_same_session_ends_its_editors(person, store):
+    """The session goes on, with the new app behind it. What it opened with
+    the former one does not."""
+    secret = generate_totp_secret()
+    TOTP.activate(person, secret)
+    client = _signed_in(person)
+    editor, unspent = _editor(client), _ticket_from_the_admin(client)
+
+    form = _step(client, "code", action="connect", otp_code=totp_code(secret))
+    form = _step(client, "enrol", otp_code=totp_code(form.enrolment.secret))
+    assert form.step is staff_mfa.Step.RECOVERY
+
+    assert _editor_status(editor) == status.HTTP_401_UNAUTHORIZED
+    with pytest.raises(staff_session.InvalidTicket):
+        staff_session.open_session(unspent)
+    assert _editor_status(_editor(client)) == status.HTTP_200_OK
+
+
+def test_a_replaced_secret_key_ends_no_editor(person, store, settings):
+    client = _signed_in(person)
+    former = client.session.session_key
+    editor, unspent = _editor(client), _ticket_from_the_admin(client)
+    settings.SECRET_KEY_FALLBACKS = [settings.SECRET_KEY]
+    settings.SECRET_KEY = "a-new-secret-key-for-this-test-alone"
+
+    client.get(reverse("admin:two_step_verification"))
+
+    assert client.session.session_key != former
+    assert _editor_status(editor) == status.HTTP_200_OK
+    later = staff_session.open_session(unspent).token
+    assert _editor_status(later) == status.HTTP_200_OK
 
 
 def test_an_account_deleted_meanwhile_is_the_same_refusal(person):
@@ -291,7 +347,11 @@ def test_a_customers_session_opens_no_editor(person, store):
     """Its id can equal a staff member's: the backend tells them apart."""
     ticket = tickets.mint(
         tickets.BUILDER_EDITOR,
-        tickets.StaffSignIn(person.pk, stored_session(person).session_key),
+        tickets.StaffSignIn(
+            person.pk,
+            person.get_session_auth_hash(),
+            stored_session(person).session_key,
+        ),
         60,
     )
 

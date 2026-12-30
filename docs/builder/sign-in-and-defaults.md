@@ -34,9 +34,10 @@ Security properties, each with a test:
   active staff account with the right to see this store's pages (the role
   backend, through the provenance stamp), so a membership lost in between is
   `invalid_ticket`. The ticket also names the admin session it came from
-  (`tickets.StaffSignIn`), which must still sign the person in: not after a
-  sign-out, nor a change of the password or the authenticator app. The account's
-  row is held from that check until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
+  (`tickets.StaffSignIn`), which must still sign the person in, and carries the hash
+  that session was checked against, so it ends with a sign-out and with a change of
+  the password or the authenticator app. The account's row is held from that check
+  until the token is written. A STAFF session is read only: `StoreStaffModelPermissions`
   refuses every write by role (`403`), exactly as for a signed-in STAFF.
 - **One store.** The cache key function puts the schema in every key, so a
   ticket minted on store A finds nothing on store B
@@ -50,7 +51,10 @@ Security properties, each with a test:
 - **It works only while its admin sign-in exists.** The token names the admin
   session it was opened from (`PlatformStaffToken.session_key`), and every request
   looks that session up in the store: signed out, run out, or replaced by another
-  sign-in in the same browser, the editor's token answers 401.
+  sign-in in the same browser, the editor's token answers 401. When the session goes
+  on under a new key (a change of the second factor begins with one, and new recovery
+  codes end nothing), the editors and an unspent ticket go on with it
+  (`staff_session.follow_admin_session`).
 - **Revocation.** The authenticator re-checks `is_staff` and the role in this
   store on every request, so removing the membership, clearing `is_staff` or
   deactivating the account ends a live session at once. A password change or

@@ -234,6 +234,8 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
             "--natural-primary",
             "--exclude=contenttypes",
             "--exclude=auth.permission",
+            # Browser capabilities belong only to the subscribing device.
+            "--exclude=notification.pushsubscription",
             "--exclude=sessions",
             indent=2,
             stdout=handle,

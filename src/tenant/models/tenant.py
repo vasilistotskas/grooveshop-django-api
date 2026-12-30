@@ -1335,6 +1335,7 @@ class Tenant(TenantMixin, TimeStampMixinModel, UUIDModel):
     )
 
     vapid_private_key = EncryptedCharField(
+        serialize=False,
         max_length=256,
         editable=False,
         default="",

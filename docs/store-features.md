@@ -141,7 +141,8 @@ consumed by tasks and integrations.
 
 | Setting | Class | Notes |
 |---|---|---|
-| `CUSTOMER_ACCOUNTS_ENABLED` | (a) `customer_accounts` | default on; `favourites`, `product_reviews`, `account_reviews`, `blog_comments`, `loyalty` and `wholesale` need it ("Customer accounts" below) |
+| `CUSTOMER_ACCOUNTS_ENABLED` | (a) `customer_accounts` | default on. `web_push`, `favourites`, `product_reviews`, `account_reviews`, `blog_comments`, `loyalty` and `wholesale` need it ("Customer accounts" below) |
+| `WEB_PUSH_ENABLED` | (a) `web_push` | default off. Needs `customer_accounts`. See [Web push](web-push.md). |
 | `PRODUCT_REVIEWS_ENABLED` | (a) `product_reviews` | needs `customer_accounts` |
 | `ACCOUNT_REVIEWS_ENABLED` | (a) `account_reviews` | needs `product_reviews` |
 | `BLOG_COMMENTS_ENABLED` | (a) `blog_comments` | needs the `blog` plan flag and `customer_accounts` |
@@ -257,7 +258,7 @@ accounts: a store that sells to guests only, or sells nothing. It is a store set
   feature gate that answers first), and no WebSocket ticket can be minted.
   A page a guest may use serves it as a guest's: a stale token riding
   along a checkout makes a guest order, not an error.
-- **What needs an account is off.** `favourites`, `product_reviews` (with
+- **What needs an account is off.** `web_push`, `favourites`, `product_reviews` (with
   the star average and count, below), `account_reviews`, `blog_comments`,
   `loyalty` (a `LoyaltyPause` opens, as it does for `LOYALTY_ENABLED`) and
   `wholesale` list the switch in their rows. The account mail (allauth's,

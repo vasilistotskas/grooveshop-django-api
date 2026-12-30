@@ -1,14 +1,17 @@
 import logging
+from datetime import timedelta
 
 from channels.layers import get_channel_layer
 from django.conf import settings
+from django.db.models import Q
 from django.utils import timezone
 
-from core import celery_app, retry
+from core import celery_app, retention, retry
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
 from notification import web_push
 from notification.groups import send_to_user_group
+from notification.models.push import PushSubscription
 from notification.models.user import NotificationUser
 
 logger = logging.getLogger(__name__)
@@ -105,3 +108,22 @@ def send_web_push(self, recipient_uuid: str, device_id: int):
     delay = web_push.deliver(recipient_uuid, device_id)
     if delay is not None:
         raise self.retry(countdown=delay)
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=retry.TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+)
+def purge_stale_push_subscriptions() -> int:
+    """A new subscription or a successful delivery restarts the period."""
+    before = timezone.now() - timedelta(
+        days=settings.PUSH_SUBSCRIPTION_RETENTION_DAYS
+    )
+    return retention.delete_in_batches(
+        PushSubscription.objects.filter(
+            Q(last_delivered__isnull=True) | Q(last_delivered__lt=before),
+            subscribed__lt=before,
+        )
+    )

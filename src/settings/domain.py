@@ -397,6 +397,14 @@ ORDER_SHIPMENT_CANCEL_SWEEP_AFTER_SECONDS = int(
 ORDER_SHIPMENT_CANCEL_RETRY_HOURS = int(
     getenv("ORDER_SHIPMENT_CANCEL_RETRY_HOURS", "24")
 )
+PUSH_SUBSCRIPTION_RETENTION_DAYS = int(
+    getenv("PUSH_SUBSCRIPTION_RETENTION_DAYS", "180")
+)
+if PUSH_SUBSCRIPTION_RETENTION_DAYS < 1:
+    raise ImproperlyConfigured(
+        "PUSH_SUBSCRIPTION_RETENTION_DAYS must be positive"
+    )
+
 # Retention sweeps (``core.retention``): primary keys deleted per statement.
 RETENTION_PURGE_BATCH_SIZE = int(getenv("RETENTION_PURGE_BATCH_SIZE", "1000"))
 # Days a ``CachePurgeLog`` audit row (public schema, every store's purges)

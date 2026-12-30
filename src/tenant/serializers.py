@@ -411,19 +411,12 @@ class TenantConfigSerializer(serializers.Serializer):
     # backend rejects every ``/tenant/resolve`` response.
     google_ads_add_payment_info_label = serializers.CharField(required=False)
     google_ads_page_view_label = serializers.CharField(read_only=True)
+    vapid_public_key = serializers.CharField(required=False, allow_blank=True)
     # The IndexNow key the storefront serves at ``/<key>.txt``; empty
     # unless the store switched IndexNow on. ``required=False`` like
     # ``openai_pixel_id`` above: a new field must not be REQUIRED in the
     # schema, or a storefront deployed before this backend rejects every
     # ``/tenant/resolve`` response.
-    vapid_public_key = serializers.CharField(required=False, allow_blank=True)
-
-    def to_representation(self, instance):
-        data = super().to_representation(instance)
-        if not data["features"]["web_push"]:
-            data["vapid_public_key"] = ""
-        return data
-
     indexnow_key = serializers.CharField(
         source="published_indexnow_key", required=False, allow_blank=True
     )
@@ -456,6 +449,12 @@ class TenantConfigSerializer(serializers.Serializer):
     # TenantAdminSerializer (``ai_profile`` is additionally appended to
     # tenant_resolve responses for the agent gateway only, after an
     # X-Internal-Token check — never cached).
+
+    def to_representation(self, instance):
+        data = super().to_representation(instance)
+        if not data["features"]["web_push"]:
+            data["vapid_public_key"] = ""
+        return data
 
     def get_primary_domain(self, obj: Tenant) -> str:
         domain = obj.domains.filter(is_primary=True).first()

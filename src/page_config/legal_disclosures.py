@@ -350,6 +350,14 @@ PLATFORM_RECIPIENTS: tuple[Recipient, ...] = (
     ),
 )
 
+WEB_PUSH = Recipient(
+    "Google, Mozilla, Apple, Microsoft",
+    _(
+        "If you turn on device notifications, your browser’s push service receives a subscription address and an encrypted message about your order or a favourite back in stock."
+    ),
+    ASK_THE_STORE,
+)
+
 RESEND = Recipient(
     "Resend",
     _("Delivers the store's emails: your email address and the message."),
@@ -409,7 +417,7 @@ SETTING_KEYS: tuple[str, ...] = (
     FORM_ANSWERS_SETTING,
     *(
         gate.setting_key
-        for feature in ("cart", "customer_accounts")
+        for feature in ("cart", "customer_accounts", "web_push")
         for gate in features.STORE_FEATURES[feature].settings
     ),
 )
@@ -448,6 +456,8 @@ def recipients(tenant: object) -> list[Recipient]:
     """Everyone *tenant*'s personal data is disclosed to, read now: the
     platform's own processors, then the providers the store chose."""
     found = list(PLATFORM_RECIPIENTS)
+    if features.feature_on("web_push"):
+        found.append(WEB_PUSH)
     if settings.EMAIL_TRANSPORT == "resend":
         found.append(RESEND)
     # A payment provider takes the money online; a transfer, cash or a

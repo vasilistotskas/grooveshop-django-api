@@ -27,6 +27,7 @@ from devtools.demo_store import common
 from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
 from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.services import GiftCardService
+from notification.models import PushSubscription
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories import OrderFactory, PaymentTransactionFactory
@@ -42,6 +43,8 @@ from product.models import Product
 from product.models.translation import ProductTranslation
 from product.signals import product_back_in_stock
 from tests.utils.demo_account import prepare_store
+from tests.utils.push import Browser
+from user.models import UserAccount
 
 pytestmark = pytest.mark.usefixtures("no_pdf_engine")
 
@@ -77,6 +80,9 @@ class TestResetIsSilent:
 
         self._catalogue()
         account_seeding.seed_demo_account()
+        Browser().register(
+            UserAccount.objects.get(email=account_content.RETAIL_EMAIL)
+        )
 
         mail.outbox = []
         with (
@@ -86,6 +92,7 @@ class TestResetIsSilent:
             account_reset.reset_demo_account()
 
         assert mail.outbox == []
+        assert not PushSubscription.objects.exists()
         dispatched.assert_not_called()
 
         orders = Order.objects.filter(user__email=account_content.RETAIL_EMAIL)

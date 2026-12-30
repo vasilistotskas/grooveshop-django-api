@@ -38,7 +38,7 @@ from giftcard.enum import GiftCardStatus, GiftCardTransactionKind
 from giftcard.models import GiftCard, GiftCardTransaction
 from giftcard.services import GiftCardService
 from loyalty.models.transaction import PointsTransaction
-from notification.models import Notification, NotificationUser
+from notification.models import Notification, NotificationUser, PushSubscription
 from order.exceptions import StockReservationError
 from order.inventory.reservations import StockReservations
 from order.models.invoice import Invoice
@@ -365,6 +365,7 @@ def _wipe_visitor_data(user) -> int:
             "notification_id", flat=True
         )
     )
+    removed += PushSubscription.objects.filter(account=user).delete()[0]
     removed += NotificationUser.objects.filter(user=user).delete()[0]
     removed += (
         Notification.objects.filter(pk__in=notification_ids)

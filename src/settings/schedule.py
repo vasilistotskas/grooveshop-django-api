@@ -416,6 +416,10 @@ def get_celery_beat_schedule():
             "task": "tenant.tasks.fanout_purge_expired_contact_records",
             "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
         },
+        "purge-stale-push-subscriptions": {
+            "task": "tenant.tasks.fanout_purge_stale_push_subscriptions",
+            "schedule": hourly_under_debug(SCHEDULE_PRESETS["daily_4am"]),
+        },
         "purge-expired-form-answers": {
             # Fanout: FormAnswer is per-tenant. Deletes the answers to the
             # store's forms older than its FORM_ANSWERS_RETENTION_DAYS.

@@ -141,6 +141,7 @@ class TestSuspendedStores:
         "newsletter.tasks.purge_expired_campaign_recipients",
         # Sends nothing for a suspended store: it pauses the campaign.
         "newsletter.tasks.queue_due_campaigns",
+        "notification.tasks.purge_stale_push_subscriptions",
         "order.tasks.allocate_credit_sources",
         "order.tasks.finish_pending_shipment_cancels",
         "order.tasks.purge_expired_pending_payment_fees",

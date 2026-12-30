@@ -11,10 +11,12 @@ def endpoint_digest(endpoint: str) -> str:
 
 class PushSubscription(models.Model):
     account = models.ForeignKey("user.UserAccount", on_delete=models.CASCADE)
-    endpoint = models.TextField(editable=False)
-    digest = models.CharField(max_length=64, unique=True, editable=False)
-    p256dh = models.CharField(max_length=87, editable=False)
-    auth = models.CharField(max_length=22, editable=False)
+    endpoint = models.TextField(editable=False, serialize=False)
+    digest = models.CharField(
+        max_length=64, unique=True, editable=False, serialize=False
+    )
+    p256dh = models.CharField(max_length=87, editable=False, serialize=False)
+    auth = models.CharField(max_length=22, editable=False, serialize=False)
     language = models.CharField(_("Language"), max_length=10)
     family = models.CharField(_("Browser"), max_length=32)
     created = models.DateTimeField(_("Created"), auto_now_add=True)

@@ -90,6 +90,7 @@
         "product_suggestions",
         "promotions",
         "staff_ai_access",
+        "web_push",
         "wholesale",
         null
       ],

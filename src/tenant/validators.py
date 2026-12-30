@@ -22,7 +22,7 @@ from py_vapid.utils import b64urlencode
 from core.store_setting_shapes import RETURN_FEES_CHOICES, is_valid_structured
 
 # ---------------------------------------------------------------------------
-# IndexNow key
+# Web push and IndexNow keys
 # ---------------------------------------------------------------------------
 
 #: What the IndexNow protocol allows a key to be: 8 to 128 letters, digits

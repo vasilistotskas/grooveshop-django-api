@@ -359,6 +359,16 @@ The same sweep clears the billing fields of an erased order that does not
 need them: an INVOICE order that was owed an invoice at erasure and was
 canceled since.
 
+## Blog quizzes
+
+The export's `blog_quiz_rewards` lists each `BlogQuizCompletion` with its
+post ID, store-local day, creation time and points. The store records a
+completion only when it awards points, to pay once per account and post
+and enforce the daily limit. The store receives no answers. The policy's
+`quiz-rewards` section names performance of the loyalty contract as the
+legal basis. Deleting the account removes the records and points. Deleting
+a post removes its completion records and leaves the points history intact.
+
 ## Daily reading
 
 The export's `loyalty.reading_streak` holds the last local reading date,
@@ -370,22 +380,35 @@ account. A mailbox handover clears the reading record and badge choice.
 The demo reset does the same for the shared accounts. On staging the
 anonymiser deletes reading records, including badge preferences.
 
-The `reading-streak` generated block renders only while the store rewards
-reading. It explains that awarding points fulfils the loyalty contract
-(Article 6(1)(b) GDPR). Public display of the badge relies on consent
-(Article 6(1)(a) GDPR), withdrawn by switching the badge off.
+Every day `loyalty.tasks.purge_expired_reading_streaks` deletes a record
+once its `updated_on`, the date of its last read or last change of the
+badge (in the export too), is `LOYALTY_STREAK_RETENTION_DAYS` (default 90)
+old. It runs in every store, suspended ones included, with rewards on or
+off. The badge choice goes with the record; earned points stay. A choice
+made before the first read is deleted at once when the badge is switched
+off.
+
+The `reading-streak` generated block renders while the store rewards
+reading or keeps any reading record. It explains that awarding points
+fulfils the loyalty contract (Article 6(1)(b) GDPR). Public display of the
+badge relies on consent (Article 6(1)(a) GDPR). While the store rewards
+reading, the customer withdraws it at any time by switching the badge off.
+While it does not, no badge is shown, and the choice is deleted with the
+record.
 
 Revision 17 of the platform privacy policy puts the marker after the quiz
-rewards in Greek and English. Migration `0051_privacy_reading_streak` adds it
-to translations still on revision 16's text. An edited translation stays
-as written and the page stays pending for review. As the help for
-`LOYALTY_STREAK_POINTS` explains, stores with their own policy must add the
-block. Publish the policy with the marker and the loyalty terms before
-switching the reward on.
+rewards in Greek and English (migration `0051_privacy_reading_streak`, which
+rewrites only untouched platform text). Revision 18
+(`0052_privacy_reading_record_note`) corrects the note inside the box, which
+shoppers never read, on the same terms. An edited policy keeps its text as
+written and the page stays pending for review. As the help for `privacy`
+says, the merchant adds the marker or keeps a copy of the block. Publish the
+policy with the marker and the loyalty terms before switching the reward on.
 
-With rewards off the marker expands to nothing and the checkout hash stays
-the same. With rewards on, a buyer who saw the old policy must see the
-updated text before placing the order (see `docs/order/creation-records.md`).
+With rewards off and no records the marker expands to nothing and the
+checkout hash stays the same. While the section appears, a buyer who saw
+the old policy must see the updated text before placing the order (see
+`docs/order/creation-records.md`).
 
 ## Friend referrals
 

@@ -82,5 +82,6 @@ def test_a_product_without_dimensions_is_valid_and_they_persist():
     product.save()
     product.refresh_from_db()
 
+    assert isinstance(product.length, Distance)
     assert product.length.cm == pytest.approx(30)
     assert product.width is None

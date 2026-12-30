@@ -7,7 +7,7 @@ import pytest
 from django.db import IntegrityError, transaction
 from django.test import Client
 from django.urls import reverse
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.test import APIClient
 
 from product.admin.category import ProductCategoryAdmin
@@ -84,6 +84,7 @@ def test_feed_title_arrives_through_translations():
 def test_the_write_serializer_takes_gtin_and_mpn_and_checks_the_gtin():
     assert {"gtin", "mpn"} <= set(ProductWriteSerializer.Meta.fields)
     field = ProductWriteSerializer().fields["gtin"]
+    assert isinstance(field, serializers.CharField)
 
     assert not field.read_only
     assert field.allow_blank

@@ -481,6 +481,7 @@ class Product(
     #: The name and description in the current language, translated fields.
     name: str
     description: str
+    feed_title: str | None
     #: What the next history row says of its save (simple-history).
     _change_reason: str
     images: RelatedManager[ProductImage]

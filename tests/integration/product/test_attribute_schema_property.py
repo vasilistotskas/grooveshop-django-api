@@ -19,6 +19,7 @@ from product.factories.product_attribute import ProductAttributeFactory
 from product.factories.variant_group import ProductVariantGroupFactory
 from product.models.attribute import Attribute
 from product.serializers.product_attribute import ProductAttributeSerializer
+from tests.utils.model_fields import model_field
 from user.factories.account import UserAccountFactory
 from vat.factories import VatFactory
 
@@ -109,4 +110,4 @@ def test_admin_edits_schema_property():
 
     assert page.status_code == status.HTTP_200_OK
     assert "schema_property" in page.context["adminform"].form.fields
-    assert Attribute._meta.get_field("schema_property").blank is True
+    assert model_field(Attribute, "schema_property").blank is True

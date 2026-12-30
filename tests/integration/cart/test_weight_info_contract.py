@@ -14,12 +14,19 @@ weight falsy. Any product left at the default therefore serialised
 rejected the entire cart response rather than one field.
 """
 
+from typing import Any, Protocol, runtime_checkable
+
 import pytest
 from measurement.measures import Weight
 
 from cart.factories.item import CartItemFactory
 from cart.serializers.item import CartItemSerializer
 from product.factories import ProductFactory
+
+
+@runtime_checkable
+class _SpectacularAnnotated(Protocol):
+    _spectacular_annotation: dict[str, Any]
 
 
 @pytest.mark.django_db
@@ -65,9 +72,9 @@ class TestWeightInfoIsAlwaysAnObject:
         the crash downstream.
         """
         # ``extend_schema_field`` annotates the METHOD, not the field.
-        declared = CartItemSerializer.get_weight_info._spectacular_annotation[
-            "field"
-        ]
+        method = CartItemSerializer.get_weight_info
+        assert isinstance(method, _SpectacularAnnotated)
+        declared = method._spectacular_annotation["field"]
 
         assert declared["type"] == "object"
         assert set(declared["required"]) == {

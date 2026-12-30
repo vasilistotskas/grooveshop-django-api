@@ -275,6 +275,7 @@ class TestAGuestWithNone:
         link = _cart((product, 1))
         mine = None if own == "none" else _cart()
         if own == "gone":
+            assert mine is not None
             Cart.objects.filter(pk=mine.pk).delete()
 
         response = _claim(link.uuid, own=mine)

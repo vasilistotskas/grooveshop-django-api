@@ -33,6 +33,7 @@ class TestStockChangeSignals:
         assert logs.count() == 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_INCREMENT
         assert log.quantity_delta == 5
         assert log.stock_before == 10
@@ -59,6 +60,7 @@ class TestStockChangeSignals:
         assert logs.count() == 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_DECREMENT
         assert log.quantity_delta == -5
         assert log.stock_before == 20
@@ -122,6 +124,7 @@ class TestStockChangeSignals:
         assert logs.count() == 1
 
         log = logs.first()
+        assert log is not None
         assert log.performed_by is None
         assert log.stock_before == 10
         assert log.stock_after == 5

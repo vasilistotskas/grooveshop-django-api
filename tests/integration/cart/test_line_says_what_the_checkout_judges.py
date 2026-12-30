@@ -7,8 +7,8 @@ that says why, and one it takes has none.
 
 from __future__ import annotations
 
-from collections.abc import Callable
 from datetime import timedelta
+from types import FunctionType
 
 import pytest
 from django.db import connection
@@ -25,6 +25,7 @@ from order.enum.attribution import OrderSourceType
 from order.exceptions import CartStockUnavailableError
 from order.inventory.reservations import StockReservations
 from order.models import OrderAttribution, StockReservation
+from order.models.item import OrderItem
 from order.models.order import AMOUNT_MISMATCH_FLAG
 from product.factories import ProductFactory
 from product.models import Product
@@ -132,7 +133,7 @@ def _another_carts_order() -> GuestCheckout:
 
 def _own_order_the_checkout_leaves_alone() -> GuestCheckout:
     checkout = _ordered(STOCK)
-    order = checkout.product.order_items.get().order
+    order = OrderItem.objects.get(product=checkout.product).order
     order.metadata[AMOUNT_MISMATCH_FLAG] = {"received": "1.00"}
     order.save(update_fields=["metadata"])
     return checkout
@@ -164,7 +165,7 @@ def _deleted_with_an_own_order() -> GuestCheckout:
 
 #: What happened, whether the product is sold, the units the cart can have, and
 #: whether the checkout takes the cart.
-CASES: list[tuple[Callable[[], GuestCheckout], bool, int, bool]] = [
+CASES: list[tuple[FunctionType, bool, int, bool]] = [
     (_plain, True, 10, True),
     (_own_order_took_all, True, 10, True),
     (_own_order_took_part, True, 10, True),

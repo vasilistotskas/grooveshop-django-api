@@ -7,6 +7,7 @@ that the response carries the cart a ``GET /cart`` would return.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from decimal import Decimal
 
 import pytest
@@ -53,7 +54,7 @@ def _product():
     )
 
 
-def _queries(call) -> tuple[int, object]:
+def _queries[R](call: Callable[[], R]) -> tuple[int, R]:
     call()  # warm the caches that are not part of the cost
     with CaptureQueriesContext(connection) as captured:
         response = call()

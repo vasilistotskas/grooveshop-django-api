@@ -115,7 +115,9 @@ def test_a_copy_waits_for_what_another_has_still_to_index(
         assert real(*args) is True
         others.append(in_thread(second_copy, failures))
         assert others[0].blocked_within(SECONDS)
-        _collector.get().clear()
+        collector = _collector.get()
+        assert collector is not None
+        collector.clear()
         raise SystemExit
 
     with mock.patch("meili.batching.dispatch_on_commit") as queue:

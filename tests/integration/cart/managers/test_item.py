@@ -321,7 +321,9 @@ class TestCartItemQuerySetEdgeCases:
         CartItemFactory(cart=cart, product=ProductFactory(), quantity=7)
         CartItemFactory(cart=cart, product=ProductFactory(), quantity=2)
 
-        total = CartItem.objects.filter(cart=cart).total_quantity()
+        total = (
+            CartItem.objects.get_queryset().filter(cart=cart).total_quantity()
+        )
         assert total == 12
 
     def test_price_range_boundary_conditions(self, cart):

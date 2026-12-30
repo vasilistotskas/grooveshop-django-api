@@ -1,7 +1,7 @@
 """The platform's legal documents, in each language it writes them.
 
 The text of the terms of use, the privacy policy and the cookie policy as
-of revisions 2 to 16 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
+of revisions 2 to 17 (``legal_documents.LEGAL_TEXT_UPDATES``), written for
 the 2026-12-18 compliance review (grooveshop-django-api#1131): no
 acceptance by browsing and no change "without notice" (ν. 2251/1994 art.
 2; Directive 93/13/EEC Annex 1(j)), every item of GDPR art. 13, the
@@ -17,7 +17,8 @@ what YouTube asks of a site that shows its videos, and 13 states in them that
 the legal guarantee lasts at least two years. Revision 14 adds to the privacy
 policy what is kept of a Blog quiz the store gave points for, and 15 that a
 newsletter may go to some of its subscribers, chosen by their purchases.
-Revision 16 adds what is kept of an answer to a form of a page.
+Revision 16 adds what is kept of an answer to a form of a page. Revision 17
+adds the section on daily reading while the store rewards it.
 
 ``{site_host}`` and ``{store_name}`` are the seed's substitutions. A
 ``<div id="...">`` from ``legal_disclosures.GENERATED_BLOCKS`` is filled
@@ -259,6 +260,13 @@ PRIVACY_NEWSLETTER_CHOICE: dict[str, str] = {
     "en": '<section id="newsletter-choice"><h2>Choosing who receives a newsletter</h2><p>A newsletter may be sent to only some of those who subscribed, by their language and by their purchases from the store: whether they have bought, when they last bought and from which product category. This way you receive fewer messages that do not concern you. The legal basis is our legitimate interest in addressing each message to those it interests (Article 6(1)(f) GDPR). It is not sent to anyone who has not subscribed.</p><p><strong>Your right to object.</strong> You can object at any time, without saying why, to being chosen by your purchases (Article 21(2) and (3) GDPR). If you state, with an order or when you create your account, that you do not want emails about similar products and offers, we no longer choose you by your purchases and you receive only the newsletters that do not depend on them. If you unsubscribe from the newsletters, you receive none. You can also write to us at the store\'s contact details.</p></section>',
 }
 
+# Keep the marker next to the quiz with no extra line break. When rewards
+# are off, even the whitespace of the text checkout hashes stays unchanged.
+PRIVACY_READING_STREAK: dict[str, str] = {
+    "el": '<div id="reading-streak"><p>Όσο το κατάστημα δίνει πόντους για καθημερινή ανάγνωση, στη θέση αυτού του πλαισίου εμφανίζεται αυτόματα η ενότητα που εξηγεί ποια στοιχεία κρατάμε και πότε εμφανίζεται το Badge στα σχόλια. Όσο δεν δίνει πόντους για ανάγνωση, δεν εμφανίζεται τίποτα. Μην το αφαιρέσετε.</p></div>',
+    "en": '<div id="reading-streak"><p>While the store awards points for daily reading, this box automatically shows a section explaining what we keep and when the badge appears beside comments. When the reward is off, nothing appears. Do not remove this box.</p></div>',
+}
+
 # The forms a store makes in the page builder (``forms``): what an answer keeps
 # (``forms.models.FormAnswer``), why, and for how long. The days are a store
 # setting, so that sentence is a generated block. Before a visitor sends a form
@@ -276,7 +284,7 @@ PRIVACY: dict[str, str] = {
 <section id="purposes"><h2>Για ποιους σκοπούς και με ποια νομική βάση</h2><ul><li><strong>Εκτέλεση της παραγγελίας</strong> (επεξεργασία, πληρωμή, αποστολή, εξυπηρέτηση, επιστροφές, υπαναχωρήσεις και εγγυήσεις) και <strong>λογαριασμός πελάτη</strong>: εκτέλεση της σύμβασης (άρθρο 6 παρ. 1 στοιχ. β΄ ΓΚΠΔ).</li><li><strong>Έκδοση παραστατικών και τήρηση φορολογικών και λογιστικών αρχείων</strong>: συμμόρφωση με έννομη υποχρέωση (άρθρο 6 παρ. 1 στοιχ. γ΄ ΓΚΠΔ).</li><li><strong>Απάντηση στα μηνύματά σας</strong>: εκτέλεση της σύμβασης, όταν αφορούν παραγγελία, αλλιώς το έννομο συμφέρον μας να σας απαντήσουμε (άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ).</li><li><strong>Ενημερωτικά μηνύματα (newsletter)</strong>: η συγκατάθεσή σας (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ).</li>{PRIVACY_CUSTOMER_MESSAGES["el"]}<li><strong>Στατιστικά επισκεψιμότητας και διαφήμιση</strong>: μόνο με τη συγκατάθεσή σας (άρθρο 6 παρ. 1 στοιχ. α΄ ΓΚΠΔ και άρθρο 4 παρ. 5 ν. 3471/2006), όπως εξηγεί η Πολιτική Cookies.</li>{PRIVACY_EMAIL_LOG_PURPOSE["el"]}<li><strong>Ασφάλεια του ιστοτόπου</strong>: το έννομο συμφέρον μας, όπως εξηγείται στα «Αρχεία καταγραφής διακομιστή» παρακάτω.</li><li><strong>Θεμελίωση, άσκηση ή υπεράσπιση νομικών αξιώσεων</strong>: το έννομο συμφέρον μας (άρθρο 6 παρ. 1 στοιχ. στ΄ ΓΚΠΔ).</li></ul></section>
 {PRIVACY_CHECKOUT_REMINDERS["el"]}
 {PRIVACY_QUIZ_REWARDS["el"]}
-{PRIVACY_NEWSLETTER_CHOICE["el"]}
+{PRIVACY_READING_STREAK["el"]}{PRIVACY_NEWSLETTER_CHOICE["el"]}
 {PRIVACY_PAGE_FORMS["el"]}
 <section id="required-data"><h2>Ποια στοιχεία είναι υποχρεωτικά</h2><p>Τα στοιχεία που η φόρμα της παραγγελίας σημειώνει ως υποχρεωτικά είναι απαραίτητα για τη σύναψη και την εκτέλεση της σύμβασης: χωρίς αυτά δεν μπορούμε να εκτελέσουμε την παραγγελία σας. Η παροχή των υπόλοιπων είναι προαιρετική.</p></section>
 <section id="recipients"><h2>Σε ποιους διαβιβάζονται τα δεδομένα</h2><p>Τα δεδομένα σας λαμβάνουν μόνο όσοι τα χρειάζονται για τους σκοπούς που περιγράφονται παραπάνω. Ο πίνακας ενημερώνεται αυτόματα όταν το κατάστημα ενεργοποιεί ή απενεργοποιεί μια υπηρεσία:</p>{_block("data-recipients", "el")}<p>Στοιχεία μπορεί επίσης να δοθούν σε δημόσιες αρχές, όταν το επιβάλλει ο νόμος, και στους νομικούς και λογιστικούς συμβούλους του καταστήματος, που δεσμεύονται από υποχρέωση εχεμύθειας.</p></section>
@@ -294,7 +302,7 @@ PRIVACY: dict[str, str] = {
 <section id="purposes"><h2>Purposes and legal bases</h2><ul><li><strong>Carrying out your order</strong> (processing, payment, shipping, customer service, returns, withdrawals and guarantees) and <strong>your customer account</strong>: performance of the contract (Article 6(1)(b) GDPR).</li><li><strong>Issuing receipts and invoices and keeping tax and accounting records</strong>: compliance with a legal obligation (Article 6(1)(c) GDPR).</li><li><strong>Answering your messages</strong>: performance of the contract, when they concern an order, otherwise our legitimate interest in answering you (Article 6(1)(f) GDPR).</li><li><strong>Newsletters</strong>: your consent (Article 6(1)(a) GDPR).</li>{PRIVACY_CUSTOMER_MESSAGES["en"]}<li><strong>Visit statistics and advertising</strong>: only with your consent (Article 6(1)(a) GDPR and Article 4(5) of Greek Law 3471/2006), as the Cookie Policy explains.</li>{PRIVACY_EMAIL_LOG_PURPOSE["en"]}<li><strong>Security of the site</strong>: our legitimate interest, as explained under "Server logs" below.</li><li><strong>Establishing, exercising or defending legal claims</strong>: our legitimate interest (Article 6(1)(f) GDPR).</li></ul></section>
 {PRIVACY_CHECKOUT_REMINDERS["en"]}
 {PRIVACY_QUIZ_REWARDS["en"]}
-{PRIVACY_NEWSLETTER_CHOICE["en"]}
+{PRIVACY_READING_STREAK["en"]}{PRIVACY_NEWSLETTER_CHOICE["en"]}
 {PRIVACY_PAGE_FORMS["en"]}
 <section id="required-data"><h2>Which details are required</h2><p>The details the order form marks as required are necessary to conclude and perform the contract: without them we cannot carry out your order. Providing the others is optional.</p></section>
 <section id="recipients"><h2>Who receives the data</h2><p>Your data are received only by those who need them for the purposes described above. The table is updated automatically when the store switches a service on or off:</p>{_block("data-recipients", "en")}<p>Data may also be given to public authorities where the law requires it, and to the store's legal and accounting advisers, who are bound by a duty of confidentiality.</p></section>

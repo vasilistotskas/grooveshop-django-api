@@ -381,13 +381,17 @@ reading. It explains that awarding points fulfils the loyalty contract
 (Article 6(1)(b) GDPR). Public display of the badge relies on consent
 (Article 6(1)(a) GDPR), withdrawn by switching the badge off.
 
-As required by `src/page_config/legal_documents.py`, ship its
-renderer first. Once that release serves, add the marker to the platform
-privacy policy in the next legal text revision, migrate unedited policies,
-and add the privacy policy sentences to the `LOYALTY_STREAK_POINTS` setting
-help in that same release. Stores with edited policies must add the block
-when reviewing the update. Leave the reward off until the disclosure and
-loyalty terms are published.
+Revision 17 of the platform privacy policy puts the marker after the quiz
+rewards in Greek and English. Migration `0051_privacy_reading_streak` adds it
+to translations still on revision 16's text. An edited translation stays
+as written and the page stays pending for review. As the help for
+`LOYALTY_STREAK_POINTS` explains, stores with their own policy must add the
+block. Publish the policy with the marker and the loyalty terms before
+switching the reward on.
+
+With rewards off the marker expands to nothing and the checkout hash stays
+the same. With rewards on, a buyer who saw the old policy must see the
+updated text before placing the order (see `docs/order/creation-records.md`).
 
 ## Friend referrals
 

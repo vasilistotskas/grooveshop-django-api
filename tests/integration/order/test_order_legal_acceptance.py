@@ -10,12 +10,14 @@ page with no published text in that language refuses the order.
 
 from __future__ import annotations
 
+import importlib
 import json
 from unittest.mock import patch
 from urllib.parse import urlencode
 from uuid import uuid4
 
 import pytest
+from django.apps import apps
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework import status
@@ -35,9 +37,15 @@ from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from product.models import Product
 from region.factories import RegionFactory
+from tests.utils import privacy
 from tests.utils.checkout import quoted_body
 from tests.utils.legal import UNJUDGED_LEGAL_DOCUMENTS
 from tests.utils.shipping import enable_rate
+from tests.utils.staff import bind_store_tenant, unbind_store_tenant
+from tests.utils.store_settings import (
+    set_store_setting_int,
+    switch_store_settings,
+)
 from user.factories.account import UserAccountFactory
 
 TEXTS = {
@@ -521,6 +529,38 @@ class TestTheTextsShownAreTheTextsRecorded(_LegalCheckout):
         self._changed(refused, ["terms"])
         assert response.status_code == status.HTTP_201_CREATED, response.json()
         assert self._accepted(response)["terms"][2] == "<p>Νέοι όροι</p>"
+
+    def test_daily_reading_policy_migration_requires_the_fresh_hash(
+        self, *_mocks
+    ):
+        migration = importlib.import_module(
+            "page_config.migrations.0051_privacy_reading_streak"
+        )
+        self.addCleanup(
+            unbind_store_tenant, bind_store_tenant(privacy.make_tenant())
+        )
+        switch_store_settings(LOYALTY_ENABLED=True)
+        set_store_setting_int("LOYALTY_STREAK_POINTS", 9)
+        for language in privacy.LANGUAGES:
+            self._edit(
+                "privacy",
+                privacy.render(migration.PREVIOUS[language]),
+                language,
+            )
+        body = self._body(self._cod(), termsAccepted=True)
+        before = self._served()
+
+        migration.add_reading_streak(apps, privacy.SchemaEditor(privacy.SCHEMA))
+
+        refused = self._send({**body, "legalDocuments": before})
+        self._changed(refused, ["privacy"])
+        assert not Order.objects.exists()
+        fresh = self._served()
+        response = self._send({**body, "legalDocuments": fresh})
+        assert response.status_code == status.HTTP_201_CREATED, response.json()
+        assert self._recorded(response.json()["id"]) == sorted(
+            (document["slug"], document["contentHash"]) for document in fresh
+        )
 
     def test_the_version_is_that_of_the_order_language(self, *_mocks):
         shown = self._served(language="en")

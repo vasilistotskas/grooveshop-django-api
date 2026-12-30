@@ -46,6 +46,7 @@ from page_config.legal_texts import (
     PRIVACY_ORDER_ATTRIBUTION,
     PRIVACY_PAGE_FORMS,
     PRIVACY_QUIZ_REWARDS,
+    PRIVACY_READING_STREAK,
     PRIVACY_SERVER_LOGS_SECTION,
     TERMS,
     TERMS_LEGAL_GUARANTEE,
@@ -230,6 +231,10 @@ LEGAL_TEXT_UPDATES: tuple[LegalTextUpdate, ...] = (
     # What is kept of an answer to a form of a page
     # (grooveshop-storefront-ui-node-nuxt#897).
     LegalTextUpdate(revision=16, slug="privacy", sections=PRIVACY_PAGE_FORMS),
+    # Daily reading and the public comment badge (grooveshop-django-api#1091).
+    LegalTextUpdate(
+        revision=17, slug="privacy", sections=PRIVACY_READING_STREAK
+    ),
 )
 """Every platform change to a legal document, oldest first.
 

@@ -516,6 +516,7 @@ class TestTheSeededTexts:
             "store-identity",
             "data-protection-officer",
             "checkout-reminders",
+            "reading-streak",
             "form-answers",
             "data-recipients",
             "email-log",

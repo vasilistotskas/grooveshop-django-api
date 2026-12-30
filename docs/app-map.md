@@ -480,14 +480,14 @@ legal documents: the platform's texts in Greek and English
 (`src/page_config/legal_texts.py`), their rollout to existing stores
 (`LEGAL_TEXT_UPDATES` in `src/page_config/legal_documents.py`, which never
 overwrites a merchant's edit: a rewrite is offered in the store's update
-review), the guard (`src/page_config/legal_guard.py`), the generated blocks
-that state the store's own setup (the seller, the cookie table, the data
-recipients, YouTube among them while a text embeds a video, the checkout
-reminders, the email log, how long the answers to a form are kept; `src/page_config/legal_disclosures.py`,
-filled in when a page is read and when an order records it, through one
-reading, `served_text`)
-and the version each order accepted (`LegalDocumentVersion`), whose hash a
-checkout legal page is served with (`contentHashes`). The admin saves a page
+review), the guard (`src/page_config/legal_guard.py`) and the version each
+order accepted (`LegalDocumentVersion`), whose hash a checkout legal page is
+served with (`contentHashes`). Both the page and the order use `served_text`
+to fill in the generated blocks from `src/page_config/legal_disclosures.py`.
+These describe the seller, the cookie table, the data recipients (including
+YouTube while a text embeds a video), checkout reminders, daily reading
+rewards, the email log and how long answers to a form are kept.
+The admin saves a page
 only over the version its form showed (`src/page_config/forms.py`): when a
 platform update or a colleague changed the page's own fields or that
 language's text since, the save is refused, what was typed stays in the

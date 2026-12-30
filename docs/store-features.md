@@ -345,7 +345,8 @@ last read is at most one day plus the grace days left in that run
 read completed a run. Comments return `readingBadge` in the request language
 (`LOYALTY_STREAK_BADGE_EL` or `LOYALTY_STREAK_BADGE_EN`). A blank name hides
 the badge. A preference change or a mailbox handover that deletes a row with
-the badge on purges the blog immediately after commit. A run can end without
+the badge on queues a batched purge of the blog, which runs
+`PURGE_DELAY_SECONDS` after the commit (`core.cache.invalidation`). A run can end without
 a write at a local day boundary. In that case a cached comment can still
 show the badge until its entry in the blog cache expires.
 

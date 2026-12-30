@@ -131,6 +131,31 @@ class TestPrivacyReadingStreak(TestCase):
         # The second run changed nothing, so it purged nothing.
         assert mark.call_args_list == []
 
+    def test_rewrites_a_page_seeded_under_the_fallback_identity(self):
+        """A page seeded with the platform's own host and name gets the
+        tenant's."""
+        server_logs = migration_module._SERVER_LOGS
+        host, store = server_logs._fallback_identity()
+        seed(
+            *(
+                (
+                    language,
+                    server_logs._render(
+                        migration_module.PREVIOUS[language], host, store
+                    ),
+                )
+                for language in LANGUAGES
+            ),
+            revision=16,
+        )
+
+        _run()
+
+        assert stored() == (
+            {language: _current(language) for language in LANGUAGES},
+            17,
+        )
+
     def test_english_only_stays_english_only(self):
         seed(("en", _previous("en")), revision=16)
 
@@ -187,6 +212,11 @@ class TestPrivacyReadingStreak(TestCase):
         assert stored() == ({"el": seeded}, 16)
 
 
+def _run_in_a_transaction() -> None:
+    with transaction.atomic():
+        _run()
+
+
 @pytest.mark.django_db(transaction=True)
 def test_an_edit_saved_while_it_runs_is_kept():
     """The previous release serves meanwhile, its admin too: the migration
@@ -195,16 +225,35 @@ def test_an_edit_saved_while_it_runs_is_kept():
     page = seed(("el", _previous("el")), revision=16)
     edited = _previous("el").replace("Εισαγωγή", "Σκοπός", 1)
 
-    def migrate() -> None:
-        with transaction.atomic():
-            _run()
-
     failures: list[BaseException] = []
     with transaction.atomic():
         ContentPageTranslation.objects.filter(master=page).update(body=edited)
-        migration = in_thread(migrate, failures)
+        migration = in_thread(_run_in_a_transaction, failures)
         waited = migration.blocked_within(20)
     migration.finish(30)
 
     assert (failures, waited) == ([], True)
     assert stored() == ({"el": edited}, 16)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_language_added_while_it_runs_is_counted():
+    """A save holds the page row and adds a language: the migration waits
+    before it reads the translations, so the merchant's new one keeps the
+    page pending review."""
+    make_tenant()
+    page = seed(("el", _previous("el")), revision=16)
+    own = "<p>Our own privacy policy.</p>"
+
+    failures: list[BaseException] = []
+    with transaction.atomic():
+        page.save()
+        ContentPageTranslation.objects.create(
+            master=page, language_code="en", title="T", body=own
+        )
+        migration = in_thread(_run_in_a_transaction, failures)
+        waited = migration.blocked_within(20)
+    migration.finish(30)
+
+    assert (failures, waited) == ([], True)
+    assert stored() == ({"el": _current("el"), "en": own}, 16)

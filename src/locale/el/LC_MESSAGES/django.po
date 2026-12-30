@@ -1382,8 +1382,8 @@ msgstr "Ένας πελάτης γράφει κριτική μόνο για πρ
 msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 msgstr "Ο πελάτης λαμβάνει email μόλις η παραγγελία του έχει μεταφορική και αριθμό παρακολούθησης. Αυτό δεν αναιρείται."
 
-msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on. While it is on, the privacy policy page has a section on daily reading. Add it if you wrote your own policy."
-msgstr "Ο πελάτης με επιβεβαιωμένο email κερδίζει αυτούς τους πόντους κάθε φορά που συμπληρώνει μια σειρά ημερών ανάγνωσης. Κρατήστε μικρή την ανταμοιβή, επειδή το πρόγραμμα περιήγησης αναφέρει την ανάγνωση. Δημοσιεύστε τους κανόνες στους όρους του Loyalty πριν ενεργοποιήσετε τη λειτουργία. Όσο η λειτουργία είναι ενεργή, η σελίδα της πολιτικής απορρήτου περιλαμβάνει μια ενότητα για την καθημερινή ανάγνωση. Αν έχετε γράψει δική σας πολιτική απορρήτου, προσθέστε αυτή την ενότητα."
+msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Before turning it on, publish the rules in your loyalty terms and, if you wrote your own privacy policy, add the section its page offers."
+msgstr "Ο πελάτης με επιβεβαιωμένο email κερδίζει αυτούς τους πόντους κάθε φορά που συμπληρώνει μια σειρά ημερών ανάγνωσης. Κρατήστε μικρή την ανταμοιβή, επειδή το πρόγραμμα περιήγησης αναφέρει την ανάγνωση. Πριν το ενεργοποιήσετε, δημοσιεύστε τους κανόνες στους όρους του Loyalty και, αν γράψατε δική σας πολιτική απορρήτου, προσθέστε την ενότητα που προτείνει η σελίδα της."
 
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."

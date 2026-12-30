@@ -370,7 +370,11 @@ account. On staging the anonymiser deletes reading records, including badge
 preferences.
 
 The `reading-streak` generated block renders only while the store rewards
-reading. As required by `src/page_config/legal_documents.py`, ship its
+reading. It explains that awarding points fulfils the loyalty contract
+(Article 6(1)(b) GDPR). Public display of the badge relies on consent
+(Article 6(1)(a) GDPR), withdrawn by switching the badge off.
+
+As required by `src/page_config/legal_documents.py`, ship its
 renderer first. Once that release serves, add the marker to the platform
 privacy policy in the next legal text revision and migrate unedited policies.
 Stores with edited policies must add the block when reviewing the update.

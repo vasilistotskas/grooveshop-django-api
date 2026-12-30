@@ -38,7 +38,7 @@ from cart.factories import CartFactory, CartItemFactory
 from forms.factories import FormAnswerFactory
 from giftcard.factories import GiftCardFactory, GiftCardPurchaseFactory
 from loyalty.factories.transaction import PointsTransactionFactory
-from loyalty.models import ReferralCode
+from loyalty.models import ReadingStreak, ReferralCode
 from notification.factories import NotificationFactory, NotificationUserFactory
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.item import OrderItemFactory
@@ -84,6 +84,7 @@ SEEDED = {
     "giftcard.GiftCard",
     "giftcard.GiftCardPurchase",
     "loyalty.PointsTransaction",
+    "loyalty.ReadingStreak",
     "loyalty.ReferralCode",
     "notification.NotificationUser",
     "order.Order",
@@ -373,6 +374,7 @@ def _seed():
             notification=NotificationFactory(id=number),
         )
     PointsTransactionFactory(id=ROW, user=customer, description=MARK)
+    ReadingStreak.objects.create(user=customer, show_badge=True)
     ReferralCode.objects.create(id=ROW, user=customer, code=MARK)
     GiftCardFactory(id=ROW, issued_to=customer)
     GiftCardPurchaseFactory(id=ROW, buyer=customer)

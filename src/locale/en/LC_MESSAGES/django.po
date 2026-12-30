@@ -1376,8 +1376,8 @@ msgstr "A customer can review only a product they bought. Off, every signed-in c
 msgid "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 msgstr "A customer is emailed once their order has a courier and a tracking number. This cannot be undone."
 
-msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
-msgstr "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on."
+msgid "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on. While it is on, the privacy policy page offers a daily reading section. Add it if you wrote your own policy."
+msgstr "A customer with a verified email earns these points for each completed reading streak. Keep the reward small because the browser reports the read. Publish the rules in your loyalty terms before turning this on. While it is on, the privacy policy page offers a daily reading section. Add it if you wrote your own policy."
 
 #, python-format
 msgid "A customer withdrew from order #%(order_id)s. Review the statement in the admin; no money has been refunded."
@@ -9671,6 +9671,9 @@ msgstr "Google site verification"
 msgid "Google's ID of the accepted request, to look its status up with."
 msgstr "Google's ID of the accepted request, to look its status up with."
 
+msgid "Grace days used"
+msgstr "Grace days used"
+
 msgid "Gram (g)"
 msgstr "Gram (g)"
 
@@ -11247,6 +11250,9 @@ msgstr "Last purchase before"
 msgid "Last purchase on or after"
 msgstr "Last purchase on or after"
 
+msgid "Last reading date"
+msgstr "Last reading date"
+
 msgid "Last reminder at"
 msgstr "Last reminder at"
 
@@ -11727,6 +11733,9 @@ msgstr "Logo (Light)"
 
 msgid "Long (>500 chars)"
 msgstr "Long (>500 chars)"
+
+msgid "Longest reading streak"
+msgstr "Longest reading streak"
 
 msgid "Longest time to pay, with retries"
 msgstr "Longest time to pay, with retries"
@@ -15433,7 +15442,6 @@ msgstr "Points expired from transaction %(transaction)s"
 msgid "Points for a blog quiz"
 msgstr "Points for a blog quiz"
 
-#| msgid "Points for a blog quiz"
 msgid "Points for daily reading"
 msgstr "Points for daily reading"
 
@@ -16428,12 +16436,20 @@ msgstr "Reading badge in English"
 msgid "Reading badge in Greek"
 msgstr "Reading badge in Greek"
 
-#| msgid "Who pays for a return"
+msgid "Reading days"
+msgstr "Reading days"
+
 msgid "Reading days for a reward"
 msgstr "Reading days for a reward"
 
 msgid "Reading progress and back to top"
 msgstr "Reading progress and back to top"
+
+msgid "Reading streak"
+msgstr "Reading streak"
+
+msgid "Reading streaks"
+msgstr "Reading streaks"
 
 #, python-format
 msgid "Reads %(language)s"
@@ -16660,7 +16676,6 @@ msgstr "Reconciliation note"
 msgid "Record COD received outside ACS"
 msgstr "Record COD received outside ACS"
 
-#| msgid "Recording payment"
 msgid "Record a reading day"
 msgstr "Record a reading day"
 
@@ -18879,6 +18894,9 @@ msgstr "Show nothing rather than fewer than this many suggestions."
 msgid "Show or hide a product category"
 msgstr "Show or hide a product category"
 
+msgid "Show reading badge"
+msgstr "Show reading badge"
+
 msgid "Show the orders"
 msgstr "Show the orders"
 
@@ -19594,6 +19612,9 @@ msgstr "Strategy chain"
 
 msgid "Strategy code → weight in 0..1. Missing codes default to 1.0. With \"Learn weights\" on, replaced nightly from each strategy's attach rate on this surface."
 msgstr "Strategy code → weight in 0..1. Missing codes default to 1.0. With \"Learn weights\" on, replaced nightly from each strategy's attach rate on this surface."
+
+msgid "Streak completed"
+msgstr "Streak completed"
 
 msgid "Streams the JSON bundle of one of this user's data exports. Only the account's owner can read it, signed in: the address holds no credential."
 msgstr "Streams the JSON bundle of one of this user's data exports. Only the account's owner can read it, signed in: the address holds no credential."
@@ -24861,7 +24882,6 @@ msgstr "Verify and continue"
 msgid "Verify and log in"
 msgstr "Verify and log in"
 
-#| msgid "Your email address was changed"
 msgid "Verify your email address to earn reading rewards."
 msgstr "Verify your email address to earn reading rewards."
 
@@ -25213,6 +25233,9 @@ msgstr "We hope to see you again soon!"
 msgid "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 msgstr "We hope you are satisfied with your purchase. If you have any issues with your order, please contact our customer service."
 
+msgid "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
+msgstr "We keep your badge preference. With your consent (Article 6(1)(a) GDPR), we show a daily reader badge publicly beside your comments while you are still reading. You can withdraw your consent at any time by switching the badge off."
+
 msgid "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 msgstr "We may withhold reimbursement until we have received the goods back or you have supplied evidence of having sent back the goods, whichever is the earliest."
 
@@ -25232,8 +25255,8 @@ msgstr "We received your withdrawal"
 msgid "We received your withdrawal - Order #{order_id}"
 msgstr "We received your withdrawal - Order #{order_id}"
 
-msgid "We use this record to award points under the loyalty programme. We also keep your badge preference. Only if you choose to show it can everyone see a daily reader badge beside your comments during an active streak. You can turn it off at any time."
-msgstr "We use this record to award points under the loyalty programme. We also keep your badge preference. Only if you choose to show it can everyone see a daily reader badge beside your comments during an active streak. You can turn it off at any time."
+msgid "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
+msgstr "We use this record to award points under the loyalty programme. The legal basis is performance of our contract with you (Article 6(1)(b) GDPR)."
 
 msgid "We will bear the cost of returning the goods."
 msgstr "We will bear the cost of returning the goods."

@@ -511,23 +511,22 @@ def test_what_the_badge_hangs_on_purges_the_comments(
     bind_tenant_and_schema, name
 ):
     bind_tenant_and_schema(SimpleNamespace(schema_name="shop_one"))
-    with patch("core.cache.invalidation.mark_surface_stale") as stale:
-        setting, _created = Setting.objects.update_or_create(name=name)
-        stale.reset_mock()
+    setting, _created = Setting.objects.update_or_create(name=name)
+    with patch("loyalty.signals.invalidation") as cache:
         setting.save()
         setting.delete()
 
-    assert [c for c in stale.call_args_list if c == call("blog")] == [
+    assert cache.mark_surface_stale.call_args_list == [
         call("blog"),
         call("blog"),
     ]
 
 
 def test_loyalty_switched_off_or_on_purges_the_comments():
-    with patch("core.cache.invalidation.mark_surface_stale") as stale:
+    with patch("loyalty.tasks.invalidation") as cache:
         tasks.sync_loyalty_pause()
 
-    stale.assert_called_once_with("blog")
+    cache.mark_surface_stale.assert_called_once_with("blog")
 
 
 def test_post_comment_queries_do_not_grow_with_readers(rewards, customer):

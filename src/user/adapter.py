@@ -7,6 +7,7 @@ from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.internal.userkit import filter_users_by_email
 from allauth.core.internal.httpkit import clean_client_ip
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from allauth.usersessions.adapter import DefaultUserSessionsAdapter
 from django.conf import settings
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
@@ -26,7 +27,7 @@ from tenant.middleware import tenant_domain_set
 from user.code_attempts import PROVE_ADDRESS, REAUTHENTICATE, CodeAttempts
 from user.emails import ALLAUTH_TYPES, REAUTHENTICATION_CODE, AllauthMail
 from user.models.account import UserAccount
-from user.services import mailbox_proof
+from user.services import logins, mailbox_proof
 from user.signup_form import record_marketing_refusal
 lazy from user import kept_signup, tasks
 
@@ -43,7 +44,30 @@ _CODE_PURPOSES = {
 }
 
 
+class UserSessionsAdapter(DefaultUserSessionsAdapter):
+    """Every session ended from another one, or with all of them, comes
+    through here (``USERSESSIONS_ADAPTER``)."""
+
+    def end_sessions(self, sessions) -> None:
+        keys_of_user: dict[int, list[str]] = {}
+        for session in sessions:
+            keys_of_user.setdefault(session.user_id, []).append(
+                session.session_key
+            )
+        with transaction.atomic():
+            for user_id, keys in keys_of_user.items():
+                logins.end_api_access(user_id, keys)
+            super().end_sessions(sessions)
+
+
 class UserAccountAdapter(DefaultAccountAdapter):
+    def login(self, request, user):
+        """Sign another customer's session out before *user* takes its place:
+        Django only empties it, and says nothing to ``user_logged_out``."""
+        if request.user.is_authenticated and request.user.pk != user.pk:
+            self.logout(request)
+        super().login(request, user)
+
     def save_user(self, request, user, form, commit=True):
         user = super().save_user(request, user, form, commit=False)
         assert isinstance(user, UserAccount)

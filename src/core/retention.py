@@ -7,6 +7,8 @@ batch bounds both. The batch size is ``settings.RETENTION_PURGE_BATCH_SIZE``.
 
 from __future__ import annotations
 
+from itertools import batched
+
 from allauth.idp.oidc.models import Token
 from allauth.usersessions.models import UserSession
 from django.conf import settings
@@ -15,6 +17,8 @@ from django.db import connection, transaction
 from django.db.models import QuerySet
 from django.utils import timezone
 from knox.models import get_token_model
+
+from core.api.tokens import session_login
 
 
 def delete_in_batches(stale: QuerySet) -> int:
@@ -63,6 +67,37 @@ def purge_orphaned_user_sessions() -> int:
     )
 
 
+def _has_customer_tokens() -> bool:
+    """Knox lives in the store schemas only: not in ``public``."""
+    table = get_token_model()._meta.db_table
+    return table in connection.introspection.table_names()
+
+
+def purge_tokens_of_expired_sessions() -> int:
+    """Delete the API token each expired session was given, in the active
+    schema: the login has ended, and the storefront signs the customer out by
+    the session.
+
+    Run it before ``clearsessions``, which deletes the rows that name them. A
+    session that names none leaves its token to its own expiry: which one it
+    was is not known, and another session of the customer may use it.
+    """
+    if not _has_customer_tokens():
+        return 0
+    batch_size = settings.RETENTION_PURGE_BATCH_SIZE
+    expired = Session.objects.filter(expire_date__lt=timezone.now())
+    given = (
+        login
+        for session in expired.iterator(chunk_size=batch_size)
+        if (login := session_login(session.get_decoded())) is not None
+    )
+    tokens = get_token_model().objects
+    return sum(
+        delete_in_batches(tokens.filter(digest__in=logins))
+        for logins in batched(given, batch_size)
+    )
+
+
 def purge_expired_auth_tokens() -> int:
     """Delete knox and OAuth tokens past their expiry, in the active schema.
 
@@ -71,13 +106,11 @@ def purge_expired_auth_tokens() -> int:
     access or refresh token, and since 65.22 an authorization code, stays
     a row of ``allauth_idp_oidc.Token`` (its ``oidc_cleartokens`` command
     is this rule in one statement). A token's own expiry is the rule, so
-    there is no setting. Knox lives in the store schemas only: a schema
-    without its table (public) has none to purge.
+    there is no setting.
     """
     deleted = delete_in_batches(Token.objects.all().expired())
-    token_model = get_token_model()
-    if token_model._meta.db_table in connection.introspection.table_names():
+    if _has_customer_tokens():
         deleted += delete_in_batches(
-            token_model.objects.filter(expiry__lt=timezone.now())
+            get_token_model().objects.filter(expiry__lt=timezone.now())
         )
     return deleted

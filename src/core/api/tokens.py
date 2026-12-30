@@ -1,10 +1,13 @@
+from collections.abc import Mapping
 from datetime import timedelta
+from typing import Any
 
 from allauth.headless.tokens.strategies.sessions import (
     SessionTokenStrategy as BaseSessionTokenStrategy,
 )
 from django.conf import settings
 from django.contrib.auth import BACKEND_SESSION_KEY
+from django.contrib.sessions.backends.base import SessionBase
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from drf_spectacular.extensions import OpenApiAuthenticationExtension
@@ -125,11 +128,12 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
     """Whether the knox token with this digest is still a valid login.
 
     For credentials derived from a login (the cart agent token) that must
-    stop working the moment it ends: logout and password changes delete
-    the row, and the expiry and absolute-age caps apply as they do to
-    ``BoundedTokenAuthentication``, and none is live on a store whose
-    customer accounts are off. Read-only: it neither renews nor deletes
-    the token.
+    stop working the moment it ends: a sign-out, a session ended from
+    another and a password change delete the row
+    (``user.services.logins``), and the expiry and absolute-age caps apply
+    as they do to ``BoundedTokenAuthentication``, and none is live on a
+    store whose customer accounts are off. Read-only: it neither renews nor
+    deletes the token.
     """
     if not customer_accounts_on():
         return False
@@ -149,10 +153,11 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
 _SESSION_LOGIN = "grooveshop_login"
 
 
-def session_login(request) -> str | None:
-    """The digest of the API token ``request``'s session was given; ``None``
-    for a session signed in before the note was kept."""
-    return request.session.get(_SESSION_LOGIN)
+def session_login(session: Mapping[str, Any] | SessionBase) -> str | None:
+    """The digest of the API token *session* was given; ``None`` for one that
+    was given none (allauth's own pages) or signed in before the note was
+    kept."""
+    return session.get(_SESSION_LOGIN)
 
 
 class SessionTokenStrategy(BaseSessionTokenStrategy):

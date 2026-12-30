@@ -383,6 +383,29 @@ def push_force_logout(
 @celery_app.task(
     base=MonitoredTask,
     bind=True,
+    name="push_login_ended",
+    max_retries=3,
+    autoretry_for=TRANSIENT_ERRORS,
+    retry_backoff=True,
+    soft_time_limit=settings.NOTIFICATION_TASK_SOFT_TIME_LIMIT,
+    time_limit=settings.NOTIFICATION_TASK_TIME_LIMIT,
+)
+def push_login_ended(self, user_id: int, ended_logins: list[str]) -> None:
+    """Close the user's open sockets of the logins that ended, and no other.
+
+    Queued by ``user.services.logins.end_api_access``. ``ended_logins`` are
+    the digests of their API tokens, which a socket knows its login by.
+    """
+    layer = get_channel_layer()
+    if layer:
+        send_to_user_group(
+            layer, user_id, {"type": "login.ended", "logins": ended_logins}
+        )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
     name="delete_user_account",
     max_retries=2,
     autoretry_for=TRANSIENT_ERRORS,

@@ -80,6 +80,31 @@ A new correction is a hook on the adapter where allauth offers one, otherwise
 an entry in `CORRECTIONS`, and in both cases a case in the contract test that
 fails without it.
 
+## Ending a login
+
+A session that ends takes its API token with it, and the sockets opened with that
+token close with 4003; the customer's other logins and their sockets go on
+(`user.services.logins.end_api_access`). A cart token of the shopping assistant
+minted with that login ends too.
+
+| The session | What ends its token |
+|---|---|
+| Signed out (`DELETE .../auth/session`, allauth's page `/accounts/logout/`) | the `user_logged_out` receiver in `src/user/signals.py` |
+| Ended from another, or with all of them (`DELETE .../auth/sessions`, `/accounts/sessions/`) | `UserSessionsAdapter` in `src/user/adapter.py` (`USERSESSIONS_ADAPTER`) |
+| Replaced by another customer's sign-in in the same session | `UserAccountAdapter.login` signs it out first |
+| Run out | the daily `clear_expired_sessions_task`, before it deletes the session; its sockets are not told |
+| Ended by a new password, a new email address or the account's deletion | every token of the customer, as below |
+
+A session knows its token by the digest that
+`core.api.tokens.SessionTokenStrategy` notes in it. One signed in before that note
+was kept, or on allauth's own pages, names none: when it is ended or signed out,
+the customer's tokens that no other live session names go with it. So another device
+that also signed in before the note was kept has to sign in again. One that runs out
+leaves its token to the token's own expiry.
+
+The AI agents the customer connected stay: they belong to the account, not to a
+browser. A new password, a new email address and the account's deletion end them.
+
 ## Changing the email address
 
 `ACCOUNT_CHANGE_EMAIL` is on: a confirmed address replaces the one before it.
@@ -95,8 +120,7 @@ The change ends every login of the customer but the one that made it
   the customer ends. A session ends in the cache at the commit too
   (`src/core/session_store.py`, the project's `SESSION_ENGINE`). The forced
   logout names the login that goes on (`user.tasks.push_force_logout`), so its
-  sockets stay open and the others close with 4003. A session knows its own token by the digest that
-  `core.api.tokens.SessionTokenStrategy` notes in it.
+  sockets stay open and the others close with 4003.
 * A request with no signed-in app session of that customer (a sign-up confirming
   its address, allauth's own pages) gets no token from the change; the sign-up's
   sign-in brings its own. A password reset finished in a signed-in session gets

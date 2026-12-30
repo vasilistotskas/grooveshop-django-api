@@ -155,6 +155,16 @@ class NotificationConsumer(AsyncWebsocketConsumer):
         logger.info(f"Force-logout WebSocket for user {user_pk}")
         await self.close(code=4003)
 
+    async def login_ended(self, event):
+        """Handler for group messages of type ``login.ended``: some of the
+        user's logins ended (``user.tasks.push_login_ended``). Only their
+        sockets close, with the code of a forced logout."""
+        if self.login in event["logins"]:
+            logger.info(
+                f"Login ended for user {getattr(self.user, 'pk', 'unknown')}"
+            )
+            await self.close(code=4003)
+
     async def receive(self, text_data=None, bytes_data=None):
         # Server-push only: the heartbeat is the one client message that is
         # answered, so the socket stays open; anything else is discarded.

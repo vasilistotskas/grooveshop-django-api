@@ -326,6 +326,44 @@ class TestForceLogoutSparesTheLoginThatMadeTheChange(SimpleTestCase):
         consumer.close.assert_awaited_once_with(code=4003)
 
 
+class TestAnEndedLoginClosesItsSocketsOnly(SimpleTestCase):
+    async def test_the_socket_of_the_ended_login_closes(self):
+        consumer = await _connected(login="ended")
+
+        await consumer.login_ended(
+            {"type": "login.ended", "logins": ["another", "ended"]}
+        )
+
+        consumer.close.assert_awaited_once_with(code=4003)
+
+    async def test_the_sockets_of_the_customers_other_logins_stay(self):
+        for login in ("other", None):
+            consumer = await _connected(login=login)
+
+            await consumer.login_ended(
+                {"type": "login.ended", "logins": ["ended"]}
+            )
+
+            consumer.close.assert_not_called()
+
+    async def test_the_socket_of_a_renewed_login_closes_with_it(self):
+        consumer = await _connected(login="first")
+        await consumer.force_logout(
+            {
+                "type": "force.logout",
+                "revoked_at": time.time() + 60,
+                "kept_login": "first",
+                "renewed_login": "second",
+            }
+        )
+
+        await consumer.login_ended(
+            {"type": "login.ended", "logins": ["second"]}
+        )
+
+        consumer.close.assert_awaited_once_with(code=4003)
+
+
 class TestHandshakeClientDisconnect(SimpleTestCase):
     """django#1116: a visitor leaving while ws/notifications/ is accepting
     the socket raises ClientDisconnected from uvicorn. It must not log an

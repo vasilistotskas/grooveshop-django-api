@@ -3,6 +3,22 @@
 
 
 
+## v3.390.1 (2026-12-30)
+
+### Bug fixes
+
+* fix(user): an authenticator is read only when a project key opens it (#1535)
+
+An authenticator (an app's secret, the seed of recovery codes) is read only when a project key opens it. Anything else stored there is refused as an authenticator no key opens: staff see that the sign-in is unavailable, customers get 503 `temporarily_unavailable`, and the log names the schema and the row.
+
+- `rotate_tenant_secrets` moves these rows to the primary key and reports counts; a value no key opens stops it before anything is written.
+- Migration `user.0048` holds its own code now, so that what it does cannot change with the helper.
+- `docs/secret-encryption.md` says how it is; a rollback goes to v3.389.1 at the furthest.
+
+Before the rollout `rotate_tenant_secrets` of the live release runs once more on staging and production.
+
+What's new: none ([`491536a`](https://github.com/vasilistotskas/grooveshop-django-api/commit/491536ab0f0a9229f8f5ece5b2c5f51e5c8a5b6b))
+
 ## v3.390.0 (2026-12-30)
 
 ### Features

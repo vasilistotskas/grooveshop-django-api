@@ -65,6 +65,7 @@ from loyalty.models import (
 )
 from meta_capi.models import MetaCapiEventLog
 from newsletter.privacy import export_campaigns
+from notification.models import PushSubscription
 from order.models.history import OrderHistory
 from order.privacy import (
     PLACEHOLDER_NAME,
@@ -508,6 +509,19 @@ def compile_user_data(user) -> dict[str, Any]:
         "reviews": reviews,
         "blog_comments": blog_comments,
         **reactions_of(user),
+        "push_subscriptions": [
+            {
+                "id": device.pk,
+                "family": device.family,
+                "language": device.language,
+                "created": _iso(device.created),
+                "subscribed": _iso(device.subscribed),
+                "last_delivered": _iso(device.last_delivered),
+            }
+            for device in PushSubscription.objects.filter(account=user)
+            .defer("endpoint", "digest", "session_key", "auth", "p256dh")
+            .order_by("pk")
+        ],
         "notifications": notifications,
         "subscriptions": subscriptions,
         "newsletter_campaigns": export_campaigns(

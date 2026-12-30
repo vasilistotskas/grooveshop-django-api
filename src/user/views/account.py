@@ -72,7 +72,7 @@ from user.serializers.account import (
 )
 from user.serializers.address import UserAddressSerializer
 from user.services import gdpr, logins
-from user.signals import _broadcast_force_logout
+from user.signals import broadcast_force_logout
 from user.views.data_export import export_file_response
 
 User = get_user_model()
@@ -670,11 +670,11 @@ class UserAccountViewSet(BaseModelViewSet):
         req_serializer.is_valid(raise_exception=True)
 
         # End every login synchronously BEFORE the task fires, so none works
-        # from now on — not after the Celery worker picks up the job (which
-        # may take seconds or longer under load). The sessions too: one that
-        # goes on is given another token.
+        # and no push device is written to from now on — not after the Celery
+        # worker picks up the job (which may take seconds or longer under
+        # load). The sessions too: one that goes on is given another token.
         logins.end_other_logins(None, user)
-        _broadcast_force_logout(user)
+        broadcast_force_logout(user)
 
         dispatch_on_commit(tasks.delete_user_account_task, [user.id])
 

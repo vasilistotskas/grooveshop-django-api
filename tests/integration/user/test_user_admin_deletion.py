@@ -18,9 +18,11 @@ from rest_framework.test import APIClient
 from cart.factories import CartItemFactory
 from cart.models import Cart, CartItem
 from cart.services import CartAttributionService
+from notification.models import PushSubscription
 from product.factories import ProductFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.concurrency import in_thread
+from tests.utils.push import Browser
 from user.factories import UserAccountFactory
 from user.models import UserAccount
 
@@ -53,6 +55,42 @@ def _line() -> CartItem:
         product=ProductFactory(num_images=0, num_reviews=0, stock=10),
         quantity=1,
     )
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", PAGES)
+def test_an_account_with_a_push_device_is_deleted_with_it(page):
+    account = UserAccountFactory(num_addresses=0)
+    Browser().register(account)
+
+    response = _delete_on(page, _staff(), account)
+
+    assert response.status_code == status.HTTP_302_FOUND
+    assert not UserAccount.objects.filter(pk=account.pk).exists()
+    assert not PushSubscription.objects.exists()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("page", PAGES)
+def test_a_push_device_is_not_deleted_from_a_page_of_its_own(page):
+    device = Browser().register(UserAccountFactory(num_addresses=0))
+    staff = _staff()
+
+    if page == "delete":
+        response = staff.post(
+            reverse(
+                "admin:notification_pushsubscription_delete", args=[device.pk]
+            ),
+            {"post": "yes"},
+        )
+        assert response.status_code == status.HTTP_403_FORBIDDEN
+    else:
+        staff.post(
+            reverse("admin:notification_pushsubscription_changelist"),
+            {"action": page, "_selected_action": [device.pk], "post": "yes"},
+        )
+
+    assert PushSubscription.objects.filter(pk=device.pk).exists()
 
 
 @pytest.mark.django_db

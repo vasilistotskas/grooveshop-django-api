@@ -37,6 +37,8 @@ FOLLOW = {
     "user.LoginToken.session_key",
     "usersessions.UserSession.session_key",
     "tenant.PlatformStaffToken.session_key",
+    # In a store's schema only: ``tests_mt/test_web_push_logins.py``.
+    "notification.PushSubscription.session_key",
 }
 
 

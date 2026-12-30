@@ -202,6 +202,14 @@ def fanout_send_checkout_abandonment_emails():
 
 # Retention: reaches SUSPENDED tenants too, like the sweeps above.
 @celery_app.task(base=TenantTask)
+def fanout_purge_stale_push_subscriptions():
+    return run_for_all_tenants(
+        "notification.tasks.purge_stale_push_subscriptions",
+        include_suspended=True,
+    )
+
+
+@celery_app.task(base=TenantTask)
 def fanout_purge_ended_checkout_visits():
     return run_for_all_tenants(
         "cart.tasks.purge_ended_checkout_visits", include_suspended=True

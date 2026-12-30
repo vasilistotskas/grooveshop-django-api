@@ -365,6 +365,9 @@ def store_sidebar(request: Any) -> list[Item]:
                 [
                     page("notification.Notification", _("Notifications")),
                     page("notification.NotificationUser", _("Recipients")),
+                    page(
+                        "notification.PushSubscription", _("Push subscriptions")
+                    ),
                 ],
                 rare=True,
             ),

@@ -1,13 +1,19 @@
 import logging
+from datetime import timedelta
 
+import requests
 from channels.layers import get_channel_layer
 from django.conf import settings
+from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
-from core import celery_app
+from core import celery_app, retention, retry
+from core.api.tokens import live_sessions
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
+from notification import web_push
 from notification.groups import send_to_user_group
+from notification.models.push import PushSubscription
 from notification.models.user import NotificationUser
 
 logger = logging.getLogger(__name__)
@@ -88,3 +94,53 @@ def send_notification_task(self, data: dict, *args, **kwargs):
     except BaseException:
         NotificationUser.objects.filter(pk=row_id).update(pushed_at=None)
         raise
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    autoretry_for=(*retry.TRANSIENT_ERRORS, *retry.TRANSIENT_HTTP_ERRORS),
+    retry_backoff=web_push.RETRY_DELAY_SECONDS,
+    # Jitter would draw each wait from zero up.
+    retry_jitter=False,
+    soft_time_limit=settings.PUSH_TASK_SOFT_TIME_LIMIT,
+    time_limit=settings.PUSH_TASK_TIME_LIMIT,
+)
+def send_web_push(self, recipient_uuid: str, device_id: int):
+    """A redelivery can send twice. The notification id is the tag, so
+    the browser replaces the first notice instead of stacking a copy."""
+    again = web_push.deliver(
+        recipient_uuid, device_id, attempt=self.request.retries
+    )
+    if again is not None:
+        status, wait = again
+        # ``exc`` is what a last attempt raises.
+        raise self.retry(
+            countdown=wait,
+            exc=requests.HTTPError(f"Push service status {status}"),
+        )
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    max_retries=3,
+    autoretry_for=retry.TRANSIENT_DB_ERRORS,
+    retry_backoff=True,
+)
+def purge_stale_push_subscriptions() -> int:
+    """Delete the devices whose login has ended without anything saying so (a
+    session that expired), and those unused for the retention period, which a
+    new subscription or a successful delivery restarts."""
+    before = timezone.now() - timedelta(
+        days=settings.PUSH_SUBSCRIPTION_RETENTION_DAYS
+    )
+    unused = (
+        Q(last_delivered__isnull=True) | Q(last_delivered__lt=before)
+    ) & Q(subscribed__lt=before)
+    login_ended = ~Exists(
+        live_sessions().filter(session_key=OuterRef("session_key"))
+    )
+    return retention.delete_in_batches(
+        PushSubscription.objects.filter(unused | login_ended)
+    )

@@ -54,9 +54,10 @@ pytestmark = pytest.mark.django_db
 # is one more such look, and the campaigns something paused are one query, in
 # the alerts; 93 cold on 2026-12-26: the answers to the store's forms are
 # counted in one query; 94 cold on 2026-12-27: whether a sale put back has no
-# receipt); re-measure before raising.
+# receipt; 95 cold on 2026-12-30: whether the push subscriptions, a page of
+# a feature that is off, hold rows); re-measure before raising.
 WARM_BUDGET = 41
-COLD_BUDGET = 94
+COLD_BUDGET = 95
 
 
 @pytest.fixture

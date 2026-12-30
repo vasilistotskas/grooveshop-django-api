@@ -65,25 +65,24 @@ def is_auth_hash_of(auth_hash: str, user: Any) -> bool:
     )
 
 
-def session_signs_in(
-    session_keys: Iterable[str] | QuerySet, user: Any, *, staff: bool = False
-) -> bool:
-    """Whether the session under *session_keys* (one key, or a query of one)
-    signs *user* in, by the rule of ``django.contrib.auth.get_user``: its row
-    exists and has not expired, and names this account, through a backend that
-    is still used, with the hash of the password it has now. ``staff`` says
-    whose account *user* is: the platform's, or the store's customer.
+def live_sessions() -> QuerySet:
+    """The session rows that have not expired. A session without one signs
+    nobody in, whatever its cache entry says."""
+    return Session.objects.filter(expire_date__gt=timezone.now())
 
-    The row decides, never the session's cache entry. One query. The hash is
-    in the session's data and nowhere else, so the data is decoded.
+
+def session_data_signs_in(
+    data: str | None, user: Any, *, staff: bool = False
+) -> bool:
+    """Whether a live session row holding *data* (``None``: there is none)
+    signs *user* in, by the rule of ``django.contrib.auth.get_user``: it names
+    this account, through a backend that is still used, with the hash of the
+    password it has now. ``staff`` says whose account *user* is: the
+    platform's, or the store's customer.
+
+    The hash is in the session's data and nowhere else, so the data is
+    decoded.
     """
-    data = (
-        Session.objects.filter(
-            session_key__in=session_keys, expire_date__gt=timezone.now()
-        )
-        .values_list("session_data", flat=True)
-        .first()
-    )
     if data is None or not user.is_active:
         return False
     session = Session(session_data=data).get_decoded()
@@ -97,6 +96,20 @@ def session_signs_in(
     return is_auth_hash_of(session.get(HASH_SESSION_KEY, ""), user)
 
 
+def session_signs_in(
+    session_keys: Iterable[str] | QuerySet, user: Any, *, staff: bool = False
+) -> bool:
+    """``session_data_signs_in`` for the session under *session_keys* (one
+    key, or a query of one). One query."""
+    data = (
+        live_sessions()
+        .filter(session_key__in=session_keys)
+        .values_list("session_data", flat=True)
+        .first()
+    )
+    return session_data_signs_in(data, user, staff=staff)
+
+
 def _login_tokens() -> QuerySet:
     """``core`` imports no domain app, so not the model."""
     return apps.get_model("user", "LoginToken").objects.all()
@@ -106,6 +119,15 @@ def _sessions_given(auth_token) -> QuerySet:
     """The key of the session this customer token was given to, as a query."""
     return (
         _login_tokens().filter(digest=auth_token.digest).values("session_key")
+    )
+
+
+def session_key_of(auth_token) -> str | None:
+    """The key, today, of the session this customer token was given to."""
+    return (
+        _sessions_given(auth_token)
+        .values_list("session_key", flat=True)
+        .first()
     )
 
 
@@ -176,9 +198,8 @@ class BoundedTokenAuthentication(KnoxTokenAuthentication):
             auth_token.expiry - before
         ).total_seconds() > knox_settings.MIN_REFRESH_INTERVAL
         if renewed:
-            Session.objects.filter(
+            live_sessions().filter(
                 session_key__in=_sessions_given(auth_token),
-                expire_date__gt=timezone.now(),
                 expire_date__lt=auth_token.expiry,
             ).update(expire_date=auth_token.expiry)
 

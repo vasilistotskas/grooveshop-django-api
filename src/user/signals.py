@@ -15,6 +15,7 @@ from allauth.account.signals import (
 )
 from allauth.socialaccount.models import SocialLogin
 from allauth.usersessions.models import UserSession
+from django import db
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
@@ -25,7 +26,7 @@ from django.contrib.auth.signals import (
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 from django.utils import timezone
-from knox.models import get_token_model
+from django_tenants.utils import get_public_schema_name
 
 from core.session_store import session_key_changed
 from tenant.celery import dispatch_on_commit
@@ -121,7 +122,9 @@ def follow_session_key(sender, session, former, **kwargs):
 def clear_up_on_logout(sender, request, **kwargs):
     """Django sends the signal while the session is still there. Its user may
     be none: a deactivated customer signs out too."""
-    logins.clear_up([request.session.session_key])
+    keys = [request.session.session_key]
+    logins.clear_up(keys)
+    logins.forget_session_devices(keys)
 
 
 @receiver(user_logged_out, dispatch_uid="user.log_auth_logout")
@@ -135,13 +138,7 @@ def log_auth_logout(sender, request, user, **kwargs):
     )
 
 
-def _revoke_knox_tokens(user) -> int:
-    """Delete all Knox tokens for *user* and return the count removed."""
-    result = get_token_model().objects.filter(user=user).delete()
-    return result[0]
-
-
-def _broadcast_force_logout(user) -> None:
+def broadcast_force_logout(user) -> None:
     """Queue the force.logout push to the user's WebSocket group.
 
     The push runs on Celery after the commit (``user.tasks.
@@ -159,18 +156,18 @@ def _broadcast_force_logout(user) -> None:
 )
 def revoke_knox_tokens_on_password_change(request, user, **kwargs):
     """
-    Revoke all Knox access tokens when the user changes their password, or
-    sets a first one.
+    Revoke all Knox access tokens and push devices when the user changes
+    their password, or sets a first one.
     ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE = True handles allauth sessions;
     this ensures Knox tokens (used for REST API + WebSocket) are also
     invalidated so any active API clients lose access immediately.
     """
-    revoked = _revoke_knox_tokens(user)
+    ended = logins.end_app_access(user)
     logger.info(
-        "Revoked Knox tokens after password change",
-        extra={"user_id": user.pk, "revoked_count": revoked},
+        "Ended app access after password change",
+        extra={"user_id": user.pk, **ended},
     )
-    _broadcast_force_logout(user)
+    broadcast_force_logout(user)
 
 
 @receiver(
@@ -178,17 +175,17 @@ def revoke_knox_tokens_on_password_change(request, user, **kwargs):
 )
 def revoke_knox_tokens_on_password_reset(request, user, **kwargs):
     """
-    Revoke all Knox access tokens after a forgot-password reset.
-    password_changed covers in-session changes; this covers the
+    Revoke all Knox access tokens and push devices after a forgot-password
+    reset. password_changed covers in-session changes; this covers the
     email-link/code reset path where the user is not logged in and
     ACCOUNT_LOGOUT_ON_PASSWORD_CHANGE does not apply.
     """
-    revoked = _revoke_knox_tokens(user)
+    ended = logins.end_app_access(user)
     logger.info(
-        "Revoked Knox tokens after password reset",
-        extra={"user_id": user.pk, "revoked_count": revoked},
+        "Ended app access after password reset",
+        extra={"user_id": user.pk, **ended},
     )
-    _broadcast_force_logout(user)
+    broadcast_force_logout(user)
 
 
 @receiver(email_changed, dispatch_uid="user.end_other_logins_on_email_change")
@@ -216,6 +213,23 @@ def end_other_logins_on_email_change(
             "to_email": str(to_email_address),
         },
     )
+
+
+@receiver(
+    post_save,
+    sender=User,
+    dispatch_uid="user.forget_devices_of_a_deactivated_account",
+)
+def forget_devices_of_a_deactivated_account(sender, instance, **kwargs):
+    """A deactivated account signs in nowhere, so no device of theirs gets
+    its notices, then or if it is activated again. Staff accounts live in
+    ``public``, which has no table of devices. The schema answers that: on
+    the platform host ``bound_tenant()`` is the real public row."""
+    if (
+        not instance.is_active
+        and db.connection.schema_name != get_public_schema_name()
+    ):
+        logins.forget_devices(instance)
 
 
 @receiver(user_signed_up, dispatch_uid="user.populate_profile")

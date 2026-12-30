@@ -745,3 +745,28 @@ def test_checkout_records_a_policy_that_names_an_unknown_provider(store):
         "<tr><td>paypal</td><td>Takes your payment: receives the amount and "
         "the order&#x27;s details.</td><td>Ask the store</td></tr>"
     ) in privacy.body
+
+
+@pytest.mark.parametrize(
+    ("language", "message"),
+    [
+        (
+            "en",
+            "If you turn on device notifications, your browser’s push service receives a subscription address and an encrypted message about your order or a favourite back in stock.",
+        ),
+        (
+            "el",
+            "Αν ενεργοποιήσετε τις ειδοποιήσεις στη συσκευή σας, η υπηρεσία ειδοποιήσεων του προγράμματος περιήγησής σας λαμβάνει μια διεύθυνση εγγραφής και ένα κρυπτογραφημένο μήνυμα για την παραγγελία σας ή για αγαπημένο προϊόν που είναι ξανά διαθέσιμο.",
+        ),
+    ],
+)
+def test_push_services_are_named_only_while_available(store, language, message):
+    marker = '<div id="data-recipients"><p>note</p></div>'
+    names = "Google, Mozilla, Apple, Microsoft"
+    assert names not in expand_generated_blocks(marker, language=language)
+    switch_store_settings(WEB_PUSH_ENABLED=True)
+    assert f"<td>{names}</td><td>{message}</td>" in expand_generated_blocks(
+        marker, language=language
+    )
+    switch_store_settings(CUSTOMER_ACCOUNTS_ENABLED=False)
+    assert names not in expand_generated_blocks(marker, language=language)

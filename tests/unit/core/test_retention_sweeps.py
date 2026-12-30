@@ -233,6 +233,11 @@ class TestBlankSearchQueryMigration:
 # included (a retention promise does not pause with a store's billing).
 _FANOUTS = [
     (
+        "fanout_purge_stale_push_subscriptions",
+        "notification.tasks.purge_stale_push_subscriptions",
+        "purge-stale-push-subscriptions",
+    ),
+    (
         "fanout_purge_expired_acs_tracking_events",
         "shipping_acs.tasks.purge_expired_acs_tracking_events",
         "purge-expired-acs-tracking-events",

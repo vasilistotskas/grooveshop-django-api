@@ -15,12 +15,14 @@ from admin.displays import (
     header_two_line,
     relative_time,
 )
+from admin.mixins import ReadOnlyRecordMixin
 from notification.enum import (
     NotificationCategoryEnum,
     NotificationKindEnum,
     NotificationPriorityEnum,
 )
 from notification.models.notification import Notification
+from notification.models.push import PushSubscription
 from notification.models.user import NotificationUser
 
 # ── Local (single-app) TextChoices variant maps ────────────────────────
@@ -493,3 +495,26 @@ class NotificationUserAdmin(BaseModelAdmin):
             "priority": obj.notification.get_priority_display(),
             "category": obj.notification.get_category_display(),
         }
+
+
+@admin.register(PushSubscription)
+class PushSubscriptionAdmin(ReadOnlyRecordMixin, BaseModelAdmin):
+    fields = ("account", "family", "language", "created", "last_delivered")
+    list_display = fields
+    list_select_related = ("account",)
+
+    def has_delete_permission(self, request, obj=None):
+        # Not from a page of their own; they still go with their account,
+        # and Django asks this for every row such a delete takes.
+        match = request.resolver_match
+        prefix = f"{self.opts.app_label}_{self.opts.model_name}_"
+        if match and match.url_name.startswith(prefix):
+            return False
+        return super().has_delete_permission(request, obj)
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .defer("endpoint", "auth", "p256dh", "digest")
+        )

@@ -45,7 +45,7 @@ _TIME = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9](?::[0-5][0-9])?")
 _HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 _COLOR = re.compile(r"[a-z]{3,4}\([0-9.,%/\s-]{1,60}\)")
 #: What no text holds: PostgreSQL refuses a NUL and half a surrogate pair.
-_NOT_TEXT = re.compile("[\x00\ud800-\udfff]")
+_NOT_TEXT = re.compile(r"[\x00\ud800-\udfff]")
 _CONTROL = re.compile(r"[\x01-\x08\x0b-\x1f\x7f]")
 _WHITESPACE = re.compile(r"\s+")
 

@@ -403,8 +403,8 @@ class TestTheBody:
     @pytest.mark.parametrize(
         "values",
         [
-            {"full_name": "\ud800"},
-            {"full_name": "x", "\ud800": "x"},
+            {"full_name": chr(0xD800)},
+            {"full_name": "x", chr(0xD800): "x"},
             {"full_name": 10**400},
             {"full_name": 10**5000},
         ],

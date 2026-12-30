@@ -14,7 +14,7 @@ secrets" below.
 ## What is encrypted
 
 Every `EncryptedCharField` on `Tenant`: `stripe_secret_key`,
-`cloudflare_api_token`, `meta_capi_access_token`, `viva_wallet_api_key`,
+`vapid_private_key`, `cloudflare_api_token`, `meta_capi_access_token`, `viva_wallet_api_key`,
 `viva_wallet_client_secret`, `viva_wallet_webhook_verification_key`,
 `acs_api_key`, `acs_company_password`, `acs_user_password`,
 `box_now_client_secret`, `box_now_webhook_secret`, `acp_bearer_token`,
@@ -28,6 +28,9 @@ plaintext.
 
 The fields are excluded from `HistoricalTenant`, so no snapshot table holds
 them either.
+
+Restore the VAPID pair with the store. Losing its private key costs every
+subscription of that store. A new pair requires each browser to subscribe again.
 
 ## The key
 

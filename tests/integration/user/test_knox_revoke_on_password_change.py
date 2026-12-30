@@ -1,8 +1,8 @@
 """Integration tests for Knox token revocation signal handlers.
 
-Covers ``revoke_knox_tokens_on_password_change`` (and the shared
-``_revoke_knox_tokens`` / ``_broadcast_force_logout`` helpers) wired
-to ``allauth.account.signals.password_changed``.
+Covers ``revoke_knox_tokens_on_password_change`` (with
+``user.services.logins.end_app_access`` and ``broadcast_force_logout``)
+wired to ``allauth.account.signals.password_changed``.
 
 Signal handler location: ``src/user/signals.py``.
 

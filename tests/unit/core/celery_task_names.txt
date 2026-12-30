@@ -93,6 +93,8 @@ newsletter.tasks.send_campaign_batch
 newsletter.tasks.start_scheduled_campaign
 newsletter.tasks.tell_campaign_not_started
 newsletter.tasks.tell_campaign_paused
+notification.tasks.purge_stale_push_subscriptions
+notification.tasks.send_web_push
 notify_comment_liked
 notify_order_created_live
 notify_order_refunded_live
@@ -240,6 +242,7 @@ tenant.tasks.fanout_purge_expired_pending_payment_fees
 tenant.tasks.fanout_purge_expired_reading_streaks
 tenant.tasks.fanout_purge_expired_recommendation_events
 tenant.tasks.fanout_purge_expired_youtube_videos
+tenant.tasks.fanout_purge_stale_push_subscriptions
 tenant.tasks.fanout_purge_unconfirmed_guest_alerts
 tenant.tasks.fanout_purge_unconfirmed_guest_subscriptions
 tenant.tasks.fanout_purge_unreferenced_files

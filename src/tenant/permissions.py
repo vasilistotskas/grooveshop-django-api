@@ -248,6 +248,10 @@ class IsSettingEnabled(BasePermission):
         return True
 
 
+class IsWebPushEnabled(IsSettingEnabled):
+    setting_key = "WEB_PUSH_ENABLED"
+
+
 class IsProductReviewsEnabled(IsSettingEnabled):
     """404 when the merchant has turned product reviews off."""
 

@@ -55,6 +55,7 @@ def in_a_store(bind_tenant_and_schema):
         "FORM_ANSWERS_RETENTION_DAYS",
         "CART_ENABLED",
         "CATALOGUE_ENABLED",
+        "WEB_PUSH_ENABLED",
         "CUSTOMER_ACCOUNTS_ENABLED",
         "LOYALTY_ENABLED",
         "LOYALTY_STREAK_POINTS",

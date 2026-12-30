@@ -64,6 +64,7 @@ REST_FRAMEWORK = {
         # in each app's ``throttles`` module) — the global anon/user throttles continue to
         # apply on top.
         "contact": None if DEBUG else "5/minute",
+        "push_devices": "30/minute",
         "feedback": None if DEBUG else "5/minute",
         # A form a store made in the page builder. A refused answer counts
         # too, so there is room to correct a field.

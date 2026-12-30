@@ -1,5 +1,6 @@
 """External services: IndexNow, payments, carriers, Meta and the agent gateway."""
 
+import re
 from os import getenv
 
 from django.core.exceptions import ImproperlyConfigured
@@ -485,3 +486,44 @@ AGENT_ORDER_EVENT_SWEEP_BUDGET_SECONDS = float(
 AGENT_ORDER_EVENT_RETENTION_DAYS = int(
     getenv("AGENT_ORDER_EVENT_RETENTION_DAYS", "30")
 )
+
+# Web push (``notification.web_push``, docs/web-push.md). A browser names the
+# address it is written to, so only these hosts are ever called: a name is
+# itself alone, one with a leading dot is every name below it.
+# ``jmt17.google.com`` is what Chrome Beta, Dev and Canary and Chromium name
+# (Chromium, ``components/push_messaging``: ``GetGcmEndpointForChannel`` gives
+# every channel but stable ``kPushMessagingStagingGcmEndpoint``).
+PUSH_SERVICE_HOSTS = tuple(
+    name.strip().lower()
+    for name in getenv(
+        "PUSH_SERVICE_HOSTS",
+        "fcm.googleapis.com,jmt17.google.com,updates.push.services.mozilla.com,.push.apple.com,.notify.windows.com",
+    ).split(",")
+    if name.strip()
+)
+if not PUSH_SERVICE_HOSTS or not all(
+    re.fullmatch(r"\.?[a-z0-9-]+(?:\.[a-z0-9-]+)+", name)
+    for name in PUSH_SERVICE_HOSTS
+):
+    raise ImproperlyConfigured(
+        "PUSH_SERVICE_HOSTS takes host names, a leading dot for subdomains"
+    )
+PUSH_DEVICES_PER_ACCOUNT = int(getenv("PUSH_DEVICES_PER_ACCOUNT", "10"))
+if PUSH_DEVICES_PER_ACCOUNT < 1:
+    raise ImproperlyConfigured("PUSH_DEVICES_PER_ACCOUNT must be positive")
+PUSH_TIMEOUT = (
+    float(getenv("PUSH_CONNECT_TIMEOUT_SECONDS", "3")),
+    float(getenv("PUSH_READ_TIMEOUT_SECONDS", "10")),
+)
+PUSH_TTL_SECONDS = int(getenv("PUSH_TTL_SECONDS", "86400"))
+PUSH_URGENCY = getenv("PUSH_URGENCY", "normal")
+if not all(0 < timeout < float("inf") for timeout in PUSH_TIMEOUT):
+    raise ImproperlyConfigured("Push timeouts must be finite and positive")
+if PUSH_TTL_SECONDS < 1:
+    raise ImproperlyConfigured("PUSH_TTL_SECONDS must be positive")
+if PUSH_URGENCY not in {"very-low", "low", "normal", "high"}:
+    raise ImproperlyConfigured("Invalid PUSH_URGENCY")
+# The timeouts above bound each wait for bytes, not the whole answer: the
+# task's limits end a service that trickles one a byte at a time.
+PUSH_TASK_SOFT_TIME_LIMIT = sum(PUSH_TIMEOUT) * 2
+PUSH_TASK_TIME_LIMIT = sum(PUSH_TIMEOUT) * 3

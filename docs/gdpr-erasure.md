@@ -122,6 +122,12 @@ admin only takes the link to it off them. An answer without an email field
 sent by someone not signed in names nobody the platform can find: the store
 deletes it by hand, and its retention period ends it.
 
+## Device notifications
+
+The account export lists [push subscriptions](web-push.md) with the browser
+family, language and dates. The endpoint and keys stay private. Account
+erasure deletes the subscriptions through the account foreign key.
+
 ## Checkout reminders
 
 A guest who ticked the checkout's marketing box left an address and a consent on

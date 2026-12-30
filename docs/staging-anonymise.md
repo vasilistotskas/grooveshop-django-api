@@ -121,11 +121,14 @@ cache-invalidated by the rewrite, and `updated_at` keeps its value.
   (`is_staging_host`): exactly one label, then a parent in
   `STAGING_DOMAIN_SUFFIXES`. The label is `staging` with optional hyphenated
   parts around it (`staging`, `<name>-staging`, `staging-<name>`), matched whole, never as a
-  substring.
+  substring. A store's [web push](web-push.md) key pair is cleared with them,
+  and staging sends a push only for a store whose pair is in that document
+  (`vapid_private_key` and `vapid_public_key`, from one call of
+  `tenant.validators.generate_vapid_keys`).
 - **Deleted**: the answers to the forms of a store's pages (a store asks what
   it likes, so no rule can tell a name from a colour), sessions, Knox tokens, MFA and WebAuthn authenticators, social
   accounts and tokens, e-mail confirmations, OIDC tokens, GDPR export rows, reading streaks and badge preferences,
-  search queries, notifications, stock reservations, admin log entries, the email log, its provider
+  search queries, notifications and push subscriptions, stock reservations, admin log entries, the email log, its provider
   events and the suppression list (hashes under the production key),
   Conversions API logs, the agent gateway's order events (production's to
   send, not staging's), Celery results, and every dj-stripe mirror row except

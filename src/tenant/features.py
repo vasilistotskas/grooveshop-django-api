@@ -53,6 +53,7 @@ from tenant.permissions import (
     IsSettingEnabled,
     IsStaffAiAccessEnabled,
     IsTenantFeatureEnabled,
+    IsWebPushEnabled,
 )
 lazy from cart import reminder_switch
 lazy from giftcard.enum import GiftCardPurchaseStatus
@@ -77,6 +78,9 @@ STORE_FEATURES: dict[str, StoreFeature] = {
     "blog": StoreFeature(IsBlogEnabled),
     "blog_comments": StoreFeature(
         IsBlogEnabled, (IsCustomerAccountsEnabled, IsBlogCommentsEnabled)
+    ),
+    "web_push": StoreFeature(
+        None, (IsCustomerAccountsEnabled, IsWebPushEnabled)
     ),
     "product_reviews": StoreFeature(
         None, (IsCustomerAccountsEnabled, IsProductReviewsEnabled)
@@ -227,7 +231,7 @@ def effective_features(tenant) -> dict[str, bool]:
     if tenant.schema_name == get_public_schema_name():
         return dict.fromkeys(STORE_FEATURES, False)
 
-    # Several features share a gate (customer accounts gates seven), so the
+    # Several features share a gate (customer accounts gates eight), so the
     # distinct settings are read in one ``get_many``, not one read per gate.
     gates = {
         gate for feature in STORE_FEATURES.values() for gate in feature.settings

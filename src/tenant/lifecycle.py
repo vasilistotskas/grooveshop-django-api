@@ -234,6 +234,10 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
             "--natural-primary",
             "--exclude=contenttypes",
             "--exclude=auth.permission",
+            # A browser's address and keys are never serialised
+            # (``PushSubscription``), and a row without them restores
+            # nothing.
+            "--exclude=notification.pushsubscription",
             # The keys of the customers' open sessions: whoever holds one is
             # signed in.
             "--exclude=sessions",

@@ -3915,6 +3915,12 @@ msgstr "Break down by"
 msgid "Browser"
 msgstr "Browser"
 
+msgid "Browser authentication secret"
+msgstr "Browser authentication secret"
+
+msgid "Browser public key"
+msgstr "Browser public key"
+
 msgid "Budget (€0-€20)"
 msgstr "Budget (€0-€20)"
 
@@ -5959,6 +5965,9 @@ msgstr "Customers"
 msgid "Customers get no message about prices or stock that go back."
 msgstr "Customers get no message about prices or stock that go back."
 
+msgid "Customers who sign in can ask for device notifications about their orders and favourites back in stock. Requires customer accounts."
+msgstr "Customers who sign in can ask for device notifications about their orders and favourites back in stock. Requires customer accounts."
+
 msgid "Customers with an account earn points when an order is completed and spend them on the next. Off, nobody earns or spends and no points expire meanwhile; your plan must include it too."
 msgstr "Customers with an account earn points when an order is completed and spend them on the next. Off, nobody earns or spends and no points expire meanwhile; your plan must include it too."
 
@@ -6963,6 +6972,9 @@ msgstr "Ended at"
 
 msgid "Ended: ACS answered"
 msgstr "Ended: ACS answered"
+
+msgid "Endpoint digest"
+msgstr "Endpoint digest"
 
 msgid "Ends At"
 msgstr "Ends At"
@@ -10444,6 +10456,9 @@ msgstr "If you shop without an account: only if you tick the box for these remin
 msgid "If you ticked the box yourself and want the reminders, you do not need to do anything."
 msgstr "If you ticked the box yourself and want the reminders, you do not need to do anything."
 
+msgid "If you turn on device notifications, your browser’s push service receives a subscription address and an encrypted message about your order or a favourite back in stock."
+msgstr "If you turn on device notifications, your browser’s push service receives a subscription address and an encrypted message about your order or a favourite back in stock."
+
 msgid "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 msgstr "If you withdraw from this contract, we shall reimburse to you all payments received from you, including the costs of delivery (with the exception of the supplementary costs resulting from your choice of a type of delivery other than the least expensive type of standard delivery offered by us), without undue delay and in any event not later than 14 days from the day on which we are informed about your decision to withdraw from this contract. We will carry out such reimbursement using the same means of payment as you used for the initial transaction, unless you have expressly agreed otherwise; in any event, you will not incur any fees as a result of such reimbursement."
 
@@ -10687,6 +10702,9 @@ msgstr "Intro text"
 msgid "Invalid"
 msgstr "Invalid"
 
+msgid "Invalid authentication secret."
+msgstr "Invalid authentication secret."
+
 msgid "Invalid confirmation link."
 msgstr "Invalid confirmation link."
 
@@ -10719,6 +10737,12 @@ msgstr "Invalid or inactive topic IDs: {}"
 
 msgid "Invalid order data"
 msgstr "Invalid order data"
+
+msgid "Invalid public key."
+msgstr "Invalid public key."
+
+msgid "Invalid push service address."
+msgstr "Invalid push service address."
 
 #, python-brace-format
 msgid "Invalid quantity {quantity} for product {product_id}"
@@ -11267,6 +11291,9 @@ msgstr "Last carrier event"
 msgid "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 msgstr "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 
+msgid "Last delivered"
+msgstr "Last delivered"
+
 msgid "Last delivery attempt"
 msgstr "Last delivery attempt"
 
@@ -11321,6 +11348,9 @@ msgstr "Last run"
 #, python-format
 msgid "Last sent %(ago)s ago"
 msgstr "Last sent %(ago)s ago"
+
+msgid "Last subscribed"
+msgstr "Last subscribed"
 
 msgid "Last synced at"
 msgstr "Last synced at"
@@ -16265,6 +16295,15 @@ msgstr "Purpose"
 
 msgid "Purpose of movement"
 msgstr "Purpose of movement"
+
+msgid "Push endpoint"
+msgstr "Push endpoint"
+
+msgid "Push subscription"
+msgstr "Push subscription"
+
+msgid "Push subscriptions"
+msgstr "Push subscriptions"
 
 msgid "Pushed at"
 msgstr "Pushed at"
@@ -24834,6 +24873,12 @@ msgstr "Users with Subscriptions"
 msgid "Users without Subscriptions"
 msgstr "Users without Subscriptions"
 
+msgid "VAPID private key"
+msgstr "VAPID private key"
+
+msgid "VAPID public key"
+msgstr "VAPID public key"
+
 msgid "VAT"
 msgstr "VAT"
 
@@ -25399,6 +25444,9 @@ msgstr "Web address of the responsible person"
 
 msgid "Web banking"
 msgstr "Web banking"
+
+msgid "Web push notifications"
+msgstr "Web push notifications"
 
 msgid "Webhook Endpoints"
 msgstr "Webhook Endpoints"
@@ -26942,6 +26990,9 @@ msgstr "Your own sender address, e.g. orders@your-domain.gr. It takes effect onl
 msgid "Your parcel for order #%(order_id)s has arrived at the BOX NOW locker and is ready for pickup."
 msgstr "Your parcel for order #%(order_id)s has arrived at the BOX NOW locker and is ready for pickup."
 
+msgid "Your parcel has been collected."
+msgstr "Your parcel has been collected."
+
 msgid "Your parcel is already with the courier, so the order can no longer be canceled. Contact the store to arrange a return."
 msgstr "Your parcel is already with the courier, so the order can no longer be canceled. Contact the store to arrange a return."
 
@@ -26953,6 +27004,12 @@ msgstr "Your parcel is on its way"
 
 msgid "Your parcel is on its way!"
 msgstr "Your parcel is on its way!"
+
+msgid "Your parcel is out for delivery."
+msgstr "Your parcel is out for delivery."
+
+msgid "Your parcel is ready for collection at the locker."
+msgstr "Your parcel is ready for collection at the locker."
 
 msgid "Your parcel was not collected in time. If you still want what you ordered, please contact us."
 msgstr "Your parcel was not collected in time. If you still want what you ordered, please contact us."
@@ -28452,9 +28509,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Invalid or expired unsubscribe link"
 #~ msgstr "Invalid or expired unsubscribe link"
-
-#~ msgid "Invalid shipping address"
-#~ msgstr "Invalid shipping address"
 
 #~ msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."
 #~ msgstr "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."

@@ -397,6 +397,14 @@ ORDER_SHIPMENT_CANCEL_SWEEP_AFTER_SECONDS = int(
 ORDER_SHIPMENT_CANCEL_RETRY_HOURS = int(
     getenv("ORDER_SHIPMENT_CANCEL_RETRY_HOURS", "24")
 )
+PUSH_SUBSCRIPTION_RETENTION_DAYS = int(
+    getenv("PUSH_SUBSCRIPTION_RETENTION_DAYS", "180")
+)
+if PUSH_SUBSCRIPTION_RETENTION_DAYS < 1:
+    raise ImproperlyConfigured(
+        "PUSH_SUBSCRIPTION_RETENTION_DAYS must be positive"
+    )
+
 # The longest run the validators of the two run settings accept
 # (``loyalty.setting_validators``). A reading record is kept longer than that,
 # or the sweep would delete one in the middle of a run.

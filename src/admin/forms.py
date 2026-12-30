@@ -1,9 +1,13 @@
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
+from typing import Any
+
 from django import forms
 from django.core.exceptions import NON_FIELD_ERRORS
-from django.db import transaction
 from django.utils.translation import gettext_lazy as _
+from django_stubs_ext import StrOrPromise
 from django_tenants.utils import get_public_schema_name, schema_context
 from unfold.forms import AdminOwnPasswordChangeForm, AuthenticationForm
 from unfold.widgets import (
@@ -12,18 +16,120 @@ from unfold.widgets import (
     UnfoldBooleanSwitchWidget,
 )
 
-from admin import staff_mfa
+from admin import staff_access, staff_mfa
 from admin.staff_mfa import Step
 from core.utils.qr import qr_svg
 from tenant.auth_backends import (
     PLATFORM_STAFF_BACKEND_PATH,
     PlatformStaffBackend,
 )
-from tenant.models import PlatformStaffToken
 from tenant.staff_login_limits import StaffLoginLocked, StaffLoginUnavailable
 
 
-class PlatformAdminAuthenticationForm(AuthenticationForm):
+class SecondFactorForm(forms.Form):
+    """The steps the sign-in (``PlatformAdminAuthenticationForm``) and a
+    signed-in person's own page (``admin.staff_mfa_page``) share: the code
+    field, connecting an app, the recovery codes shown once, and the words of
+    each refusal. ``admin/staff_mfa/*.html`` draw them.
+
+    ``pending`` is what was proven so far, ``step`` the one the page shows."""
+
+    request: Any
+    pending: staff_mfa.Pending | None
+    step: Step
+
+    otp_code = forms.CharField(
+        label=_("Authenticator or recovery code"),
+        required=False,
+        strip=True,
+        widget=UnfoldAdminTextInputWidget(
+            attrs={
+                "autocomplete": "one-time-code",
+                "inputmode": "numeric",
+                "autofocus": True,
+                "spellcheck": "false",
+                "class": "text-center font-mono text-2xl tracking-[0.35em]",
+            }
+        ),
+    )
+
+    def _user_in_progress(self) -> Any | None:
+        """Whom ``pending`` is for, while it stands for them."""
+        raise NotImplementedError
+
+    def _expired(self) -> forms.ValidationError:
+        """End what is in progress; the error that says so."""
+        raise NotImplementedError
+
+    @property
+    def code_label(self) -> StrOrPromise:
+        """The label of the code field: a new app has no recovery codes."""
+        if self.step is Step.ENROL:
+            return _("Code from your authenticator app")
+        return self.fields["otp_code"].label or ""
+
+    @property
+    def enrolment(self) -> staff_mfa.Enrolment | None:
+        user = self._user_in_progress() if self.step is Step.ENROL else None
+        if user is None:
+            return None
+        return staff_mfa.begin_enrolment(self.request, user)
+
+    @property
+    def enrolment_qr(self) -> str:
+        enrolment = self.enrolment
+        return qr_svg(enrolment.url) if enrolment else ""
+
+    @property
+    def recovery_codes(self) -> tuple[str, ...]:
+        user = self._user_in_progress() if self.step is Step.RECOVERY else None
+        if user is None or self.pending is None:
+            return ()
+        return staff_mfa.unused_recovery_codes(user, self.pending)
+
+    def _connect_app(self, user) -> None:
+        """Connect the app whose code was typed, and show its recovery
+        codes."""
+        assert self.pending is not None
+        made = staff_mfa.complete_enrolment(
+            self.request, user, self.cleaned_data["otp_code"], self.pending
+        )
+        self._show_recovery_codes(user, made)
+
+    def _show_recovery_codes(self, user, made: tuple[int, ...]) -> None:
+        assert self.pending is not None
+        self.pending = staff_mfa.show_recovery_codes(
+            self.request, self.pending, user, made
+        )
+        self.step = Step.RECOVERY
+
+    @contextmanager
+    def _refusals_as_errors(self) -> Generator[None]:
+        try:
+            yield
+        except StaffLoginUnavailable:
+            raise self._unavailable() from None
+        except staff_mfa.ProofSpent:
+            raise self._expired() from None
+        except staff_mfa.SecondFactorLocked:
+            raise forms.ValidationError(
+                _("Too many wrong codes. Try again in a few minutes."),
+                code="mfa_locked",
+            ) from None
+        except staff_mfa.SecondFactorWrong:
+            raise forms.ValidationError(
+                _("That code is not correct."), code="mfa_wrong_code"
+            ) from None
+
+    @staticmethod
+    def _unavailable() -> forms.ValidationError:
+        return forms.ValidationError(
+            _("Sign-in is temporarily unavailable, try again shortly."),
+            code="login_unavailable",
+        )
+
+
+class PlatformAdminAuthenticationForm(SecondFactorForm, AuthenticationForm):
     """Admin login form — authenticates ONLY against ``PlatformStaffBackend``.
 
     Bypasses Django's global ``django.contrib.auth.authenticate()``
@@ -56,21 +162,9 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
     instead of logging anyone in.
     """
 
-    otp_code = forms.CharField(
-        label=_("Authenticator or recovery code"),
-        required=False,
-        strip=True,
-        widget=UnfoldAdminTextInputWidget(
-            attrs={
-                "autocomplete": "one-time-code",
-                "inputmode": "numeric",
-                "autofocus": True,
-                "spellcheck": "false",
-                "class": "text-center font-mono text-2xl tracking-[0.35em]",
-            }
-        ),
-    )
-
+    #: The steps this sign-in goes through after the password. One in
+    #: progress at another is not taken up here.
+    STEPS = frozenset({Step.CODE, Step.ENROL, Step.RECOVERY})
     #: Posted by the page next to a step's own fields so a post that
     #: arrives after the sign-in expired can be told from a first one.
     STEP_FIELD = "step"
@@ -81,8 +175,13 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         super().__init__(request, *args, **kwargs)
         self.signed_in = False
         self._pending_user = None
-        self.pending = staff_mfa.get_pending(request)
-        if self.pending and self._user_in_progress() is None:
+        self.pending = staff_mfa.get_pending(
+            request, staff_mfa.PENDING_SESSION_KEY
+        )
+        if self.pending and (
+            self.pending.step not in self.STEPS
+            or self._user_in_progress() is None
+        ):
             self._abandon()
         self.step = self.pending.step if self.pending else Step.PASSWORD
         self.submitted_step = Step.PASSWORD
@@ -139,31 +238,14 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         user = self._user_in_progress()
         return user.get_username() if user else ""
 
-    @property
-    def enrolment(self):
-        if self.step is not Step.ENROL or self._user_in_progress() is None:
-            return None
-        return staff_mfa.begin_enrolment(self.request, self._pending_user)
-
-    @property
-    def enrolment_qr(self) -> str:
-        enrolment = self.enrolment
-        return qr_svg(enrolment.url) if enrolment else ""
-
-    @property
-    def recovery_codes(self) -> tuple[str, ...]:
-        if self.step is Step.RECOVERY and self.pending:
-            return self.pending.recovery_codes
-        return ()
-
     def _user_in_progress(self):
         """The user the sign-in in progress is for, read again from the
         public schema each time a step is shown or answered, so a
-        deactivated account, or one whose password changed, stops where it
-        is."""
+        deactivated account, or one whose password or authenticator app
+        changed, stops where it is."""
         if self._pending_user is None and self.pending:
             user = PlatformStaffBackend().get_user(self.pending.user_id)
-            if user is not None and self.pending.proven_by(user):
+            if user is not None and self.pending.stands_for(user):
                 self._pending_user = user
         return self._pending_user
 
@@ -191,7 +273,7 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         return self.cleaned_data
 
     def _abandon(self) -> None:
-        staff_mfa.clear_pending(self.request)
+        staff_mfa.clear_pending(self.request, staff_mfa.PENDING_SESSION_KEY)
         self.pending = None
         self._pending_user = None
         self.step = Step.PASSWORD
@@ -227,35 +309,16 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
         self.step = self.pending.step
 
     def _code_step(self, user) -> None:
-        code = self.cleaned_data["otp_code"]
-        try:
+        with self._refusals_as_errors():
             if self.step is Step.CODE:
-                staff_mfa.verify_second_factor(user, code)
+                staff_mfa.verify_second_factor(
+                    user, self.cleaned_data["otp_code"]
+                )
                 self._finish(user)
                 return
-            staff_mfa.register_attempt(user)
-            codes = staff_mfa.complete_enrolment(self.request, user, code)
-            if codes is None:
-                raise staff_mfa.SecondFactorWrong
-        except StaffLoginUnavailable:
-            raise self._unavailable() from None
-        except staff_mfa.AlreadyEnrolled:
-            raise self._expired() from None
-        except staff_mfa.SecondFactorLocked:
-            raise forms.ValidationError(
-                _("Too many wrong codes. Try again in a few minutes."),
-                code="mfa_locked",
-            ) from None
-        except staff_mfa.SecondFactorWrong:
-            raise forms.ValidationError(
-                _("That code is not correct."), code="mfa_wrong_code"
-            ) from None
-        # Both factors are proven, but the recovery codes are shown once
-        # before the sign-in completes.
-        self.pending = staff_mfa.advance_pending(
-            self.request, self.pending, Step.RECOVERY, codes
-        )
-        self.step = Step.RECOVERY
+            # Both factors are proven then, but the recovery codes are shown
+            # once before the sign-in completes.
+            self._connect_app(user)
 
     def _expired(self) -> forms.ValidationError:
         self._abandon()
@@ -263,15 +326,8 @@ class PlatformAdminAuthenticationForm(AuthenticationForm):
             _("Your sign-in has expired. Log in again."), code="mfa_expired"
         )
 
-    @staticmethod
-    def _unavailable() -> forms.ValidationError:
-        return forms.ValidationError(
-            _("Sign-in is temporarily unavailable, try again shortly."),
-            code="login_unavailable",
-        )
-
     def _finish(self, user) -> None:
-        staff_mfa.clear_pending(self.request)
+        staff_mfa.clear_pending(self.request, staff_mfa.PENDING_SESSION_KEY)
         self.pending = None
         user.backend = PLATFORM_STAFF_BACKEND_PATH
         self.confirm_login_allowed(user)
@@ -297,12 +353,10 @@ class PlatformPasswordChangeForm(AdminOwnPasswordChangeForm):
             return super().clean_old_password()
 
     def save(self, commit=True):
-        with schema_context(get_public_schema_name()), transaction.atomic():
-            user = super().save(commit)
-            if commit:
-                # The sessions end with the old password by themselves.
-                PlatformStaffToken.objects.filter(user=user).delete()
-        return user
+        if not commit:
+            return super().save(commit)
+        with staff_access.saving_password(self.user):
+            return super().save(commit)
 
 
 class CachePurgeForm(forms.Form):

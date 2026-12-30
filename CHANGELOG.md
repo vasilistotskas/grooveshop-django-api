@@ -3,6 +3,69 @@
 
 
 
+## v3.389.0 (2026-12-30)
+
+### Features
+
+* feat(admin): staff change their authenticator app and recovery codes themselves (#1532)
+
+Staff connect another authenticator app, and make new recovery codes, by themselves: a page "Two-step verification" in the account menu of every admin.
+
+- **Another app:** a current code or a recovery code first, then the same set-up as at the first sign-in. The old app and codes stop when the new app is proven, in one transaction; leaving half-way changes nothing.
+- **New recovery codes:** a code of the app first; shown once, the old ones end.
+- **Other sessions, staff tokens, page builder sessions and connected AI apps end** when an app is connected, replaced or reset (`UserAccount.security_stamp`, part of the session hash; the column only adds). The session in use stays. `reset_staff_mfa` ends them too. A page builder ticket names the sign-in it came from, so it ends with it, after a new password as well.
+- **While the release rolls out** the old pods do not read the new column yet, so it goes out at a quiet hour.
+- **An email** to the person at each change (`platform.staff_mfa_changed`), with what to do if it was not them. It carries no code and no address.
+- The sign-in's steps, lockout and texts are shared, not copied.
+
+The guide: the docs pull request of the same branch name.
+
+Closes #1527
+
+What's new: whats-new/connect-a-new-phone-yourself.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+- **New Features**
+  - Added a Two-step verification page where staff can connect or replace an authenticator app and generate or renew recovery codes.
+  - Added email notifications when an authenticator app or recovery codes change, with guidance for unexpected activity.
+  - Added a staff password-change command for administrators.
+  - Added an announcement about managing two-step verification.
+
+- **Security**
+  - Password, authenticator, and account changes can end sessions, staff access, or connected AI apps. Sign-in and account-change checks reject outdated verification.
+
+- **Documentation**
+  - Updated staff sign-in, MFA, password-reset, and email documentation to describe these changes.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`35b7e64`](https://github.com/vasilistotskas/grooveshop-django-api/commit/35b7e64bf6e9df004bd226874ad83f3c9aa4c99c))
+
+## v3.388.0 (2026-12-30)
+
+### Features
+
+* feat(builder): presence and conflicts name the AI app that writes to a page (#1529)
+
+The page editor can learn that an AI app is writing to a page (the Django half of #1102; the storefront's notice and conflict dialog follow once this is live).
+
+- A draft that an AI app saves, restores or discards records the app beside the person's own presence, for `BUILDER_AGENT_PRESENCE_TTL_SECONDS`. Neither replaces nor ends the other, and a cache that is down never fails the save.
+- The heartbeat's answer also lists the caller's own AI app; each entry has `agent`, the app's name, null for a person.
+- A document and a revision conflict say `agent` too, so nobody is told that they saved the page themselves when their app did. New column `updated_by_agent` (it only adds).
+- Only added fields in the answers.
+
+Until the storefront half is live, the editor names the person where their own AI app writes ("Maria is editing"), because it does not read `agent` yet. While this release rolls out, a draft saved by a person on an old pod can still name the app until the next save.
+
+The English news text of the chat's brand guide (#1530) is as short as the Greek one now, so both say the same.
+
+Part of #1102
+
+What's new: none ([`440ecd7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/440ecd78efd52e575ca50b8211115aa6dffb3a43))
+
 ## v3.387.0 (2026-12-30)
 
 ### Features

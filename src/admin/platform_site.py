@@ -38,6 +38,7 @@ from admin.mixins import AdminFooterMixin
 from admin.password_reset import StaffPasswordResetMixin
 from admin.platform_billing import PlanBillingView
 from admin.search import CommandSearchMixin
+from admin.staff_mfa_page import StaffMfaMixin
 from admin.whats_new import AdminWhatsNewMixin
 from tenant import auth_backends
 
@@ -103,6 +104,7 @@ PLATFORM_ADMIN_CLASSES: dict[str, str] = {
 
 class PlatformAdminSite(
     StaffPasswordResetMixin,
+    StaffMfaMixin,
     CommandSearchMixin,
     AdminFooterMixin,
     AdminWhatsNewMixin,

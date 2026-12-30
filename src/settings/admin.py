@@ -105,6 +105,7 @@ UNFOLD_PLATFORM = {
     "SITE_SYMBOL": "hub",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": False,
+    "ACCOUNT": {"navigation": "admin.navigation.account_links"},
     # The ops consoles, for platform superusers (src/admin/navigation.py).
     "SITE_DROPDOWN": "admin.navigation.ops_site_dropdown",
     "ENVIRONMENT": "admin.permissions.platform_environment",
@@ -144,6 +145,7 @@ UNFOLD = {
     "SITE_FAVICONS": "admin.branding.site_favicons",
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
+    "ACCOUNT": {"navigation": "admin.navigation.account_links"},
     "SHOW_BACK_BUTTON": True,
     "BORDER_RADIUS": "0.625rem",
     "ENVIRONMENT": "admin.environment.environment_callback",

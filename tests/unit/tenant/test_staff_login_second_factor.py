@@ -16,6 +16,7 @@ from allauth.mfa.totp.internal.auth import (
 )
 from django.core.cache import cache
 from django_tenants.utils import get_public_schema_name, schema_context
+from rest_framework import status
 from rest_framework.test import APIClient
 
 from admin import staff_mfa
@@ -73,7 +74,9 @@ class TestSecondFactor:
 
         response = _login(email=user.email, password=PASSWORD)
 
-        assert response.status_code == 401, response.data
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED, (
+            response.data
+        )
         assert response.data["code"] == "mfa_code_required"
         assert _tokens(user) == 0
 
@@ -106,8 +109,31 @@ class TestSecondFactor:
         again = _login(email=user.email, password=PASSWORD, code=codes[0])
 
         assert first.status_code == 200, first.data
-        assert again.status_code == 401
+        assert again.status_code == status.HTTP_401_UNAUTHORIZED
         assert again.data["code"] == "mfa_wrong_code"
+
+    def test_an_app_replaced_while_the_token_is_asked_for_mints_none(
+        self, monkeypatch
+    ):
+        """The change ended the tokens there were; one minted right after
+        it, on a code of the old app, would outlive it."""
+        user = _superuser()
+        _, codes = _enrol(user)
+        verified = staff_mfa.verify_second_factor
+
+        def verified_just_before_a_change(user, code):
+            verified(user, code)
+            type(user).objects.filter(pk=user.pk).update(security_stamp="new")
+
+        monkeypatch.setattr(
+            staff_mfa, "verify_second_factor", verified_just_before_a_change
+        )
+
+        response = _login(email=user.email, password=PASSWORD, code=codes[0])
+
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
+        assert response.data["code"] == "invalid_credentials"
+        assert _tokens(user) == 0
 
     def test_a_wrong_code_is_refused_and_counted(self):
         user = _superuser()
@@ -115,7 +141,7 @@ class TestSecondFactor:
 
         response = _login(email=user.email, password=PASSWORD, code="000000")
 
-        assert response.status_code == 401
+        assert response.status_code == status.HTTP_401_UNAUTHORIZED
         assert response.data["code"] == "mfa_wrong_code"
         assert cache.get(staff_mfa._failures_key(user)) == 1
         assert _tokens(user) == 0
@@ -185,7 +211,7 @@ class TestSecondFactor:
 
         assert not_enrolled.status_code == 403
         assert not_enrolled.data["code"] == "mfa_enrolment_required"
-        assert without_code.status_code == 401
+        assert without_code.status_code == status.HTTP_401_UNAUTHORIZED
         assert without_code.data["code"] == "mfa_code_required"
         assert with_code.status_code == 200, with_code.data
         assert _tokens(user) == 1

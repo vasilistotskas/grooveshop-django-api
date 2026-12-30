@@ -131,12 +131,16 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
             "page_config.migrations.0050_privacy_page_forms"
         )
 
+        reading = importlib.import_module(
+            "page_config.migrations.0051_privacy_reading_streak"
+        )
+
         assert {
             slug: (revision, LEGAL_DOCUMENTS[slug]["body"])
             for slug, (revision, _text) in migration_module.REWRITES.items()
             if newest[slug].revision == revision
         } == {"cookies": migration_module.REWRITES["cookies"]}
-        # Revisions 5 to 16 changed the privacy policy after it: a page this
+        # Revisions 5 to 17 changed the privacy policy after it: a page this
         # migration left on revision 3 is not stranded there.
         assert migration_module.REWRITES["privacy"] == (
             3,
@@ -146,7 +150,8 @@ class TestMigrationCopiesMatchTheLiveText(TestCase):
         assert quiz.PREVIOUS == reminders.CURRENT
         assert choice.PREVIOUS == quiz.CURRENT
         assert page_forms.PREVIOUS == choice.CURRENT
-        assert newest["privacy"].revision == page_forms.REVISION
+        assert reading.PREVIOUS == page_forms.CURRENT
+        assert newest["privacy"].revision == reading.REVISION
         # Nor is a terms page it left on revision 2, which 12 and 13 changed.
         assert migration_module.REWRITES["terms"] == (2, videos.PREVIOUS["el"])
         assert guarantee.PREVIOUS == videos.CURRENT

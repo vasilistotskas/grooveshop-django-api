@@ -1,0 +1,11 @@
+kind: improved
+area: content
+audience: staff
+feature: null
+guide: /admin/content/pages
+el:
+  title: Καθημερινή ανάγνωση και πολιτική απορρήτου
+  body: Όταν δίνετε πόντους για καθημερινή ανάγνωση, η πολιτική απορρήτου εξηγεί ποια στοιχεία κρατάτε και πότε εμφανίζεται το Badge στα σχόλια. Αν έχετε δικό σας κείμενο, προσθέστε την ενότητα από την Ενημέρωση της πλατφόρμας προς έλεγχο πριν ενεργοποιήσετε την ανταμοιβή.
+en:
+  title: Daily reading in the privacy policy
+  body: When you award points for daily reading, the privacy policy explains what you keep and when the badge appears beside comments. If you wrote your own policy, add the section from Platform update to review before turning the reward on.

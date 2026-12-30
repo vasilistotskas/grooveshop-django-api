@@ -3,6 +3,47 @@
 
 
 
+## v3.391.0 (2026-12-30)
+
+### Features
+
+* feat(page-config): the privacy policy explains daily reading rewards (#1537)
+
+Part of #1091.
+
+## Why
+A store that rewards daily reading keeps, for each reader, the days of the run, and shows a badge beside their comments when they chose it. The privacy policy must say so. The section's text is live since v3.390.0 (#1533); the platform's policy did not hold its place yet.
+
+## What
+- **Revision 17 of the platform's privacy policy** holds the `reading-streak` block, in Greek and English, beside the quiz rewards. It shows nothing while the reward is off.
+- **Migration `page_config.0051`** puts it into policies still on the platform's text. An edited one is left alone and stays under "Platform update to review".
+- **The help of `LOYALTY_STREAK_POINTS`** says that a store with its own policy adds the section first.
+- Docs, and a What's new entry.
+
+No reward is on in any store, and with it off the text a checkout records, its hash included, stays as it was.
+
+## Checked
+`ruff`, `ty`, `lint-imports`, `makemigrations --check`, `migration_preflight` (safe), 2499 tests of page content, order acceptance, the reading streak, translations and the builder.
+
+What's new: whats-new/privacy-daily-reading.yaml
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Privacy policies now include a section explaining daily-reading rewards, in Greek and English.
+  * Existing platform-provided privacy text is updated to include the new section. Store-customized text remains unchanged and may require review.
+
+* **Documentation**
+  * Guidance now explains that stores using a custom privacy policy should add the daily-reading section before enabling rewards.
+  * Updated help text clarifies that loyalty rules should also be published in the loyalty terms.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`cc40a39`](https://github.com/vasilistotskas/grooveshop-django-api/commit/cc40a39656348b77671bfb7f62e22f55231ea84b))
+
 ## v3.390.1 (2026-12-30)
 
 ### Bug fixes

@@ -177,6 +177,7 @@ FEATURE_SURFACES: dict[str, Surfaces] = {
     ),
     "blog_comments": Surfaces(records=("blog.BlogComment",)),
     "product_reviews": Surfaces(records=("product.ProductReview",)),
+    "web_push": Surfaces(records=("notification.PushSubscription",)),
     "favourites": Surfaces(records=("product.ProductFavourite",)),
     "newsletter": Surfaces(
         records=(

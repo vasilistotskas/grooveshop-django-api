@@ -191,6 +191,7 @@ def test_resolve_serves_them_under_features():
 # feature's permission class guards: (feature, route, method, signed in).
 SERVED_BY = [
     ("product_reviews", "product-review-list", "get", False),
+    ("web_push", "push-devices", "post", True),
     ("favourites", "product-favourite-list", "get", True),
     ("blog_comments", "blog-comment-list", "get", False),
     ("newsletter", "user-subscription-topic-list", "get", True),

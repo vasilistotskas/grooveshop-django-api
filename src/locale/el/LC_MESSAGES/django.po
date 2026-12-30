@@ -10673,6 +10673,9 @@ msgstr "Εισαγωγικό κείμενο"
 msgid "Invalid"
 msgstr "Μη έγκυρο"
 
+msgid "Invalid authentication secret."
+msgstr "Μη έγκυρο μυστικό ελέγχου ταυτότητας."
+
 msgid "Invalid confirmation link."
 msgstr "Μη έγκυρος σύνδεσμος επιβεβαίωσης."
 
@@ -10705,6 +10708,12 @@ msgstr "Μη έγκυρα ή ανενεργά ID θεμάτων: {}"
 
 msgid "Invalid order data"
 msgstr "Μη έγκυρα δεδομένα παραγγελίας"
+
+msgid "Invalid public key."
+msgstr "Μη έγκυρο δημόσιο κλειδί."
+
+msgid "Invalid push service address."
+msgstr "Μη έγκυρη διεύθυνση υπηρεσίας ειδοποιήσεων."
 
 #, python-brace-format
 msgid "Invalid quantity {quantity} for product {product_id}"
@@ -11250,6 +11259,9 @@ msgstr "Τελευταίο γεγονός μεταφορέα"
 
 msgid "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 msgstr "Τελευταία ημέρα (συμπεριλαμβανομένης) της τρέχουσας περιόδου — δοκιμαστικής ή πληρωμένης. Κενό σημαίνει ότι η περίοδος δεν λήγει ποτέ (παλαιές εγγραφές, η εγγραφή της πλατφόρμας). Η ημερήσια εργασία χρέωσης προειδοποιεί, ειδοποιεί και προαιρετικά αναστέλλει με βάση αυτή την ημερομηνία."
+
+msgid "Last delivered"
+msgstr "Τελευταία παράδοση"
 
 msgid "Last delivery attempt"
 msgstr "Τελευταία προσπάθεια παράδοσης"
@@ -16234,6 +16246,12 @@ msgstr "Σκοπός"
 
 msgid "Purpose of movement"
 msgstr "Σκοπός διακίνησης"
+
+msgid "Push subscription"
+msgstr "Εγγραφή για ειδοποιήσεις στη συσκευή"
+
+msgid "Push subscriptions"
+msgstr "Εγγραφές για ειδοποιήσεις στη συσκευή"
 
 msgid "Pushed at"
 msgstr "Ώρα ειδοποίησης"
@@ -28689,9 +28707,6 @@ msgstr "…και {count} ακόμη γραμμές με σφάλματα."
 #, python-format
 #~ msgid "Invalid points amount: %(val)s"
 #~ msgstr "Μη έγκυρο ποσό πόντων: %(val)s"
-
-#~ msgid "Invalid shipping address"
-#~ msgstr "Μη έγκυρη διεύθυνση αποστολής"
 
 #~ msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."
 #~ msgstr "Καλείται από προγράμματα email που τηρούν το List-Unsubscribe-Post=One-Click. Επιστρέφει 200 OK ανεξάρτητα από την εγκυρότητα του token (σιωπηλά, κατά RFC 8058)."

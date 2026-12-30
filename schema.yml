@@ -17525,6 +17525,104 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
           description: ''
+  /api/v1/notification/push/devices:
+    post:
+      operationId: api_v1_notification_push_devices_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PushListRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PushListRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushListRequest'
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PushDevice'
+          description: ''
+  /api/v1/notification/push/devices/{id}:
+    delete:
+      operationId: api_v1_notification_push_devices_destroy
+      parameters:
+      - in: path
+        name: id
+        schema:
+          oneOf:
+          - type: string
+            pattern: ^-?\d+$
+          - type: integer
+        required: true
+      tags:
+      - api
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/notification/push/subscribe:
+    post:
+      operationId: api_v1_notification_push_subscribe_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PushSubscribeRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PushSubscribeRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushSubscribeRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/notification/push/unsubscribe:
+    post:
+      operationId: api_v1_notification_push_unsubscribe_create
+      tags:
+      - api
+      requestBody:
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PushEndpointRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PushEndpointRequest'
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PushEndpointRequest'
+        required: true
+      security:
+      - tokenAuth: []
+      - staffTokenAuth: []
+      - cookieAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/notification/user:
     get:
       operationId: listNotificationUser
@@ -46671,6 +46769,14 @@ components:
       - total
       - totalVat
       - vatBreakdown
+    LanguageEnum:
+      enum:
+      - el
+      - en
+      type: string
+      description: |-
+        * `el` - Ελληνικά
+        * `en` - Αγγλικά
     LinkKindEnum:
       enum:
       - product
@@ -57243,6 +57349,91 @@ components:
       - key
       - kind
       - updatedAt
+    PushDevice:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        family:
+          type: string
+          title: Πρόγραμμα περιήγησης
+          maxLength: 32
+        language:
+          type: string
+          title: Γλώσσα
+          maxLength: 10
+        created:
+          type: string
+          format: date-time
+          readOnly: true
+          title: Δημιουργήθηκε
+        lastDelivered:
+          type: string
+          format: date-time
+          nullable: true
+          title: Τελευταία παράδοση
+        current:
+          type: boolean
+          readOnly: true
+      required:
+      - created
+      - current
+      - family
+      - id
+      - language
+    PushEndpointRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 8192
+      required:
+      - endpoint
+    PushKeysRequest:
+      type: object
+      properties:
+        p256dh:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 87
+        auth:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 22
+      required:
+      - auth
+      - p256dh
+    PushListRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 8192
+    PushSubscribeRequest:
+      type: object
+      properties:
+        endpoint:
+          type: string
+          writeOnly: true
+          minLength: 1
+          maxLength: 8192
+        language:
+          $ref: '#/components/schemas/LanguageEnum'
+        keys:
+          allOf:
+          - $ref: '#/components/schemas/PushKeysRequest'
+          writeOnly: true
+      required:
+      - endpoint
+      - keys
+      - language
     QuoteAppliedPromotion:
       type: object
       properties:

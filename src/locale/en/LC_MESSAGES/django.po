@@ -10663,6 +10663,9 @@ msgstr "Intro text"
 msgid "Invalid"
 msgstr "Invalid"
 
+msgid "Invalid authentication secret."
+msgstr "Invalid authentication secret."
+
 msgid "Invalid confirmation link."
 msgstr "Invalid confirmation link."
 
@@ -10695,6 +10698,12 @@ msgstr "Invalid or inactive topic IDs: {}"
 
 msgid "Invalid order data"
 msgstr "Invalid order data"
+
+msgid "Invalid public key."
+msgstr "Invalid public key."
+
+msgid "Invalid push service address."
+msgstr "Invalid push service address."
 
 #, python-brace-format
 msgid "Invalid quantity {quantity} for product {product_id}"
@@ -11239,6 +11248,9 @@ msgstr "Last carrier event"
 
 msgid "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
 msgstr "Last day (inclusive) of the current term — trial or paid. Empty means the term never expires (legacy rows, the platform row). The daily billing task warns, dunns, and optionally suspends from this date."
+
+msgid "Last delivered"
+msgstr "Last delivered"
 
 msgid "Last delivery attempt"
 msgstr "Last delivery attempt"
@@ -16223,6 +16235,12 @@ msgstr "Purpose"
 
 msgid "Purpose of movement"
 msgstr "Purpose of movement"
+
+msgid "Push subscription"
+msgstr "Push subscription"
+
+msgid "Push subscriptions"
+msgstr "Push subscriptions"
 
 msgid "Pushed at"
 msgstr "Pushed at"
@@ -28361,9 +28379,6 @@ msgstr "…and {count} more lines with errors."
 
 #~ msgid "Invalid or expired unsubscribe link"
 #~ msgstr "Invalid or expired unsubscribe link"
-
-#~ msgid "Invalid shipping address"
-#~ msgstr "Invalid shipping address"
 
 #~ msgid "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."
 #~ msgstr "Invoked by mail clients honoring List-Unsubscribe-Post=One-Click. Returns 200 OK regardless of token validity (silent per RFC 8058)."

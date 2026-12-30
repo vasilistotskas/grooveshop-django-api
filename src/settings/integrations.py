@@ -485,3 +485,15 @@ AGENT_ORDER_EVENT_SWEEP_BUDGET_SECONDS = float(
 AGENT_ORDER_EVENT_RETENTION_DAYS = int(
     getenv("AGENT_ORDER_EVENT_RETENTION_DAYS", "30")
 )
+
+PUSH_SERVICE_HOSTS = tuple(
+    name.strip().lower()
+    for name in getenv(
+        "PUSH_SERVICE_HOSTS",
+        "fcm.googleapis.com,updates.push.services.mozilla.com,.push.apple.com,.notify.windows.com",
+    ).split(",")
+    if name.strip()
+)
+PUSH_DEVICES_PER_ACCOUNT = int(getenv("PUSH_DEVICES_PER_ACCOUNT", "10"))
+if PUSH_DEVICES_PER_ACCOUNT < 1:
+    raise ImproperlyConfigured("PUSH_DEVICES_PER_ACCOUNT must be positive")

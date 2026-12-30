@@ -578,6 +578,7 @@ REGISTRY: dict[str, Scrub | Delete] = {
     # replay production's pages from a restored copy.
     "indexnow.PendingUrl": Delete(),
     "search.SearchQuery": Delete(),
+    "notification.PushSubscription": Delete(),
     "notification.Notification": Delete(),
     "notification.NotificationTranslation": Delete(),
     "order.StockReservation": Delete(),

@@ -1,10 +1,31 @@
 from django.urls import path
 
+from notification.views import push
 from notification.views.notification import notifications_by_ids
 from notification.views.user import NotificationUserViewSet
 from notification.views.websocket import create_websocket_ticket
 
 urlpatterns = [
+    path(
+        "notification/push/subscribe",
+        push.SubscribeView.as_view(),
+        name="push-subscribe",
+    ),
+    path(
+        "notification/push/unsubscribe",
+        push.UnsubscribeView.as_view(),
+        name="push-unsubscribe",
+    ),
+    path(
+        "notification/push/devices",
+        push.DevicesView.as_view(),
+        name="push-devices",
+    ),
+    path(
+        "notification/push/devices/<int:pk>",
+        push.DeleteDeviceView.as_view(),
+        name="push-delete",
+    ),
     path(
         "notification/ids",
         notifications_by_ids,

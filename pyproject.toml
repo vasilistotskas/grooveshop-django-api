@@ -507,50 +507,21 @@ invalid-argument-type = "ignore"
 invalid-assignment = "ignore"
 unsupported-operator = "ignore"
 missing-argument = "ignore"
-# Mocks, the test client's response and reverse relations.
-missing-attribute = "ignore"
-missing-union-attribute = "ignore"
 too-many-positional-arguments = "ignore"
 not-subscriptable = "ignore"
 not-iterable = "ignore"
 no-matching-overload = "ignore"
 missing-typed-dict-key = "ignore"
 
-# Test areas where the two attribute rules are switched back on (#1262).
+# Remaining integration directory where the two attribute rules are still off (#1262).
 [[tool.ty.overrides]]
 include = [
-    "tests_mt/**",
-    "tests/conftest.py",
-    "tests/utils/**",
-    "tests/unit/**",
-    "tests/integration/admin/**",
-    "tests/integration/agent/**",
-    "tests/integration/b2b/**",
-    "tests/integration/blog/**",
-    "tests/integration/builder/**",
-    "tests/integration/cart/**",
-    "tests/integration/contact/**",
-    "tests/integration/core/**",
-    "tests/integration/emails/**",
-    "tests/integration/forms/**",
-    "tests/integration/giftcard/**",
-    "tests/integration/loyalty/**",
-    "tests/integration/newsletter/**",
-    "tests/integration/notification/**",
-    "tests/integration/product/**",
-    "tests/integration/promotion/**",
-    "tests/integration/region/**",
-    "tests/integration/shipping/**",
-    "tests/integration/tag/**",
-    "tests/integration/tenant/**",
-    "tests/integration/texts/**",
-    "tests/integration/user/**",
-    "tests/integration/vat/**",
+    "tests/integration/order/**",
 ]
 
 [tool.ty.overrides.rules]
-missing-attribute = "error"
-missing-union-attribute = "error"
+missing-attribute = "ignore"
+missing-union-attribute = "ignore"
 
 # factory_boy stubs: class-level SubFactory/LazyFunction descriptors
 # are typed as the wrapper, not the resolved model attribute, so

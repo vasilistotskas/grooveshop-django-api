@@ -728,6 +728,7 @@ class TestAcceptSettlesWhenAlreadyRefunded:
     def test_accept_of_a_free_gift_leaves_it_to_be_recorded_as_back(self):
         order = stripe_withdrawal_order(1, 1)
         gift = order.items.order_by("pk").last()
+        assert gift is not None
         type(gift).objects.filter(pk=gift.pk).update(price=Money("0.00", "EUR"))
         statement = _submit(order, (gift, 1))
 

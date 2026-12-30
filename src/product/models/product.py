@@ -49,6 +49,8 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from order.models.item import OrderItem
+lazy from order.models.stock_log import StockLog
 lazy from product import news
 lazy from product.managers.highlight import ProductHighlightManager
 lazy from product.managers.review import ProductReviewManager
@@ -491,6 +493,8 @@ class Product(
     highlights: ProductHighlightManager
     offer_spells: RelatedManager[ProductOfferSpell]
     price_spells: RelatedManager[ProductPriceSpell]
+    order_items: RelatedManager[OrderItem]
+    stock_logs: RelatedManager[StockLog]
     translations: RelatedManager[ProductTranslation]
     #: Only on a row read with ``with_active_reserved_quantity()``.
     active_reserved_quantity: int

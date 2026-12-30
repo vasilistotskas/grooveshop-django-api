@@ -35,8 +35,10 @@ from order.tasks.mydata import cancel_mydata_credit
 from order.tasks.periodic import allocate_credit_sources
 from order.tasks.receipts import generate_order_invoice, issue_receipt_for_staff
 from shipping_acs.enum import AcsShipmentState
+from shipping_acs.models import AcsShipment
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from shipping_boxnow.factories import BoxNowShipmentFactory
+from shipping_boxnow.models import BoxNowShipment
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.dispatch import assert_published_once, trace_attempt
 from tests.utils.mydata import FakeAade, mydata_enabled
@@ -125,7 +127,9 @@ def _with_a_cancel_unanswered() -> Order:
 def _issued_again() -> Order:
     order = _canceled()
     assert issue_receipt_for_staff(order) is None
-    assert Invoice.objects.of(order).mydata_status == MyDataStatus.CONFIRMED
+    invoice = Invoice.objects.of(order)
+    assert invoice is not None
+    assert invoice.mydata_status == MyDataStatus.CONFIRMED
     return order
 
 
@@ -229,12 +233,13 @@ def test_only_while_the_voucher_is_live(aade, carrier):
     assert _listed() == [order.pk]
 
     if carrier == "acs":
-        shipment = order.acs_shipment
+        shipment = AcsShipment.objects.get(order=order)
         shipment.shipment_state = AcsShipmentState.CANCELED
+        shipment.save()
     else:
-        shipment = order.boxnow_shipment
+        shipment = BoxNowShipment.objects.get(order=order)
         shipment.parcel_state = BoxNowParcelState.CANCELED
-    shipment.save()
+        shipment.save()
 
     assert not receipt_issuable(order)
     assert _listed() == []
@@ -438,7 +443,9 @@ class TestTheNextReceiptIsNotIssued:
 
         assert issue_receipt_for_staff(order) is None
 
-        assert Invoice.objects.of(order).mydata_status == MyDataStatus.CONFIRMED
+        invoice = Invoice.objects.of(order)
+        assert invoice is not None
+        assert invoice.mydata_status == MyDataStatus.CONFIRMED
         assert _listed() == []
 
     def test_nor_one_that_had_waited_for_its_refund(self, aade):

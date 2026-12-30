@@ -11,9 +11,9 @@ BOTH lists with reason ``partial``.
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
 from datetime import timedelta
 from decimal import Decimal
+from types import FunctionType
 
 import pytest
 from django.db import connection
@@ -479,7 +479,7 @@ def _case_deleted_with_an_own_order():
 
 #: Rows of #1483's table applied to "order again": builder, added quantity,
 #: and reason (empty when every requested unit was added).
-REORDER_CASES: list[tuple[Callable[[], tuple], int, str]] = [
+REORDER_CASES: list[tuple[FunctionType, int, str]] = [
     (_case_plain, 10, ""),
     (_case_own_order_took_all, 10, ""),
     (_case_own_order_took_part, 10, ""),

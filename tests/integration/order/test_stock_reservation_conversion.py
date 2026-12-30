@@ -135,6 +135,7 @@ class TestStockManagerConvertReservationToSale:
         assert logs.count() == initial_log_count + 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_DECREMENT
         assert log.quantity_delta == -20  # Negative because stock decreased
         assert log.stock_before == 100
@@ -294,6 +295,7 @@ class TestStockManagerConvertReservationToSale:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.performed_by == user
 
     def test_convert_reservation_to_sale_guest_user(self):
@@ -320,6 +322,7 @@ class TestStockManagerConvertReservationToSale:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.performed_by is None
 
     def test_convert_reservation_to_sale_atomicity(self):
@@ -525,6 +528,7 @@ class TestStockManagerConvertReservationToSale:
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
 
+        assert log is not None
         assert log.stock_before == 75
         assert log.stock_after == 50
         assert log.quantity_delta == -25

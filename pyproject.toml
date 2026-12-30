@@ -513,16 +513,6 @@ not-iterable = "ignore"
 no-matching-overload = "ignore"
 missing-typed-dict-key = "ignore"
 
-# Remaining integration directory where the two attribute rules are still off (#1262).
-[[tool.ty.overrides]]
-include = [
-    "tests/integration/order/**",
-]
-
-[tool.ty.overrides.rules]
-missing-attribute = "ignore"
-missing-union-attribute = "ignore"
-
 # factory_boy stubs: class-level SubFactory/LazyFunction descriptors
 # are typed as the wrapper, not the resolved model attribute, so
 # reassigning them on instances trips invalid-assignment.

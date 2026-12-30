@@ -314,7 +314,9 @@ class TestStockReservationModel:
 
         reservations = StockReservation.objects.filter(session_id=session_id)
         assert reservations.count() == 1
-        assert reservations.first().session_id == session_id
+        first = reservations.first()
+        assert first is not None
+        assert first.session_id == session_id
 
     def test_query_by_consumed_status(self):
         """Test querying reservations by consumed status."""
@@ -368,4 +370,6 @@ class TestStockReservationModel:
             expires_at__lt=now, consumed=False
         )
         assert expired.count() == 1
-        assert expired.first().session_id == "expired-session"
+        first = expired.first()
+        assert first is not None
+        assert first.session_id == "expired-session"

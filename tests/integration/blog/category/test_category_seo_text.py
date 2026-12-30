@@ -27,6 +27,7 @@ from core.models import SeoTranslationModel
 from tests.utils import TestURLFixerMixin
 from tests.utils.admin_forms import shown_by
 from tests.utils.builder import FakeCatalogue
+from tests.utils.model_fields import model_field
 from user.factories.account import UserAccountFactory
 
 SEO_FIELDS = ("seo_title", "seo_description", "seo_keywords")
@@ -79,8 +80,8 @@ class BlogCategoryModelTextTestCase(APITestCase):
     def test_the_seo_fields_are_the_shared_set(self):
         model = BlogCategory._parler_meta.root_model
         for name in SEO_FIELDS:
-            shared = SeoTranslationModel._meta.get_field(name)
-            own = model._meta.get_field(name)
+            shared = model_field(SeoTranslationModel, name)
+            own = model_field(model, name)
             assert type(own) is type(shared)
             assert own.max_length == shared.max_length
             # The columns join a table the serving release inserts into
@@ -115,6 +116,7 @@ class BlogCategoryModelTextTestCase(APITestCase):
         category = BlogCategoryFactory(slug="plain")
 
         row = category.translations.first()
+        assert row is not None
 
         assert (row.intro_text, row.footer_text) == ("", "")
         assert (row.seo_title, row.seo_description, row.seo_keywords) == (

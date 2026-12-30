@@ -62,13 +62,14 @@ class TestRetry:
         )
         real = mail.EmailMultiAlternatives.send
 
+        done = False
+
         def second_fails_once(message, *args, **kwargs):
-            if message.to == ["b@example.test"] and not second_fails_once.done:
-                second_fails_once.done = True
+            nonlocal done
+            if message.to == ["b@example.test"] and not done:
+                done = True
                 raise SMTPServerDisconnected("lost")
             return real(message, *args, **kwargs)
-
-        second_fails_once.done = False
 
         with mock.patch(
             "emails.transport.EmailMultiAlternatives.send",

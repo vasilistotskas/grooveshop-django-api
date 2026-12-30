@@ -396,8 +396,10 @@ class TestWhatIsCanceledFirst:
         ]
         # What went back is on the new receipt, and on nothing else.
         assert (len(aade.credits), aade.receipts[-1].gross) == (1, Decimal(70))
+        new_invoice = _now(order).invoice
+        assert new_invoice is not None
         assert [name for m in mailoutbox for name, *_ in m.attachments] == [
-            f"{_now(order).invoice.invoice_number}.pdf"
+            f"{new_invoice.invoice_number}.pdf"
         ]
 
     def test_c1_what_is_left_is_said_once_aade_answers_too(self, aade):
@@ -444,6 +446,7 @@ class TestAnotherReceipt:
     def test_i1_staff_issue_it(self, aade, canceled, status, mailoutbox):
         Order.objects.filter(pk=canceled.pk).update(status=status)
         old = canceled.invoice
+        assert old is not None
         mailoutbox.clear()
 
         assert _issue(canceled) == _scheduled(canceled)
@@ -453,6 +456,7 @@ class TestAnotherReceipt:
             (Decimal("100.00"), True, CONFIRMED),
         ]
         new = _now(canceled).invoice
+        assert new is not None
         assert (new.issue_date, new.mydata_mark != old.mydata_mark) == (
             timezone.localdate(),
             True,
@@ -619,6 +623,7 @@ class TestItsMovement:
             assert _issue(order) == _scheduled(order)
 
         new = _now(order).invoice
+        assert new is not None
         assert new != first
         assert new.movement["dispatch_date"] == str(timezone.localdate())
         assert [sent.is_delivery_note for sent in aade.receipts] == [True, True]
@@ -647,6 +652,7 @@ class TestItsMovement:
             assert _issue(order) == _scheduled(order)
 
         new = _now(order).invoice
+        assert new is not None
         assert (new.movement, new.mydata_status, new.is_deliverable()) == (
             {},
             CONFIRMED,
@@ -689,6 +695,7 @@ class TestItsMovement:
             allocate_credit_sources()
 
         new = _now(order).invoice
+        assert new is not None
         assert new.movement == {}
         assert _left_unsaid(new, left) in order_notes(order)
 

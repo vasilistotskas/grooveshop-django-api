@@ -110,7 +110,9 @@ def test_u2_what_a_refund_by_lines_paid_for_stays():
     customer_kept_the_goods(order)
 
     assert _shelf(item) == (1, 1, False)
-    assert _now(order).invoice.total.amount == Decimal(62)
+    invoice = _now(order).invoice
+    assert invoice is not None
+    assert invoice.total.amount == Decimal(62)
 
 
 def test_u1_not_a_restock_from_before_its_line_was_kept():

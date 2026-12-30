@@ -64,6 +64,7 @@ def _lookup(order_id: int, email: str):
 def _statement(order: Order, *, user=None, **body):
     """``POST /order/withdrawal`` for one unit of the order's first line."""
     item = order.items.order_by("pk").first()
+    assert item is not None
     body = {
         "orderId": order.pk,
         "key": str(uuid4()),

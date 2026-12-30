@@ -382,7 +382,11 @@ def test_who_closed_it_and_why_is_kept_and_in_the_history():
     note = "Closed payment dispute dp_1 as WON; the provider said: OPEN"
     entries = LogEntry.objects.filter(change_message__contains=note)
     assert sorted(
-        (entry.content_type.model, entry.object_id) for entry in entries
+        (
+            entry.content_type.model if entry.content_type else None,
+            entry.object_id,
+        )
+        for entry in entries
     ) == [("giftcard", str(card.pk)), ("giftcardpurchase", str(purchase.pk))]
     assert {entry.user_id for entry in entries} == {dispute.closed_by_id}
     assert dispute.close_reason == "Bank called Maria"

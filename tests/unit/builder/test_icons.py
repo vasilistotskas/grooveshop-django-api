@@ -6,10 +6,11 @@ from __future__ import annotations
 import copy
 import json
 from collections.abc import Iterator
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 
 import pytest
 from django.utils import translation
+from jsonschema import FormatChecker
 
 from builder import pointers
 from builder.icons import ICON_FORMAT, UnknownIcon
@@ -32,6 +33,12 @@ from tests.utils.builder import (
     section,
 )
 from tests.utils.builder_validation import NOTHING, codes
+
+
+@runtime_checkable
+class _HasFormatChecker(Protocol):
+    format_checker: FormatChecker | None
+
 
 ICON = {
     "type": "string",
@@ -320,9 +327,9 @@ class TestThePinnedCatalogue:
         """Its defaults, presets, default pages and its own ``icons``, which
         an upgrade writes from: each is saved by a store that chose nothing."""
         body = copy.deepcopy(_body(design))
-        checker = getattr(
-            pinned_catalogue(design).blocks[0].validator, "format_checker", None
-        )
+        validator = pinned_catalogue(design).blocks[0].validator
+        assert isinstance(validator, _HasFormatChecker)
+        checker = validator.format_checker
         assert checker is not None
         del body["iconSets"]
 

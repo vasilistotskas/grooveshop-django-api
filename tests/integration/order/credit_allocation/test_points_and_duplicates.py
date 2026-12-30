@@ -72,6 +72,7 @@ class TestPointsOweNoCredit:
         # The card is paid back and the points are restored.
         assert result.complete
         assert result.refunded.amount == Decimal("90.00")
+        assert result.stored is not None
         assert result.stored.amount == Decimal("10.00")
         provider, stored = order.refund_attempts.order_by("id")
         assert credit_records.allocation_of(refund_attempt=provider) == {

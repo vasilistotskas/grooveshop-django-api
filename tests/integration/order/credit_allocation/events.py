@@ -131,6 +131,7 @@ def build_order(
             - gift
         )
         item = OrderItem.objects.filter(order=order).order_by("pk").first()
+        assert item is not None
         OrderItem.objects.filter(pk=item.pk).update(
             discount_allocation=as_money(points)
         )

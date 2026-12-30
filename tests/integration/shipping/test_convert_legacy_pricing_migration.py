@@ -254,5 +254,5 @@ class TestIdempotencyAndReverse:
 
         convert()
 
-        rate.refresh_from_db()
-        assert rate.price.amount == Decimal("9.99")
+        reloaded = Rate.objects.get(pk=rate.pk)
+        assert reloaded.price.amount == Decimal("9.99")

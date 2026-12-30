@@ -12,6 +12,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from djmoney.money import Money
+from measurement.measures import Distance, Weight
 
 from order.inventory.stock import StockManager
 from order.models.stock_log import StockLog
@@ -382,6 +383,8 @@ class TestWhatIsWritten:
         assert (found.discount_percent, found.vat.value) == (10, 24)
         assert (found.stock, found.low_stock_threshold) == (7, 2)
         assert (found.gtin, found.mpn) == ("4006381333931", "M-1")
+        assert isinstance(found.weight, Weight)
+        assert isinstance(found.length, Distance)
         assert (found.weight.kg, found.length.cm) == (0.25, pytest.approx(7))
         assert [
             each.safe_translation_getter("name", language_code="el")
@@ -410,7 +413,9 @@ class TestWhatIsWritten:
             "catalogue_import",
         )
         assert spell.price.amount == found.effective_price == Decimal("12.40")
-        assert found.history.last().history_change_reason.startswith(
+        last_history = found.history.last()
+        assert last_history is not None
+        assert last_history.history_change_reason.startswith(
             "catalogue import #"
         )
 

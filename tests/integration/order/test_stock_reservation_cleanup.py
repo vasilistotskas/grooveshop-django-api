@@ -278,6 +278,7 @@ class TestStockManagerCleanupExpiredReservations:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_RELEASE
         ).first()
+        assert log is not None
         assert log.performed_by == user
 
     def test_cleanup_expired_reservations_guest_user(self):
@@ -303,6 +304,7 @@ class TestStockManagerCleanupExpiredReservations:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_RELEASE
         ).first()
+        assert log is not None
         assert log.performed_by is None
 
     def test_cleanup_expired_reservations_empty_database(self):

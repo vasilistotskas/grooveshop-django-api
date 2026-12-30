@@ -34,6 +34,7 @@ from tests.utils.checkout_reminders import (
     tick,
     told_of_consent,
 )
+from tests.utils.mail import multipart_email
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -125,7 +126,8 @@ def sent_html(cart: Cart) -> str:
     assert send_checkout_abandonment_emails.run() == 1
 
     [message] = mail.outbox
-    [(html, _mimetype)] = message.alternatives
+    [(html, _mimetype)] = multipart_email(message).alternatives
+    assert isinstance(html, str)
     return html
 
 

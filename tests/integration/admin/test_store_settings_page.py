@@ -13,6 +13,7 @@ from django.urls import reverse
 from django.utils import translation
 from extra_settings.models import Setting
 
+from admin.admin import MyAdminSite
 from admin.setting_texts import SETTING_TEXTS, matching_names, names_for
 from admin.store_settings import NOT_CHOSEN
 from tenant.enum import TenantMembershipRole
@@ -199,6 +200,7 @@ class TestTheSearch:
         listed = _listed(ask(owner, q=term))
         request = RequestFactory().get("/admin/search/", {"s": term})
         request.user = owner
+        assert isinstance(admin.site, MyAdminSite)
         results = admin.site.search(request).context_data["results"]
 
         assert {n for found in listed.values() for n in found} == set(names)

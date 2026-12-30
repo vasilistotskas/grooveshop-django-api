@@ -231,6 +231,7 @@ class TestReceiptsAndMonths:
         order = _order()
         write_vat_lines(order)
         first = _shipped(order)
+        assert first is not None
         _closes(order)
         _collected(order)
         Order.objects.filter(pk=order.pk).update(
@@ -258,6 +259,7 @@ class TestReceiptsAndMonths:
         order = _order()
         write_vat_lines(order)
         first = _shipped(order)
+        assert first is not None
         _closes(order)
         _collected(order)
         RetailCredit.objects.filter(order=order).delete()
@@ -355,6 +357,7 @@ class TestReceiptsAndMonths:
                 moved_at=OCTOBER + timedelta(days=2)
             )
             new = _now(order).invoice
+            assert new is not None
             if issued:
                 _dated(new, DECEMBER)
             else:

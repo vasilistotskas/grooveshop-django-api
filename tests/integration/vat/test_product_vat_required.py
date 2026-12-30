@@ -37,6 +37,7 @@ from product.serializers.product import (
 )
 from tenant.enum import TenantMembershipRole
 from tests.integration.texts.conftest import staff_client
+from tests.utils.model_fields import model_field
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -222,7 +223,7 @@ class TestTheWriteApiRequiresARate:
 
 class TestTheAdminRequiresARate:
     def test_the_model_field_is_required_in_a_form(self):
-        assert Product._meta.get_field("vat").blank is False
+        assert model_field(Product, "vat").blank is False
 
     def test_the_add_form_rejects_a_product_without_one(self, tenant):
         client, _ = staff_client(tenant, TenantMembershipRole.OWNER)

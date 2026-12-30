@@ -343,6 +343,7 @@ class TestARepeatReusesTheAttempt:
         with FakeStripeRefunds(fail_with=stripe.RateLimitError("slow")):
             result = RefundService.refund_order(order, amount=_eur("40.00"))
 
+        assert result.declined is not None
         assert not result.declined.get("outcome_unknown")
         assert (
             order.refund_attempts.get().status == RefundAttemptStatus.DECLINED
@@ -503,6 +504,7 @@ class TestOnlyARequestThatMayHaveReachedVivaIsUnknown:
 
         assert not any(r.method == "DELETE" for r in api.sent)
         assert result.complete is False
+        assert result.declined is not None
         assert not result.declined.get("outcome_unknown")
         assert order.refund_attempts.get().status == (
             RefundAttemptStatus.DECLINED

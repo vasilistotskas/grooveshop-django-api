@@ -7,10 +7,9 @@ does not know — fails instead of passing on the unfiltered list.
 
 from datetime import timedelta
 
-from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
-from rest_framework.test import APIClient
+from rest_framework.test import APITestCase
 
 from blog.factories.post import BlogPostFactory
 from blog.models.author import BlogAuthor
@@ -19,9 +18,7 @@ from user.factories.account import UserAccountFactory
 URL = reverse("blog-author-list")
 
 
-class BlogAuthorFilterTest(TestCase):
-    client_class = APIClient
-
+class BlogAuthorFilterTest(APITestCase):
     @classmethod
     def _author(cls, first, last, email, *, website, bio, days_old):
         user = UserAccountFactory(

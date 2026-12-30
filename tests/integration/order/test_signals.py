@@ -259,8 +259,6 @@ class OrderSignalsTestCase(TestCase):
         mock_status_task.assert_not_called()
 
     def test_handle_order_saved(self):
-        self.order._previous_status = OrderStatus.PENDING.value
-
         self.order.status = OrderStatus.PROCESSING.value
 
         with patch("order.signals.order_status_changed.send") as mock_signal:

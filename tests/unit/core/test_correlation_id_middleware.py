@@ -31,9 +31,7 @@ class CorrelationIdSanitisationTestCase(TestCase):
         request = self.factory.get("/")
         request.META["HTTP_X_CORRELATION_ID"] = header_value
         response = middleware(request)
-        return getattr(request, "correlation_id", None), response[
-            CORRELATION_ID_HEADER
-        ]
+        return request.correlation_id, response[CORRELATION_ID_HEADER]
 
     def test_newline_stripped(self):
         stored, echoed = self._call("foo\nbar")
@@ -89,7 +87,7 @@ class CorrelationIdSanitisationTestCase(TestCase):
         request = self.factory.get("/")
         # No HTTP_X_CORRELATION_ID in META
         middleware(request)
-        stored = getattr(request, "correlation_id", None)
+        stored = request.correlation_id
         # UUID4 hex is 32 lowercase hex chars
         self.assertEqual(len(stored), 32)
         self.assertTrue(all(c in "0123456789abcdef" for c in stored))

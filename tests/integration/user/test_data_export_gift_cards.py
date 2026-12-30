@@ -83,6 +83,7 @@ def test_lists_the_cards_linked_to_the_account_without_their_codes():
     )
     purchase = GiftCardPurchaseFactory(buyer=account)
     bought = GiftCardService.complete_purchase(purchase, payment_id="pi_1")
+    assert bought is not None
     GiftCardFactory(
         issued_to=_account("someone@example.test"),
         recipient_email="holder@example.test",

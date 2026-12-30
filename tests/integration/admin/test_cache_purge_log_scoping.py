@@ -99,7 +99,7 @@ class TestPanelScoping:
         removed it from production code.
         """
         with patch.object(connection, "schema_name", schema):
-            return list(CachePurgeLog.objects.visible_here()[:20])
+            return list(CachePurgeLog.objects.all().visible_here()[:20])
 
     def test_a_store_sees_only_its_own_rows(self):
         actor = _actor()

@@ -108,7 +108,9 @@ class TestByEmail:
 
     def test_every_miss_is_the_same_404(self):
         order = _guest_order()
-        unknown = Order.objects.order_by("-pk").first().pk + 1
+        latest = Order.objects.order_by("-pk").first()
+        assert latest is not None
+        unknown = latest.pk + 1
 
         wrong_email = _lookup({"orderId": order.pk, "email": "x@example.com"})
         no_order = _lookup({"orderId": unknown, "email": order.email})

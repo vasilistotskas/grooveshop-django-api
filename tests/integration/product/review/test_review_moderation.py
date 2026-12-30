@@ -36,6 +36,7 @@ from emails.models import EmailSwitch
 from order.enum.status import OrderStatus
 from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
+from product.admin.review import ProductReviewAdmin
 from product.emails import alert_product_name
 from product.enum.review import ReviewStatus
 from product.factories.product import ProductFactory
@@ -46,6 +47,7 @@ from product.tasks import send_review_pending_alert
 from tenant.enum import TenantMembershipRole
 from tests.utils.admin_forms import shown_by
 from tests.utils.concurrency import in_thread
+from tests.utils.mail import multipart_email
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -442,7 +444,7 @@ class TestTheStaffEmail:
         name = product.safe_translation_getter(
             "name", language_code=settings.LANGUAGE_CODE, any_language=True
         )
-        html = message.alternatives[0][0]
+        html = multipart_email(message).alternatives[0][0]
         # The store's language, not the test's: the task renders in it.
         with translation.override(settings.LANGUAGE_CODE):
             admin_path = reverse(
@@ -706,6 +708,7 @@ class TestTheAdmin:
 
     def test_the_actions_are_on_both_the_list_and_the_change_page(self):
         model_admin = site._registry[ProductReview]
+        assert isinstance(model_admin, ProductReviewAdmin)
 
         assert {"approve_reviews", "reject_reviews"} <= set(model_admin.actions)
         assert {"approve_review", "reject_review"} <= set(

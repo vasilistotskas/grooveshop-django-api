@@ -607,4 +607,6 @@ class TestMoney:
             )
 
         apply_all(undo, owner)
-        assert now(mug).cost_price.amount == 4
+        cost_price = now(mug).cost_price
+        assert cost_price is not None
+        assert cost_price.amount == 4

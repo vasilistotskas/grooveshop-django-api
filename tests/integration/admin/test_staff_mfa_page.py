@@ -22,6 +22,7 @@ from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal import auth as totp_auth
 from django.conf import settings
 from django.contrib.auth import HASH_SESSION_KEY, SESSION_KEY, get_user_model
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.core import mail
 from django.core.cache import cache
 from django.core.management import call_command
@@ -574,7 +575,7 @@ class TestWhatEndsWithTheOldApp:
         of the release before reads one opened after it."""
         account = get_user_model()()
         account.password = "a-hash"
-        plain = super(get_user_model(), account)._get_session_auth_hash()
+        plain = AbstractBaseUser._get_session_auth_hash(account)
 
         assert account.get_session_auth_hash() == plain
         account.security_stamp = "x"

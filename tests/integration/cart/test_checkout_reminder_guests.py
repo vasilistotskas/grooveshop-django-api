@@ -53,6 +53,7 @@ from tests.utils.checkout_reminders import (
 )
 from tests.utils.concurrency import in_thread, race
 from tests.utils.legal import checkout_acceptance
+from tests.utils.mail import html_alternative
 from tests.utils.store_settings import switch_store_settings
 from user.factories import UserAccountFactory
 from user.services.gdpr import anonymise_and_delete_user, compile_user_data
@@ -492,7 +493,9 @@ class TestTheReminders:
         visit = leave(cart)
         run()
         header = mail.outbox[-1].extra_headers["List-Unsubscribe"]
-        token = re.search(r"/unsubscribe/([^>]+)>", header).group(1)
+        match = re.search(r"/unsubscribe/([^>]+)>", header)
+        assert match is not None
+        token = match.group(1)
 
         assert (
             APIClient()
@@ -525,7 +528,7 @@ class TestWhatTheEmailSays:
 
         why = "this address was entered at the checkout"
         assert why in mail.outbox[-1].body
-        assert why in mail.outbox[-1].alternatives[0].content
+        assert why in html_alternative(mail.outbox[-1])
 
 
 class TestTheLink:
@@ -542,7 +545,7 @@ class TestTheLink:
         assert restore == f"{SHOP}/en/cart/restore/{cart.uuid}"
         assert unsubscribe.startswith(f"{SHOP}/en/email/unsubscribe/")
         assert "/account/" not in mail.outbox[-1].body
-        assert "/account/" not in mail.outbox[-1].alternatives[0].content
+        assert "/account/" not in html_alternative(mail.outbox[-1])
 
     def test_its_uuid_opens_that_guests_cart(self, cart):
         leave(cart)

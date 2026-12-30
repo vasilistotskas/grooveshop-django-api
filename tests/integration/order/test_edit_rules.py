@@ -34,6 +34,7 @@ from shipping.enum import ShippingKind
 from shipping.models import ShippingProvider
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.models import AcsShipment
+from tests.utils.model_fields import model_field
 from tests.utils.orders import admin_change_form
 from tests.utils.store_settings import switch_store_settings
 from tests.utils.voucher_states import (
@@ -613,6 +614,7 @@ class TestTheCarrier:
     def test_the_admin_cannot_switch_to_another_carrier_under_a_voucher(self):
         order = order_with_voucher("acs", "live")
         other = ShippingProvider.objects.exclude(code="acs").first()
+        assert other is not None
 
         form = admin_change_form(order, shipping_provider=other.pk)
 
@@ -622,6 +624,7 @@ class TestTheCarrier:
     def test_a_canceled_voucher_frees_them(self):
         order = order_with_voucher("acs", "canceled")
         other = ShippingProvider.objects.exclude(code="acs").first()
+        assert other is not None
 
         form = admin_change_form(order, shipping_provider=other.pk)
 
@@ -761,9 +764,7 @@ class TestAClearedFieldKeepsTheLockReason:
             (str(VOUCHER_DELIVERY_LOCKED), ORDER_FIELD_LOCKED),
             (
                 str(
-                    Order._meta.get_field("street_number").error_messages[
-                        "blank"
-                    ]
+                    model_field(Order, "street_number").error_messages["blank"]
                 ),
                 "blank",
             ),

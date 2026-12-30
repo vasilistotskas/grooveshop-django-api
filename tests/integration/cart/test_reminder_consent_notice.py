@@ -918,7 +918,9 @@ class TestWhatItSays:
     def test_its_link_ends_the_consent_and_deletes_the_address(
         self, cart, sent
     ):
-        token = re.search(r"/unsubscribe/(\S+)", sent.body).group(1)
+        match = re.search(r"/unsubscribe/(\S+)", sent.body)
+        assert match is not None
+        token = match.group(1)
 
         answer = APIClient().post(f"/api/v1/emails/unsubscribe/{token}")
 
@@ -957,5 +959,7 @@ class TestWhatItSays:
 
         [visit] = compile_user_data(user)["checkout_visits"]
 
-        assert visit["told_of_consent_at"] == informed_at(cart).isoformat()
+        informed = informed_at(cart)
+        assert informed is not None
+        assert visit["told_of_consent_at"] == informed.isoformat()
         assert visit["told_reminder_hours"] == [1, 24]

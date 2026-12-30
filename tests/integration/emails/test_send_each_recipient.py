@@ -23,6 +23,7 @@ from emails.models import EmailLog
 from emails.send import send_email
 from emails.status import Status
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.celery import retry_signature
 from tests.utils.dispatch import apply_in
 from tests.utils.emails import fails_for
 
@@ -104,7 +105,7 @@ class TestTwoInboxes:
         retry = apply_in(
             tenant,
             send_contact_notification_email_task,
-            retried.value.sig.args,
+            retry_signature(retried.value).args,
             task_id="contact",
         )
 

@@ -522,7 +522,10 @@ class TestAFailedSend:
 
         with patch(
             "cart.emails.offered_lines",
-            side_effect=[RuntimeError("broken"), from_real(other.cart.get())],
+            side_effect=[
+                RuntimeError("broken"),
+                from_real(Cart.objects.get(user=other)),
+            ],
         ):
             assert run() == 1
 

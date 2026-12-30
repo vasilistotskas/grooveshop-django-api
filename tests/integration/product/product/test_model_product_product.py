@@ -186,6 +186,7 @@ class ProductModelTestCase(TestCase):
 
     def test_main_image_path(self):
         main_image = self.product.images.filter(is_main=True).first()
+        assert main_image is not None
         expected_filename = (
             f"media/{connection.schema_name}/uploads/products/"
             f"{os.path.basename(main_image.image.name)}"

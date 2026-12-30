@@ -7,6 +7,7 @@ from decimal import Decimal
 
 import pytest
 import stripe
+from django import forms
 
 from order.accounting.credit_documents import (
     CreditExceedsReceiptError,
@@ -369,6 +370,7 @@ class TestAValueIsHeldNotACountOfUnits:
             # left.
             form = ReturnOrderForm(dialog_request(staff, {}), order.pk)
             field = form.fields[f"quantity_{item.pk}"]
+            assert isinstance(field, forms.IntegerField)
             assert field.max_value == 1
             assert "€40.00 left to refund" in str(field.help_text)
             # Asking for it again claims what is left, not the whole line.

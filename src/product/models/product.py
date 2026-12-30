@@ -49,10 +49,14 @@ from tenant.staff_actors import (
     history_user_getter,
     history_user_setter,
 )
+lazy from order.models.item import OrderItem
+lazy from order.models.stock_log import StockLog
 lazy from product import news
 lazy from product.managers.highlight import ProductHighlightManager
 lazy from product.managers.review import ProductReviewManager
 lazy from product.models.favourite import ProductFavourite
+lazy from product.models.offer_spell import ProductOfferSpell
+lazy from product.models.price_spell import ProductPriceSpell
 lazy from product.models.product_attribute import ProductAttribute
 lazy from product.models.translation import ProductTranslation
 lazy from product.pricing import service
@@ -479,6 +483,7 @@ class Product(
     #: The name and description in the current language, translated fields.
     name: str
     description: str
+    feed_title: str | None
     #: What the next history row says of its save (simple-history).
     _change_reason: str
     images: RelatedManager[ProductImage]
@@ -486,6 +491,10 @@ class Product(
     favourited_by: RelatedManager[ProductFavourite]
     reviews: ProductReviewManager
     highlights: ProductHighlightManager
+    offer_spells: RelatedManager[ProductOfferSpell]
+    price_spells: RelatedManager[ProductPriceSpell]
+    order_items: RelatedManager[OrderItem]
+    stock_logs: RelatedManager[StockLog]
     translations: RelatedManager[ProductTranslation]
     #: Only on a row read with ``with_active_reserved_quantity()``.
     active_reserved_quantity: int

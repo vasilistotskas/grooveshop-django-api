@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 import pytest
 import stripe
+from django import forms
 from django.contrib.messages import get_messages
 
 from order.admin.forms import ReturnOrderForm
@@ -123,6 +124,7 @@ class TestTheReturnDialog:
         form = ReturnOrderForm(dialog_request(staff, {}), order.pk)
 
         field = form.fields[f"quantity_{item.pk}"]
+        assert isinstance(field, forms.IntegerField)
         assert field.max_value == 1
         assert "€10.00 left to refund" in str(field.help_text)
 

@@ -19,6 +19,7 @@ from django.core.exceptions import PermissionDenied
 from django.test import RequestFactory
 from django.utils import translation
 
+from admin.admin import MyAdminSite
 from admin.features import (
     FEATURE_SURFACES,
     FEATURES,
@@ -96,6 +97,7 @@ def _model_admin(label: str):
 
 def _tab_permissions(request) -> dict[str, bool]:
     """Whether each tab of the strips may be opened, by title."""
+    assert isinstance(admin.site, MyAdminSite)
     return {
         str(item["title"]): item["has_permission"]
         for tab in admin.site.get_tabs_list(request)

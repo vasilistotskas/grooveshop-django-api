@@ -3,6 +3,29 @@
 
 
 
+## v3.391.3 (2026-12-30)
+
+### Bug fixes
+
+* fix(loyalty): the reading streak's settings refuse a run longer than its record is kept (#1544)
+
+Closes #1541
+
+## What
+The two settings of the reading streak refuse a value outside what their record can hold: 1 to 31 days to read for the points, 0 to 7 days a reader can miss. Until now a store could allow more missed days than the 90 its record is kept, and the record would have been deleted in the middle of a run.
+
+The two checks are in production since #1540. A setting names a new check one release after the one that adds it, because the migration step of a release runs while the previous one serves. The help texts say the ranges, in Greek and English.
+
+Also here: CI splits the suite in ten shards instead of eight. GitHub stopped one of the eight at its 18 minutes with every test passed (`docs/ci.md` has the figures; #1547 is about the slow tests themselves).
+
+## Deploy
+Every store's value is inside the ranges (read in production on 30 December: 7 days, 1 missed). `check_store_settings` stops a deploy that finds another.
+
+## Checked
+Both ends saved, and one below and one above refused, through the store admin's own page; these tests fail when a setting does not name its check. The test that holds a text's range to the check's covers the two. `ruff`, `ty`, the catalogues, 323 tests of the settings and the loyalty programme.
+
+What's new: none ([`364ec6d`](https://github.com/vasilistotskas/grooveshop-django-api/commit/364ec6d9c7fdeaf91f32a68ce3b65e6f92a33d86))
+
 ## v3.391.2 (2026-12-30)
 
 ### Bug fixes

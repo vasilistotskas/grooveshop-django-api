@@ -69,6 +69,8 @@ class HttpRequest:
     _messages: BaseStorage
     # Set by django_tenants.middleware.TenantMainMiddleware:
     tenant: Tenant
+    # Set by core.middleware.correlation_id.CorrelationIdMiddleware:
+    correlation_id: str
     # Set by the test client's handler, read by CsrfViewMiddleware:
     _dont_enforce_csrf_checks: bool
     # django.contrib.sessions.middleware.SessionMiddleware:

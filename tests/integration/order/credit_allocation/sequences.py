@@ -173,6 +173,7 @@ class State:
                 finally:
                     self.fake.fail_with = None
                     self.fake.lose_answer = False
+                assert res.stored is not None
                 self.log.append(
                     f"{ev} {amt} -> refunded {res.refunded.amount}"
                     f" stored {res.stored.amount}"
@@ -483,6 +484,7 @@ class State:
             res = RefundService.refund_order(
                 order, lines=chosen, include_shipping=include
             )
+            assert res.stored is not None
             self.log.append(
                 f"{ev} {[(i.pk, u) for i, u in chosen]}"
                 f"{' +shipping' if include else ''} -> refunded "

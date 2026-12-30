@@ -244,7 +244,9 @@ def build_order(language: str, *, items: bool = True, **fields) -> Order:
                 num_reviews=0,
                 price=Money(line["price"], "EUR"),
             )
-            for code, name in line["names"].items():
+            names = line["names"]
+            assert isinstance(names, dict)
+            for code, name in names.items():
                 product.set_current_language(code)
                 product.name = name
                 product.save()

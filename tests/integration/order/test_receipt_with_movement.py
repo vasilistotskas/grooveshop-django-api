@@ -174,6 +174,7 @@ class TestTheReceiptCarriesTheMovement:
         )
 
         movement = receipt_movement(Invoice(order=order, movement={}))
+        assert movement is not None
 
         assert movement.delivery.street == "Φερών 19"
         assert movement.delivery.postal_code == "10434"
@@ -191,6 +192,7 @@ class TestTheReceiptCarriesTheMovement:
         BoxNowShipmentFactory(order=order, locker_external_id="apm-747")
 
         movement = receipt_movement(Invoice(order=order, movement={}))
+        assert movement is not None
 
         assert movement.delivery.city == "ΑΘΗΝΑ"
         assert movement.delivery.street == "ΛΕΩΦΟΡΟΣ ΚΗΦΙΣΙΑΣ 155"
@@ -218,6 +220,7 @@ class TestTheReceiptCarriesTheMovement:
         the cutoff, which would date the document after the movement
         started, and never earlier, which AADE refuses (error 280)."""
         movement = receipt_movement(Invoice(order=acs_order(), movement={}))
+        assert movement is not None
 
         assert movement.dispatch_date == timezone.localdate()
 
@@ -245,10 +248,9 @@ class TestTheReceiptCarriesTheMovement:
         # AADE holds nothing under its uid: a plain resend is dated today
         # (error 280), one whose parcel left unregistered keeps its date.
         plain = sent_as(MyDataStatus.SUBMITTED)
-        assert (
-            receipt_movement(plain, nothing_registered=True).dispatch_date
-            == timezone.localdate()
-        )
+        redated = receipt_movement(plain, nothing_registered=True)
+        assert redated is not None
+        assert redated.dispatch_date == timezone.localdate()
         plain.transmission_failed_at = timezone.now()
         assert receipt_movement(plain, nothing_registered=True) == past
         assert (
@@ -259,12 +261,9 @@ class TestTheReceiptCarriesTheMovement:
         )
         # AADE refused it, so nothing was registered: it is built anew.
         for code in ("XSD", "BUILD", "101"):
-            assert (
-                receipt_movement(
-                    sent_as(MyDataStatus.REJECTED, code)
-                ).dispatch_date
-                == timezone.localdate()
-            )
+            rebuilt = receipt_movement(sent_as(MyDataStatus.REJECTED, code))
+            assert rebuilt is not None
+            assert rebuilt.dispatch_date == timezone.localdate()
 
     def test_shipping_it_later_issues_nothing_again(
         self, django_capture_on_commit_callbacks

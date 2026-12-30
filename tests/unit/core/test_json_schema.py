@@ -3,6 +3,8 @@ the validator, the admin editor and migrations alike."""
 
 from __future__ import annotations
 
+from typing import Protocol, runtime_checkable
+
 import pytest
 from django.contrib import admin
 from django.core.exceptions import ValidationError
@@ -33,14 +35,19 @@ def test_a_valid_value_passes():
     )
 
 
+@runtime_checkable
+class _Deconstructible(Protocol):
+    def deconstruct(
+        self,
+    ) -> tuple[str, tuple[object, ...], dict[str, object]]: ...
+
+
 def test_migrations_record_the_path_not_the_schema():
-    deconstruct = getattr(
-        JSONSchemaValidator("tenant.json_schemas.store_description_i18n"),
-        "deconstruct",
-        None,
+    validator = JSONSchemaValidator(
+        "tenant.json_schemas.store_description_i18n"
     )
-    assert callable(deconstruct)
-    path, args, kwargs = deconstruct()
+    assert isinstance(validator, _Deconstructible)
+    path, args, kwargs = validator.deconstruct()
     assert path == "core.json_schema.JSONSchemaValidator"
     assert args == ("tenant.json_schemas.store_description_i18n",)
     assert kwargs == {}

@@ -214,6 +214,7 @@ def test_a_campaign_is_sent_once_nobody_waits(topic, sender, readers):
     assert sending.finish(campaign.pk) is False
 
     batch = batches.next_batch(campaign, 100)
+    assert batch is not None
     batch.consult()
     batch.taken(timezone.now())
 
@@ -229,6 +230,7 @@ def test_cancel_settles_who_waits_once_the_sender_is_done(
 ):
     campaign = started(topic, sender)
     batch = batches.next_batch(campaign, 1)
+    assert batch is not None
     batch.consult()
     batch.attempt(timezone.now())
 

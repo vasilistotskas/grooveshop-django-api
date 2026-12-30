@@ -64,7 +64,9 @@ def _one_click_url(message) -> str:
     assert message.extra_headers["List-Unsubscribe-Post"] == (
         "List-Unsubscribe=One-Click"
     )
-    return re.search(r"<(https://[^>]+)>", header).group(1)
+    match = re.search(r"<(https://[^>]+)>", header)
+    assert match is not None
+    return match.group(1)
 
 
 def _one_click(url: str):

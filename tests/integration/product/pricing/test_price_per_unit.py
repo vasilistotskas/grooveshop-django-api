@@ -32,6 +32,7 @@ from product.serializers.product import ProductWriteSerializer
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import PromotionFactory
 from search.serializers import ProductTranslationSerializer
+from tests.utils.mail import multipart_email
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
 
@@ -241,7 +242,7 @@ def test_the_messages_about_a_lower_price_name_both(
         in note.safe_translation_getter("message", language_code="el")
     )
     [email] = mail.outbox
-    [html] = [body for body, _type in email.alternatives]
+    [html] = [body for body, _type in multipart_email(email).alternatives]
     assert "New price: €6.00 (€8.00 per litre)\n" in email.body
     assert "reduction: €7.50 (€10.00 per litre)\n" in email.body
     # As large as the price itself.

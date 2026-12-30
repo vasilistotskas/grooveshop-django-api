@@ -15,8 +15,8 @@ from allauth.account.models import EmailAddress
 from allauth.mfa.recovery_codes.internal.auth import RecoveryCodes
 from allauth.mfa.totp.internal.auth import TOTP, generate_totp_secret
 from django.core.cache import cache
-from django.http import HttpResponse
 from django.test import Client
+lazy from django.test.client import _MonkeyPatchedWSGIResponse
 
 from core.db.encrypted_fields import decrypt_value
 from tests.utils.authenticators import (
@@ -84,7 +84,9 @@ def _enrol(customer) -> tuple[str, list[str]]:
     return secret, RecoveryCodes.activate(customer).generate_codes()
 
 
-def _authenticate(customer, code: str) -> tuple[HttpResponse, str]:
+def _authenticate(
+    customer, code: str
+) -> tuple[_MonkeyPatchedWSGIResponse, str]:
     """The answer to *code* after the password, and the session asked with."""
     token = _password(customer)
     answer = _call(

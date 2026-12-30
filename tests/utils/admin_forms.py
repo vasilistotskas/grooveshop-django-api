@@ -7,6 +7,7 @@ from html.parser import HTMLParser
 from django import forms
 from django.http.response import HttpResponse, HttpResponseBase
 from django.test import Client
+lazy from django.test.client import _MonkeyPatchedWSGIResponse
 
 from admin.older_page import OlderPageForm
 
@@ -134,7 +135,7 @@ def submit_change_page(
     *,
     inline_changes: dict[str, object] | None = None,
     **changes,
-):
+) -> _MonkeyPatchedWSGIResponse:
     """Open the change page at *url* and save it with *changes*: the main
     form, every inline's forms and their management forms, as shown.
     *inline_changes* sets a field of each inline form that has it (a tuple

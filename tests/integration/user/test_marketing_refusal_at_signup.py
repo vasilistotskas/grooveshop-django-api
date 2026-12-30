@@ -310,7 +310,7 @@ class TestThroughAProvider:
         browser = Client()
         redirect = browser.post(reverse("google_login"))
         assert redirect.status_code == status.HTTP_302_FOUND
-        [state] = parse_qs(urlsplit(redirect.url).query)["state"]
+        [state] = parse_qs(urlsplit(redirect["Location"]).query)["state"]
 
         response = browser.get(
             reverse("google_callback"),

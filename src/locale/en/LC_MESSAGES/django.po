@@ -20358,6 +20358,9 @@ msgstr "The AI app that asked for this is no longer allowed it: it was connected
 msgid "The AI app that asked for this is no longer connected to this store."
 msgstr "The AI app that asked for this is no longer connected to this store."
 
+msgid "The AI app that last saved the draft for the person named, as it was called then; empty when a person saved it."
+msgstr "The AI app that last saved the draft for the person named, as it was called then; empty when a person saved it."
+
 msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 msgstr "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 
@@ -24474,6 +24477,9 @@ msgstr "Updated At"
 
 msgid "Updated at"
 msgstr "Updated at"
+
+msgid "Updated by (AI app)"
+msgstr "Updated by (AI app)"
 
 msgid "Updated by (staff)"
 msgstr "Updated by (staff)"

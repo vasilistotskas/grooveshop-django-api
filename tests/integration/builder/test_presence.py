@@ -64,10 +64,12 @@ class TestHeartbeat:
         seen_by_a = beat(a, HOME).json()["documents"]
 
         (entry,) = seen_by_b[HOME]
-        assert entry["id"] == maria.pk
-        assert entry["name"] == (
-            maria.get_full_name().strip() or maria.get_username()
-        )
+        assert entry == {
+            "id": maria.pk,
+            "name": maria.get_full_name().strip() or maria.get_username(),
+            "since": entry["since"],
+            "agent": None,
+        }
         assert entry["since"]
         assert seen_by_b[ABOUT] == []
         assert [e["id"] for e in seen_by_a[HOME]] == [nikos.pk]

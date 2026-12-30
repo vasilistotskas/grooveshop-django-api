@@ -10,7 +10,7 @@ from django.db.models.functions import Coalesce
 
 from core.db.locks import held_across_calls
 from notification.models.push import PushSubscription, endpoint_digest
-from user.models import UserAccount
+from user.services.logins import hold_login
 
 #: A DNS name in ASCII, no label over 63 characters. A longer one fails only
 #: at the connection, with the address in the error.
@@ -62,12 +62,13 @@ def browser_family(agent: str) -> str:
 
 
 @transaction.atomic
-def subscribe(account, *, endpoint, keys, language, family):
-    # Serialise the device budget even for an account with no devices yet.
-    # ``no_key``: rows that only reference the account are not held up.
-    UserAccount.objects.select_for_update(no_key=True).only("pk").get(
-        pk=account.pk
-    )
+def subscribe(account, login, *, endpoint, keys, language, family) -> bool:
+    """False, with nothing written, when *login*, the API token or session of
+    the request, no longer signs *account* in."""
+    # The account's lock also serialises the device budget, for an account
+    # with no devices yet too.
+    if not hold_login(account, login):
+        return False
     digest = endpoint_digest(endpoint)
     devices = PushSubscription.objects
     values = dict(
@@ -89,7 +90,7 @@ def subscribe(account, *, endpoint, keys, language, family):
                 for field, value in values.items():
                     setattr(device, field, value)
                 device.save()
-                return
+                return True
             # A new id cancels jobs for the former owner, even on a later
             # move back.
             device.delete()
@@ -103,4 +104,10 @@ def subscribe(account, *, endpoint, keys, language, family):
         ).values_list("pk", flat=True)[settings.PUSH_DEVICES_PER_ACCOUNT - 1 :]
     )
     if victims:
-        others.filter(pk__in=victims).delete()
+        # A row another transaction holds is left, never waited for: it is
+        # moving to another account, being delivered to or being removed.
+        # Waiting deadlocks two accounts that take over each other's oldest
+        # device; a device left over goes at the next registration.
+        free = others.filter(pk__in=victims).select_for_update(skip_locked=True)
+        others.filter(pk__in=list(free.values_list("pk", flat=True))).delete()
+    return True

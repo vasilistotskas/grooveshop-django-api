@@ -1,9 +1,12 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
+from allauth.account.signals import password_changed
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
+from knox.models import get_token_model
 from py_vapid.utils import b64urlencode
 from rest_framework import status
 from rest_framework.test import APIClient
@@ -14,16 +17,22 @@ from notification.views.push import PushDeviceSerializer
 from tests.utils.push import ENDPOINT, Browser
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
+
+
+def signed_in(client, user):
+    """*client* as *user*'s app: signed in with an API token of theirs."""
+    token, _ = get_token_model().objects.create(user)
+    client.force_authenticate(user=user, token=token)
+    return client
 
 
 @pytest.fixture
 def customer():
     switch_store_settings(WEB_PUSH_ENABLED=True)
-    client = APIClient()
-    client.force_authenticate(user=UserAccountFactory())
-    return client
+    return signed_in(APIClient(), UserAccountFactory())
 
 
 def register(client, endpoint=ENDPOINT, **keys):
@@ -70,8 +79,7 @@ def test_a_shared_browser_belongs_only_to_the_last_subscriber(customer):
     assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     original = PushSubscription.objects.get()
     second = UserAccountFactory()
-    other = APIClient()
-    other.force_authenticate(user=second)
+    other = signed_in(APIClient(), second)
     assert (
         other.delete(reverse("push-delete", args=[original.pk])).status_code
         == status.HTTP_404_NOT_FOUND
@@ -110,7 +118,7 @@ def test_signout_and_feature_off(customer):
     )
     assert not PushSubscription.objects.exists()
     switch_store_settings(WEB_PUSH_ENABLED=True)
-    customer.force_authenticate(user=UserAccountFactory())
+    signed_in(customer, UserAccountFactory())
     assert register(customer).status_code == status.HTTP_204_NO_CONTENT
     assert PushSubscription.objects.get().pk != pk
 
@@ -255,6 +263,71 @@ def test_the_device_routes_share_one_budget(customer, monkeypatch, route):
         response = customer.post(reverse(route))
 
     assert response.status_code == status.HTTP_429_TOO_MANY_REQUESTS
+
+
+def _password_changed(user, client):
+    user.set_password("another-passphrase")
+    user.save()
+    password_changed.send(sender=UserAccount, request=None, user=user)
+
+
+def _deactivated(user, client):
+    user.is_active = False
+    user.save()
+
+
+def _signed_out(user, client):
+    get_token_model().objects.filter(user=user).delete()
+    client.session.delete()
+
+
+@pytest.fixture(params=["token", "session"])
+def app(request, settings):
+    """A customer and a client signed in as them, as each way of signing a
+    request in."""
+    # The engine of production; the suite's conftest sets Django's own.
+    settings.SESSION_ENGINE = "core.session_store"
+    switch_store_settings(WEB_PUSH_ENABLED=True)
+    user = UserAccountFactory()
+    client = APIClient()
+    if request.param == "token":
+        _, key = get_token_model().objects.create(user)
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {key}")
+    else:
+        client.force_login(user)
+    return user, client
+
+
+@pytest.mark.parametrize(
+    "ending", [_password_changed, _deactivated, _signed_out]
+)
+def test_a_registration_overtaken_by_the_end_of_its_login_is_refused(
+    app, ending
+):
+    """The request is authenticated already when the login ends."""
+    user, client = app
+
+    def meanwhile(agent):
+        ending(UserAccount.objects.get(pk=user.pk), client)
+        return "Firefox"
+
+    # Read by the view after it has authenticated, before it registers.
+    with patch(
+        "notification.views.push.browser_family", side_effect=meanwhile
+    ) as ran:
+        response = register(client)
+
+    ran.assert_called_once()
+    assert response.status_code == status.HTTP_401_UNAUTHORIZED
+    assert response.json()["code"] == "not_authenticated"
+    assert not PushSubscription.objects.exists()
+
+
+def test_either_login_registers(app):
+    user, client = app
+
+    assert register(client).status_code == status.HTTP_204_NO_CONTENT
+    assert PushSubscription.objects.get().account == user
 
 
 def test_the_schema_promises_every_field_of_a_device():

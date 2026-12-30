@@ -1,4 +1,7 @@
 import pytest
+from django.conf import settings as django_settings
+from django.urls import reverse
+from django_tenants.test.client import TenantClient
 from django_tenants.utils import (
     get_public_schema_name,
     schema_context,
@@ -9,7 +12,10 @@ from py_vapid import Vapid02
 from notification import tasks
 from notification.enum import NotificationTypeEnum
 from notification.services import create_user_notification
+from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.lifecycle import export_tenant_data
+from tenant.models import TenantDomain
+from tests.utils.admin_forms import browser_posts
 from tests.utils.push import Browser, push_service
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
@@ -73,8 +79,32 @@ def test_the_offboarding_dump_holds_no_way_to_write_to_a_device(
 
 
 @pytest.mark.django_db
-def test_a_platform_account_is_deactivated_where_no_store_keeps_devices():
+def test_a_platform_account_is_deactivated_where_no_store_keeps_devices(
+    mt_public_tenant,
+):
+    """Through the platform host: there the bound tenant is the real public
+    row, and no table of devices exists."""
     with schema_context(get_public_schema_name()):
-        user = UserAccountFactory()
-        user.is_active = False
-        user.save()
+        TenantDomain.objects.get_or_create(
+            domain="platform-push-mt.test",
+            defaults={"tenant": mt_public_tenant, "is_primary": True},
+        )
+        operator = UserAccountFactory(admin=True)
+        leaver = UserAccountFactory(is_staff=True)
+        client = TenantClient(mt_public_tenant)
+        client.force_login(operator, backend=PLATFORM_STAFF_BACKEND_PATH)
+    client.raise_request_exception = False
+    page = reverse(
+        "platform_admin:user_useraccount_change",
+        args=[leaver.pk],
+        urlconf=django_settings.PUBLIC_SCHEMA_URLCONF,
+    )
+    posts = browser_posts(client.get(page))
+    assert posts.pop("is_active") == ["on"]
+
+    response = client.post(page, posts)
+
+    assert response.status_code == 302
+    with schema_context(get_public_schema_name()):
+        leaver.refresh_from_db()
+        assert leaver.is_active is False

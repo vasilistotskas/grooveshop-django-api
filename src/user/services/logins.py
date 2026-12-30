@@ -4,7 +4,10 @@ A login is an allauth session (the storefront's ``X-Session-Token``) with the
 API token it was given (Knox, ``Authorization: Bearer``) and the sockets opened
 with that token. An AI agent the customer connected holds tokens of its own.
 A browser that took push notices is written to without any login, so ending
-the logins removes it too (``end_app_access``).
+the logins removes it too (``end_app_access``). What ends a login and what
+adds a device for one take the account's row lock (``lock_account``), so
+neither runs past the other; a holder of a session row takes the account
+first.
 
 A new email address ends every login but the one that changed it
 (``email_changed``): whoever held the account under the old address must sign in
@@ -25,10 +28,14 @@ from allauth.headless.constants import Client
 from allauth.idp.oidc.models import Token as AgentToken
 from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
+from django.contrib.auth import HASH_SESSION_KEY
+from django.db import transaction
 from django.http import HttpRequest
-from knox.models import get_token_model
+from django.utils.crypto import constant_time_compare
+from knox.models import AuthToken, get_token_model
 
-from core.api.tokens import session_login
+from core.api.tokens import is_auth_token_live, session_login
+from core.session_store import SessionStore
 from notification.models import PushSubscription
 from tenant import celery as tenant_celery
 from user import tasks
@@ -46,26 +53,58 @@ def end_agent_access(user: UserAccount) -> int:
     return AgentToken.objects.filter(user=user).delete()[0]
 
 
+def lock_account(user: UserAccount) -> UserAccount | None:
+    """Lock *user*'s row until the caller's transaction ends and return it as
+    it is now; None when it is gone."""
+    return (
+        UserAccount.objects.select_for_update(no_key=True)
+        .filter(pk=user.pk)
+        .first()
+    )
+
+
+def hold_login(user: UserAccount, login: AuthToken | SessionStore) -> bool:
+    """Lock *user*'s account (``lock_account``) and say whether *login*, the
+    API token or session a request came by, still signs it in. A request is
+    authenticated before it gets here, and a password change or a
+    deactivation can run in between."""
+    account = lock_account(user)
+    if account is None or not account.is_active:
+        return False
+    if isinstance(login, AuthToken):
+        return is_auth_token_live(login.user_id, login.digest)
+    # The row says the session was not ended, the hash that the password was
+    # not changed.
+    return login.hold_row() and constant_time_compare(
+        login.get(HASH_SESSION_KEY, ""), account.get_session_auth_hash()
+    )
+
+
 def forget_devices(user: UserAccount) -> int:
     """Remove every device that gets push notices for *user*, in the store
     whose schema is bound. Returns how many went."""
     return PushSubscription.objects.filter(account=user).delete()[0]
 
 
+@transaction.atomic
 def end_app_access(user: UserAccount) -> dict[str, int]:
     """End what reaches *user* without a session: every API token and every
     push device. Returns what was ended, by kind, for the log."""
+    lock_account(user)
     return {
         "api_tokens": get_token_model().objects.filter(user=user).delete()[0],
         "push_devices": forget_devices(user),
     }
 
 
+@transaction.atomic
 def end_other_logins(
     request: HttpRequest | None, user: UserAccount
 ) -> dict[str, int]:
     """End every session of *user* but *request*'s, every API token, push
     device and agent token. Returns what was ended, by kind, for the log."""
+    # Before the sessions' rows, the order of every holder of both.
+    lock_account(user)
     sessions = UserSession.objects.filter(user_id=user.pk)
     if request is not None:
         sessions = sessions.exclude(session_key=request.session.session_key)

@@ -8,6 +8,7 @@ import http_ece
 import requests
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+from knox.models import get_token_model
 from py_vapid import Vapid02
 from py_vapid.utils import b64urlencode
 from requests.adapters import HTTPAdapter
@@ -32,8 +33,10 @@ class Browser:
         }
 
     def register(self, user, language="en", endpoint=ENDPOINT):
-        subscribe(
+        login, _ = get_token_model().objects.create(user)
+        assert subscribe(
             user,
+            login,
             endpoint=endpoint,
             keys=self.keys,
             language=language,

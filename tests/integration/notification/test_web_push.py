@@ -132,6 +132,7 @@ def test_service_answer(delivery, status, settings, caplog):
 
     retried = status in (429, "unreadable_wait", 500, "timeout")
     with (
+        patch("django.utils.timezone.now", return_value=row.created_at),
         push_service(answer) as sent,
         patch.object(send_web_push, "retry", side_effect=Retry()) as again,
     ):
@@ -216,6 +217,37 @@ def test_the_wait_before_another_try(
         again = web_push.deliver(str(row.uuid), device.pk, attempt=attempt)
 
     assert again == (None if wait is None else (status, wait))
+
+
+@pytest.mark.parametrize(
+    ("age", "ttl"),
+    [
+        (0, "300"),
+        (100, "200"),
+        (299.5, "1"),
+        (300, None),
+        (5 * 24 * 60 * 60, None),
+    ],
+)
+@pytest.mark.parametrize("attempt", [0, 2], ids=["first_try", "a_retry"])
+def test_a_push_service_is_given_what_is_left_of_a_notices_life(
+    delivery, settings, attempt, age, ttl
+):
+    """A task can wait in the queue, or for a database, a broker or a
+    connection to come back, longer than the notice lives."""
+    _, device, row = delivery
+    settings.PUSH_TTL_SECONDS = 300
+    sent_at = row.created_at + timedelta(seconds=age)
+
+    with (
+        patch("django.utils.timezone.now", return_value=sent_at),
+        push_service(accepted) as sent,
+    ):
+        assert web_push.deliver(str(row.uuid), device.pk, attempt) is None
+
+    assert [request.headers["TTL"] for request, _ in sent] == (
+        [] if ttl is None else [ttl]
+    )
 
 
 def test_each_try_doubles_the_wait(delivery):

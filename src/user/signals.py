@@ -13,6 +13,7 @@ from allauth.account.signals import (
     user_signed_up,
 )
 from allauth.socialaccount.models import SocialLogin
+from django import db
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.signals import (
@@ -22,9 +23,9 @@ from django.contrib.auth.signals import (
 )
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django_tenants.utils import get_public_schema_name
 
 from tenant.celery import dispatch_on_commit
-from tenant.membership import bound_tenant
 from user import tasks
 from user.models.photo_removal import PhotoRemoval
 from user.models.subscription import SubscriptionTopic, UserSubscription
@@ -187,8 +188,12 @@ def end_other_logins_on_email_change(
 def forget_devices_of_a_deactivated_account(sender, instance, **kwargs):
     """A deactivated account signs in nowhere, so no device of theirs gets
     its notices, then or if it is activated again. Staff accounts live in
-    ``public``, which has no devices."""
-    if not instance.is_active and bound_tenant() is not None:
+    ``public``, which has no table of devices. The schema answers that: on
+    the platform host ``bound_tenant()`` is the real public row."""
+    if (
+        not instance.is_active
+        and db.connection.schema_name != get_public_schema_name()
+    ):
         logins.forget_devices(instance)
 
 

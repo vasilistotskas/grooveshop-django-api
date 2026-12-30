@@ -42,9 +42,17 @@ PostgreSQL B-tree entry limit. The full user agent is discarded.
 One endpoint belongs to one account in that store. Moving it gives it a
 new id so a queued job cannot follow the device to a new owner. An advisory
 lock on the endpoint makes accounts that register it at once take it over one
-at a time. Registration locks the account while applying `PUSH_DEVICES_PER_ACCOUNT` (10). One more
-device takes the place of the one delivered to longest ago; a device nothing
-was sent to yet counts from when it last subscribed.
+at a time.
+
+Registration locks the account and, under that lock, checks that it is active
+and that the request's API token or session still signs it in: a request whose
+login ended while it ran answers 401. Ending an account's logins takes the same
+lock, so a device is either removed with them or refused. The lock also serves
+`PUSH_DEVICES_PER_ACCOUNT` (10). One more device takes the place of the one
+delivered to longest ago; a device nothing was sent to yet counts from when it
+last subscribed. A device that another transaction holds at that moment is left
+until the next registration, so two accounts that take over each other's
+devices never wait on one another.
 
 A push needs no sign-in, so what ends an account's logins removes its devices
 too (`user.services.logins.end_app_access`): a password change or reset, an
@@ -103,16 +111,21 @@ user information or an explicit port. Redirects are never followed. The
 request is a POST to one of these hosts only, so it does not go through
 [`safe_fetch`](safe-fetch.md), which downloads from any public address. The connect and read
 timeouts are `PUSH_CONNECT_TIMEOUT_SECONDS` (3) and `PUSH_READ_TIMEOUT_SECONDS`
-(10). The request uses `PUSH_TTL_SECONDS` (86400) and `PUSH_URGENCY` (normal).
-Its VAPID token is good for 12 hours.
+(10). The request uses `PUSH_URGENCY` (normal). Its VAPID token is good for
+12 hours.
+
+A notice lives `PUSH_TTL_SECONDS` (86400, at least 1) from its creation. Every
+try, the first one included, drops a notice that is past it, and the `TTL`
+header of a request is what is left of that life.
 
 | Service result | Action |
 |---|---|
 | 2xx | Record acceptance as the last delivery. This says nothing about whether the customer read it. |
 | 404 or 410 | Delete the subscription. |
-| 429 or 5xx | Retry up to three times, never sooner than 10 seconds. Honour Retry-After in seconds or as an HTTP date. Without one, or with one that cannot be read, wait 60 seconds after a 429 and 10 after a 5xx, doubled with each try. Drop the notice when the wait ends past `PUSH_TTL_SECONDS` from its creation. |
+| 429 or 5xx | Retry up to three times, never sooner than 10 seconds. Honour Retry-After in seconds or as an HTTP date. Without one, or with one that cannot be read, wait 60 seconds after a 429 and 10 after a 5xx, doubled with each try. Drop the notice when the wait ends past its life. |
 | Connection failure or timeout | Retry after 10, 20 and 40 seconds, without carrying the URL in the exception. |
 | Database, cache or broker unreachable | Retry the same way. |
+| The task passes its soft time limit | The notice is lost: the task fails with `SoftTimeLimitExceeded`, which is not retried. |
 | Other responses, including redirects and 413 | Log the store, service list entry and status once at ERROR. Stop. |
 
 ## The customer's data

@@ -1,4 +1,4 @@
-"""The push services' list is refused at boot when it cannot be read."""
+"""A push setting the sender could not use is refused at boot."""
 
 import importlib
 
@@ -37,3 +37,10 @@ def test_exact_names_and_subdomain_names(monkeypatch):
 def test_anything_else_is_refused(monkeypatch, hosts):
     with pytest.raises(ImproperlyConfigured, match="PUSH_SERVICE_HOSTS"):
         reload_with(monkeypatch, hosts)
+
+
+@pytest.mark.parametrize("seconds", ["0", "-1"])
+def test_a_notice_must_live_for_a_while(monkeypatch, seconds):
+    monkeypatch.setenv("PUSH_TTL_SECONDS", seconds)
+    with pytest.raises(ImproperlyConfigured, match="PUSH_TTL_SECONDS"):
+        importlib.reload(settings_module)

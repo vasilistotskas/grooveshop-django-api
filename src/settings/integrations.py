@@ -519,8 +519,8 @@ PUSH_TTL_SECONDS = int(getenv("PUSH_TTL_SECONDS", "86400"))
 PUSH_URGENCY = getenv("PUSH_URGENCY", "normal")
 if not all(0 < timeout < float("inf") for timeout in PUSH_TIMEOUT):
     raise ImproperlyConfigured("Push timeouts must be finite and positive")
-if PUSH_TTL_SECONDS < 0:
-    raise ImproperlyConfigured("PUSH_TTL_SECONDS cannot be negative")
+if PUSH_TTL_SECONDS < 1:
+    raise ImproperlyConfigured("PUSH_TTL_SECONDS must be positive")
 if PUSH_URGENCY not in {"very-low", "low", "normal", "high"}:
     raise ImproperlyConfigured("Invalid PUSH_URGENCY")
 # The timeouts above bound each wait for bytes, not the whole answer: the

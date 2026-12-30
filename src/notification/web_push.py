@@ -12,6 +12,7 @@ device that has changed hands.
 
 import json
 import logging
+import math
 import time
 from http import HTTPStatus
 
@@ -96,7 +97,7 @@ class _NoRedirectSession(requests.Session):
         return None
 
 
-def _post(device, payload, store, host, origin):
+def _post(device, payload, store, host, origin, *, ttl: int):
     """The answer's status and headers. Its body is never read: the service
     is whatever address the browser named."""
     encrypted = WebPusher(
@@ -115,7 +116,7 @@ def _post(device, payload, store, host, origin):
     )
     headers.update(
         {
-            "TTL": str(settings.PUSH_TTL_SECONDS),
+            "TTL": str(ttl),
             "Urgency": settings.PUSH_URGENCY,
             "Content-Encoding": "aes128gcm",
             "Content-Type": "application/octet-stream",
@@ -154,6 +155,13 @@ def _asked_delay(value: str) -> float | None:
         ).parse_retry_after(value)
     except InvalidHeader, ValueError, OverflowError:
         return None
+
+
+def _seconds_left(recipient) -> float:
+    """A notice lives ``PUSH_TTL_SECONDS`` from its creation, however late
+    a try to send it runs."""
+    age = (timezone.now() - recipient.created_at).total_seconds()
+    return settings.PUSH_TTL_SECONDS - age
 
 
 def deliver(
@@ -201,7 +209,20 @@ def deliver(
     )
     if not payload:
         return None
-    response = _post(device, payload, store, host, f"https://{domain.domain}")
+    left = _seconds_left(recipient)
+    if left <= 0:
+        logger.info(
+            "Push dropped store=%s: its lifetime ended", store.schema_name
+        )
+        return None
+    response = _post(
+        device,
+        payload,
+        store,
+        host,
+        f"https://{domain.domain}",
+        ttl=math.ceil(left),
+    )
     if response is None:
         return None
     status = response.status_code
@@ -221,9 +242,7 @@ def deliver(
             wait = first * 2**attempt
         else:
             wait = max(asked, RETRY_DELAY_SECONDS)
-        # A notice lives as long as the service would keep it for a browser.
-        age = (timezone.now() - recipient.created_at).total_seconds()
-        if age + wait < settings.PUSH_TTL_SECONDS:
+        if wait < _seconds_left(recipient):
             return status, wait
         logger.info(
             "Push dropped store=%s status=%s: its lifetime ends first",

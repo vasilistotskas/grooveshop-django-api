@@ -44,6 +44,7 @@ from page_config.models import (
     LegalDocumentVersion,
 )
 from product.factories.product import ProductFactory
+from tests.utils.push import ENDPOINT, Browser
 from tests.utils.staff import store_tenant
 from user.factories.account import UserAccountFactory
 
@@ -70,6 +71,11 @@ def _product():
 
 def _user():
     return UserAccountFactory()
+
+
+def _push_subscription():
+    user = _user()
+    return Browser().register(user, endpoint=f"{ENDPOINT}/{user.pk}")
 
 
 def _build_stock_log():
@@ -159,6 +165,7 @@ def _quiz_question():
 
 BUILDERS: dict[str, Callable[[], object]] = {
     "blog.BlogQuizQuestion": _quiz_question,
+    "notification.PushSubscription": _push_subscription,
     "order.OrderWithdrawal": _withdrawal,
     "giftcard.GiftCardWithdrawal": _gift_card_withdrawal,
     "newsletter.NewsletterCampaign": _campaign,

@@ -1,14 +1,21 @@
+import logging
+
 from allauth.mfa.adapter import DefaultMFAAdapter
+from django import db
 from django.conf import settings
 
-from core.db.encrypted_fields import decrypt_value
+from core import authenticator_secrets
+from core.authenticator_secrets import AuthenticatorUnreadable
+from core.db.encrypted_fields import (
+    DecryptionError,
+    decrypt_value,
+    encrypt_value,
+)
 from core.demo_account import is_demo_account
 from tenant.credentials import tenant_site_name, tenant_totp_issuer
 from tenant.membership import bound_tenant
 
-#: How every Fernet token begins (its version byte and the high bytes of its
-#: time, in base64); neither a base32 secret nor a hexadecimal seed can.
-FERNET_TOKEN_PREFIX = "gAAAAA"
+logger = logging.getLogger(__name__)
 
 
 def _webauthn_rp_id() -> str:
@@ -80,10 +87,32 @@ class MFAAdapter(DefaultMFAAdapter):
     def get_totp_issuer(self) -> str:
         return tenant_totp_issuer()
 
-    def decrypt(self, encrypted_text: str) -> str:
+    def encrypt(self, text: str) -> str:
         """The secret of an authenticator app, or the seed of the recovery
-        codes, from its row: encrypted with the project's keys, or as allauth
-        stores it (``docs/secret-encryption.md``, "Authenticator secrets")."""
-        if encrypted_text.startswith(FERNET_TOKEN_PREFIX):
+        codes, as its row stores it (``docs/secret-encryption.md``,
+        "Authenticator secrets")."""
+        return encrypt_value(text)
+
+    def decrypt(self, encrypted_text: str) -> str:
+        """Counterpart of ``encrypt``. A secret that is not encrypted is read
+        as it is: the pods of the release before write that form until this
+        one's rollout ends.
+
+        Every check of a code and every list of recovery codes comes through
+        here, staff's and customers', so this is the one place that names a
+        row no key opens. ``AuthenticatorUnreadable`` then refuses whatever
+        asked (``core.middleware.strict_cache``, ``admin.staff_mfa``)."""
+        if not authenticator_secrets.is_encrypted(encrypted_text):
+            return encrypted_text
+        try:
             return decrypt_value(encrypted_text)
-        return encrypted_text
+        except DecryptionError as exc:
+            row = authenticator_secrets.rows_holding(encrypted_text).first()
+            logger.error(
+                "Authenticator %s of schema %s cannot be decrypted with any "
+                "key in FIELD_ENCRYPTION_KEYS: its owner cannot use it to "
+                "sign in",
+                row.pk if row else None,
+                db.connection.schema_name,
+            )
+            raise AuthenticatorUnreadable(str(exc)) from None

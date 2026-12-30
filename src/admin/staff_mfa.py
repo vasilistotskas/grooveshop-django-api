@@ -67,6 +67,7 @@ from django_tenants import utils as tenant_utils
 from django_tenants.utils import get_public_schema_name, schema_context
 
 from admin import address, staff_access
+from core.authenticator_secrets import AuthenticatorUnreadable
 from tenant import celery as tenant_celery
 from tenant import staff_login_limits, tasks
 from tenant.enum import StaffMfaChange
@@ -280,7 +281,9 @@ def verify_code(user, code: str, types: Collection[str]) -> bool:
 
     A TOTP code is checked against allauth's replay record, a strict cache
     key: with Redis unreachable that raises ``StaffLoginUnavailable``, the
-    sign-in's own refusal, rather than an uncoded 500."""
+    sign-in's own refusal, rather than an uncoded 500. So does a row no key
+    opens. The attempt stays counted: given back, it would leave the
+    account's other authenticator open to guessing without a limit."""
     code = _typed(code)
     if not code:
         return False
@@ -291,7 +294,11 @@ def verify_code(user, code: str, types: Collection[str]) -> bool:
     ):
         hold_account(user)
         for authenticator in _rows(user).filter(type__in=types):
-            if authenticator.wrap().validate_code(code):
+            try:
+                valid = authenticator.wrap().validate_code(code)
+            except AuthenticatorUnreadable:
+                raise staff_login_limits.StaffLoginUnavailable from None
+            if valid:
                 authenticator.record_usage()
                 return True
     return False

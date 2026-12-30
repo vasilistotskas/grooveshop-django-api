@@ -60,7 +60,7 @@ if not SECRET_KEY:
         )
     SECRET_KEY = "insecure-dev-key-do-not-use-in-production"
 
-# Fernet keys that encrypt merchant secrets at rest
+# Fernet keys that encrypt merchant and authenticator secrets at rest
 # (``core.db.encrypted_fields``), comma separated. The FIRST key encrypts
 # and every key decrypts, so a rotation is: put the new key first, deploy,
 # run ``rotate_tenant_secrets``, drop the old key. Never derived from

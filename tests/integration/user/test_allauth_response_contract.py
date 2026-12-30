@@ -421,12 +421,7 @@ def test_the_logged_in_sessions(document, token):
 
 
 def test_a_login_that_awaits_the_second_factor(document, user):
-    secret = totp_auth.generate_totp_secret()
-    Authenticator.objects.create(
-        user=user,
-        type=Authenticator.Type.TOTP,
-        data={"secret": secret},
-    )
+    _with_totp(user)
 
     response = _call(
         Client(),
@@ -473,11 +468,7 @@ def test_the_configuration_documents_every_key_it_serves(document):
 
 def test_regenerating_recovery_codes(document, user, token):
     # Codes are regenerated for a user who has another authenticator.
-    Authenticator.objects.create(
-        user=user,
-        type=Authenticator.Type.TOTP,
-        data={"secret": totp_auth.generate_totp_secret()},
-    )
+    _with_totp(user)
     RecoveryCodes.activate(user)
     # Regenerating is a sensitive action: it asks for the password again.
     reauthenticated = _call(
@@ -714,11 +705,7 @@ def passwordless_token(user) -> str:
 
 
 def _with_totp(user) -> None:
-    Authenticator.objects.create(
-        user=user,
-        type=Authenticator.Type.TOTP,
-        data={"secret": totp_auth.generate_totp_secret()},
-    )
+    totp_auth.TOTP.activate(user, totp_auth.generate_totp_secret())
 
 
 def _flow_ids(body: dict) -> list[str]:

@@ -70,9 +70,10 @@ class StaffLoginLocked(Exception):
 
 
 class StaffLoginUnavailable(Exception):
-    """The counters cannot be read or written (the cache is down). The
-    sign-in is refused: an attacker who can overload Redis must not be
-    able to lift the limits."""
+    """The sign-in cannot be judged, so it is refused: the counters cannot be
+    read or written (the cache is down; an attacker who can overload Redis
+    must not be able to lift the limits), or no key opens the account's
+    authenticator (``admin.staff_mfa.verify_code``)."""
 
 
 @contextmanager

@@ -47,6 +47,7 @@ class BuilderDocumentAdmin(ReadOnlyAdmin):
         "published_revision",
         "draft_catalogue_hash",
         "updated_by_staff",
+        "updated_by_agent",
         "created_at",
         "updated_at",
     )

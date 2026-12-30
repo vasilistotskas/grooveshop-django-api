@@ -4,6 +4,31 @@ info:
   version: 1.0.0
   description: GrooveShop API
 paths:
+  /api/v1/agent/internal/brand-guide:
+    get:
+      operationId: getAgentInternalBrandGuide
+      description: 'The store''s brand guide for the shoppers'' chat assistant. Requires
+        the gateway''s shared secret in `X-Internal-Token`; any other caller gets
+        404. Returns `{"enabled": false}` while `CHAT_BRAND_GUIDE_ENABLED` is off
+        or no guide is saved.'
+      summary: Read the store's brand guide for shoppers' chat (agent gateway only)
+      tags:
+      - Agent
+      security:
+      - internalToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatBrandGuide'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/agent/internal/order/{uuid}:
     get:
       operationId: getAgentInternalOrder
@@ -11121,9 +11146,12 @@ paths:
       operationId: api_v1_builder_presence_create
       description: 'A heartbeat: the documents this editor has open (the full list;
         ones left out are let go of). Answers who ELSE has each of them open, `{documents:
-        {key: [{id, name, since}]}}`, the caller excluded. A person lapses `BUILDER_PRESENCE_TTL_SECONDS`
-        after their last heartbeat. It is a hint: the draft''s `If-Match` revision
-        still decides a save.'
+        {key: [{id, name, since, agent}]}}`, the caller''s own entry excluded (`agent`
+        is the AI app''s name for an app, `null` for a person; the caller''s own AI
+        apps are listed). A person lapses `BUILDER_PRESENCE_TTL_SECONDS` after their
+        last heartbeat; an AI app need not send a heartbeat, and lapses `BUILDER_AGENT_PRESENCE_TTL_SECONDS`
+        after its last draft write or heartbeat. It is a hint: the draft''s `If-Match`
+        revision still decides a save.'
       tags:
       - Builder
       requestBody:
@@ -42521,12 +42549,12 @@ components:
           type: string
         tone:
           type: string
-        avoid:
-          type: string
         examples:
           type: array
           items:
             type: string
+        avoid:
+          type: string
       required:
       - about
       - avoid
@@ -42573,6 +42601,24 @@ components:
       - maxNeverTranslate
       - maxNeverTranslateLength
       - maxToneLength
+    BrandGuidePublicLanguageEntry:
+      type: object
+      description: |-
+        One language of a saved guide as exposed to shoppers' chat (no
+        ``avoid``).
+      properties:
+        about:
+          type: string
+        tone:
+          type: string
+        examples:
+          type: array
+          items:
+            type: string
+      required:
+      - about
+      - examples
+      - tone
     BrandGuideWriteRequest:
       type: object
       properties:
@@ -42743,7 +42789,13 @@ components:
         updatedAt:
           type: string
           format: date-time
+        agent:
+          type: string
+          nullable: true
+          description: The AI app that saved the current draft for `updatedBy`, by
+            the name it had then; null when a person saved it.
       required:
+      - agent
       - code
       - currentRevision
       - detail
@@ -44237,6 +44289,28 @@ components:
       - maxDepth
       - maxDocumentBytes
       - maxSectionsPerDocument
+    ChatBrandGuide:
+      type: object
+      description: |-
+        ``GET /api/v1/agent/internal/brand-guide``: the brand guide for the
+        shoppers' chat, or ``{"enabled": false}`` while off or unsaved.
+      properties:
+        enabled:
+          type: boolean
+        revision:
+          type: integer
+        formOfAddress:
+          $ref: '#/components/schemas/FormOfAddressEnum'
+        neverTranslate:
+          type: array
+          items:
+            type: string
+        languages:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/BrandGuidePublicLanguageEntry'
+      required:
+      - enabled
     CheckoutLegalDocumentEnum:
       enum:
       - terms
@@ -45359,6 +45433,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that last saved this draft for `updatedBy`, by the
+            name it had then; null when a person saved it.
         publishedVersion:
           type: integer
           nullable: true
@@ -45375,6 +45455,7 @@ components:
           description: Η έκδοση του καταλόγου του καταστήματος με την οποία ελέγχθηκε
             τελευταία φορά το πρόχειρο.
       required:
+      - agent
       - draft
       - draftCatalogueHash
       - draftRevision
@@ -45410,6 +45491,12 @@ components:
           - $ref: '#/components/schemas/Staff'
           nullable: true
           readOnly: true
+        agent:
+          type: string
+          nullable: true
+          readOnly: true
+          description: The AI app that last saved this draft for `updatedBy`, by the
+            name it had then; null when a person saved it.
         publishedVersion:
           type: integer
           nullable: true
@@ -45418,6 +45505,7 @@ components:
           type: boolean
           readOnly: true
       required:
+      - agent
       - draftRevision
       - hasUnpublishedChanges
       - key
@@ -52716,8 +52804,8 @@ components:
     Presence:
       type: object
       description: |-
-        ``{documents: {key: [{id, name, since}]}}``: who else has each of the
-        documents named in the heartbeat open.
+        ``{documents: {key: [{id, name, since, agent}]}}``: who else has each
+        of the documents named in the heartbeat open.
       properties:
         documents:
           type: object
@@ -52737,7 +52825,13 @@ components:
         since:
           type: string
           format: date-time
+        agent:
+          type: string
+          nullable: true
+          description: The AI app editing this document for the staff member named,
+            by the name it had then; null for a person in the editor.
       required:
+      - agent
       - id
       - name
       - since

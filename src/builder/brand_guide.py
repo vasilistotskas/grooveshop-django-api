@@ -377,12 +377,14 @@ def _conflict(guide: BrandGuide | None) -> RevisionConflict:
             current_revision=NEW_DOCUMENT_REVISION,
             updated_by=None,
             updated_at=timezone.now().isoformat(),
+            agent=None,
         )
     return RevisionConflict(
         _("Someone else changed the brand guide since you opened it."),
         current_revision=guide.revision,
         updated_by=staff_summary(guide.updated_by_staff),
         updated_at=guide.updated_at.isoformat(),
+        agent=None,
     )
 
 
@@ -516,4 +518,37 @@ def serialize_history_snapshot(
         "limits": dict(LIMITS),
         "updated_at": entry.history_date,
         "updated_by": staff_summary(resolved),
+    }
+
+
+def serialize_chat_guide(guide: BrandGuide | None) -> dict[str, Any]:
+    """The shoppers' chat payload for the agent gateway.
+
+    Returns ``{"enabled": False}`` with nothing of the guide when ``guide``
+    is ``None`` (the store setting is off or no guide is saved). Otherwise
+    returns ``revision``, ``form_of_address``, ``never_translate`` and, in
+    ``Tenant.served_locales`` order for each served language present in the
+    guide, ``about``, ``tone`` and ``examples`` — never ``avoid``, never
+    unserved languages, never staff metadata.
+    """
+    if guide is None:
+        return {"enabled": False}
+    tenant = bound_tenant()
+    assert tenant is not None
+    languages: dict[str, dict[str, Any]] = {}
+    for lang in tenant.served_locales:
+        entry = guide.languages.get(lang)
+        if entry is None:
+            continue
+        languages[lang] = {
+            "about": entry["about"],
+            "tone": entry["tone"],
+            "examples": list(entry["examples"]),
+        }
+    return {
+        "enabled": True,
+        "revision": guide.revision,
+        "form_of_address": guide.form_of_address,
+        "never_translate": list(guide.never_translate),
+        "languages": languages,
     }

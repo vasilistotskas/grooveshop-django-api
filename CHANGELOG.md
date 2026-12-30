@@ -3,6 +3,44 @@
 
 
 
+## v3.392.0 (2026-12-30)
+
+### Features
+
+* feat(notification): order and stock notices on a customer's own device (#1536)
+
+Notices on a customer's own device (web push), the Django half. Off until a store turns it on; the storefront's half follows once this is live.
+
+- **What is sent:** what a customer asked for about their own orders and alerts, the notification types marked for it. Never news or offers (#1263).
+- **A store has its own key pair**, made by the platform and stored encrypted; the public key and the switch are in the store's configuration.
+- **A device is a row of its customer:** address, keys, browser family, language. Signed-in customers subscribe, list and remove their devices; an account keeps a limited number, and the one that has been silent longest goes first.
+- **Sending** goes only to the push services of the browsers, by name, over HTTPS, without following a redirect; nothing is held open meanwhile. A device the service no longer knows is removed.
+- **A device goes with its account**, its sign-out, erasure and retention; the export names it without its address or keys, a store's offboarding dump and the staging refresh hold none. The privacy policy's own list of recipients names the browsers' push services while a store has this on.
+
+Only added fields and routes.
+
+Part of #1090
+
+What's new: none
+
+
+<!-- This is an auto-generated comment: release notes by coderabbit.ai -->
+
+<!-- coderabbit-ai-generated:v1 -->
+
+## Summary by CodeRabbit
+
+* **New Features**
+  * Added browser push notifications for signed-in customers, including order updates and back-in-stock alerts. Stores can enable the feature when customer accounts are active.
+  * Customers can subscribe, view and remove devices, and unsubscribe. Device counts are limited, and notifications respect the selected language.
+  * Added an admin view for push subscriptions and disclosures about push-service providers.
+* **Privacy & Data**
+  * Account exports include limited subscription metadata; device addresses and keys are excluded. Account deletion removes subscriptions, and stale subscriptions are cleaned up automatically.
+* **Documentation**
+  * Added setup, configuration, privacy, and lifecycle guidance for web push.
+
+<!-- end of auto-generated comment: release notes by coderabbit.ai --> ([`7aaa837`](https://github.com/vasilistotskas/grooveshop-django-api/commit/7aaa8373a9819b03bbf657046b25aeaee71079c5))
+
 ## v3.391.4 (2026-12-30)
 
 ### Bug fixes

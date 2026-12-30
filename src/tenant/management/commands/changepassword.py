@@ -16,7 +16,7 @@ import getpass
 
 from django.contrib.auth.forms import SetPasswordForm
 from django.core.management.base import BaseCommand, CommandError
-from django_tenants.utils import get_public_schema_name, schema_context
+from django_tenants import utils as tenant_utils
 
 from admin import staff_access
 from user.models import UserAccount
@@ -34,7 +34,7 @@ class Command(BaseCommand):
         parser.add_argument("email")
 
     def handle(self, *args, email: str, **options):
-        with schema_context(get_public_schema_name()):
+        with tenant_utils.schema_context(tenant_utils.get_public_schema_name()):
             user = UserAccount.objects.filter(email__same_mailbox=email).first()
         if user is None:
             raise CommandError(f"No platform user with the email {email}.")

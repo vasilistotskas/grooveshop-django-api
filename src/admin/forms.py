@@ -84,23 +84,22 @@ class SecondFactorForm(forms.Form):
 
     @property
     def recovery_codes(self) -> tuple[str, ...]:
-        if self.step is Step.RECOVERY and self.pending:
-            return self.pending.recovery_codes
-        return ()
+        user = self._user_in_progress() if self.step is Step.RECOVERY else None
+        return staff_mfa.unused_recovery_codes(user) if user else ()
 
     def _connect_app(self, user) -> None:
         """Connect the app whose code was typed, and show its recovery
         codes."""
         assert self.pending is not None
-        codes = staff_mfa.complete_enrolment(
+        staff_mfa.complete_enrolment(
             self.request, user, self.cleaned_data["otp_code"], self.pending
         )
-        self._show_recovery_codes(user, codes)
+        self._show_recovery_codes(user)
 
-    def _show_recovery_codes(self, user, codes: tuple[str, ...]) -> None:
+    def _show_recovery_codes(self, user) -> None:
         assert self.pending is not None
         self.pending = staff_mfa.show_recovery_codes(
-            self.request, self.pending, user, codes
+            self.request, self.pending, user
         )
         self.step = Step.RECOVERY
 
@@ -163,6 +162,9 @@ class PlatformAdminAuthenticationForm(SecondFactorForm, AuthenticationForm):
     instead of logging anyone in.
     """
 
+    #: The steps this sign-in goes through after the password. One in
+    #: progress at another is not taken up here.
+    STEPS = frozenset({Step.CODE, Step.ENROL, Step.RECOVERY})
     #: Posted by the page next to a step's own fields so a post that
     #: arrives after the sign-in expired can be told from a first one.
     STEP_FIELD = "step"
@@ -176,7 +178,10 @@ class PlatformAdminAuthenticationForm(SecondFactorForm, AuthenticationForm):
         self.pending = staff_mfa.get_pending(
             request, staff_mfa.PENDING_SESSION_KEY
         )
-        if self.pending and self._user_in_progress() is None:
+        if self.pending and (
+            self.pending.step not in self.STEPS
+            or self._user_in_progress() is None
+        ):
             self._abandon()
         self.step = self.pending.step if self.pending else Step.PASSWORD
         self.submitted_step = Step.PASSWORD

@@ -1,11 +1,45 @@
 /*
  * The steps of core/templates/admin/staff_mfa/, on the admin sign-in page and
- * on "Two-step verification" of the account menu: copy the authenticator secret, copy all recovery codes, or save them as a text
- * file. The buttons carry the id of the element to read in their `value`;
- * the words shown after a click come from #staff-login-i18n so they stay
- * in the page's language.
+ * on "Two-step verification" of the account menu. A form marked
+ * `data-submit-once` is sent once. The buttons copy the authenticator secret,
+ * copy all recovery codes, or save them as a text file: each carries the id
+ * of the element to read in its `value`, and the words shown after a click
+ * come from #staff-login-i18n so they stay in the page's language.
  */
 (() => {
+  // A step can give the session a new key, and a second click still carries
+  // the old one. The buttons are switched off after the browser has read the
+  // form: a disabled one is not sent, and "Cancel" is known by its name.
+  document.addEventListener("submit", (event) => {
+    const form = event.target.closest("form[data-submit-once]");
+    if (!form) {
+      return;
+    }
+    if (form.dataset.submitted) {
+      event.preventDefault();
+      return;
+    }
+    form.dataset.submitted = "true";
+    window.setTimeout(() => {
+      for (const button of form.querySelectorAll("button[type=submit]")) {
+        button.disabled = true;
+      }
+    });
+  });
+
+  // The page as the browser kept it, reached with "Back", can be sent again.
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) {
+      return;
+    }
+    for (const form of document.querySelectorAll("form[data-submitted]")) {
+      delete form.dataset.submitted;
+      for (const button of form.querySelectorAll("button[type=submit]")) {
+        button.disabled = false;
+      }
+    }
+  });
+
   const i18n = document.getElementById("staff-login-i18n");
   const status = document.getElementById("staff-login-status");
   if (!i18n) {

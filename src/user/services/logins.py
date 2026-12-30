@@ -36,6 +36,13 @@ from user.models.account import UserAccount
 _RENEWED_TOKEN = "_grooveshop_renewed_token"
 
 
+def end_agent_access(user: UserAccount) -> int:
+    """End every AI app *user* connected: its access and refresh tokens, and a
+    code not yet traded for them. Returns how many went. Of the issuer whose
+    schema is bound: a store's for its customer, ``public`` for the staff."""
+    return AgentToken.objects.filter(user=user).delete()[0]
+
+
 def end_other_logins(
     request: HttpRequest | None, user: UserAccount
 ) -> dict[str, int]:
@@ -49,7 +56,7 @@ def end_other_logins(
     return {
         "sessions": len(sessions),
         "api_tokens": get_token_model().objects.filter(user=user).delete()[0],
-        "agent_tokens": AgentToken.objects.filter(user=user).delete()[0],
+        "agent_tokens": end_agent_access(user),
     }
 
 

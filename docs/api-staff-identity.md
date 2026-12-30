@@ -338,8 +338,8 @@ made by this form alone, so it stands for both factors.
   an authenticator gets `403 mfa_enrolment_required`: enrolment needs the QR
   step, which stays in the admin login, so sign in there once first. Other
   answers: `401 mfa_code_required` (none sent), `401 mfa_wrong_code`,
-  `429 mfa_locked`. A token already issued keeps working. WebAuthn/passkeys
-  are not offered for the admin login.
+  `429 mfa_locked`. A token already issued keeps working until the account's
+  app or password changes. WebAuthn/passkeys are not offered for the admin login.
 
 ### A person changes their own (`src/admin/staff_mfa_page.py`)
 
@@ -355,7 +355,12 @@ helpers, the time limit, the failure count and the templates
   (`verify_second_factor`), then shows the enrolment step. The old app and its
   recovery codes are deleted in the transaction that stores the new ones,
   after the new app's first code was right. Leaving before that changes
-  nothing, except that a recovery code used as the proof is spent.
+  nothing, except that a recovery code used as the proof is spent; the page
+  says so before it asks. Tries at the new app's first code have a count of
+  their own, here and at the sign-in: ten in a minute
+  (`staff_mfa.MAX_SETUP_TRIES`, `SETUP_WINDOW_SECONDS`). The page shows that
+  app's secret, so there is nothing to guess, and the wait always ends before
+  the proof does.
 - **New recovery codes** ask for a code of the app (`verify_app_code`), never
   a recovery code: a recovery code is what a person has when the app is gone,
   and one that bought ten more would never run out. Whoever has no app left
@@ -370,10 +375,14 @@ helpers, the time limit, the failure count and the templates
   transaction. A second submit of the same page therefore finds the change
   made and shows the same codes; a second browser's is refused and has to
   prove itself again. Every answer to a change is a redirect, and a GET never
-  changes the account.
-- **The codes shown are the ones that work.** They stay on the page until the
-  person confirms them, for the time limit at most, and are no longer shown
-  once other codes replaced them.
+  changes the account. The proof is the one step a second submit cannot repeat,
+  because the first gives the session a new key and the server does not record
+  which key replaced which; `admin/js/staff_login.js` sends each form once.
+- **The codes shown are the ones that work.** The session holds that they may
+  be shown, never the codes: the page reads them from their row through allauth
+  (`staff_mfa.unused_recovery_codes`), at the sign-in too. They are shown until
+  the person confirms them, for the time limit at most, and no longer once
+  other codes replaced them.
 - **Whose rows.** All of it reads and writes `public`. The page opens for a
   session of `PlatformStaffBackend` only, so a shopper with the same id, and
   their authenticator, are out of its reach
@@ -381,9 +390,10 @@ helpers, the time limit, the failure count and the templates
 
 ### What ends with an app
 
-When an app is connected, replaced or removed, the account's **other sessions
-and all its staff tokens end** (`staff_mfa._end_sign_ins`); the session in use
-stays. New recovery codes end nothing: the app behind the sessions is the same.
+When an app is connected, replaced or removed, the account's **other sessions,
+all its staff tokens and the AI apps the person connected end**
+(`staff_mfa._end_sign_ins`); the session in use stays. New recovery codes end
+nothing: the app behind the sessions is the same.
 
 Why: a session stands for both factors, so one opened with an app that no
 longer counts stands for nothing. The owner of a stolen phone, which often has
@@ -392,8 +402,9 @@ the old one out; leaving its session open for up to two weeks would make the
 change look done when it is not. And whoever sits at a forgotten open session
 can read and change the store, but cannot connect an app or make codes, which
 ask for a code; the change is how the owner gets rid of them. The cost is one
-more sign-in on the person's other devices and, for an open page editor, one
-more "Edit storefront".
+more sign-in on the person's other devices, connecting their AI apps again and,
+for an open page editor, one more "Edit storefront". The page, the email and
+the admin guide say so.
 
 How: `UserAccount.security_stamp` is a part of the hash Django checks every
 session against on every request (`UserAccount._get_session_auth_hash`). A new
@@ -401,13 +412,28 @@ stamp ends the sessions of every host at once, though each store keeps its
 sessions in its own schema. It is empty for customers and for staff whose app
 has not changed since the column exists, and an empty stamp gives Django's own
 hash. `staff_mfa` is its only writer (`UserAccount.save` leaves it out, as an
-older copy of the row would revive ended sessions). A token is minted under
-the account's row lock (`staff_mfa.hold_account`), so one asked for with the
-old app cannot appear after the change.
+older copy of the row would revive ended sessions).
 
-An AI app the person connected keeps its access, as after a password change:
-it was allowed through a sign-in of its own with both factors, and is ended
-from the AI app or by the store's `staff_ai_access` switch.
+What a staff member's sign-in hands out ends with it, after a change of the app
+as after a change or a reset of the password:
+
+| Handed out | Ended by |
+|---|---|
+| A session, on any host; a sign-in or a change half-way | the session hash, on the next request |
+| A staff token (`PlatformStaffToken`, both scopes) | deleted with the change; one being minted waits for the account's row (`staff_mfa.hold_account`) and is refused after it |
+| A page builder ticket (`tickets.StaffSignIn`) | it carries the session hash, compared under the same lock when it is spent (`builder.staff_session.open_session`) |
+| An AI app's access and refresh tokens, and a code not yet traded for them | allauth stores the session hash with each and compares it on every use (`Token.check_user_auth_hash`); a change of the app also deletes the rows (`user.services.logins.end_agent_access`) |
+| A change an AI app proposed and nobody approved yet | the app is no longer connected (`agent.actions.proposals`, `app_not_connected`) |
+
+What stays is not a sign-in: a share-preview link (until it expires or is
+revoked), a scheduled publish, and a password reset link after a change of the
+app (it sets a password and signs nobody in; it ends with the password, the
+next sign-in or its hour).
+
+**While a release rolls out,** pods of the release before do not know the
+stamp: they accept a session it ended and refuse one made after a change. A
+rollback to such a release makes ended sessions valid again until they expire.
+So the first release with the stamp goes out at a quiet hour.
 
 ### The person is told
 

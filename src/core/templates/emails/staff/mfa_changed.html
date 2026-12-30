@@ -21,7 +21,9 @@
 
 <p>{% blocktrans %}The platform team removed the authenticator app of your staff account on {{ when }}, and the account was signed out everywhere. Your next sign-in sets up a new app.{% endblocktrans %}</p>
 {% endif %}
-
+{% if change == "replaced" or change == "removed" %}
+<p>{% trans "AI apps you had connected to a store were disconnected too. Connect again the ones you use." %}</p>
+{% endif %}
 <p>{% if change == "removed" %}{% trans "If you asked for this, there is nothing else to do." %}{% else %}{% trans "If this was you, there is nothing else to do." %}{% endif %}</p>
 
 <p>{% if change == "removed" %}{% trans "If you did not ask for this, choose a new password at once, then write to the platform team." %}{% else %}{% trans "If this was not you, someone else may be able to sign in to your account. Choose a new password at once, then write to the platform team to check the account and its authenticator app." %}{% endif %}</p>

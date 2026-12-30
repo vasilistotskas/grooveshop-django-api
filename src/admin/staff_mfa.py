@@ -29,7 +29,8 @@ posting it again. Two things run on it:
 A proof stands for the password and the authenticator rows it was given
 against (``Pending.stands_for``), so whatever changes either ends every
 other proof under way. An app that is connected, replaced or removed also
-ends the account's other sessions and its staff tokens (``_end_sign_ins``).
+ends the account's other sessions, its staff tokens and the AI apps connected
+with it (``_end_sign_ins``).
 
 The staff token endpoint (``tenant.staff_api``) asks the same factor,
 through ``verify_second_factor``, with the same failure count;
@@ -70,6 +71,7 @@ from tenant import celery as tenant_celery
 from tenant import staff_login_limits, tasks
 from tenant.enum import StaffMfaChange
 from tenant.models import PlatformStaffToken, Tenant, UserTenantMembership
+from user.services import logins
 
 logger = logging.getLogger(__name__)
 
@@ -90,6 +92,14 @@ CHANGE_SESSION_KEY = "staff_mfa.pending_change"
 #: the code is the only thing left to guess.
 MAX_FAILURES = 5
 LOCKOUT_SECONDS = 15 * 60
+
+#: Tries at the first code of an app being connected. The page shows that app's
+#: secret, so nothing is guessed here and the count only bounds the load: it is
+#: apart from ``MAX_FAILURES``, and its window is short, so that mistyping never
+#: outlasts the proof (``STAFF_MFA_PENDING_SIGN_IN_SECONDS``) that led here,
+#: which may have cost a recovery code.
+MAX_SETUP_TRIES = 10
+SETUP_WINDOW_SECONDS = 60
 
 #: With this many unused recovery codes or fewer, the page says so.
 FEW_RECOVERY_CODES = 3
@@ -125,7 +135,6 @@ class Pending:
     auth_hash: str
     #: The ids of the authenticator rows the account had then.
     authenticators: tuple[int, ...]
-    recovery_codes: tuple[str, ...] = field(default=(), repr=False)
 
     def stands_for(self, user) -> bool:
         """Whether what was proven is still *user*'s: a password changed or
@@ -165,14 +174,16 @@ def is_enrolled(user) -> bool:
 def hold_account(user) -> bool:
     """Lock the account's row until the caller's transaction ends, and say
     whether *user*, read before the lock, still signs in the same way: False
-    once a password or an authenticator app changed in between."""
+    once a password or an authenticator app changed in between, or the
+    account is gone."""
     with _public():
         held = (
             get_user_model()
             .objects.select_for_update(no_key=True)
-            .get(pk=user.pk)
+            .filter(pk=user.pk)
+            .first()
         )
-    return constant_time_compare(
+    return held is not None and constant_time_compare(
         user.get_session_auth_hash(), held.get_session_auth_hash()
     )
 
@@ -217,6 +228,17 @@ def register_attempt(user) -> None:
     with staff_login_limits.refuse_when_cache_is_down():
         attempt = staff_login_limits.count(_failures_key(user), LOCKOUT_SECONDS)
     if attempt > MAX_FAILURES:
+        raise SecondFactorLocked
+
+
+def _register_setup_try(user) -> None:
+    """``register_attempt`` for the first code of an app being connected."""
+    with staff_login_limits.refuse_when_cache_is_down():
+        tries = staff_login_limits.count(
+            f"global:strict:staff_mfa.setup_tries:{user.pk}",
+            SETUP_WINDOW_SECONDS,
+        )
+    if tries > MAX_SETUP_TRIES:
         raise SecondFactorLocked
 
 
@@ -326,12 +348,9 @@ def begin_enrolment(request, user) -> Enrolment:
     )
 
 
-def complete_enrolment(
-    request, user, code: str, pending: Pending
-) -> tuple[str, ...]:
+def complete_enrolment(request, user, code: str, pending: Pending) -> None:
     """Connect the app of the enrolment in progress when *code* is its code,
-    and return the new recovery codes (shown once), or raise
-    ``SecondFactorRefused``.
+    with new recovery codes, or raise ``SecondFactorRefused``.
 
     The app and the recovery codes the account had stop here, in the same
     transaction and not before, and with them every sign-in they opened
@@ -339,7 +358,7 @@ def complete_enrolment(
     the others find their proof spent (``ProofSpent``). A sign-in proves the
     password alone, but reaches this step only for an account with no app,
     and its proof ends when the account gets one."""
-    register_attempt(user)
+    _register_setup_try(user)
     state = request.session.get(ENROLMENT_SESSION_KEY)
     if not state or state.get("user_id") != user.pk:
         raise ProofSpent
@@ -360,7 +379,7 @@ def complete_enrolment(
         # record in the cache; ``StaffLoginUnavailable`` when it cannot be
         # written, and the activation is rolled back).
         TOTP.activate(user, secret).validate_code(code)
-        codes = _new_recovery_codes(user)
+        _renew_recovery_codes(user)
         stamp = _end_sign_ins(user)
         # Here, so that a cache that fails takes the activation back too:
         # after it, the codes of a set-up authenticator were never shown.
@@ -372,33 +391,43 @@ def complete_enrolment(
         StaffMfaChange.REPLACED if replaced else StaffMfaChange.CONNECTED,
         address.of_request(request),
     )
-    return codes
 
 
-def make_recovery_codes(request, user, pending: Pending) -> tuple[str, ...]:
-    """Ten new recovery codes in place of the ones *user* had, which end, or
-    ``ProofSpent``."""
+def make_recovery_codes(request, user) -> None:
+    """Ten new recovery codes in place of the ones *user* had, which end. The
+    caller holds the account and has read, since, a proof that stands."""
     with _public(), transaction.atomic():
-        if not (hold_account(user) and pending.stands_for(user)):
-            raise ProofSpent
-        codes = _new_recovery_codes(user)
+        _renew_recovery_codes(user)
     _record(user, StaffMfaChange.NEW_CODES, address.of_request(request))
-    return codes
 
 
-def _new_recovery_codes(user) -> tuple[str, ...]:
+def _renew_recovery_codes(user) -> None:
     # allauth's ``activate`` hands back the row there is, used codes included.
     _rows(user).filter(type=Authenticator.Type.RECOVERY_CODES).delete()
-    return tuple(RecoveryCodes.activate(user).generate_codes())
+    RecoveryCodes.activate(user)
+
+
+def unused_recovery_codes(user) -> tuple[str, ...]:
+    """The recovery codes of *user* that still work, read from their row
+    through allauth, which is the one place they are kept."""
+    with _public():
+        row = _rows(user).filter(type=Authenticator.Type.RECOVERY_CODES).first()
+    return tuple(row.wrap().get_unused_codes()) if row else ()
 
 
 def _end_sign_ins(user) -> str:
     """End what the account's former second factor opened: every session, on
-    every host (the stamp is a part of what a session is checked against), and
-    every staff token. Returns the new stamp, for the session in use."""
+    every host, every staff token and every AI app the person connected.
+    Returns the new stamp, for the session in use.
+
+    The stamp alone ends the sessions and the AI apps: it is a part of the
+    hash both are checked against on every use (allauth's
+    ``Token.check_user_auth_hash``). The AI apps' tokens go too, for one that
+    carries no hash and so that none is left to look connected."""
     stamp = get_random_string(32)
     get_user_model().objects.filter(pk=user.pk).update(security_stamp=stamp)
     PlatformStaffToken.objects.filter(user_id=user.pk).delete()
+    logins.end_agent_access(user)
     return stamp
 
 
@@ -442,22 +471,21 @@ def reset(user) -> int:
 
 def _own_store(user) -> Tenant | None:
     """The store whose admin the person signs in to, for an email no request
-    asked for: the first they joined that is open. ``None`` for a superuser,
-    whose admin is the platform's, and for someone in no store."""
+    asked for: the first they joined that is open (every role opens its
+    store's admin). ``None`` for a superuser, whose admin is the platform's,
+    and for someone in no store."""
     if user.is_superuser:
         return None
     with _public():
-        memberships = UserTenantMembership.objects.filter(
-            user=user, is_active=True, tenant__in=Tenant.objects.active()
-        ).select_related("tenant")
-        return next(
-            (
-                membership.tenant
-                for membership in memberships.order_by("pk")
-                if membership.is_tenant_staff
-            ),
-            None,
+        membership = (
+            UserTenantMembership.objects.filter(
+                user=user, is_active=True, tenant__in=Tenant.objects.active()
+            )
+            .select_related("tenant")
+            .order_by("pk")
+            .first()
         )
+    return membership.tenant if membership else None
 
 
 def begin_pending(request, user) -> Pending:
@@ -497,11 +525,10 @@ def _begin(request, session_key: str, user, step: Step) -> Pending:
     )
 
 
-def show_recovery_codes(
-    request, pending: Pending, user, codes: tuple[str, ...]
-) -> Pending:
-    """Move to the ``recovery`` step with the *codes* just made, on what the
-    account has now, and restart the time limit."""
+def show_recovery_codes(request, pending: Pending, user) -> Pending:
+    """Move to the ``recovery`` step after a change, on what the account has
+    now, and restart the time limit. The session holds that the codes may be
+    shown, never the codes."""
     return _store_pending(
         request,
         replace(
@@ -509,7 +536,6 @@ def show_recovery_codes(
             step=Step.RECOVERY,
             auth_hash=user.get_session_auth_hash(),
             authenticators=_authenticator_ids(user),
-            recovery_codes=codes,
         ),
     )
 
@@ -521,7 +547,6 @@ def _store_pending(request, pending: Pending) -> Pending:
         "auth_hash": pending.auth_hash,
         "authenticators": list(pending.authenticators),
         "issued_at": time.time(),
-        "recovery_codes": list(pending.recovery_codes),
     }
     return pending
 
@@ -547,7 +572,6 @@ def get_pending(request, session_key: str) -> Pending | None:
         step=Step(state["step"]),
         auth_hash=state["auth_hash"],
         authenticators=tuple(state["authenticators"]),
-        recovery_codes=tuple(state["recovery_codes"]),
     )
 
 

@@ -2154,6 +2154,9 @@ msgstr "AI app changes"
 msgid "AI app id"
 msgstr "AI app id"
 
+msgid "AI apps you had connected to a store were disconnected too. Connect again the ones you use."
+msgstr "AI apps you had connected to a store were disconnected too. Connect again the ones you use."
+
 msgid "AI assistants"
 msgstr "AI assistants"
 
@@ -8804,8 +8807,8 @@ msgstr "For 7 days you can undo the import from this page: what nobody changed s
 msgid "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 msgstr "For a link that opens a guest's cart: the checkout reminder's, or the one the shopping assistant hands out. Send the link's cart in the body and the shopper's own, when they have one, in X-Cart-Id as always. A shopper who has products keeps their own cart: the link's products are added to it, as at sign-in, and the link's cart is gone. A product both carts hold adds up, while it is in stock to at most the stock and the units of the shopper's unpaid orders from that cart; one only the link's cart holds moves as it is while the shopper's cart has room for another product, and is left out otherwise (``mergeWarning`` of the cart says so). The link's coupon comes along when the shopper's cart has none that can be used, and only if this one can. A guest with none goes on with the link's cart. A link whose cart is gone (ordered, or already added) adds nothing and answers the shopper's own cart while it holds products, else 404 (``cart_not_found``)."
 
-msgid "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here."
-msgstr "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here."
+msgid "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here, your AI apps included."
+msgstr "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here, your AI apps included."
 
 #, python-format
 msgid "For a refund that is no line of the order. Up to %(refundable)s can still be refunded."
@@ -10364,6 +10367,9 @@ msgstr "If you didn't request this subscription, you can safely ignore this emai
 
 msgid "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
 msgstr "If you do not recognize this change then please take proper security precautions immediately. The change to your account originates from:"
+
+msgid "If you enter a recovery code here, it is used up, even if you stop before the new app is connected."
+msgstr "If you enter a recovery code here, it is used up, even if you stop before the new app is connected."
 
 msgid "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."
 msgstr "If you have an account and have already bought from the store: without your prior consent, as Article 11(3) of Greek Law 3471/2006 allows for similar products of the store, on the condition that you can object, easily and free of charge, both when your address is collected and in every message."

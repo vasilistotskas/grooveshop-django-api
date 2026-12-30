@@ -48,7 +48,7 @@
 
     {% block login_before %}{% endblock %}
 
-    <form action="{{ app_path }}" method="post" id="login-form">
+    <form action="{{ app_path }}" method="post" id="login-form" data-submit-once>
         {% csrf_token %}
         <input type="hidden" name="step" value="{{ form.step }}">
         {# AdminSite.login sets next to the requested page or this site's #}

@@ -38,10 +38,14 @@
                 {% translate "Connect another app" as connect_title %}
                 {% component "unfold/components/card.html" with title=connect_title size="md" %}
                     <p class="mb-5 text-base-600 text-sm dark:text-base-300">
-                        {% translate "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here." %}
+                        {% translate "For a new phone, or another authenticator app. The app you have now and its recovery codes work until the new one is connected; then they stop, and you are signed out everywhere but here, your AI apps included." %}
                     </p>
 
-                    <form method="post">
+                    <p class="mb-5 text-base-600 text-sm dark:text-base-300">
+                        {% translate "If you enter a recovery code here, it is used up, even if you stop before the new app is connected." %}
+                    </p>
+
+                    <form method="post" data-submit-once>
                         {% csrf_token %}
                         <input type="hidden" name="step_posted" value="code">
                         <input type="hidden" name="action" value="connect">
@@ -56,7 +60,7 @@
                         {% translate "Replaces the codes you have, used and unused. It asks for a code from the app; if you no longer have the app, connect another one instead, which gives you new recovery codes too." %}
                     </p>
 
-                    <form method="post">
+                    <form method="post" data-submit-once>
                         {% csrf_token %}
                         <input type="hidden" name="step_posted" value="code">
                         <input type="hidden" name="action" value="codes">
@@ -74,7 +78,7 @@
                     {% if form.step == "new_codes" %}{% translate "New recovery codes" %}{% else %}{% include "admin/staff_mfa/step_title.html" %}{% endif %}
                 </h2>
 
-                <form method="post">
+                <form method="post" data-submit-once>
                     {% csrf_token %}
                     <input type="hidden" name="step_posted" value="{{ form.step }}">
 

@@ -24,6 +24,12 @@ session already at the ``recovery`` step and shows the same codes. Another
 browser's proof is spent by then (``Pending.stands_for``), and after a new app
 its session has ended.
 
+The proof itself cannot be answered like that: a second submit that arrives
+after the first one's commit carries the old key, and the only way to know it
+would be to remember which key replaced it, which is what the new key keeps
+from a copy of the cookie. So the page sends each form once
+(``admin/js/staff_login.js``).
+
 Every answer to a change is a redirect, so a reload repeats nothing, and a GET
 never changes the account.
 """
@@ -155,13 +161,8 @@ class StaffMfaChangeForm(SecondFactorForm):
                     self.user.get_session_auth_hash()
                 )
             case Step.NEW_CODES:
-                assert self.pending is not None
-                self._show_recovery_codes(
-                    self.user,
-                    staff_mfa.make_recovery_codes(
-                        self.request, self.user, self.pending
-                    ),
-                )
+                staff_mfa.make_recovery_codes(self.request, self.user)
+                self._show_recovery_codes(self.user)
             case Step.RECOVERY:
                 staff_mfa.clear_pending(
                     self.request, staff_mfa.CHANGE_SESSION_KEY

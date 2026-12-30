@@ -25,6 +25,7 @@ from settings.application import ROOT_URLCONF
 from settings.database import PUBLIC_SCHEMA_URLCONF
 from tenant.models import Tenant, TenantDomain
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.celery import retry_signature
 from tests.utils.dispatch import apply_in
 from tests.utils.emails import fails_for
 from tests.utils.mail import multipart_email
@@ -286,7 +287,7 @@ class TestEachOperatorIsToldOnItsOwn:
             self._task(tenant)
         assert self._sent_to() == [[SECOND_OPERATOR]]
 
-        retry = self._task(tenant, retried.value.sig.args)
+        retry = self._task(tenant, retry_signature(retried.value).args)
 
         assert retry.get() == "sent, sent"
         assert self._sent_to() == [[SECOND_OPERATOR], [PLATFORM_OPERATOR]]

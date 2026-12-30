@@ -25,6 +25,7 @@ from emails.send import Status, send_email
 from emails.types import Audience, Owner, RenderEnv
 from tenant.enum import TenantMembershipRole
 from tests.integration.emails.conftest import STORE_INBOX
+from tests.utils.celery import retry_signature
 from tests.utils.dispatch import apply_in
 from tests.utils.emails import fails_for, resend_answered
 from tests.utils.staff import store_staff
@@ -454,7 +455,9 @@ class TestEachOwnerIsToldOnItsOwn:
         assert [m.to for m in notices()] == [[SECOND_OWNER]]
         assert set(_marks()) == {SECOND_OWNER}
 
-        retry = self._task(tenant, "notice", retried.value.sig.args)
+        retry = self._task(
+            tenant, "notice", retry_signature(retried.value).args
+        )
 
         assert retry.get() == "sent, told_recently"
         assert [m.to for m in notices()] == [[SECOND_OWNER], [OWNER_ACCOUNT]]

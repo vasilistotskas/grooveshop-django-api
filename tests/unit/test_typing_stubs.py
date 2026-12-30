@@ -254,7 +254,10 @@ COPIES = {
     "celery-stubs/exceptions.pyi": (
         "celery-stubs",
         [],
-        ["Retry: sig: Any = ..."],
+        [
+            "from celery.canvas import Signature",
+            "Retry: sig: Signature | None = ...",
+        ],
     ),
     "celery-stubs/app/__init__.pyi": (
         "celery-stubs",
@@ -321,10 +324,6 @@ COPIES = {
                 "from typing import Any, Optional, Tuple, Dict, Mapping, TypeVar,"
                 " Callable, Generic, ParamSpec, Sequence"
             ),
-            "Task: autoretry_for: Tuple[type[BaseException], ...] = ...",
-            "Task: retry_backoff: bool | int = ...",
-            "Task: retry_backoff_max: int = ...",
-            "Task: retry_jitter: bool = ...",
             "Task: run: Callable[P, R]",
             (
                 "Task: def apply_async(self, args: Optional[Sequence[Any]]=...,"

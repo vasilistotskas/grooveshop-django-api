@@ -5168,9 +5168,10 @@ msgstr "Come back and see what's new"
 msgid "Comma-separated Acs_Delivery_Products codes (COD, REC, SAT, RDO …)."
 msgstr "Comma-separated Acs_Delivery_Products codes (COD, REC, SAT, RDO …)."
 
-#, python-brace-format
+#, fuzzy, python-brace-format
+#| msgid "Comma-separated IDs of the products to preview points for, from 1 to 31."
 msgid "Comma-separated IDs of the products to preview points for, from 1 to {max}."
-msgstr "Comma-separated IDs of the products to preview points for, from 1 to {max}."
+msgstr "Comma-separated IDs of the products to preview points for, from 1 to 31."
 
 msgid "Comma-separated attribute value IDs. Values of the same attribute are alternatives (any of them); values of different attributes must all match. With the attribute_values facet, an attribute's own values are counted without its own selection."
 msgstr "Comma-separated attribute value IDs. Values of the same attribute are alternatives (any of them); values of different attributes must all match. With the attribute_values facet, an attribute's own values are counted without its own selection."
@@ -10072,13 +10073,11 @@ msgstr "How long the store waits for AADE to answer, from 1 to 120."
 msgid "How many accounts have liked this post or comment"
 msgstr "How many accounts have liked this post or comment"
 
-#, python-brace-format
-msgid "How many days a customer can miss in each streak without starting again, from 0 to {max}. Missed days do not count towards the reward."
-msgstr "How many days a customer can miss in each streak without starting again, from 0 to {max}. Missed days do not count towards the reward."
+msgid "How many days a customer can miss in each streak without starting again, from 0 to 7. Missed days do not count towards the reward."
+msgstr "How many days a customer can miss in each streak without starting again, from 0 to 7. Missed days do not count towards the reward."
 
-#, python-brace-format
-msgid "How many days a customer must read to earn the points, from 1 to {max}. Each day counts once. Changes apply on the next reading day."
-msgstr "How many days a customer must read to earn the points, from 1 to {max}. Each day counts once. Changes apply on the next reading day."
+msgid "How many days a customer must read to earn the points, from 1 to 31. Each day counts once. Changes apply on the next reading day."
+msgstr "How many days a customer must read to earn the points, from 1 to 31. Each day counts once. Changes apply on the next reading day."
 
 msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
 msgstr "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
@@ -12471,9 +12470,10 @@ msgstr "Most orders per customer."
 msgid "Most orders that may use it."
 msgstr "Most orders that may use it."
 
-#, python-brace-format
+#, fuzzy, python-brace-format
+#| msgid "Most posts to return, from 1 to 31 (the default)."
 msgid "Most posts to return, from 1 to {max} (the default)."
-msgstr "Most posts to return, from 1 to {max} (the default)."
+msgstr "Most posts to return, from 1 to 31 (the default)."
 
 msgid "Most results of one search"
 msgstr "Most results of one search"

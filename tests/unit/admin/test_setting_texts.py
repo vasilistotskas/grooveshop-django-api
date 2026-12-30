@@ -64,14 +64,6 @@ def english(text) -> str:
         return str(text)
 
 
-def _msgid(text) -> str:
-    """The catalogue's own msgid for a lazy or ``format_lazy`` text."""
-    args = getattr(text, "_args", ())
-    if args and not isinstance(args[0], str):
-        return english(args[0])
-    return english(text)
-
-
 @pytest.mark.parametrize("name", DECLARED)
 def test_every_declared_setting_has_its_texts_in_both_languages(name, greek):
     entry = DECLARED[name]
@@ -81,12 +73,7 @@ def test_every_declared_setting_has_its_texts_in_both_languages(name, greek):
         text = english(entry[key])
         assert text, f"{name} has no {key}"
         assert text != name
-        translated = greek[_msgid(entry[key])]
-        if kw := getattr(entry[key], "_kw", None):
-            translated = translated.format(
-                **{k: english(v) for k, v in kw.items()}
-            )
-        assert GREEK.search(translated) or text in ENGLISH_IN_GREEK, (
+        assert GREEK.search(greek[text]) or text in ENGLISH_IN_GREEK, (
             f"{name}: {key} is not in Greek"
         )
 

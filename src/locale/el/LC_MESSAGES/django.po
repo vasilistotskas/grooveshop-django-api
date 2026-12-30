@@ -5176,9 +5176,10 @@ msgstr "Επιστρέψτε και δείτε τι νέο υπάρχει"
 msgid "Comma-separated Acs_Delivery_Products codes (COD, REC, SAT, RDO …)."
 msgstr "Κωδικοί Acs_Delivery_Products διαχωρισμένοι με κόμμα (COD, REC, SAT, RDO …)."
 
-#, python-brace-format
+#, fuzzy, python-brace-format
+#| msgid "Comma-separated IDs of the products to preview points for, from 1 to 31."
 msgid "Comma-separated IDs of the products to preview points for, from 1 to {max}."
-msgstr "ID των προϊόντων για προεπισκόπηση πόντων, χωρισμένα με κόμμα, από 1 έως {max}."
+msgstr "ID των προϊόντων για προεπισκόπηση πόντων, χωρισμένα με κόμμα, από 1 έως 31."
 
 msgid "Comma-separated attribute value IDs. Values of the same attribute are alternatives (any of them); values of different attributes must all match. With the attribute_values facet, an attribute's own values are counted without its own selection."
 msgstr "ID τιμών χαρακτηριστικών διαχωρισμένα με κόμμα. Οι τιμές του ίδιου χαρακτηριστικού είναι εναλλακτικές (αρκεί μία από αυτές)· οι τιμές διαφορετικών χαρακτηριστικών πρέπει να ταιριάζουν όλες. Με το facet attribute_values, οι τιμές ενός χαρακτηριστικού μετριούνται χωρίς τη δική τους επιλογή."
@@ -10082,13 +10083,11 @@ msgstr "Πόση ώρα περιμένει το κατάστημα απάντη�
 msgid "How many accounts have liked this post or comment"
 msgstr "Πόσοι λογαριασμοί έχουν επισημάνει αυτό το άρθρο ή σχόλιο"
 
-#, python-brace-format
-msgid "How many days a customer can miss in each streak without starting again, from 0 to {max}. Missed days do not count towards the reward."
-msgstr "Πόσες ημέρες μπορεί να χάσει ο πελάτης σε κάθε σειρά χωρίς να ξεκινήσει από την αρχή, από 0 έως {max}. Οι ημέρες που έχασε δεν μετρούν για την ανταμοιβή."
+msgid "How many days a customer can miss in each streak without starting again, from 0 to 7. Missed days do not count towards the reward."
+msgstr "Πόσες ημέρες μπορεί να χάσει ο πελάτης σε κάθε σειρά χωρίς να ξεκινήσει από την αρχή, από 0 έως 7. Οι ημέρες που έχασε δεν μετρούν για την ανταμοιβή."
 
-#, python-brace-format
-msgid "How many days a customer must read to earn the points, from 1 to {max}. Each day counts once. Changes apply on the next reading day."
-msgstr "Πόσες ημέρες πρέπει να διαβάσει ο πελάτης για να κερδίσει τους πόντους, από 1 έως {max}. Κάθε ημέρα μετρά μία φορά. Οι αλλαγές ισχύουν από την επόμενη ημέρα ανάγνωσης."
+msgid "How many days a customer must read to earn the points, from 1 to 31. Each day counts once. Changes apply on the next reading day."
+msgstr "Πόσες ημέρες πρέπει να διαβάσει ο πελάτης για να κερδίσει τους πόντους, από 1 έως 31. Κάθε ημέρα μετρά μία φορά. Οι αλλαγές ισχύουν από την επόμενη ημέρα ανάγνωσης."
 
 msgid "How many days after delivery a customer can return a product, up to 365; keep it the same as the text of your returns page, since Google is told this number. More than 14 also lengthens the legal withdrawal period, only for orders placed from then on; 0 states no period, and the 14 days of the law still hold."
 msgstr "Πόσες ημέρες μετά την παράδοση μπορεί ο πελάτης να επιστρέψει ένα προϊόν, έως 365· να συμφωνεί με το κείμενο της σελίδας επιστροφών, γιατί αυτόν τον αριθμό μαθαίνει η Google. Πάνω από 14 μεγαλώνει και η νόμιμη προθεσμία υπαναχώρησης, μόνο για τις παραγγελίες που γίνονται από εκεί και πέρα· με 0 δεν δηλώνεται διάστημα, και ισχύουν πάντα οι 14 ημέρες του νόμου."
@@ -12482,9 +12481,10 @@ msgstr "Μέγιστες παραγγελίες ανά πελάτη."
 msgid "Most orders that may use it."
 msgstr "Μέγιστες παραγγελίες που μπορούν να τη χρησιμοποιήσουν."
 
-#, python-brace-format
+#, fuzzy, python-brace-format
+#| msgid "Most posts to return, from 1 to 31 (the default)."
 msgid "Most posts to return, from 1 to {max} (the default)."
-msgstr "Μέγιστος αριθμός άρθρων προς επιστροφή, από 1 έως {max} (η προεπιλογή)."
+msgstr "Μέγιστος αριθμός άρθρων προς επιστροφή, από 1 έως 31 (η προεπιλογή)."
 
 msgid "Most results of one search"
 msgstr "Μέγιστα αποτελέσματα μίας αναζήτησης"

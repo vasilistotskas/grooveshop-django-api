@@ -227,6 +227,8 @@ class TestD8AadeNeverHadTheCredit:
             MyDataStatus.CANCELED,
             ERROR_GOODS_KEPT,
         )
+        invoice = _now(order).invoice
+        assert invoice is not None
         with translation.override(store_language()):
             assert gettext(
                 "Credit document %(credit)s was never registered in "
@@ -234,7 +236,7 @@ class TestD8AadeNeverHadTheCredit:
                 "stands."
             ) % {
                 "credit": credit.get().credit_number,
-                "receipt": _now(order).invoice.invoice_number,
+                "receipt": invoice.invoice_number,
             } in _notes(order)
         # Not by a send that was queued before it, nor by the staff's button.
         assert send_credit_to_mydata(credit.get().pk) is False
@@ -557,6 +559,7 @@ class TestTheCreditIsNotCanceledAfterIt:
     def test_the_task_refuses(self, aade):
         order = _closed()
         first = order.invoice
+        assert first is not None
         customer_kept_the_goods(order)
 
         assert cancel_mydata_credit(_credit(order).pk) is False
@@ -832,6 +835,8 @@ class TestAStoreThatIssuesByHand:
         assert pressed() == there
         assert not sales_without_receipt().exists()
         new = _now(order).invoice
+        assert new is not None
+        assert canceled is not None
         assert (new.movement, new.mydata_mark != canceled.mydata_mark) == (
             {},
             True,

@@ -204,6 +204,7 @@ class TestOrderCreationConvertsReservations:
 
             # Verify the log has correct quantity delta
             log = decrement_logs.first()
+            assert log is not None
             assert log.quantity_delta == -quantities[i], (
                 f"Log should record quantity -{quantities[i]} for product {i} for {description}"
             )
@@ -288,7 +289,9 @@ class TestOrderCreationConvertsReservations:
             operation_type=StockLog.OPERATION_DECREMENT,
         )
         assert decrement_logs.count() == 1
-        assert decrement_logs.first().quantity_delta == -10
+        first_log = decrement_logs.first()
+        assert first_log is not None
+        assert first_log.quantity_delta == -10
 
         # Both reservations are terminal (one converted, one released).
 
@@ -521,6 +524,7 @@ class TestOrderCreationConvertsReservations:
 
         # Get the decrement log (should be only one)
         decrement_log = decrement_logs.first()
+        assert decrement_log is not None
         assert decrement_log.quantity_delta == -25, (
             f"Log should record quantity -25, got {decrement_log.quantity_delta}"
         )

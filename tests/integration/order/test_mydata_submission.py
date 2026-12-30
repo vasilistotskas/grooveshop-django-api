@@ -343,6 +343,7 @@ class SendInvoiceToMydataTestCase(TestCase):
         invoice.save(update_fields=["mydata_mark", "mydata_uid"])
 
         row = submit_document(invoice)
+        assert row is not None
 
         self.assertTrue(row.is_success)
         self.assertEqual(row.invoice_mark, 800000165789545)

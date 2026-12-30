@@ -20,6 +20,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.admin.sites import AdminSite
+from django.db.models import Sum
 from django.test import RequestFactory
 from django.utils import timezone
 from djmoney.money import Money
@@ -28,7 +29,8 @@ from djstripe.models import Event
 from order.admin.order import OrderAdmin
 from order.enum.payment_transaction import PaymentTransactionKind
 from order.enum.status import OrderStatus, PaymentStatus
-from order.factories import OrderFactory
+from order.factories import OrderFactory, PaymentTransactionFactory
+from order.models.credit_allocation import CreditAllocation
 from order.models.history import OrderHistory
 from order.models.order import Order
 from order.payments.ledger_entries import LedgerEntries
@@ -37,6 +39,7 @@ from order.payments.payment_ledger import PaymentLedger
 from order.payments.payment_review import PaymentReviewService
 from order.payments.viva_settlement import handle_payment_created
 from order.refunds.booking import RefundBooking
+from order.refunds.service import RefundService
 from order.webhooks.stripe.checkout import handle_stripe_checkout_completed
 from order.webhooks.stripe.disputes import handle_stripe_dispute_closed
 from order.webhooks.stripe.payments import handle_stripe_payment_succeeded
@@ -44,9 +47,10 @@ from order.webhooks.stripe.refunds import (
     handle_stripe_refund_failed,
     handle_stripe_refund_made,
 )
+from pay_way.factories import PayWayFactory
 from product.factories.product import ProductFactory
 from tests.utils.settlement import locked_cart
-from tests.utils.stripe_refunds import refund_event
+from tests.utils.stripe_refunds import FakeStripeRefunds, refund_event
 from tests.utils.viva import verified_payment
 from user.factories import UserAccountFactory
 
@@ -572,6 +576,50 @@ class TestNormalOrdersAreNeverFlagged:
 
         assert order.overcharged_at is None
         assert _alerts(send_email) == []
+
+
+@pytest.mark.parametrize(
+    ("captured", "refunds"),
+    [
+        (("40.01",), ("10.00", "30.01")),
+        (("40.01",), ("40.01",)),
+        (("40.00", "40.00"), ("39.99", "40.01")),
+        (("40.00", "40.00"), ("39.99", "0.01", "40.00")),
+    ],
+    ids=["a-cent-over", "in-one", "duplicate-less-a-cent", "in-three"],
+)
+def test_a_cent_above_the_order_goes_back_and_owes_no_credit(captured, refunds):
+    """One cent is nothing to alert, but the receipt does not hold it: asked
+    of the receipt, the last refund was refused."""
+    order = _order(pay_way=PayWayFactory.create_online_payment())
+    for number, amount in enumerate(captured):
+        PaymentTransactionFactory(
+            order=order,
+            amount=Money(Decimal(amount), "EUR"),
+            provider_reference=f"pi_{number}",
+        )
+    Order.objects.filter(pk=order.pk).update(
+        status=OrderStatus.DELIVERED,
+        payment_status=PaymentStatus.COMPLETED,
+        payment_method="stripe",
+        payment_id="pi_0",
+    )
+    order.refresh_from_db()
+
+    with FakeStripeRefunds():
+        for amount in refunds:
+            RefundService.refund_order(
+                order, amount=Money(Decimal(amount), "EUR")
+            )
+            order.refresh_from_db()
+
+    assert PaymentLedger.refunded(order) == sum(map(Decimal, captured))
+    assert (
+        CreditAllocation.objects.filter(order=order).aggregate(
+            total=Sum("goods_claimed")
+        )["total"]
+        == OWED
+    )
 
 
 def test_the_flag_has_a_moment():

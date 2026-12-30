@@ -4,15 +4,19 @@
 from __future__ import annotations
 
 from decimal import Decimal
+from runpy import run_path
 
 import pytest
-from django.core.exceptions import ValidationError
+from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 from extra_settings.models import Setting
 
 from core.store_settings import store_setting
 from loyalty.setting_validators import (
     validate_redemption_ratio_setting,
     validate_referral_setting,
+    validate_streak_days,
+    validate_streak_grace,
     validate_xp_per_level_setting,
 )
 
@@ -108,3 +112,22 @@ def test_redemption_ratio_validator_accepts_positive_numbers(value):
 )
 def test_redemption_ratio_validator_refuses_non_positive_or_invalid(value):
     assert validate_redemption_ratio_setting(value) is False
+
+
+def test_retention_must_outlast_the_longest_run(monkeypatch):
+    longest = (
+        settings.LOYALTY_STREAK_MAX_DAYS
+        + settings.LOYALTY_STREAK_MAX_GRACE_DAYS
+    )
+    monkeypatch.setenv("LOYALTY_STREAK_RETENTION_DAYS", str(longest))
+    with pytest.raises(
+        ImproperlyConfigured, match="LOYALTY_STREAK_RETENTION_DAYS"
+    ):
+        run_path(str(settings.SRC_DIR / "settings" / "domain.py"))
+
+
+def test_longest_allowed_run():
+    assert validate_streak_days(settings.LOYALTY_STREAK_MAX_DAYS)
+    assert not validate_streak_days(settings.LOYALTY_STREAK_MAX_DAYS + 1)
+    assert validate_streak_grace(settings.LOYALTY_STREAK_MAX_GRACE_DAYS)
+    assert not validate_streak_grace(settings.LOYALTY_STREAK_MAX_GRACE_DAYS + 1)

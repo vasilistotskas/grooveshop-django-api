@@ -70,6 +70,7 @@ dependencies = [
   "standardwebhooks==1.4.2",
   "google-auth>=2.63.7",
   "idna==3.22",
+  "pywebpush>=2.5.0",
 ]
 
 [project.urls]

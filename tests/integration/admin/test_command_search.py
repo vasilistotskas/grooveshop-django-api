@@ -16,6 +16,7 @@ from django.test import RequestFactory
 from django.urls import reverse
 from django.utils import translation
 
+from admin.admin import MyAdminSite
 from admin.search import (
     RECORDS_PER_MODEL,
     Screen,
@@ -200,8 +201,10 @@ class TestStoreSearch:
             unbind_store_tenant(previous)
 
     def _results(self, term: str) -> list[Any]:
+        assert isinstance(admin.site, MyAdminSite)
         request = RequestFactory().get("/admin/search/", {"s": term})
         request.user = stamp_platform_identity(UserAccountFactory(admin=True))
+        assert isinstance(admin.site, MyAdminSite)
         response = admin.site.search(request)
         return list(response.context_data["results"])
 
@@ -248,6 +251,7 @@ class TestStoreSearch:
         # No active carrier: the store's ACS pages go, but a platform
         # superuser's System section still lists ACS tracking events.
         bound()
+        assert isinstance(admin.site, MyAdminSite)
         request = RequestFactory().get("/admin/search/", {"s": "acs"})
         request.user = stamp_platform_identity(UserAccountFactory(admin=True))
         listed = set(sidebar_icons(admin.site.get_sidebar_list(request)))
@@ -303,6 +307,7 @@ class TestStoreSearch:
         request = RequestFactory().get("/admin/search/", {"s": "  "})
         request.user = stamp_platform_identity(UserAccountFactory(admin=True))
 
+        assert isinstance(admin.site, MyAdminSite)
         response = admin.site.search(request)
 
         assert response.status_code == 200

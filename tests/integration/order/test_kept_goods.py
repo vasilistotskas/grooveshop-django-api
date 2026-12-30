@@ -175,6 +175,7 @@ class TestTheDocuments:
         ]
         assert _credits(closed) == [SETTLED]
         new = _now(closed).invoice
+        assert new is not None
         assert new != first
         assert new.movement == {}
         assert new.issue_date == timezone.localdate()
@@ -299,6 +300,7 @@ class TestTheDocuments:
     ):
         order = _order()
         invoice = _shipped(order)
+        assert invoice is not None
         type(invoice).objects.filter(pk=invoice.pk).update(
             mydata_mark=None, mydata_status=MyDataStatus.REJECTED
         )
@@ -338,7 +340,9 @@ class TestTheDocuments:
             (TOTAL, False, MyDataStatus.CANCELED),
             (TOTAL, True, CONFIRMED),
         ]
-        assert _now(order).invoice.movement == {}
+        new = _now(order).invoice
+        assert new is not None
+        assert new.movement == {}
         assert _now(order).shipped_at == _now(order).sale_restored_at
 
     def test_d6_an_order_without_one_gets_its_receipt(self, aade):
@@ -496,12 +500,14 @@ class TestTheOrder:
         assert now not in Order.objects.overcharged()
         assert OrderHistory.objects.deliveries().filter(order=now).exists()
         # The receipt alone.
+        invoice = now.invoice
+        assert invoice is not None
         assert [
             mail.subject for mail in mailoutbox if order.email in mail.to
         ] == [
             mail.subject
             for mail in mailoutbox
-            if now.invoice.invoice_number in mail.subject or mail.attachments
+            if invoice.invoice_number in mail.subject or mail.attachments
         ]
 
     @pytest.mark.parametrize("loaded", ["since", "before the step"])
@@ -703,6 +709,8 @@ def test_the_whole_way_with_each_courier(
     customer_kept_the_goods(order)
 
     new = _now(order).invoice
+    assert first is not None
+    assert new is not None
     assert _receipts(order) == [
         (AMOUNT.amount, False, CONFIRMED),
         (AMOUNT.amount, True, CONFIRMED),

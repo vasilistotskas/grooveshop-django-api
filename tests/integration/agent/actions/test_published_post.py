@@ -179,7 +179,7 @@ class ProposeAndApplyTests(PublishedPostTestCase):
 
 class StaleTests(PublishedPostTestCase):
     def _assert_refused(self, change: AgentChange, code: str) -> None:
-        with self.assertRaises(Exception) as raised:
+        with self.assertRaises(APIException) as raised:
             proposals.apply(change.pk, self.approver)
 
         self.assertEqual(raised.exception.get_codes(), code)
@@ -463,6 +463,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
         return {label: (str(new), str(old)) for label, new, old in rows}
 
     def test_a_long_text_shows_its_changed_parts_only(self) -> None:
+        assert self.post.body is not None
         body = self.post.body.replace("Παράγραφος 15.", "Άλλη παράγραφος.")
 
         new, old = self._rows({"body": body})["Texts / Greek / Body"]
@@ -474,6 +475,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
 
     def test_a_look_alike_link_shows_its_real_host(self) -> None:
         # The "e" of this host is the Cyrillic letter.
+        assert self.post.body is not None
         body = self.post.body.replace(
             "https://webside.gr/a", f"https://w{chr(0x435)}bside.gr/a"
         )
@@ -496,6 +498,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
         self.assertIn(("Level", "Medium", "Easy"), rows)
 
     def test_a_line_break_alone_is_a_shown_change(self) -> None:
+        assert self.post.body is not None
         body = self.post.body.replace("</p><p>", "</p>\n<p>")
 
         new, old = self._rows({"body": body})["Texts / Greek / Body"]
@@ -521,6 +524,7 @@ class PageShowsChangesTests(PublishedPostTestCase):
             ),
         ):
             with self.subTest(address=address):
+                assert self.post.body is not None
                 body = self.post.body.replace("https://webside.gr/a", address)
 
                 new, _old = self._rows({"body": body})["Texts / Greek / Body"]

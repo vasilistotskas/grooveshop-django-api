@@ -786,6 +786,7 @@ class TestHighValuePointsRoundingAndZeroReturn:
         assert result.complete is True
         assert result.refunded == _eur("5.00")
         assert _restored(order) == expected_pts
+        assert result.stored is not None
         assert result.stored.amount >= Decimal("8.33")
         statement.refresh_from_db()
         assert statement.status == OrderWithdrawalStatus.REFUNDED

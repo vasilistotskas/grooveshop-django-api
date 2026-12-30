@@ -44,6 +44,7 @@ from tenant.membership import bound_tenant
 from tests.integration.emails.conftest import STORE_INBOX
 from tests.utils.checkout_reminders import guest_bought, past_order
 from tests.utils.emails import probe, probe_object
+from tests.utils.mail import multipart_email
 from tests.utils.staff import bind_store_tenant
 from user.factories.account import UserAccountFactory
 
@@ -84,7 +85,7 @@ class TestSending:
         assert message.from_email == "Acme Gadgets <noreply@platform.test>"
         assert message.reply_to == [STORE_INBOX]
         assert "BODY" in message.body
-        [(html, mimetype)] = message.alternatives
+        [(html, mimetype)] = multipart_email(message).alternatives
         assert mimetype == "text/html"
         assert "<p>BODY</p>" in html
         assert message.extra_headers == {
@@ -176,7 +177,7 @@ class TestAttachments:
         [(name, content, mimetype)] = message.attachments
         assert (name, mimetype) == ("receipt.pdf", "application/pdf")
         assert content == b"%PDF-1.4 SECRET-BYTES"
-        [(_html, html_type)] = message.alternatives
+        [(_html, html_type)] = multipart_email(message).alternatives
         assert html_type == "text/html"
 
     def test_every_recipient_gets_the_attachment(self, catalogue):
@@ -231,7 +232,9 @@ class TestPreviewEqualsSend:
         [message] = mail.outbox
         assert message.subject == previewed.subject
         assert message.body == previewed.text
-        assert message.alternatives == [(previewed.html, "text/html")]
+        assert multipart_email(message).alternatives == [
+            (previewed.html, "text/html")
+        ]
 
 
 class TestGates:

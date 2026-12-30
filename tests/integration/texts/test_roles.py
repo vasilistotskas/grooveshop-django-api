@@ -87,6 +87,7 @@ class TestStaffCannotWrite:
             namespace=FOOTER, key="tagline", language="en", value="Ours"
         )
         history = TextOverride.history.first()
+        assert history is not None
         calls = {
             "validate": {**TAGLINE, "language": "en", "value_en": "Hi"},
             "save": {**TAGLINE, "value_en": "New"},

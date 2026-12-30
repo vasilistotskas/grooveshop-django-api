@@ -35,6 +35,7 @@ from product.tasks import (
 )
 from promotion.enum import BenefitType, PromotionTrigger, TargetScope
 from promotion.factories.promotion import PromotionFactory
+from tests.utils.mail import multipart_email
 from user.factories.account import UserAccountFactory
 from vat.models import Vat
 
@@ -328,7 +329,7 @@ def test_a_reduction_names_its_prior_price_not_the_last_one(save, language):
     assert told() == the_texts(product, "8.93", prior="9.92")
     assert titles() == ["Price Drop!", "Μείωση Τιμής!"]
     [email] = mail.outbox
-    [html] = [body for body, _type in email.alternatives]
+    [html] = [body for body, _type in multipart_email(email).alternatives]
     prior = {"en": "9.92", "el": "9,92"}[language]
     assert LOWEST[language].format(prior) in email.body
     assert LOWEST[language].partition(":")[0] in html
@@ -366,7 +367,8 @@ def test_a_drop_that_may_not_be_announced_names_the_new_price_alone(
 
     assert told() == the_texts(product, new)
     [email] = mail.outbox
-    [html] = [body for body, _type in email.alternatives]
+    [html] = [body for body, _type in multipart_email(email).alternatives]
+    assert isinstance(html, str)
     for text in (email.subject, email.body, html):
         assert "12.40" not in text
         assert "9.92" not in text

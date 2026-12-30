@@ -72,6 +72,7 @@ def world(people):
         rows["post"].append(own_post.pk)
         rows["comment"].append(comment.pk)
         rows["review"].append(review.pk)
+    assert post is not None
     urls = {
         "comment": [
             reverse("blog-comment-list"),

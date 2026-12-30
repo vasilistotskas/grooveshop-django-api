@@ -5,6 +5,8 @@ the one decision its first completed order led to, which a full refund adds
 what it took back to.
 """
 
+from __future__ import annotations
+
 from django.contrib.postgres.indexes import BTreeIndex
 from django.db import models
 from django.utils.translation import gettext
@@ -65,6 +67,7 @@ class Referral(TimeStampMixinModel, UUIDModel):
         verbose_name=_("Referrer"),
         help_text=_("The customer whose code it was."),
     )
+    reward: ReferralReward
 
     class Meta(TypedModelMeta):
         verbose_name = _("Friend referral")

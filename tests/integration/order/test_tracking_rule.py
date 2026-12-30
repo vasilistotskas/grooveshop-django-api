@@ -30,6 +30,7 @@ from order.models.order import Order
 from shipping.enum import VoucherState
 from shipping_acs.enum.shipment_state import AcsShipmentState
 from shipping_acs.factories import AcsPickupListFactory
+from shipping_acs.models import AcsShipment
 from shipping_boxnow.enum.parcel_state import BoxNowParcelState
 from tests.utils.orders import admin_change_form
 from tests.utils.voucher_states import add_shipment, order_with_voucher
@@ -243,7 +244,7 @@ class TestTheOrdersForm:
 
     def test_refuses_the_number_of_a_canceled_voucher(self):
         order = order_with_voucher("acs", "canceled")
-        number = order.acs_shipment.voucher_no
+        number = AcsShipment.objects.get(order=order).voucher_no
 
         assert self._errors(
             order, tracking_number=number, shipping_carrier="acs"

@@ -22,8 +22,8 @@ from django.utils import timezone
 from djmoney.money import Money
 from knox.models import get_token_model
 from rest_framework import status
-from rest_framework.response import Response
 from rest_framework.test import APIClient
+lazy from rest_framework.response import _MonkeyPatchedResponse
 
 from cart.agent_token import mint_cart_token
 from cart.lines import CartLines, WantedLine
@@ -82,7 +82,7 @@ def _line(product: Product | int, quantity: int = 1) -> dict:
     return {"product": pk, "quantity": quantity}
 
 
-def _set(client: APIClient, *lines: dict, **body) -> Response:
+def _set(client: APIClient, *lines: dict, **body) -> _MonkeyPatchedResponse:
     return client.put(URL, {"items": list(lines), **body}, format="json")
 
 
@@ -763,7 +763,7 @@ def test_two_lists_at_once_never_mix(monkeypatch):
     empty cart, where no line is there to wait for."""
     first, second = _products(2)
     cart = _cart()
-    answers: list[Response] = []
+    answers: list[_MonkeyPatchedResponse] = []
     failures: list[BaseException] = []
     others: list[Worker] = []
     waited: list[bool] = []

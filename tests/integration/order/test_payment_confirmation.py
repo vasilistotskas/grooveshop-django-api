@@ -7,7 +7,7 @@ from django.utils import timezone
 
 from order.enum.status import OrderStatus, PaymentStatus
 from order.factories.order import OrderFactory
-from order.models import OrderHistory, OrderItem
+from order.models import Order, OrderHistory, OrderItem
 from order.payments.service import PaymentSettlementService
 from product.factories import ProductFactory
 from tests.utils.payments import captured_for
@@ -192,7 +192,7 @@ class TestPaymentConfirmationActualTransition:
             )
             assert latest_history is not None
             assert latest_history.previous_value == {
-                "status": initial_order_status.value
+                "status": str(initial_order_status)
             }
             assert latest_history.new_value == {
                 "status": expected_final_status.value
@@ -343,7 +343,7 @@ class TestPaymentConfirmationActualTransition:
         """
 
         # Create multiple orders with unique payment IDs
-        orders_data = []
+        orders_data: list[tuple[Order, str]] = []
         test_id = str(uuid.uuid4())[:8]  # Unique test run identifier
 
         for i in range(num_orders):
@@ -368,25 +368,23 @@ class TestPaymentConfirmationActualTransition:
                 sort_order=1,
             )
 
-            orders_data.append({"order": order, "payment_id": payment_id})
+            orders_data.append((order, payment_id))
 
         # Process all payment successes
-        for data in orders_data:
-            result = _paid_order(data["payment_id"])
-            assert result is not None, (
-                f"Failed to process payment {data['payment_id']}"
-            )
-            assert result.id == data["order"].id, (
-                f"Returned wrong order for payment {data['payment_id']}"
+        for order, payment_id in orders_data:
+            result = _paid_order(payment_id)
+            assert result is not None, f"Failed to process payment {payment_id}"
+            assert result.id == order.id, (
+                f"Returned wrong order for payment {payment_id}"
             )
 
         # Verify all orders transitioned correctly
-        for data in orders_data:
-            data["order"].refresh_from_db()
-            assert data["order"].status == OrderStatus.PROCESSING, (
-                f"Order {data['order'].id} should transition to PROCESSING"
+        for order, _payment_id in orders_data:
+            order.refresh_from_db()
+            assert order.status == OrderStatus.PROCESSING, (
+                f"Order {order.id} should transition to PROCESSING"
             )
-            assert data["order"].payment_status == PaymentStatus.COMPLETED
+            assert order.payment_status == PaymentStatus.COMPLETED
 
     def test_payment_success_with_nonexistent_payment_id(self):
         """

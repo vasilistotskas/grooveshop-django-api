@@ -36,6 +36,7 @@ from tests.utils.legal import (
     publish_checkout_legal_documents,
     shown_legal_documents,
 )
+from tests.utils.mail import multipart_email
 from user.factories.account import UserAccountFactory
 
 pytestmark = [
@@ -83,7 +84,7 @@ def _receipt(purchase):
     result = send_gift_card_purchase_receipt.run(purchase.pk)
     assert result["status"] == "success"
     [message] = mail.outbox
-    [(html, _mimetype)] = message.alternatives
+    [(html, _mimetype)] = multipart_email(message).alternatives
     return message, message.body, html
 
 

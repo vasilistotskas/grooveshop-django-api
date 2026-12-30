@@ -66,9 +66,11 @@ def test_the_mail_names_the_subscription_its_unsubscribe_ends(
 ):
     batch = _requested(campaign)
 
-    assert [each.subscription.uuid for each in batch.to.values()] == [
-        reader.uuid for reader in readers
-    ]
+    subscription_uuids = []
+    for each in batch.to.values():
+        assert each.subscription is not None
+        subscription_uuids.append(each.subscription.uuid)
+    assert subscription_uuids == [reader.uuid for reader in readers]
 
 
 def test_an_unsubscribe_between_two_batches_is_honoured(campaign, readers):
@@ -79,6 +81,7 @@ def test_an_unsubscribe_between_two_batches_is_honoured(campaign, readers):
     )
 
     batch = batches.next_batch(campaign, 100)
+    assert batch is not None
     batch.consult()
 
     assert batch.to == {}
@@ -91,6 +94,7 @@ def test_an_unsubscribe_between_two_batches_is_honoured(campaign, readers):
 
 def test_an_unsubscribe_while_the_mail_is_built_is_honoured(campaign, readers):
     batch = batches.next_batch(campaign, 100)
+    assert batch is not None
     batch.consult()
     readers[1].unsubscribe()
     batch.consult()
@@ -102,6 +106,7 @@ def test_a_lost_answer_repeats_the_batch_under_its_key(campaign):
     sent = _requested(campaign, size=2)
 
     again = batches.next_batch(campaign, 2)
+    assert again is not None
 
     assert again.uncertain
     assert again.key == sent.key
@@ -137,6 +142,7 @@ def test_a_refused_request_is_made_again_under_a_new_key(campaign):
     refused.not_taken()
 
     batch = batches.next_batch(campaign, 100)
+    assert batch is not None
 
     assert not batch.uncertain
     assert [row.pk for row in batch.rows] == [row.pk for row in refused.rows]
@@ -149,6 +155,7 @@ def test_a_refused_repeat_says_nothing_about_the_first(campaign):
     _requested(campaign).not_taken()
 
     batch = batches.next_batch(campaign, 100)
+    assert batch is not None
 
     assert {row.first_attempt_at for row in batch.rows} == {first}
     assert batch.number == 1
@@ -158,6 +165,7 @@ def test_a_batch_is_expired_a_day_after_its_first_request(campaign):
     now = timezone.now()
     _requested(campaign, at=now - timedelta(hours=22, minutes=59))
     batch = batches.next_batch(campaign, 100)
+    assert batch is not None
 
     assert not batch.expired(now)
     assert batch.expired(now + timedelta(minutes=1))
@@ -194,6 +202,7 @@ def test_a_lower_limit_puts_the_rest_of_an_open_batch_back(campaign):
     _requested(campaign).not_taken()
 
     batch = batches.next_batch(campaign, 1)
+    assert batch is not None
     batch.consult()
 
     assert (batch.number, _addresses(batch)) == (2, [ADA])

@@ -21,6 +21,7 @@ from djmoney.money import Money
 from measurement.measures import Weight
 from PIL import Image
 
+from admin.base import BaseInlineMixin
 from product.admin.product import ProductAdmin
 from product.admin.product_inlines import ProductImageInline
 from product.factories.category import ProductCategoryFactory
@@ -32,6 +33,7 @@ from promotion.factories import PromotionFactory
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import TenantMembershipRole
 from tests.utils.admin_forms import form_data, submit_change_page
+from tests.utils.model_fields import model_field
 from tests.utils.staff import (
     bind_store_tenant,
     store_staff,
@@ -139,7 +141,11 @@ def test_photos_are_on_the_page_s_general_tab():
     tabs is open."""
     inlines = django_admin.site._registry[Product].inlines
     assert ProductImageInline in inlines
-    assert [inline for inline in inlines if not inline.tab] == [
+    typed_inlines: list[type[BaseInlineMixin]] = []
+    for inline in inlines:
+        assert issubclass(inline, BaseInlineMixin), inline
+        typed_inlines.append(inline)
+    assert [inline for inline in typed_inlines if not inline.tab] == [
         ProductImageInline
     ]
 
@@ -559,6 +565,7 @@ def test_the_list_shows_the_customer_s_price_over_the_one_without_vat(vat):
         num_reviews=0,
     )
     model_admin = django_admin.site._registry[Product]
+    assert isinstance(model_admin, ProductAdmin)
 
     with override("en"):
         assert [str(line) for line in model_admin.pricing_info(product)] == [
@@ -568,7 +575,7 @@ def test_the_list_shows_the_customer_s_price_over_the_one_without_vat(vat):
         product.effective_price = None
         assert model_admin.pricing_info(product)[0] == "—"
         assert (
-            str(Product._meta.get_field("price").verbose_name)
+            str(model_field(Product, "price").verbose_name)
             == "Price without VAT"
         )
 

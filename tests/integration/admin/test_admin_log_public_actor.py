@@ -40,7 +40,7 @@ from django.contrib.admin.models import ADDITION, LogEntry
 from django.contrib.admin.options import ModelAdmin
 from django.contrib.auth import get_user_model
 from django.contrib.contenttypes.models import ContentType
-from django.db import migrations
+from django.db import migrations, models
 from django_tenants.utils import get_public_schema_name
 
 from admin import log_actors
@@ -141,6 +141,7 @@ class TestActorBinding:
     def test_binds_the_public_identity(self):
         [entry] = bind_public_actors([self.entry])
         field = LogEntry._meta.get_field("user")
+        assert isinstance(field, models.ForeignKey)
         assert field.is_cached(entry), (
             "the actor must be cached on the instance, otherwise "
             "entry.user re-queries the TENANT user table"

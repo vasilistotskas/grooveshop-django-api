@@ -27,6 +27,7 @@ from django.contrib.sites.models import Site
 from django.test import RequestFactory, TestCase
 from django_tenants.utils import get_public_schema_name
 
+from admin.base import BaseModelAdmin
 from admin.mixins import STORE_SELF_SERVICE_APP_LABELS
 from order.models import Order
 from tenant.app_labels import shared_only_app_labels, tenant_only_app_labels
@@ -145,6 +146,7 @@ class TestWithholdingIsPositiveKnowledgeOnly(TestCase):
 
     def test_a_store_model_is_never_withheld(self):
         order_admin = django_admin.site._registry[Order]
+        assert isinstance(order_admin, BaseModelAdmin)
         assert not order_admin._withheld_on_tenant_host(_request("webside"))
 
 

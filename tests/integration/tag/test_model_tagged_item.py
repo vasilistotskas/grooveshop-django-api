@@ -24,10 +24,10 @@ class TaggedItemModelTestCase(TestCase):
         self.assertEqual(self.tagged_item.content_type, expected_content_type)
 
     def test_content_object_generic_relation(self):
-        self.assertIsInstance(
-            self.tagged_item.content_object, type(self.product)
-        )
-        self.assertEqual(self.tagged_item.content_object.id, self.product.id)
+        content_object = self.tagged_item.content_object
+        assert content_object is not None
+        self.assertIsInstance(content_object, type(self.product))
+        self.assertEqual(content_object.id, self.product.id)
 
     def test_manager_active_tags_method(self):
         inactive_tag = TagFactory(active=False)

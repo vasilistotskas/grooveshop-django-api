@@ -13,6 +13,7 @@ from forms.models import FormAnswer, FormAnswersNotice
 from forms.tasks import send_form_answer_email
 from tenant.models import Tenant
 from tests.integration.forms.conftest import body, quote_page, send
+from tests.utils.mail import multipart_email
 
 pytestmark = pytest.mark.django_db
 
@@ -52,7 +53,7 @@ def test_what_a_visitor_types_is_text_in_the_mail(version):
     )
 
     (message,) = mail.outbox
-    ((html, _type),) = message.alternatives
+    ((html, _type),) = multipart_email(message).alternatives
     assert "<script>x" not in html
     assert "&lt;script&gt;x" in html
     assert message.bcc == []

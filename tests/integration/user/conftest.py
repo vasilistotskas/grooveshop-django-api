@@ -6,8 +6,9 @@ from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import transaction
+from django.db import models, transaction
 
+from tests.utils.model_fields import model_field
 from tests.utils.profile_photos import Services
 from tests.utils.staff import store_tenant
 
@@ -30,7 +31,9 @@ def subject(db):
 
 @pytest.fixture
 def storage():
-    return get_user_model()._meta.get_field("image").storage
+    image_field = model_field(get_user_model(), "image")
+    assert isinstance(image_field, models.FileField)
+    return image_field.storage
 
 
 @pytest.fixture

@@ -693,8 +693,9 @@ class TestLifecycleAuditTrail:
         admin.suspend_tenants(request, Tenant.objects.filter(pk=tenant.pk))
 
         entries = self._log_entries_for(tenant)
-        assert entries.exists()
-        assert entries.first().user_id == request.user.pk
+        entry = entries.first()
+        assert entry is not None
+        assert entry.user_id == request.user.pk
 
     def test_suspend_writes_a_historical_record(self):
         tenant = store_tenant("audit_suspend_history")
@@ -705,8 +706,9 @@ class TestLifecycleAuditTrail:
 
         tenant.refresh_from_db()
         history = tenant.history.order_by("-history_date")
-        assert history.exists()
-        assert history.first().is_active is False
+        latest = history.first()
+        assert latest is not None
+        assert latest.is_active is False
 
     def test_re_suspend_does_not_duplicate_the_log_entry(self):
         """``suspend_tenant()`` no-ops on an already-suspended tenant
@@ -734,8 +736,9 @@ class TestLifecycleAuditTrail:
         admin.activate_tenants(request, Tenant.objects.filter(pk=tenant.pk))
 
         entries = self._log_entries_for(tenant)
-        assert entries.exists()
-        assert entries.first().user_id == request.user.pk
+        entry = entries.first()
+        assert entry is not None
+        assert entry.user_id == request.user.pk
 
     def test_activate_writes_a_historical_record(self):
         tenant = store_tenant(
@@ -750,8 +753,9 @@ class TestLifecycleAuditTrail:
 
         tenant.refresh_from_db()
         history = tenant.history.order_by("-history_date")
-        assert history.exists()
-        assert history.first().is_active is True
+        latest = history.first()
+        assert latest is not None
+        assert latest.is_active is True
 
     def test_destroy_writes_a_log_entry_before_the_row_is_gone(self):
         tenant = store_tenant(
@@ -771,6 +775,7 @@ class TestLifecycleAuditTrail:
             content_type=ContentType.objects.get_for_model(Tenant),
             object_id=str(tenant_pk),
         )
-        assert entries.exists()
-        assert entries.first().user_id == request.user.pk
-        assert entries.first().object_repr == str(tenant)
+        entry = entries.first()
+        assert entry is not None
+        assert entry.user_id == request.user.pk
+        assert entry.object_repr == str(tenant)

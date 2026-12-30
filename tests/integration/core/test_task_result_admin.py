@@ -12,12 +12,13 @@ import uuid
 import pytest
 from celery.app.task import Context
 from django.contrib import admin as django_admin
+from django.template.response import TemplateResponse
 from django.test import RequestFactory
 from django_celery_results.models import TaskResult
 from django_tenants.utils import get_public_schema_name
 
 from admin.platform_site import platform_admin_site
-from admin.system import TaskResultStoreFilter
+from admin.system import TaskResultAdmin, TaskResultStoreFilter
 from core.celery import celery_app
 from core.result_backend import SCHEMA_META_KEY, store_of
 from tests.utils.staff import store_tenant
@@ -66,7 +67,9 @@ def _changelist(params: str = ""):
     request.tenant = _Schema(get_public_schema_name())
     request.user = UserAccountFactory(is_staff=True, is_superuser=True)
     response = model_admin.changelist_view(request)
+    assert isinstance(response, TemplateResponse)
     response.render()
+    assert response.context_data is not None
     changelist = response.context_data["cl"]
     return {row.task_id: row for row in changelist.result_list}, response
 
@@ -87,6 +90,7 @@ def test_each_row_is_stamped_with_its_store(rows):
 def test_the_store_column_shows_the_tenant_name_or_platform(rows):
     result, response = _changelist()
     admin_class = platform_admin_site._registry[TaskResult]
+    assert isinstance(admin_class, TaskResultAdmin)
 
     labels = {
         key: str(admin_class.store(result[task_id]))

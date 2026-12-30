@@ -567,6 +567,7 @@ class TestAnotherDocument:
         def start_over() -> None:
             with transaction.atomic():
                 order = Order.objects.select_for_update().get(pk=email.order.pk)
+                assert isinstance(email.mark, OrderMark)
                 email.mark.start_over(order)
 
         return TestTheOrderChangesMeanwhile._before(step, start_over)

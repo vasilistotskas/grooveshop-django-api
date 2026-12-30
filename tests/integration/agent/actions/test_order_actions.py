@@ -358,11 +358,13 @@ class StatusTests(OrderActionTestCase):
     def test_the_apps_description_promises_no_email_without_tracking(
         self,
     ) -> None:
+        action = REGISTRY.get("set_order_status")
+        assert action is not None
         with translation.override("en"):
             self.assertIn(
                 "when it ships once it has a tracking number, unless the "
                 "store turned that email off",
-                str(REGISTRY.get("set_order_status").description),
+                str(action.description),
             )
 
     def test_a_move_no_longer_open_says_nothing_follows(self) -> None:
@@ -408,10 +410,12 @@ class TrackingTests(OrderActionTestCase):
                 )
             ],
         )
+        action = REGISTRY.get("add_tracking")
+        assert action is not None
         with translation.override("en"):
             self.assertIn(
                 "a number changed after it went out is not emailed",
-                str(REGISTRY.get("add_tracking").description),
+                str(action.description),
             )
 
     def _body(self, order: Order) -> dict:

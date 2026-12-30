@@ -78,7 +78,7 @@ class TestProductSeoMigration(TestCase):
             )
         except Exception:
             # What TestCase.setUpClass does when setUpTestData fails.
-            cls._rollback_atomics(cls.cls_atomics)
+            super().tearDownClass()
             raise
         cls.Product = cls.apps.get_model("product", "Product")
         cls.ProductTranslation = cls.apps.get_model(

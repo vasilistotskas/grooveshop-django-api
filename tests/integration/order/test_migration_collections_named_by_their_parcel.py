@@ -19,6 +19,8 @@ from order.factories.payment_transaction import PaymentTransactionFactory
 from order.models.order import Order
 from order.models.payment_transaction import PaymentTransaction
 from order.refunds.service import RefundService
+from shipping_acs.models import AcsShipment
+from shipping_boxnow.models import BoxNowShipment
 from tests.utils.ledger_backfill import (
     add_paid_amount_columns,
     historical_apps,
@@ -60,8 +62,12 @@ def _old_order(carrier: str, voucher: str | None = "live") -> Order:
 
 def _number(order: Order, carrier: str) -> str:
     if carrier == "acs":
-        return order.acs_shipment.voucher_no
-    return order.boxnow_shipment.parcel_id
+        voucher_no = AcsShipment.objects.get(order=order).voucher_no
+        assert voucher_no is not None
+        return voucher_no
+    parcel_id = BoxNowShipment.objects.get(order=order).parcel_id
+    assert parcel_id is not None
+    return parcel_id
 
 
 def _references(order: Order) -> list[tuple[str, str]]:

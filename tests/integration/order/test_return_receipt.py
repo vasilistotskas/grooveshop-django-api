@@ -615,9 +615,12 @@ class TestOncePerParcel:
                 last_event_at=timezone.now(), **BACK_IN_STORE
             )
 
-            results, failures = race(
-                lambda: create_return_receipt(order.pk).pk, workers=4
-            )
+            def _create_pk() -> int:
+                created = create_return_receipt(order.pk)
+                assert created is not None
+                return created.pk
+
+            results, failures = race(_create_pk, workers=4)
 
         assert failures == []
         receipt = ReturnReceipt.objects.get(invoice=invoice)
@@ -747,6 +750,7 @@ class TestWhenAadeRefusesOrDoesNotAnswer:
         order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
         Order.objects.filter(pk=order.pk).update(status=OrderStatus.RETURNED)
         receipt = create_return_receipt(order.pk, by_staff=True)
+        assert receipt is not None
         assert receipt.mydata_status == MyDataStatus.NOT_SENT
         _a_while_ago(receipt)
 

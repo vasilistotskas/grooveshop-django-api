@@ -232,6 +232,7 @@ class CategoryChangeTests(TaxonomyTestCase):
             {"category": self.category.pk, "active": False},
         )
         action = REGISTRY.get("set_category_active")
+        assert action is not None
 
         with translation.override("en"):
             self.assertIn(
@@ -395,6 +396,7 @@ class TagTests(TaxonomyTestCase):
 
         _, _, tag = proposals.apply(change.pk, self.approver)
 
+        assert isinstance(tag, Tag)
         self.assertIs(tag.active, True)
         self.assertEqual(self._labels(tag), {"el": "Νέο", "en": "New"})
 

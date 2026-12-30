@@ -167,9 +167,12 @@ def _given_back(order: Order, month: int, amount: str | None = None) -> Order:
 def _returns() -> dict[int, Decimal]:
     """Gross returned per month of 2026, the months that have any."""
     rows = figures(date(2026, 1, 1), date(2026, 12, 31), Bucket.MONTH)
-    return {
-        row.period.month: row.returns_gross for row in rows if row.returns_gross
-    }
+    result: dict[int, Decimal] = {}
+    for row in rows:
+        if row.returns_gross:
+            assert row.period is not None
+            result[row.period.month] = row.returns_gross
+    return result
 
 
 def _turnover() -> Decimal:

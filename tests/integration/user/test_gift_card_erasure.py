@@ -74,6 +74,7 @@ def test_a_paid_purchase_loses_the_buyer_and_whom_it_was_for(account, guest):
         buyer_email=ADDRESS.upper() if guest else ADDRESS,
     )
     card = GiftCardService.complete_purchase(purchase)
+    assert card is not None
 
     anonymise_and_delete_user(account)
 
@@ -148,6 +149,7 @@ def test_a_payment_after_the_erasure_names_nobody_who_left(account):
     purchase.refresh_from_db()
 
     card = GiftCardService.complete_purchase(purchase)
+    assert card is not None
 
     assert send_gift_card_purchase_receipt.run(purchase.pk) == {
         "status": "skipped",
@@ -169,6 +171,7 @@ def test_a_card_bought_for_oneself_loses_the_buyer(account, guest, address):
             recipient_email=address,
         )
     )
+    assert card is not None
 
     anonymise_and_delete_user(account)
 
@@ -235,6 +238,7 @@ def test_a_scheduled_card_for_somebody_else_is_still_sent(account):
     card = GiftCardService.complete_purchase(
         _purchase(buyer=account, deliver_at=timezone.now() + timedelta(days=30))
     )
+    assert card is not None
 
     anonymise_and_delete_user(account)
     mail.outbox.clear()
@@ -248,6 +252,7 @@ def test_a_card_typed_with_capitals_for_oneself_loses_it(account):
     card = GiftCardService.complete_purchase(
         _purchase(buyer=account, recipient_email=ADDRESS.upper())
     )
+    assert card is not None
 
     anonymise_and_delete_user(account)
 

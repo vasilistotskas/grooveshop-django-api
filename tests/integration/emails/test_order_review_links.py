@@ -17,6 +17,7 @@ from order.factories.item import OrderItemFactory
 from order.factories.order import OrderFactory
 from order.tasks.email import send_order_status_update_email
 from product.factories.product import ProductFactory
+from tests.utils.mail import multipart_email
 from tests.utils.store_settings import switch_store_settings
 from user.factories.account import UserAccountFactory
 
@@ -40,7 +41,7 @@ def _send(status, *, user, products) -> str:
     assert send_order_status_update_email.run(order.id, status) is True
 
     [message] = mail.outbox
-    [(html, _mimetype)] = message.alternatives
+    [(html, _mimetype)] = multipart_email(message).alternatives
     return f"{message.body}\n{html}"
 
 

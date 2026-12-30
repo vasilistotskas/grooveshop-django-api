@@ -55,6 +55,7 @@ class BlogAuthor(TranslatableModel, TimeStampMixinModel, UUIDModel):
     )
 
     objects: BlogAuthorManager = BlogAuthorManager()
+    bio: str | None
 
     #: The default manager of ``BlogPost``, narrowed to this row's posts.
     blog_posts: BlogPostManager

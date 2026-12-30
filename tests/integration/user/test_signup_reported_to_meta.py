@@ -355,7 +355,9 @@ class TestTheMark:
         for mark in reversed(marks) if reported_first else marks:
             mark()
 
-        assert take_signed_up(request).meta_event_id == "an-id"
+        taken = take_signed_up(request)
+        assert taken is not None
+        assert taken.meta_event_id == "an-id"
         assert request.session == {}
 
     def test_every_answer_built_to_one_request_says_it(self, accounts):
@@ -371,6 +373,7 @@ class TestTheMark:
         first, second = take_signed_up(request), take_signed_up(request)
 
         assert first is second
+        assert second is not None
         assert second.meta_event_id == "an-id"
         assert take_signed_up(next_request) is None
 
@@ -382,7 +385,9 @@ class TestTheMark:
         mark_reported_to_meta(request, accounts[0], "an-id")
         mark_signed_up(request, accounts[1])
 
-        assert take_signed_up(request).meta_event_id is None
+        taken = take_signed_up(request)
+        assert taken is not None
+        assert taken.meta_event_id is None
         assert request.session == {}
 
     def test_another_accounts_sign_in_drops_both(self, accounts):

@@ -12,6 +12,7 @@ subsequent run to retry, because the row was now `EXPIRED`.
 from __future__ import annotations
 
 import os
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -37,7 +38,7 @@ def expired_export(db, tmp_path):
         status=UserDataExport.Status.READY,
         file_path=bundle.name,
         file_size=bundle.stat().st_size,
-        expires_at=timezone.now() - timezone.timedelta(days=1),
+        expires_at=timezone.now() - timedelta(days=1),
     )
     return export, bundle, str(tmp_path)
 

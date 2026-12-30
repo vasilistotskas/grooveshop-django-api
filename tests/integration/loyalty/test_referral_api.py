@@ -13,6 +13,7 @@ from rest_framework import status
 from rest_framework.test import APIClient
 
 from loyalty import referrals
+from loyalty.admin import ReferralAdmin
 from loyalty.enum import ReferralRefusal, TransactionType
 from loyalty.models import PointsTransaction, Referral, ReferralCode
 from loyalty.tasks import process_order_points, reverse_order_points
@@ -209,6 +210,7 @@ class TestAccountsThatGo:
 class TestAdmin:
     def _row(self, referral):
         model_admin = admin.site.get_model_admin(Referral)
+        assert isinstance(model_admin, ReferralAdmin)
         with translation.override("en"):
             [value, label] = model_admin.outcome(referral)
             return value, str(label), str(model_admin.refusal_reason(referral))

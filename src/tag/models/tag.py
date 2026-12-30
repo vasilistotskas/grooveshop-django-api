@@ -30,6 +30,9 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
     )
 
     objects: TagManager = TagManager()
+    label: str | None
+    #: Annotated by ``TagQuerySet.with_usage()`` and ``TagAdmin.get_queryset()``.
+    usage_count: int
     taggeditem_set: RelatedManager[TaggedItem]
 
     class Meta(TypedModelMeta):

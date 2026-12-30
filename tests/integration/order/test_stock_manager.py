@@ -107,6 +107,7 @@ class TestStockManagerDecrementStock:
         assert logs.count() == initial_log_count + 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_DECREMENT
         assert log.quantity_delta == -15  # Negative because stock decreased
         assert log.stock_before == 100
@@ -258,6 +259,7 @@ class TestStockManagerDecrementStock:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.reason == "order_created"
 
     def test_decrement_stock_custom_reason(self):
@@ -279,6 +281,7 @@ class TestStockManagerDecrementStock:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.reason == custom_reason
 
     def test_decrement_stock_multiple_times(self):
@@ -385,6 +388,7 @@ class TestStockManagerDecrementStock:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.stock_before == initial_stock
         assert log.stock_after == expected_final
         assert log.quantity_delta == -quantity
@@ -437,6 +441,7 @@ class TestStockManagerDecrementStock:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.order == order
         assert log.order_id == order.id
 
@@ -477,6 +482,7 @@ class TestStockManagerDecrementStock:
         log = StockLog.objects.filter(
             product=product, operation_type=StockLog.OPERATION_DECREMENT
         ).first()
+        assert log is not None
         assert log.performed_by is None
 
 
@@ -524,6 +530,7 @@ class TestStockManagerIncrementStock:
         assert logs.count() == initial_log_count + 1
 
         log = logs.first()
+        assert log is not None
         assert log.operation_type == StockLog.OPERATION_INCREMENT
         assert log.quantity_delta == 15  # Positive because stock increased
         assert log.stock_before == 50

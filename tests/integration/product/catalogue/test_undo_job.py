@@ -204,7 +204,7 @@ class TestInterrupted:
     def test_a_row_given_twice_goes_back_once(self, owner, applied):
         undo = undo_of(applied, owner)
         start(undo, owner)
-        ids = list(undo.rows.waiting().values_list("pk", flat=True)[:2])
+        ids = list(undo.rows.all().waiting().values_list("pk", flat=True)[:2])
         imports.apply_chunk(undo.job_id)
 
         for row_id in ids:

@@ -25,6 +25,7 @@ from order.tasks.shipping_email import (
     shipping_email_settled,
 )
 from shipping_acs.factories import AcsShipmentFactory
+from tests.utils.celery import retry_signature
 
 pytestmark = pytest.mark.django_db
 
@@ -80,7 +81,7 @@ class TestARetryThatFindsItNotDue:
         retry = _first_try_fails(order)
         _voucher_is_canceled(order)
 
-        assert retry.sig.apply(throw=True).result is True
+        assert retry_signature(retry).apply(throw=True).result is True
         assert mail.outbox == []
         assert _metadata(order) == {}
 
@@ -97,7 +98,7 @@ class TestARetryThatFindsItNotDue:
         Order.objects.get(pk=order.pk).add_tracking_info("NEW-2", "ELTA")
         assert mail.outbox == []
 
-        assert retry.sig.apply(throw=True).result is True
+        assert retry_signature(retry).apply(throw=True).result is True
 
         assert ["NEW-2" in m.body for m in mail.outbox] == [True]
         assert _metadata(order)[SHIPPING_NOTIFICATION_EMAIL_SENT_FLAG] is True
@@ -107,7 +108,7 @@ class TestARetryThatFindsItNotDue:
         retry = _first_try_fails(order)
         Order.objects.filter(pk=order.pk).update(status=OrderStatus.DELIVERED)
 
-        assert retry.sig.apply(throw=True).result is True
+        assert retry_signature(retry).apply(throw=True).result is True
 
         assert mail.outbox == []
         assert _metadata(order) == {}
@@ -144,7 +145,7 @@ def test_a_number_written_as_the_retry_judges_is_emailed_by_its_own_task():
     with patch.object(
         shipping_email, "has_tracking_to_send", judge_as_a_number_is_written
     ):
-        assert retry.sig.apply(throw=True).result is True
+        assert retry_signature(retry).apply(throw=True).result is True
         writer.join()
 
     assert order_seen == [False]  # blocked while the retry judged

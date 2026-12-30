@@ -83,6 +83,7 @@ class TranslatableModelMixin:
         language_code: str | None = None,
         any_language: bool = False,
     ) -> Any: ...
+    # The project's own replacement (``src/core/apps.py``), not parler's.
     def refresh_from_db(
         self,
         using: str | None = None,

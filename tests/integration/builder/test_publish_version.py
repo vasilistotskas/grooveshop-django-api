@@ -101,11 +101,13 @@ def history(client):
 class TestPublishingOneVersion:
     def test_only_that_key_is_repointed(self, history):
         before = BuilderRelease.objects.order_by("-number").first()
+        assert before is not None
 
         response = publish_version(history, HOME, 1, note="back to old")
 
         assert response.status_code == status.HTTP_201_CREATED
         release = BuilderRelease.objects.order_by("-number").first()
+        assert release is not None
         assert release.number == before.number + 1
         assert release.note == "back to old"
         assert release.rolled_back_from is None

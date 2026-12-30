@@ -14,6 +14,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.core import mail
 from django.test import RequestFactory
 
+from tests.utils.mail import multipart_email
 from user.adapter import UserAccountAdapter
 from user.factories.account import UserAccountFactory
 
@@ -37,7 +38,7 @@ class TestAccountEmailMultipartRendering:
             )
 
         assert len(mail.outbox) == 1
-        msg = mail.outbox[0]
+        msg = multipart_email(mail.outbox[0])
 
         assert len(msg.alternatives) == 1, (
             "expected exactly one text/html alternative attached"

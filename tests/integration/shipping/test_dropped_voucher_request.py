@@ -23,6 +23,7 @@ from shipping.voucher_requests import (
 )
 from shipping_acs.models import AcsShipment
 from shipping_acs.services.voucher_repairs import AcsVoucherRepairs
+from shipping_boxnow.models import BoxNowShipment
 from shipping_boxnow.services.cancellation import BoxNowCancellation
 from tests.utils.orders import staff_client, tracking_of
 from tests.utils.voucher_states import order_with_voucher
@@ -37,9 +38,13 @@ CARRIERS = ["acs", "boxnow"]
 def _ask_again(order: Order) -> None:
     """Staff make the canceled shipment of *order* wait for a voucher again."""
     if order.shipping_provider.code == "acs":
-        AcsVoucherRepairs.reset_shipment_for_remint(order.acs_shipment)
+        AcsVoucherRepairs.reset_shipment_for_remint(
+            AcsShipment.objects.get(order=order)
+        )
     else:
-        BoxNowCancellation.reset_shipment_for_reissue(order.boxnow_shipment)
+        BoxNowCancellation.reset_shipment_for_reissue(
+            BoxNowShipment.objects.get(order=order)
+        )
 
 
 class TestBeforeItIsShipped:

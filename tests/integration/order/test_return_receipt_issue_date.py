@@ -52,6 +52,7 @@ def dated_yesterday(aade, django_capture_on_commit_callbacks):
     order, _invoice = _shipped_acs(django_capture_on_commit_callbacks)
     Order.objects.filter(pk=order.pk).update(status=OrderStatus.RETURNED)
     receipt = create_return_receipt(order.pk, by_staff=True)
+    assert receipt is not None
     ReturnReceipt.objects.filter(pk=receipt.pk).update(
         issue_date=timezone.localdate() - timedelta(days=1)
     )

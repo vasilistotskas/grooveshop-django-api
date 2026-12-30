@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import time
 from types import SimpleNamespace
 from unittest import mock
 
@@ -343,7 +344,7 @@ class TestToken:
 
     def test_an_expired_token_is_refused(self, types):
         token = optout.make_token(ADDRESS, MARKETING)
-        later = signing.time.time() + optout.TOKEN_MAX_AGE.total_seconds() + 60
+        later = time.time() + optout.TOKEN_MAX_AGE.total_seconds() + 60
 
         with (
             mock.patch("django.core.signing.time.time", return_value=later),

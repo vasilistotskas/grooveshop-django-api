@@ -20,6 +20,7 @@ from core.order_event_log import (
 from core.retry import TRANSIENT_DB_ERRORS
 from ga4_mp.models import Ga4MpEventLog, Ga4MpSkipReason
 from tests.unit.ga4_mp.conftest import ga4_order
+from tests.utils.celery import backoff_retry_task
 from tests.utils.staff import (
     bind_store_tenant,
     store_tenant,
@@ -30,20 +31,12 @@ pytestmark = pytest.mark.django_db
 
 
 def test_mark_failed_retry_policy_retries_transient_db_errors():
-    assert (
-        getattr(mark_order_event_log_failed, "autoretry_for", None)
-        == TRANSIENT_DB_ERRORS
-    )
+    task = backoff_retry_task(mark_order_event_log_failed)
+    assert task.autoretry_for == TRANSIENT_DB_ERRORS
     assert mark_order_event_log_failed.max_retries == MARK_FAILED_MAX_RETRIES
-    assert (
-        getattr(mark_order_event_log_failed, "retry_backoff", None)
-        == MARK_FAILED_RETRY_BACKOFF_SECONDS
-    )
-    assert (
-        getattr(mark_order_event_log_failed, "retry_backoff_max", None)
-        == MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS
-    )
-    assert getattr(mark_order_event_log_failed, "retry_jitter", None) is True
+    assert task.retry_backoff == MARK_FAILED_RETRY_BACKOFF_SECONDS
+    assert task.retry_backoff_max == MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS
+    assert task.retry_jitter is True
 
 
 def test_pending_row_becomes_failed_with_message():

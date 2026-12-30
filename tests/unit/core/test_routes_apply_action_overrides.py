@@ -12,11 +12,14 @@ payment-attempt throttles of ``create_checkout_session``.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Protocol, TypedDict, runtime_checkable
+
 import pytest
 from django.core.exceptions import ImproperlyConfigured
 from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework import decorators
-from rest_framework.throttling import AnonRateThrottle
+from rest_framework.throttling import AnonRateThrottle, BaseThrottle
 from rest_framework.viewsets import GenericViewSet
 
 from core.api.views import RouterActionOverridesMixin
@@ -61,14 +64,23 @@ def test_every_routed_action_carries_its_declared_overrides():
     assert dropped == []
 
 
+class _ViewInitKwargs(TypedDict, total=False):
+    throttle_classes: Sequence[type[BaseThrottle]]
+
+
+@runtime_checkable
+class _ViewFunc(Protocol):
+    initkwargs: _ViewInitKwargs
+
+
 def test_the_payment_attempt_throttles_reach_the_payment_endpoints():
     view = (
         get_resolver().resolve("/api/v1/order/1/create_checkout_session").func
     )
 
-    initkwargs = getattr(view, "initkwargs", {})
+    assert isinstance(view, _ViewFunc)
     assert {
-        throttle.__name__ for throttle in initkwargs["throttle_classes"]
+        throttle.__name__ for throttle in view.initkwargs["throttle_classes"]
     } >= {"PaymentAttemptThrottle", "PaymentAttemptAnonThrottle"}
 
 

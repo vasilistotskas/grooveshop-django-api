@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from unittest.mock import patch
 
+import psycopg
 import pytest
 from django.contrib.auth import get_user_model
 from django.db import OperationalError, connection, transaction
@@ -181,4 +182,5 @@ def test_the_decision_to_delete_is_taken_under_the_mint_paths_locks(carrier):
     assert not model.objects.filter(order=order).exists()
     for row, errors in refused.items():
         assert [type(error) for error in errors] == [OperationalError], row
+        assert isinstance(errors[0].__cause__, psycopg.Error), row
         assert errors[0].__cause__.sqlstate == LOCK_NOT_AVAILABLE, row

@@ -18,6 +18,7 @@ from tests.utils.checkout_reminders import (
     past_order,
 )
 from tests.utils.emails import open_email_gates  # noqa: F401
+from tests.utils.mail import multipart_email
 from user.factories.account import UserAccountFactory
 from user.tasks import send_inactive_user_notifications
 
@@ -110,7 +111,7 @@ class TestSendInactiveUserNotificationsTask:
         result = send_inactive_user_notifications()
 
         assert result["emails_sent"] == 1
-        [(html, _mimetype)] = mail.outbox[0].alternatives
+        [(html, _mimetype)] = multipart_email(mail.outbox[0]).alternatives
         assert "https://cdn.example.com/tenant-logo.svg" in html
 
     def test_send_inactive_user_notifications_no_tenant_logo_falls_back(self):
@@ -129,7 +130,7 @@ class TestSendInactiveUserNotificationsTask:
         result = send_inactive_user_notifications()
 
         assert result["emails_sent"] == 1
-        [(html, _mimetype)] = mail.outbox[0].alternatives
+        [(html, _mimetype)] = multipart_email(mail.outbox[0]).alternatives
         assert "/static/logo-dark.svg" in html
 
     @patch("user.tasks.logger")

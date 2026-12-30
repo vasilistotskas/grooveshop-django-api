@@ -14,7 +14,7 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
-from tests.utils.migrations import migrate_to
+from tests.utils.migrations import ContractMigration, migrate_to
 
 BEFORE = ("newsletter", "0012_old_message_out_of_state")
 AFTER = ("newsletter", "0013_drop_old_message")
@@ -123,6 +123,7 @@ class TestDropOldMessageContract(TestCase):
     def test_it_is_a_contract_of_the_expand_migration(self):
         executor = MigrationExecutor(connection)
         migration = executor.loader.get_migration(*AFTER)
+        assert isinstance(migration, ContractMigration)
 
         self.assertEqual(migration.contract_of, [BEFORE])
 

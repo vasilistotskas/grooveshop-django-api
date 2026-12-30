@@ -481,9 +481,13 @@ class TestThePointsItWithheld:
         """The invited friend's first order, delivered."""
         order = _order()
         OrderItemFactory(
-            order=order, product=ProductFactory(points=100), quantity=1
+            order=order,
+            product=ProductFactory(points=100),
+            price=_eur("100.00"),
+            quantity=1,
         )
         Order.objects.filter(pk=order.pk).update(
+            shipping_price=_eur("0.00"),
             user=referral.friend,
             email=referral.friend.email,
             payment_method="stripe",

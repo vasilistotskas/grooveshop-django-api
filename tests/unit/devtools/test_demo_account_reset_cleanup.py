@@ -45,6 +45,7 @@ from product.signals import product_back_in_stock
 from tests.utils.demo_account import prepare_store
 from tests.utils.push import Browser
 from user.models import UserAccount
+from user.tasks import push_force_logout
 
 pytestmark = pytest.mark.usefixtures("no_pdf_engine")
 
@@ -74,7 +75,7 @@ class TestResetIsSilent:
     def _catalogue():
         prepare_store()
 
-    def test_reset_sends_no_mail_dispatches_nothing_leaves_no_residue(
+    def test_reset_sends_no_mail_tells_only_open_pages_leaves_no_residue(
         self, settings, django_capture_on_commit_callbacks
     ):
 
@@ -86,14 +87,19 @@ class TestResetIsSilent:
 
         mail.outbox = []
         with (
-            mock.patch("celery.app.task.Task.apply_async") as dispatched,
+            mock.patch(
+                "celery.app.task.Task.apply_async", autospec=True
+            ) as dispatched,
             django_capture_on_commit_callbacks(execute=True),
         ):
             account_reset.reset_demo_account()
 
         assert mail.outbox == []
         assert not PushSubscription.objects.exists()
-        dispatched.assert_not_called()
+        # The one task tells the visitor's open page that its login ended.
+        assert [call.args[0].name for call in dispatched.call_args_list] == [
+            push_force_logout.name
+        ]
 
         orders = Order.objects.filter(user__email=account_content.RETAIL_EMAIL)
         assert orders.count() == len(account_content.ORDERS)

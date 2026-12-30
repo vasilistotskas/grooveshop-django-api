@@ -28,8 +28,8 @@ HEARTBEAT_PONG = "pong"
 
 class NotificationConsumer(AsyncWebsocketConsumer):
     user: AbstractBaseUser | AnonymousUser | None = None
-    # The login the socket belongs to (the key of its session).
-    login: str | None = None
+    # The login the socket belongs to (``core.api.tokens.login_of``).
+    login: int | None = None
     group_name: str | None = None
     # When it last looked whether its login goes on (``time.monotonic``), and
     # whether a look that failed was logged.

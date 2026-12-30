@@ -113,9 +113,7 @@ def test_an_ending_while_the_session_gets_a_new_key_removes_its_device(
     account = UserAccountFactory(num_addresses=0)
     with schema_context(store):
         former = Browser().register(account).session_key
-    listed = UserSession.objects.create(
-        user=account, session_key=former, ip="127.0.0.1", user_agent="Firefox"
-    )
+    listed = UserSession.objects.get(session_key=former)
     holds_the_row, go_on = threading.Event(), threading.Event()
     failures: list[BaseException] = []
 

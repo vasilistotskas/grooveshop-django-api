@@ -7,6 +7,7 @@ import runpy
 
 import psycopg
 import pytest
+from allauth.usersessions.models import UserSession
 from django.apps import apps
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
@@ -71,7 +72,8 @@ def test_they_follow_a_signed_in_session(staff):
         session = SessionStore(link.session_key)
         rows = [link]
     former = session.session_key
-    row = apps.get_model("usersessions", "UserSession").objects.create(
+    UserSession.objects.filter(session_key=former).delete()
+    row = UserSession.objects.create(
         user=user, session_key=former, ip="203.0.113.7", user_agent="ua"
     )
 

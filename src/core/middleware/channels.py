@@ -16,8 +16,8 @@ logger = logging.getLogger(__name__)
 @database_sync_to_async
 def authenticate_ticket(ticket: str, tenant=None):
     """Consume a single-use WebSocket ticket: the user it signs in and the
-    login it names (the key of the session its Knox token was given to), or an
-    anonymous user and ``None``.
+    login it names (``core.api.tokens.login_of``), or an anonymous user and
+    ``None``.
 
     Runs inside ``tenant_context(tenant)``. ``TenantWebsocketMiddleware``
     resolves the tenant into ``scope`` but deliberately does not touch
@@ -79,13 +79,13 @@ def _authenticate_ticket_inner(ticket: str, token_model):
 
 
 @database_sync_to_async
-def login_goes_on(session_key: str, tenant=None) -> bool:
+def login_goes_on(login: int, tenant=None) -> bool:
     """Whether the login of an open socket still exists, in the schema of the
     store it is connected to (``authenticate_ticket`` says why it is bound)."""
     if tenant is None:
-        return is_login_live(session_key)
+        return is_login_live(login)
     with tenant_utils.tenant_context(tenant):
-        return is_login_live(session_key)
+        return is_login_live(login)
 
 
 class TokenAuthMiddleware(BaseMiddleware):
@@ -109,8 +109,7 @@ class TokenAuthMiddleware(BaseMiddleware):
 
         scope["user"] = user
         # Which of the user's logins this socket belongs to: it closes when
-        # that one ends (``NotificationConsumer``). Kept in this process only:
-        # the key is the session's secret.
+        # that one ends (``NotificationConsumer``).
         scope["login"] = login
 
         return await super().__call__(scope, receive, send)

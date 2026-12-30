@@ -85,9 +85,9 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
     ``authenticate_credentials`` reimplements knox's lookup loop
     because knox 5.1.0 hardwires ``get_token_model()`` inside the
     method — there is no model hook to override. The loop is kept
-    byte-for-byte in shape (cleanup, digest compare, AUTO_REFRESH
-    renewal) so behavioural parity with the customer path survives
-    knox upgrades reviewably.
+    byte-for-byte in shape (cleanup, digest compare), but for the
+    AUTO_REFRESH renewal, which comes after every check, so behavioural
+    parity with the customer path survives knox upgrades reviewably.
     """
 
     token_model_name = "tenant.PlatformStaffToken"
@@ -189,8 +189,6 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
                 if not compare_digest(digest, auth_token.digest):
                     continue
 
-                if knox_settings.AUTO_REFRESH and auth_token.expiry:
-                    self.renew_token(auth_token)
                 user, auth_token = self.validate_user(auth_token)
                 self.enforce_absolute_age(auth_token)
                 setattr(user, PLATFORM_IDENTITY_ATTR, True)
@@ -202,6 +200,11 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
         # about the tenant the REQUEST is on, and inside that block
         # ``connection`` reports public.
         self._require_store_access(authenticated[0])
+        # Renewed once nothing refuses it.
+        auth_token = authenticated[1]
+        if knox_settings.AUTO_REFRESH and auth_token.expiry:
+            with schema_context(get_public_schema_name()):
+                self.renew_token(auth_token)
         return authenticated
 
     def _require_store_access(self, user):

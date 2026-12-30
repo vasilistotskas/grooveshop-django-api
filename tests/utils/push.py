@@ -12,7 +12,7 @@ from py_vapid import Vapid02
 from py_vapid.utils import b64urlencode
 from requests.adapters import HTTPAdapter
 
-from core.api.tokens import login_of
+from core.api.tokens import session_key_of
 from notification.devices import subscribe
 from notification.models.push import PushSubscription
 from tests.utils.login import signed_in_token
@@ -38,7 +38,7 @@ class Browser:
         token, _ = signed_in_token(user)
         assert subscribe(
             user,
-            login_of(token.digest),
+            session_key_of(token),
             endpoint=endpoint,
             keys=self.keys,
             language=language,

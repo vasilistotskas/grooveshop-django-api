@@ -11,7 +11,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.api.tokens import login_of
+from core.api.tokens import session_key_of
 from core.utils.tenant_urls import storefront_language_choices
 from notification.devices import browser_family, service_host, subscribe
 from notification.models.push import PushSubscription, endpoint_digest
@@ -89,7 +89,7 @@ def _session_key(request) -> str | None:
     """The key of the session that is this request's login: the one its API
     token was given to, or its own."""
     if isinstance(request.auth, get_token_model()):
-        return login_of(request.auth.digest)
+        return session_key_of(request.auth)
     return request.session.session_key
 
 

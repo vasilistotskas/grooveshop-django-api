@@ -11,7 +11,7 @@ from py_vapid.utils import b64urlencode
 from rest_framework import status
 from rest_framework.test import APIClient
 
-from core.api.tokens import login_of
+from core.api.tokens import session_key_of
 from core.session_store import SessionStore
 from notification.models.push import PushSubscription
 from notification.throttles import PushThrottle
@@ -303,7 +303,7 @@ def app(request, settings):
     if request.param == "token":
         token, key = signed_in_token(user)
         client.credentials(HTTP_AUTHORIZATION=f"Bearer {key}")
-        return user, client, login_of(token.digest)
+        return user, client, session_key_of(token)
     client.force_login(user)
     return user, client, client.session.session_key
 

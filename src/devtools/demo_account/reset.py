@@ -375,7 +375,9 @@ def _wipe_visitor_data(user) -> int:
     # A second factor enrolled by a visitor would lock everyone out. The
     # middleware refuses enrolment, so this is the belt to that brace.
     removed += Authenticator.objects.filter(user=user).delete()[0]
-    removed += sum(logins.end_app_access(user).values())
+    # The visitors' logins, not only their tokens: a session that goes on is
+    # given another.
+    removed += sum(logins.end_other_logins(None, user).values())
     return removed
 
 

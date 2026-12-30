@@ -34,6 +34,7 @@ from allauth.usersessions.adapter import get_adapter as get_sessions_adapter
 from allauth.usersessions.models import UserSession
 from django import db
 from django.db import transaction
+from django.db.models import QuerySet
 from django.http import HttpRequest
 from django_tenants.utils import get_public_schema_name
 from knox.models import get_token_model
@@ -111,6 +112,24 @@ def clear_up(session_keys: Collection[str | None]) -> None:
     tokens.delete()
     for user_id in user_ids:
         tenant_celery.dispatch_on_commit(tasks.push_force_logout, [user_id, 0])
+
+
+@transaction.atomic
+def end_logins(tokens: QuerySet) -> None:
+    """End the logins that these API *tokens* were given to, and delete the
+    tokens: a token deleted alone would be replaced at the session's next
+    answer. One that no session has is only deleted. Like a sign-out, it
+    leaves the AI apps, which belong to the account."""
+    digests = list(tokens.values_list("pk", flat=True))
+    keys = list(
+        LoginToken.objects.filter(digest__in=digests).values_list(
+            "session_key", flat=True
+        )
+    )
+    get_sessions_adapter().end_sessions(
+        list(UserSession.objects.filter(session_key__in=keys))
+    )
+    get_token_model().objects.filter(pk__in=digests).delete()
 
 
 @transaction.atomic

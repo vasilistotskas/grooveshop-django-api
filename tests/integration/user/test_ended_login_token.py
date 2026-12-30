@@ -49,9 +49,11 @@ from core.api.tokens import (
     SessionTokenStrategy,
     is_auth_token_live,
     is_login_live,
+    login_of,
 )
 from core.session_store import SessionStore
 from core.tasks import clear_expired_sessions_task
+from devtools.demo_account import reset
 from settings.security import SESSION_ENGINE
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tests.utils.concurrency import in_thread
@@ -313,6 +315,15 @@ def test_a_password_hashed_anew_at_a_sign_in_ends_the_logins_before_it(
     assert _works(account, after) == LIVE
 
 
+def test_the_nightly_reset_of_a_demo_account_ends_its_logins(account):
+    """Not only their tokens: a session that goes on is given another."""
+    visitor = _sign_in(account)
+
+    reset._wipe_visitor_data(account)
+
+    assert _works(account, visitor) == ENDED
+
+
 def test_a_deactivated_customers_sign_out_holds_once_active_again(account):
     own = _sign_in(account)
     UserAccount.objects.filter(pk=account.pk).update(is_active=False)
@@ -495,6 +506,9 @@ def test_the_customers_sockets_are_told_to_look(
     account, way, django_capture_on_commit_callbacks
 ):
     own, other = _sign_in(account), _sign_in(account)
+    its_login, other_login = login_of(own.digest), login_of(other.digest)
+    assert its_login is not None
+    assert other_login is not None
 
     with (
         patch(PUSH) as push,
@@ -504,8 +518,8 @@ def test_the_customers_sockets_are_told_to_look(
 
     # A time of 0: a socket of the release before stays as it is.
     assert_published_once(push, [account.pk, 0])
-    assert is_login_live(own.session) is True
-    assert is_login_live(other.session) is False
+    assert is_login_live(its_login) is True
+    assert is_login_live(other_login) is False
 
 
 def test_an_ending_that_fails_half_way_ended_nothing(account):

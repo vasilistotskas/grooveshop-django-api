@@ -25,9 +25,7 @@ def test_the_export_names_no_open_session(settings, tmp_path):
     signed_in_token(account)
     session_key = Session.objects.get().session_key
     assert LoginToken.objects.filter(session_key=session_key).exists()
-    UserSession.objects.create(
-        user=account, session_key=session_key, ip="203.0.113.7", user_agent="ua"
-    )
+    assert UserSession.objects.filter(session_key=session_key).exists()
 
     path = Path(export_tenant_data(store_tenant("export_sessions")))
 

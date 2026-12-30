@@ -547,3 +547,47 @@ def test_an_account_being_deleted_is_given_no_other_token():
     assert not visitor.token_works_for(account.pk)
     assert visitor.signed_in_as() is None
     assert _token_rows() == 0
+
+
+@pytest.mark.parametrize("used_since", [True, False])
+def test_a_passkey_over_a_session_past_its_age_starts_the_login_anew(
+    monkeypatch, used_since
+):
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    session = visitor.session
+    # Both go on by themselves: what has ended is the login's age.
+    Session.objects.update(expire_date=timezone.now() + timedelta(days=90))
+    get_token_model().objects.update(expiry=timezone.now() + timedelta(days=90))
+    _days_later(monkeypatch, 31)
+    assert _token_rows() == 1
+    if used_since:
+        # Refused, and deleted as it is.
+        assert not visitor.token_works_for(account.pk)
+
+    assert _passkey(visitor, account).status_code == status.HTTP_200_OK
+
+    assert visitor.session == session
+    assert visitor.token_works_for(account.pk)
+    _days_later(monkeypatch, 6)
+    assert visitor.token_works_for(account.pk)
+
+
+def test_a_changed_address_does_not_start_the_login_anew(monkeypatch):
+    """The code proves the new mailbox, not the person once more."""
+    account, visitor = _account(), Visitor()
+    visitor.sign_in(account)
+    _days_later(monkeypatch, 13)
+    Session.objects.update(expire_date=timezone.now() + timedelta(days=60))
+    _days_later(monkeypatch, 16)
+    visitor.signed_in_as()
+
+    answer = _new_address(visitor, account)
+
+    assert answer.status_code == status.HTTP_200_OK
+    assert visitor.token_works_for(account.pk)
+    _days_later(monkeypatch, 1.1)
+    assert not visitor.token_works_for(account.pk)
+    token = visitor.token
+    assert visitor.signed_in_as() == account.pk
+    assert visitor.token == token

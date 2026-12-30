@@ -13,6 +13,7 @@ import secrets
 import pytest
 from allauth.account.models import EmailAddress
 from allauth.usersessions.models import UserSession
+from django.conf import settings
 from django.contrib.sessions.models import Session
 from django.db import connection
 from django.urls import reverse
@@ -22,7 +23,7 @@ from django_tenants.utils import get_public_schema_name, schema_context
 from settings.security import SESSION_ENGINE
 from tenant.auth_backends import PLATFORM_STAFF_BACKEND_PATH
 from tenant.enum import StaffTokenScope
-from tenant.models import PlatformStaffToken
+from tenant.models import PlatformStaffToken, TenantDomain
 from tests.utils.login import stored_session
 from user.models import UserAccount
 from user.services import logins
@@ -224,6 +225,49 @@ def test_a_replaced_secret_key_signs_no_staff_out_of_a_stores_admin(
         HTTP_AUTHORIZATION=f"StaffBearer {token}",
     )
     assert editor.status_code == 200
+
+
+def test_a_staff_session_deleted_on_the_platform_ends_in_its_store(
+    mt_tenant, mt_public_tenant
+):
+    """Its row is in ``public``, the session where the person signed in."""
+    with schema_context(get_public_schema_name()):
+        TenantDomain.objects.get_or_create(
+            domain="platform-mt.test",
+            defaults={"tenant": mt_public_tenant, "is_primary": True},
+        )
+        operator, colleague = (
+            UserAccount.objects.create_user(
+                email=f"mt-{name}@example.com",
+                password=PASSWORD,
+                is_staff=True,
+                is_superuser=True,
+            )
+            for name in ("operator", "colleague")
+        )
+        platform = TenantClient(mt_public_tenant)
+        platform.force_login(operator, backend=PLATFORM_STAFF_BACKEND_PATH)
+    store_admin = TenantClient(mt_tenant)
+    with schema_context(mt_tenant.schema_name):
+        store_admin.force_login(colleague, backend=PLATFORM_STAFF_BACKEND_PATH)
+    page = reverse("admin:two_step_verification")
+    assert store_admin.get(page).status_code == 200
+    with schema_context(get_public_schema_name()):
+        [row] = UserSession.objects.filter(user=colleague)
+
+    deleted = platform.post(
+        reverse(
+            "platform_admin:usersessions_usersession_delete",
+            args=[row.pk],
+            urlconf=settings.PUBLIC_SCHEMA_URLCONF,
+        ),
+        {"post": "yes"},
+    )
+
+    assert deleted.status_code == 302
+    assert store_admin.get(page).status_code == 302
+    with schema_context(mt_tenant.schema_name):
+        assert not Session.objects.filter(session_key=row.session_key).exists()
 
 
 def test_a_staff_sign_out_on_the_platform_needs_no_customer_tables(

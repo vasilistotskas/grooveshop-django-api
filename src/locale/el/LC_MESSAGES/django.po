@@ -5176,10 +5176,9 @@ msgstr "Επιστρέψτε και δείτε τι νέο υπάρχει"
 msgid "Comma-separated Acs_Delivery_Products codes (COD, REC, SAT, RDO …)."
 msgstr "Κωδικοί Acs_Delivery_Products διαχωρισμένοι με κόμμα (COD, REC, SAT, RDO …)."
 
-#, fuzzy, python-brace-format
-#| msgid "Comma-separated IDs of the products to preview points for, from 1 to 31."
+#, python-brace-format
 msgid "Comma-separated IDs of the products to preview points for, from 1 to {max}."
-msgstr "ID των προϊόντων για προεπισκόπηση πόντων, χωρισμένα με κόμμα, από 1 έως 31."
+msgstr "ID των προϊόντων για προεπισκόπηση πόντων, χωρισμένα με κόμμα, από 1 έως {max}."
 
 msgid "Comma-separated attribute value IDs. Values of the same attribute are alternatives (any of them); values of different attributes must all match. With the attribute_values facet, an attribute's own values are counted without its own selection."
 msgstr "ID τιμών χαρακτηριστικών διαχωρισμένα με κόμμα. Οι τιμές του ίδιου χαρακτηριστικού είναι εναλλακτικές (αρκεί μία από αυτές)· οι τιμές διαφορετικών χαρακτηριστικών πρέπει να ταιριάζουν όλες. Με το facet attribute_values, οι τιμές ενός χαρακτηριστικού μετριούνται χωρίς τη δική τους επιλογή."
@@ -12481,10 +12480,9 @@ msgstr "Μέγιστες παραγγελίες ανά πελάτη."
 msgid "Most orders that may use it."
 msgstr "Μέγιστες παραγγελίες που μπορούν να τη χρησιμοποιήσουν."
 
-#, fuzzy, python-brace-format
-#| msgid "Most posts to return, from 1 to 31 (the default)."
+#, python-brace-format
 msgid "Most posts to return, from 1 to {max} (the default)."
-msgstr "Μέγιστος αριθμός άρθρων προς επιστροφή, από 1 έως 31 (η προεπιλογή)."
+msgstr "Μέγιστος αριθμός άρθρων προς επιστροφή, από 1 έως {max} (η προεπιλογή)."
 
 msgid "Most results of one search"
 msgstr "Μέγιστα αποτελέσματα μίας αναζήτησης"

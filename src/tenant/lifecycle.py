@@ -234,7 +234,9 @@ def export_tenant_data(tenant, *, actor: str = "") -> str:
             "--natural-primary",
             "--exclude=contenttypes",
             "--exclude=auth.permission",
-            # Browser capabilities belong only to the subscribing device.
+            # A browser's address and keys are never serialised
+            # (``PushSubscription``), and a row without them restores
+            # nothing.
             "--exclude=notification.pushsubscription",
             "--exclude=sessions",
             indent=2,

@@ -21,6 +21,7 @@ tokens synchronously, broadcasts a force-logout, and answers
 from __future__ import annotations
 
 import json
+from datetime import timedelta
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -237,7 +238,7 @@ def test_export_bundles_do_not_outlive_the_account(subject, tmp_path):
         status=UserDataExport.Status.READY,
         file_path=bundle.name,
         file_size=bundle.stat().st_size,
-        expires_at=timezone.now() + timezone.timedelta(days=7),
+        expires_at=timezone.now() + timedelta(days=7),
     )
 
     with patch(
@@ -265,7 +266,7 @@ def test_a_bundle_that_will_not_delete_aborts_the_whole_erasure(
         status=UserDataExport.Status.READY,
         file_path=bundle.name,
         file_size=2,
-        expires_at=timezone.now() + timezone.timedelta(days=7),
+        expires_at=timezone.now() + timedelta(days=7),
     )
 
     with (

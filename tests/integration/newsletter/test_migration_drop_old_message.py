@@ -9,12 +9,20 @@ schema changes and leaves the worker's database at the latest migration again.
 
 from __future__ import annotations
 
+from typing import Protocol, runtime_checkable
+
 import pytest
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
 from tests.utils.migrations import migrate_to
+
+
+@runtime_checkable
+class _ContractMigration(Protocol):
+    contract_of: list[tuple[str, str]]
+
 
 BEFORE = ("newsletter", "0012_old_message_out_of_state")
 AFTER = ("newsletter", "0013_drop_old_message")
@@ -123,6 +131,7 @@ class TestDropOldMessageContract(TestCase):
     def test_it_is_a_contract_of_the_expand_migration(self):
         executor = MigrationExecutor(connection)
         migration = executor.loader.get_migration(*AFTER)
+        assert isinstance(migration, _ContractMigration)
 
         self.assertEqual(migration.contract_of, [BEFORE])
 

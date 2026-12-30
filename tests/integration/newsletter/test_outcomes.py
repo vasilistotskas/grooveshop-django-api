@@ -137,6 +137,7 @@ def _lost_answer(campaign) -> CampaignRecipient:
     """The one recipient of *campaign*, in a request nobody answered: its
     log row is still queued and has no provider's id."""
     batch = batches.next_batch(campaign, 10)
+    assert batch is not None
     batch.consult()
     batch.attempt(timezone.now())
     [recipient] = batch.rows
@@ -159,7 +160,9 @@ def _cancelled(campaign) -> None:
 
 
 def _expired(campaign) -> None:
-    batches.open_batch(campaign).give_up()
+    open_batch = batches.open_batch(campaign)
+    assert open_batch is not None
+    open_batch.give_up()
 
 
 @pytest.mark.parametrize(
@@ -320,7 +323,9 @@ def test_the_list_goes_with_the_email_log_and_its_numbers_stay(topic, sender):
     subscriber(topic, "bob@example.test")
     old = _ended(topic, sender, days_ago=31)
     CampaignRecipient.objects.filter(campaign=old, subscription=None).delete()
-    CampaignRecipient.objects.filter(pk=old.recipients.first().pk).update(
+    first = old.recipients.first()
+    assert first is not None
+    CampaignRecipient.objects.filter(pk=first.pk).update(
         status="SKIPPED", skip_reason="OPTED_OUT"
     )
     recent = _ended(topic, sender, days_ago=29)
@@ -354,6 +359,7 @@ def test_the_data_export_lists_the_campaigns(topic, sender):
     subscriber(topic, "bob@example.test")
     campaign = started(topic, sender)
     [recipient, _other] = _sent(campaign)
+    assert recipient.attempted_at is not None
 
     assert compile_user_data(account)["newsletter_campaigns"] == [
         {

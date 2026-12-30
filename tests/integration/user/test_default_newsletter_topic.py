@@ -37,6 +37,7 @@ def test_creates_the_topic_the_newsletter_form_subscribes_to():
 
 def test_writes_every_storefront_language():
     topic = ensure_default_newsletter_topic()
+    assert topic is not None
 
     stored = set(topic.translations.values_list("language_code", flat=True))
     assert stored == set(DEFAULT_NEWSLETTER_TOPIC_TRANSLATIONS)

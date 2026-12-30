@@ -154,7 +154,9 @@ class TestPlatformSiteRegistry(SimpleTestCase):
             for _name, options in platform_admin.fieldsets
             for field in options["fields"]
         }
-        assert not {f for f in fields if f.startswith("loyalty_")}
+        assert not {
+            f for f in fields if isinstance(f, str) and f.startswith("loyalty_")
+        }
         assert platform_admin.change_form_datasets == []
         assert platform_admin.actions_detail == []
 

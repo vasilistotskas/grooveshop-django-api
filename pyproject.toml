@@ -523,6 +523,7 @@ include = [
     "tests/conftest.py",
     "tests/utils/**",
     "tests/unit/**",
+    "tests/integration/admin/**",
     "tests/integration/agent/**",
     "tests/integration/b2b/**",
     "tests/integration/blog/**",
@@ -533,6 +534,7 @@ include = [
     "tests/integration/forms/**",
     "tests/integration/giftcard/**",
     "tests/integration/loyalty/**",
+    "tests/integration/newsletter/**",
     "tests/integration/notification/**",
     "tests/integration/promotion/**",
     "tests/integration/region/**",
@@ -540,6 +542,7 @@ include = [
     "tests/integration/tag/**",
     "tests/integration/tenant/**",
     "tests/integration/texts/**",
+    "tests/integration/user/**",
     "tests/integration/vat/**",
 ]
 

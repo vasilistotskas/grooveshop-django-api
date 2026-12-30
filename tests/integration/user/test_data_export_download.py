@@ -7,6 +7,7 @@ from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
+from django.http import StreamingHttpResponse
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
@@ -102,6 +103,7 @@ def test_owner_downloads_their_bundle(export_dir):
     response = client_of(owner).get(download_url(owner, export))
 
     assert response.status_code == 200
+    assert isinstance(response, StreamingHttpResponse)
     assert b"".join(response.streaming_content) == b'{"profile": "theirs"}'
     assert response["Content-Type"] == "application/json"
     assert "attachment" in response["Content-Disposition"]

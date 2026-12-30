@@ -14,6 +14,7 @@ from django.core.cache import cache
 from django.test import Client
 from django.urls import reverse
 from rest_framework.test import APIClient
+lazy from django.test.client import _MonkeyPatchedWSGIResponse
 
 from admin import staff_mfa
 from core.db.encrypted_fields import decrypt_value
@@ -57,7 +58,7 @@ def person() -> Person:
     return Person()
 
 
-def _sign_in(person, code) -> tuple[Client, object]:
+def _sign_in(person, code) -> tuple[Client, _MonkeyPatchedWSGIResponse]:
     client = Client()
     client.post(
         reverse("admin:login"),

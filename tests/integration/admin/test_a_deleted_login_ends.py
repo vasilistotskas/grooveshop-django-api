@@ -161,3 +161,10 @@ def test_a_token_that_no_session_has_is_only_deleted(operator, account, delete):
 
     assert _digests(account) == {login.digest}
     assert _works(account, login) == LIVE
+
+
+@pytest.mark.parametrize("page", ["knox_authtoken", "usersessions_usersession"])
+def test_neither_is_added_by_hand(operator, page):
+    answer = operator.get(reverse(f"admin:{page}_add"))
+
+    assert answer.status_code == status.HTTP_403_FORBIDDEN

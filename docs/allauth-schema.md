@@ -155,7 +155,7 @@ Another fault while the session is saved is a 500 and ends nothing.
 
 **In the admin,** deleting a row of "API Tokens" or "User Sessions", or a selection of
 them, ends the login it belongs to in the same way (`admin.system`); a token that no
-session has is only deleted. On the platform's admin a row of "User Sessions" is a staff
+session has is only deleted. Neither is added there: a sign-in alone makes one. On the platform's admin a row of "User Sessions" is a staff
 member's, and their session ends on whichever host it is.
 
 The AI agents the customer connected hold tokens of their own, which a sign-out

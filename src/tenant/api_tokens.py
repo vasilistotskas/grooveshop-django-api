@@ -86,8 +86,8 @@ class PlatformStaffTokenAuthentication(BoundedTokenAuthentication):
     because knox 5.1.0 hardwires ``get_token_model()`` inside the
     method — there is no model hook to override. The loop is kept
     byte-for-byte in shape (cleanup, digest compare), but for the
-    AUTO_REFRESH renewal, which comes after every check, so behavioural parity with the customer path survives
-    knox upgrades reviewably.
+    AUTO_REFRESH renewal, which comes after every check, so behavioural
+    parity with the customer path survives knox upgrades reviewably.
     """
 
     token_model_name = "tenant.PlatformStaffToken"

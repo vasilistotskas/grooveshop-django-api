@@ -37,7 +37,11 @@ logger = logging.getLogger(__name__)
 class EndsTheLogin(DjangoModelAdmin):
     """Deleting a row, or a selection of them, ends the login it belongs to
     (``user.services.logins``). Django's own delete would leave the session,
-    which goes on without its row and is given another token."""
+    which goes on without its row and is given another token. A sign-in alone
+    makes a row: one added by hand would belong to no login."""
+
+    def has_add_permission(self, request):
+        return False
 
     def delete_model(self, request, obj):
         self.delete_queryset(

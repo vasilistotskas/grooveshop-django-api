@@ -91,6 +91,7 @@ COPIES = {
             "from tenant.models import Tenant",
             "HttpRequest: _messages: BaseStorage",
             "HttpRequest: tenant: Tenant",
+            "HttpRequest: correlation_id: str",
             "HttpRequest: _dont_enforce_csrf_checks: bool",
         ],
     ),
@@ -302,6 +303,10 @@ COPIES = {
                 "from typing import Any, Optional, Tuple, Dict, Mapping, TypeVar,"
                 " Callable, Generic, ParamSpec, Sequence"
             ),
+            "Task: autoretry_for: Tuple[type[BaseException], ...] = ...",
+            "Task: retry_backoff: bool | int = ...",
+            "Task: retry_backoff_max: int = ...",
+            "Task: retry_jitter: bool = ...",
             "Task: run: Callable[P, R]",
             (
                 "Task: def apply_async(self, args: Optional[Sequence[Any]]=...,"
@@ -437,8 +442,28 @@ def _functions(stub: ast.Module) -> Iterator[tuple[str, ast.FunctionDef]]:
                     yield f"{node.name}.{child.name}", child
 
 
-def _stated(function: ast.FunctionDef) -> list[tuple[str, str, bool]]:
-    """Its parameters in order: name, kind, whether it has a default."""
+def _stub_kind(function: ast.FunctionDef) -> str:
+    decorators = {ast.unparse(d) for d in function.decorator_list}
+    for kind in ("property", "classmethod", "staticmethod"):
+        if kind in decorators:
+            return kind
+    return "plain"
+
+
+def _runtime_kind(found: object) -> str:
+    if isinstance(found, property):
+        return "property"
+    if isinstance(found, classmethod):
+        return "classmethod"
+    if isinstance(found, staticmethod):
+        return "staticmethod"
+    return "plain"
+
+
+def _stated(
+    function: ast.FunctionDef,
+) -> tuple[str, list[tuple[str, str, bool]]]:
+    """Its kind and parameters in order: name, kind, whether it has a default."""
     given = function.args
     ordered = [*given.posonlyargs, *given.args]
     first_default = len(ordered) - len(given.defaults)
@@ -465,17 +490,20 @@ def _stated(function: ast.FunctionDef) -> list[tuple[str, str, bool]]:
     ]
     if given.kwarg:
         found.append((given.kwarg.arg, kinds.VAR_KEYWORD.name, False))
-    return found
+    return _stub_kind(function), found
 
 
-def _taken(module: ModuleType, path: str) -> list[tuple[str, str, bool]]:
+def _taken(
+    module: ModuleType, path: str
+) -> tuple[str, list[tuple[str, str, bool]]]:
     owner, _, name = path.rpartition(".")
     found = inspect.getattr_static(
         getattr(module, owner) if owner else module, name
     )
+    kind = _runtime_kind(found)
     if isinstance(found, property):
         found = found.fget
-    return [
+    return kind, [
         (
             parameter.name,
             parameter.kind.name,
@@ -503,3 +531,35 @@ def test_a_stub_written_here_takes_what_the_module_takes(name):
     assert {path: _stated(function) for path, function in functions} == {
         path: _taken(module, path) for path, _function in functions
     }
+
+
+@pytest.mark.parametrize("kind", ["property", "classmethod", "staticmethod"])
+def test_a_dropped_decorator_kind_is_seen(kind):
+    class Sample:
+        @property
+        def prop(self) -> int:
+            return 1
+
+        @classmethod
+        def cls_method(cls) -> int:
+            return 1
+
+        @staticmethod
+        def static_method() -> int:
+            return 1
+
+    name = {
+        "property": "prop",
+        "classmethod": "cls_method",
+        "staticmethod": "static_method",
+    }[kind]
+    module = ModuleType("sample")
+    module.__dict__["Sample"] = Sample
+    plain = ast.parse(
+        f"class Sample:\n    def {name}(self) -> int: ...\n"
+        if kind != "staticmethod"
+        else f"class Sample:\n    def {name}() -> int: ...\n"
+    )
+    _, fn = next(_functions(plain))
+    assert _stated(fn)[0] == "plain"
+    assert _taken(module, f"Sample.{name}")[0] == kind

@@ -30,20 +30,17 @@ pytestmark = pytest.mark.django_db
 
 
 def test_mark_failed_retry_policy_retries_transient_db_errors():
-    assert (
-        getattr(mark_order_event_log_failed, "autoretry_for", None)
-        == TRANSIENT_DB_ERRORS
-    )
+    assert mark_order_event_log_failed.autoretry_for == TRANSIENT_DB_ERRORS
     assert mark_order_event_log_failed.max_retries == MARK_FAILED_MAX_RETRIES
     assert (
-        getattr(mark_order_event_log_failed, "retry_backoff", None)
+        mark_order_event_log_failed.retry_backoff
         == MARK_FAILED_RETRY_BACKOFF_SECONDS
     )
     assert (
-        getattr(mark_order_event_log_failed, "retry_backoff_max", None)
+        mark_order_event_log_failed.retry_backoff_max
         == MARK_FAILED_RETRY_BACKOFF_MAX_SECONDS
     )
-    assert getattr(mark_order_event_log_failed, "retry_jitter", None) is True
+    assert mark_order_event_log_failed.retry_jitter is True
 
 
 def test_pending_row_becomes_failed_with_message():

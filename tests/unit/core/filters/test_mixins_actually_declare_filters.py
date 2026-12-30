@@ -17,6 +17,8 @@ the same filters verbatim in their own class bodies.
 from __future__ import annotations
 
 import inspect
+from collections.abc import Mapping
+from typing import Any, Protocol, runtime_checkable
 
 import django_filters
 import pytest
@@ -60,9 +62,15 @@ def test_every_mixin_actually_contributes_its_filters(mixin):
     assert collected, f"{mixin.__name__} contributes no filters at all"
 
 
+@runtime_checkable
+class _HasBaseFilters(Protocol):
+    base_filters: Mapping[str, Any]
+
+
 def test_a_consumer_inherits_them():
     """End to end: the one FilterSet that composes the metadata mixin."""
-    exposed = set(getattr(ProductFilter, "base_filters", ()))
+    assert isinstance(ProductFilter, _HasBaseFilters)
+    exposed = set(ProductFilter.base_filters)
 
     assert {
         "uuid",

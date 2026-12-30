@@ -13,6 +13,7 @@ from datetime import timedelta
 
 import pytest
 from django.conf import settings
+from django.db import models
 from django.test import RequestFactory
 from django.utils import timezone
 from knox.models import AuthToken
@@ -169,13 +170,10 @@ class TestSchemaResidence:
 
     def test_user_fk_targets_the_shared_user_model(self):
         field = PlatformStaffToken._meta.get_field("user")
+        assert isinstance(field, models.ForeignKey)
         assert field.related_model is not None
         assert field.related_model._meta.label == "user.UserAccount"
-        assert field.remote_field is not None
-        assert (
-            getattr(field.remote_field, "related_name", None)
-            == "platform_staff_tokens"
-        )
+        assert field.remote_field.related_name == "platform_staff_tokens"
 
 
 @pytest.mark.django_db

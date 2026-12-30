@@ -11,8 +11,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
+from django import forms
 from django.conf import settings
 from django.contrib.admin.sites import site
 from django.contrib.staticfiles import finders
@@ -42,7 +44,9 @@ def _staff_request():
     return request
 
 
-def _widget_config(model, field_name: str):
+def _widget_config(
+    model, field_name: str
+) -> tuple[forms.Widget, dict[str, Any]]:
     model_admin = site._registry[model]
     form_class = model_admin.get_form(_staff_request())
     widget = form_class.base_fields[field_name].widget

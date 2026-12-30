@@ -16,7 +16,6 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import F, Sum
 from django.utils import timezone
-from knox.models import AuthToken
 
 from blog.models.comment import BlogComment
 from builder import data_purge
@@ -53,6 +52,7 @@ from product.models import Product
 from product.models.review import ProductReview
 from product.pricing.service import sync_product_prices
 from promotion.models.redemption import PromotionRedemption
+from user.services import logins
 
 #: Everything a visitor can create while signed in as a shared account.
 #: The nightly reset removes all of it before rebuilding the fixtures.
@@ -375,7 +375,9 @@ def _wipe_visitor_data(user) -> int:
     # A second factor enrolled by a visitor would lock everyone out. The
     # middleware refuses enrolment, so this is the belt to that brace.
     removed += Authenticator.objects.filter(user=user).delete()[0]
-    removed += AuthToken.objects.filter(user=user).delete()[0]
+    # The visitors' logins, not only their tokens: a session that goes on is
+    # given another.
+    removed += sum(logins.end_other_logins(None, user).values())
     return removed
 
 

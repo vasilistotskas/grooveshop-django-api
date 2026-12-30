@@ -250,35 +250,13 @@ def is_auth_token_live(user_id: int, digest: str) -> bool:
     none is live on a store whose customer accounts are off. Read-only: it
     neither renews nor deletes the token.
     """
-    return _is_live(AuthToken.objects.filter(user_id=user_id, digest=digest))
-
-
-def login_of(digest: str) -> str | None:
-    """The key of the session the token with this digest was given to."""
-    return (
-        _login_tokens()
-        .filter(digest=digest)
-        .values_list("session_key", flat=True)
-        .first()
-    )
-
-
-def is_login_live(session_key: str) -> bool:
-    """``is_auth_token_live`` for the token the session has now, which a
-    changed email address replaces: what an open socket asks."""
-    return _is_live(
-        AuthToken.objects.filter(
-            digest__in=_login_tokens()
-            .filter(session_key=session_key)
-            .values("digest")
-        )
-    )
-
-
-def _is_live(tokens: QuerySet) -> bool:
     if not customer_accounts_on():
         return False
-    auth_token = tokens.select_related("user").first()
+    auth_token = (
+        AuthToken.objects.select_related("user")
+        .filter(user_id=user_id, digest=digest)
+        .first()
+    )
     if auth_token is None:
         return False
     now = timezone.now()
@@ -287,6 +265,59 @@ def _is_live(tokens: QuerySet) -> bool:
     if now - auth_token.created > KNOX_ABSOLUTE_MAX_AGE:
         return False
     return _login_exists(auth_token)
+
+
+def login_of(digest: str) -> int | None:
+    """The login the token with this digest was given to, by the id of
+    allauth's row of its session: that stays when the session gets another
+    token or a new key."""
+    return (
+        UserSession.objects.filter(
+            session_key__in=_login_tokens()
+            .filter(digest=digest)
+            .values("session_key")
+        )
+        .values_list("pk", flat=True)
+        .first()
+    )
+
+
+def is_login_live(login: int) -> bool:
+    """Whether the session of this login (``login_of``) still signs its
+    customer in, whatever token it has by now: what an open socket asks."""
+    if not customer_accounts_on():
+        return False
+    rows = UserSession.objects.filter(pk=login)
+    row = rows.select_related("user").first()
+    # The key is read again with the session, in one statement: it may be
+    # moving to a new one.
+    return row is not None and session_signs_in(
+        rows.values("session_key"), row.user
+    )
+
+
+def _token_as_old_as_the_login(
+    account: Any, session_key: str
+) -> tuple[Any, str] | None:
+    """A token whose age counts from the last sign-in of the session, so that a
+    login ends at ``KNOX_ABSOLUTE_MAX_AGE`` whatever tokens it had. None for
+    one past that age."""
+    now = timezone.now()
+    signed_in = (
+        UserSession.objects.filter(session_key=session_key)
+        .values_list("created_at", flat=True)
+        .first()
+    ) or now
+    if now - signed_in > KNOX_ABSOLUTE_MAX_AGE:
+        return None
+    instance, token = AuthToken.objects.create(account)
+    AuthToken.objects.filter(pk=instance.pk).update(created=signed_in)
+    return instance, token
+
+
+#: Set on the request by ``token_it_lacks``: the session it gave a token to,
+#: and the token.
+_GIVEN_TOKEN = "_grooveshop_given_token"
 
 
 class SessionTokenStrategy(BaseSessionTokenStrategy):
@@ -325,14 +356,21 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
         session = request.session
         if session.session_key is None:
             return None
+        # allauth builds the answer to a passkey twice and sends the second.
+        given_to, token = getattr(request, _GIVEN_TOKEN, (None, None))
+        if given_to == session.session_key:
+            return token
         former = (
             _login_tokens()
             .filter(session_key=session.session_key)
             .values_list("digest", flat=True)
             .first()
         )
+        now = timezone.now()
         there = AuthToken.objects.filter(
-            Q(expiry=None) | Q(expiry__gt=timezone.now()), digest=former
+            Q(expiry=None) | Q(expiry__gt=now),
+            digest=former,
+            created__gt=now - KNOX_ABSOLUTE_MAX_AGE,
         )
         if former is not None and there.exists():
             return None
@@ -341,7 +379,9 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
             session.get(HASH_SESSION_KEY, ""), account
         ):
             return None
-        return self._token_in_place_of(former, session.session_key, account)
+        token = self._token_in_place_of(former, session.session_key, account)
+        setattr(request, _GIVEN_TOKEN, (session.session_key, token))
+        return token
 
     @staticmethod
     @transaction.atomic
@@ -350,16 +390,11 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
     ) -> str | None:
         """A new token for a session whose link names *former* (``None``: it
         has no link), unless another answer changed that meanwhile. It takes
-        no other login's place, and is as old as the sign-in: a login ends at
-        ``KNOX_ABSOLUTE_MAX_AGE`` whatever tokens it had."""
-        signed_in = (
-            UserSession.objects.filter(session_key=session_key)
-            .values_list("created_at", flat=True)
-            .first()
-        ) or timezone.now()
-        if timezone.now() - signed_in > KNOX_ABSOLUTE_MAX_AGE:
+        no other login's place."""
+        made = _token_as_old_as_the_login(account, session_key)
+        if made is None:
             return None
-        instance, token = AuthToken.objects.create(account)
+        instance, token = made
         links = _login_tokens().filter(session_key=session_key)
         if former is None:
             links.bulk_create(
@@ -371,13 +406,14 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
         if not links.filter(digest=instance.digest).exists():
             instance.delete()
             return None
-        AuthToken.objects.filter(pk=instance.pk).update(created=signed_in)
         return token
 
     @transaction.atomic
     def create_access_token(self, request):
-        """A token for *request*'s session, in place of the one it had."""
+        """A token for *request*'s session, in place of the one it had. None
+        for a login past its age: a changed email address does not renew it."""
         user = request.user
+        session_key = self.create_session_token(request)
         limit = knox_settings.TOKEN_LIMIT_PER_USER
         if limit is not None:
             qs = AuthToken.objects.filter(user=user).order_by("created")
@@ -385,13 +421,15 @@ class SessionTokenStrategy(BaseSessionTokenStrategy):
             if excess > 0:
                 pks = list(qs.values_list("pk", flat=True)[:excess])
                 AuthToken.objects.filter(pk__in=pks).delete()
-        instance, token = AuthToken.objects.create(user)
+        made = _token_as_old_as_the_login(user, session_key)
+        if made is None:
+            return None
+        instance, token = made
         login_tokens = _login_tokens()
         login_tokens.bulk_create(
             [
                 login_tokens.model(
-                    session_key=self.create_session_token(request),
-                    digest=instance.digest,
+                    session_key=session_key, digest=instance.digest
                 )
             ],
             update_conflicts=True,

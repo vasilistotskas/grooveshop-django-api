@@ -14,6 +14,7 @@ Twisted) is not a dependency of this project.
 
 from __future__ import annotations
 
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -22,11 +23,13 @@ from channels.db import database_sync_to_async
 from channels.layers import get_channel_layer
 from django.contrib.sessions.models import Session
 from django.test import TransactionTestCase, override_settings
+from django.utils import timezone
 from django_tenants.utils import tenant_context
 from knox.models import AuthToken
 
 from asgi import application
 from core import tickets
+from core.session_store import SessionStore
 from notification.groups import send_to_user_group
 from tenant.models import TenantDomain
 from tests.utils.login import signed_in_token
@@ -195,6 +198,40 @@ class WebsocketStackHeartbeatTestCase(TransactionTestCase):
         assert await ended.receive_nothing(timeout=0.3) is True
         await self._hang_up(ended)
         await self._hang_up(other)
+
+    @database_sync_to_async
+    def _change(self, what: str) -> None:
+        with tenant_context(self.tenant):
+            match what:
+                case "its token was taken":
+                    AuthToken.objects.all().delete()
+                case "its token ran out":
+                    AuthToken.objects.update(
+                        expiry=timezone.now() - timedelta(minutes=1)
+                    )
+                case "its session has a new key":
+                    former = LoginToken.objects.get().session_key
+                    SessionStore(former).cycle_key()
+                    assert LoginToken.objects.get().session_key != former
+                case _:
+                    raise ValueError(what)
+
+    async def test_a_login_that_goes_on_keeps_its_socket(self):
+        """The socket belongs to the session, not to its token or its key."""
+        socket = await self._open(await self._signed_in_ticket())
+
+        for what in (
+            "its session has a new key",
+            "its token ran out",
+            "its token was taken",
+        ):
+            await self._change(what)
+            assert await self._ping(socket) == PONG, what
+            await self._notify()
+            message = await socket.receive_output(timeout=1)
+            assert "for the customer" in message["text"], what
+
+        await self._hang_up(socket)
 
     async def test_an_ending_that_is_told_closes_its_socket_at_once(self):
         """Through the task and the channel layer, with the message sockets of

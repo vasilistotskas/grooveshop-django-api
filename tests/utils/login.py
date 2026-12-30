@@ -6,6 +6,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
+from allauth.usersessions.models import UserSession
 from django.conf import settings
 from django.contrib.auth import (
     BACKEND_SESSION_KEY,
@@ -35,7 +36,15 @@ def signed_in_token(user: Any) -> tuple[AuthToken, str]:
     """The API token of a new login of *user*, in the schema that is bound,
     and its raw value. ``AuthToken.objects.create`` alone makes a token that
     no login has, which is refused."""
-    token = SessionTokenStrategy().create_access_token(
-        SimpleNamespace(user=user, session=stored_session(user))
+    session = stored_session(user)
+    UserSession.objects.create(
+        user=user,
+        session_key=session.session_key,
+        ip="203.0.113.7",
+        user_agent="",
     )
+    token = SessionTokenStrategy().create_access_token(
+        SimpleNamespace(user=user, session=session)
+    )
+    assert token is not None
     return AuthToken.objects.get(digest=hash_token(token)), token

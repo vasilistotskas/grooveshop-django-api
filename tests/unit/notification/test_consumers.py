@@ -39,7 +39,7 @@ class TestNotificationConsumer(SimpleTestCase):
         user = _user()
 
         consumer = NotificationConsumer()
-        consumer.scope = {"user": user, "login": "its-session"}
+        consumer.scope = {"user": user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_layer.group_discard = AsyncMock()
@@ -76,7 +76,7 @@ class TestNotificationConsumer(SimpleTestCase):
         staff_user = _user(is_staff=True)
 
         consumer = NotificationConsumer()
-        consumer.scope = {"user": staff_user, "login": "its-session"}
+        consumer.scope = {"user": staff_user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_layer.group_discard = AsyncMock()
@@ -101,7 +101,7 @@ class TestNotificationConsumer(SimpleTestCase):
         user = _user()
 
         consumer = NotificationConsumer()
-        consumer.scope = {"user": user, "login": "its-session"}
+        consumer.scope = {"user": user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_name = "test_channel"
@@ -252,7 +252,7 @@ class TestNotificationConsumer(SimpleTestCase):
 
 async def _connected(**scope):
     consumer = NotificationConsumer()
-    consumer.scope = {"user": _user(), "login": "its-session", **scope}
+    consumer.scope = {"user": _user(), "login": 7, **scope}
     consumer.channel_layer = MagicMock()
     consumer.channel_layer.group_add = AsyncMock()
     consumer.channel_layer.group_discard = AsyncMock()
@@ -278,7 +278,7 @@ class TestASocketClosesWithItsLogin(SimpleTestCase):
 
         await _connected(tenant=tenant)
 
-        self.login_goes_on.assert_awaited_once_with("its-session", tenant)
+        self.login_goes_on.assert_awaited_once_with(7, tenant)
 
     async def test_a_login_that_ended_before_it_joined_closes_it(self):
         self.login_goes_on.return_value = False
@@ -401,7 +401,7 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
     ):
         user = _user()
         consumer = NotificationConsumer()
-        consumer.scope = {"user": user, "login": "its-session"}
+        consumer.scope = {"user": user, "login": 7}
         consumer.channel_layer = MagicMock()
         consumer.channel_layer.group_add = AsyncMock()
         consumer.channel_layer.group_discard = AsyncMock()
@@ -487,7 +487,7 @@ class TestHandshakeClientDisconnect(SimpleTestCase):
             with self.subTest(code=code):
                 user = _user()
                 consumer = NotificationConsumer()
-                consumer.scope = {"user": user, "login": "its-session"}
+                consumer.scope = {"user": user, "login": 7}
                 consumer.channel_layer = MagicMock()
                 consumer.channel_layer.group_add = AsyncMock()
                 consumer.channel_layer.group_discard = AsyncMock()

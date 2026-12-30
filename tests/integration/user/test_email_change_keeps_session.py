@@ -32,7 +32,7 @@ from knox.crypto import hash_token
 from knox.models import get_token_model
 from rest_framework import status
 
-from core.api.tokens import is_login_live
+from core.api.tokens import is_login_live, login_of
 from core.middleware.channels import _authenticate_ticket_inner
 from tests.utils.dispatch import assert_published_once
 from user.factories.account import UserAccountFactory
@@ -204,6 +204,9 @@ def test_its_sockets_go_on_through_one_change_after_another(
     """A socket belongs to the session: the token it was opened with is
     replaced, the login is not."""
     own, other = _sign_in(account), _sign_in(account)
+    its_login, other_login = login_of(own.digest), login_of(other.digest)
+    assert its_login is not None
+    assert other_login is not None
 
     for address in (NEW_ADDRESS, "second.address@example.com"):
         code = _add_address(own, address)
@@ -212,8 +215,8 @@ def test_its_sockets_go_on_through_one_change_after_another(
             django_capture_on_commit_callbacks(execute=True),
         ):
             assert _confirm(own, code).status_code == status.HTTP_200_OK
-        assert is_login_live(own.session) is True
-        assert is_login_live(other.session) is False
+        assert is_login_live(its_login) is True
+        assert is_login_live(other_login) is False
         # The first change ended the other login; the second ended none.
         if address == NEW_ADDRESS:
             assert_published_once(push, [account.pk, 0])

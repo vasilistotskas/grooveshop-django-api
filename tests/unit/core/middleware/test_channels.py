@@ -12,6 +12,7 @@ These tests cover:
 from datetime import timedelta
 from unittest.mock import AsyncMock, MagicMock, patch
 
+from allauth.usersessions.models import UserSession
 from channels.db import database_sync_to_async
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AnonymousUser
@@ -148,7 +149,8 @@ class TestAuthenticateTicket(TransactionTestCase):
 
         self.assertEqual(found.pk, user.pk)
         link = await LoginToken.objects.aget(digest=token.digest)
-        self.assertEqual(login, link.session_key)
+        row = await UserSession.objects.aget(session_key=link.session_key)
+        self.assertEqual(login, row.pk)
         spend.assert_called_once_with("ws", "myticket")
 
 
@@ -173,7 +175,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
 
         with patch(
             "core.middleware.channels.authenticate_ticket",
-            AsyncMock(return_value=(mock_user, "its-session")),
+            AsyncMock(return_value=(mock_user, 7)),
         ) as mock_auth:
             await middleware(scope, AsyncMock(), AsyncMock())
 
@@ -184,7 +186,7 @@ class TestTokenAuthMiddleware(SimpleTestCase):
         # previous request left behind.
         mock_auth.assert_called_once_with("myticket", scope.get("tenant"))
         self.assertEqual(scope["user"], mock_user)
-        self.assertEqual(scope["login"], "its-session")
+        self.assertEqual(scope["login"], 7)
 
     async def test_no_ticket_produces_anonymous(self):
         middleware = await self._middleware()

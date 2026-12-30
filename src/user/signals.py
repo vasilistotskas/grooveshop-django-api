@@ -24,6 +24,7 @@ from django.contrib.auth.signals import (
 )
 from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
+from django.utils import timezone
 from knox.models import get_token_model
 
 from core.session_store import session_key_changed
@@ -54,6 +55,15 @@ logger = logging.getLogger(__name__)
 # allauth's authentication_step_completed adds the per-step granularity
 # (e.g. password accepted but 2FA still pending). Never log credentials.
 # ---------------------------------------------------------------------------
+
+
+@receiver(user_logged_in, dispatch_uid="user.date_the_login")
+def date_the_login(sender, request, user, **kwargs):
+    """A sign-in over a session that is signed in already (a passkey) keeps the
+    session and allauth's row of it: the login starts anew."""
+    UserSession.objects.filter(session_key=request.session.session_key).update(
+        created_at=timezone.now()
+    )
 
 
 @receiver(user_logged_in, dispatch_uid="user.log_auth_login")

@@ -103,9 +103,9 @@ that is there (`TenantHeadlessAdapter.populate_response_meta`): where the same
 customer signed in once more, by a provider for one, which makes a new session and
 ends the one before; where the customer's eleventh sign-in took the oldest login's
 token (`TOKEN_LIMIT_PER_USER`); and where it ran out while the session goes on. Of two
-answers at once one brings it. Such a token takes no other login's place and counts its
-age from the sign-in. Clients read tokens from these answers alone, so no other brings one, the
-changed email address below excepted.
+answers at once one brings it. Such a token takes no other login's place. Clients read
+tokens from these answers alone, so no other brings one, the changed email address below
+excepted.
 
 **How long.** The token is renewed by use, once a day at most, to seven days from
 then and to thirty from the sign-in, and the session's row is moved with it
@@ -113,7 +113,11 @@ then and to thirty from the sign-in, and the session's row is moved with it
 a day, so a customer who comes every day signs in again in the course of the
 thirtieth day. One who stays away goes on with a new token as long as the session's
 row lasts, fourteen days from the last time it was saved, and never past thirty days
-from the sign-in.
+from the sign-in. Every token of a session counts its age from the last sign-in
+(`created_at` of allauth's row of the session): a passkey used over a session that is
+signed in starts it anew; a changed email address does not, since its code proves the new
+mailbox and allauth asks for no fresh confirmation of the person
+(`ACCOUNT_REAUTHENTICATION_REQUIRED` is off).
 
 **A new key for the same session.** When the secret key was replaced, Django gives a
 signed-in session a new key. Whatever names a session by its key moves with it, in
@@ -121,11 +125,14 @@ the same transaction, in a receiver of `core.session_store.session_key_changed`;
 new field that holds such a key fails `tests/unit/core/test_session_key_fields.py`
 until that is decided. A session ended from another one while it is getting its new key
 ends under that key; when the ending is the first of the two, by milliseconds, it does
-not reach the new key, and that session goes on until it is ended again.
+not reach the new key, and that session goes on until it is ended again. The two can
+also wait for each other: PostgreSQL then stops one of them, and nothing of it is kept.
 
 The shopping assistant's cart token ([`docs/cart-agent-token.md`](cart-agent-token.md))
-asks the same. An open socket asks it when it has joined its group and when a sign-out
-or another ending tells the customer's sockets to look (`push_force_logout`), and closes
+asks the same. An open socket belongs to the session: it asks whether that signs the
+customer in, whatever token or key the session has by now, so it goes on when the token
+was replaced, taken by the limit or ran out. It asks when it has joined its group and
+when a sign-out or another ending tells the customer's sockets to look (`push_force_logout`), and closes
 with 4003. After an ending that tells nobody (a session that ran out, a deactivated
 customer) it asks at the next ping or before the next message, at most once in
 `NOTIFICATION_LOGIN_LOOK_SECONDS` (20):
@@ -145,6 +152,11 @@ for either. Two endings at once wait for each other. A request whose own session
 ended while it runs answers the 410 that its next one gets, and changes nothing where
 the view runs in a transaction (all but those that wait on a provider, `urls._atomic`).
 Another fault while the session is saved is a 500 and ends nothing.
+
+**In the admin,** deleting a row of "API Tokens" or "User Sessions", or a selection of
+them, ends the login it belongs to in the same way (`admin.system`); a token that no
+session has is only deleted. On the platform's admin a row of "User Sessions" is a staff
+member's, and their session ends on whichever host it is.
 
 The AI agents the customer connected hold tokens of their own, which a sign-out
 leaves: they belong to the account, not to a browser.

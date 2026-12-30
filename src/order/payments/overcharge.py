@@ -119,9 +119,11 @@ class Overcharge:
     def excess_held(
         cls, order: Order, *, before: PaymentTransaction | None = None
     ) -> Decimal:
-        """What the ledger holds above what the order is STILL for, zero
-        while within rounding (:meth:`_beyond_rounding`): the duplicate-payment excess a
-        refund pays back first (:meth:`refundable_excess` reads it). A
+        """What the ledger holds above what the order is STILL for, to the
+        cent: the duplicate-payment excess a refund pays back first
+        (:meth:`refundable_excess` reads it). The receipt holds none of it, so
+        a cent left out here would be asked of the receipt, which refuses the
+        refund. A
         refund of goods lowers what the ledger holds and what the order is
         still for alike (:meth:`_still_for`), without making what is
         left a duplicate. A chargeback is in neither term: what a lost
@@ -139,7 +141,7 @@ class Overcharge:
         # A money fact, not a rule: no refund can pay back more than the
         # provider still holds (what lost disputes took is gone).
         excess = min(excess, held - cls._charged_back_before(order, before))
-        return cls._beyond_rounding(order, excess, before=before)
+        return max(excess, ZERO)
 
     @classmethod
     def _still_for(
@@ -248,7 +250,11 @@ class Overcharge:
         Unlike :meth:`excess_held`, which says what a refund owes no credit
         for, it counts what lost disputes took back (the card network
         already returned that money) and the goods of a chargeback staff
-        decided came back (it lowers what the order is for)."""
+        decided came back (it lowers what the order is for), and it is zero
+        while it is no more than the rounding tolerance: a provider may
+        capture a cent more than the order costs, which is nothing to alert.
+        An order that closed unpaid costs nothing, so there is nothing to
+        round against and its last cent is owed back too."""
         excess = (
             cls.held(order)
             - PaymentLedger.charged_back(order)
@@ -256,22 +262,8 @@ class Overcharge:
                 order, by_chargeback=PaymentLedger.chargebacks_returned(order)
             )
         )
-        return cls._beyond_rounding(order, excess)
-
-    @staticmethod
-    def _beyond_rounding(
-        order: Order,
-        excess: Decimal,
-        *,
-        before: PaymentTransaction | None = None,
-    ) -> Decimal:
-        """*excess*, or zero while it is no more than the rounding tolerance:
-        a provider may capture a cent more than the order costs. One that had
-        closed unpaid costs nothing, so there is nothing to round against and
-        its last cent is owed back too."""
-        cut = None if before is None else before.created_at
         tolerance = (
-            ZERO if had_closed_unpaid(order, cut) else PAYMENT_AMOUNT_TOLERANCE
+            ZERO if had_closed_unpaid(order) else PAYMENT_AMOUNT_TOLERANCE
         )
         return excess if excess > tolerance else ZERO
 

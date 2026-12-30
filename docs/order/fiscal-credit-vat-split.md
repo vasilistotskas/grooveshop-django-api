@@ -156,7 +156,7 @@ receipt is issued automatically when the store later becomes ready; staff use
 
 **A duplicate payment owes no credit.** A refund pays the excess the ledger
 holds (`Overcharge.excess_held`: `held` above what the order is STILL for,
-by more than the rounding tolerance; what it is still for is
+to the cent: the receipt holds none of it; what it is still for is
 `calculate_order_total_amount()` less the goods already returned, which is, for
 each provider source that moved before that moment, the goods it returned
 before any reversal (`CreditAllocation.goods_claimed`: what it owed after the

@@ -11,13 +11,11 @@ the ``TestCase`` transaction undoes the schema changes.
 
 from __future__ import annotations
 
-from typing import Protocol, runtime_checkable
-
 from django.db import IntegrityError, connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase
 
-from tests.utils.migrations import migrate_to
+from tests.utils.migrations import ContractMigration, migrate_to
 
 PRODUCT_BEFORE = ("product", "0069_product_vat_required")
 PRODUCT_AFTER = ("product", "0070_product_vat_not_null")
@@ -40,16 +38,11 @@ def _settle_deferred_constraints():
         cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
 
 
-@runtime_checkable
-class _ContractMigration(Protocol):
-    contract_of: list[tuple[str, str]]
-
-
 class TestProductVatNotNull(TestCase):
     def test_it_is_a_contract_of_the_expand_migration(self):
         executor = MigrationExecutor(connection)
         migration = executor.loader.get_migration(*PRODUCT_AFTER)
-        assert isinstance(migration, _ContractMigration)
+        assert isinstance(migration, ContractMigration)
 
         self.assertEqual(migration.contract_of, [PRODUCT_BEFORE])
 

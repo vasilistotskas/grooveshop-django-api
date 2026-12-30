@@ -52,29 +52,6 @@ def _connected(settings):
     _pending_codes(connection.schema_name).clear()
 
 
-class _Purged:
-    def __init__(self, purge: mock.Mock) -> None:
-        self._purge = purge
-
-    def __call__(self) -> set[str]:
-        return {
-            code for call in self._purge.call_args_list for code in call.args[0]
-        }
-
-    def reset(self) -> None:
-        self._purge.reset_mock()
-
-
-@pytest.fixture
-def purged():
-    """The surface codes handed to ``CacheService.purge``, flattened."""
-    with mock.patch("core.cache.service.CacheService.purge") as purge:
-        purge.return_value = mock.Mock(
-            failed_surfaces=[], django_headline=0, nuxt_headline=0
-        )
-        yield _Purged(purge)
-
-
 def _run(admin_class, model, action, queryset):
     admin = admin_class(model, AdminSite())
     request = RequestFactory().post("/admin/")

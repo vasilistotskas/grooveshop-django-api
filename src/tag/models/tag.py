@@ -31,7 +31,7 @@ class Tag(TranslatableModel, TimeStampMixinModel, SortableModel, UUIDModel):
 
     objects: TagManager = TagManager()
     label: str | None
-    #: Only on a row read with ``TagQuerySet.with_usage()``.
+    #: Annotated by ``TagQuerySet.with_usage()`` and ``TagAdmin.get_queryset()``.
     usage_count: int
     taggeditem_set: RelatedManager[TaggedItem]
 

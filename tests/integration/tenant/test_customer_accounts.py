@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import logging
 from types import SimpleNamespace
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 from unittest.mock import call, patch
 
 import pytest
@@ -617,7 +617,7 @@ def test_the_gate_takes_nothing_but_identity_routes():
 
 @runtime_checkable
 class _ClassView(Protocol):
-    view_class: type[Any]
+    view_class: type[object]
 
 
 def test_every_agent_route_for_a_linked_shopper_is_gated():

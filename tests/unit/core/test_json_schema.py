@@ -3,7 +3,7 @@ the validator, the admin editor and migrations alike."""
 
 from __future__ import annotations
 
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import pytest
 from django.contrib import admin
@@ -39,7 +39,7 @@ def test_a_valid_value_passes():
 class _Deconstructible(Protocol):
     def deconstruct(
         self,
-    ) -> tuple[str, tuple[Any, ...], dict[str, Any]]: ...
+    ) -> tuple[str, tuple[object, ...], dict[str, object]]: ...
 
 
 def test_migrations_record_the_path_not_the_schema():

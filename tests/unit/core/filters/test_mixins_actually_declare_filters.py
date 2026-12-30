@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Mapping
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
 import django_filters
 import pytest
@@ -64,7 +64,7 @@ def test_every_mixin_actually_contributes_its_filters(mixin):
 
 @runtime_checkable
 class _HasBaseFilters(Protocol):
-    base_filters: Mapping[str, Any]
+    base_filters: Mapping[str, django_filters.Filter]
 
 
 def test_a_consumer_inherits_them():

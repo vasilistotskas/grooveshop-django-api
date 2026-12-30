@@ -14,7 +14,7 @@ weight falsy. Any product left at the default therefore serialised
 rejected the entire cart response rather than one field.
 """
 
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, TypedDict, runtime_checkable
 
 import pytest
 from measurement.measures import Weight
@@ -24,9 +24,14 @@ from cart.serializers.item import CartItemSerializer
 from product.factories import ProductFactory
 
 
+class _SchemaField(TypedDict):
+    type: str
+    required: list[str]
+
+
 @runtime_checkable
 class _SpectacularAnnotated(Protocol):
-    _spectacular_annotation: dict[str, Any]
+    _spectacular_annotation: dict[str, _SchemaField]
 
 
 @pytest.mark.django_db

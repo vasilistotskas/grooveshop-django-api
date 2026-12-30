@@ -17,7 +17,7 @@ import json
 from dataclasses import replace
 from datetime import timedelta
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, Protocol, runtime_checkable
 from unittest import mock
 from uuid import uuid4
 
@@ -68,6 +68,12 @@ from tests.utils.agent_proposals import (
 )
 from tests.utils.staff import stamp_platform_identity
 from tests.utils.store_settings import switch_store_settings
+
+
+@runtime_checkable
+class _FieldsRecord(Protocol):
+    fields: dict[str, object]
+
 
 TTL_MINUTES = 15
 
@@ -315,7 +321,8 @@ class WaitingLimitTests(ProposalTestCase):
             self._propose()
 
         [record] = logs.records
-        fields = record.__dict__["fields"]
+        assert isinstance(record, _FieldsRecord)
+        fields = record.fields
         self.assertEqual(fields["outcome"], "failed")
         self.assertEqual(fields["code"], "too_many_proposals")
         self.assertEqual(fields["action"], SET_ALERT_LEVEL_LIVE.name)

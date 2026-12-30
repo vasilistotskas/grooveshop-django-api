@@ -8,7 +8,7 @@ that says why, and one it takes has none.
 from __future__ import annotations
 
 from datetime import timedelta
-from types import FunctionType
+from typing import Protocol
 
 import pytest
 from django.db import connection
@@ -163,9 +163,15 @@ def _deleted_with_an_own_order() -> GuestCheckout:
     return checkout
 
 
+class _CaseBuilder(Protocol):
+    __name__: str
+
+    def __call__(self) -> GuestCheckout: ...
+
+
 #: What happened, whether the product is sold, the units the cart can have, and
 #: whether the checkout takes the cart.
-CASES: list[tuple[FunctionType, bool, int, bool]] = [
+CASES: list[tuple[_CaseBuilder, bool, int, bool]] = [
     (_plain, True, 10, True),
     (_own_order_took_all, True, 10, True),
     (_own_order_took_part, True, 10, True),

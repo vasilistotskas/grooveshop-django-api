@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 from datetime import timedelta
 from decimal import Decimal
-from types import FunctionType
+from typing import Protocol
 
 import pytest
 from django.db import connection
@@ -34,6 +34,7 @@ from product.factories.product import ProductFactory
 from product.models import Product
 from tests.utils.guest_checkout import STOCK, GuestCheckout
 from user.factories.account import UserAccountFactory
+from user.models import UserAccount
 
 pytestmark = pytest.mark.django_db
 
@@ -337,7 +338,7 @@ class TestReorderToCart:
 OTHER_CART = "another-cart"
 
 
-def _user_checkout() -> tuple[GuestCheckout, object]:
+def _user_checkout() -> tuple[GuestCheckout, UserAccount]:
     """A signed-in shopper's checkout whose cart is ready for a reorder."""
     user = UserAccountFactory(num_addresses=0)
     checkout = GuestCheckout()
@@ -477,9 +478,15 @@ def _case_deleted_with_an_own_order():
     return user, checkout.product, STOCK
 
 
+class _ReorderCaseBuilder(Protocol):
+    __name__: str
+
+    def __call__(self) -> tuple[UserAccount, Product, int]: ...
+
+
 #: Rows of #1483's table applied to "order again": builder, added quantity,
 #: and reason (empty when every requested unit was added).
-REORDER_CASES: list[tuple[FunctionType, int, str]] = [
+REORDER_CASES: list[tuple[_ReorderCaseBuilder, int, str]] = [
     (_case_plain, 10, ""),
     (_case_own_order_took_all, 10, ""),
     (_case_own_order_took_part, 10, ""),

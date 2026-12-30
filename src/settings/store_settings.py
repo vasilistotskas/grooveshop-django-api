@@ -1419,7 +1419,9 @@ EXTRA_SETTINGS_DEFAULTS = [
             "A customer with a verified email earns these points for each "
             "completed reading streak. Keep the reward small because the "
             "browser reports the read. Publish the rules in your loyalty "
-            "terms before turning this on."
+            "terms before turning this on. While it is on, the privacy "
+            "policy page has a section on daily reading. Add it if you "
+            "wrote your own policy."
         ),
         "unit": "points",
         "none": _("Off"),

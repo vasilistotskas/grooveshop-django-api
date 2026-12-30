@@ -1,5 +1,6 @@
 """External services: IndexNow, payments, carriers, Meta and the agent gateway."""
 
+import re
 from os import getenv
 
 from django.core.exceptions import ImproperlyConfigured
@@ -486,6 +487,9 @@ AGENT_ORDER_EVENT_RETENTION_DAYS = int(
     getenv("AGENT_ORDER_EVENT_RETENTION_DAYS", "30")
 )
 
+# Web push (``notification.web_push``, docs/web-push.md). A browser names the
+# address it is written to, so only these hosts are ever called: a name is
+# itself alone, one with a leading dot is every name below it.
 PUSH_SERVICE_HOSTS = tuple(
     name.strip().lower()
     for name in getenv(
@@ -494,6 +498,13 @@ PUSH_SERVICE_HOSTS = tuple(
     ).split(",")
     if name.strip()
 )
+if not PUSH_SERVICE_HOSTS or not all(
+    re.fullmatch(r"\.?[a-z0-9-]+(?:\.[a-z0-9-]+)+", name)
+    for name in PUSH_SERVICE_HOSTS
+):
+    raise ImproperlyConfigured(
+        "PUSH_SERVICE_HOSTS takes host names, a leading dot for subdomains"
+    )
 PUSH_DEVICES_PER_ACCOUNT = int(getenv("PUSH_DEVICES_PER_ACCOUNT", "10"))
 if PUSH_DEVICES_PER_ACCOUNT < 1:
     raise ImproperlyConfigured("PUSH_DEVICES_PER_ACCOUNT must be positive")

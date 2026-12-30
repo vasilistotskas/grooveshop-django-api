@@ -22,13 +22,21 @@ class PushEndpointSerializer(serializers.Serializer):
     )
 
 
+class PushKeyField(serializers.RegexField):
+    """A browser's key: base64url without padding (Push API, ``toJSON``)."""
+
+    def __init__(self, **kwargs):
+        super().__init__(
+            r"\A[A-Za-z0-9_-]+\Z",
+            trim_whitespace=False,
+            write_only=True,
+            **kwargs,
+        )
+
+
 class PushKeysSerializer(serializers.Serializer):
-    p_256dh = serializers.CharField(
-        source="p256dh", max_length=87, trim_whitespace=False, write_only=True
-    )
-    auth = serializers.CharField(
-        max_length=22, trim_whitespace=False, write_only=True
-    )
+    p_256dh = PushKeyField(source="p256dh", max_length=87)
+    auth = PushKeyField(max_length=22)
 
     def validate_p_256dh(self, value):
         point = _decode(value)

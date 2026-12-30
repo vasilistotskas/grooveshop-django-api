@@ -3,7 +3,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.db import transaction
-from django.db.models import F
+from django.db.models.functions import Coalesce
 
 from notification.models.push import PushSubscription, endpoint_digest
 from user.models import UserAccount
@@ -48,7 +48,10 @@ def browser_family(agent: str) -> str:
 @transaction.atomic
 def subscribe(account, *, endpoint, keys, language, family):
     # Serialise the device budget even for an account with no devices yet.
-    UserAccount.objects.select_for_update().only("pk").get(pk=account.pk)
+    # ``no_key``: rows that only reference the account are not held up.
+    UserAccount.objects.select_for_update(no_key=True).only("pk").get(
+        pk=account.pk
+    )
     digest = endpoint_digest(endpoint)
     devices = PushSubscription.objects
     values = dict(
@@ -71,9 +74,11 @@ def subscribe(account, *, endpoint, keys, language, family):
         device.delete()
         device = devices.create(digest=digest, **values)
     others = devices.filter(account=account).exclude(pk=device.pk)
+    # A device nothing was sent to yet counts from when it subscribed, or
+    # it would give way to one that stopped answering months ago.
     victims = list(
         others.order_by(
-            F("last_delivered").desc(nulls_last=True), "-subscribed", "-pk"
+            Coalesce("last_delivered", "subscribed").desc(), "-pk"
         ).values_list("pk", flat=True)[settings.PUSH_DEVICES_PER_ACCOUNT - 1 :]
     )
     if victims:

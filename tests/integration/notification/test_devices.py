@@ -142,6 +142,8 @@ def test_refuse_endpoint(customer, endpoint):
     [
         {"auth": b64urlencode(bytes(15))},
         {"auth": "!" * 22},
+        # The other base64 alphabet, which no browser sends.
+        {"auth": "+/" + "A" * 20},
         {"p256dh": b64urlencode(b"\x04" + bytes(64))},
         {"p256dh": "bad"},
     ],
@@ -177,3 +179,18 @@ def test_limit_and_long_endpoints(customer, settings):
             "last_delivered", flat=True
         )
     ) == [first.last_delivered, None]
+
+
+def test_a_new_device_outlasts_one_that_stopped_answering(customer, settings):
+    settings.PUSH_DEVICES_PER_ACCOUNT = 2
+    assert register(customer, ENDPOINT + "old").status_code == 204
+    PushSubscription.objects.update(
+        last_delivered=timezone.now() - timedelta(days=170),
+        subscribed=timezone.now() - timedelta(days=200),
+    )
+    assert register(customer, ENDPOINT + "new").status_code == 204
+    new = PushSubscription.objects.get(endpoint=ENDPOINT + "new")
+    assert register(customer, ENDPOINT + "third").status_code == 204
+    assert sorted(
+        PushSubscription.objects.values_list("endpoint", flat=True)
+    ) == [new.endpoint, ENDPOINT + "third"]

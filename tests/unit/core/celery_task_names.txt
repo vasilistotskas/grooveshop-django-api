@@ -92,6 +92,7 @@ newsletter.tasks.send_campaign_batch
 newsletter.tasks.start_scheduled_campaign
 newsletter.tasks.tell_campaign_not_started
 newsletter.tasks.tell_campaign_paused
+notification.tasks.send_web_push
 notify_comment_liked
 notify_order_created_live
 notify_order_refunded_live

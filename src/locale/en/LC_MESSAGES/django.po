@@ -26866,6 +26866,9 @@ msgstr "Your own sender address, e.g. orders@your-domain.gr. It takes effect onl
 msgid "Your parcel for order #%(order_id)s has arrived at the BOX NOW locker and is ready for pickup."
 msgstr "Your parcel for order #%(order_id)s has arrived at the BOX NOW locker and is ready for pickup."
 
+msgid "Your parcel has been collected."
+msgstr "Your parcel has been collected."
+
 msgid "Your parcel is already with the courier, so the order can no longer be canceled. Contact the store to arrange a return."
 msgstr "Your parcel is already with the courier, so the order can no longer be canceled. Contact the store to arrange a return."
 
@@ -26877,6 +26880,12 @@ msgstr "Your parcel is on its way"
 
 msgid "Your parcel is on its way!"
 msgstr "Your parcel is on its way!"
+
+msgid "Your parcel is out for delivery."
+msgstr "Your parcel is out for delivery."
+
+msgid "Your parcel is ready for collection at the locker."
+msgstr "Your parcel is ready for collection at the locker."
 
 msgid "Your parcel was not collected in time. If you still want what you ordered, please contact us."
 msgstr "Your parcel was not collected in time. If you still want what you ordered, please contact us."

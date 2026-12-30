@@ -99,3 +99,23 @@ class NotificationTypeEnum(models.TextChoices):
         "ACS_OUT_FOR_DELIVERY",
         _("ACS parcel out for delivery"),
     )
+
+
+WEB_PUSH_TYPES = frozenset(
+    {
+        NotificationTypeEnum.ORDER_CREATED,
+        NotificationTypeEnum.ORDER_PROCESSING,
+        NotificationTypeEnum.ORDER_SHIPPED,
+        NotificationTypeEnum.ORDER_DELIVERED,
+        NotificationTypeEnum.ORDER_COMPLETED,
+        NotificationTypeEnum.ORDER_CANCELED,
+        NotificationTypeEnum.ORDER_REFUNDED,
+        NotificationTypeEnum.SHIPMENT_DISPATCHED,
+        NotificationTypeEnum.PAYMENT_CONFIRMED,
+        NotificationTypeEnum.PAYMENT_FAILED,
+        NotificationTypeEnum.RESTOCK_FAVOURITE,
+        NotificationTypeEnum.BOXNOW_PARCEL_AT_LOCKER,
+        NotificationTypeEnum.BOXNOW_PARCEL_DELIVERED,
+        NotificationTypeEnum.ACS_OUT_FOR_DELIVERY,
+    }
+)

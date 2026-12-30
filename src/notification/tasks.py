@@ -4,9 +4,10 @@ from channels.layers import get_channel_layer
 from django.conf import settings
 from django.utils import timezone
 
-from core import celery_app
+from core import celery_app, retry
 from core.monitored_task import MonitoredTask
 from core.retry import TRANSIENT_ERRORS
+from notification import web_push
 from notification.groups import send_to_user_group
 from notification.models.user import NotificationUser
 
@@ -88,3 +89,19 @@ def send_notification_task(self, data: dict, *args, **kwargs):
     except BaseException:
         NotificationUser.objects.filter(pk=row_id).update(pushed_at=None)
         raise
+
+
+@celery_app.task(
+    base=MonitoredTask,
+    bind=True,
+    max_retries=3,
+    autoretry_for=retry.TRANSIENT_HTTP_ERRORS,
+    retry_backoff=True,
+    retry_jitter=True,
+)
+def send_web_push(self, recipient_uuid: str, device_id: int):
+    """A redelivery can send twice. The notification id is the tag, so
+    the browser replaces the first notice instead of stacking a copy."""
+    delay = web_push.deliver(recipient_uuid, device_id)
+    if delay is not None:
+        raise self.retry(countdown=delay)

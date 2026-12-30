@@ -16,13 +16,18 @@ from django.contrib.auth.models import AbstractBaseUser
 from django.db import IntegrityError, transaction
 
 from core.utils.tenant_urls import validate_storefront_path
+from notification import tasks
 from notification.enum import (
+    WEB_PUSH_TYPES,
     NotificationCategoryEnum,
     NotificationKindEnum,
     NotificationPriorityEnum,
 )
 from notification.models.notification import Notification
+from notification.models.push import PushSubscription
 from notification.models.user import NotificationUser
+from tenant import celery as tenant_celery
+from tenant import features
 from tenant.celery import dispatch_key
 from tenant.customer_accounts import refuses_customer
 
@@ -145,4 +150,18 @@ def create_user_notification(
         notification.message = message
         notification.save()
 
-    return NotificationUser.objects.create(user=user, notification=notification)
+    recipient = NotificationUser.objects.create(
+        user=user, notification=notification
+    )
+    if notification_type in WEB_PUSH_TYPES:
+        devices = list(
+            PushSubscription.objects.filter(account=user).values_list(
+                "pk", flat=True
+            )
+        )
+        if devices and features.feature_on("web_push"):
+            for device_id in devices:
+                tenant_celery.dispatch_on_commit(
+                    tasks.send_web_push, [str(recipient.uuid), device_id]
+                )
+    return recipient

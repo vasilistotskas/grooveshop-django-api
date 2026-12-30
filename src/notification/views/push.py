@@ -9,15 +9,11 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from core.api.throttling import UserOrIpRateThrottle
 from core.utils.tenant_urls import storefront_language_choices
 from notification.devices import browser_family, service_host, subscribe
 from notification.models.push import PushSubscription, endpoint_digest
+from notification.throttles import PushThrottle
 from tenant.features import feature_gates
-
-
-class PushThrottle(UserOrIpRateThrottle):
-    scope = "push_devices"
 
 
 class PushEndpointSerializer(serializers.Serializer):

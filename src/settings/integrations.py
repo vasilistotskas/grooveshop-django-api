@@ -497,3 +497,18 @@ PUSH_SERVICE_HOSTS = tuple(
 PUSH_DEVICES_PER_ACCOUNT = int(getenv("PUSH_DEVICES_PER_ACCOUNT", "10"))
 if PUSH_DEVICES_PER_ACCOUNT < 1:
     raise ImproperlyConfigured("PUSH_DEVICES_PER_ACCOUNT must be positive")
+PUSH_TIMEOUT = (
+    float(getenv("PUSH_CONNECT_TIMEOUT_SECONDS", "3")),
+    float(getenv("PUSH_READ_TIMEOUT_SECONDS", "10")),
+)
+PUSH_TTL_SECONDS = int(getenv("PUSH_TTL_SECONDS", "86400"))
+PUSH_URGENCY = getenv("PUSH_URGENCY", "normal")
+PUSH_RETRY_AFTER_MAX_SECONDS = int(
+    getenv("PUSH_RETRY_AFTER_MAX_SECONDS", "600")
+)
+if not all(0 < timeout < float("inf") for timeout in PUSH_TIMEOUT):
+    raise ImproperlyConfigured("Push timeouts must be finite and positive")
+if PUSH_TTL_SECONDS < 0 or PUSH_RETRY_AFTER_MAX_SECONDS < 1:
+    raise ImproperlyConfigured("Invalid push TTL or retry limit")
+if PUSH_URGENCY not in {"very-low", "low", "normal", "high"}:
+    raise ImproperlyConfigured("Invalid PUSH_URGENCY")

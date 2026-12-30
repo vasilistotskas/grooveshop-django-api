@@ -26871,6 +26871,9 @@ msgstr "Η δική σας διεύθυνση αποστολέα, π.χ. orders@
 msgid "Your parcel for order #%(order_id)s has arrived at the BOX NOW locker and is ready for pickup."
 msgstr "Το δέμα σας για την παραγγελία #%(order_id)s έφτασε στο locker BOX NOW και είναι έτοιμο για παραλαβή."
 
+msgid "Your parcel has been collected."
+msgstr "Το δέμα σας παραλήφθηκε."
+
 msgid "Your parcel is already with the courier, so the order can no longer be canceled. Contact the store to arrange a return."
 msgstr "Το δέμα σας βρίσκεται ήδη στον courier, επομένως η παραγγελία δεν μπορεί πλέον να ακυρωθεί. Επικοινωνήστε με το κατάστημα για να κανονίσετε επιστροφή."
 
@@ -26882,6 +26885,12 @@ msgstr "Το δέμα σας είναι καθ' οδόν"
 
 msgid "Your parcel is on its way!"
 msgstr "Το δέμα σας είναι καθ' οδόν!"
+
+msgid "Your parcel is out for delivery."
+msgstr "Το δέμα σας είναι καθ’ οδόν για παράδοση."
+
+msgid "Your parcel is ready for collection at the locker."
+msgstr "Το δέμα σας είναι έτοιμο για παραλαβή από τη θυρίδα."
 
 msgid "Your parcel was not collected in time. If you still want what you ordered, please contact us."
 msgstr "Το δέμα σας δεν παραλήφθηκε εγκαίρως. Αν θέλετε ακόμη όσα παραγγείλατε, επικοινωνήστε μαζί μας."

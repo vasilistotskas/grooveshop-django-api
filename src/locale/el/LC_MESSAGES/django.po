@@ -20408,6 +20408,9 @@ msgstr "Η εφαρμογή AI που ζήτησε αυτή την αλλαγή 
 msgid "The AI app that asked for this is no longer connected to this store."
 msgstr "Η εφαρμογή AI που ζήτησε αυτή την αλλαγή δεν είναι πλέον συνδεδεμένη με αυτό το κατάστημα."
 
+msgid "The AI app that last saved the draft for the person named, as it was called then; empty when a person saved it."
+msgstr "Η εφαρμογή AI που αποθήκευσε τελευταία το πρόχειρο για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν το αποθήκευσε άνθρωπος."
+
 msgid "The AI app that made this change for the person named, as it was called then; empty when the person made it."
 msgstr "Η εφαρμογή AI που έκανε αυτή την αλλαγή για λογαριασμό του προσώπου που αναφέρεται, με το όνομα που είχε τότε· κενό όταν την έκανε το ίδιο το πρόσωπο."
 
@@ -24524,6 +24527,9 @@ msgstr "Ενημερώθηκε στις"
 
 msgid "Updated at"
 msgstr "Ενημερώθηκε στις"
+
+msgid "Updated by (AI app)"
+msgstr "Ενημερώθηκε από (εφαρμογή AI)"
 
 msgid "Updated by (staff)"
 msgstr "Ενημερώθηκε από (προσωπικό)"

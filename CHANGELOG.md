@@ -3,6 +3,27 @@
 
 
 
+## v3.388.0 (2026-12-30)
+
+### Features
+
+* feat(builder): presence and conflicts name the AI app that writes to a page (#1529)
+
+The page editor can learn that an AI app is writing to a page (the Django half of #1102; the storefront's notice and conflict dialog follow once this is live).
+
+- A draft that an AI app saves, restores or discards records the app beside the person's own presence, for `BUILDER_AGENT_PRESENCE_TTL_SECONDS`. Neither replaces nor ends the other, and a cache that is down never fails the save.
+- The heartbeat's answer also lists the caller's own AI app; each entry has `agent`, the app's name, null for a person.
+- A document and a revision conflict say `agent` too, so nobody is told that they saved the page themselves when their app did. New column `updated_by_agent` (it only adds).
+- Only added fields in the answers.
+
+Until the storefront half is live, the editor names the person where their own AI app writes ("Maria is editing"), because it does not read `agent` yet. While this release rolls out, a draft saved by a person on an old pod can still name the app until the next save.
+
+The English news text of the chat's brand guide (#1530) is as short as the Greek one now, so both say the same.
+
+Part of #1102
+
+What's new: none ([`440ecd7`](https://github.com/vasilistotskas/grooveshop-django-api/commit/440ecd78efd52e575ca50b8211115aa6dffb3a43))
+
 ## v3.387.0 (2026-12-30)
 
 ### Features

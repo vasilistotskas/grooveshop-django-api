@@ -8,8 +8,10 @@
   per-language overlay), `draft_revision` (the `If-Match` token),
   `published_revision` (the revision the current release carries, empty when
   unknown: a draft with another revision has unpublished changes),
-  `draft_catalogue_hash`, `updated_by_staff_id`. Only pages are deleted
-  (soft); the other kinds are fixed keys.
+  `draft_catalogue_hash`, `updated_by_staff_id`, `updated_by_agent` (the AI
+  app that last saved the draft for `updated_by_staff_id`, empty when a person
+  saved it; exposed as `agent` on document responses and conflict bodies).
+  Only pages are deleted (soft); the other kinds are fixed keys.
 - `BuilderVersion`: an immutable snapshot (`data`, `i18n`), numbered per
   document, with the derived `block_types` (`type@version`, GIN-indexed, so
   the documents that use a block type can be found), `refs`,

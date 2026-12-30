@@ -377,12 +377,14 @@ def _conflict(guide: BrandGuide | None) -> RevisionConflict:
             current_revision=NEW_DOCUMENT_REVISION,
             updated_by=None,
             updated_at=timezone.now().isoformat(),
+            agent=None,
         )
     return RevisionConflict(
         _("Someone else changed the brand guide since you opened it."),
         current_revision=guide.revision,
         updated_by=staff_summary(guide.updated_by_staff),
         updated_at=guide.updated_at.isoformat(),
+        agent=None,
     )
 
 

@@ -19,6 +19,7 @@ from agent.staff_views import (
 )
 from agent.views import (
     AgentFavouritesView,
+    AgentInternalBrandGuideView,
     AgentInternalOrderView,
     AgentLoyaltyView,
     AgentMeView,
@@ -30,6 +31,11 @@ urlpatterns = [
         "agent/internal/order/<uuid:uuid>",
         AgentInternalOrderView.as_view(),
         name="agent-internal-order",
+    ),
+    path(
+        "agent/internal/brand-guide",
+        AgentInternalBrandGuideView.as_view(),
+        name="agent-internal-brand-guide",
     ),
     path("agent/me", AgentMeView.as_view(), name="agent-me"),
     path("agent/me/orders", AgentOrdersView.as_view(), name="agent-orders"),

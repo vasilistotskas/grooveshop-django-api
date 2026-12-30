@@ -734,13 +734,21 @@ class BrandGuideLanguageSerializer(serializers.Serializer):
     )
 
 
-class BrandGuideLanguageEntrySerializer(serializers.Serializer):
-    """One language of a saved guide, every key always present."""
+class BrandGuidePublicLanguageEntrySerializer(serializers.Serializer):
+    """One language of a saved guide as exposed to shoppers' chat (no
+    ``avoid``)."""
 
     about = serializers.CharField(allow_blank=True)
     tone = serializers.CharField(allow_blank=True)
-    avoid = serializers.CharField(allow_blank=True)
     examples = serializers.ListField(child=serializers.CharField())
+
+
+class BrandGuideLanguageEntrySerializer(
+    BrandGuidePublicLanguageEntrySerializer
+):
+    """One language of a saved guide, every key always present."""
+
+    avoid = serializers.CharField(allow_blank=True)
 
 
 class BrandGuideLimitsSerializer(serializers.Serializer):
@@ -803,6 +811,23 @@ class BrandGuideSerializer(serializers.Serializer):
     limits = BrandGuideLimitsSerializer()
     updated_at = serializers.DateTimeField(allow_null=True)
     updated_by = StaffSerializer(allow_null=True)
+
+
+class ChatBrandGuideSerializer(serializers.Serializer):
+    """``GET /api/v1/agent/internal/brand-guide``: the brand guide for the
+    shoppers' chat, or ``{"enabled": false}`` while off or unsaved."""
+
+    enabled = serializers.BooleanField()
+    revision = serializers.IntegerField(required=False)
+    form_of_address = serializers.ChoiceField(
+        choices=FormOfAddress.choices, required=False
+    )
+    never_translate = serializers.ListField(
+        child=serializers.CharField(), required=False
+    )
+    languages = serializers.DictField(
+        child=BrandGuidePublicLanguageEntrySerializer(), required=False
+    )
 
 
 class BrandGuideWriteSerializer(serializers.Serializer):

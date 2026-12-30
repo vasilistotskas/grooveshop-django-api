@@ -4,6 +4,31 @@ info:
   version: 1.0.0
   description: GrooveShop API
 paths:
+  /api/v1/agent/internal/brand-guide:
+    get:
+      operationId: getAgentInternalBrandGuide
+      description: 'The store''s brand guide for the shoppers'' chat assistant. Requires
+        the gateway''s shared secret in `X-Internal-Token`; any other caller gets
+        404. Returns `{"enabled": false}` while `CHAT_BRAND_GUIDE_ENABLED` is off
+        or no guide is saved.'
+      summary: Read the store's brand guide for shoppers' chat (agent gateway only)
+      tags:
+      - Agent
+      security:
+      - internalToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatBrandGuide'
+          description: ''
+        '404':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+          description: ''
   /api/v1/agent/internal/order/{uuid}:
     get:
       operationId: getAgentInternalOrder
@@ -42524,12 +42549,12 @@ components:
           type: string
         tone:
           type: string
-        avoid:
-          type: string
         examples:
           type: array
           items:
             type: string
+        avoid:
+          type: string
       required:
       - about
       - avoid
@@ -42576,6 +42601,24 @@ components:
       - maxNeverTranslate
       - maxNeverTranslateLength
       - maxToneLength
+    BrandGuidePublicLanguageEntry:
+      type: object
+      description: |-
+        One language of a saved guide as exposed to shoppers' chat (no
+        ``avoid``).
+      properties:
+        about:
+          type: string
+        tone:
+          type: string
+        examples:
+          type: array
+          items:
+            type: string
+      required:
+      - about
+      - examples
+      - tone
     BrandGuideWriteRequest:
       type: object
       properties:
@@ -44246,6 +44289,28 @@ components:
       - maxDepth
       - maxDocumentBytes
       - maxSectionsPerDocument
+    ChatBrandGuide:
+      type: object
+      description: |-
+        ``GET /api/v1/agent/internal/brand-guide``: the brand guide for the
+        shoppers' chat, or ``{"enabled": false}`` while off or unsaved.
+      properties:
+        enabled:
+          type: boolean
+        revision:
+          type: integer
+        formOfAddress:
+          $ref: '#/components/schemas/FormOfAddressEnum'
+        neverTranslate:
+          type: array
+          items:
+            type: string
+        languages:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/BrandGuidePublicLanguageEntry'
+      required:
+      - enabled
     CheckoutLegalDocumentEnum:
       enum:
       - terms
